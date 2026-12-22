@@ -901,6 +901,7 @@ internal static class NativeRunModes
             Trace("run started " + definition.Id + " class=" + cls + " hero=" + baseHero + " seed=" + run.Seed);
         }
         LocalRunFight fight = profile.BeginRunFight(engine);
+        int? consumedMatchSeed = null;
         try
         {
             EncounterSpec encounter = fight.Encounter.ToSpec(definition);
@@ -909,6 +910,7 @@ internal static class NativeRunModes
             if (stagedMatchSeeds.TryGetValue((definition.Id, difficulty), out int stagedSeed))
             {
                 matchSeed = stagedSeed;
+                consumedMatchSeed = stagedSeed;
                 stagedMatchSeeds.Remove((definition.Id, difficulty));
             }
             lastMatchSeeds[(definition.Id, difficulty)] = matchSeed;
@@ -929,6 +931,13 @@ internal static class NativeRunModes
         }
         catch
         {
+#if !SOLOSTONE_RELEASE
+            if (consumedMatchSeed is int restoreSeed)
+            {
+                stagedMatchSeeds[(definition.Id, difficulty)] = restoreSeed;
+                lastMatchSeeds.Remove((definition.Id, difficulty));
+            }
+#endif
             phase = FightPhase.None;
             fightId = null;
             fightEngine = null;
@@ -981,6 +990,7 @@ internal static class NativeRunModes
         if (!FlushFailedStart()) throw new InvalidOperationException("The last fight is still marked on the save.");
         RunEngine engine = EngineFor(definition);
         LocalBonusFight fight = profile.BeginBonusFight(engine);
+        int? consumedBonusSeed = null;
         try
         {
             int matchSeed = Environment.TickCount & 0x7fffffff;
@@ -988,6 +998,7 @@ internal static class NativeRunModes
             if (stagedMatchSeeds.TryGetValue((definition.Id, RunDifficulty.Normal), out int stagedSeed))
             {
                 matchSeed = stagedSeed;
+                consumedBonusSeed = stagedSeed;
                 stagedMatchSeeds.Remove((definition.Id, RunDifficulty.Normal));
             }
             lastMatchSeeds[(definition.Id, RunDifficulty.Normal)] = matchSeed;
@@ -1008,6 +1019,13 @@ internal static class NativeRunModes
         }
         catch
         {
+#if !SOLOSTONE_RELEASE
+            if (consumedBonusSeed is int restoreSeed)
+            {
+                stagedMatchSeeds[(definition.Id, RunDifficulty.Normal)] = restoreSeed;
+                lastMatchSeeds.Remove((definition.Id, RunDifficulty.Normal));
+            }
+#endif
             phase = FightPhase.None;
             fightId = null;
             fightEngine = null;

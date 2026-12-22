@@ -218,13 +218,17 @@ public sealed partial class LocalProfile
                         throw new InvalidOperationException("Enchantment card cannot be added as a passive: " + id);
 #endif
                 }
-                static void ValidateDeckCard(string id)
+                static void ValidateDeckCard(RunDefinition def, string id)
                 {
 #if ENGINE_SOURCE
                     if (!SabberStoneCore.Model.Cards.TryFromId(id, out var card))
                         throw new InvalidOperationException("Unknown card ID: " + id);
-                    if (card.Type == SabberStoneCore.Enums.CardType.ENCHANTMENT)
-                        throw new InvalidOperationException("Enchantment card cannot be added to deck: " + id);
+                    if (card.Type is SabberStoneCore.Enums.CardType.ENCHANTMENT
+                        or SabberStoneCore.Enums.CardType.HERO
+                        or SabberStoneCore.Enums.CardType.HERO_POWER)
+                        throw new InvalidOperationException("Card type cannot be added to deck: " + id);
+                    if (def.PassiveTreasures.Contains(id) || def.Classes.Any(c => c.StartingPassives.Contains(id)))
+                        throw new InvalidOperationException("Passive treasure cannot be added as a deck card: " + id);
 #endif
                 }
                 static void ValidateEnchantment(string id)
@@ -239,7 +243,7 @@ public sealed partial class LocalProfile
                 if (options.Passives != null)
                     foreach (string id in options.Passives) ValidatePassive(definition, id);
                 if (options.AddCards != null)
-                    foreach (string id in options.AddCards) ValidateDeckCard(id);
+                    foreach (string id in options.AddCards) ValidateDeckCard(definition, id);
                 if (options.EnchantSlots != null)
                     foreach (var (_, id) in options.EnchantSlots) ValidateEnchantment(id);
                 if (options.Vip == true) ValidatePassive(definition, "ULDA_011");

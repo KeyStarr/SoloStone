@@ -93,6 +93,8 @@ internal static partial class Program
                         && o.MainOption != null && o.MainOption.PlayError == 0
                         && liveMull.Game.IdEntityDic.TryGetValue(o.MainOption.Id, out var ent)
                         && ent.Card.Id == "CS2_231");
+                    if (chapter.FixedHeroId == null)
+                        Check(playIdx >= 0, $"[{c.CaseId}] controlled CS2_231 deck must offer a playable Wisp on Turn 1");
                     if (playIdx >= 0)
                     {
                         liveMull.SendOption(opts.Id, playIdx, 0, -1, 1);
@@ -124,8 +126,11 @@ internal static partial class Program
             var (match, capture) = HeistAdmissionMatch(spec, first: 1, seed: c.MatchSeed);
             Check(match.Game.Player2.Hero.Card.Id == c.ExpectedHostCardId,
                 $"[{c.CaseId}] match hero mismatch for tavern host");
-            match.Game.Process(SabberStoneCore.Tasks.PlayerTasks.EndTurnTask.Any(match.Game.Player1));
+            int turnBeforeEnd = match.Game.Turn;
+            bool endedOk = match.Game.Process(SabberStoneCore.Tasks.PlayerTasks.EndTurnTask.Any(match.Game.Player1));
             FlushFieldHistory(match);
+            Check(endedOk && (match.Game.State == State.COMPLETE || match.Game.Turn > turnBeforeEnd || match.Game.CurrentPlayer != match.Game.Player1),
+                $"[{c.CaseId}] Tavern end-turn did not complete or advance the encounter");
             AdmitFixture("adv-reg-tavern", c.ExpectedHostCardId, 1, capture.HistorySnapshots().ToArray(), match.Game);
             checkedCases++;
         }

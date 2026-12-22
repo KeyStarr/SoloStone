@@ -492,6 +492,12 @@ internal static class RunProfileChecks
                     && edited.DeckSlots.Single(s => s.SlotId == starterFirstSlot).EnchantmentIds.Contains("DALA_740e"),
                     "adventure-stage applies removeSlots and enchantSlots while preserving slot identity");
                 Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    AddCards = new[] { "DALA_740" }
+                }), "adventure-stage rejects passive treasure in addCards");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    AddCards = new[] { "HERO_08" }
+                }), "adventure-stage rejects hero card in addCards");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
                     Passives = new[] { "CS2_182" }
                 }), "adventure-stage rejects non-passive card in passives");
                 Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {

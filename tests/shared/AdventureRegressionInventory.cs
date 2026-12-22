@@ -599,11 +599,23 @@ internal static class AdventureRegressionInventory
             Check(!string.IsNullOrEmpty(c.EffectWitness), c.CaseId, c.RunSeed, c.MatchSeed, "missing effect witness");
             Check(c.Receipt.Available, c.CaseId, c.RunSeed, c.MatchSeed, "receipt must record available=true");
         }
-        // Verify capability adapters declare distinct, accurate capability flags.
+        // Verify capability adapters declare distinct, accurate capability flags and generated categories honor them.
         Check(doc.AdapterCapabilities["Run"].HasPassives && doc.AdapterCapabilities["Run"].HasTaverns
             && !doc.AdapterCapabilities["WingCampaign"].HasPersistentDeck
             && doc.AdapterCapabilities["ShrineRun"].HasShrine,
             "inventory/capabilities", 0, 0, "adapter capabilities drifted from contract");
+        foreach (var c in doc.Cases)
+        {
+            var caps = doc.AdapterCapabilities[c.Adapter];
+            if (c.Category == "tavern") Check(caps.HasTaverns, c.CaseId, c.RunSeed, c.MatchSeed, "tavern emitted without HasTaverns capability");
+            if (c.Category == "boss-checkpoint") Check(caps.HasBossCheckpoints, c.CaseId, c.RunSeed, c.MatchSeed, "checkpoint emitted without HasBossCheckpoints capability");
+            if (c.Category == "passive") Check(caps.HasPassives, c.CaseId, c.RunSeed, c.MatchSeed, "passive emitted without HasPassives capability");
+            if (c.Category == "active") Check(caps.HasPersistentDeck, c.CaseId, c.RunSeed, c.MatchSeed, "active emitted without HasPersistentDeck capability");
+        }
+        // Verify capability gating suppresses non-applicable categories (e.g., if a Run has HasTaverns=false or HasPassives=false).
+        var wingCaps = doc.AdapterCapabilities["WingCampaign"];
+        Check(!wingCaps.HasTaverns && !wingCaps.HasPassives && !wingCaps.HasBossCheckpoints && !wingCaps.HasPersistentDeck,
+            "inventory/wing-campaign-gates", 0, 0, "WingCampaign adapter must disable run-only categories");
 
         // Verify all 3 Batch D proof cases are represented in the shared inventory.
         var proofCases = doc.Cases.Where(c => c.Tags.Contains("batch-d-proof")).Select(c => c.CaseId).ToArray();
