@@ -690,8 +690,9 @@ internal static class AdventureRegressionInventory
             int mullCount = game.Player1.HandZone.Count;
             if (mullCount != 3)
                 throw new InvalidOperationException($"Tea Time dealt {mullCount} Mulligan cards instead of 3 (softlock bug)");
-            game.Process(ChooseTask.Mulligan(game.Player1, game.Player1.HandZone.Select(c => c.Id).ToList()));
-            game.Process(ChooseTask.Mulligan(game.Player2, game.Player2.HandZone.Select(c => c.Id).ToList()));
+            game.Process(ChooseTask.Mulligan(game.Player1, game.Player1.Choice.Choices.ToList()));
+            game.Process(ChooseTask.Mulligan(game.Player2, game.Player2.Choice.Choices.ToList()));
+            game.MainBegin();
             if (game.Player1.HandZone.Count != 6 || game.Player1.RemainingMana != 5)
                 throw new InvalidOperationException($"Tea Time Turn 1 expected hand=6 mana=5, got hand={game.Player1.HandZone.Count} mana={game.Player1.RemainingMana}");
         });
