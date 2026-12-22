@@ -2984,7 +2984,7 @@ public sealed class NativeMatch
                 // Turn budget exhausted (clock cut, no planner line): never pass with free useful actions left because the
                 // one-ply fallback had no time to look at them (FastFinish.Fallback; other reasons keep the bounded fallback).
                 task = FastFinish.Fallback(view, tasks.Select(BotAction.From).ToArray(), reason,
-                    npcRunner.SpendFallbackNode, out fastFinish, out compared,
+                    reserve => npcRunner.SpendFallbackNode(reserve), out fastFinish, out compared,
                     compareIfNoObviousAction: npcRunner?.ElapsedSearchBudget == true).Resolve(tasks);
                 view.ReportAllDiscarded();
             }

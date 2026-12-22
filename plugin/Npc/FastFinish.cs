@@ -26,7 +26,7 @@ public static class FastFinish
         => Choose(state, legal, () => true, out kind);
 
     private static BotAction Choose(FairBotState state, IEnumerable<BotAction> legal, Func<bool> spend, out string kind,
-        Dictionary<string, FairBotState> simulated = null)
+        Dictionary<BotAction, FairBotState> simulated = null)
     {
         kind = None;
         if (state == null || legal == null) return null;
@@ -42,21 +42,20 @@ public static class FastFinish
     }
 
     private static bool TrySimulate(FairBotState state, BotAction action, Func<bool> spend,
-        Dictionary<string, FairBotState> simulated, out FairBotState next, out bool exhausted)
+        Dictionary<BotAction, FairBotState> simulated, out FairBotState next, out bool exhausted)
     {
         exhausted = false;
-        var key = action.WithoutPosition;
-        if (simulated != null && simulated.TryGetValue(key, out next)) return next != null;
+        if (simulated != null && simulated.TryGetValue(action, out next)) return next != null;
         if (!spend()) { next = null; exhausted = true; return false; }
         try
         {
             next = state.Apply(action);
-            if (simulated != null) simulated[key] = next;
+            if (simulated != null) simulated[action] = next;
             return true;
         }
         catch (Exception error) when (!(error is OutOfMemoryException))
         {
-            if (simulated != null) simulated[key] = null;
+            if (simulated != null) simulated[action] = null;
             next = null;
             return false;
         }
@@ -66,6 +65,11 @@ public static class FastFinish
     // harness hard-decision fixture drives the same code). After a search cutoff, the bounded one-ply fallback
     // compares actions first, leaving part of the shared budget for fast finish to rescue an incomplete pass.
     // kind is attack|mana|none when fast finish decides, null when the one-ply comparison decides.
+    public static BotAction Fallback(FairBotState view, BotAction[] legal, string reason, Func<bool> spend, out string kind)
+        => Fallback(view, legal, reason, _ => spend(), out kind, out _);
+    internal static BotAction Fallback(FairBotState view, BotAction[] legal, string reason, Func<bool> spend, out string kind,
+        out IReadOnlyList<KeyValuePair<BotAction, double>> compared, bool compareIfNoObviousAction = false)
+        => Fallback(view, legal, reason, _ => spend(), out kind, out compared, compareIfNoObviousAction);
     public static BotAction Fallback(FairBotState view, BotAction[] legal, string reason, Func<bool, bool> spend, out string kind)
         => Fallback(view, legal, reason, spend, out kind, out _);
     // spend(true) leaves room for fast finish inside the shared allowance.
@@ -74,7 +78,7 @@ public static class FastFinish
     {
         kind = null; BotAction chosen = null; bool complete = false; compared = null;
         bool applies = Applies(reason);
-        var simulated = applies ? new Dictionary<string, FairBotState>(StringComparer.Ordinal) : null;
+        var simulated = applies ? new Dictionary<BotAction, FairBotState>() : null;
         BoundedFallbackJob job = null;
         if (reason != Reason)
         {
@@ -146,7 +150,7 @@ public static class FastFinish
 
     // shells: killing a harmless payoff body is no trade, it hands the owner the payoff (death-chip).
     private static BotAction ChooseAttack(FairBotState state, BotAction[] actions, Func<bool> spend,
-        Dictionary<string, FairBotState> simulated)
+        Dictionary<BotAction, FairBotState> simulated)
     {
         var facts = state.Facts;
         var own = new Dictionary<int, FairCard>();
@@ -227,7 +231,7 @@ public static class FastFinish
     // never cast here. Live 2026-11-01 (tater96): a carved Treant ("Battlecry: Cast {0}") cast Typhoon and shuffled away a
     // 24-attack board; the fair one-ply cannot always see a carried card's effect, so such minions are never obvious.
     private static BotAction ChooseMana(FairBotState state, FairFacts facts, BotAction[] actions, Func<bool> spend,
-        Dictionary<string, FairBotState> simulated)
+        Dictionary<BotAction, FairBotState> simulated)
     {
         var hand = new Dictionary<int, FairCard>();
         foreach (var card in facts.Own.Hand) if (card.EntityId != 0) hand[card.EntityId] = card;

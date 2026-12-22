@@ -152,7 +152,7 @@ internal static class NpcTurnRunnerTests
                     reasons.Add(reason);
                     var legal = game.Player1.Options().Select(BotAction.From).ToArray();
                     var view = FairBotState.Create(game, 1, 17, DeckStyle.Value);
-                    var action = FastFinish.Fallback(view, legal, reason, runner.SpendFallbackNode, out var kind,
+                    var action = FastFinish.Fallback(view, legal, reason, reserve => runner.SpendFallbackNode(reserve), out var kind,
                         out _, compareIfNoObviousAction: true);
                     return new GoldenDecision(action, 0, 0, 0, "Forced", reason, null, FastFinish.DriverKind);
                 },
@@ -206,7 +206,7 @@ internal static class NpcTurnRunnerTests
             reason => {
                 starts.Add(now);
                 Check(!runner.SpendFallbackNode(), "fallback opened an overtime window at " + now);
-                var action = FastFinish.Fallback(view, legal, reason, runner.SpendFallbackNode, out _, out _,
+                var action = FastFinish.Fallback(view, legal, reason, reserve => runner.SpendFallbackNode(reserve), out _, out _,
                     compareIfNoObviousAction: true);
                 Check(action.Equals(pass), "fast finish simulated a hero power after the budget expired");
                 return new GoldenDecision(action, 0, 0, 0, "Forced", reason, null, "fallback");
@@ -293,7 +293,7 @@ internal static class NpcTurnRunnerTests
                 reason => {
                     Check(reason == (clockCut ? "clock-cut" : "turn-nodes"), "wrong fallback route: " + reason);
                     for (int i = 0; i < 4; i++) Check(runner.SpendFallbackNode(), "fixture needs five fallback nodes initially");
-                    var action = FastFinish.Fallback(view, legal, reason, runner.SpendFallbackNode, out var kind);
+                    var action = FastFinish.Fallback(view, legal, reason, reserve => runner.SpendFallbackNode(reserve), out var kind);
                     Check(hit.Equals(action) && kind == FastFinish.Attack, reason + " must rescue the face attack");
                     Check(!runner.SpendFallbackNode(), reason + " exceeded the shared node budget");
                     return new GoldenDecision(action, 0, 0, 0, "Forced", reason, null, FastFinish.DriverKind);
@@ -398,6 +398,28 @@ internal static class NpcTurnRunnerTests
             }, out var kind5);
             Check(picked5.Type == PlayerTaskType.PLAY_CARD && picked5.Target == game5.Player2.Hero.Id && kind5 == null,
                 reason + " must reuse Flame Imp simulation across ChooseMana to find 3-node lethal Fireball: got " + picked5 + " kind=" + kind5);
+
+            // Placement-sensitive minion (Void Terror next to Abomination at 2 HP) must never reuse another position's simulation.
+            var game6 = new Game(new GameConfig { Player1HeroClass = CardClass.WARLOCK, Player2HeroClass = CardClass.WARRIOR,
+                StartPlayer = 1, SkipMulligan = true });
+            game6.StartGame();
+            foreach (var c in game6.Player1.HandZone.ToArray()) { game6.Player1.HandZone.Remove(c); game6.Player1.SetasideZone.Add(c); }
+            game6.Player1.BaseMana = 3; game6.Player1.UsedMana = 0;
+            game6.Player1.Hero.HeroPower.IsExhausted = true;
+            game6.Player1.Hero.Damage = game6.Player1.Hero.BaseHealth - 2;
+            ((Minion)Entity.FromCard(game6.Player1, Cards.FromId("EX1_097"), zone: game6.Player1.BoardZone)).IsExhausted = true;
+            ((Minion)Entity.FromCard(game6.Player1, Cards.FromId("CS2_231"), zone: game6.Player1.BoardZone)).IsExhausted = true;
+            Entity.FromCard(game6.Player1, Cards.FromId("EX1_304"), zone: game6.Player1.HandZone);
+            var view6 = FairBotState.Create(game6, 1, 17, DeckStyle.Value);
+            int nodes6 = NpcTurnRunner.FastFinishReserveNodes;
+            var picked6 = FastFinish.Fallback(view6, view6.Actions, reason, reserve =>
+            {
+                if (nodes6 <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes6--;
+                return true;
+            }, out _);
+            Check(picked6.Type == PlayerTaskType.END_TURN,
+                reason + " must not reuse rightmost Void Terror simulation for self-lethal leftmost Abomination placement: got " + picked6);
         }
     }
 
