@@ -81,6 +81,7 @@ internal static class NativeRunModes
             () => Enabled, Open));
         harmony.Patch(AccessTools.Method(typeof(GameMgr), "FindGameWithHero"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(FindGameWithHero)));
         harmony.Patch(AccessTools.Method(typeof(GameMgr), "FindGame"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(FindGame)));
+        harmony.Patch(AccessTools.Method(typeof(GameMgr), "GetPostGameSceneMode"), postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(ReturnToAdventure)));
         harmony.Patch(AccessTools.Method(typeof(AbsDeckPickerTrayDisplay), "OnPlayGameButtonReleased"),
             prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(PickerPlayReleased)));
         harmony.Patch(AccessTools.Method(typeof(EndGameScreen), "Show"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(EndScreenShowing)),
@@ -601,6 +602,18 @@ internal static class NativeRunModes
         }
         LeaveEndScreen();
         return false;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void ReturnToAdventure(ref SceneMgr.Mode __result)
+    {
+        if (!OwnsMatch) return;
+        SceneMgr.Mode requested = __result;
+        bool arenaOwns = NativeArena.MatchActive;
+        __result = SceneMgr.Mode.ADVENTURE;
+        Trace("fight " + fightId + " post-game route: requested=" + requested
+            + " resolved=" + __result + " arenaMatchActive=" + arenaOwns
+            + " adventure=" + (fightEngine?.Definition.Id ?? "-") + " phase=" + phase);
     }
 
     private static void LeaveEndScreen()

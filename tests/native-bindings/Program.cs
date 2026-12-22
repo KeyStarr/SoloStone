@@ -564,6 +564,7 @@ var hooks = new[] {
     // parameter is checked against its original below, a prefix's ref bool __result against the original's return type.
     ("GameMgr", "FindGameWithHero", "NativeRunModes", "FindGameWithHero"),
     ("GameMgr", "FindGame", "NativeRunModes", "FindGame"),
+    ("GameMgr", "GetPostGameSceneMode", "NativeRunModes", "ReturnToAdventure"),
     ("AbsDeckPickerTrayDisplay", "OnPlayGameButtonReleased", "NativeRunModes", "PickerPlayReleased"),
     ("EndGameScreen", "Show", "NativeRunModes", "EndScreenShowing"),
     ("EndGameScreen", "Show", "NativeRunModes", "EndScreenShown"),
