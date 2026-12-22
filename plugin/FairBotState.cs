@@ -501,17 +501,23 @@ public sealed class FairBotState
     private static readonly GameTag[] DisplayTags = { GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.TAG_SCRIPT_DATA_NUM_2, (GameTag)2921 }; // 2921 = TAG_SCRIPT_DATA_NUM_6 (absent from the vendor engine DLL)
     internal void ReportFault(SimulationFailureException error) =>
         FaultReporter?.Invoke("simulation-fault action=" + error.Action + " error=" + error.InnerException);
-    private FairBotState InheritReporter(FairBotState state)
+    private FairBotState InheritReporter(FairBotState state, IReadOnlyDictionary<int, int> ids = null)
     {
         state.FaultReporter = FaultReporter;
         state.discards = discards;
         state.fallbackEvaluator = fallbackEvaluator;
-        state.deckRoots = deckRoots;
-        state.opaqueQuestRewards = opaqueQuestRewards.Where(p => state.game.IdEntityDic.TryGetValue(p.Key, out var card)
+        state.sampledBranchIds = state.sampledBranchIds ?? sampledBranchIds;
+        state.replySourceIds = ids == null ? replySourceIds : ids.ToDictionary(p => p.Value, p => p.Key);
+        state.deckRoots = ids == null ? deckRoots : deckRoots?.ToDictionary(p => p.Key,
+            p => new HashSet<int>(p.Value.Where(ids.ContainsKey).Select(id => ids[id])));
+        var rewards = ids == null ? opaqueQuestRewards : opaqueQuestRewards.Where(p => ids.ContainsKey(p.Key))
+            .ToDictionary(p => ids[p.Key], p => p.Value);
+        state.opaqueQuestRewards = rewards.Where(p => state.game.IdEntityDic.TryGetValue(p.Key, out var card)
             && card.Zone?.Type == EngineZone.HAND).ToDictionary(p => p.Key, p => p.Value);
         return state;
     }
     private IReadOnlyDictionary<int, string> opaqueQuestRewards = new Dictionary<int, string>();
+    private IReadOnlyDictionary<int, int> replySourceIds;
     // own-deck-value: each player's deck slots, by PlayerId, when the root view was built. Reply views keep them across the owner flip.
     private Dictionary<int, HashSet<int>> deckRoots;
     private IStateEvaluator fallbackEvaluator;
@@ -547,12 +553,19 @@ public sealed class FairBotState
     internal const int RootHistoryLimit = 8192;
     internal const int RootPacketHistoryLimit = 65536;
 #if ENGINE_SOURCE
+    // Match TombsBossPhases' stored payload keys.
+    internal const int TombsPhaseKey = 19021, TombsPhaseCardKey = 19022;
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<EngineGame, object> historyLimitLogged
         = new System.Runtime.CompilerServices.ConditionalWeakTable<EngineGame, object>();
     internal static Action<string> HistoryLimitLog = message => Console.Error.WriteLine(message);
 #endif
     private static FairBotState CreateCore(EngineGame source, int owner, int artificialSeed, DeckStyle style, FairOptions options, bool exact)
+        => CreateCore(source, owner, artificialSeed, style, options, exact, null, out _);
+    private static FairBotState CreateCore(EngineGame source, int owner, int artificialSeed, DeckStyle style, FairOptions options,
+        bool exact, HashSet<int> sourceSampledBranches, out Dictionary<int, int> replyIds)
     {
+        replyIds = null;
+        var sampledBranches = new HashSet<int>(sourceSampledBranches ?? Enumerable.Empty<int>());
 #if ENGINE_SOURCE
         bool reconstructHand = source.HistoryFacts.RecordCount <= RootHistoryLimit
             && (source.PowerHistory?.Full.Count ?? 0) <= RootPacketHistoryLimit;
@@ -712,11 +725,25 @@ public sealed class FairBotState
                 || SabberStoneCore.Actions.PayloadRules.ReferencesEntity(host.Card, GameTag.TAG_SCRIPT_DATA_NUM_1)
                     && host[GameTag.TAG_SCRIPT_DATA_NUM_1] == c.Id))
             .Select(c => c.Id));
+        bool canonicalize = !exact;
         foreach (var actor in copy.IdEntityDic.Values.Where(c => !(c is Enchantment)
-            && (c.Zone?.Type == EngineZone.SETASIDE || c[GameTag.ZONE] == (int)EngineZone.REMOVEDFROMGAME)
-            && !exact && !offered.Contains(c.Id)
-            && !knownCrew.Contains(c.Id) && !displayedPayloads.Contains(c.Id)
-            && (SabberStoneCore.Actions.PayloadRules.IsStored(c) || !visibleOffboard.Contains(c.Id)))) privateActors.Add(actor.Id);
+            && (c.Zone?.Type == EngineZone.SETASIDE || c[GameTag.ZONE] == (int)EngineZone.REMOVEDFROMGAME)))
+        {
+            bool stored = SabberStoneCore.Actions.PayloadRules.IsStored(actor);
+            int key = actor[SabberStoneCore.Actions.PayloadRules.Key];
+            if (stored && (key == TombsPhaseKey || key == TombsPhaseCardKey))
+            {
+                // Install binds phases to the boss controller. Recheck ownership when a reply flips the chooser.
+                if (actor.Controller != copyChooser || actor.Zone != copyChooser.SetasideZone
+                    || actor[SabberStoneCore.Actions.PayloadRules.Owner] != copyChooser.Id)
+                {
+                    privateActors.Add(actor.Id);
+                    canonicalize = true; // Drop the hidden payloads and their private branch topology in replies too.
+                }
+            }
+            else if (!exact && !offered.Contains(actor.Id) && !knownCrew.Contains(actor.Id) && !displayedPayloads.Contains(actor.Id)
+                && (stored || !visibleOffboard.Contains(actor.Id))) privateActors.Add(actor.Id);
+        }
         // Retain only the public queue membership, never original links or queue order.
         var retainedSlots = copyChooser.SetasideZone.Where(c => privateActors.Contains(c.Id)
             && copy.IdEntityDic.TryGetValue(c[SabberStoneCore.Actions.PayloadRules.Owner], out var host)
@@ -846,11 +873,38 @@ public sealed class FairBotState
         if (publicHand != null)
             foreach (var pair in publicHand) {
                 var actor = copy.IdEntityDic[pair.Key];
-                ReplaceUnknown(copy, actor.Controller, actor, pair.Value.Id);
+                ReplaceUnknown(copy, actor.Controller, actor, pair.Value.Id, sampledBranches);
                 copy.IdEntityDic[pair.Key][GameTag.COST] = pair.Value.Cost;
             }
-        var canonicalIds = exact ? null : CanonicalizePrivateActors(copy, retainedSlots.Select(s => s.Id));
-        if (!exact)
+        var branchesToRebuild = new List<(IPlayable Parent, IPlayable[] Options)>();
+        if (canonicalize && sampledBranches.Count != 0)
+        {
+            // Only untouched sampled options can be renumbered. Preserve actors with gameplay history or live offers.
+            var historyIds = new HashSet<int>(copy.HistoryFacts.Query.Events<HistoryCardFact>().Select(f => f.EntityId));
+            foreach (var player in new[] { copy.Player1, copy.Player2 })
+                for (var choice = player.Choice; choice != null; choice = choice.NextChoice)
+                    historyIds.UnionWith(choice.Choices);
+            foreach (var parent in copy.IdEntityDic.Values.OrderBy(c => c.Id).ToArray())
+            {
+                var branches = parent.ChooseOnePlayables;
+                if (branches == null || branches.Length == 0 || historyIds.Contains(parent.Id)
+                    || branches.Any(b => b == null || b is EngineUnknown || !sampledBranches.Contains(b.Id) || historyIds.Contains(b.Id))) continue;
+                branchesToRebuild.Add((parent, branches));
+                parent.ChooseOnePlayables = null;
+                foreach (var branch in branches) Mask(copy, branch.Controller, branch);
+            }
+        }
+        var canonicalIds = canonicalize ? CanonicalizePrivateActors(copy, retainedSlots.Select(s => s.Id), exact) : null;
+        foreach (var entry in branchesToRebuild)
+        {
+            CreateSampledBranches(copy, entry.Parent);
+            for (int i = 0; i < entry.Options.Length; i++)
+                canonicalIds.Add(entry.Options[i].Id, entry.Parent.ChooseOnePlayables[i].Id);
+        }
+        if (canonicalize)
+            sampledBranches = new HashSet<int>(sampledBranches.Where(canonicalIds.ContainsKey).Select(id => canonicalIds[id]));
+        if (exact) replyIds = canonicalIds;
+        if (canonicalize)
         {
             if (choices != null) copyChooser.Choice.Choices = offered.ToList();
             try { copy.ProjectHistoryForFairView(owner, publicHand?.Keys); }
@@ -894,7 +948,8 @@ public sealed class FairBotState
             }
             for (int i = 0; i < slots.Length; i++)
             {
-                if (materialize && samples[i] != null) ReplaceUnknown(copy, bot, slots[i], samples[i]);
+                if (materialize && samples[i] != null)
+                    ReplaceUnknown(copy, bot, slots[i], samples[i], sampledBranches);
 #if ENGINE_SOURCE
                 // An unsampled slot is an unobserved addition, so it did not start in this deck.
                 sampledOrigins[slots[i].Id] = samples[i] != null && flags[i];
@@ -913,7 +968,7 @@ public sealed class FairBotState
             {
                 var slot = retainedSlots[i];
                 int id = canonicalIds[slot.Id];
-                if (i < retained.Count && retained[i] != null) ReplaceUnknown(copy, copyChooser, copy.IdEntityDic[id], retained[i]);
+                if (i < retained.Count && retained[i] != null) ReplaceUnknown(copy, copyChooser, copy.IdEntityDic[id], retained[i], sampledBranches);
                 var sample = copy.IdEntityDic[id];
                 sample[SabberStoneCore.Actions.PayloadRules.Owner] = slot.Host;
                 sample[SabberStoneCore.Actions.PayloadRules.Key] = slot.Key;
@@ -930,7 +985,8 @@ public sealed class FairBotState
             copy.IdEntityDic[id] = new EngineUnknown(copyChooser.Opponent, new Dictionary<GameTag, int> {
                 [GameTag.CONTROLLER] = copyChooser.Opponent.PlayerId, [GameTag.ZONE] = (int)EngineZone.REMOVEDFROMGAME }, id);
         }
-        AssumeFairOrigins(exact ? source : null, copy, sampledOrigins);
+        AssumeFairOrigins(exact ? source : null, copy, sampledOrigins,
+            replyIds?.ToDictionary(p => p.Value, p => p.Key));
         // Masking removed the holder's attachments; restore only the public minions, after every id is final.
         if (publicHand != null)
             foreach (var pair in publicHand.Where(p => p.Value.Captured != null)) {
@@ -949,6 +1005,7 @@ public sealed class FairBotState
             result.deckRoots = new[] { copy.Player1, copy.Player2 }.ToDictionary(p => p.PlayerId, p => new HashSet<int>(p.DeckZone.Select(c => c.Id)));
         }
 #if ENGINE_SOURCE
+        result.sampledBranchIds = sampledBranches;
         result.opaqueQuestRewards = opaqueRewards.ToDictionary(p => canonicalIds != null && canonicalIds.TryGetValue(p.Key, out int id) ? id : p.Key, p => p.Value);
 #endif
         return result;
@@ -957,7 +1014,8 @@ public sealed class FairBotState
     // Every erased origin gets a fair belief, so origin-reading cards resolve in search instead of failing closed:
     // the owner's sampled deck slots use the sample's origin; a reply view keeps its parent fair view's beliefs;
     // any other hidden actor (masked hand/deck card) is assumed to have started in its controller's deck.
-    private static void AssumeFairOrigins(EngineGame parent, EngineGame copy, IReadOnlyDictionary<int, bool> sampled)
+    private static void AssumeFairOrigins(EngineGame parent, EngineGame copy, IReadOnlyDictionary<int, bool> sampled,
+        IReadOnlyDictionary<int, int> sourceIds)
     {
         var query = copy.HistoryFacts.Query;
         var initial = new List<KeyValuePair<int, int>>();
@@ -966,10 +1024,11 @@ public sealed class FairBotState
         {
             if (query.KnownOrigin(actor.Id, actor.Controller.Id) != null) continue;
             bool started;
-            int controller = actor.Controller.Id;
+            int controller = actor.Controller.Id, sourceId = actor.Id;
             if (sampled.TryGetValue(actor.Id, out started)) { }
-            else if (parent != null && parent.HistoryFacts.Query.KnownOrigin(actor.Id, parent.Player1.Id) is bool first
-                && parent.HistoryFacts.Query.KnownOrigin(actor.Id, parent.Player2.Id) is bool second)
+            else if (parent != null && (sourceIds == null || sourceIds.TryGetValue(actor.Id, out sourceId))
+                && parent.HistoryFacts.Query.KnownOrigin(sourceId, parent.Player1.Id) is bool first
+                && parent.HistoryFacts.Query.KnownOrigin(sourceId, parent.Player2.Id) is bool second)
             {
                 started = first || second;
                 controller = first ? copy.Player1.Id : copy.Player2.Id;
@@ -1169,7 +1228,7 @@ public sealed class FairBotState
     private static readonly PropertyInfo effectFrames = typeof(SabberStoneCore.Model.Events.ResolutionScheduler).GetProperty("EffectFrames", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly FieldInfo[] assembleBodyFields = new[] { "_number", "_number1" }
         .Select(name => typeof(SabberStoneCore.Model.Effects.EffectFrame).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)).ToArray();
-    private static Dictionary<int, int> CanonicalizePrivateActors(EngineGame game, IEnumerable<int> retained)
+    private static Dictionary<int, int> CanonicalizePrivateActors(EngineGame game, IEnumerable<int> retained, bool keepVisibleIds)
     {
         var hidden = game.IdEntityDic.Values.OfType<EngineUnknown>().ToArray();
         var privateIds = new HashSet<int>(hidden.Select(c => c.Id));
@@ -1242,6 +1301,8 @@ public sealed class FairBotState
             new Dictionary<GameTag, int> { [GameTag.CONTROLLER] = game.Player1.PlayerId,
                 [GameTag.ZONE] = (int)EngineZone.REMOVEDFROMGAME }, id);
         game.SetIndexer(next, game.NextOop);
+        if (keepVisibleIds)
+            foreach (var actor in visible) ids.Add(actor.Id, actor.Id);
         return ids;
     }
     private static readonly FieldInfo auraApplied = typeof(SabberStoneCore.Auras.Aura)
@@ -1262,7 +1323,7 @@ public sealed class FairBotState
         { _entities = roots.ToArray(); _count = _entities.Length; }
     }
 #endif
-    private static void ReplaceUnknown(EngineGame game, EngineController player, IPlayable old, string cardId)
+    private static void ReplaceUnknown(EngineGame game, EngineController player, IPlayable old, string cardId, HashSet<int> sampledBranches = null)
     {
         var card = Cards.FromId(cardId);
         if (card == null || card.Type == CardType.INVALID) throw new ArgumentException("Unknown sampled card: " + cardId);
@@ -1271,17 +1332,8 @@ public sealed class FairBotState
             [GameTag.ZONE_POSITION] = old.ZonePosition + 1 }, id: old.Id);
         if (replacement.ChooseOnePlayables != null)
         {
-            // Fixed-id construction expects existing branches. Let the engine resolve fresh options, then bind them to the retained id.
-            var fresh = EngineEntity.FromCard(player, card);
-            replacement.ChooseOnePlayables = fresh.ChooseOnePlayables;
-            foreach (var option in replacement.ChooseOnePlayables)
-            {
-                option[GameTag.CREATOR] = replacement.Id;
-                option[GameTag.PARENT_CARD] = replacement.Id;
-            }
-            // EntityList.Remove leaves a counted hole; keep an inert placeholder for subsequent clones.
-            game.IdEntityDic[fresh.Id] = new EngineUnknown(player, new Dictionary<GameTag, int> {
-                [GameTag.CONTROLLER] = player.PlayerId, [GameTag.ZONE] = (int)EngineZone.REMOVEDFROMGAME }, fresh.Id);
+            CreateSampledBranches(game, replacement);
+            sampledBranches?.UnionWith(replacement.ChooseOnePlayables.Select(b => b.Id));
         }
         if (old.Zone == player.HandZone) player.HandZone.ChangeEntity(old, replacement);
         else if (old.Zone == player.SetasideZone) player.SetasideZone.ChangeEntity(old, replacement);
@@ -1293,6 +1345,21 @@ public sealed class FairBotState
             player.DeckZone.Add(replacement, position);
         }
         replacement.ZonePosition = old.ZonePosition;
+    }
+    private static void CreateSampledBranches(EngineGame game, IPlayable parent)
+    {
+        // Fixed-id construction expects existing branches. Allocate fresh options and bind them to the retained id.
+        var player = parent.Controller;
+        var fresh = EngineEntity.FromCard(player, parent.Card);
+        parent.ChooseOnePlayables = fresh.ChooseOnePlayables;
+        foreach (var option in parent.ChooseOnePlayables)
+        {
+            option[GameTag.CREATOR] = parent.Id;
+            option[GameTag.PARENT_CARD] = parent.Id;
+        }
+        // EntityList.Remove leaves a counted hole; keep an inert placeholder for subsequent clones.
+        game.IdEntityDic[fresh.Id] = new EngineUnknown(player, new Dictionary<GameTag, int> {
+            [GameTag.CONTROLLER] = player.PlayerId, [GameTag.ZONE] = (int)EngineZone.REMOVEDFROMGAME }, fresh.Id);
     }
     private FairFacts facts;
     public FairFacts Facts => facts ?? (facts = new FairFacts(game, Bot, opponentSecretCount, ownDeckKnowledge, opaqueQuestRewards, deckRoots));
@@ -1323,6 +1390,7 @@ public sealed class FairBotState
         throw new NotSupportedException("Artificial seed samples require the source engine.");
 #endif
     }
+    private HashSet<int> sampledBranchIds;
     public FairBotState Determinize(IReadOnlyList<string> opponentHand, int seed)
     {
         if (opponentHand == null || opponentHand.Count != Bot.Opponent.HandZone.Count(c => c is EngineUnknown))
@@ -1335,8 +1403,12 @@ public sealed class FairBotState
         clone.SetRandomSeed(seed);
         var enemy = (clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2).Opponent;
         var slots = enemy.HandZone.Where(c => c is EngineUnknown).ToArray();
-        for (int i = 0; i < slots.Length; i++) ReplaceUnknown(clone, enemy, slots[i], opponentHand[i]);
-        return InheritReporter(new FairBotState(clone, owner, style, RewindKeep, opponentSecretCount, ownDeckKnowledge, materializeOwnDeckTriggers, opponentSecretSlots));
+        var branches = new HashSet<int>(sampledBranchIds ?? Enumerable.Empty<int>());
+        for (int i = 0; i < slots.Length; i++) ReplaceUnknown(clone, enemy, slots[i], opponentHand[i], branches);
+        var sampled = InheritReporter(new FairBotState(clone, owner, style, RewindKeep, opponentSecretCount, ownDeckKnowledge,
+            materializeOwnDeckTriggers, opponentSecretSlots));
+        sampled.sampledBranchIds = branches;
+        return sampled;
     }
     internal CardClass ReplyClass => Bot.Opponent.BaseClass;
 #if ENGINE_SOURCE
@@ -1350,8 +1422,11 @@ public sealed class FairBotState
     {
         var known = leaf.Own.Hand.Where(c => !c.Unknown).ToDictionary(c => c.EntityId);
         // Masked snapshots hide ids; join only inside the already-fair simulation.
-        return Bot.Opponent.HandZone.Select(c => c is EngineUnknown && known.TryGetValue(c.Id, out var card)
-            ? card : new FairCard(c)).ToArray();
+        return Bot.Opponent.HandZone.Select(c => {
+            int source = c.Id;
+            return c is EngineUnknown && (replySourceIds == null || replySourceIds.TryGetValue(c.Id, out source))
+                && known.TryGetValue(source, out var card) ? card : new FairCard(c);
+        }).ToArray();
     }
     internal bool HasOwnSecrets => Bot.SecretZone.Any(c => c.IsSecret);
     internal bool HasPendingChoice => Bot.Choice != null;
@@ -1417,20 +1492,26 @@ public sealed class FairBotState
                 credit += evaluator == null ? Math.Max(0, BoardValue(minion)) : evaluator.FriendlyBoardCredit(card);
                 continue;
             }
-            long attack = 0;
-            foreach (var entry in game.OneTurnEffects) {
-                if (entry.entityId != minion.Id || entry.effect.Tag != GameTag.ATK) continue;
-                if (entry.effect.Operator == SabberStoneCore.Enchants.EffectOperator.ADD) attack += entry.effect.Value;
-                else if (entry.effect.Operator == SabberStoneCore.Enchants.EffectOperator.SUB) attack -= entry.effect.Value;
-            }
-            // Only reversible additive Attack is proven here; retain value for unfamiliar effect operators.
-            int expiring = (int)Math.Min(minion.AttackDamage, Math.Max(0, attack));
+            int expiring = (int)Math.Min(minion.AttackDamage, Math.Max(0, ExpiringAttack(minion.Id)));
             credit += evaluator == null ? expiring * 2.2
                 - (minion.IsFrozen ? Math.Min(6, minion.AttackDamage) - Math.Min(6, minion.AttackDamage - expiring) : 0)
                 : evaluator.FriendlyAttackCredit(card, expiring);
         }
 #endif
         return Math.Max(-998000, value - credit);
+    }
+    internal long ExpiringAttack(int entityId)
+    {
+        long attack = 0;
+#if ENGINE_SOURCE
+        // Only reversible additive Attack is proven here.
+        foreach (var entry in game.OneTurnEffects) {
+            if (entry.entityId != entityId || entry.effect.Tag != GameTag.ATK) continue;
+            if (entry.effect.Operator == SabberStoneCore.Enchants.EffectOperator.ADD) attack += entry.effect.Value;
+            else if (entry.effect.Operator == SabberStoneCore.Enchants.EffectOperator.SUB) attack -= entry.effect.Value;
+        }
+#endif
+        return attack;
     }
     internal BotAction ReplyEndTurnAction => BotAction.From(EndTurnTask.Any(Bot));
 #if ENGINE_SOURCE
@@ -1468,8 +1549,8 @@ public sealed class FairBotState
         // Secret left on the bot's side is the bot's own: keep it when the root kept own Secrets (golden path).
         var reply = CreateCore(clone, enemy.PlayerId, 0, style,
             new FairOptions { RemoveOpponentSecrets = !ownSecrets, KeepOpponentSecrets = ownSecrets,
-                MaterializeOwnDeckTriggers = materializeOwnDeckTriggers, KeepDeckOrder = keepDeckOrder }, true);
-        InheritReporter(reply);
+                MaterializeOwnDeckTriggers = materializeOwnDeckTriggers, KeepDeckOrder = keepDeckOrder }, true, sampledBranchIds, out var ids);
+        InheritReporter(reply, ids);
 #if ENGINE_SOURCE
         foreach (var card in reply.Bot.HandZone) recordResidence.Invoke(historyRecorder.GetValue(reply.game, null), new object[] { card, EngineZone.HAND, true });
         // Policy gets a class belief; the separate outcome replay retains the bot's actual known Secret.

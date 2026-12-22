@@ -20,8 +20,8 @@ public static class FastFinish
 
     public static bool Applies(string reason) => reason == "clock-cut" || reason == "turn-nodes" || reason == Reason;
 
-    // Attacks first (visible lethal, favourable trades, face, then Taunt-forced), then obvious mana, else null (none:
-    // END_TURN). A pending choice returns null with kind null.
+    // Attacks first (visible lethal, favourable trades, face, then Taunt-forced), then obvious mana, then bounded
+    // targeted plays. A pending choice returns null with kind null.
     public static BotAction Choose(FairBotState state, IEnumerable<BotAction> legal, out string kind)
     {
         kind = None;
@@ -32,7 +32,7 @@ public static class FastFinish
         var facts = state.Facts;
         var attack = ChooseAttack(state, actions);
         if (attack != null) { kind = Attack; return attack; }
-        var mana = ChooseMana(state, facts, actions);
+        var mana = ChooseMana(state, facts, actions) ?? ChooseTargetedPlay(state, facts, actions);
         if (mana != null) { kind = Mana; return mana; }
         return null;
     }
@@ -47,7 +47,8 @@ public static class FastFinish
         out IReadOnlyList<KeyValuePair<BotAction, double>> compared)
     {
         kind = null; BotAction chosen = null; bool complete = false; compared = null;
-        if (reason != Reason) chosen = BotDriver.BoundedFallback(view, legal, spend, out complete, out compared);
+        if (reason != Reason) chosen = BotDriver.BoundedFallback(view, legal, spend, out complete, out compared,
+            requireUsableTemporaryAttack: true);
         if (Applies(reason) && (chosen == null || !complete && chosen.Type == PlayerTaskType.END_TURN))
         {
             var finish = Choose(view, legal, out kind);
@@ -188,6 +189,62 @@ public static class FastFinish
             catch (Exception error) when (!(error is OutOfMemoryException)) { }
         }
         return null;
+    }
+
+    private const int TargetedPlayLimit = 16;
+
+    // At most one simulation per source and target. Prefer the rightmost slot, as with obvious minions.
+    private static BotAction ChooseTargetedPlay(FairBotState state, FairFacts facts, BotAction[] actions)
+    {
+        if (facts.OpponentSecretCount != 0) return null;
+        var hand = facts.Own.Hand.Where(c => c.EntityId != 0).ToDictionary(c => c.EntityId);
+        var minionTargets = new HashSet<int>(facts.Own.Board.Concat(facts.Opponent.Board).Select(c => c.EntityId));
+        var candidates = actions.Where(a => a.Type == PlayerTaskType.PLAY_CARD && a.Target != 0 && a.ChooseOne <= 0
+                && hand.TryGetValue(a.Source, out var card) && !NeedsChoice(card)
+                && (card.Type == CardType.MINION || card.Type == CardType.SPELL && minionTargets.Contains(a.Target)))
+            .GroupBy(a => a.WithoutPosition).Select(g => g.OrderByDescending(a => a.Position).First())
+            .OrderBy(a => a.Source).ThenBy(a => a.Target).Take(TargetedPlayLimit).ToArray();
+        if (candidates.Length == 0) return null;
+        string rng = MatchRecorder.RandomState(state.FingerprintGame);
+        if (rng == null) return null;
+        double bestValue = state.FallbackValue();
+        BotAction best = null;
+        foreach (var action in candidates)
+        {
+            try
+            {
+                var next = state.Apply(action);
+                if (next.HasPendingChoice || rng != MatchRecorder.RandomState(next.FingerprintGame)) continue;
+                var after = next.Facts;
+                if (!HeroSurvives(after.Own) || !KeepsBoard(facts, after)
+                    || after.Own.Board.Any(c => c.Doomed && !facts.Own.Board.Any(old => old.EntityId == c.EntityId && old.Doomed))
+                    || after.Own.DeckCount != facts.Own.DeckCount || after.Opponent.DeckCount != facts.Opponent.DeckCount
+                    || facts.Own.Hand.Any(c => c.EntityId != action.Source
+                        && !after.Own.Hand.Any(kept => kept.EntityId == c.EntityId && kept.CardId == c.CardId)))
+                    continue;
+                if (hand[action.Source].Type == CardType.SPELL && !ImprovesSpellTarget(facts, after, action.Target)) continue;
+                if (!CanUseTemporaryAttack(state, next, action)) continue;
+                double value = next.FallbackValue();
+                if (value > bestValue + 1e-9) { best = action; bestValue = value; }
+            }
+            catch (Exception error) when (!(error is OutOfMemoryException)) { }
+        }
+        return best;
+    }
+
+    internal static bool CanUseTemporaryAttack(FairBotState state, FairBotState next, BotAction action) =>
+        action.Type != PlayerTaskType.PLAY_CARD || action.Target == 0
+        || next.ExpiringAttack(action.Target) <= state.ExpiringAttack(action.Target)
+        || ChooseAttack(next, next.Actions)?.Source == action.Target;
+
+    // Spend a spell on a visible buff or removal. Leave setup and chip damage to the planner.
+    private static bool ImprovesSpellTarget(FairFacts before, FairFacts after, int target)
+    {
+        var friendly = before.Own.Board.FirstOrDefault(c => c.EntityId == target);
+        return friendly != null
+            ? after.Own.Board.Any(c => c.EntityId == target && c.CardId == friendly.CardId
+                && (c.Attack > friendly.Attack || c.Health > friendly.Health || c.DivineShield && !friendly.DivineShield))
+            : after.Opponent.Board.All(c => c.EntityId != target);
     }
 
     internal static bool KeepsBoardOnFaceHit(FairFacts before, FairFacts after) =>
