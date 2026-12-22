@@ -206,13 +206,16 @@ public sealed partial class LocalProfile
             }
             if (options != null)
             {
+                static bool IsPassiveCard(RunDefinition def, string id) =>
+                    def.PassiveTreasures.Contains(id)
+                    || def.Classes.Any(c => c.StartingPassives.Contains(id))
+                    || id == "ULDA_011";
                 static void ValidatePassive(RunDefinition def, string id)
                 {
 #if ENGINE_SOURCE
                     if (!SabberStoneCore.Model.Cards.TryFromId(id, out var card))
                         throw new InvalidOperationException("Unknown passive card ID: " + id);
-                    if (!def.PassiveTreasures.Contains(id) && !def.Classes.Any(c => c.StartingPassives.Contains(id))
-                        && id != "ULDA_011")
+                    if (!IsPassiveCard(def, id))
                         throw new InvalidOperationException("Card is not an admitted passive treasure for this adventure: " + id);
                     if (card.Type == SabberStoneCore.Enums.CardType.ENCHANTMENT)
                         throw new InvalidOperationException("Enchantment card cannot be added as a passive: " + id);
@@ -227,7 +230,7 @@ public sealed partial class LocalProfile
                         or SabberStoneCore.Enums.CardType.HERO
                         or SabberStoneCore.Enums.CardType.HERO_POWER)
                         throw new InvalidOperationException("Card type cannot be added to deck: " + id);
-                    if (def.PassiveTreasures.Contains(id) || def.Classes.Any(c => c.StartingPassives.Contains(id)))
+                    if (IsPassiveCard(def, id))
                         throw new InvalidOperationException("Passive treasure cannot be added as a deck card: " + id);
 #endif
                 }

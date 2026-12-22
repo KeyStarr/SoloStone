@@ -495,6 +495,9 @@ internal static class RunProfileChecks
                     AddCards = new[] { "DALA_740" }
                 }), "adventure-stage rejects passive treasure in addCards");
                 Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    AddCards = new[] { "ULDA_011" }
+                }), "adventure-stage rejects VIP passive in addCards");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
                     AddCards = new[] { "HERO_08" }
                 }), "adventure-stage rejects hero card in addCards");
                 Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
