@@ -2320,8 +2320,11 @@ internal sealed partial class NativeTestControl
         if (current != null)
         {
             bool drained = view.Blockers.Count == 0;
+            // While presentation is busy the drained fault string is stale; give the tracker what the client shows now so
+            // actor absence ends at the frame the actors appear, not at the later confirming drained sample.
+            Func<int, string, bool> actorOk = !drained && current.boardFaults.Active ? BoardActorVisibleNow(front) : null;
             var step = current.boardFaults.Observe(view.MatchId, drained, view.Terminal || !gameplay,
-                drained ? string.Join("|", view.Differences.Where(d => d.Contains(":boardActor:"))) : null, Time.frameCount, Time.realtimeSinceStartup);
+                drained ? string.Join("|", view.Differences.Where(d => d.Contains(":boardActor:"))) : null, Time.frameCount, Time.realtimeSinceStartup, actorOk);
             if (step != null)
                 current.log.LogInfo("BOARD_ACTOR_INVARIANT match=" + step.Match + " frame=" + Time.frameCount
                     + " status=" + step.Status + " episodeFrames=" + step.Frames
@@ -2485,6 +2488,19 @@ internal sealed partial class NativeTestControl
             Attack = entity?.GetTag(GAME_TAG.ATK) ?? 0,
             Health = (entity?.GetTag(GAME_TAG.HEALTH) ?? 0) - (entity?.GetTag(GAME_TAG.DAMAGE) ?? 0)
         };
+    }
+
+    // Live actor state for the board-fault tracker's busy samples: is the actor present and live ("missing") or shown
+    // ("hidden") right now. The battlefield zones are the board in play, so membership itself means in play.
+    private static Func<int, string, bool> BoardActorVisibleNow(GameState front)
+    {
+        if (front == null) return null;
+        var actors = new Dictionary<int, TestControlProtocol.BoardActorState>();
+        foreach (var player in new[] { front.GetFriendlySidePlayer(), front.GetOpposingSidePlayer() })
+            foreach (var card in player?.GetBattlefieldZone()?.GetCards() ?? new List<Card>())
+                if (card?.GetEntity() != null) actors[card.GetEntity().GetEntityId()] = BoardActor(card);
+        return (id, reason) => actors.TryGetValue(id, out var actor)
+            && (reason == "hidden" ? actor.Shown : actor.Present && actor.Live);
     }
 
     private static JsonList BoardActors(GameState front)
