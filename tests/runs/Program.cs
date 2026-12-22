@@ -66,6 +66,7 @@ internal static class Program
         SaveDataProjection();
         PhysicalSlots();
         RunUpgradesSurviveMulligan();
+        TeaTimeOpeningDraws();
         BossWeights();
         MonsterHuntFrameworkRules();
         LeagueRevivalRunRules(shipped.Single(d => d.Id == "loe-revival"));
@@ -1015,6 +1016,68 @@ internal static class Program
         Check(discount.Zone == owner.HandZone && discount.Cost == fireball.Cost - 3,
             "The Upper Hand keeps its cost reduction on redraw");
         Check(RunDeckRules.EditsOf(owner).Count == 0, "redraw adds no new run edits");
+    }
+
+    // Tea Time (ULDA_504, "gain 4 Mana Crystals and draw 2 extra cards for the next boss only"): the Mulligan
+    // choice keeps the normal cardinality (3 for the first player), the bonus cards are dealt after Mulligan
+    // resolves with the ordinary draw machinery, and the Tea Time snapshot fields survive a round trip even when
+    // they are the only run-setup fields set.
+    private static void TeaTimeOpeningDraws()
+    {
+        RunGameConfig(out var game, out var config, extraDraws: 2);
+        game.StartGame();
+        Check(game.Step == Step.BEGIN_MULLIGAN, "StartGame stops at the Mulligan");
+        Check(game.Player1.Choice.Choices.Count == 3 && game.Player1.HandZone.Count == 3,
+            "the Mulligan choice is the normal 3 cards (not 3 + Tea Time bonus)");
+        Check(game.Player1.BaseMana == 4, "the 4 Tea Time mana crystals are already set");
+        Check(Generic.ChoiceMulligan(game.Player1, game.Player1.Choice.Choices.ToList())
+            && Generic.ChoiceMulligan(game.Player2, game.Player2.Choice.Choices.ToList()),
+            "both players keep their whole Mulligan hand");
+        game.MainBegin();
+        Check(game.Player1.HandZone.Count == 6 && game.Player1.BaseMana == 5 && game.Player2.HandZone.Count == 4,
+            "after Mulligan and the Turn 1 draw: 3 opening + 2 Tea Time bonus + 1 turn draw, and 4 bonus crystals + 1 Turn 1 crystal");
+
+        // The Tea Time fields persist even when no other run-setup field is set (snapshot format version 7);
+        // without them the snapshot stays a version 6 (or lower when no run-setup field is set at all).
+        RunGameConfig(out var plain, out _, extraDraws: 0, startingMana: 0);
+        plain.StartGame();
+        var restoredPlain = EngineGame.LoadSnapshot(plain.SaveSnapshot());
+        Check(restoredPlain.SnapshotRunSetup.Player1ExtraOpeningDraws == 0
+            && !restoredPlain.SnapshotRunSetup.Player1SkipOpeningDraws && !restoredPlain.SnapshotRunSetup.Player2SkipOpeningDraws,
+            "a run setup without Tea Time fields restores without them");
+        RunGameConfig(out var teaOnly, out var teaOnlyConfig, extraDraws: 2, startingMana: 0);
+        teaOnlyConfig.SkipCoin = false;
+        teaOnly.StartGame();
+        var restoredTeaOnly = EngineGame.LoadSnapshot(teaOnly.SaveSnapshot());
+        Check(restoredTeaOnly.SnapshotRunSetup.Player1ExtraOpeningDraws == 2
+            && !restoredTeaOnly.SnapshotRunSetup.Player1SkipOpeningDraws && !restoredTeaOnly.SnapshotRunSetup.Player2SkipOpeningDraws,
+            "Player1ExtraOpeningDraws round-trips even when it is the only run-setup field set");
+        RunGameConfig(out var tea, out var teaConfig, extraDraws: 2, startingMana: 0);
+        teaConfig.SkipCoin = false;
+        teaConfig.Player1SkipOpeningDraws = true;
+        teaConfig.Player2SkipOpeningDraws = true;
+        tea.StartGame();
+        var restored = EngineGame.LoadSnapshot(tea.SaveSnapshot());
+        Check(restored.SnapshotRunSetup.Player1ExtraOpeningDraws == 2
+            && restored.SnapshotRunSetup.Player1SkipOpeningDraws && restored.SnapshotRunSetup.Player2SkipOpeningDraws,
+            "a Tea Time run setup round-trips its extra draws and skip flags");
+
+        RunGameConfig(out var bad, out _, extraDraws: 11);
+        Throws<ArgumentOutOfRangeException>(() => bad.StartGame(), "extra opening draws outside 0..10 fail fast");
+        RunGameConfig(out var negative, out _, extraDraws: -1);
+        Throws<ArgumentOutOfRangeException>(() => negative.StartGame(), "negative extra opening draws fail fast");
+    }
+
+    private static void RunGameConfig(out EngineGame game, out GameConfig config, int extraDraws, int startingMana = 4)
+    {
+        config = new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 20).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 20).ToList(),
+            Player1ExtraOpeningDraws = extraDraws, Player1StartingMana = startingMana,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = false, History = true,
+        };
+        game = new EngineGame(config);
     }
 
     private static void RewardTable(IReadOnlyList<RunDefinition> shipped)
