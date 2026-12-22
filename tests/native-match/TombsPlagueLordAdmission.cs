@@ -53,10 +53,11 @@ internal static partial class Program
             int weaponId = oldHero.Weapon.Id;
             if (madeOfMurlocs) LeaveBoardSummon(match, boss, "CS2_168");
             actor.UsedMana = 0;
-            var spell = Generic.DrawCard(actor, Cards.FromId("CS2_062"));
+            bool frostbolt = phase == 1 && lord == "ULDA_BOSS_37h";
+            var spell = Generic.DrawCard(actor, Cards.FromId(frostbolt ? "CS2_024" : "CS2_062"));
             FlushFieldHistory(match);
             int cursor = capture.Packets.Count;
-            Check(game.Process(PlayCardTask.Any(actor, spell)), "Hellfire crosses a Plague Lord's threshold");
+            Check(game.Process(PlayCardTask.Any(actor, spell, frostbolt ? oldHero : null)), "the spell crosses a Plague Lord's threshold");
             FlushFieldHistory(match);
 
             var rows = History(capture, cursor);
@@ -93,6 +94,9 @@ internal static partial class Program
                     && rows[full].FullEntity.Tags.All(tag => tag.Name != (int)GameTag.SUPPRESS_ALL_SUMMON_VO),
                     label + " enables standard summon FX and voice");
             }
+            if (frostbolt)
+                Check(hero.IsFrozen && TombsWireTag(rows, hero.Id, GameTag.FROZEN, 1)
+                    && !TombsWireTag(rows, oldHero.Id, GameTag.FROZEN, 1), label + " freezes the new portrait on the wire");
             CheckReplacementBlocks(rows, label);
         }
         TombsAdmit("tombs-plague-lord-transition", lord, seat, capture.HistorySnapshots(), game);

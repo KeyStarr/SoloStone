@@ -38,6 +38,7 @@ namespace SabberStoneCore.Actions
 
         internal static int DamageCharacter(IPlayable source, ICharacter target, int amount, bool applySpellDmg, int? waveArtificers)
         {
+            target = HeroSwapRules.ResolvePhaseHero(target);
             // Hero powers keep their own bonuses even when a legacy task requests spell scaling.
             if (applySpellDmg && source is Spell)
                 amount = SpellDamageRules.Amount(source, amount);
@@ -417,6 +418,7 @@ namespace SabberStoneCore.Actions
         internal static void AddEnchantment(in Game g, in Card definition, in IPlayable creator, IEntity target, bool showHandBuff,
             int num1 = -1, int num2 = -1, int entityId = 0, Card capturedCard = null)
 		{
+			target = HeroSwapRules.ResolvePhaseHero(target);
 			var enchantmentCard = Loader.ClassicMatchCatalog.Resolve(g, definition);
 			Power power = enchantmentCard.Power;
             using var statGain = StatGainRules.Begin(target, creator, enchantmentCard);

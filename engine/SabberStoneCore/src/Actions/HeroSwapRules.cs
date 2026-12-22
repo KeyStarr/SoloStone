@@ -44,6 +44,7 @@ namespace SabberStoneCore.Actions
 			previous[PayloadRules.HeroPhaseSuccessor] = hero.Id;
 			previous.Weapon = null;
 			hero.DamageTakenThisTurn = previous.DamageTakenThisTurn;
+			CarryEffects(previous, hero);
 			RebindAuras(owner, previous, hero);
 			foreach (var attachment in previous.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
 				attachment.MoveHeroAttachment(hero);
@@ -55,14 +56,63 @@ namespace SabberStoneCore.Actions
 			return hero;
 		}
 
-		// Damage can swap the portrait before the attack or damage event finishes updating combat state.
-		internal static ICharacter CurrentPhaseCombatant(ICharacter character)
+		private static void CarryEffects(Hero previous, Hero hero)
 		{
-			while (character is Hero hero && hero.Controller.Hero != hero
-				&& hero.Game.IdEntityDic.TryGetValue(hero[PayloadRules.HeroPhaseSuccessor], out var entity)
-				&& entity is Hero successor)
-				character = successor;
-			return character;
+			var modifiedTags = new HashSet<GameTag>();
+			if (previous.AppliedEnchantments != null)
+				foreach (var attachment in previous.AppliedEnchantments)
+					if (attachment.Power.Enchant is { } enchant)
+						foreach (var effect in enchant.Effects)
+							modifiedTags.Add(effect.Tag);
+
+			var expiry = hero.Game.OneTurnEffects;
+			for (int i = 0; i < expiry.Count; i++)
+			{
+				var (id, effect) = expiry[i];
+				if (id != previous.Id) continue;
+				modifiedTags.Add(effect.Tag);
+				expiry[i] = (hero.Id, effect);
+			}
+
+			// Expiring enchantment actors keep their existing registration and expiry through MoveHeroAttachment.
+			// Carry the realized native state once. Aura instances rebind their own contributions.
+			if (previous._modifiedCantBeTargetedBySpells is bool untargetable)
+				hero.CantBeTargetedBySpells = untargetable;
+			if (previous._modifiedImmune is bool immune)
+				hero.IsImmune = immune;
+			if (previous._modifiedTaunt is bool taunt)
+				hero.HasTaunt = taunt;
+			if (previous._modifiedStealth is bool stealth)
+				hero.HasStealth = stealth;
+			foreach (GameTag tag in modifiedTags)
+			{
+				if (tag is GameTag.ATK or GameTag.HEALTH or GameTag.DAMAGE or GameTag.ARMOR or GameTag.FROZEN
+					or GameTag.EXHAUSTED or GameTag.CANT_BE_TARGETED_BY_SPELLS or GameTag.CANT_BE_TARGETED_BY_HERO_POWERS
+					or GameTag.IMMUNE or GameTag.TAUNT or GameTag.STEALTH or GameTag.COST)
+					continue;
+				if (previous.NativeTags.TryGetValue(tag, out int value)) hero[tag] = value;
+			}
+
+			// Cost expiry scans the overlay on its owning entity rather than using OneTurnEffects.
+			hero._costOverlay = previous._costOverlay;
+			previous._costOverlay = null;
+		}
+
+		// Follow only explicit phase links. A hero replaced by a normal hero card has no successor link.
+		internal static T ResolvePhaseHero<T>(T entity) where T : class, IEntity
+			=> entity is Hero hero && hero.Controller.Hero is T active && active != entity && HasPhaseSuccessor(hero, active.Id)
+				? active : entity;
+
+		internal static bool HasPhaseSuccessor(Hero previous, int successorId)
+		{
+			while (previous[PayloadRules.HeroPhaseSuccessor] > previous.Id
+				&& previous.Game.IdEntityDic.TryGetValue(previous[PayloadRules.HeroPhaseSuccessor], out var entity)
+				&& entity is Hero successor && successor.Controller == previous.Controller)
+			{
+				if (successor.Id == successorId) return true;
+				previous = successor;
+			}
+			return false;
 		}
 
 		/// <summary>Moves the controller's "your hero" triggers and hero-targeted auras to the new hero (AdaptiveEffect.RebindHero, HERO

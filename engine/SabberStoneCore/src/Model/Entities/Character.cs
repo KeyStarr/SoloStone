@@ -570,7 +570,7 @@ namespace SabberStoneCore.Model.Entities
 
 			if (hero != null)
 			{
-				var current = (Hero)Actions.HeroSwapRules.CurrentPhaseCombatant(hero);
+				var current = Actions.HeroSwapRules.ResolvePhaseHero(hero);
 				current.DamageTakenThisTurn = Actions.DamageArithmetic.Add(current.DamageTakenThisTurn, amount);
 			}
 
@@ -976,11 +976,17 @@ namespace SabberStoneCore.Model.Entities
 			get => CantBeTargetedBySpellsNoCache || Actions.CoopRules.BlocksTargetedSpell(this);
 			set
 			{
+				bool spellsBefore = _history && CantBeTargetedBySpells;
+				bool powersBefore = _history && CantBeTargetedByHeroPowers;
 				_modifiedCantBeTargetedBySpells = value;
 				if (_history)
 				{
-					base[GameTag.CANT_BE_TARGETED_BY_SPELLS] = value ? 1 : 0;
-					base[GameTag.CANT_BE_TARGETED_BY_HERO_POWERS] = value ? 1 : 0;
+					_data[GameTag.CANT_BE_TARGETED_BY_SPELLS] = value ? 1 : 0;
+					_data[GameTag.CANT_BE_TARGETED_BY_HERO_POWERS] = value ? 1 : 0;
+					if (spellsBefore != CantBeTargetedBySpells)
+						Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Id, GameTag.CANT_BE_TARGETED_BY_SPELLS, CantBeTargetedBySpells ? 1 : 0));
+					if (powersBefore != CantBeTargetedByHeroPowers)
+						Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Id, GameTag.CANT_BE_TARGETED_BY_HERO_POWERS, CantBeTargetedByHeroPowers ? 1 : 0));
 				}
 			}
 		}
@@ -1033,8 +1039,11 @@ namespace SabberStoneCore.Model.Entities
 			get => (AuraEffects?.Immune > 0) || _modifiedImmune == true || IsAttacking && this[GameTag.IMMUNE_WHILE_ATTACKING] > 0;
 			set
 			{
+				bool before = _history && IsImmune;
 				_modifiedImmune = value;
-				base[GameTag.IMMUNE] = value ? 1 : 0;
+				_data[GameTag.IMMUNE] = value ? 1 : 0;
+				if (_history && before != IsImmune)
+					Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Id, GameTag.IMMUNE, IsImmune ? 1 : 0));
 			}
 		}
 

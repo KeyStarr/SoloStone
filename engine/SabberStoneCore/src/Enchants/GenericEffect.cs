@@ -599,6 +599,16 @@ namespace SabberStoneCore.Enchants
 	{
 		public override GameTag Tag => GameTag.CANT_BE_TARGETED_BY_SPELLS;
 
+		public override void Apply(Character entity, EffectOperator @operator, int value)
+		{
+			if (@operator != EffectOperator.SET)
+				throw new ArgumentOutOfRangeException(nameof(@operator), @operator, null);
+			entity.CantBeTargetedBySpells = value > 0;
+		}
+
+		public override void Remove(Character entity, EffectOperator @operator, int value)
+			=> entity.CantBeTargetedBySpells = false;
+
 		protected override ref int GetAuraRef(AuraEffects auraEffects)
 		{
 			return ref auraEffects._data[2];
