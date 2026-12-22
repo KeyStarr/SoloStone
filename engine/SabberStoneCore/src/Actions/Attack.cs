@@ -53,6 +53,19 @@ namespace SabberStoneCore.Actions
 				}
 			};
 
+		// Forced combat keeps normal attack allowance and events, without letting a swing (whether
+		// executed, rejected, or trigger-canceled) corrupt the controller's turn option counter.
+		internal static bool ForcedAttack(Controller controller, ICharacter attacker, ICharacter defender, bool skipDeathPhase = false)
+		{
+			Game game = controller.Game;
+			EventMetaData context = game.CurrentEventData;
+			int before = controller.NumOptionsPlayedThisTurn;
+			bool accepted = AttackBlock(controller, attacker, defender, true, skipDeathPhase);
+			controller.NumOptionsPlayedThisTurn = before;
+			game.CurrentEventData = context;
+			return accepted;
+		}
+
 		private static bool RunAttackBlock(Controller c, ICharacter source, ICharacter target,
 			bool skipPrePhase, bool skipDeathPhase, bool returnToAction)
 		{

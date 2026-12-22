@@ -705,7 +705,7 @@ public sealed class TurnPlannerJob : INodeJob
         beam = new TurnBeam(state, score, own, GoldenAblation.OwnBeamWidth > 0 ? GoldenAblation.OwnBeamWidth : profile.Budget.OwnBeamWidth, false, evaluator, inputs, profile.Budget.Dedupe,
             profile.Budget.Brain != null && profile.Budget.Brain.Prune, firstAction, heldSources,
             (normalReplyLimit > 2 || soulPyre && normalReplyLimit == 2
-                || refit && this.cap >= 3 * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, state.HasOwnSecrets) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"), profile.Arena);
+                || refit && this.cap >= (soulPyre ? 2 : 3) * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, state.HasOwnSecrets) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"), profile.Arena);
         Result = new PlannedTurn { Value = state.Evaluate(evaluator), Stop = SearchStop.Nodes };
     }
     // Fewer samples of an unchanged reply beat no reply: K4/R160 agreed with K14 on the diagnosed position, and K1 swung

@@ -1870,8 +1870,12 @@ namespace SabberStoneCore.Model
 
 		private void MarkMinionsWithNoHealth()
 		{
-			// A pending victim may have left play. Rebuild from both boards so a missing queue entry
-			// cannot hide lethal Health or an explicit destruction mark.
+			// A pending victim may have left play. Clear any stale off-board destruction mark before
+			// rebuilding from both boards so a bounced minion cannot die on replay, while on-board
+			// lethal Health or explicit destruction marks are always reconciled into DeadMinions.
+			foreach (Minion pending in DeadMinions)
+				if (pending.Zone != pending.Controller.BoardZone)
+					pending.ToBeDestroyed = false;
 			DeadMinions.Clear();
 			foreach (Controller player in _players)
 				foreach (Minion minion in player.BoardZone)

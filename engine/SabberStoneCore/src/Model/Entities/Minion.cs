@@ -749,13 +749,13 @@ namespace SabberStoneCore.Model.Entities
 
 			set
 			{
-				if (value && IsDormant) return;
+				if (value && (IsDormant || Zone != Controller.BoardZone)) return;
 				// Destroying it explicitly, or resetting it, ends the damage-only wound.
 				NativeTags.Remove(Actions.HealingRules.DamageWound);
 				if (value == base.ToBeDestroyed)
 					return;
 				base.ToBeDestroyed = value;
-				if (value && Zone == Controller.BoardZone && !Game.DeadMinions.Contains(this))
+				if (value && !Game.DeadMinions.Contains(this))
 					Game.DeadMinions.Add(this);
 			} 
 		}

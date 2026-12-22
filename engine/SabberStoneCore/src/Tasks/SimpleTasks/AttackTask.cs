@@ -40,13 +40,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			if (attackers[0] is not ICharacter attacker || defenders[0] is not ICharacter defender)
 				return TaskState.STOP;
 
-			EventMetaData temp = game.CurrentEventData;
-			bool accepted = Generic.AttackBlock.Invoke(attacker.Controller, attacker, defender, true, false);
-			game.CurrentEventData = temp;
-
-			if (!accepted) return TaskState.STOP;
-			attacker.Controller.NumOptionsPlayedThisTurn--;
-			return TaskState.COMPLETE;
+			return Generic.ForcedAttack(attacker.Controller, attacker, defender, skipDeathPhase: false)
+				? TaskState.COMPLETE
+				: TaskState.STOP;
 		}
 	}
 }

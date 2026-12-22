@@ -45,6 +45,17 @@ public static class AdventureMissionRules
         mission > 0 && missionAdventure == adventure && missionMode == mode ? mission : 0;
 
     public static int ForPlay(int selected, int shown) => selected != 0 ? selected : shown;
+
+    public static bool CompleteOfflineBookPopup(bool loggedIn, bool inRunMode, bool hasChapters,
+        bool inAdventureScene, bool inLocationSelect, Action callback)
+    {
+        if (loggedIn || !inRunMode || !hasChapters || !inAdventureScene || !inLocationSelect) return false;
+        callback?.Invoke();
+        return true;
+    }
+
+    public static bool IgnoreSelectionWrite(bool hasLoadoutSelection, bool runOnDisplay) =>
+        !hasLoadoutSelection || runOnDisplay;
 }
 
 // The run as the client's Dungeon Crawl display reads it: subkeys of the run mode's server save key (client enum

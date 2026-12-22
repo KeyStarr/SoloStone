@@ -241,14 +241,14 @@ internal static class NativeRunModes
 
     // Offline adventure book completion coroutines disable Book input and wait for PopupDisplayManager.ShowAnyOutstandingPopups(Action),
     // which only processes when Network.IsLoggedIn(). Complete the callback locally so the Book restores interaction at 5/5.
-    private static bool CompleteBookOutstandingPopups(Action __0)
-    {
-        if (Network.IsLoggedIn() || !InRunMode || Shown?.Chapters.Count <= 0) return true;
-        if (!SceneMgr.IsInitialized() || SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE) return true;
-        if (AdventureConfig.Get()?.CurrentSubScene != Assets.AdventureData.Adventuresubscene.LOCATION_SELECT) return true;
-        __0?.Invoke();
-        return false;
-    }
+    private static bool CompleteBookOutstandingPopups(Action __0) =>
+        !AdventureMissionRules.CompleteOfflineBookPopup(
+            Network.IsLoggedIn(),
+            InRunMode,
+            Shown?.Chapters.Count > 0,
+            SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.ADVENTURE,
+            AdventureConfig.Get()?.CurrentSubScene == Assets.AdventureData.Adventuresubscene.LOCATION_SELECT,
+            __0);
 
     private static bool NoUtilRequests(ref bool __result)
     {
@@ -1764,10 +1764,9 @@ internal static class NativeRunModes
 
     private static void UpdateSelection(RunDefinition definition, RunDifficulty difficulty, RunState run, RunAdmission admission, RunWrite write)
     {
-        if (!HasLoadoutSelection(definition)) return;
         // Native loadout pickers can flush selection subkeys while an active or ended run is still on display;
         // ignore those stale writes cleanly instead of failing the save, since StartRun validates fresh selections.
-        if (run?.OnDisplay == true) return;
+        if (AdventureMissionRules.IgnoreSelectionWrite(HasLoadoutSelection(definition), run?.OnDisplay == true)) return;
         if (Shown != definition || ShownDifficulty != difficulty)
             throw new InvalidOperationException("Run selection belongs to a different adventure or active run.");
         if (write.Kind == RunWriteKind.SelectMission)

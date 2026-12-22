@@ -1023,6 +1023,21 @@ internal static class Program
             && AdventureMissionRules.Kept(15, 2, 3, 2, 4) == 0 && AdventureMissionRules.Kept(15, 2, 3, 5, 3) == 0
             && AdventureMissionRules.ForPlay(15, 16) == 15 && AdventureMissionRules.ForPlay(0, 16) == 16,
             "book Play preserves the selected mission only within the same adventure and difficulty");
+        int popupCallbacks = 0;
+        Check(AdventureMissionRules.CompleteOfflineBookPopup(false, true, true, true, true, () => popupCallbacks++)
+            && popupCallbacks == 1,
+            "offline chapter book completion popup completes callback exactly once");
+        Check(!AdventureMissionRules.CompleteOfflineBookPopup(true, true, true, true, true, () => popupCallbacks++)
+            && !AdventureMissionRules.CompleteOfflineBookPopup(false, false, true, true, true, () => popupCallbacks++)
+            && !AdventureMissionRules.CompleteOfflineBookPopup(false, true, false, true, true, () => popupCallbacks++)
+            && !AdventureMissionRules.CompleteOfflineBookPopup(false, true, true, false, true, () => popupCallbacks++)
+            && !AdventureMissionRules.CompleteOfflineBookPopup(false, true, true, true, false, () => popupCallbacks++)
+            && popupCallbacks == 1,
+            "book popup helper passes through when online or outside chapter book LOCATION_SELECT");
+        Check(AdventureMissionRules.IgnoreSelectionWrite(false, false)
+            && AdventureMissionRules.IgnoreSelectionWrite(true, true)
+            && !AdventureMissionRules.IgnoreSelectionWrite(true, false),
+            "active-run picker writes are ignored while fresh loadout selections are still validated");
         Check(new EncounterSpec { PlayerDeck = new string[0], PlayerHasNoDeck = true }.ReplacesPlayerDeck
             && !new EncounterSpec { PlayerDeck = new string[0] }.ReplacesPlayerDeck, "explicit empty player deck replaces the ordinary deck");
         int[] commands = { 236, 237, 238, 239, 443 };

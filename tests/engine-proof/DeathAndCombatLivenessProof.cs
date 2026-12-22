@@ -18,6 +18,8 @@ internal static class DeathAndCombatLivenessProof
         ExpiringHealth();
         DeferredSummon();
         DeadTaunt();
+        ForcedAttackOptionCounter();
+        HasAnyValidAttackTargetsMatchesValidTargets();
         foreach (bool attackerDies in new[] { false, true })
         {
             foreach (bool skipPrePhase in new[] { false, true })
@@ -37,22 +39,33 @@ internal static class DeathAndCombatLivenessProof
         var flaggedAlive = Summon(p, "FP1_007");
         var restored = Summon(p, "CS2_182");
         var offBoard = (Minion)Add(p, "CS2_182");
+        var bounced = Summon(p, "CS2_182");
         zero.BaseHealth = flaggedZero.BaseHealth = 0;
         flaggedZero.ToBeDestroyed = flaggedAlive.ToBeDestroyed = true;
+        bounced.ToBeDestroyed = true;
+        p.HandZone.MoveTo(bounced); // left play after being marked on board
         g.DeadMinions.Clear();
-        offBoard.ToBeDestroyed = true;
-        g.DeadMinions.Add(offBoard); // stale queue from before the entity left play
+        g.DeadMinions.Add(bounced); // stale queue from before the entity left play
+        offBoard.ToBeDestroyed = true; // must be ignored off-board
+        g.DeadMinions.Add(offBoard);
         restored.BaseHealth = 0;
         restored.BaseHealth = 5;
 
         Core2026Proof.Check(zero.Damage == 0 && !zero.ToBeDestroyed && flaggedZero.ToBeDestroyed
-            && flaggedAlive.ToBeDestroyed && flaggedAlive.Health > 0, "three distinct lethal states before cleanup");
+            && flaggedAlive.ToBeDestroyed && flaggedAlive.Health > 0 && !offBoard.ToBeDestroyed,
+            "three distinct lethal states before cleanup and no off-board destruction mark");
         g.DeathProcessingAndAuraUpdate();
-        Core2026Proof.Check(g.DeadMinions.Count == 0 && offBoard.Zone == p.HandZone && restored.Zone == p.BoardZone,
-            "cleanup prunes off-board entries and evaluates final Health after the effect");
+        Core2026Proof.Check(g.DeadMinions.Count == 0 && offBoard.Zone == p.HandZone && bounced.Zone == p.HandZone
+            && !offBoard.ToBeDestroyed && !bounced.ToBeDestroyed && restored.Zone == p.BoardZone,
+            "cleanup prunes off-board entries, clears bounced marks, and evaluates final Health after the effect");
         Core2026Proof.Check(g.HistoryFacts.Query.Deaths().Select(d => d.EntityId).SequenceEqual(new[] { zero.Id, flaggedZero.Id, flaggedAlive.Id }),
             "raw lethal Health and both orphaned flags die once in play order");
         Core2026Proof.Check(p.BoardZone.Count(m => m.Card.Id == "FP1_007t") == 1, "hard-destroyed egg hatches once");
+        p.BaseMana = 10; p.UsedMana = 0;
+        Core2026Proof.Check(g.Process(PlayCardTask.Any(p, offBoard)) && offBoard.Zone == p.BoardZone && offBoard.Health > 0,
+            "off-board minion survives when played later at positive Health");
+        Core2026Proof.Check(g.Process(PlayCardTask.Any(p, bounced)) && bounced.Zone == p.BoardZone && bounced.Health > 0,
+            "bounced previously-marked minion survives when replayed at positive Health");
     }
 
     private static void UntouchableMinionsStayInPlay()
@@ -178,5 +191,52 @@ internal static class DeathAndCombatLivenessProof
             && attacker.Damage == 0 && defender.Damage == 0 && afterAttacks == 0
             && !attacker.IsAttacking && !defender.IsDefending && victim.Zone == victim.Controller.GraveyardZone,
             "attack or target trigger cancels combat damage when a participant reaches zero Health");
+    }
+
+    private static void ForcedAttackOptionCounter()
+    {
+        // Successful forced attack preserves NumOptionsPlayedThisTurn.
+        var g = HistoryFactsProof.Fixture();
+        var p = g.Player1;
+        var a = Summon(p, "CS2_182");
+        var d = Summon(p.Opponent, "CS2_182");
+        p.NumOptionsPlayedThisTurn = 0;
+        Core2026Proof.Check(new AttackTask(EntityType.SOURCE, EntityType.TARGET).Process(g, p, a, d) == TaskState.COMPLETE
+            && p.NumOptionsPlayedThisTurn == 0 && d.Damage == a.AttackDamage,
+            "successful forced attack preserves option counter");
+
+        // Rejected forced attack (dead defender) preserves NumOptionsPlayedThisTurn.
+        d.BaseHealth = 0;
+        Core2026Proof.Check(new AttackTask(EntityType.SOURCE, EntityType.TARGET).Process(g, p, a, d) == TaskState.STOP
+            && p.NumOptionsPlayedThisTurn == 0,
+            "rejected forced attack preserves option counter");
+
+        // Trigger-canceled forced attack (Freezing Trap) never decrements counter below zero.
+        var g2 = HistoryFactsProof.Fixture();
+        var trap = Play(g2, g2.Player1, "EX1_611");
+        End(g2);
+        var p2 = g2.CurrentPlayer;
+        var a2 = Summon(p2, "CS2_182");
+        var d2 = Summon(p2.Opponent, "CS2_182");
+        p2.NumOptionsPlayedThisTurn = 0;
+        Core2026Proof.Check(new AttackTask(EntityType.SOURCE, EntityType.TARGET).Process(g2, p2, a2, d2) == TaskState.COMPLETE
+            && a2.Zone == p2.HandZone && p2.NumOptionsPlayedThisTurn == 0 && trap.Zone == p2.Opponent.GraveyardZone,
+            "trigger-canceled forced attack never corrupts option counter");
+    }
+
+    private static void HasAnyValidAttackTargetsMatchesValidTargets()
+    {
+        var g = HistoryFactsProof.Fixture();
+        var p = g.Player1;
+        var rush = Summon(p, "GIL_113"); // Rush minion on summoning turn (AttackableByRush)
+        var deadEnemy = Summon(p.Opponent, "CS2_182");
+        deadEnemy.BaseHealth = 0;
+        Core2026Proof.Check(rush.AttackableByRush && !rush.ValidAttackTargets.Any(),
+            "Rush minion with only dead enemy minions has no valid attack targets");
+        var ready = Summon(p, "CS2_182");
+        ready.IsExhausted = false;
+        p.Opponent.Hero.HasStealth = true;
+        Core2026Proof.Check(!ready.ValidAttackTargets.Any() && !ready.HasAnyValidAttackTargets,
+            "ready attacker with Stealthed hero and only dead enemy minions has no valid attack targets");
     }
 }

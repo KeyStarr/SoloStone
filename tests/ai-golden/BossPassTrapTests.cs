@@ -103,6 +103,13 @@ public static class BossPassTrapTests
             Check(job.Result.Line[0].Source == taunt.EntityId,
                 "Tekahn must use Sen'jin to defend without burning extra health: " + PlannerTests.Describe(job.Result));
         }
+        // Tight node cap (2,100) starts at 0 planned replies and refits to 2; defensive margins must still be enabled.
+        var refitJob = TurnPlanner.Job(view, NpcCatalog.All[0], Midrange, 71, 2100);
+        Run(refitJob);
+        Check(refitJob.DiagnosticReplies.Any(n => n.Actions.Count == 0)
+            && refitJob.DiagnosticReplies.Any(n => n.Actions.Count == 1 && n.Actions[0].Source == taunt.EntityId)
+            && refitJob.Result.Line[0].Source == taunt.EntityId,
+            "capped Soul Pyre refit (0->2 replies) must still reserve and pick Sen'jin Taunt: " + PlannerTests.Describe(refitJob.Result));
     }
 
     public static void TestCarouselDevelopsThroughRotation()
