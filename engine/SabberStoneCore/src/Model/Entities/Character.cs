@@ -380,7 +380,7 @@ namespace SabberStoneCore.Model.Entities
 			Game game = Game;
 			using var damageHit = _history ? game.PowerHistory.DamageHit() : null;
 			var hero = this as Hero;
-            bool lightcaller = combat && source is Hero attackingHero && attackingHero.Weapon?.Card.Id == "BE_000"
+            bool lightcaller = combat && Actions.HeroSwapRules.ResolvePhaseHero(source) is Hero attackingHero && attackingHero.Weapon?.Card.Id == "BE_000"
                 || source is Weapon weaponSource && weaponSource.Card.Id == "BE_000";
 			var minion = this as Minion;
             if (!fatigue && !outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
@@ -553,20 +553,23 @@ namespace SabberStoneCore.Model.Entities
 			game.TriggerManager.OnDealDamageTrigger(source);
 
 			// Check if the source is Overkill; a corpse hit is not a fresh death and fires none.
-			if (!fatigue && !corpseHit && source.HasOverkill && source.Controller == game.CurrentPlayer && Health < 0)
+			var keywordSource = combat ? Actions.HeroSwapRules.ResolvePhaseHero(source) : source;
+			if (!fatigue && !corpseHit && keywordSource.HasOverkill && keywordSource.Controller == game.CurrentPlayer && Health < 0)
 			{
-				game.Log(LogLevel.VERBOSE, BlockType.TRIGGER, "TakeDamage", !_logging ? "" : $"{source}' Overkill is triggered.");
+				game.Log(LogLevel.VERBOSE, BlockType.TRIGGER, "TakeDamage", !_logging ? "" : $"{keywordSource}' Overkill is triggered.");
 
-				ISimpleTask task = source is Hero h ? h.Weapon.Card.Power.OverkillTask : source.Card.Power.OverkillTask;
-				game.TaskQueue.Enqueue(task, source.Controller, source, null);
+				ISimpleTask task = keywordSource is Hero h ? h.Weapon.Card.Power.OverkillTask : keywordSource.Card.Power.OverkillTask;
+				game.TaskQueue.Enqueue(task, keywordSource.Controller, keywordSource, null);
 			}
 
 			game.ProcessTasks();
 			game.TaskQueue.EndEvent();
 			game.CurrentEventData = temp;
 
-            if (!fatigue && (source.HasLifeSteal || lightcaller))
-                Actions.HealingRules.Lifesteal(source, dealt, lightcaller);
+            // Damage reactions can replace the source hero and move its weapon before Lifesteal resolves.
+            keywordSource = combat ? Actions.HeroSwapRules.ResolvePhaseHero(source) : source;
+            if (!fatigue && (keywordSource.HasLifeSteal || lightcaller))
+                Actions.HealingRules.Lifesteal(keywordSource, dealt, lightcaller);
 
 			if (hero != null)
 			{
@@ -582,7 +585,11 @@ namespace SabberStoneCore.Model.Entities
 
         private static IPlayable PoisonousDamageSource(IPlayable source, bool combat)
         {
-            if (combat && source is Hero hero && hero.Weapon?.Poisonous == true) return hero.Weapon;
+            if (combat)
+            {
+                source = Actions.HeroSwapRules.ResolvePhaseHero(source);
+                if (source is Hero hero && hero.Weapon?.Poisonous == true) return hero.Weapon;
+            }
             if (source is Minion minion) return minion.Poisonous ? minion : null;
             if (source is Spell && source.Controller != null
                 && (CardSets.Client.WildEffectHooks.PoisonousSpells?.Invoke(source.Controller) ?? false))

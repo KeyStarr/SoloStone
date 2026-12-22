@@ -431,6 +431,58 @@ internal static class TombsPlagueLordTests
     }
 
     [CardTest("ULDA_BOSS_37h2")]
+    private static void GraveVengeanceHealsThePhaseHeroAfterEyeForAnEye()
+    {
+        Game game = LordGame("ULDA_BOSS_37h", "ULDA_BOSS_37p1", 201, Phase(200, "ULDA_BOSS_37p2", "ULDA_BOSS_37h2"));
+        H.Play(game, "EX1_132");
+        H.EndTurn(game);
+        var boss = game.Player2;
+        var previous = boss.Hero;
+        previous.AddWeapon((Weapon)Entity.FromCard(boss, Cards.FromId("ICC_829t")));
+
+        H.Attack(game, previous, game.Player1.Hero);
+
+        H.Eq("ULDA_BOSS_37h2", boss.Hero.Card.Id, "Eye for an Eye starts Phase 2");
+        H.Eq(200, boss.Hero.Health, "Grave Vengeance heals the active hero after 5 reflected damage");
+        H.Eq(25, game.Player1.Hero.Health, "the weapon hits for 5 damage");
+    }
+
+    [CardTest("ULDA_BOSS_37h2")]
+    private static void GraveVengeanceHealsThePhaseHeroOnRetaliation()
+    {
+        Game game = LordGame("ULDA_BOSS_37h", "ULDA_BOSS_37p1", 201, Phase(200, "ULDA_BOSS_37p2", "ULDA_BOSS_37h2"));
+        var boss = game.Player2;
+        var previous = boss.Hero;
+        previous.AddWeapon((Weapon)Entity.FromCard(boss, Cards.FromId("ICC_829t")));
+        previous[GameTag.ATK] = 2;
+        var attacker = H.Summon(game.Player1, Yeti);
+
+        H.Attack(game, attacker, previous);
+
+        H.Eq("ULDA_BOSS_37h2", boss.Hero.Card.Id, "combat damage starts Phase 2");
+        H.Eq(199, boss.Hero.Health, "Grave Vengeance heals the successor for 2 retaliation damage");
+        H.Eq(3, attacker.Health, "the attacker takes the defender's 2 damage");
+    }
+
+    [CardTest("ULDA_BOSS_37h2")]
+    private static void WretchedTillerPublishesOneDefendingPairForThePhaseHero()
+    {
+        Game game = LordGame("ULDA_BOSS_37h", "ULDA_BOSS_37p1", 201, Phase(200, "ULDA_BOSS_37p2", "ULDA_BOSS_37h2"));
+        var boss = game.Player2;
+        var previous = boss.Hero;
+        var tiller = H.Summon(game.Player1, "ICC_468");
+
+        H.Attack(game, tiller, previous);
+
+        H.Eq("ULDA_BOSS_37h2", boss.Hero.Card.Id, "Wretched Tiller starts Phase 2 before combat damage");
+        H.Eq(198, boss.Hero.Health, "the successor takes the combat hit");
+        var defending = game.PowerHistory.Last.OfType<PowerHistoryTagChange>()
+            .Where(row => row.Tag == GameTag.DEFENDING).Select(row => (row.EntityId, row.Value));
+        H.Check(defending.SequenceEqual(new[] { (boss.Hero.Id, 1), (boss.Hero.Id, 0) }),
+            "only the successor is marked defending and cleared, once each");
+    }
+
+    [CardTest("ULDA_BOSS_37h2")]
     private static void AttackCanContinueAgainstAPhaseHero()
     {
         Game game = LordGame("ULDA_BOSS_37h", "ULDA_BOSS_37p1", 201, Phase(200, "ULDA_BOSS_37p2", "ULDA_BOSS_37h2"));

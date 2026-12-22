@@ -125,7 +125,7 @@ namespace SabberStoneCore.Actions
                 }
 				Trigger.ValidateTriggers(g, source, SequenceType.Target);
 				g.Resolution.CaptureValidation(SequenceType.Target);
-				if (!AttackPhase.Invoke(c, source, g.CurrentEventData.ForgetfulRedirected ? (ICharacter)g.CurrentEventData.EventTarget : target,
+				if (!AttackPhase.Invoke(c, source, target,
                     skipDeathPhase, skipPrePhase && historyAttack.IsForced))
 				{
 					historyAttack.SetTarget((ICharacter)g.CurrentEventData.EventTarget);
@@ -290,10 +290,14 @@ namespace SabberStoneCore.Actions
 			};
 
 		private static Func<Controller, ICharacter, ICharacter, bool, bool, bool> AttackPhase
-			=> delegate (Controller c, ICharacter source, ICharacter defending, bool noExhaustion, bool forcedAttack)
+			=> delegate (Controller c, ICharacter source, ICharacter publishedDefender, bool noExhaustion, bool forcedAttack)
 			{
 				using var resolution = c.Game.Resolution.Enter(ResolutionKind.AttackDamage, source.Id);
 				Game game = c.Game;
+				// Preparation publishes the phase-resolved declared defender. A redirect can already have moved
+				// the engine flag to a different character while leaving the published flag on that defender.
+				var defending = game.CurrentEventData.ForgetfulRedirected
+					? (ICharacter)game.CurrentEventData.EventTarget : publishedDefender;
 
 				game.TaskQueue.StartEvent();
 				game.TriggerManager.OnTargetTrigger(source);
@@ -301,34 +305,32 @@ namespace SabberStoneCore.Actions
 				game.TaskQueue.EndEvent();
 
 				var beforeTargetTriggers = source;
-				var target = (ICharacter)game.CurrentEventData.EventTarget;
+				var target = HeroSwapRules.ResolvePhaseHero((ICharacter)game.CurrentEventData.EventTarget);
 				FollowPhaseCombatant(game, ref source, GameTag.ATTACKING, GameTag.PROPOSED_ATTACKER, flagsPublished: true);
-				FollowPhaseCombatant(game, ref defending, GameTag.DEFENDING, GameTag.PROPOSED_DEFENDER, flagsPublished: true);
-				target = HeroSwapRules.ResolvePhaseHero(target);
 				game.CurrentEventData.EventSource = HeroSwapRules.ResolvePhaseHero(game.CurrentEventData.EventSource);
 				bool phaseChanged = source != beforeTargetTriggers || target != game.CurrentEventData.EventTarget;
 				game.CurrentEventData.EventTarget = target;
+				if (defending != target)
+				{
+					defending.NativeTags[GameTag.DEFENDING] = 0;
+					target.NativeTags[GameTag.DEFENDING] = 1;
+				}
+				if (publishedDefender != target)
+				{
+					if (game.History)
+						game.PowerHistory.Add(PowerHistoryBuilder.TagChange(publishedDefender.Id, GameTag.DEFENDING, 0));
+					game.ProposedDefender = target.Id;
+					if (game.History)
+						game.PowerHistory.Add(PowerHistoryBuilder.TagChange(target.Id, GameTag.DEFENDING, 1));
+				}
 				if (phaseChanged && CannotContinueAttack(source, target))
 				{
 					source.IsAttacking = false;
-					defending.IsDefending = false;
+					target.IsDefending = false;
 					return false;
 				}
 				var minion = source as Minion;
                 game.Facts.BeginCombat(source, target);
-                if (game.CurrentEventData.ForgetfulRedirected && defending != target)
-                {
-                    defending.NativeTags[GameTag.DEFENDING] = 0;
-                    target.NativeTags[GameTag.DEFENDING] = 1;
-                }
-				if (game.History && game.PowerHistory.CurrentBlock?.Target != target.Id)
-				{
-					int original = game.PowerHistory.CurrentBlock?.Target ?? 0;
-					if (original != 0) game.PowerHistory.Add(PowerHistoryBuilder.TagChange(original, GameTag.DEFENDING, 0));
-					if (game.ProposedDefender != target.Id)
-						game.PowerHistory.Add(PowerHistoryBuilder.TagChange(game.Id, GameTag.PROPOSED_DEFENDER, target.Id));
-					game.PowerHistory.Add(PowerHistoryBuilder.TagChange(target.Id, GameTag.DEFENDING, 1));
-				}
 
 				// Force the game into MAIN_COMBAT step!
 				game.Step = Step.MAIN_COMBAT;
