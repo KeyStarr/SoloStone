@@ -30,6 +30,7 @@ internal static class RetailAnimationCoverageProof
         TransformCue();
         BroxigarShuffleCue();
         TopFrequencyCues();
+        Wave2Cues();
         Console.WriteLine("PASS retail animation coverage: every upgraded and added recipe fires from its real block");
     }
 
@@ -453,6 +454,193 @@ internal static class RetailAnimationCoverageProof
             Cue(game, card, prefab);
             if (player.Choice != null) PlayerDecisionProof.Answer(game, player.Choice.Choices[0]);
         }
+    }
+
+    // Dec 23 Wave 2 high-frequency pass: summon, create, draw, heal and damage cues fire from their real blocks.
+    private static void Wave2Cues()
+    {
+        // Soothsayer's deathrattle heals its damaged hero and summons a six-cost minion, each with its retail cue.
+        var g = New("JAIL_912"); var p = g.Player1;
+        p.Hero.Damage = 6;
+        int health = p.Hero.Health;
+        int board = p.BoardZone.Count;
+        Kill(g, Summon(p, "JAIL_912"));
+        Cue(g, "JAIL_912", "ReuseFX_Shadow_OverrideSpawn_Spirit_Super:1f449f45670cf08458b162abb67ca423",
+            BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
+        Cue(g, "JAIL_912", "ReuseFX_Shadow_Priest_BuffImpact_Heal_Small_Super_WithIdle:b993d06d47cf6ab4e9572a3b6d8e488b",
+            BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
+        Verify(p.Hero.Damage == 0 && p.Hero.Health > health, "JAIL_912 healed its hero");
+        Verify(p.BoardZone.Count > board, "JAIL_912 summoned its six-cost minion");
+
+        // Hook'n'Heave hands a discovered Pirate and summons two Cannoneers.
+        g = New("CAP_105"); p = g.Player1;
+        board = p.BoardZone.Count;
+        Play(g, p, "CAP_105");
+        PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+        Cue(g, "CAP_105", "CAPFX_CaptainCrowley_OverrideSpawn_Super:446a71feee5d0054698edc6e4453a37b");
+        Verify(p.BoardZone.Count == board + 2, "CAP_105 summoned its two Cannoneers");
+
+        // The Jade Coin spends itself on the retail jade golem spawn.
+        g = New("JAIL_504t"); p = g.Player1;
+        board = p.BoardZone.Count;
+        Play(g, p, "JAIL_504t");
+        Cue(g, "JAIL_504t", "CFMFX_JadeGolem_OverrideSpawn:97af83cd6dafbe748a79c92a2f244f41");
+        Verify(p.BoardZone.Count > board, "JAIL_504t summoned its jade golem");
+
+        // Spire of Solitude summons a demon sized to the hand from its location activation.
+        g = New("JAIL_511"); p = g.Player1;
+        var spire = (BoardObject)Play(g, p, "JAIL_511");
+        Add(p, "CS2_182");
+        spire[GameTag.EXHAUSTED] = 0;
+        board = p.BoardZone.Count;
+        Verify(g.Process(p.Options().OfType<ActivateLocationTask>().Single(t => t.Source?.Id == spire.Id)),
+            "JAIL_511 activation accepted");
+        Cue(g, "JAIL_511", "ReuseFX_Generic_OverrideSpawn_FlyIn_Super_Random_Quick:6f2ee64c987206042bf9342df744ee23");
+        Verify(p.BoardZone.Count > board, "JAIL_511 summoned its hand-sized demon");
+
+        // Mother Duck broods three ducklings around herself.
+        g = New("EDR_492"); p = g.Player1;
+        Play(g, p, "EDR_492");
+        Cue(g, "EDR_492", "ReuseFX_Water_OverrideSpawn_Hop_Super_Random:34b7846c67fc0e142bb532d38fdf248b");
+        Verify(p.BoardZone.Count(m => m.Card.Id == "EDR_492t") == 3, "EDR_492 brooded its three ducklings");
+
+        // Sigil of the Seas opens on the owner's next turn start from its retained spell trigger.
+        g = New("CATA_528"); p = g.Player1;
+        Play(g, p, "CATA_528");
+        End(g); End(g);
+        Cue(g, "CATA_528", "WCFX_SigilOfSummoning_OverrideSpawn:9c38df036cc70904285a9b6a3526f677",
+            BlockType.TRIGGER, keyword: 1749);
+        Verify(p.BoardZone.Any(m => m.Card.Id == "CATA_528t"), "CATA_528 opened its sigil");
+
+        // Corpse Cannon's ghoul rises after the hero's weapon swing.
+        g = New("JAIL_450"); p = g.Player1;
+        Play(g, p, "JAIL_450");
+        board = p.BoardZone.Count;
+        Verify(g.Process(HeroAttackTask.Any(p, p.Opponent.Hero)), "JAIL_450 hero swing accepted");
+        Cue(g, "JAIL_450", "ReuseFX_Necrotic_DeathKnight_OverrideSpawn_FromGround_Super_Random:42069975192ed4a4fb2d84d4925509b7",
+            BlockType.TRIGGER);
+        Verify(p.BoardZone.Count > board, "JAIL_450 summoned its ghoul");
+
+        // Twilight Egg's deathrattle hatches the whelp it matured.
+        g = New("CATA_210"); p = g.Player1;
+        var egg = Summon(p, "CATA_210");
+        End(g); End(g);
+        Kill(g, egg);
+        Cue(g, "CATA_210", "ReuseFX_Generic_OverrideSpawn_FlyIn_Super_Random_Quick:6f2ee64c987206042bf9342df744ee23",
+            BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
+        Verify(p.BoardZone.Any(m => m.Card.Id == "CATA_210t"), "CATA_210 hatched its whelp");
+
+        // Horn of Feasting calls its raptor pack.
+        g = New("DINO_136"); p = g.Player1;
+        board = p.BoardZone.Count;
+        Play(g, p, "DINO_136");
+        Cue(g, "DINO_136", "ReuseFX_Beast_OverrideSpawn_Paw_Super_Random:110e3d741c15e0341a4c58d37c9828b5");
+        Verify(p.BoardZone.Count(m => m.Card.Id == "DINO_136t") == 3, "DINO_136 called its raptors");
+
+        // Spellweaver's Brilliance lands its arcane apprentice.
+        g = New("CATA_452"); p = g.Player1;
+        board = p.BoardZone.Count;
+        Play(g, p, "CATA_452");
+        Cue(g, "CATA_452", "ReuseFX_Arcane_OverrideSpawn_Hop_Super:344d741e42819844da4ea3e8f5087814");
+        Verify(p.BoardZone.Count > board, "CATA_452 summoned its apprentice");
+
+        // Ritual of Life revives its discovered minion onto the board.
+        g = New("DINO_426"); p = g.Player1;
+        board = p.BoardZone.Count;
+        Play(g, p, "DINO_426");
+        PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+        Cue(g, "DINO_426", "ReuseFX_Holy_Gold_OverrideSpawn:94302aa25c6d20f43a96ae47599d1df2");
+        Verify(p.BoardZone.Count > board, "DINO_426 revived its discovered minion");
+
+        // Torch copies itself with the overkill when the fire burns past the target's remaining Health.
+        g = New("CATA_585"); p = g.Player1;
+        var kindling = Summon(p.Opponent, "CS2_182");
+        kindling.BaseHealth = 2; kindling.Damage = 1;
+        Play(g, p, "CATA_585", kindling);
+        Cue(g, "CATA_585", "ReuseFX_Fire_SpawnToHand_Motes_Super:9380d9f26f72fce4f9f3ff33cd378f31");
+        Verify(p.HandZone.Any(c => c.Card.Id == "CATA_585"), "CATA_585 stocked its overkill copy");
+
+        // First Flame leaves the second flame in hand.
+        g = New("CORE_SW_108"); p = g.Player1;
+        var flame = Summon(p.Opponent, "CS2_182");
+        Play(g, p, "CORE_SW_108", flame);
+        Cue(g, "CORE_SW_108", "ReuseFX_Fire_SpawnToHand_Motes_Super:9380d9f26f72fce4f9f3ff33cd378f31");
+        Verify(p.HandZone.Any(c => c.Card.Id == "SW_108t"), "CORE_SW_108 stocked the second flame");
+
+        // Winterspring Whelp discovers a one-cost spell into the hand.
+        g = New("CATA_484"); p = g.Player1;
+        Play(g, p, "CATA_484");
+        PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+        Cue(g, "CATA_484", "ReuseFX_Frost_SpawnToHand_Super:8177fb30f35593a4fbab81b672aa1895");
+
+        // Cannonmaster loads its cannoneer.
+        g = New("CAP_107"); p = g.Player1;
+        Play(g, p, "CAP_107");
+        Cue(g, "CAP_107", "ReuseFX_Generic_SpawnToHand_NoFX_Super:c61f30a3c08282d43ad7008c180d9e4c");
+        Verify(p.HandZone.Any(c => c.Card.Id == "CAP_107t"), "CAP_107 loaded its cannoneer");
+
+        // Ritual of Power stocks two herald tokens.
+        g = New("CATA_561"); p = g.Player1;
+        Play(g, p, "CATA_561");
+        Cue(g, "CATA_561", "ReuseFX_Lightning_SpawnToHand_Super:422bf053f1480c942b54ff2e696c8027");
+        Verify(p.HandZone.Count(c => c.Card.Id == "CATA_561t") == 2, "CATA_561 stocked two heralds");
+
+        // Deadly Bribe pays the opponent's Coin for the destroyed minion.
+        g = New("CATA_EVENT_402"); p = g.Player1;
+        var bribe = Summon(p.Opponent, "CS2_182");
+        Play(g, p, "CATA_EVENT_402", bribe);
+        Cue(g, "CATA_EVENT_402", "ReuseFX_Generic_SpawnToHand_GoldCoins_Super:e6978b2152485de41a61d8be064e951c");
+        Verify(bribe.Zone == p.Opponent.GraveyardZone, "CATA_EVENT_402 destroyed its victim");
+        Verify(p.Opponent.HandZone.Any(c => c.Card.Id == "GAME_005"), "CATA_EVENT_402 paid the Coin");
+
+        // Thunderquake stuns the board and stocks its follow-up in hand.
+        g = New("TIME_215"); p = g.Player1;
+        Play(g, p, "TIME_215");
+        Cue(g, "TIME_215", "BaconFX_Lightning_SpawnToHand_Super_Fast:293da386153094e428b8b354616d2aca");
+        Verify(p.HandZone.Any(c => c.Card.Id == "TIME_218"), "TIME_215 stocked its follow-up");
+
+        // Holy Embrace heals its damaged hero and stocks the dark answer, both with retail cues.
+        g = New("JAIL_941"); p = g.Player1;
+        p.Hero.Damage = 6;
+        Play(g, p, "JAIL_941", p.Hero);
+        Cue(g, "JAIL_941", "ReuseFX_Shadow_SpawnToHand_Super:a9d757d1dd2445340b973453f552679a");
+        Cue(g, "JAIL_941", "ReuseFX_Holy_BuffImpact_Heal_Small_Super:98a6ddb5b34da2a419a16dcab9a2ef2c");
+        Verify(p.HandZone.Any(c => c.Card.Id == "JAIL_941t"), "JAIL_941 stocked the dark answer");
+
+        // Contraband Wands stock three wands.
+        g = New("JAIL_312"); p = g.Player1;
+        Play(g, p, "JAIL_312");
+        Cue(g, "JAIL_312", "ReuseFX_Arcane_SpawnToHand_Shimmer_Super:aeec3b57b54c55f4c9443cb0f7a7ba8d");
+        Verify(p.HandZone.Count(c => c.Card.Id == "EX1_277") == 3, "JAIL_312 stocked three wands");
+
+        // Broxigar's Last Stand draws on its casualties, wave impact and draw each with their cue.
+        g = New("CATA_526"); p = g.Player1;
+        var casualty = Summon(p.Opponent, "CS2_182");
+        casualty.BaseHealth = 1;
+        int hand = p.HandZone.Count;
+        Play(g, p, "CATA_526");
+        Cue(g, "CATA_526", "ReuseFX_Fel_DemonHunter_AE_Shockwave_Small_BothSides_Super:8d7d4fcf0635dbb46be3326b4df922e9");
+        Cue(g, "CATA_526", "ReuseFX_Fel_DemonHunter_BuffImpact_CardDraw_Small_Super:425f23a1c2069a9419bc4bff0c753427");
+        Verify(p.HandZone.Count == hand + 1, "CATA_526 drew on its casualty");
+
+        // Waveshaping draws its discovered deck card.
+        g = New("TIME_701"); p = g.Player1;
+        Play(g, p, "TIME_701");
+        PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+        Cue(g, "TIME_701", "ReuseFX_Water_BuffImpact_Heal_Super:80e4fa2f87fa73a4c9702a5f6a666f59");
+
+        // Stormfury's elemental storms the enemy board.
+        g = New("JAIL_805t"); p = g.Player1;
+        Summon(p.Opponent, "CS2_182");
+        Play(g, p, "JAIL_805t");
+        Cue(g, "JAIL_805t", "ReuseFX_Lightning_AE_LightningStorm_OpponentSide_Super:04445cfd602e0394d94e247d073a140a");
+
+        // Molten Gold's elemental lance burns its target down.
+        g = New("JAIL_801t"); p = g.Player1;
+        var target = Summon(p.Opponent, "CS2_182");
+        Play(g, p, "JAIL_801t", target);
+        Cue(g, "JAIL_801t", "ReuseFX_Fire_Missile_FlameLance_Super_Simultaneous_WithIdle:8d01055b22b914857af2e4ed626e9da5");
+        Verify(target.Damage == 4, "JAIL_801t dealt 4 damage to its target");
     }
 
     private static Game New(CardClass cls, bool corpses = false, CardClass opponent = CardClass.MAGE)
