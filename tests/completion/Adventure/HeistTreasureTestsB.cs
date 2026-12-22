@@ -1,4 +1,5 @@
 using System.Linq;
+using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -133,7 +134,7 @@ internal static class HeistTreasureTestsB
     private static void WondrousWisdomballSometimesHelps()
     {
         int helped = 0;
-        for (int seed = 1; seed <= 30; seed++)
+        for (int seed = 1; seed <= 60; seed++)
         {
             Game game = H.NewGame(seed: seed);
             Passive(game, game.Player1, "DALA_740");
@@ -147,7 +148,7 @@ internal static class HeistTreasureTestsB
             int damage = 30 - game.Player2.Hero.Health + (30 - game.Player1.Hero.Health);
             if (damage > 3 || game.Player1.BoardZone.Any(m => m.Card.Rarity == Rarity.LEGENDARY)) helped++;
         }
-        H.Check(helped > 0 && helped < 30, "occasionally: " + helped + " of 30");
+        H.Check(helped > 0 && helped < 30, "occasionally with calibrated rate: " + helped + " of 60");
     }
 
     [CardTest("DALA_740e")]
@@ -172,11 +173,13 @@ internal static class HeistTreasureTestsB
             int seed = Enumerable.Range(1, 10000).First(seed =>
             {
                 var random = new Util.DeepCloneableRandom(seed);
-                return random.Next(100) < 15 && random.Next(handTaunts.Count) == bodyIndex;
+                return random.Next(100) < 6 && random.Next(handTaunts.Count) == bodyIndex;
             });
             game.SetRandomSeed(seed);
+            int hpBefore = game.Player1.Hero.Health;
             H.Attack(game, enemy, game.Player1.Hero);
-            H.Eq(3, game.Player1.BoardZone.Count, "Taunt advice summons three minions");
+            H.Eq(hpBefore - enemy.AttackDamage, game.Player1.Hero.Health, "attack resolves damage before Taunts spawn");
+            H.Eq(3, game.Player1.BoardZone.Count, "Taunt advice summons three minions after the attack");
             H.Check(game.Player1.BoardZone.All(minion => minion.HasTaunt && minion.Card[colossal] == 0),
                 "all three are non-Colossal Taunts");
         }
@@ -184,6 +187,104 @@ internal static class HeistTreasureTestsB
         {
             tauntProperty.SetValue(body, originalTaunt);
         }
+    }
+
+    [CardTest("DALA_740e")]
+    private static void WisdomballPolicyEnforcesCooldownCapTimingAndScaling()
+    {
+        // Deterministic seed that guarantees a hit under early 6% roll.
+        int hitSeed = Enumerable.Range(1, 5000).First(s => new Util.DeepCloneableRandom(s).Next(100) < 6);
+
+        // 1. No trigger on lone 0/2 Target Dummy summon (low threat).
+        {
+            var game = H.NewGame();
+            H.EndTurn(game);
+            Passive(game, game.Player1, "DALA_740");
+            game.SetRandomSeed(hitSeed);
+            H.Summon(game.Player2, "GVG_093");
+            H.Eq(0, game.Player1.BoardZone.Count, "lone 0/2 Target Dummy never triggers Wisdomball Taunts");
+        }
+
+        // 2. Cooldown (>= 4 turns) and nested-trigger guard (CastSpellCopy cannot re-trigger Wisdomball).
+        {
+            var game = H.NewGame();
+            Passive(game, game.Player1, "DALA_740");
+            game.SetRandomSeed(hitSeed);
+            game.Player1.UsedMana = 0;
+            H.Play(game, Moonfire, game.Player2.Hero);
+            H.Eq(2, (30 - game.Player2.Hero.Health) + (30 - game.Player1.Hero.Health),
+                "CastSpellCopy fires once (random target) and does not recursively re-trigger");
+            var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
+            H.Eq(1, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "activation count increments to 1");
+            H.Eq(game.Turn, ench[GameTag.TAG_SCRIPT_DATA_NUM_1], "last triggered turn recorded on enchantment");
+
+            // Same turn and +2 turns: blocked by 4-turn cooldown even with a guaranteed hit seed.
+            game.SetRandomSeed(hitSeed);
+            game.Player1.UsedMana = 0;
+            H.Play(game, Moonfire, game.Player2.Hero);
+            H.Eq(3, (30 - game.Player2.Hero.Health) + (30 - game.Player1.Hero.Health),
+                "cooldown blocks second trigger on same turn");
+            H.Eq(1, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "activation count remains 1 during cooldown");
+
+            H.EndTurn(game); H.EndTurn(game);
+            game.SetRandomSeed(hitSeed);
+            game.Player1.UsedMana = 0;
+            H.Play(game, Moonfire, game.Player2.Hero);
+            H.Eq(1, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "cooldown blocks second trigger before 4 turns elapse");
+
+            // Advance past 4 turns: eligible again and obeys early-run cap (3 activations).
+            H.EndTurn(game); H.EndTurn(game);
+            game.SetRandomSeed(hitSeed);
+            game.Player1.UsedMana = 0;
+            H.Play(game, Moonfire, game.Player2.Hero);
+            H.Eq(2, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "eligible again after 4 turns");
+
+            for (int i = 0; i < 2; i++) { H.EndTurn(game); H.EndTurn(game); }
+            game.SetRandomSeed(hitSeed);
+            game.Player1.UsedMana = 0;
+            if (game.Player1.HandZone.Count >= 9) game.Player1.HandZone.Remove(game.Player1.HandZone.First());
+            H.Play(game, Moonfire, game.Player2.Hero);
+            H.Eq(3, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "third activation hits early-run cap");
+
+            for (int i = 0; i < 2; i++) { H.EndTurn(game); H.EndTurn(game); }
+            game.SetRandomSeed(hitSeed);
+            game.Player1.UsedMana = 0;
+            if (game.Player1.HandZone.Count >= 9) game.Player1.HandZone.Remove(game.Player1.HandZone.First());
+            H.Play(game, Moonfire, game.Player2.Hero);
+            H.Eq(3, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "early-run cap blocks fourth activation");
+        }
+
+        // 3. No trigger during Step.MAIN_BEGIN opening/setup draws.
+        {
+            var game = H.NewGame();
+            Passive(game, game.Player1, "DALA_740");
+            game.Step = Step.MAIN_BEGIN;
+            int handBefore = game.Player1.HandZone.Count;
+            game.SetRandomSeed(hitSeed);
+            Generic.Draw(game.Player1, Entity.FromCard(game.Player1, Cards.FromId("CS2_182"), zone: game.Player1.DeckZone));
+            H.Eq(handBefore + 1, game.Player1.HandZone.Count, "MAIN_BEGIN draws never trigger Wisdomball copy advice");
+        }
+
+        // 4. Fixed-seed frequency distribution: early (0 bosses) < late (6 bosses), both realistically occasional.
+        int CountTriggers(int bossesDefeated)
+        {
+            int hits = 0;
+            for (int seed = 1; seed <= 200; seed++)
+            {
+                var game = H.NewGame(seed: seed);
+                game.Player1[(GameTag)34703] = bossesDefeated;
+                Passive(game, game.Player1, "DALA_740");
+                game.Player1.UsedMana = 0;
+                H.Play(game, Moonfire, game.Player2.Hero);
+                var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
+                hits += ench[GameTag.TAG_SCRIPT_DATA_NUM_2];
+            }
+            return hits;
+        }
+        int earlyHits = CountTriggers(0);
+        int lateHits = CountTriggers(6);
+        H.Check(earlyHits >= 4 && earlyHits <= 28, "early Wisdomball single-opportunity hits stay near 6%: " + earlyHits + "/200");
+        H.Check(lateHits >= earlyHits && lateHits <= 40, "late Wisdomball single-opportunity hits scale up near 10%: " + lateHits + "/200");
     }
 
     [CardTest("DALA_711")]
