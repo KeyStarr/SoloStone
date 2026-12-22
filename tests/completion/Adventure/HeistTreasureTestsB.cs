@@ -215,7 +215,7 @@ internal static class HeistTreasureTestsB
             H.Eq(1, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "minion transform increments activation count");
         }
 
-        // 1. No trigger on lone 0/2 Target Dummy summon (low threat) — drain pending summons before asserting.
+        // 1. Low-threat and Dormant/Untouchable summons never trigger Wisdomball — drain pending summons before asserting.
         {
             var game = H.NewGame();
             H.EndTurn(game);
@@ -226,6 +226,21 @@ internal static class HeistTreasureTestsB
             H.Eq(0, game.Player1.BoardZone.Count, "lone 0/2 Target Dummy never triggers Wisdomball Taunts");
             var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
             H.Eq(0, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "low-threat summon consumes no activation");
+
+            // Even with 2 existing interactable enemies, a Dormant/Untouchable summon must not trigger Wisdomball.
+            var game2 = H.NewGame();
+            H.EndTurn(game2);
+            H.Summon(game2.Player2, "CS2_182");
+            H.Summon(game2.Player2, "CS2_182");
+            game2.DeathProcessingAndAuraUpdate();
+            Passive(game2, game2.Player1, "DALA_740");
+            game2.SetRandomSeed(hitSeed);
+            var dormant = H.Summon(game2.Player2, "CORE_BT_156");
+            game2.DeathProcessingAndAuraUpdate();
+            H.Check(dormant.IsDormant && dormant.Untouchable, "CORE_BT_156 enters play Dormant and Untouchable");
+            H.Eq(0, game2.Player1.BoardZone.Count, "Dormant summon never triggers Wisdomball even with 2 existing enemies");
+            var ench2 = game2.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
+            H.Eq(0, ench2[GameTag.TAG_SCRIPT_DATA_NUM_2], "Dormant summon consumes no activation");
         }
 
         // 2. Cooldown (>= 4 turns) and early-run cap (3 activations), plus late-run 4th activation.
@@ -329,12 +344,12 @@ internal static class HeistTreasureTestsB
             H.EndTurn(game);
             foreach (var c in game.Player1.HandZone.ToList()) game.Player1.HandZone.Remove(c);
             Generic.AddHandPhase(game.Player1, Entity.FromCard(game.Player1, Cards.FromId("CS2_182")));
-            // Put a Weapon on top so MainDraw skips the minion/spell DRAW trigger and enters TURN_START with exactly 2 cards.
+            // Put a Weapon on top so MainDraw skips the minion/spell DRAW trigger.
             game.Player1.DeckZone.Add(Entity.FromCard(game.Player1, Cards.FromId("CS2_091")));
             var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
             game.PowerHistory.Last.Clear();
             game.SetRandomSeed(hitSeed);
-            H.EndTurn(game); // MainDraw draws weapon (hand=2) -> earlier trigger fills hand to 4 -> Wisdomball skips
+            H.EndTurn(game); // 1 card in hand -> earlier TURN_START fills to 3 -> Wisdomball skips -> natural weapon draw reaches 4
             H.Eq(4, game.Player1.HandZone.Count, "earlier TURN_START fill + draw produces exactly 4 cards (no duplicates)");
             H.Eq(0, ench[GameTag.TAG_SCRIPT_DATA_NUM_2],
                 $"Wisdomball does not spend activation after earlier TURN_START effect fills hand past 2 (hand={game.Player1.HandZone.Count}, lastTurn={ench[GameTag.TAG_SCRIPT_DATA_NUM_1]}, turn={game.Turn})");
