@@ -325,6 +325,27 @@ internal static class NpcTurnRunnerTests
             }, out var kind);
             Check(picked.Type == PlayerTaskType.PLAY_CARD && picked.Target == game.Player2.Hero.Id && kind == null,
                 reason + " must release unused reserve for lethal Fireball: got " + picked + " kind=" + kind);
+
+            // Three-node regression: Blizzard is scored before the reserve pause; resuming must not re-score Blizzard.
+            var game3 = new Game(new GameConfig { Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                StartPlayer = 1, SkipMulligan = true });
+            game3.StartGame();
+            foreach (var c in game3.Player1.HandZone.ToArray()) { game3.Player1.HandZone.Remove(c); game3.Player1.SetasideZone.Add(c); }
+            game3.Player1.BaseMana = 6; game3.Player1.UsedMana = 0;
+            game3.Player1.Hero.HeroPower.IsExhausted = true;
+            Entity.FromCard(game3.Player1, Cards.FromId("CS2_028"), zone: game3.Player1.HandZone);
+            Entity.FromCard(game3.Player1, Cards.FromId("CORE_CS2_029"), zone: game3.Player1.HandZone);
+            game3.Player2.Hero.Damage = game3.Player2.Hero.BaseHealth - 6;
+            var view3 = FairBotState.Create(game3, 1, 17, DeckStyle.Value);
+            int nodes3 = NpcTurnRunner.FastFinishReserveNodes + 1;
+            var picked3 = FastFinish.Fallback(view3, view3.Actions, reason, reserve =>
+            {
+                if (nodes3 <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes3--;
+                return true;
+            }, out var kind3);
+            Check(picked3.Type == PlayerTaskType.PLAY_CARD && picked3.Target == game3.Player2.Hero.Id && kind3 == null,
+                reason + " must resume one-ply job without repeating Blizzard to find 3-node lethal Fireball: got " + picked3 + " kind=" + kind3);
         }
     }
 

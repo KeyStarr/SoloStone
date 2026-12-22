@@ -52,25 +52,41 @@ public static class FastFinish
     {
         kind = null; BotAction chosen = null; bool complete = false; compared = null;
         bool applies = Applies(reason);
-        if (reason != Reason) chosen = BotDriver.BoundedFallback(view, legal, () => spend(applies), out complete, out compared);
+        BoundedFallbackJob job = null;
+        if (reason != Reason)
+        {
+            job = new BoundedFallbackJob(view, legal);
+            while (!job.IsDone && spend(applies)) job.StepNode();
+            chosen = job.Result; complete = job.IsDone; compared = job.Compared;
+        }
         if (applies && (chosen == null || !complete && chosen.Type == PlayerTaskType.END_TURN))
         {
             var finish = Choose(view, legal, () => spend(false), out kind);
-            if (finish == null && (reason != Reason || compareIfNoObviousAction))
+            if (finish == null)
             {
-                // Spells and targeted plays may have useful lines even when the safe fast-finish moves are exhausted;
-                // on cutoff reasons, release any unused fast-finish reserve back to one-ply evaluation for non-attack plays
-                // (preserving FastFinish's refusal of risky attacks like Stealth, Secrets, and self-harm).
-                var pool = reason == Reason
-                    ? legal
-                    : legal.Where(a => a.Type != PlayerTaskType.MINION_ATTACK && a.Type != PlayerTaskType.HERO_ATTACK).ToArray();
-                if (pool.Any(a => a.Type != PlayerTaskType.END_TURN))
+                if (reason != Reason && job != null)
                 {
-                    finish = BotDriver.BoundedFallback(view, pool, () => spend(false), out _, out compared);
-                    if (finish != null && finish.Type != PlayerTaskType.END_TURN)
-                        kind = reason == Reason
-                            ? (finish.Type == PlayerTaskType.MINION_ATTACK || finish.Type == PlayerTaskType.HERO_ATTACK ? Attack : Mana)
-                            : null;
+                    // Resume the paused one-ply job with any unused fast-finish reserve, skipping attacks already
+                    // declined by FastFinish and never repeating actions already scored before the reserve pause.
+                    job.SkipAttacks();
+                    while (!job.IsDone && spend(false))
+                    {
+                        job.StepNode();
+                        job.SkipAttacks();
+                    }
+                    compared = job.Compared;
+                    if (job.Result != null && job.Result.Type != PlayerTaskType.END_TURN)
+                    {
+                        finish = job.Result;
+                        kind = null;
+                    }
+                }
+                else if (reason == Reason && compareIfNoObviousAction)
+                {
+                    // Spells and targeted plays may have useful lines even when the safe fast-finish moves are exhausted.
+                    finish = BotDriver.BoundedFallback(view, legal, () => spend(false), out _, out compared);
+                    if (kind != null && finish != null && finish.Type != PlayerTaskType.END_TURN)
+                        kind = finish.Type == PlayerTaskType.MINION_ATTACK || finish.Type == PlayerTaskType.HERO_ATTACK ? Attack : Mana;
                 }
             }
             chosen = finish ?? chosen ?? legal.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN)

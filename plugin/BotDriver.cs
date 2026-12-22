@@ -273,6 +273,11 @@ internal sealed class BoundedFallbackJob : INodeJob
         if (Result == null) Result = ordered.First();
         actions = ordered.Where(a => a.Type != PlayerTaskType.END_TURN).Take(16).ToArray();
     }
+    internal void SkipAttacks()
+    {
+        while (index < actions.Length && (actions[index].Type == PlayerTaskType.MINION_ATTACK || actions[index].Type == PlayerTaskType.HERO_ATTACK))
+            index++;
+    }
     public void StepNode()
     {
         if (IsDone) return;
