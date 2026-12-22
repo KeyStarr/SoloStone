@@ -251,27 +251,32 @@ public static class BotDriver
 // Same bounded one-ply policy as emergency fallback, prepared before expensive lethal search.
 internal sealed class BoundedFallbackJob : INodeJob
 {
+    private const int MaxEvaluated = 16;
     private readonly FairBotState state;
     private readonly BotAction[] actions;
-    private int index;
+    private readonly Dictionary<string, FairBotState> simulated;
+    private int index, evaluated;
     private double value;
     private readonly List<KeyValuePair<BotAction, double>> compared = new List<KeyValuePair<BotAction, double>>();
     // What this policy scored so far, for the decision log.
     internal IReadOnlyList<KeyValuePair<BotAction, double>> Compared => compared;
+    internal Dictionary<string, FairBotState> Simulated => simulated;
     internal BotAction Result { get; private set; }
-    internal int Nodes => index;
-    public bool IsDone => index == actions.Length;
+    internal int Nodes => evaluated;
+    public bool IsDone => index >= actions.Length || evaluated >= MaxEvaluated;
+    internal bool NextIsCached => !IsDone && simulated != null && simulated.ContainsKey(actions[index].WithoutPosition);
     private readonly bool zeroDoomed;
-    internal BoundedFallbackJob(FairBotState state, IEnumerable<BotAction> legal, bool zeroDoomed = false)
+    internal BoundedFallbackJob(FairBotState state, IEnumerable<BotAction> legal, bool zeroDoomed = false,
+        Dictionary<string, FairBotState> simulated = null)
     {
-        this.state = state; this.zeroDoomed = zeroDoomed;
+        this.state = state; this.zeroDoomed = zeroDoomed; this.simulated = simulated;
         var allowed = new HashSet<BotAction>(legal);
         var ordered = state.OrderedActions.Where(allowed.Contains).GroupBy(a => a.WithoutPosition).Select(g => g.First()).ToArray();
         Result = ordered.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
         value = Result == null ? double.NegativeInfinity : state.FallbackValue(zeroDoomed);
         if (Result != null) compared.Add(new KeyValuePair<BotAction, double>(Result, value));
         if (Result == null) Result = ordered.First();
-        actions = ordered.Where(a => a.Type != PlayerTaskType.END_TURN).Take(16).ToArray();
+        actions = ordered.Where(a => a.Type != PlayerTaskType.END_TURN).ToArray();
     }
     internal void SkipAttacks()
     {
@@ -282,16 +287,24 @@ internal sealed class BoundedFallbackJob : INodeJob
     {
         if (IsDone) return;
         var action = actions[index++];
+        evaluated++;
+        var key = action.WithoutPosition;
         try
         {
-            var next = state.Apply(action);
+            FairBotState next;
+            if (simulated == null || !simulated.TryGetValue(key, out next))
+            {
+                next = state.Apply(action);
+                if (simulated != null) simulated[key] = next;
+            }
+            if (next == null) return;
             var card = TurnManaSetup.PlayedCard(state.Facts, action);
             if (TurnManaSetup.IsSetup(card) && !TurnManaSetup.ImmediatePayoff(state.Facts, next.Facts, card)) return;
             double score = next.FallbackValue(zeroDoomed);
             compared.Add(new KeyValuePair<BotAction, double>(action, score));
             if (score > value) { Result = action; value = score; }
         }
-        catch (Exception error) when (FairHistory.IsPrivate(error)) { }
-        catch (SimulationFailureException error) { state.ReportFault(error); }
+        catch (Exception error) when (FairHistory.IsPrivate(error)) { if (simulated != null) simulated[key] = null; }
+        catch (SimulationFailureException error) { if (simulated != null) simulated[key] = null; state.ReportFault(error); }
     }
 }

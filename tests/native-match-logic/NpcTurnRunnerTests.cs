@@ -346,6 +346,58 @@ internal static class NpcTurnRunnerTests
             }, out var kind3);
             Check(picked3.Type == PlayerTaskType.PLAY_CARD && picked3.Target == game3.Player2.Hero.Id && kind3 == null,
                 reason + " must resume one-ply job without repeating Blizzard to find 3-node lethal Fireball: got " + picked3 + " kind=" + kind3);
+
+            // 16+ declined Stealth attacks ahead of CORE_CS2_029 must not truncate lethal Fireball before SkipAttacks runs.
+            var wispDeck = Enumerable.Repeat(Cards.FromId("CS2_231"), 35).ToList();
+            var game4 = new Game(new GameConfig { Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                Player1Deck = wispDeck, Player2Deck = wispDeck.ToList(), StartPlayer = 1, SkipMulligan = true, Shuffle = false });
+            game4.StartGame();
+            foreach (var c in game4.Player1.HandZone.ToArray()) { game4.Player1.HandZone.Remove(c); game4.Player1.SetasideZone.Add(c); }
+            game4.Player1.BaseMana = 4; game4.Player1.UsedMana = 0;
+            game4.Player1.Hero.HeroPower.IsExhausted = true;
+            for (int i = 0; i < 4; i++)
+            {
+                var ownWisp = (Minion)Entity.FromCard(game4.Player1, Cards.FromId("CS2_231"), zone: game4.Player1.BoardZone);
+                ownWisp[GameTag.STEALTH] = 1; ownWisp.IsExhausted = false;
+                Entity.FromCard(game4.Player2, Cards.FromId("CS2_231"), zone: game4.Player2.BoardZone);
+            }
+            game4.SummonedMinions.Clear();
+            Entity.FromCard(game4.Player1, Cards.FromId("CORE_CS2_029"), zone: game4.Player1.HandZone);
+            game4.Player2.Hero.Damage = game4.Player2.Hero.BaseHealth - 6;
+            var view4 = FairBotState.Create(game4, 1, 17, DeckStyle.Value);
+            Check(view4.OrderedActions.Take(16).All(a => a.Type == PlayerTaskType.MINION_ATTACK),
+                "fixture must put at least 16 declined attacks ahead of CORE_CS2_029");
+            int nodes4 = NpcTurnRunner.FastFinishReserveNodes;
+            var picked4 = FastFinish.Fallback(view4, view4.Actions, reason, reserve =>
+            {
+                if (nodes4 <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes4--;
+                return true;
+            }, out var kind4);
+            Check(picked4.Type == PlayerTaskType.PLAY_CARD && picked4.Target == game4.Player2.Hero.Id && kind4 == null,
+                reason + " must not truncate lethal Fireball behind 16+ declined Stealth attacks: got " + picked4 + " kind=" + kind4);
+
+            // Previously scored self-lethal Flame Imp must not consume a second node inside ChooseMana.
+            var game5 = new Game(new GameConfig { Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                StartPlayer = 1, SkipMulligan = true });
+            game5.StartGame();
+            foreach (var c in game5.Player1.HandZone.ToArray()) { game5.Player1.HandZone.Remove(c); game5.Player1.SetasideZone.Add(c); }
+            game5.Player1.BaseMana = 5; game5.Player1.UsedMana = 0;
+            game5.Player1.Hero.HeroPower.IsExhausted = true;
+            game5.Player1.Hero.Damage = game5.Player1.Hero.BaseHealth - 3;
+            Entity.FromCard(game5.Player1, Cards.FromId("EX1_319"), zone: game5.Player1.HandZone);
+            Entity.FromCard(game5.Player1, Cards.FromId("CORE_CS2_029"), zone: game5.Player1.HandZone);
+            game5.Player2.Hero.Damage = game5.Player2.Hero.BaseHealth - 6;
+            var view5 = FairBotState.Create(game5, 1, 17, DeckStyle.Value);
+            int nodes5 = NpcTurnRunner.FastFinishReserveNodes + 1;
+            var picked5 = FastFinish.Fallback(view5, view5.Actions, reason, reserve =>
+            {
+                if (nodes5 <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes5--;
+                return true;
+            }, out var kind5);
+            Check(picked5.Type == PlayerTaskType.PLAY_CARD && picked5.Target == game5.Player2.Hero.Id && kind5 == null,
+                reason + " must reuse Flame Imp simulation across ChooseMana to find 3-node lethal Fireball: got " + picked5 + " kind=" + kind5);
         }
     }
 

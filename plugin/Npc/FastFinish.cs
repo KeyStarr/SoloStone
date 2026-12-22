@@ -25,7 +25,8 @@ public static class FastFinish
     public static BotAction Choose(FairBotState state, IEnumerable<BotAction> legal, out string kind)
         => Choose(state, legal, () => true, out kind);
 
-    private static BotAction Choose(FairBotState state, IEnumerable<BotAction> legal, Func<bool> spend, out string kind)
+    private static BotAction Choose(FairBotState state, IEnumerable<BotAction> legal, Func<bool> spend, out string kind,
+        Dictionary<string, FairBotState> simulated = null)
     {
         kind = None;
         if (state == null || legal == null) return null;
@@ -33,11 +34,32 @@ public static class FastFinish
         // A pending choice (Discover, Choose One, mulligan) is never answered here: kind null, the caller decides.
         if (actions.Any(a => a.Type == PlayerTaskType.CHOOSE)) { kind = null; return null; }
         var facts = state.Facts;
-        var attack = ChooseAttack(state, actions, spend);
+        var attack = ChooseAttack(state, actions, spend, simulated);
         if (attack != null) { kind = Attack; return attack; }
-        var mana = ChooseMana(state, facts, actions, spend);
+        var mana = ChooseMana(state, facts, actions, spend, simulated);
         if (mana != null) { kind = Mana; return mana; }
         return null;
+    }
+
+    private static bool TrySimulate(FairBotState state, BotAction action, Func<bool> spend,
+        Dictionary<string, FairBotState> simulated, out FairBotState next, out bool exhausted)
+    {
+        exhausted = false;
+        var key = action.WithoutPosition;
+        if (simulated != null && simulated.TryGetValue(key, out next)) return next != null;
+        if (!spend()) { next = null; exhausted = true; return false; }
+        try
+        {
+            next = state.Apply(action);
+            if (simulated != null) simulated[key] = next;
+            return true;
+        }
+        catch (Exception error) when (!(error is OutOfMemoryException))
+        {
+            if (simulated != null) simulated[key] = null;
+            next = null;
+            return false;
+        }
     }
 
     // The host's search-free fallback (NativeMatch.NpcFallback after its forced/action-limit/deadline checks; the
@@ -52,24 +74,25 @@ public static class FastFinish
     {
         kind = null; BotAction chosen = null; bool complete = false; compared = null;
         bool applies = Applies(reason);
+        var simulated = applies ? new Dictionary<string, FairBotState>(StringComparer.Ordinal) : null;
         BoundedFallbackJob job = null;
         if (reason != Reason)
         {
-            job = new BoundedFallbackJob(view, legal);
+            job = new BoundedFallbackJob(view, legal, simulated: simulated);
             while (!job.IsDone && spend(applies)) job.StepNode();
             chosen = job.Result; complete = job.IsDone; compared = job.Compared;
         }
         if (applies && (chosen == null || !complete && chosen.Type == PlayerTaskType.END_TURN))
         {
-            var finish = Choose(view, legal, () => spend(false), out kind);
+            var finish = Choose(view, legal, () => spend(false), out kind, simulated);
             if (finish == null)
             {
                 if (reason != Reason && job != null)
                 {
                     // Resume the paused one-ply job with any unused fast-finish reserve, skipping attacks already
-                    // declined by FastFinish and never repeating actions already scored before the reserve pause.
+                    // declined by FastFinish and reusing any simulations already cached across phases.
                     job.SkipAttacks();
-                    while (!job.IsDone && spend(false))
+                    while (!job.IsDone && (job.NextIsCached || spend(false)))
                     {
                         job.StepNode();
                         job.SkipAttacks();
@@ -84,7 +107,10 @@ public static class FastFinish
                 else if (reason == Reason && compareIfNoObviousAction)
                 {
                     // Spells and targeted plays may have useful lines even when the safe fast-finish moves are exhausted.
-                    finish = BotDriver.BoundedFallback(view, legal, () => spend(false), out _, out compared);
+                    var extra = new BoundedFallbackJob(view, legal, simulated: simulated);
+                    while (!extra.IsDone && (extra.NextIsCached || spend(false))) extra.StepNode();
+                    compared = extra.Compared;
+                    finish = extra.Result;
                     if (kind != null && finish != null && finish.Type != PlayerTaskType.END_TURN)
                         kind = finish.Type == PlayerTaskType.MINION_ATTACK || finish.Type == PlayerTaskType.HERO_ATTACK ? Attack : Mana;
                 }
@@ -119,7 +145,8 @@ public static class FastFinish
         player.Hero.Health > 0 && player.PlayState != PlayState.LOST && player.PlayState != PlayState.TIED;
 
     // shells: killing a harmless payoff body is no trade, it hands the owner the payoff (death-chip).
-    private static BotAction ChooseAttack(FairBotState state, BotAction[] actions, Func<bool> spend)
+    private static BotAction ChooseAttack(FairBotState state, BotAction[] actions, Func<bool> spend,
+        Dictionary<string, FairBotState> simulated)
     {
         var facts = state.Facts;
         var own = new Dictionary<int, FairCard>();
@@ -132,11 +159,7 @@ public static class FastFinish
         if (attacks.Length == 0) return null;
         FairCard Attacker(BotAction a) => own[a.Source];
         bool KeepsHeroAlive(BotAction attack)
-        {
-            if (!spend()) return false;
-            try { return HeroSurvives(state.Apply(attack).Facts.Own); }
-            catch (Exception error) when (!(error is OutOfMemoryException)) { return false; }
-        }
+            => TrySimulate(state, attack, spend, simulated, out var next, out _) && HeroSurvives(next.Facts.Own);
 
         // 1. Visible lethal: the legal face swings together reach the opponent's health + armour.
         var faceSwings = attacks.Where(a => a.Target == face).ToArray();
@@ -145,16 +168,16 @@ public static class FastFinish
         if (faceSwings.Length > 0 && faceDamage >= enemyLife) {
             BotAction progress = null;
             foreach (var hit in faceSwings.OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source)) {
-                if (!spend()) break;
-                try {
-                    var next = state.Apply(hit);
-                    var after = next.Facts;
-                    if (!HeroSurvives(after.Own)) continue;
-                    if (after.Opponent.PlayState == PlayState.LOST) return hit;
-                    if (progress == null && !next.HasPendingChoice && after.Opponent.EffectiveLife < facts.Opponent.EffectiveLife)
-                        progress = hit;
+                if (!TrySimulate(state, hit, spend, simulated, out var next, out bool exhausted))
+                {
+                    if (exhausted) break;
+                    continue;
                 }
-                catch (Exception error) when (!(error is OutOfMemoryException)) { }
+                var after = next.Facts;
+                if (!HeroSurvives(after.Own)) continue;
+                if (after.Opponent.PlayState == PlayState.LOST) return hit;
+                if (progress == null && !next.HasPendingChoice && after.Opponent.EffectiveLife < facts.Opponent.EffectiveLife)
+                    progress = hit;
             }
             if (progress != null) return progress;
         }
@@ -169,12 +192,12 @@ public static class FastFinish
         // 3. Nonlethal face damage, biggest first. Preserve Stealth and check public attack effects.
         if (facts.OpponentSecretCount == 0) {
             foreach (var hit in faceSwings.Where(a => !Attacker(a).Stealth).OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source)) {
-                if (!spend()) break;
-                try {
-                    var next = state.Apply(hit);
-                    if (!next.HasPendingChoice && KeepsBoardOnFaceHit(facts, next.Facts)) return hit;
+                if (!TrySimulate(state, hit, spend, simulated, out var next, out bool exhausted))
+                {
+                    if (exhausted) break;
+                    continue;
                 }
-                catch (Exception error) when (!(error is OutOfMemoryException)) { }
+                if (!next.HasPendingChoice && KeepsBoardOnFaceHit(facts, next.Facts)) return hit;
             }
         }
 
@@ -203,7 +226,8 @@ public static class FastFinish
     // friendly minion on board at its stats, so a public drawback or a board wipe in a battlecry skips it. Spells are
     // never cast here. Live 2026-11-01 (tater96): a carved Treant ("Battlecry: Cast {0}") cast Typhoon and shuffled away a
     // 24-attack board; the fair one-ply cannot always see a carried card's effect, so such minions are never obvious.
-    private static BotAction ChooseMana(FairBotState state, FairFacts facts, BotAction[] actions, Func<bool> spend)
+    private static BotAction ChooseMana(FairBotState state, FairFacts facts, BotAction[] actions, Func<bool> spend,
+        Dictionary<string, FairBotState> simulated)
     {
         var hand = new Dictionary<int, FairCard>();
         foreach (var card in facts.Own.Hand) if (card.EntityId != 0) hand[card.EntityId] = card;
@@ -220,11 +244,14 @@ public static class FastFinish
         double? before = null;
         foreach (var action in ordered)
         {
-            if (!spend()) break;
+            if (!TrySimulate(state, action, spend, simulated, out var next, out bool exhausted))
+            {
+                if (exhausted) break;
+                continue;
+            }
             try
             {
                 if (!before.HasValue) before = state.FallbackValue();
-                var next = state.Apply(action);
                 // A play that opens a choice (Discover, Adapt, ...) needs a decision this heuristic cannot make safely.
                 if (!next.HasPendingChoice && KeepsBoard(facts, next.Facts) && next.FallbackValue() > before + 1e-9) return action;
             }
