@@ -209,15 +209,23 @@ F	*	com.blizzard.commerce.Model.Placement	placementId	*
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_backButton	UIBButton
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_collectionButton	UIBButton
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_heroActor	*
+F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_heroButtons	*
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_heroName	*
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_heroPowerActor	*
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_heroPowerContainer	*
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_hierarchyDetails	UnityEngine.GameObject
 F	Assembly-CSharp	AbsDeckPickerTrayDisplay	m_playButton	*
+F	Assembly-CSharp	AccordionMenuTray	m_BackButton	*
+F	Assembly-CSharp	AccordionMenuTray	m_ChooseButton	*
 F	Assembly-CSharp	Actor	m_manaObject	UnityEngine.GameObject
 F	Assembly-CSharp	AdjustBuyingAmount	m_decrementClickable	*
 F	Assembly-CSharp	AdjustBuyingAmount	m_incrementClickable	*
+F	Assembly-CSharp	AdventureBonusChallengeDisplay	m_backButton	*
 F	Assembly-CSharp	AdventureBonusChallengeDisplay	m_playButton	PlayButton
+F	Assembly-CSharp	AdventureBookPageDisplay	m_chapterButtonClickablesNameMap	*
+F	Assembly-CSharp	AdventureChooserButton	m_AdventureId	*
+F	Assembly-CSharp	AdventureChooserSubButton	m_TargetAdventure	*
+F	Assembly-CSharp	AdventureChooserSubButton	m_TargetMode	*
 F	Assembly-CSharp	AdventureConfig	m_SelectedMission	*
 F	Assembly-CSharp	AdventureConfig	m_SelectedMission	ScenarioDbId
 F	Assembly-CSharp	AdventureDef	m_AdventureCompleteQuotePrefab	System.String
@@ -233,12 +241,30 @@ F	Assembly-CSharp	AdventureDef	m_Texture	System.String
 F	Assembly-CSharp	AdventureDef	m_TextureOffset	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureDef	m_TextureTiling	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureDungeonCrawlDeckTray	m_deck	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_BackButton	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_ShowDeckButton	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_bossKillCounter	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_currentLoadoutState	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_dungeonCrawlDeckTray	AdventureDungeonCrawlDeckTray
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_heroHealth	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_isRunActive	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playMat	AdventureDungeonCrawlPlayMat
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playerHeroData	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_retireButton	*
+F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_deckOptions	*
+F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_heroPowerOptions	*
+F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_playButton	*
+F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_rewardOptions	*
+F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_treasureSatchelOptions	*
+F	Assembly-CSharp	AdventureDungeonCrawlRewardOption	m_chooseButton	*
+F	Assembly-CSharp	AdventureDungeonCrawlRewardOption+OptionData	options	System.Collections.Generic.List`1<System.Int64>
+F	Assembly-CSharp	AdventureLocationSelectBook	m_BookPageManager	*
+F	Assembly-CSharp	AdventureLocationSelectBook	m_anomalyModeButton	*
+F	Assembly-CSharp	AdventureLocationSelectBook	m_bookCover	*
+F	Assembly-CSharp	AdventureLocationSelectBook	m_playButton	*
+F	Assembly-CSharp	AdventureOptionWidget	m_clickable	*
+F	Assembly-CSharp	AdventureOptionWidget	m_databaseId	*
+F	Assembly-CSharp	AdventureScene	m_CurrentSubScene	*
 F	Assembly-CSharp	AdventureSubDef	m_Texture	System.String
 F	Assembly-CSharp	AdventureSubDef	m_TextureOffset	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureSubDef	m_TextureTiling	UnityEngine.Vector2
@@ -301,6 +327,9 @@ F	Assembly-CSharp	Board	m_BottomLeftBoardAssets	System.Collections.Generic.List`
 F	Assembly-CSharp	Board	m_BottomRightBoardAssets	System.Collections.Generic.List`1<UnityEngine.GameObject>
 F	Assembly-CSharp	Board	m_TopLeftBoardAssets	System.Collections.Generic.List`1<UnityEngine.GameObject>
 F	Assembly-CSharp	Board	m_TopRightBoardAssets	System.Collections.Generic.List`1<UnityEngine.GameObject>
+F	Assembly-CSharp	BookPageDisplay	<IsShown>k__BackingField	*
+F	Assembly-CSharp	BookPageManager	m_pageLeftClickableRegion	*
+F	Assembly-CSharp	BookPageManager	m_pageRightClickableRegion	*
 F	Assembly-CSharp	Box	m_ArenaButton	BoxMenuButton
 F	Assembly-CSharp	Box	m_BattleGroundsButton	*
 F	Assembly-CSharp	Box	m_BattleGroundsButton	BoxScrollButton
@@ -1011,9 +1040,11 @@ M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpHeroPortrait	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	ShouldShowRunCompletedScreen	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay+PlayerHeroData	UpdateHeroDataFromHeroCardDbId	System.Void(System.Int32)
 M	Assembly-CSharp	AdventureDungeonCrawlPlayMat	GetPlayMatState	AdventureDungeonCrawlPlayMat+PlayMatState()
+M	Assembly-CSharp	AdventureDungeonCrawlRewardOption	GetOptionData	AdventureDungeonCrawlRewardOption+OptionData()
 M	Assembly-CSharp	AdventureHeroPowerDbfRecord	get_CardId	System.Int32()
 M	Assembly-CSharp	AdventureLocationSelectBook	PlayButtonRelease	(UIEvent)
 M	Assembly-CSharp	AdventureLocationSelectBook	PlayButtonRelease	System.Void(UIEvent)
+M	Assembly-CSharp	AdventureOptionWidget	GetDataModel	Hearthstone.DataModels.AdventureLoadoutOptionDataModel()
 M	Assembly-CSharp	AdventureProgressMgr	CanPlayScenario	*
 M	Assembly-CSharp	AdventureProgressMgr	CreateOrUpdateProgress	*
 M	Assembly-CSharp	AdventureProgressMgr	CreateOrUpdateWingAck	*
@@ -1025,6 +1056,7 @@ M	Assembly-CSharp	AdventureProgressMgr	IsWingEventActive	*
 M	Assembly-CSharp	AdventureProgressMgr	OwnsOneOrMoreAdventureWings	*
 M	Assembly-CSharp	AdventureProgressMgr	OwnsWing	*
 M	Assembly-CSharp	AdventureScene	Awake	*
+M	Assembly-CSharp	AdventureScene	Get	AdventureScene()
 M	Assembly-CSharp	AdventureSubDef	Init	*
 M	Assembly-CSharp	AdventureUtils	AdventureDeckIsUnlocked	System.Boolean(GameSaveKeyId,AdventureDeckDbfRecord,System.Int64&,System.Boolean&)
 M	Assembly-CSharp	AdventureUtils	AdventureHeroPowerIsUnlocked	System.Boolean(GameSaveKeyId,AdventureHeroPowerDbfRecord,System.Int64&,System.Boolean&)
@@ -2030,6 +2062,9 @@ M	Assembly-CSharp	Hearthstone.DataModels.AchievementSubcategoryDataModel	set_Sec
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementSubcategoryDataModel	set_Stats	System.Void(Hearthstone.DataModels.AchievementStatsDataModel)
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementSubcategoryListDataModel	get_Subcategories	Hearthstone.UI.DataModelList`1<Hearthstone.DataModels.AchievementSubcategoryDataModel>()
 M	Assembly-CSharp	Hearthstone.DataModels.AchievementSubcategoryListDataModel	set_Subcategories	System.Void(Hearthstone.UI.DataModelList`1<Hearthstone.DataModels.AchievementSubcategoryDataModel>)
+M	Assembly-CSharp	Hearthstone.DataModels.AdventureLoadoutOptionDataModel	get_IsSelectedOption	System.Boolean()
+M	Assembly-CSharp	Hearthstone.DataModels.AdventureLoadoutOptionDataModel	get_Locked	System.Boolean()
+M	Assembly-CSharp	Hearthstone.DataModels.AdventureLoadoutOptionDataModel	get_Name	System.String()
 M	Assembly-CSharp	Hearthstone.DataModels.ArenaLandingPageDataModel	set_isUndergroundUnlocked	System.Void(System.Boolean)
 M	Assembly-CSharp	Hearthstone.DataModels.ArenaLandingPageDataModel	set_rating	System.Void(System.String)
 M	Assembly-CSharp	Hearthstone.DataModels.ArenaLandingPageDataModel	set_undergroundRating	System.Void(System.String)
@@ -2281,7 +2316,10 @@ M	Assembly-CSharp	HearthstoneTelemetry.TelemetryClient	SendShopStatus	*
 M	Assembly-CSharp	HearthstoneTelemetry.TelemetryClient	SendShopVisit	*
 M	Assembly-CSharp	HeraldCardTextBuilder	GetHeraldColossalName	(Entity)
 M	Assembly-CSharp	HeraldCardTextBuilder	GetHeraldColossalName	*
+M	Assembly-CSharp	HeroPickerButton	IsLocked	System.Boolean()
+M	Assembly-CSharp	HeroPickerButton	IsSelected	System.Boolean()
 M	Assembly-CSharp	HeroPickerButton	SetClassIcon	*
+M	Assembly-CSharp	HeroPickerButton	get_HeroCardDbId	System.Int32()
 M	Assembly-CSharp	HeroSkinInfoManager	Get	HeroSkinInfoManager()
 M	Assembly-CSharp	HeroSkinUtils	GetCollectionManagerHeroSkinPurchaseProductData	(System.String)
 M	Assembly-CSharp	HeroSkinUtils	IsHeroSkinOwned	(System.String)
@@ -3900,6 +3938,7 @@ T	*	UnityEngine.AudioClip
 T	*	UnityEngine.AudioSource		
 T	*	iTween		
 T	Assembly-CSharp	AbsDeckPickerTrayDisplay		
+T	Assembly-CSharp	AccordionMenuTray		
 T	Assembly-CSharp	AchieveManager		
 T	Assembly-CSharp	AchievementCategoryDbfRecord		
 T	Assembly-CSharp	AchievementSubcategoryDbfRecord		
@@ -3907,6 +3946,10 @@ T	Assembly-CSharp	Actor
 T	Assembly-CSharp	ActorNames		
 T	Assembly-CSharp	AdjustBuyingAmount		
 T	Assembly-CSharp	AdventureBonusChallengeDisplay		
+T	Assembly-CSharp	AdventureBookPageDisplay		
+T	Assembly-CSharp	AdventureBookPageManager		
+T	Assembly-CSharp	AdventureChooserButton		
+T	Assembly-CSharp	AdventureChooserSubButton		
 T	Assembly-CSharp	AdventureChooserTray		
 T	Assembly-CSharp	AdventureConfig		
 T	Assembly-CSharp	AdventureDataDbfRecord		
@@ -3915,15 +3958,21 @@ T	Assembly-CSharp	AdventureDbfRecord
 T	Assembly-CSharp	AdventureDeckDbfRecord		
 T	Assembly-CSharp	AdventureDef		
 T	Assembly-CSharp	AdventureDef+IntroConversationLine		
+T	Assembly-CSharp	AdventureDungeonCrawlDeckOption		
 T	Assembly-CSharp	AdventureDungeonCrawlDeckTray		
 T	Assembly-CSharp	AdventureDungeonCrawlDisplay		
 T	Assembly-CSharp	AdventureDungeonCrawlDisplay+PlayerHeroData		
+T	Assembly-CSharp	AdventureDungeonCrawlHeroPowerOption		
 T	Assembly-CSharp	AdventureDungeonCrawlPlayMat		
 T	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState		
+T	Assembly-CSharp	AdventureDungeonCrawlRewardOption		
+T	Assembly-CSharp	AdventureDungeonCrawlRewardOption+OptionData		
+T	Assembly-CSharp	AdventureDungeonCrawlTreasureOption		
 T	Assembly-CSharp	AdventureHeroPowerDbfRecord		
 T	Assembly-CSharp	AdventureLoadoutTreasuresDbfRecord		
 T	Assembly-CSharp	AdventureLocationSelectBook		
 T	Assembly-CSharp	AdventureModeDbId		
+T	Assembly-CSharp	AdventureOptionWidget		
 T	Assembly-CSharp	AdventureProgressMgr		
 T	Assembly-CSharp	AdventureScene		
 T	Assembly-CSharp	AdventureSubDef		
@@ -3973,6 +4022,7 @@ T	Assembly-CSharp	BnetBarMenuButton
 T	Assembly-CSharp	BnetPresenceMgr		
 T	Assembly-CSharp	Board		
 T	Assembly-CSharp	BoardDbfRecord		
+T	Assembly-CSharp	BookPageDisplay		
 T	Assembly-CSharp	BookPageManager		
 T	Assembly-CSharp	BookPageManager+DelOnPageTransitionComplete		
 T	Assembly-CSharp	BoosterDbId		
@@ -4169,6 +4219,7 @@ T	Assembly-CSharp	Hearthstone.DataModels.AchievementSectionListDataModel
 T	Assembly-CSharp	Hearthstone.DataModels.AchievementStatsDataModel		
 T	Assembly-CSharp	Hearthstone.DataModels.AchievementSubcategoryDataModel		
 T	Assembly-CSharp	Hearthstone.DataModels.AchievementSubcategoryListDataModel		
+T	Assembly-CSharp	Hearthstone.DataModels.AdventureLoadoutOptionDataModel		
 T	Assembly-CSharp	Hearthstone.DataModels.ArenaLandingPageDataModel		
 T	Assembly-CSharp	Hearthstone.DataModels.ArenaLandingPageModeDataModel		
 T	Assembly-CSharp	Hearthstone.DataModels.CardBackDataModel		

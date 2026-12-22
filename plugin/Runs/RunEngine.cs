@@ -105,6 +105,36 @@ public sealed class RunEngine
     public int FightStartHealth(RunState state) =>
         PlayerHealth(state) << state.Passives.Count(Definition.DoubleStartingHealth.Contains);
 
+#if !SOLOSTONE_RELEASE
+    internal void AdvanceForTest(RunState state, int round, string bossId, IReadOnlyCollection<string> cleared)
+    {
+        var rounds = Definition.RoundsFor(state.ChapterId);
+        if (round < 1 || round > rounds.Count)
+            throw new InvalidOperationException("Round is outside this chapter's encounters.");
+        var boss = Definition.Boss(bossId);
+        if (bossId != null && (boss == null || boss.TavernHost || !Admission.Bosses.Contains(bossId)))
+            throw new InvalidOperationException("Unknown or unavailable boss: " + bossId);
+        while (state.Round < round)
+        {
+            state.Defeated.Add(state.NextBoss);
+            foreach (string card in rounds[state.Round - 1].DeckGrants)
+                if (Admission.CanPlay(card) && (!Definition.SingletonBundles || !state.Deck.Contains(card)))
+                    state.AddCard(card);
+            state.BossesDefeated++;
+            state.Step++;
+            state.NextBoss = PickBoss(state, cleared: cleared);
+            state.BossesFought.Add(state.NextBoss);
+        }
+        if (bossId != null)
+        {
+            if (IsFullCatalogFinal(state) && !boss.Rounds.Contains(round))
+                throw new InvalidOperationException("This boss cannot occupy the chapter finale.");
+            state.NextBoss = bossId;
+            state.BossesFought[state.BossesFought.Count - 1] = bossId;
+        }
+    }
+#endif
+
     public RunEncounter NextEncounter(RunState state, Func<string, string, long> unlockProgress = null)
     {
         RequireBetweenFights(state);

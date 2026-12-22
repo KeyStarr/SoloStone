@@ -229,7 +229,7 @@ internal sealed class ControlRequest
         || Command == "craft-token-grant" || Command == "collection-jump" || Command == "gold-grant" || Command == "shop-quantity-type"
         || Command == "clipboard-set" || Command == "collection-paste-check" || Command == "cash-in-rank"
 #if !SOLOSTONE_RELEASE
-        || Command == "sandbox-stage"
+        || Command == "sandbox-stage" || Command == "adventure-stage"
 #endif
         ;
     // Human emotes the native emote menu offers (EmoteType names); test-control plays them through the native option.
@@ -311,6 +311,23 @@ internal sealed class ControlRequest
             // scenario is DebugScenario key=value lines (plugin/Npc/DebugScenario.cs); the full grammar is parsed on the
             // main thread against the live card db, so the wire check only bounds shape and size.
             case "sandbox-stage": extras = "matchId scenario"; Text("matchId"); ScenarioText(); break;
+            case "adventure-stage":
+                extras = "mode difficulty action chapter hero heroPower starterDeck signatureTreasure round boss bossHealth tavern unlockAll seed";
+                if (Has("action") && Text("action") is not ("stage" or "retire" or "clear-chapter" or "unlock-all" or "reset"))
+                    throw new FormatException("Invalid adventure action");
+                if (Has("difficulty") && Text("difficulty") is not ("normal" or "heroic"))
+                    throw new FormatException("Invalid adventure difficulty");
+                foreach (string key in new[] { "mode", "chapter", "hero", "heroPower", "starterDeck", "signatureTreasure", "boss" })
+                    if (Has(key) && Text(key, 64).Any(c => !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
+                        || c >= '0' && c <= '9' || c == '_' || c == '-')))
+                        throw new FormatException("Invalid adventure ID: " + key);
+                if (Has("round")) Integer("round", 1, 12);
+                if (Has("bossHealth")) Integer("bossHealth", 1, 500);
+                if (Has("tavern")) Integer("tavern", 0, 1);
+                if (Has("unlockAll")) Integer("unlockAll", 0, 1);
+                if (Has("seed")) Integer("seed");
+                if (Has("action") && Text("action") == "clear-chapter") Text("chapter", 64);
+                break;
 #endif
             case "entity-drag":
                 extras = "matchId optionsId entityId target position click opposing"; Text("matchId"); Integer("optionsId", 0); Integer("entityId", 1);
@@ -710,6 +727,7 @@ internal sealed class ControlTransport : IDisposable
 internal sealed class UiElement
 {
     internal string Id, Type, Label, Path, Denied, HitBy, Diag;
+    internal bool AdventureCaption;
     // Why the element is not yet stable (tween / rect / new), so a permanently moving screen can be diagnosed live.
     internal string Unstable;
     // Owning dialog text (header and body): a generic YES/OK button inherits its dialog's purpose for the denylist.
@@ -1052,10 +1070,14 @@ internal static class UiRules
                 || NativeHelpText.IsDialogButtonId(element.Id);
             // A pack actor's printed card text is not a commerce action (e.g. a card with "Gift" in its name).
             bool packCard = element.Pack?.ContainsKey("cardId") == true && element.Id?.StartsWith("packs.card:", StringComparison.Ordinal) == true;
+            bool adventureCaption = snapshot.Scene == "ADVENTURE" && (element.AdventureCaption
+                || element.Id is "adventure.book.back" or "adventure.crawl.back" or "adventure.chooser.back" or "adventure.hero.back" or "adventure.bonus.back"
+                    && string.Equals(element.Label, "Exit", StringComparison.OrdinalIgnoreCase));
             element.Denied = packCard ? Deny(element.Type, null, element.Id, null)
                 : gear ? Deny(null, null, element.Id, element.Label) ?? Deny(null, null, element.Id, element.Context)
                 : Deny(element.Type, reviewed && !localGoldControl ? null : element.Path, element.Id,
-                    welcome && element.Id == NativeWelcomeText.ScrollDoneId ? WelcomeScrollLabel(element.Label) : element.Label, localGoldControl)
+                    adventureCaption ? null : welcome && element.Id == NativeWelcomeText.ScrollDoneId
+                        ? WelcomeScrollLabel(element.Label) : element.Label, localGoldControl)
                 ?? (welcome || reviewedDialog ? null : Deny(null, null, element.Id, element.Context, localGoldControl));
             if (element.Label != null && element.Label.Length > MaxLabel) element.Label = element.Label.Substring(0, MaxLabel);
         }
