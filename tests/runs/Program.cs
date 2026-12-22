@@ -1066,6 +1066,47 @@ internal static class Program
         Throws<ArgumentOutOfRangeException>(() => bad.StartGame(), "extra opening draws outside 0..10 fail fast");
         RunGameConfig(out var negative, out _, extraDraws: -1);
         Throws<ArgumentOutOfRangeException>(() => negative.StartGame(), "negative extra opening draws fail fast");
+
+        // Start-of-Game excluded card (Academic Research ULDA_302) on top of deck after Mulligan must NOT be
+        // pulled early by Tea Time (its own Start-of-Game callback draws it cleanly once, zero crash).
+        var academic = new EngineGame(new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 3).Concat(new[] { Find("ULDA_302") }).Concat(Enumerable.Repeat(Find("CS2_182"), 10)).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 15).ToList(),
+            Player1ExtraOpeningDraws = 2, Player1StartingMana = 4,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = false, History = true,
+        });
+        academic.StartGame();
+        Check(academic.Player1.Choice.Choices.Count == 3, "Academic Research fixture keeps 3-card Mulligan");
+        Check(Generic.ChoiceMulligan(academic.Player1, academic.Player1.Choice.Choices.ToList())
+            && Generic.ChoiceMulligan(academic.Player2, academic.Player2.Choice.Choices.ToList()), "keep Mulligan");
+        academic.MainBegin();
+        Check(academic.Player1.HandZone.Any(c => c.Card.Id == "ULDA_302") && academic.Player1.HandZone.Count == 7,
+            "Academic Research resolves cleanly once via Start-of-Game alongside 2 Tea Time bonus draws + Turn 1 draw");
+
+        // Hand-full burn & nonlethal fatigue boundary.
+        var tinyDeck = new EngineGame(new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 4).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 15).ToList(),
+            Player1ExtraOpeningDraws = 3, Player1StartingMana = 4,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = true, History = true,
+        });
+        tinyDeck.StartGame();
+        Check(tinyDeck.State != State.COMPLETE && tinyDeck.Player1.Hero.Damage == 6 && tinyDeck.Player1.Hero.Fatigue == 3,
+            $"nonlethal fatigue during bonus draws + Turn 1 draw applies once per missing card (got dmg={tinyDeck.Player1.Hero.Damage}, fat={tinyDeck.Player1.Hero.Fatigue})");
+
+        // Lethal fatigue during bonus draws settles game immediately and stops setup.
+        var lethalFatigue = new EngineGame(new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 3).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 15).ToList(),
+            Player1StartingHealth = 1, Player1ExtraOpeningDraws = 2,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = true, History = true,
+        });
+        lethalFatigue.StartGame();
+        Check(lethalFatigue.State == State.COMPLETE && lethalFatigue.Player1.Hero.IsDead,
+            "lethal fatigue during bonus draws ends the game immediately");
     }
 
     private static void RunGameConfig(out EngineGame game, out GameConfig config, int extraDraws, int startingMana = 4)

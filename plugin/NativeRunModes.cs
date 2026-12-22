@@ -916,6 +916,7 @@ internal static class NativeRunModes
             fightMatch = prepared;
             fightIsBonus = false;
             phase = FightPhase.Staged;
+            LocalLadder.ClearSettledArenaMatch();
             ClientBridge.StartRunMatch(prepared, "run:" + fight.Id, scenario);
         }
         catch
@@ -985,6 +986,7 @@ internal static class NativeRunModes
             fightMatch = prepared;
             fightIsBonus = true;
             phase = FightPhase.Staged;
+            LocalLadder.ClearSettledArenaMatch();
             ClientBridge.StartRunMatch(prepared, "bonus:" + fight.Id, scenario);
         }
         catch

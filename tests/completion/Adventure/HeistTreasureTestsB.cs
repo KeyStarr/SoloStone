@@ -176,12 +176,20 @@ internal static class HeistTreasureTestsB
                 return random.Next(100) < 6 && random.Next(handTaunts.Count) == bodyIndex;
             });
             game.SetRandomSeed(seed);
+            game.PowerHistory.Last.Clear();
             int hpBefore = game.Player1.Hero.Health;
             H.Attack(game, enemy, game.Player1.Hero);
             H.Eq(hpBefore - enemy.AttackDamage, game.Player1.Hero.Health, "attack resolves damage before Taunts spawn");
             H.Eq(3, game.Player1.BoardZone.Count, "Taunt advice summons three minions after the attack");
             H.Check(game.Player1.BoardZone.All(minion => minion.HasTaunt && minion.Card[colossal] == 0),
                 "all three are non-Colossal Taunts");
+            var post = game.PowerHistory.Last.ToList();
+            int dmgIdx = post.FindIndex(e => e is SabberStoneCore.Kettle.PowerHistoryTagChange tc
+                && tc.EntityId == game.Player1.Hero.Id && tc.Tag == GameTag.DAMAGE && tc.Value == enemy.AttackDamage);
+            int tauntIdx = post.FindIndex(e => e is SabberStoneCore.Kettle.PowerHistoryFullEntity fe
+                && game.Player1.BoardZone.Any(m => m.Id == fe.Entity.Id));
+            H.Check(dmgIdx >= 0 && tauntIdx > dmgIdx,
+                $"PowerHistory orders hero attack damage strictly before Taunt summons (entries={post.Count}, dmg={dmgIdx}, taunt={tauntIdx})");
         }
         finally
         {
@@ -195,6 +203,18 @@ internal static class HeistTreasureTestsB
         // Deterministic seed that guarantees a hit under early 6% roll.
         int hitSeed = Enumerable.Range(1, 5000).First(s => new Util.DeepCloneableRandom(s).Next(100) < 6);
 
+        // 0. Wisp-only minion play: Legendary transform actually fires on ordinary play (Astra #2).
+        {
+            var game = H.NewGame();
+            Passive(game, game.Player1, "DALA_740");
+            game.SetRandomSeed(hitSeed);
+            H.Play(game, Wisp);
+            var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
+            H.Check(game.Player1.BoardZone.Count == 1 && game.Player1.BoardZone[0].Card.Rarity == Rarity.LEGENDARY,
+                "Wisp transforms into a Legendary minion on ordinary play");
+            H.Eq(1, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "minion transform increments activation count");
+        }
+
         // 1. No trigger on lone 0/2 Target Dummy summon (low threat).
         {
             var game = H.NewGame();
@@ -205,7 +225,7 @@ internal static class HeistTreasureTestsB
             H.Eq(0, game.Player1.BoardZone.Count, "lone 0/2 Target Dummy never triggers Wisdomball Taunts");
         }
 
-        // 2. Cooldown (>= 4 turns) and nested-trigger guard (CastSpellCopy cannot re-trigger Wisdomball).
+        // 2. Cooldown (>= 4 turns) and early-run cap (3 activations), plus late-run 4th activation.
         {
             var game = H.NewGame();
             Passive(game, game.Player1, "DALA_740");
@@ -217,6 +237,16 @@ internal static class HeistTreasureTestsB
             var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
             H.Eq(1, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "activation count increments to 1");
             H.Eq(game.Turn, ench[GameTag.TAG_SCRIPT_DATA_NUM_1], "last triggered turn recorded on enchantment");
+
+            // CloneExact + Snapshot round-trip preserve Wisdomball activation state.
+            var clone = game.CloneExact();
+            var cloneEnch = clone.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
+            H.Eq(1, cloneEnch[GameTag.TAG_SCRIPT_DATA_NUM_2], "CloneExact preserves activation count");
+            H.Eq(game.Turn, cloneEnch[GameTag.TAG_SCRIPT_DATA_NUM_1], "CloneExact preserves last triggered turn");
+            var snap = Game.LoadSnapshot(game.SaveSnapshot());
+            var snapEnch = snap.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
+            H.Eq(1, snapEnch[GameTag.TAG_SCRIPT_DATA_NUM_2], "Snapshot preserves activation count");
+            H.Eq(game.Turn, snapEnch[GameTag.TAG_SCRIPT_DATA_NUM_1], "Snapshot preserves last triggered turn");
 
             // Same turn and +2 turns: blocked by 4-turn cooldown even with a guaranteed hit seed.
             game.SetRandomSeed(hitSeed);
@@ -252,6 +282,20 @@ internal static class HeistTreasureTestsB
             if (game.Player1.HandZone.Count >= 9) game.Player1.HandZone.Remove(game.Player1.HandZone.First());
             H.Play(game, Moonfire, game.Player2.Hero);
             H.Eq(3, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "early-run cap blocks fourth activation");
+
+            // Late-run progression allows a fourth activation, then blocks the fifth.
+            game.Player1[(GameTag)34703] = 6;
+            game.SetRandomSeed(hitSeed);
+            game.Player1.UsedMana = 0;
+            if (game.Player1.HandZone.Count >= 9) game.Player1.HandZone.Remove(game.Player1.HandZone.First());
+            H.Play(game, Moonfire, game.Player2.Hero);
+            H.Eq(4, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "late-run cap permits a fourth activation");
+            for (int i = 0; i < 2; i++) { H.EndTurn(game); H.EndTurn(game); }
+            game.SetRandomSeed(hitSeed);
+            game.Player1.UsedMana = 0;
+            if (game.Player1.HandZone.Count >= 9) game.Player1.HandZone.Remove(game.Player1.HandZone.First());
+            H.Play(game, Moonfire, game.Player2.Hero);
+            H.Eq(4, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "late-run cap blocks a fifth activation");
         }
 
         // 3. No trigger during Step.MAIN_BEGIN opening/setup draws.
@@ -265,7 +309,58 @@ internal static class HeistTreasureTestsB
             H.Eq(handBefore + 1, game.Player1.HandZone.Count, "MAIN_BEGIN draws never trigger Wisdomball copy advice");
         }
 
-        // 4. Fixed-seed frequency distribution: early (0 bosses) < late (6 bosses), both realistically occasional.
+        // 4. An earlier TURN_START effect (adding 2 cards to hand before Wisdomball's queued TURN_START task executes)
+        // leaves Wisdomball unspent and emits no empty TRIGGER block.
+        {
+            var game = H.NewGame();
+            var earlierFill = new SabberStoneCore.Triggers.Trigger(TriggerType.TURN_START)
+            {
+                SingleTask = new SabberStoneCore.Tasks.SimpleTasks.CustomTask((g, c, s, t, stack) =>
+                {
+                    Generic.AddHandPhase(c, Entity.FromCard(c, Cards.FromId("CS2_182"), zone: c.HandZone));
+                    Generic.AddHandPhase(c, Entity.FromCard(c, Cards.FromId("CS2_182"), zone: c.HandZone));
+                })
+            };
+            earlierFill.Activate(game.Player1.Hero);
+            Passive(game, game.Player1, "DALA_740");
+            H.EndTurn(game);
+            foreach (var c in game.Player1.HandZone.ToList()) game.Player1.HandZone.Remove(c);
+            Generic.AddHandPhase(game.Player1, Entity.FromCard(game.Player1, Cards.FromId("CS2_182"), zone: game.Player1.HandZone));
+            // Put a Weapon on top so MainDraw skips the minion/spell DRAW trigger and enters TURN_START with exactly 2 cards.
+            game.Player1.DeckZone.Add(Entity.FromCard(game.Player1, Cards.FromId("CS2_091"), zone: game.Player1.DeckZone));
+            var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
+            game.PowerHistory.Last.Clear();
+            game.SetRandomSeed(hitSeed);
+            H.EndTurn(game); // MainDraw draws weapon (hand=2) -> earlier trigger fills hand to 4 -> Wisdomball skips
+            H.Eq(0, ench[GameTag.TAG_SCRIPT_DATA_NUM_2],
+                $"Wisdomball does not spend activation after earlier TURN_START effect fills hand past 2 (hand={game.Player1.HandZone.Count}, lastTurn={ench[GameTag.TAG_SCRIPT_DATA_NUM_1]}, turn={game.Turn})");
+            H.Check(!game.PowerHistory.Last.Any(e => e is SabberStoneCore.Kettle.PowerHistoryBlockStart bs && bs.Source == ench.Id),
+                "skipped Wisdomball trigger emits no empty TRIGGER block");
+        }
+
+        // 4b. Nested draw-producing advice (AFTER_CAST on Arcane Intellect) never chains DRAW advice,
+        // even when the RNG rolls right after AFTER_CAST would also hit.
+        {
+            int nestedSeed = Enumerable.Range(1, 50000).First(s =>
+            {
+                var r = new Util.DeepCloneableRandom(s);
+                return r.Next(100) >= 6 && r.Next(100) >= 6 && r.Next(100) < 6 && r.Next(100) < 6;
+            });
+            var game = H.NewGame();
+            Passive(game, game.Player1, "DALA_740");
+            foreach (var c in game.Player1.HandZone.ToList()) game.Player1.HandZone.Remove(c);
+            game.Player1.BaseMana = 10;
+            game.Player1.UsedMana = 0;
+            int deckBefore = game.Player1.DeckZone.Count;
+            game.SetRandomSeed(nestedSeed);
+            H.Play(game, "CS2_023");
+            var ench = game.Player1.AppliedEnchantments.Single(e => e.Card.Id == "DALA_740e");
+            H.Eq(deckBefore - 4, game.Player1.DeckZone.Count, "copied Arcane Intellect draws 4 cards total");
+            H.Eq(4, game.Player1.HandZone.Count, "nested draws inside CastSpellCopy add no Wisdomball copy advice");
+            H.Eq(1, ench[GameTag.TAG_SCRIPT_DATA_NUM_2], "nested draws inside CastSpellCopy never re-trigger Wisdomball");
+        }
+
+        // 5. Fixed-seed frequency distribution: early (0 bosses) strictly < late (6 bosses), both realistically occasional.
         int CountTriggers(int bossesDefeated)
         {
             int hits = 0;
@@ -284,7 +379,7 @@ internal static class HeistTreasureTestsB
         int earlyHits = CountTriggers(0);
         int lateHits = CountTriggers(6);
         H.Check(earlyHits >= 4 && earlyHits <= 28, "early Wisdomball single-opportunity hits stay near 6%: " + earlyHits + "/200");
-        H.Check(lateHits >= earlyHits && lateHits <= 40, "late Wisdomball single-opportunity hits scale up near 10%: " + lateHits + "/200");
+        H.Check(lateHits > earlyHits && lateHits <= 40, "late Wisdomball single-opportunity hits strictly scale up near 10%: " + lateHits + "/200");
     }
 
     [CardTest("DALA_711")]

@@ -335,6 +335,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 			ISimpleTask WisdomTaunts() => new CustomTask((g, c, s, t, stack) =>
 			{
 				if (c.BoardZone.IsFull || c.BoardZone.Interactable.Any(m => m.HasTaunt)) return;
+				if (!WisdomballPolicy.TryActivate(g, c, s)) return;
 				WisdomballPolicy.RunAdvice(() =>
 					PlayDummyEffect(c, s, "DALA_740ts5", c.Hero, () =>
 					{
@@ -346,18 +347,22 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 							}
 					}));
 			});
-			SelfCondition WisdomOwnerGate() => new SelfCondition(ench => WisdomballPolicy.TryActivate(ench.Game, ench.Controller, ench));
+			// OwnerCondition is pure (no RNG, no counter mutation): mutable conditions are re-checked and the
+			// roll/budget committed only when the queued task executes; empty DALA_740e blocks are discarded.
+			SelfCondition WisdomOwnerGate() => new SelfCondition(ench => WisdomballPolicy.CanConsider(ench.Game, ench.Controller, ench));
 			cards.Add("DALA_740e", new CardDef(new Power
 			{
 				Trigger = new MultiTrigger(
 					new Trigger(TriggerType.AFTER_PLAY_MINION)
 					{
 						TriggerSource = TriggerSource.FRIENDLY,
-						Condition = new SelfCondition(p => p is Minion m && m.Zone?.Type == Zone.PLAY),
+						// PlayCard validates AFTER_PLAY_MINION before placing the minion on board; re-check Zone.PLAY in SingleTask.
+						Condition = new SelfCondition(p => p is Minion),
 						OwnerCondition = WisdomOwnerGate(),
 						SingleTask = new CustomTask((g, c, s, t, stack) =>
 						{
 							if (!(t is Minion m) || m.Zone?.Type != Zone.PLAY) return;
+							if (!WisdomballPolicy.TryActivate(g, c, s)) return;
 							WisdomballPolicy.RunAdvice(() =>
 							{
 								Card legend = RandomCard(g, x => x.Type == CardType.MINION && x.Rarity == Rarity.LEGENDARY && !IsColossal(x));
@@ -376,6 +381,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 						SingleTask = new CustomTask((g, c, s, t, stack) =>
 						{
 							if (!(t is Spell spell) || c.Hero.IsDead || c.Opponent.Hero.IsDead) return;
+							if (!WisdomballPolicy.TryActivate(g, c, s)) return;
 							WisdomballPolicy.RunAdvice(() =>
 							{
 								WisdomLine(g, 519);
@@ -392,6 +398,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 						SingleTask = new CustomTask((g, c, s, t, stack) =>
 						{
 							if (!(t is IPlayable drawn) || g.Step == Step.MAIN_BEGIN || c.HandZone.IsFull) return;
+							if (!WisdomballPolicy.TryActivate(g, c, s)) return;
 							WisdomballPolicy.RunAdvice(() =>
 							{
 								int n = g.Random.Next(2, 5 + 1);
@@ -412,6 +419,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 						SingleTask = new CustomTask((g, c, s, t, stack) =>
 						{
 							if (c.HandZone.Count > 2) return;
+							if (!WisdomballPolicy.TryActivate(g, c, s)) return;
 							WisdomballPolicy.RunAdvice(() =>
 							{
 								bool empty = c.HandZone.Count == 0;

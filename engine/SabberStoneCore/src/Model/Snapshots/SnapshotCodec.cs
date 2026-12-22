@@ -116,10 +116,7 @@ namespace SabberStoneCore.Model.Snapshots
                 var setup = game.SnapshotRunSetup;
                 bool hasRunSetup = setup.HasRunSetup;
                 bool hasRunState = hasRunSetup || turnStart != null || additions != null || removals != null;
-                // Version 7 extends the run setup with the Tea Time opening-draw fields; version 6 keeps
-                // its exact layout so older snapshots still load byte for byte.
-                int version = hasRunSetup ? RunSetupHasTeaTimeFields(setup) ? 7 : 6 : hasRunState ? 5 : hasReveals ? 4 : game.EnableCorpses ? 3 : 2;
-                _writer.Write(version);
+                _writer.Write(hasRunSetup ? 6 : hasRunState ? 5 : hasReveals ? 4 : game.EnableCorpses ? 3 : 2);
                 _writer.Write(SnapshotSchema.Fingerprint);
                 _writer.Write(typeof(Game).Module.ModuleVersionId.ToString("N"));
                 if (hasRunState || hasReveals || game.EnableCorpses) _writer.Write(game.EnableCorpses);
@@ -135,7 +132,7 @@ namespace SabberStoneCore.Model.Snapshots
                     Write(removals, 0);
                 }
                 else if (hasReveals) Write(reveals, 0);
-                if (hasRunSetup) WriteRunSetup(setup, version);
+                if (hasRunSetup) WriteRunSetup(setup);
                 if (stream.Length > MaxBytes) throw new NotSupportedException("Snapshot exceeds size limit.");
                 return stream.ToArray();
             }
@@ -154,7 +151,7 @@ namespace SabberStoneCore.Model.Snapshots
                     if (_reader.ReadString() != "SabberStone/decision-snapshot")
                         throw new SerializationException("Unsupported snapshot format.");
                     int version = _reader.ReadInt32();
-                    if ((version < 2 || version > 7) || _reader.ReadString() != SnapshotSchema.Fingerprint ||
+                    if ((version < 2 || version > 6) || _reader.ReadString() != SnapshotSchema.Fingerprint ||
                         _reader.ReadString() != typeof(Game).Module.ModuleVersionId.ToString("N"))
                         throw new SerializationException("Unsupported snapshot format or engine schema.");
                     byte corpseFlag = version >= 3 ? _reader.ReadByte() : (byte)0;
@@ -188,7 +185,7 @@ namespace SabberStoneCore.Model.Snapshots
                         removals = (Dictionary<int, List<string>>)Read(0);
                         if (reveals != null && _runtimeServices == null) game.PowerHistory.RestoreHandReveals(reveals);
                     }
-                    if (version >= 6) ReadRunSetup(game.SnapshotRunSetup, version);
+                    if (version == 6) ReadRunSetup(game.SnapshotRunSetup);
                     if (stream.Position != stream.Length) throw new SerializationException("Trailing snapshot data.");
                     game.RestoreSnapshotCorpses(corpseFlag == 1);
                     game.RestoreOfflinePools(manifest);
@@ -204,10 +201,7 @@ namespace SabberStoneCore.Model.Snapshots
             }
         }
 
-        private static bool RunSetupHasTeaTimeFields(GameConfig setup) =>
-            setup.Player1ExtraOpeningDraws != 0 || setup.Player1SkipOpeningDraws || setup.Player2SkipOpeningDraws;
-
-        private void WriteRunSetup(GameConfig setup, int version)
+        private void WriteRunSetup(GameConfig setup)
         {
             _writer.Write(setup.Player1StartingHealth);
             _writer.Write(setup.Player2StartingHealth);
@@ -223,15 +217,9 @@ namespace SabberStoneCore.Model.Snapshots
             Write(setup.Player2StartingHand?.ToArray(), 0);
             Write(setup.Player1StartingWeapon, 0);
             Write(setup.Player2StartingWeapon, 0);
-            if (version >= 7)
-            {
-                _writer.Write(setup.Player1ExtraOpeningDraws);
-                _writer.Write(setup.Player1SkipOpeningDraws);
-                _writer.Write(setup.Player2SkipOpeningDraws);
-            }
         }
 
-        private void ReadRunSetup(GameConfig setup, int version)
+        private void ReadRunSetup(GameConfig setup)
         {
             setup.Player1StartingHealth = _reader.ReadInt32();
             setup.Player2StartingHealth = _reader.ReadInt32();
@@ -247,12 +235,6 @@ namespace SabberStoneCore.Model.Snapshots
             setup.Player2StartingHand = (string[])Read(0);
             setup.Player1StartingWeapon = (string)Read(0);
             setup.Player2StartingWeapon = (string)Read(0);
-            if (version >= 7)
-            {
-                setup.Player1ExtraOpeningDraws = _reader.ReadInt32();
-                setup.Player1SkipOpeningDraws = _reader.ReadBoolean();
-                setup.Player2SkipOpeningDraws = _reader.ReadBoolean();
-            }
         }
 
         private void WriteType(Type type)

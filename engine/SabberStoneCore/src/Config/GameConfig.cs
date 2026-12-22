@@ -255,8 +255,7 @@ namespace SabberStoneCore.Config
 			Player1Loadout?.Count > 0 || Player2Loadout?.Count > 0 ||
 			Player1StartingBoard?.Count > 0 || Player2StartingBoard?.Count > 0 ||
 			Player1StartingHand?.Count > 0 || Player2StartingHand?.Count > 0 ||
-			Player1StartingWeapon != null || Player2StartingWeapon != null ||
-			Player1ExtraOpeningDraws != 0 || Player1SkipOpeningDraws || Player2SkipOpeningDraws;
+			Player1StartingWeapon != null || Player2StartingWeapon != null;
 
         [field: NonSerialized]
         public Action<Game> PreOpeningSetup { get; set; }

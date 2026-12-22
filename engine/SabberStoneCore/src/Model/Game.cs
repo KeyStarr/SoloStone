@@ -1190,18 +1190,29 @@ namespace SabberStoneCore.Model
 
 			// Run modes deal bonus opening cards (Tea Time's "draw 2 extra cards for the next boss only")
 			// after Mulligan resolves, with the ordinary draw machinery inside its own history block, so
-			// Cast-When-Drawn, hand-full burn, fatigue and native wire packets project cleanly. This runs
-			// before Start-of-Game passives attach: they must not fire on these bonus setup draws.
+			// Cast-When-Drawn, hand-full burn, fatigue and native wire packets project cleanly. Respect
+			// Start-of-Game opening exclusions so cards with pending Start-of-Game draw callbacks are never
+			// pulled early, and stop setup immediately if lethal fatigue completes the game.
 			if (!IsTavernEncounter && !BossRules.DrawsNothing(Player1)
 				&& !_gameConfig.Player1SkipOpeningDraws && _gameConfig.Player1ExtraOpeningDraws > 0)
 			{
 				ApplyExtraOpeningDraws(_gameConfig.Player1ExtraOpeningDraws);
 				if (History)
 					PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, Id, "", -1, 0, effectIndex: -1));
-				for (int i = 0; i < _gameConfig.Player1ExtraOpeningDraws; i++)
-					Generic.Draw(Player1);
+				for (int i = 0; i < _gameConfig.Player1ExtraOpeningDraws && State != State.COMPLETE; i++)
+				{
+					if (Player1.DeckZone.IsEmpty) Generic.Draw(Player1);
+					else if (StartOfGameRules.OpeningBlocked(Player1)) break;
+					else Generic.Draw(Player1, StartOfGameRules.PickForDeal(Player1));
+					if (Player1.Hero.IsDead || Player2.Hero.IsDead) DeathProcessingAndAuraUpdate();
+				}
 				if (History)
 					PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+				if (State == State.COMPLETE)
+				{
+					NextStep = Step.FINAL_GAMEOVER;
+					return;
+				}
 			}
 
 			StartOfGameRules.Resolve(this);
