@@ -10,9 +10,14 @@ internal sealed partial class NativeTestControl
         var staged = Stage("""
             ,"mode":"tombs-of-terror","difficulty":"heroic","action":"stage","chapter":"murlocs",
             "hero":"ULDA_Finley","heroPower":"ULDA_Finley_HP2","starterDeck":"900","signatureTreasure":"ULDA_001",
-            "round":12,"boss":"plague-lord","bossHealth":500,"tavern":0,"unlockAll":1,"seed":2147483647
+            "round":12,"boss":"plague-lord","bossHealth":500,"tavern":0,"unlockAll":1,"seed":2147483647,
+            "passives":"DALA_740,ULDA_011","addCards":"CS2_182,CS2_029","removeSlots":"1,2",
+            "enchantSlots":"3:ULDA_504e,4:DALA_740e","nextBossBonusMana":4,"nextBossExtraDraws":2,
+            "tavernId":"tavern-3","vip":1,"matchSeed":987654
             """);
-        Check(staged.Integer("seed") == int.MaxValue && staged.Integer("round") == 12, "adventure-stage wire bounds");
+        Check(staged.Integer("seed") == int.MaxValue && staged.Integer("round") == 12
+            && staged.Integer("matchSeed") == 987654 && staged.Integer("nextBossBonusMana") == 4
+            && staged.Integer("nextBossExtraDraws") == 2 && staged.Integer("vip") == 1, "adventure-stage wire bounds");
         foreach (var action in new[] { "retire", "reset", "unlock-all" })
             Check(Stage($""","action":"{action}" """).Mutation, action + " is a mutation");
         Check(Stage(""","action":"clear-chapter","chapter":"city" """).Mutation, "clear-chapter is a mutation");
@@ -22,7 +27,14 @@ internal sealed partial class NativeTestControl
             ""","round":0 """, ""","round":13 """, ""","round":"4" """, ""","round":1.5 """,
             ""","bossHealth":0 """, ""","bossHealth":501 """, ""","tavern":2 """, ""","unlockAll":true """,
             ""","seed":1.25 """, ""","seed":"100" """, ""","seed":2147483648 """, ""","hero":" " """, ""","hero":"ABC/123" """,
-            ""","boss":null """, ",\"mode\":\"" + new string('a', 65) + "\"", ""","unknown":1 """
+            ""","boss":null """, ",\"mode\":\"" + new string('a', 65) + "\"", ""","unknown":1 """,
+            ""","passives":"" """, ""","passives":"DALA_740," """, ""","passives":"BAD/ID" """,
+            ""","addCards":"CS2_182, " """, ""","removeSlots":"0" """, ""","removeSlots":"1000" """,
+            ""","removeSlots":"abc" """, ""","enchantSlots":"3" """, ""","enchantSlots":"0:CS2_182" """,
+            ""","enchantSlots":"3:BAD/ID" """, ""","enchantSlots":"3:A:B" """,
+            ""","nextBossBonusMana":-1 """, ""","nextBossBonusMana":11 """,
+            ""","nextBossExtraDraws":-1 """, ""","nextBossExtraDraws":11 """,
+            ""","tavernId":"bad/id" """, ""","vip":2 """, ""","matchSeed":0 """, ""","matchSeed":-5 """
         })
         {
             bool rejected = false;

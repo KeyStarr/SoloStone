@@ -893,9 +893,14 @@ internal static class NativeRunModes
         try
         {
             EncounterSpec encounter = fight.Encounter.ToSpec(definition);
+            int matchSeed = Environment.TickCount & 0x7fffffff;
+#if !SOLOSTONE_RELEASE
+            if (stagedMatchSeeds.TryGetValue((definition.Id, difficulty), out int stagedSeed)) matchSeed = stagedSeed;
+            lastMatchSeeds[(definition.Id, difficulty)] = matchSeed;
+#endif
             Trace("fight " + fight.Id + " round=" + fight.Encounter.Round + " boss=" + fight.Encounter.Boss.Id + " health=" + fight.Encounter.PlayerHealth
-                + " deck=" + encounter.PlayerDeck.Count + " passives=" + (encounter.PlayerLoadout?.Count ?? 0));
-            NativeMatch prepared = ClientBridge.PrepareRunMatch(encounter, Environment.TickCount & 0x7fffffff);
+                + " deck=" + encounter.PlayerDeck.Count + " passives=" + (encounter.PlayerLoadout?.Count ?? 0) + " matchSeed=" + matchSeed);
+            NativeMatch prepared = ClientBridge.PrepareRunMatch(encounter, matchSeed);
             DebugScenario scenario = null;
 #if !SOLOSTONE_RELEASE
             scenario = DebugScenario.Read(null, message => log?.LogWarning(message), ClientBridge.ClientKnowsCard, DebugScenario.RunId, NativeTestControl.DiagnosticsEnabled);
@@ -963,9 +968,14 @@ internal static class NativeRunModes
         LocalBonusFight fight = profile.BeginBonusFight(engine);
         try
         {
+            int matchSeed = Environment.TickCount & 0x7fffffff;
+#if !SOLOSTONE_RELEASE
+            if (stagedMatchSeeds.TryGetValue((definition.Id, RunDifficulty.Normal), out int stagedSeed)) matchSeed = stagedSeed;
+            lastMatchSeeds[(definition.Id, RunDifficulty.Normal)] = matchSeed;
+#endif
             Trace("bonus fight " + fight.Id + " scenario=" + fight.Spec.MissionId + " boss=" + fight.Spec.NpcHero
-                + " player=" + fight.Spec.PlayerHero + " deck=" + fight.Spec.PlayerDeck.Count);
-            NativeMatch prepared = ClientBridge.PrepareRunMatch(fight.Spec, Environment.TickCount & 0x7fffffff);
+                + " player=" + fight.Spec.PlayerHero + " deck=" + fight.Spec.PlayerDeck.Count + " matchSeed=" + matchSeed);
+            NativeMatch prepared = ClientBridge.PrepareRunMatch(fight.Spec, matchSeed);
             DebugScenario scenario = null;
 #if !SOLOSTONE_RELEASE
             scenario = DebugScenario.Read(null, message => log?.LogWarning(message), ClientBridge.ClientKnowsCard, DebugScenario.RunId, NativeTestControl.DiagnosticsEnabled);
@@ -1814,10 +1824,22 @@ internal static class NativeRunModes
 
 #if !SOLOSTONE_RELEASE
     // ---- Test tools ----
+    private static readonly Dictionary<(string, RunDifficulty), int> stagedMatchSeeds = new Dictionary<(string, RunDifficulty), int>();
+    private static readonly Dictionary<(string, RunDifficulty), int> lastMatchSeeds = new Dictionary<(string, RunDifficulty), int>();
     internal static JsonNode StageForTest(ControlRequest request)
     {
         var profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
         string Read(string key) => request.Has(key) ? request.Text(key) : null;
+        string[] ReadList(string key) => request.Has(key) ? request.Text(key, 512).Split(',') : null;
+        int[] ReadSlots(string key) => request.Has(key)
+            ? request.Text(key, 256).Split(',').Select(s => int.Parse(s, System.Globalization.CultureInfo.InvariantCulture)).ToArray()
+            : null;
+        (int, string)[] ReadEnchants(string key) => request.Has(key)
+            ? request.Text(key, 1024).Split(',').Select(tok => {
+                int sep = tok.IndexOf(':');
+                return (int.Parse(tok.Substring(0, sep), System.Globalization.CultureInfo.InvariantCulture), tok.Substring(sep + 1));
+            }).ToArray()
+            : null;
         RunDefinition definition = Read("mode") is string mode ? RunCatalog.All.FirstOrDefault(entry => entry.Id == mode) : Shown ?? Current;
         if (!IsVisible(definition)) throw new InvalidOperationException("Adventure mode is unavailable.");
         RunDifficulty difficulty = Read("difficulty") switch {
@@ -1833,6 +1855,16 @@ internal static class NativeRunModes
                 ?? definition.Chapters.FirstOrDefault(chapter => chapter.Mission(difficulty) > 0)?.Id;
         long seed = request.Has("seed") ? request.Integer("seed") : PendingSeed(definition, difficulty);
         bool unlockAll = request.Has("unlockAll") && request.Integer("unlockAll") == 1;
+        var stageOptions = new LocalProfile.RunStageOptions {
+            Passives = ReadList("passives"),
+            AddCards = ReadList("addCards"),
+            RemoveSlots = ReadSlots("removeSlots"),
+            EnchantSlots = ReadEnchants("enchantSlots"),
+            NextBossBonusMana = request.Has("nextBossBonusMana") ? request.Integer("nextBossBonusMana") : (int?)null,
+            NextBossExtraDraws = request.Has("nextBossExtraDraws") ? request.Integer("nextBossExtraDraws") : (int?)null,
+            TavernId = Read("tavernId"),
+            Vip = request.Has("vip") ? request.Integer("vip") == 1 : (bool?)null,
+        };
         profile.StageRunForTest(engine, action, chapterId, unlockAll,
             request.Has("round") ? request.Integer("round") : 1, Read("boss"),
             request.Has("bossHealth") ? request.Integer("bossHealth") : (int?)null,
@@ -1879,11 +1911,16 @@ internal static class NativeRunModes
                 if (hasLoadout && selected == null)
                     throw new InvalidOperationException("This chapter has no selectable loadout.");
                 return engine.Start(cls, heroId, seed, treasures, chapter?.Id, selected, checkpoint, cleared, progress, cards);
-            });
+            }, stageOptions);
         if (action is "stage" or "retire" or "reset")
         {
             pendingSeeds.Remove((definition.Id, difficulty));
             if (Shown == definition && ShownDifficulty == difficulty) selection = new RunSelection();
+            if (action == "stage" && request.Has("matchSeed"))
+                stagedMatchSeeds[(definition.Id, difficulty)] = request.Integer("matchSeed");
+            else
+                stagedMatchSeeds.Remove((definition.Id, difficulty));
+            if (action is "retire" or "reset") lastMatchSeeds.Remove((definition.Id, difficulty));
         }
         RefreshSaveKey((GameSaveKeyId)definition.ServerKeyFor(difficulty));
         if (difficulty == RunDifficulty.Heroic && (unlockAll || action == "unlock-all"))
@@ -1953,6 +1990,10 @@ internal static class NativeRunModes
         node["round"] = run.Round;
         node["bossesDefeated"] = run.BossesDefeated;
         node["health"] = testEngine.FightStartHealth(run);
+        node["runSeed"] = run.Seed;
+        node["matchSeed"] = stagedMatchSeeds.TryGetValue((definition.Id, difficulty), out int mSeed) ? (object)mSeed
+            : lastMatchSeeds.TryGetValue((definition.Id, difficulty), out int lSeed) ? (object)lSeed : null;
+        node["nextBossId"] = run.NextBoss;
         node["nextBoss"] = run.NextBoss == null ? null : TestCardName(definition.Boss(run.NextBoss).Hero) + " (" + run.NextBoss + ")";
         node["chapterId"] = run.ChapterId;
         node["hero"] = run.Hero;
@@ -1975,6 +2016,11 @@ internal static class NativeRunModes
         node["deckCount"] = run.Deck.Count;
         node["deck"] = Names(run.Deck);
         node["passives"] = Names(run.Passives);
+        node["deckCardIds"] = List(run.Deck);
+        node["passiveCardIds"] = List(run.Passives);
+        node["deckSlots"] = TestControlProtocol.List(run.DeckSlots.Select(slot => (object)new JsonNode {
+            { "slotId", slot.SlotId }, { "cardId", slot.CardId }, { "passive", slot.IsPassive },
+            { "enchantments", List(slot.EnchantmentIds) } }));
         if (run.Offer != null)
         {
             var options = new JsonList();

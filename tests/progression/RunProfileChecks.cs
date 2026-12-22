@@ -412,10 +412,11 @@ internal static class RunProfileChecks
     // A client save batch with a paused adventure's key is refused whole before anything is written (#534 review): the
     // plugin's SavePreferences asks the catalog first. Shipped keys: Dungeon Run 24/42, Monster Hunt 31/43.
     private static void Stage(LocalProfile profile, RunEngine engine, string chapterId, int round = 1, string boss = null,
-        int? health = null, bool unlockAll = false, bool tavern = false, string action = "stage") =>
+        int? health = null, bool unlockAll = false, bool tavern = false, string action = "stage",
+        LocalProfile.RunStageOptions options = null) =>
         profile.StageRunForTest(engine, action, chapterId, unlockAll, round, boss, health, tavern,
             (chapter, progress, treasures, checkpoint, cleared) => engine.Start("MAGE", "HERO_08", 41,
-                treasures, chapter?.Id, progress: checkpoint, cleared: cleared, unlockProgress: progress));
+                treasures, chapter?.Id, progress: checkpoint, cleared: cleared, unlockProgress: progress), options);
 
     private static void AdventureStage(string dir, RunEngine normal, RunEngine heroic, RunEngine paused)
     {
@@ -459,6 +460,41 @@ internal static class RunProfileChecks
                 "adventure-stage advances Heroic run and sets boss, checkpoint and tavern");
             Check(Describe(profile.RunOf(book)) == Describe(original) && !profile.ChapterCleared(book, "first"),
                 "Heroic staging leaves Normal run and clears unchanged");
+
+            // Extended deterministic staging options: passives, VIP, deck edits, next-boss bonuses, explicit tavernId.
+            Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                Passives = new[] { "DALA_740" },
+                AddCards = new[] { "CS2_182" },
+                NextBossBonusMana = 4,
+                NextBossExtraDraws = 2,
+                TavernId = "scheduled",
+                Vip = true,
+            });
+            var extended = profile.RunOf(book, difficulty);
+            Check(extended.Passives.Contains("DALA_740") && extended.Passives.Contains("ULDA_011")
+                && extended.Deck.Contains("CS2_182") && extended.NextBossBonusMana == 4
+                && extended.NextBossExtraDraws == 2 && extended.PendingTavernId == "scheduled",
+                "adventure-stage applies passives, VIP, deck additions, next-boss bonuses and tavernId");
+            int starterLastSlot = extended.DeckSlots.Where(s => !s.IsPassive && s.CardId != "CS2_182").Last().SlotId;
+            int starterFirstSlot = extended.DeckSlots.First(s => !s.IsPassive).SlotId;
+            Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                AddCards = new[] { "CS2_029" },
+                RemoveSlots = new[] { starterLastSlot },
+                EnchantSlots = new[] { (starterFirstSlot, "DALA_740e") },
+            });
+            var edited = profile.RunOf(book, difficulty);
+            Check(edited.Deck.Contains("CS2_029")
+                && !edited.DeckSlots.Any(s => s.SlotId == starterLastSlot)
+                && edited.DeckSlots.Single(s => s.SlotId == starterFirstSlot).EnchantmentIds.Contains("DALA_740e"),
+                "adventure-stage applies removeSlots and enchantSlots while preserving slot identity");
+            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                TavernId = "missing-tavern"
+            }), "adventure-stage rejects unknown tavernId");
+            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                RemoveSlots = new[] { 999 }
+            }), "adventure-stage rejects unknown removeSlots ID");
+            // Re-stage baseline Heroic state expected by subsequent reload assertions below.
+            Stage(profile, heroic, "first", round: 2, boss: "two", health: 42, tavern: true);
         }
 
         using (var profile = new LocalProfile(path))
