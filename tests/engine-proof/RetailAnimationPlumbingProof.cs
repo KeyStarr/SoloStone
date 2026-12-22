@@ -16,7 +16,7 @@ using static Core2026Proof;
 // block context it was taken from.
 internal static class RetailAnimationPlumbingProof
 {
-    private const int RecipeCount = 272; // Previous 267 rows plus five Dec 20 presentation recipes.
+    private const int RecipeCount = 275; // 272 minus four Herald rows inlined into HeraldRules.Resolve, plus CATA_190h Summon and the Dec 22 top-frequency pass (#746).
 
     [GroupProof("retail-animation-plumbing")]
     internal static void Run()

@@ -51,6 +51,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					Generic.TransformBlock(entities[i].Controller, _card, entities[i] as Minion);
 			else
 				for (int i = 0; i < entities.Count; i++)
+                using (game.History ? game.PowerHistory.Visual(game, Presentation.VisualPhase.Transform,
+                    source as IPlayable, entities[i]) : null)
                 {
                     var transformed = Generic.ChangeEntityBlock(controller, entities[i], _card, true);
                     // Current card modules clear native buffs; the legacy adapter retains frozen golden behaviour.

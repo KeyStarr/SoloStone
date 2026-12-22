@@ -27,6 +27,9 @@ internal static class RetailAnimationCoverageProof
         DrawCues();
         BoardBuffCues();
         SourcePolicyUpgrades();
+        TransformCue();
+        BroxigarShuffleCue();
+        TopFrequencyCues();
         Console.WriteLine("PASS retail animation coverage: every upgraded and added recipe fires from its real block");
     }
 
@@ -374,6 +377,82 @@ internal static class RetailAnimationCoverageProof
         cue = Cue(g, "RLK_958", "ReuseFX_Necrotic_DeathKnight_BuffImpact_Small_Super:826a514f97c88fd47bc3fb4b526660d2");
         Verify(cue.Source == sidekick.Id, "RLK_958's buff impact starts at the played spell");
         Verify(undead.AttackDamage > 0, "RLK_958 buffed the undead");
+    }
+
+    // CATA_200 (Agent of the Old Ones): its chosen-hand-card battlecry transform carries the retail transform impact.
+    private static void TransformCue()
+    {
+        var g = New("CATA_200"); var p = g.Player1;
+        Entity.FromCard(p, Cards.FromId("CS2_182"), zone: p.HandZone);
+        Play(g, p, "CATA_200");
+        Verify(p.Choice != null, "CATA_200 waits for its hand pick");
+        PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+        Cue(g, "CATA_200", "ReuseFX_Warlock_Impact_Transform_CardInHand_Super:182bcd179430af94fa5bff3f858a231b");
+        Verify(p.HandZone.Any(c => c.Card.Id == "GAME_005"), "CATA_200 transformed its chosen hand card into a Coin");
+    }
+
+    // The Deathrattle Demons shuffle their next-stage Broxigar portal with retail's authored deck-spawn scope,
+    // sourced at the world (source 0) exactly as retail sends it.
+    private static void BroxigarShuffleCue()
+    {
+        var g = New("TIME_020t2t"); var p = g.Player1;
+        var demon = Summon(p, "TIME_020t2t");
+        Kill(g, demon);
+        var cue = Cue(g, "TIME_020t2t", "TIME_020_Broxigar_Fab_SpawnToDeck_DeckAE_Super:8e5639b3ab243e843ac64bf11c055353",
+            BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
+        Verify(cue.Source == 0, "Broxigar's shuffle scope starts at the world");
+        Verify(p.Opponent.DeckZone.Any(c => c.Card.Id == "TIME_020t3"), "TIME_020t2t shuffled TIME_020t3 into the deck");
+    }
+
+    // Dec 22 top-frequency pass: added rows and prefab upgrades fire from their real blocks.
+    private static void TopFrequencyCues()
+    {
+        // Infestation stocks two Stingers with the retail spawn-to-hand cue.
+        var g = New("TLC_902"); var p = g.Player1;
+        int hand = p.HandZone.Count;
+        Play(g, p, "TLC_902");
+        Cue(g, "TLC_902", "ReuseFX_Fel_DemonHunter_SpawnToHand_Super:f4caefa1864caf445b6d3a95de5be954");
+        Verify(p.HandZone.Count == hand + 2 && p.HandZone.Count(c => c.Card.Id == "TLC_630t") == 2,
+            "TLC_902 stocked two Stingers");
+
+        // Lotus Bookie's deathrattle hands the Coin with the retail gold-coin spawn.
+        g = New("JAIL_720"); p = g.Player1;
+        Kill(g, Summon(p, "JAIL_720"));
+        Cue(g, "JAIL_720", "ReuseFX_Generic_SpawnToHand_GoldCoins_Super:e6978b2152485de41a61d8be064e951c",
+            BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
+        Verify(p.HandZone.Any(c => c.Card.Id == "GAME_005"), "JAIL_720 stocked the Coin");
+
+        // Eredar Deceptor summons on its owner's draws from its own trigger block.
+        g = New("CORE_TTN_843"); p = g.Player1;
+        Play(g, p, "CORE_TTN_843");
+        End(g); End(g);
+        Cue(g, "CORE_TTN_843", "ReuseFX_Fel_DemonHunter_OverrideSpawn_FlyIn_Super:ce0af23fef2600d46a2edcb017c24197",
+            BlockType.TRIGGER);
+        Verify(p.BoardZone.Any(m => m.Card.Id == "TTN_843t1"), "CORE_TTN_843 summoned on a friendly draw");
+
+        // Dark Bribe's draw-and-give carries the retail card-draw impact from the draw itself.
+        g = New("JAIL_206"); p = g.Player1;
+        Play(g, p, "JAIL_206");
+        Cue(g, "JAIL_206", "ReuseFX_Shadow_DemonHunter_BuffImpact_CardDraw_Small_Super:9fee677b5b73a29459116b94d432869a");
+        if (p.Choice != null) PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+
+        // Upgraded damage prefabs and TLC_630t's added summon cue, each from the card's own POWER block.
+        foreach (var (card, prefab, damaged, combo) in new[] {
+            ("CATA_585", "ReuseFX_Fire_Missile_FlameLance_Super_Simultaneous_WithIdle:8d01055b22b914857af2e4ed626e9da5", true, false),
+            ("FIR_939", "ReuseFX_Fire_Missile_Fireball_Medium_Super_WithIdle:51d6054957684c843a3a3a9f6d3eba08", false, false),
+            ("CATA_485", "ReuseFX_Frost_Missile_Lance_Small_Super_Simultaneous_WithIdle:ddcb6ae38641fe44cb0cf4a27b211379", false, false),
+            ("CATA_785", "ReuseFX_Shadow_Missile_Beam_Small_Super_WithIdle:bb238d677697d26428f69dcf9697992a", false, true),
+            ("TLC_630t", "ReuseFX_Earth_OverrideSpawn_GroundCrack_Hop_Super_Random_Quick:cb8a0461e7197c74bb95c15af0bf0620", false, false),
+            ("TLC_630t", "ReuseFX_Physical_DemonHunter_Missile_Glaive_Small_Super:636507efb4db26a4a9437ed0561e110e", false, false) })
+        {
+            var game = New(card); var player = game.Player1;
+            var enemy = Summon(player.Opponent, "CS2_182");
+            if (damaged) enemy.Damage = 1;
+            if (combo) Play(game, player, "GAME_005");
+            Play(game, player, card, enemy);
+            Cue(game, card, prefab);
+            if (player.Choice != null) PlayerDecisionProof.Answer(game, player.Choice.Choices[0]);
+        }
     }
 
     private static Game New(CardClass cls, bool corpses = false, CardClass opponent = CardClass.MAGE)
