@@ -25,6 +25,8 @@ internal static class NpcTurnRunnerTests
         ElapsedFallbackDoesNotRestartAtTurnCap();
         ElapsedTurnCapKeepsVerifiedContinuation();
         FastFinishRescuesAttackWithOneNode();
+        FastFinishReserveReleasesUnusedNodesForLethalSpell();
+        CachedVerifiedWinRespectsMandatoryBossAutocast();
         FastFinishSearchFree();
         PassValidationDeadlines();
         SharedLateSearchDeadline();
@@ -298,6 +300,77 @@ internal static class NpcTurnRunnerTests
                 }, decision => result = decision, () => true);
             runner.Start(); runner.RunSynchronously();
         }
+    }
+
+    private static void FastFinishReserveReleasesUnusedNodesForLethalSpell()
+    {
+        foreach (string reason in new[] { "clock-cut", "turn-nodes" })
+        {
+            var game = new Game(new GameConfig { Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                StartPlayer = 1, SkipMulligan = true });
+            game.StartGame();
+            foreach (var c in game.Player1.HandZone.ToArray()) { game.Player1.HandZone.Remove(c); game.Player1.SetasideZone.Add(c); }
+            game.Player1.BaseMana = 4; game.Player1.UsedMana = 0;
+            game.Player1.Hero.HeroPower.IsExhausted = true;
+            Entity.FromCard(game.Player1, Cards.FromId("CS2_029"), zone: game.Player1.HandZone);
+            game.Player2.Hero.Damage = game.Player2.Hero.BaseHealth - 6;
+            var view = FairBotState.Create(game, 1, 17, DeckStyle.Value);
+            var legal = view.Actions;
+            int nodes = NpcTurnRunner.FastFinishReserveNodes;
+            var picked = FastFinish.Fallback(view, legal, reason, reserve =>
+            {
+                if (nodes <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes--;
+                return true;
+            }, out var kind);
+            Check(picked.Type == PlayerTaskType.PLAY_CARD && picked.Target == game.Player2.Hero.Id && kind == null,
+                reason + " must release unused reserve for lethal Fireball: got " + picked + " kind=" + kind);
+        }
+    }
+
+    private static void CachedVerifiedWinRespectsMandatoryBossAutocast()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(28000, 7000, 1, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75),
+            original.PlanId, fixes: new AiFixes(new[] { "lethal-recheck" }));
+        var game = new Game(new GameConfig {
+            Player1HeroClass = CardClass.MAGE,
+            Player1HeroCard = Cards.FromId("LOOTA_BOSS_50h"),
+            Player1HeroPower = Cards.FromId("LOOTA_BOSS_50p"),
+            Player2HeroClass = CardClass.WARRIOR,
+            StartPlayer = 1, SkipMulligan = true, Shuffle = false, RandomSeed = 19
+        });
+        game.StartGame();
+        foreach (var c in game.Player1.HandZone.ToArray()) { game.Player1.HandZone.Remove(c); game.Player1.SetasideZone.Add(c); }
+        game.Player1.BaseMana = 1; game.Player1.UsedMana = 0;
+        var coin = Entity.FromCard(game.Player1, Cards.FromId("GAME_005"), zone: game.Player1.HandZone);
+        var bolt = Entity.FromCard(game.Player1, Cards.FromId("CS2_024"), zone: game.Player1.HandZone);
+        game.Player2.Hero.Damage = game.Player2.Hero.BaseHealth - 3;
+
+        var pilot = new GoldenPilot(profile);
+        var preView = pilot.Options.FairViewFactory(game, 1, 19, DeckStyle.Value);
+        pilot.Job(preView, new GoldenContext(game.Turn, 1, 19, profile));
+        var coinAct = preView.Actions.Single(a => a.Source == coin.Id);
+        var afterCoin = preView.Apply(coinAct);
+        var boltAct = afterCoin.Actions.Single(a => a.Source == bolt.Id && a.Target == game.Player2.Hero.Id);
+        var passAct = afterCoin.Actions.Single(a => a.Type == PlayerTaskType.END_TURN);
+        pilot.Accept(preView, new[] { coinAct, boltAct, passAct }, 1, LethalOutcome.Found, interrupted: false, verifiedWin: true);
+        pilot.ChargePlan(int.MaxValue);
+        Check(game.Process(coinAct.Resolve(game.Player1.Options())), "play Coin");
+        var postTasks = game.Player1.Options();
+        var forced = BotDriver.Forced(game, postTasks, out _, pilot.Options);
+        Check(forced != null && forced.PlayerTaskType == PlayerTaskType.HERO_POWER, "fixture: LOOTA_BOSS_50p must be forced after Coin");
+        var postView = pilot.Options.FairViewFactory(game, 1, 19, DeckStyle.Value);
+        Check(pilot.CachedVerifiedWin && pilot.CanReuse(postView), "fixture: cached Frostbolt lethal is reusable");
+
+        // Verify verified-win continuation enforces mandatory autocast Hero Power ahead of cached Frostbolt.
+        var chosen = BotDriver.ContinueVerifiedWin(game, postTasks,
+            () => pilot.Options.FairViewFactory(game, 1, 19, DeckStyle.Value),
+            pilot, new GoldenContext(game.Turn, 2, 19, profile), pilot.Options);
+        Check(chosen != null && chosen.Action.Type == PlayerTaskType.HERO_POWER,
+            "ContinueVerifiedWin must enforce mandatory autocast hero power before cached lethal: got " + chosen?.Action);
     }
 
     private sealed class InterruptedPassJob : IGoldenDecisionJob, INpcSearchContinuation

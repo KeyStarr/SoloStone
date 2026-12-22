@@ -162,6 +162,19 @@ public static class BotDriver
         return null;
     }
 
+    internal static GoldenDecision ContinueVerifiedWin(EngineGame game, List<PlayerTask> tasks,
+        Func<FairBotState> viewFactory, INpcVerifiedContinuation continuation, GoldenContext context,
+        DriverOptions options = null)
+    {
+        if (Forced(game, tasks, out var trace, options) != null)
+        {
+            var value = trace.PilotDecision;
+            return new GoldenDecision(value.Action, value.Value, value.Nodes, value.Depth,
+                value.Stop.ToString(), trace.FallbackReason, value.Candidates, trace.Kind);
+        }
+        return continuation?.ContinueVerifiedWin(viewFactory(), context);
+    }
+
     public static (PlayerTask Task, DriverTrace Trace) Decide(EngineGame game, int botId, DeckStyle style,
         Func<FairBotState, PilotDecision> search, ref int decisionIndex, DriverOptions options = null,
         List<PlayerTask> tasks = null, Func<PlayerTask, bool> nativeActionEnabled = null)

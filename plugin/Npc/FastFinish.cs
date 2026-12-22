@@ -56,12 +56,22 @@ public static class FastFinish
         if (applies && (chosen == null || !complete && chosen.Type == PlayerTaskType.END_TURN))
         {
             var finish = Choose(view, legal, () => spend(false), out kind);
-            if (finish == null && reason == Reason && compareIfNoObviousAction)
+            if (finish == null && (reason != Reason || compareIfNoObviousAction))
             {
-                // Spells and targeted plays may have useful lines even when the safe fast-finish moves are exhausted.
-                finish = BotDriver.BoundedFallback(view, legal, () => spend(false), out _, out compared);
-                if (kind != null && finish != null && finish.Type != PlayerTaskType.END_TURN)
-                    kind = finish.Type == PlayerTaskType.MINION_ATTACK || finish.Type == PlayerTaskType.HERO_ATTACK ? Attack : Mana;
+                // Spells and targeted plays may have useful lines even when the safe fast-finish moves are exhausted;
+                // on cutoff reasons, release any unused fast-finish reserve back to one-ply evaluation for non-attack plays
+                // (preserving FastFinish's refusal of risky attacks like Stealth, Secrets, and self-harm).
+                var pool = reason == Reason
+                    ? legal
+                    : legal.Where(a => a.Type != PlayerTaskType.MINION_ATTACK && a.Type != PlayerTaskType.HERO_ATTACK).ToArray();
+                if (pool.Any(a => a.Type != PlayerTaskType.END_TURN))
+                {
+                    finish = BotDriver.BoundedFallback(view, pool, () => spend(false), out _, out compared);
+                    if (finish != null && finish.Type != PlayerTaskType.END_TURN)
+                        kind = reason == Reason
+                            ? (finish.Type == PlayerTaskType.MINION_ATTACK || finish.Type == PlayerTaskType.HERO_ATTACK ? Attack : Mana)
+                            : null;
+                }
             }
             chosen = finish ?? chosen ?? legal.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN)
                 ?? BotDriver.BoundedFallback(view, legal, () => false);

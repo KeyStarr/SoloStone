@@ -2909,37 +2909,47 @@ public sealed class NativeMatch
         npcRunner.Start();
     }
 
-    internal IGoldenDecisionJob BeginNpcDecision(GoldenContext context)
+    private bool TryForcedNpcDecision(List<PlayerTask> tasks, out DriverTrace trace)
     {
-        var tasks = NpcTasks();
 #if ENGINE_SOURCE
         var scripted = DebugScenario?.NextNpcPlay(Game, tasks, DebugScenarioLog);
-        if (scripted != null) return new ReadyNpcDecision(DriverTrace.Forced("npc-play-next-scenario", scripted));
+        if (scripted != null) { trace = DriverTrace.Forced("npc-play-next-scenario", scripted); return true; }
 #endif
         if (DebugScenario?.HeroAttack == "npc")
         {
             var attack = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.HERO_ATTACK && t.Target == Game.Player1.Hero);
-            if (attack != null) return new ReadyNpcDecision(DriverTrace.Forced("hero-skin-scenario", attack));
+            if (attack != null) { trace = DriverTrace.Forced("hero-skin-scenario", attack); return true; }
         }
         if (DebugScenario?.HeroPower == "npc")
         {
             var power = tasks.Where(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER)
                 .OrderByDescending(t => t.Target == Game.Player1.Hero).FirstOrDefault();
-            if (power != null) return new ReadyNpcDecision(DriverTrace.Forced("hero-skin-power-scenario", power));
+            if (power != null) { trace = DriverTrace.Forced("hero-skin-power-scenario", power); return true; }
         }
         var end = timedTurn == Game.Turn && MonotonicMilliseconds >= turnDeadline
             ? tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) : null;
-        if (end != null) return new ReadyNpcDecision(BotDriver.Timeout(end).Trace);
-        var forced = BotDriver.Forced(Game, tasks, out var trace, (npcPilot as IGoldenPilotHost)?.Options);
-        if (forced != null) return new ReadyNpcDecision(trace);
+        if (end != null) { trace = BotDriver.Timeout(end).Trace; return true; }
+        var forced = BotDriver.Forced(Game, tasks, out trace, (npcPilot as IGoldenPilotHost)?.Options);
+        return forced != null;
+    }
+
+    internal IGoldenDecisionJob BeginNpcDecision(GoldenContext context)
+    {
+        var tasks = NpcTasks();
+        if (TryForcedNpcDecision(tasks, out var trace)) return new ReadyNpcDecision(trace);
         var view = NpcDecisionView(context);
         var publicContext = new GoldenContext(context.Turn, context.DecisionIndex, context.ArtificialSeed,
             context.NpcProfile, (npcPilot as IGoldenPilotHost)?.PublicInputs);
         return ((IFrameSlicedGoldenPilot)npcPilot).Begin(view, publicContext);
     }
 
-    private GoldenDecision ContinueNpcVerifiedWin(GoldenContext context) =>
-        (npcPilot as INpcVerifiedContinuation)?.ContinueVerifiedWin(NpcDecisionView(context), context);
+    internal GoldenDecision ContinueNpcVerifiedWin(GoldenContext context)
+    {
+        var tasks = NpcTasks();
+        if (TryForcedNpcDecision(tasks, out var trace)) return new ReadyNpcDecision(trace).Result;
+        return BotDriver.ContinueVerifiedWin(Game, tasks, () => NpcDecisionView(context),
+            npcPilot as INpcVerifiedContinuation, context, (npcPilot as IGoldenPilotHost)?.Options);
+    }
 
     private FairBotState NpcDecisionView(GoldenContext context)
     {
