@@ -507,7 +507,7 @@ namespace SabberStoneCore.Model.Entities
 			for (int j = 0; j < boardSpan.Length; j++)
 			{
 				Minion minion = boardSpan[j];
-                if (Actions.OldGodRules.BlocksAttack(minion)) continue;
+                if (minion.IsDead || Actions.OldGodRules.BlocksAttack(minion)) continue;
 
 				if (minion.IsExhausted && (!minion.HasCharge || minion.NumAttacksThisTurn != 0))
 					continue;
@@ -843,7 +843,7 @@ namespace SabberStoneCore.Model.Entities
 			{
 				if (attackTargets != null) return;
 
-				Minion[] eMinions = GetEnemyMinions();
+				Minion[] eMinions = Opponent.BoardZone.GetAll(m => !m.IsDead && !m.HasStealth && !m.IsImmune);
                 if (Actions.CoopRules.IsCoop(Game)) eMinions = eMinions.Where(Actions.CoopRules.IsBossSide).ToArray();
                 bool ignoreTaunt = Actions.CombatRules.IgnoresTaunt(Hero);
 				//var taunts = new Minion[eMinions.Length];
@@ -870,7 +870,7 @@ namespace SabberStoneCore.Model.Entities
 				attackTargets = eMinions;
 
 				isOpHeroValidAttackTarget =
-					!Opponent.Hero.IsImmune && !Opponent.Hero.HasStealth && !Actions.BossRules.AvoidsEnemyHero(this);
+					!Opponent.Hero.IsDead && !Opponent.Hero.IsImmune && !Opponent.Hero.HasStealth && !Actions.BossRules.AvoidsEnemyHero(this);
 				CoopTargets();
 			}
 

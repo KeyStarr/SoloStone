@@ -1292,8 +1292,8 @@ namespace SabberStoneCore.CardSets.Standard
 						if (target == null)
 							break;
 
-						Generic.AttackBlock(c, allMinions[i], target, true, true);
-						c.NumOptionsPlayedThisTurn--;
+						if (Generic.AttackBlock(c, allMinions[i], target, true, true))
+							c.NumOptionsPlayedThisTurn--;
 					}
 					g.DeathProcessingAndAuraUpdate();
 					g.CurrentEventData = temp;
