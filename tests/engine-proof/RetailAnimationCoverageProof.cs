@@ -7,6 +7,7 @@ using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 using static Core2026Proof;
 
 // Every row added or upgraded for retail animation coverage (2024-2026 retail XML traces) must fire from its real
@@ -31,6 +32,7 @@ internal static class RetailAnimationCoverageProof
         BroxigarShuffleCue();
         TopFrequencyCues();
         Wave2Cues();
+        Wave3Cues();
         Console.WriteLine("PASS retail animation coverage: every upgraded and added recipe fires from its real block");
     }
 
@@ -389,6 +391,9 @@ internal static class RetailAnimationCoverageProof
         Verify(p.Choice != null, "CATA_200 waits for its hand pick");
         PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
         Cue(g, "CATA_200", "ReuseFX_Warlock_Impact_Transform_CardInHand_Super:182bcd179430af94fa5bff3f858a231b");
+        Verify(g.PowerHistory.Full.OfType<PowerHistorySubSpellStart>()
+            .Count(s => s.SpellPrefabGuid == "ReuseFX_Warlock_Impact_Transform_CardInHand_Super:182bcd179430af94fa5bff3f858a231b") == 1,
+            "CATA_200 emits its transform cue exactly once");
         Verify(p.HandZone.Any(c => c.Card.Id == "GAME_005"), "CATA_200 transformed its chosen hand card into a Coin");
     }
 
@@ -641,6 +646,110 @@ internal static class RetailAnimationCoverageProof
         Play(g, p, "JAIL_801t", target);
         Cue(g, "JAIL_801t", "ReuseFX_Fire_Missile_FlameLance_Super_Simultaneous_WithIdle:8d01055b22b914857af2e4ed626e9da5");
         Verify(target.Damage == 4, "JAIL_801t dealt 4 damage to its target");
+    }
+
+    // Dec 23 Wave 3 engine-hook pass: destroy, silence, equip-weapon, mana, armor and transform cues fire from their real blocks.
+    private static void Wave3Cues()
+    {
+        // Cultist Map's discovered deck card is drawn with the retail conceal draw cue.
+        var g = New("TLC_515"); var p = g.Player1;
+        int hand = p.HandZone.Count;
+        Play(g, p, "TLC_515");
+        PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+        Cue(g, "TLC_515", "ReuseFX_Sneaky_BuffImpact_Conceal_Super:219a333faf1f437438fd20c26e92d798");
+        Verify(p.HandZone.Count == hand + 1, "TLC_515 drew its discovered card");
+
+        // Mountain Map draws its discovered minion with the retail spirit draw cue.
+        g = New("TLC_464"); p = g.Player1;
+        hand = p.HandZone.Count;
+        Play(g, p, "TLC_464");
+        PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+        Cue(g, "TLC_464", "ReuseFX_Nature_BuffImpact_Spirit_Blue_Super:2dc9ff255ed240a40b852822fedb979b");
+        Verify(p.HandZone.Count == hand + 1, "TLC_464 drew its discovered minion");
+
+        // Enduring Roach refreshes two mana crystals on the hero power from its INSPIRE trigger.
+        g = New(CardClass.SHAMAN); p = g.Player1;
+        Summon(p, "END_008");
+        int used = p.UsedMana;
+        var heroPower = p.Options().First(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER);
+        Verify(g.Process(heroPower), "END_008 hero power used");
+        Cue(g, "END_008", "ReuseFX_Nature_BuffImpact_GrantMana_Innervate_Super_Quick_SourceHero:ecb0b427c8873be408999a5786ea260d",
+            BlockType.TRIGGER);
+        Verify(p.UsedMana == used, "END_008 refreshed its hero power's two mana crystals");
+
+        // Felwood Treant banks a temporary mana crystal when its holding condition is not met yet.
+        g = New("CATA_131"); p = g.Player1;
+        int temp = p.TemporaryMana;
+        Play(g, p, "CATA_131");
+        Cue(g, "CATA_131", "Innervate_Untargeted_Hero_FX_Fast:ecb0b427c8873be408999a5786ea260d");
+        Verify(p.TemporaryMana == temp + 1, "CATA_131 granted its temporary mana crystal");
+
+        // Aya Lotus Kingpin transforms every held Coin into its discovered potion with the retail in-hand transform.
+        g = New("JAIL_504"); p = g.Player1;
+        Entity.FromCard(p, Cards.FromId("GAME_005"), zone: p.HandZone);
+        Play(g, p, "JAIL_504");
+        PlayerDecisionProof.Answer(g, p.Choice.Choices[0]);
+        Cue(g, "JAIL_504", "JAILFX_AyaLotusKingpin_CardInHand_Transform_Super:6ac335bb2f7f01f4c9ecec0852049531");
+        Verify(p.HandZone.Any(c => new[] { "JAIL_504t", "JAIL_504t2", "JAIL_504t3" }.Contains(c.Card.Id)),
+            "JAIL_504 transformed the held Coin into its potion");
+
+        // Ascendance evolves every friendly minion with the retail unstable-evolution transform.
+        g = New("CATA_567"); p = g.Player1;
+        var evolvee = Summon(p, "CS2_182");
+        Play(g, p, "CATA_567");
+        Cue(g, "CATA_567", "ReuseFX_Lightning_Impact_Transform_UnstableEvolution_Super_SuppressPlaySounds:ba1f75cf12691d943b998589ce17e512");
+        Verify(evolvee.Card.Id != "CS2_182", "CATA_567 evolved its friendly minion");
+
+        // Deadly Bribe's destroy carries the retail assassinate impact.
+        g = New("CATA_EVENT_402"); p = g.Player1;
+        var bribeVictim = Summon(p.Opponent, "CS2_182");
+        Play(g, p, "CATA_EVENT_402", bribeVictim);
+        Cue(g, "CATA_EVENT_402", "ReuseFX_Sneaky_Impact_Assassinate_Super_WithIdle:8e965ed568c43bc4fa0a6f093387a30a");
+        Verify(bribeVictim.Zone == p.Opponent.GraveyardZone, "CATA_EVENT_402 destroyed its victim");
+
+        // Unshackle Soul destroys its target with the retail shadow beam.
+        g = New("JAIL_433"); p = g.Player1;
+        var unshackled = Summon(p.Opponent, "CS2_182");
+        Play(g, p, "JAIL_433", unshackled);
+        Cue(g, "JAIL_433", "ReuseFX_Shadow_Missile_Beam_Medium_Super_WithIdle:4fe8b3871bbefc0499e68ac6962a35ef");
+        Verify(unshackled.Zone == p.Opponent.GraveyardZone, "JAIL_433 destroyed its victim");
+
+        // Ebb and Flow only arms its armor while it watched a minion played from hand.
+        g = New("TIME_702"); p = g.Player1;
+        var ebb = Add(p, "TIME_702");
+        Play(g, p, "CS2_182");
+        PlayEntity(g, p, ebb, Summon(p.Opponent, "CS2_182"));
+        Cue(g, "TIME_702", "ReuseFX_Nature_BuffImpact_Armor_Super:82475e0033e6170468dd06ac6ac1d518");
+        Verify(p.Hero.Armor == 5, "TIME_702 armored its hero for five");
+
+        // Windpeak Wyrm's lance burn carries the retail armor cue from the same block.
+        g = New("TLC_600"); p = g.Player1;
+        var wyrmTarget = Summon(p.Opponent, "CS2_182");
+        Play(g, p, "TLC_600", wyrmTarget);
+        Cue(g, "TLC_600", "ReuseFX_Physical_BuffImpact_Armor_Super_SourceHero:bf7e3e26888c9d94894b6d54a3ac6ba6");
+        Verify(wyrmTarget.Damage == 5 && p.Hero.Armor == 5, "TLC_600 burned its target and armored its hero");
+
+        // Brood Keeper throws the 2/2 sword when a Dragon is held.
+        g = New("EDR_457"); p = g.Player1;
+        Entity.FromCard(p, Cards.All.First(x => x.Type == CardType.MINION && x.Implemented && x.IsRace(Race.DRAGON)),
+            zone: p.HandZone);
+        Play(g, p, "EDR_457");
+        Cue(g, "EDR_457", "ReuseFX_Generic_BuffMissile_Throw_Sword_Purple_Super_Simultaneous:2cf9947b1dfe4df4ab191fb3adb1a650");
+        Verify(p.Hero.Weapon != null && p.Hero.Weapon.Card.Id == "EDR_457t", "EDR_457 equipped its 2/2 sword");
+
+        // Stadium Announcer throws a weapon for each side with the retail gold throw.
+        g = New("TIME_034"); p = g.Player1;
+        Play(g, p, "TIME_034");
+        Cue(g, "TIME_034", "ReuseFX_Generic_BuffMissile_Throw_Sword_Gold_Super_Simultaneous:c1e4d9d232801fe4bbb6b594fecae7be");
+        Verify(p.Hero.Weapon != null, "TIME_034 equipped a weapon for its owner");
+
+        // Royal Librarian silences its target with the retail arcane keyword impact.
+        g = New("CORE_SW_066"); p = g.Player1;
+        var silenced = Summon(p.Opponent, "CS2_182");
+        silenced[GameTag.TAUNT] = 1;
+        Play(g, p, "CORE_SW_066", silenced);
+        Cue(g, "CORE_SW_066", "ReuseFX_Generic_KeywordImpact_Silence_Arcane_Super_WithIdle:45ff6d3a135b275449e2444b91d4e3a4");
+        Verify(silenced[GameTag.TAUNT] == 0, "CORE_SW_066 silenced its target");
     }
 
     private static Game New(CardClass cls, bool corpses = false, CardClass opponent = CardClass.MAGE)

@@ -654,7 +654,8 @@ namespace SabberStoneCore.Model.Entities
 		public void GainArmor(IPlayable source, int armor)
 		{
 			Game.Log(LogLevel.INFO, BlockType.ACTION, "Character", !Game.Logging? "":$"{this} gaining armor for {armor}.");
-			Armor += armor;
+			using (Game.History ? Game.PowerHistory.Visual(Game, Presentation.VisualPhase.Armor, source, this) : null)
+				Armor += armor;
 			EventMetaData temp = Game.CurrentEventData;
 			Game.CurrentEventData = new EventMetaData(source, this, armor);
 			Game.TriggerManager.OnArmorTrigger(this);

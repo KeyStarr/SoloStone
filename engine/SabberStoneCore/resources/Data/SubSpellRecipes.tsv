@@ -305,3 +305,17 @@ JAIL_912	TRIGGER	Heal	ReuseFX_Shadow_Priest_BuffImpact_Heal_Small_Super_WithIdle
 JAIL_941	POWER	Heal	ReuseFX_Holy_BuffImpact_Heal_Small_Super:98a6ddb5b34da2a419a16dcab9a2ef2c	Resolved	0	0	0	-1	Hero	0
 JAIL_805t	POWER	Damage	ReuseFX_Lightning_AE_LightningStorm_OpponentSide_Super:04445cfd602e0394d94e247d073a140a	None	0	1	0	-1	Effect	0
 JAIL_801t	POWER	Damage	ReuseFX_Fire_Missile_FlameLance_Super_Simultaneous_WithIdle:8d01055b22b914857af2e4ed626e9da5	Resolved	0	0	0	-1	Effect	0
+# Dec 23 Wave 3 engine-hook pass (#746): Destroy, Silence, EquipWeapon, Mana, Armor and general Transform cues (builds 253216/254477).
+TLC_515	POWER	Draw	ReuseFX_Sneaky_BuffImpact_Conceal_Super:219a333faf1f437438fd20c26e92d798	None	0	0	0	-1	Hero	0
+TLC_464	POWER	Create	ReuseFX_Nature_BuffImpact_Spirit_Blue_Super:2dc9ff255ed240a40b852822fedb979b	None	0	0	0	-1	Hero	0
+END_008	TRIGGER	Mana	ReuseFX_Nature_BuffImpact_GrantMana_Innervate_Super_Quick_SourceHero:ecb0b427c8873be408999a5786ea260d	None	0	0	0	-1	Hero	0
+CATA_131	POWER	Mana	Innervate_Untargeted_Hero_FX_Fast:ecb0b427c8873be408999a5786ea260d	None	0	0	0	-1	None	0
+JAIL_504	POWER	Transform	JAILFX_AyaLotusKingpin_CardInHand_Transform_Super:6ac335bb2f7f01f4c9ecec0852049531	None	0	0	0	-1	None	0
+CATA_567	POWER	Transform	ReuseFX_Lightning_Impact_Transform_UnstableEvolution_Super_SuppressPlaySounds:ba1f75cf12691d943b998589ce17e512	None	0	0	0	-1	Hero	0
+CATA_EVENT_402	POWER	Destroy	ReuseFX_Sneaky_Impact_Assassinate_Super_WithIdle:8e965ed568c43bc4fa0a6f093387a30a	None	0	0	0	-1	None	0
+JAIL_433	POWER	Destroy	ReuseFX_Shadow_Missile_Beam_Medium_Super_WithIdle:4fe8b3871bbefc0499e68ac6962a35ef	Resolved	0	0	0	-1	Hero	0
+TIME_702	POWER	Armor	ReuseFX_Nature_BuffImpact_Armor_Super:82475e0033e6170468dd06ac6ac1d518	Resolved	0	0	0	-1	Hero	0
+TLC_600	POWER	Armor	ReuseFX_Physical_BuffImpact_Armor_Super_SourceHero:bf7e3e26888c9d94894b6d54a3ac6ba6	Resolved	0	0	0	-1	Effect	0
+EDR_457	POWER	EquipWeapon	ReuseFX_Generic_BuffMissile_Throw_Sword_Purple_Super_Simultaneous:2cf9947b1dfe4df4ab191fb3adb1a650	Resolved	0	0	0	-1	Effect	0
+TIME_034	POWER	EquipWeapon	ReuseFX_Generic_BuffMissile_Throw_Sword_Gold_Super_Simultaneous:c1e4d9d232801fe4bbb6b594fecae7be	Resolved	0	0	0	-1	Effect	0
+CORE_SW_066	POWER	Silence	ReuseFX_Generic_KeywordImpact_Silence_Arcane_Super_WithIdle:45ff6d3a135b275449e2444b91d4e3a4	Resolved	0	0	0	-1	Effect	0
