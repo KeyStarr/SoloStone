@@ -3,6 +3,7 @@ using UnityEngine;
 
 NativeTestControl.CheckBoardTrace();
 NativeTestControl.CheckSandboxStageProtocol();
+BoardActorFaultTests.Run();
 
 foreach (string command in new[] { "emote", "npc-emote" })
 {

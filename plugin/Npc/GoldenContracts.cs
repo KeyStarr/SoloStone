@@ -112,15 +112,18 @@ public sealed class Budget
     public double TurnSearchSeconds { get; }
     // Live guard: no new search after this much wall time since the turn started (0 = none), so actions finish before the rope.
     public double TurnWallSeconds { get; }
+    // When set, the runner budgets elapsed thinking time, including the time between slices.
+    public double DecisionSearchSeconds { get; }
     // AI-leap research (BrainOptions): how the planner values positions and samples replies. Null = shipping golden brain.
     public BrainOptions Brain { get; }
     public Budget(int turnNodes, int planNodes, int lethalNodes, int replyK, int replyL, int replyR, int ownBeamWidth = 6,
-        bool dedupe = false, double turnSearchSeconds = 0, double turnWallSeconds = 0, BrainOptions brain = null)
+        bool dedupe = false, double turnSearchSeconds = 0, double turnWallSeconds = 0, BrainOptions brain = null, double decisionSearchSeconds = 0)
     { TurnNodes = turnNodes; PlanNodes = planNodes; LethalNodes = lethalNodes;
       ReplyK = replyK; ReplyL = replyL; ReplyR = replyR; OwnBeamWidth = Math.Max(1, ownBeamWidth);
-      Dedupe = dedupe; TurnSearchSeconds = Math.Max(0, turnSearchSeconds); TurnWallSeconds = Math.Max(0, turnWallSeconds); Brain = brain; }
+      Dedupe = dedupe; TurnSearchSeconds = Math.Max(0, turnSearchSeconds); TurnWallSeconds = Math.Max(0, turnWallSeconds);
+      Brain = brain; DecisionSearchSeconds = Math.Max(0, decisionSearchSeconds); }
     public Budget WithBrain(BrainOptions brain) => new Budget(TurnNodes, PlanNodes, LethalNodes, ReplyK, ReplyL, ReplyR, OwnBeamWidth,
-        Dedupe, TurnSearchSeconds, TurnWallSeconds, brain);
+        Dedupe, TurnSearchSeconds, TurnWallSeconds, brain, DecisionSearchSeconds);
 }
 
 [Flags] public enum Matchup { Aggro = 1, Midrange = 2, Control = 4, Any = 7 }
@@ -333,6 +336,7 @@ public sealed class DecisionSearchInfo
     public int PlanNodeCap, ValidationNodeCap, ValidationNodes, UnscheduledNodes;
     public double SearchBudgetMilliseconds;
     public bool Interrupted, Reused, ValidationCompared, ValidationDeadline, ValidationFallback;
+    internal bool VerifiedWin, EvaluatedPass;
     public string Mistake = "none";
     // Live runner only (null/0 on the node-budget harness path, so harness records keep their shape).
     // FastFinish: attack|mana|none when the search-free completion chose this decision (FastFinish.cs).

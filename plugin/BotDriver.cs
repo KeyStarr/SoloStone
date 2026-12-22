@@ -162,6 +162,19 @@ public static class BotDriver
         return null;
     }
 
+    internal static GoldenDecision ContinueVerifiedWin(EngineGame game, List<PlayerTask> tasks,
+        Func<FairBotState> viewFactory, INpcVerifiedContinuation continuation, GoldenContext context,
+        DriverOptions options = null)
+    {
+        if (Forced(game, tasks, out var trace, options) != null)
+        {
+            var value = trace.PilotDecision;
+            return new GoldenDecision(value.Action, value.Value, value.Nodes, value.Depth,
+                value.Stop.ToString(), trace.FallbackReason, value.Candidates, trace.Kind);
+        }
+        return continuation?.ContinueVerifiedWin(viewFactory(), context);
+    }
+
     public static (PlayerTask Task, DriverTrace Trace) Decide(EngineGame game, int botId, DeckStyle style,
         Func<FairBotState, PilotDecision> search, ref int decisionIndex, DriverOptions options = null,
         List<PlayerTask> tasks = null, Func<PlayerTask, bool> nativeActionEnabled = null)
@@ -238,42 +251,59 @@ public static class BotDriver
 // Same bounded one-ply policy as emergency fallback, prepared before expensive lethal search.
 internal sealed class BoundedFallbackJob : INodeJob
 {
+    private const int MaxEvaluated = 16;
     private readonly FairBotState state;
     private readonly BotAction[] actions;
-    private int index;
+    private readonly Dictionary<BotAction, FairBotState> simulated;
+    private int index, evaluated;
     private double value;
     private readonly List<KeyValuePair<BotAction, double>> compared = new List<KeyValuePair<BotAction, double>>();
     // What this policy scored so far, for the decision log.
     internal IReadOnlyList<KeyValuePair<BotAction, double>> Compared => compared;
+    internal Dictionary<BotAction, FairBotState> Simulated => simulated;
     internal BotAction Result { get; private set; }
-    internal int Nodes => index;
-    public bool IsDone => index == actions.Length;
+    internal int Nodes => evaluated;
+    public bool IsDone => index >= actions.Length || evaluated >= MaxEvaluated;
+    internal bool NextIsCached => !IsDone && simulated != null && simulated.ContainsKey(actions[index]);
     private readonly bool zeroDoomed;
-    internal BoundedFallbackJob(FairBotState state, IEnumerable<BotAction> legal, bool zeroDoomed = false)
+    internal BoundedFallbackJob(FairBotState state, IEnumerable<BotAction> legal, bool zeroDoomed = false,
+        Dictionary<BotAction, FairBotState> simulated = null)
     {
-        this.state = state; this.zeroDoomed = zeroDoomed;
+        this.state = state; this.zeroDoomed = zeroDoomed; this.simulated = simulated;
         var allowed = new HashSet<BotAction>(legal);
         var ordered = state.OrderedActions.Where(allowed.Contains).GroupBy(a => a.WithoutPosition).Select(g => g.First()).ToArray();
         Result = ordered.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
         value = Result == null ? double.NegativeInfinity : state.FallbackValue(zeroDoomed);
         if (Result != null) compared.Add(new KeyValuePair<BotAction, double>(Result, value));
         if (Result == null) Result = ordered.First();
-        actions = ordered.Where(a => a.Type != PlayerTaskType.END_TURN).Take(16).ToArray();
+        actions = ordered.Where(a => a.Type != PlayerTaskType.END_TURN).ToArray();
+    }
+    internal void SkipAttacks()
+    {
+        while (index < actions.Length && (actions[index].Type == PlayerTaskType.MINION_ATTACK || actions[index].Type == PlayerTaskType.HERO_ATTACK))
+            index++;
     }
     public void StepNode()
     {
         if (IsDone) return;
         var action = actions[index++];
+        evaluated++;
         try
         {
-            var next = state.Apply(action);
+            FairBotState next;
+            if (simulated == null || !simulated.TryGetValue(action, out next))
+            {
+                next = state.Apply(action);
+                if (simulated != null) simulated[action] = next;
+            }
+            if (next == null) return;
             var card = TurnManaSetup.PlayedCard(state.Facts, action);
             if (TurnManaSetup.IsSetup(card) && !TurnManaSetup.ImmediatePayoff(state.Facts, next.Facts, card)) return;
             double score = next.FallbackValue(zeroDoomed);
             compared.Add(new KeyValuePair<BotAction, double>(action, score));
             if (score > value) { Result = action; value = score; }
         }
-        catch (Exception error) when (FairHistory.IsPrivate(error)) { }
-        catch (SimulationFailureException error) { state.ReportFault(error); }
+        catch (Exception error) when (FairHistory.IsPrivate(error)) { if (simulated != null) simulated[action] = null; }
+        catch (SimulationFailureException error) { if (simulated != null) simulated[action] = null; state.ReportFault(error); }
     }
 }

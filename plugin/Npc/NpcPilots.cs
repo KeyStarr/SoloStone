@@ -8,6 +8,11 @@ public interface IFrameSlicedGoldenPilot : IGoldenPilot
     IGoldenDecisionJob Begin(FairBotState view, GoldenContext context);
 }
 
+internal interface INpcVerifiedContinuation
+{
+    GoldenDecision ContinueVerifiedWin(FairBotState view, GoldenContext context);
+}
+
 public interface IGoldenDecisionJob : INodeJob
 {
     GoldenDecision Result { get; }

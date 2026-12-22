@@ -390,25 +390,64 @@ public sealed class BotAction : IEquatable<BotAction>
 {
     public readonly PlayerTaskType Type;
     public readonly int Source, Target, ChooseOne, Position;
+    private readonly int[] choiceIds;
     private readonly string choices;
     private BotAction(PlayerTask task)
     {
         Type = task.PlayerTaskType;
-        Source = task.Source?.Id ?? (Type == PlayerTaskType.HERO_POWER ? task.Controller.Hero.HeroPower.Id
-            : Type == PlayerTaskType.HERO_ATTACK ? task.Controller.Hero.Id : 0);
-#if ENGINE_SOURCE
-        Target = task.ActionTarget?.Id ?? 0;
-#else
-        Target = task.Target?.Id ?? 0;
-#endif
+        Source = SourceId(task);
+        Target = TargetId(task);
         ChooseOne = task.ChooseOne;
         Position = (task as PlayCardTask)?.ZonePosition ?? -1;
-        choices = task is ChooseTask pick ? string.Join(",", pick.Choices) : "";
+        choiceIds = task is ChooseTask pick ? pick.Choices.ToArray() : Array.Empty<int>();
+        choices = choiceIds.Length == 0 ? "" : string.Join(",", choiceIds);
+    }
+    private static int SourceId(PlayerTask task) =>
+        task.Source?.Id ?? (task.PlayerTaskType == PlayerTaskType.HERO_POWER ? task.Controller.Hero.HeroPower.Id
+            : task.PlayerTaskType == PlayerTaskType.HERO_ATTACK ? task.Controller.Hero.Id : 0);
+    private static int TargetId(PlayerTask task) =>
+#if ENGINE_SOURCE
+        task.ActionTarget?.Id ?? 0;
+#else
+        task.Target?.Id ?? 0;
+#endif
+    private bool Matches(PlayerTask task)
+    {
+        if (Type != task.PlayerTaskType || Source != SourceId(task) || Target != TargetId(task)
+            || ChooseOne != task.ChooseOne || Position != ((task as PlayCardTask)?.ZonePosition ?? -1)) return false;
+        if (!(task is ChooseTask pick)) return choiceIds.Length == 0;
+        if (choiceIds.Length != pick.Choices.Count) return false;
+        for (int i = 0; i < choiceIds.Length; i++)
+            if (choiceIds[i] != pick.Choices[i]) return false;
+        return true;
     }
     public static BotAction From(PlayerTask task) => new BotAction(task);
-    public PlayerTask Resolve(IEnumerable<PlayerTask> legal) => legal.Single(t => Equals(From(t)));
+    public PlayerTask Resolve(IEnumerable<PlayerTask> legal)
+    {
+        if (legal == null) throw new ArgumentNullException(nameof(legal));
+        PlayerTask match = null;
+        if (legal is IReadOnlyList<PlayerTask> tasks)
+        {
+            for (int i = 0; i < tasks.Count; i++)
+                FindMatch(tasks[i], ref match);
+        }
+        else
+        {
+            foreach (var task in legal)
+                FindMatch(task, ref match);
+        }
+        return match ?? throw new InvalidOperationException("Sequence contains no matching element");
+    }
+
+    private void FindMatch(PlayerTask task, ref PlayerTask match)
+    {
+        if (!Matches(task)) return;
+        if (match != null) throw new InvalidOperationException("Sequence contains more than one matching element");
+        match = task;
+    }
     public bool Equals(BotAction other) => other != null && Type == other.Type && Source == other.Source
-        && Target == other.Target && ChooseOne == other.ChooseOne && Position == other.Position && choices == other.choices;
+        && Target == other.Target && ChooseOne == other.ChooseOne && Position == other.Position
+        && choices == other.choices;
     public override bool Equals(object obj) => Equals(obj as BotAction);
     public string WithoutPosition => $"{Type}:{Source}:{Target}:{ChooseOne}:{choices}";
     public override int GetHashCode() => ToString().GetHashCode();
@@ -596,7 +635,9 @@ public sealed class FairBotState
             int gift = source.IdEntityDic[id][GameTag.DARK_GIFT_ENTITY];
             if (gift != 0) offered.Add(gift);
         }
-        var copy = exact ? source.CloneExact() : source.CloneForSimulation(artificialSeed);
+        // The reply caller transfers a private clone. Keep its original history query before projection replaces the store.
+        var sourceHistory = source.HistoryFacts.Query;
+        var copy = exact ? source : source.CloneForSimulation(artificialSeed);
         // The summary and simulated delivery must use the same public promise, never a queued private ID.
         foreach (var player in new[] { copy.Player1, copy.Player2 }) {
             var recipes = player.SecretZone.Cast<IPlayable>().Concat(player.GraveyardZone)
@@ -656,7 +697,7 @@ public sealed class FairBotState
             visibleOffboard.Add(actor.Id);
         // A known definition does not identify the actor after a hidden deck departure.
         var publicAppearances = copy.HistoryFacts.Query.Events<HistoryCardFact>().Where(f => f.DefinitionKnown).ToLookup(f => f.EntityId);
-        foreach (var residence in source.HistoryFacts.Query.Events<ResidenceChangedFact>().GroupBy(f => f.EntityId).Select(g => g.Last()))
+        foreach (var residence in sourceHistory.Events<ResidenceChangedFact>().GroupBy(f => f.EntityId).Select(g => g.Last()))
             if (residence.Zone == EngineZone.DECK && !residence.Entered
                 && !publicAppearances[residence.EntityId].Any(f => f.Sequence > residence.Sequence)) visibleOffboard.Remove(residence.EntityId);
         foreach (var actor in copyChooser.HandZone.Concat(copyChooser.BoardZone.Slots)
@@ -665,10 +706,10 @@ public sealed class FairBotState
                 if (branch != null) visibleOffboard.Add(branch.Id);
         // The chooser saw and kept its own Discover selection. A suspended recipe can still hold it offboard
         // (Qonzu's second choice); it stays known until it next enters or leaves a hand or deck.
-        foreach (var discovery in source.HistoryFacts.Query.Discoveries().Where(d => d.ControllerId == chooser.Id && d.EntityIdsKnown))
+        foreach (var discovery in sourceHistory.Discoveries().Where(d => d.ControllerId == chooser.Id && d.EntityIdsKnown))
             foreach (int id in discovery.SelectedEntityIds)
                 if (copy.IdEntityDic.TryGetValue(id, out var kept) && kept.Controller.PlayerId == owner && kept.Zone?.Type == EngineZone.SETASIDE
-                    && !source.HistoryFacts.Query.Events<ResidenceChangedFact>().Any(f => f.EntityId == id && f.Sequence > discovery.Sequence))
+                    && !sourceHistory.Events<ResidenceChangedFact>().Any(f => f.EntityId == id && f.Sequence > discovery.Sequence))
                 {
                     visibleOffboard.Add(id);
                     foreach (var branch in kept.ChooseOnePlayables ?? Array.Empty<IPlayable>())
@@ -930,7 +971,7 @@ public sealed class FairBotState
             copy.IdEntityDic[id] = new EngineUnknown(copyChooser.Opponent, new Dictionary<GameTag, int> {
                 [GameTag.CONTROLLER] = copyChooser.Opponent.PlayerId, [GameTag.ZONE] = (int)EngineZone.REMOVEDFROMGAME }, id);
         }
-        AssumeFairOrigins(exact ? source : null, copy, sampledOrigins);
+        AssumeFairOrigins(exact ? sourceHistory : null, copy, sampledOrigins);
         // Masking removed the holder's attachments; restore only the public minions, after every id is final.
         if (publicHand != null)
             foreach (var pair in publicHand.Where(p => p.Value.Captured != null)) {
@@ -957,7 +998,7 @@ public sealed class FairBotState
     // Every erased origin gets a fair belief, so origin-reading cards resolve in search instead of failing closed:
     // the owner's sampled deck slots use the sample's origin; a reply view keeps its parent fair view's beliefs;
     // any other hidden actor (masked hand/deck card) is assumed to have started in its controller's deck.
-    private static void AssumeFairOrigins(EngineGame parent, EngineGame copy, IReadOnlyDictionary<int, bool> sampled)
+    private static void AssumeFairOrigins(SabberStoneCore.Model.HistoryQuery parent, EngineGame copy, IReadOnlyDictionary<int, bool> sampled)
     {
         var query = copy.HistoryFacts.Query;
         var initial = new List<KeyValuePair<int, int>>();
@@ -968,8 +1009,8 @@ public sealed class FairBotState
             bool started;
             int controller = actor.Controller.Id;
             if (sampled.TryGetValue(actor.Id, out started)) { }
-            else if (parent != null && parent.HistoryFacts.Query.KnownOrigin(actor.Id, parent.Player1.Id) is bool first
-                && parent.HistoryFacts.Query.KnownOrigin(actor.Id, parent.Player2.Id) is bool second)
+            else if (parent != null && parent.KnownOrigin(actor.Id, copy.Player1.Id) is bool first
+                && parent.KnownOrigin(actor.Id, copy.Player2.Id) is bool second)
             {
                 started = first || second;
                 controller = first ? copy.Player1.Id : copy.Player2.Id;
@@ -1325,6 +1366,11 @@ public sealed class FairBotState
     }
     public FairBotState Determinize(IReadOnlyList<string> opponentHand, int seed)
     {
+        var clone = DeterminizedGame(opponentHand, seed);
+        return InheritReporter(new FairBotState(clone, owner, style, RewindKeep, opponentSecretCount, ownDeckKnowledge, materializeOwnDeckTriggers, opponentSecretSlots));
+    }
+    private EngineGame DeterminizedGame(IReadOnlyList<string> opponentHand, int seed)
+    {
         if (opponentHand == null || opponentHand.Count != Bot.Opponent.HandZone.Count(c => c is EngineUnknown))
             throw new ArgumentException("Sample must match the masked opponent hand.", nameof(opponentHand));
 #if ENGINE_SOURCE
@@ -1336,7 +1382,7 @@ public sealed class FairBotState
         var enemy = (clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2).Opponent;
         var slots = enemy.HandZone.Where(c => c is EngineUnknown).ToArray();
         for (int i = 0; i < slots.Length; i++) ReplaceUnknown(clone, enemy, slots[i], opponentHand[i]);
-        return InheritReporter(new FairBotState(clone, owner, style, RewindKeep, opponentSecretCount, ownDeckKnowledge, materializeOwnDeckTriggers, opponentSecretSlots));
+        return clone;
     }
     internal CardClass ReplyClass => Bot.Opponent.BaseClass;
 #if ENGINE_SOURCE
@@ -1447,13 +1493,30 @@ public sealed class FairBotState
     }
     public FairBotState ForReply(bool sampleSecrets = false, bool keepDeckOrder = false)
     {
-        if (game.CurrentPlayer.PlayerId == owner || game.State == EngineState.COMPLETE)
-            throw new InvalidOperationException("Reply view requires the opponent turn after END_TURN.");
 #if ENGINE_SOURCE
-        var clone = game.CloneExact();
+        return ProjectReply(game.CloneExact(), sampleSecrets, keepDeckOrder);
 #else
-        var clone = game.Clone(logging:false, resetRandomSeed:false, history:false);
+        return ProjectReply(game.Clone(logging:false, resetRandomSeed:false, history:false), sampleSecrets, keepDeckOrder);
 #endif
+    }
+    internal (FairBotState Actual, FairBotState Policy) SampleReplyRoots(IReadOnlyList<string> opponentHand, int seed,
+        bool keepDeckOrder, bool searchPolicy)
+    {
+        var actual = DeterminizedGame(opponentHand, seed);
+        EngineGame policy = null;
+        // Fork before either perspective masks actors or replaces the actual known Secrets with a policy belief.
+        if (searchPolicy && HasOwnSecrets)
+#if ENGINE_SOURCE
+            policy = actual.CloneExact();
+#else
+            policy = actual.Clone(logging:false, resetRandomSeed:false, history:false);
+#endif
+        return (ProjectReply(actual, false, keepDeckOrder), policy == null ? null : ProjectReply(policy, true, keepDeckOrder));
+    }
+    private FairBotState ProjectReply(EngineGame clone, bool sampleSecrets, bool keepDeckOrder)
+    {
+        if (clone.CurrentPlayer.PlayerId == owner || clone.State == EngineState.COMPLETE)
+            throw new InvalidOperationException("Reply view requires the opponent turn after END_TURN.");
         var enemy = (clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2).Opponent;
         var samples = enemy.HandZone.ToArray();
         if (samples.Any(c => c is EngineUnknown)) throw new InvalidOperationException("Reply hand must be determinized first.");
@@ -1474,27 +1537,48 @@ public sealed class FairBotState
         foreach (var card in reply.Bot.HandZone) recordResidence.Invoke(historyRecorder.GetValue(reply.game, null), new object[] { card, EngineZone.HAND, true });
         // Policy gets a class belief; the separate outcome replay retains the bot's actual known Secret.
         // Both paths start from the same determinized hand and artificial seed.
-        if (ownSecrets && sampleSecrets) SampleOwnSecrets(reply.game, owner, StableHash(samples.Select(c => c.Card.Id), unchecked((int)game.Seed)));
+        if (ownSecrets && sampleSecrets) SampleOwnSecrets(reply.game, owner, StableHash(samples.Select(c => c.Card.Id), unchecked((int)clone.Seed)));
 #endif
         return reply;
     }
     private FairBotState WithGame(EngineGame clone)
     {
-        if (ownDeckKnowledge.Count == 0) return InheritReporter(new FairBotState(clone, owner, style, null, opponentSecretCount, ownDeckKnowledge, materializeOwnDeckTriggers, opponentSecretSlots));
-        var known = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var pair in ownDeckKnowledge) known.Add(pair.Key, pair.Value);
-        var next = clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2;
-        foreach (var card in Bot.DeckZone.Where(c => !(c is EngineUnknown)))
-            if (known.TryGetValue(card.Card.Id, out int count) && !next.DeckZone.Any(c => c.Id == card.Id))
-            { if (count == 1) known.Remove(card.Card.Id); else known[card.Card.Id] = count - 1; }
-        return InheritReporter(new FairBotState(clone, owner, style, null, opponentSecretCount,
-            new ReadOnlyDictionary<string, int>(new SortedDictionary<string, int>(known, StringComparer.Ordinal)), materializeOwnDeckTriggers, opponentSecretSlots));
+        SortedDictionary<string, int> updated = null;
+        if (ownDeckKnowledge.Count != 0)
+        {
+            var before = Bot.DeckZone;
+            var after = (clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2).DeckZone;
+            for (int i = 0; i < before.Count; i++)
+            {
+                var card = before[i];
+                var known = (IReadOnlyDictionary<string, int>)updated ?? ownDeckKnowledge;
+                if (card is EngineUnknown || !known.TryGetValue(card.Card.Id, out int count)) continue;
+                int slot = 0;
+                while (slot < after.Count && after[slot].Id != card.Id) slot++;
+                if (slot < after.Count) continue;
+                if (updated == null)
+                {
+                    updated = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                    foreach (var pair in ownDeckKnowledge) updated.Add(pair.Key, pair.Value);
+                }
+                if (count == 1) updated.Remove(card.Card.Id); else updated[card.Card.Id] = count - 1;
+            }
+        }
+        var knowledge = updated == null ? ownDeckKnowledge : new ReadOnlyDictionary<string, int>(updated);
+        return InheritReporter(new FairBotState(clone, owner, style, null, opponentSecretCount, knowledge, materializeOwnDeckTriggers, opponentSecretSlots));
     }
     private static void Mask(EngineGame game, EngineController player, IPlayable old)
     {
 #if ENGINE_SOURCE
         if (game.IdEntityDic[old.Id] is EngineUnknown) return;
-        var children = game.IdEntityDic.Values.Where(actor => actor[GameTag.PARENT_CARD] == old.Id).ToArray();
+        var registry = game.IdEntityDic;
+        List<IPlayable> children = null;
+        for (int id = 0; id < registry.Capacity; id++)
+        {
+            var actor = registry.At(id);
+            if (actor != null && actor[GameTag.PARENT_CARD] == old.Id)
+                (children ?? (children = new List<IPlayable>())).Add(actor);
+        }
 #endif
         old.ActivatedTrigger?.Remove();
 #if ENGINE_SOURCE
@@ -1506,8 +1590,8 @@ public sealed class FairBotState
         do
         {
             before = privateIds.Count;
-            foreach (var actor in game.IdEntityDic.Values.OfType<Enchantment>())
-                if (privateIds.Contains(actor.Target.Id) && privateIds.Add(actor.Id)) attachments.Add(actor);
+            for (int id = 0; id < registry.Capacity; id++)
+                if (registry.At(id) is Enchantment actor && privateIds.Contains(actor.Target.Id) && privateIds.Add(actor.Id)) attachments.Add(actor);
         } while (privateIds.Count != before);
         // Keep the public schedule, but never the opponent's private ignition target.
         var fires = old.Zone == player.HandZone
@@ -1574,13 +1658,19 @@ public sealed class FairBotState
             game.IdEntityDic[actor.Id] = redacted;
             replacements.Add(redacted);
         }
-        foreach (var actor in game.IdEntityDic.Values.OfType<Enchantment>())
-            foreach (var replacement in replacements) actor.RedactReferencesForFairView(replacement);
+        for (int id = 0; id < registry.Capacity; id++)
+            if (registry.At(id) is Enchantment actor)
+                foreach (var replacement in replacements) actor.RedactReferencesForFairView(replacement);
         // A hidden definition must not survive in its Choose One/Either Side descendants.
-        foreach (var child in children) Mask(game, child.Controller, child);
-        foreach (var actor in game.IdEntityDic.Values.Where(actor => actor.ChooseOnePlayables != null))
-            for (int i = 0; i < actor.ChooseOnePlayables.Length; i++)
-                actor.ChooseOnePlayables[i] = game.IdEntityDic[actor.ChooseOnePlayables[i].Id];
+        if (children != null)
+            foreach (var child in children) Mask(game, child.Controller, child);
+        for (int id = 0; id < registry.Capacity; id++)
+        {
+            var actor = registry.At(id);
+            if (actor?.ChooseOnePlayables != null)
+                for (int i = 0; i < actor.ChooseOnePlayables.Length; i++)
+                    actor.ChooseOnePlayables[i] = game.IdEntityDic[actor.ChooseOnePlayables[i].Id];
+        }
 #endif
     }
     // shortcut: stop on an unknown draw/choice; replan when revealed. Only the eight curated decks are supported.

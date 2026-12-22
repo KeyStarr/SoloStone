@@ -12,6 +12,8 @@ public sealed class PlannedTurn
     public double Value { get; internal set; }
     public int Nodes { get; internal set; }
     public bool Interrupted { get; internal set; }
+    internal bool VerifiedWin { get; set; }
+    internal bool EvaluatedPass { get; set; }
     public SearchStop Stop { get; internal set; }
     public IReadOnlyList<KeyValuePair<BotAction, double>> Candidates { get; internal set; } = new KeyValuePair<BotAction, double>[0];
 }
@@ -35,6 +37,7 @@ internal sealed class TurnLine
         HandIds, TurnPlannerJob.HandKinds(State.Facts)));
     private int boardCount = -1;
     internal bool Expanded, Completed, UnverifiedWin, UncertifiedEndTurnWin;
+    internal bool VerifiedWin => Value >= 999000 && !UnverifiedWin;
     internal TurnManaSetup ManaSetup;
     internal bool PublicBoardSafe;
     internal BotAction EndTurnAction; // Keep finalization independent of released engine states.
@@ -634,9 +637,14 @@ public sealed class TurnPlannerJob : INodeJob
     public PlannedTurn Result { get; private set; }
     internal bool HasPassComparison => ComparisonLines.Any(n => n.Actions.Count == 0)
         && ComparisonLines.Any(n => n.Actions.Count > 0 && n.Actions[0].Type != PlayerTaskType.END_TURN);
-    internal bool HasVerifiedLethal => beam.IsDone && beam.ScoredLeaves.Any(n => n.Value >= 999000 && !n.UnverifiedWin);
+    internal bool HasVerifiedLethal => beam.IsDone && beam.ScoredLeaves.Any(n => n.VerifiedWin);
     private IEnumerable<TurnLine> ComparisonLines => replyLimit == 0 ? beam.ScoredLeaves : scored;
     internal bool HasEvaluatedAction => scored.Any(line => line.Actions.Count > 0) || beam.Progress.Any();
+    internal TurnLine BestEvaluatedNonPass() =>
+        TurnLine.Rank(Candidates().Where(NonPass)).FirstOrDefault()
+        ?? TurnLine.Rank(beam.ScoredLeaves.Concat(beam.Progress).Where(NonPass)).FirstOrDefault();
+    private static bool NonPass(TurnLine line) => line.Actions.Count > 0
+        && line.Actions[0].Type != PlayerTaskType.END_TURN && line.Value > -999000;
     internal int Deepest => beam.Deepest;
     internal int Expansions => beam.Expansions;
     internal int EndpointScores => beam.EndpointScores;
@@ -1045,6 +1053,8 @@ public sealed class TurnPlannerJob : INodeJob
             Result.Line = action == null ? new BotAction[0] : new[] { action };
         } else {
             var line = new List<BotAction>(best.Actions);
+            bool evaluatedPass = line.Count == 0 && best.EndTurnAction != null && !best.UnverifiedWin
+                && candidates.Any(n => n.Actions.Count > 0 && n.Actions[0].Type != PlayerTaskType.END_TURN);
             // A line stopped by TurnBeam.MaxLineActions is not a finished turn: play its prefix, then replan.
             bool finished = (!best.UnverifiedWin || best.UncertifiedEndTurnWin) && best.Actions.LastOrDefault()?.Type != PlayerTaskType.END_TURN
                 && best.Actions.Count < TurnBeam.MaxLineActions
@@ -1052,8 +1062,10 @@ public sealed class TurnPlannerJob : INodeJob
             // Replan after a prefix if the beam saw a useful hit that the final comparison omitted.
             if (finished && line.Count > 0 && profile.Fixes.On("attack-allocation")
                 && beam.ScoredLeaves.Any(n => n.FreeFaceParent == best && ImprovesWithFreeFaceHit(n))) finished = false;
-            if (finished && best.EndTurnAction != null) line.Add(best.EndTurnAction);
+            if ((finished || evaluatedPass) && best.EndTurnAction != null) line.Add(best.EndTurnAction);
             Result.Line = GoldenData.Copy(line); Result.Value = best.Value;
+            Result.VerifiedWin = best.VerifiedWin;
+            Result.EvaluatedPass = evaluatedPass;
         }
         Result.Nodes = steps;
         DiagnosticFinished?.Invoke(this);

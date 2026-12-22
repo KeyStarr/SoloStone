@@ -375,7 +375,8 @@ public static class DeathValueTests
         }
         var fallback = Position(); Attacker(fallback, 2);
         var v = PilotView(fallback, Profile(true), Control); int budget = 16;
-        var picked = FastFinish.Fallback(v, v.Actions.ToArray(), "clock-cut", () => budget-- > 0, out _, out var compared);
+        var picked = FastFinish.Fallback(v, v.Actions.ToArray(), "clock-cut",
+            reserve => budget > (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0) && budget-- > 0, out _, out var compared);
         Check(picked != null && compared != null && compared.Any(c => c.Key.Equals(picked)), "host fallback reports its comparison");
     }
     // Flag anatomy: each sub-flag switches only its own mechanism, and the OFF evaluator is the old one.

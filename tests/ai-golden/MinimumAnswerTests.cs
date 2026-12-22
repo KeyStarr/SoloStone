@@ -47,6 +47,109 @@ public static class MinimumAnswerTests
         }
         finally { GoldenPilot.ParallelLethalEnabled = false; }
     }
+
+    public static void TestElapsedBossBudgetKeepsCompletedPassAndProvenLethal()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(28000, 7000, 500, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75), original.PlanId);
+        GoldenDecisionJob Begin(Game game) => new GoldenPilot(profile).Job(View(game), new GoldenContext(game.Turn, 1, 71, profile));
+
+        var pass = Fixture(CardClass.MAGE);
+        pass.Player1.Hero.HeroPower.IsExhausted = true;
+        Entity.FromCard(pass.Player1, Cards.FromId("CS2_032"), zone: pass.Player1.HandZone);
+        var ready = Begin(pass);
+        Run(ready);
+        var kept = ready.StopSearch(SearchStop.Clock);
+        Check(kept.Action.Type == PlayerTaskType.END_TURN && !kept.SearchInfo.Interrupted,
+            "a completed search can deliberately pass with mana and a playable spell");
+
+        var lethal = Fixture();
+        Board(lethal, true, "CS2_182", true);
+        lethal.Player2.Hero.Damage = lethal.Player2.Hero.BaseHealth - 2;
+        var pending = Begin(lethal);
+        Run(pending.LethalSearch);
+        Check(pending.LethalResult == "found" && !pending.IsDone, "fixture needs a verified witness before the decision completes");
+        var attack = pending.StopSearch(SearchStop.Clock);
+        Check(attack.Action.Type == PlayerTaskType.MINION_ATTACK && attack.Value == 1000000, "elapsed cutoff discarded a proven lethal");
+    }
+
+    public static void TestClockCutKeepsComparedFlamestrikePass()
+    {
+        var game = Fixture(CardClass.MAGE);
+        game.Player1.Hero.HeroPower.IsExhausted = true;
+        Entity.FromCard(game.Player1, Cards.FromId("CS2_032"), zone: game.Player1.HandZone);
+        var decision = CutAfter(game, (_, planner) => planner?.HasEvaluatedAction == true
+            && planner.DiagnosticBeam.Any(line => line.Actions.Count == 0 && !line.Completed));
+        double pass = decision.Candidates.Single(p => p.Key.Type == PlayerTaskType.END_TURN).Value;
+        double flamestrike = decision.Candidates.Single(p => p.Key.Type == PlayerTaskType.PLAY_CARD).Value;
+        Check(pass > flamestrike && decision.Action.Type == PlayerTaskType.END_TURN && decision.SearchInfo.EvaluatedPass,
+            $"planner cutoff during root expansion should keep evaluated pass ({pass}) over Flamestrike ({flamestrike})");
+    }
+
+    public static void TestClockCutKeepsPartiallyComparedMinimumPass()
+    {
+        var game = Fixture(CardClass.MAGE);
+        game.Player1.Hero.HeroPower.IsExhausted = true;
+        for (int i = 0; i < 2; i++)
+            Entity.FromCard(game.Player1, Cards.FromId("CS2_032"), zone: game.Player1.HandZone);
+        var profile = CutoffProfile();
+        var job = new GoldenPilot(profile).Job(View(game), new GoldenContext(game.Turn, 1, 71, profile));
+        job.StepNode();
+        Check(job.Preparing, "fixture should leave the second Flamestrike unevaluated");
+        var decision = job.StopSearch(SearchStop.Clock);
+        double pass = decision.Candidates.Single(p => p.Key.Type == PlayerTaskType.END_TURN).Value;
+        double flamestrike = decision.Candidates.Single(p => p.Key.Type == PlayerTaskType.PLAY_CARD).Value;
+        Check(pass > flamestrike && decision.Action.Type == PlayerTaskType.END_TURN && decision.SearchInfo.EvaluatedPass,
+            $"partial minimum should keep evaluated pass ({pass}) over Flamestrike ({flamestrike})");
+    }
+
+    public static void TestClockCutKeepsPlannerVerifiedFatigueWin()
+    {
+        var game = Fixture();
+        foreach (var card in game.Player2.DeckZone.ToArray()) {
+            game.Player2.DeckZone.Remove(card);
+            game.Player2.SetasideZone.Add(card);
+        }
+        game.Player2.Hero.Damage = game.Player2.Hero.BaseHealth - 1;
+        Check(game.Player1.Options().Any(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER),
+            "fixture needs a playable hero power");
+        var decision = CutAfter(game, (_, planner) => planner?.IsDone == true);
+        Check(decision.Action.Type == PlayerTaskType.END_TURN && decision.SearchInfo.VerifiedWin && decision.Value >= 999000,
+            "cutoff discarded planner's verified fatigue win: " + decision.Action);
+        Check(game.Process(decision.Action.Resolve(game.Player1.Options())) && game.Player2.PlayState == PlayState.LOST,
+            "verified pass must win by fatigue on the authoritative board");
+    }
+
+    private static NpcProfile CutoffProfile()
+    {
+        var original = NpcCatalog.All[0];
+        return new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(28000, 7000, 0, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75), original.PlanId);
+    }
+
+    private static GoldenDecision CutAfter(Game game, Func<GoldenDecisionJob, TurnPlannerJob, bool> ready)
+    {
+        var profile = CutoffProfile();
+        var pilot = new GoldenPilot(profile);
+        GoldenDecisionJob job = null;
+        TurnPlannerJob planner = null;
+        pilot.ObservePlanner = value => planner = value;
+        var view = View(game);
+        GoldenDecision decision = null;
+        double now = 0;
+        var runner = new NpcTurnRunner(profile, "cut-after-evaluation",
+            () => job != null && ready(job, planner) ? now = 2750 : now, () => decision == null,
+            () => new GoldenContext(game.Turn, 1, 71, profile), ctx => job = pilot.Job(view, ctx),
+            reason => throw new Exception("evaluated pass reached fallback: " + reason),
+            result => decision = result, () => true);
+        runner.Start(); runner.RunSynchronously();
+        Check(runner.ClockCut && decision.SearchInfo.Interrupted && job.LethalResult != "found",
+            "fixture must cut the search without dedicated lethal proof");
+        return decision;
+    }
     private static void ClockCutKeepsEvaluatedMove()
     {
         var game = Fixture();

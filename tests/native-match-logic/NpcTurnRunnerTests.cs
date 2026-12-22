@@ -6,6 +6,7 @@ using System.Reflection;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Config;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 
@@ -20,6 +21,12 @@ internal static class NpcTurnRunnerTests
         CoveredSearchClock();
         SearchClockBoundary();
         EliteTurnBudget();
+        RunBossElapsedBudget();
+        ElapsedFallbackDoesNotRestartAtTurnCap();
+        ElapsedTurnCapKeepsVerifiedContinuation();
+        FastFinishRescuesAttackWithOneNode();
+        FastFinishReserveReleasesUnusedNodesForLethalSpell();
+        CachedVerifiedWinRespectsMandatoryBossAutocast();
         FastFinishSearchFree();
         PassValidationDeadlines();
         SharedLateSearchDeadline();
@@ -106,6 +113,379 @@ internal static class NpcTurnRunnerTests
         var guarded = new Rig(WithLiveBudget(NpcCatalog.All[0], 60, 12)) { NodeCost = 1000 };
         for (int i = 0; guarded.Runner.ClockCuts < 1 && i < 400; i++) { guarded.Now += 10000; guarded.Runner.Tick(); }
         Check(guarded.Runner.ClockCut && guarded.Runner.SearchMilliseconds <= 12000, "elite+ wall guard: " + guarded.Runner.SearchMilliseconds);
+    }
+
+    private static void RunBossElapsedBudget()
+    {
+        var catalog = SkillCatalog.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "npc", "skills-v1.json")));
+        var encounter = new EncounterSpec { NpcHero = "HERO_01", NpcDeck = new[] { "CS2_231" }, PlayerBossesDefeated = 7 };
+        RunBossPilot.Create(encounter, 5, "hard", catalog, out var offline);
+        RunBossPilot.Create(encounter, 5, "hard", catalog, out var live, live: true);
+        Check(offline.Budget.PlanNodes == 70000 && offline.Budget.DecisionSearchSeconds == 0,
+            "offline boss must retain its deterministic tier budget");
+        Check(live.Budget.PlanNodes == 7000 && live.Budget.TurnNodes == 28000 && live.Budget.LethalNodes == 500,
+            "live bosses must cap search strength at Master");
+
+        foreach (bool timed in new[] { false, true })
+        {
+            var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, StartPlayer = 1,
+                SkipMulligan = true, RandomSeed = 17 });
+            game.StartGame();
+            game.Player1.BaseMana = 1;
+            game.Player1.UsedMana = 0;
+            foreach (int i in Enumerable.Range(0, 6))
+                Entity.FromCard(game.Player1, Cards.FromId("CS2_231"), zone: game.Player1.HandZone);
+            int begins = 0, jumped = 0, plays = 0, stepped = 0;
+            double now = 0;
+            var reasons = new List<string>();
+            var cuts = new List<double>();
+            NpcTurnRunner runner = null;
+            runner = new NpcTurnRunner(live, "run-boss-clock", () => now, () => game.CurrentPlayer == game.Player1,
+                () => new GoldenContext(game.Turn, plays + 1, 17, live),
+                ctx => {
+                    begins++;
+                    double start = now;
+                    return new InterruptedPassJob(BotAction.From(EndTurnTask.Any(game.Player1)),
+                        () => { now += 35; stepped++; }, () => cuts.Add(now - start));
+                },
+                reason => {
+                    reasons.Add(reason);
+                    var legal = game.Player1.Options().Select(BotAction.From).ToArray();
+                    var view = FairBotState.Create(game, 1, 17, DeckStyle.Value);
+                    var action = FastFinish.Fallback(view, legal, reason, reserve => runner.SpendFallbackNode(reserve), out var kind,
+                        out _, compareIfNoObviousAction: true);
+                    return new GoldenDecision(action, 0, 0, 0, "Forced", reason, null, FastFinish.DriverKind);
+                },
+                decision => {
+                    if (decision.Action.Type == PlayerTaskType.PLAY_CARD) plays++;
+                    Check(game.Process(decision.Action.Resolve(game.Player1.Options())), "boss cutoff action rejected");
+                }, () => true, turnDeadlineLeft: () => timed ? NpcTurnRunner.DeadlineReserveMilliseconds + 100 - now : double.PositiveInfinity)
+                { MaxIdleSliceMilliseconds = 30 };
+            runner.Start();
+            for (int tick = 0; runner.Active && tick < 100; tick++)
+            {
+                if (runner.State == NpcTurnState.Thinking && begins > jumped)
+                {
+                    // A long frame or GC pause between slices must count even while no worker is running.
+                    now += timed ? 100 : Math.Min(2620, 10000 - runner.ThinkWallMilliseconds);
+                    jumped = begins;
+                }
+                runner.Tick();
+            }
+            Check(!runner.Active && plays == (timed ? 0 : 3),
+                $"boss budget cutoff should play useful cards only while fallback time remains (timed={timed}, plays={plays})");
+            Check(begins == (timed ? 1 : 4) && stepped == begins && runner.ClockCuts == begins,
+                $"expected one step per replan before fast finish (timed={timed}, begins={begins}, steps={stepped}, cuts={runner.ClockCuts})");
+            Check(cuts.All(ms => ms <= (timed ? 135 : 2785)) && runner.ThinkWallMilliseconds <= (timed ? 135 : 10035)
+                && runner.SearchMilliseconds == 35 * begins, "elapsed budget must count gaps as well as work inside slices");
+            Check(reasons.Count == begins && reasons.All(reason => reason == "clock-cut"), "boss cutoff fallback routing");
+        }
+    }
+
+    private static void ElapsedFallbackDoesNotRestartAtTurnCap()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(28000, 7000, 0, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75), original.PlanId);
+        var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, StartPlayer = 1, SkipMulligan = true });
+        game.StartGame();
+        game.Player1.BaseMana = 2;
+        var view = FairBotState.Create(game, 1, 17, DeckStyle.Value);
+        var legal = view.Actions.ToArray();
+        var pass = legal.Single(a => a.Type == PlayerTaskType.END_TURN);
+        Check(legal.Any(a => a.Type == PlayerTaskType.HERO_POWER)
+            && FastFinish.Choose(view, legal, out _)?.Type == PlayerTaskType.HERO_POWER, "fixture needs a useful fast-finish play");
+        double now = 0;
+        int acted = 0;
+        var starts = new List<double>();
+        NpcTurnRunner runner = null;
+        runner = new NpcTurnRunner(profile, "elapsed-fallback-cap", () => now, () => acted < 3,
+            () => new GoldenContext(game.Turn, acted + 1, 17, profile),
+            _ => new InterruptedPassJob(pass, () => now = 10000, () => { }),
+            reason => {
+                starts.Add(now);
+                Check(!runner.SpendFallbackNode(), "fallback opened an overtime window at " + now);
+                var action = FastFinish.Fallback(view, legal, reason, reserve => runner.SpendFallbackNode(reserve), out _, out _,
+                    compareIfNoObviousAction: true);
+                Check(action.Equals(pass), "fast finish simulated a hero power after the budget expired");
+                return new GoldenDecision(action, 0, 0, 0, "Forced", reason, null, "fallback");
+            },
+            _ => { acted++; now += 90; }, () => true);
+        runner.Start(); runner.RunSynchronously();
+        Check(starts.SequenceEqual(new double[] { 10000, 10090, 10180 }) && runner.ThinkWallMilliseconds == 10000,
+            "expected three fallback calls with no work after the shared cap");
+    }
+
+    private static void ElapsedTurnCapKeepsVerifiedContinuation()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(28000, 7000, 1, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75),
+            original.PlanId, fixes: new AiFixes(new[] { "lethal-recheck" }));
+        var deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList();
+        var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = CardClass.MAGE,
+            Player1Deck = deck, Player2Deck = deck.ToList(), StartPlayer = 1, SkipMulligan = true, Shuffle = false, RandomSeed = 17 });
+        game.StartGame();
+        game.Player1.Hero.HeroPower.IsExhausted = true;
+        for (int i = 0; i < 2; i++)
+            ((Minion)Entity.FromCard(game.Player1, Cards.FromId("CS2_182"), zone: game.Player1.BoardZone)).IsExhausted = false;
+        game.SummonedMinions.Clear();
+        game.Player2.Hero.Damage = game.Player2.Hero.BaseHealth - 6;
+
+        var pilot = new GoldenPilot(profile);
+        FairBotState View() => pilot.Options.FairViewFactory(game, 1, 17, DeckStyle.Value);
+        TurnPlannerJob planner = null;
+        pilot.ObservePlanner = job => planner = job;
+        GoldenDecisionJob first = null;
+        int began = 0, continued = 0, attacked = 0;
+        var runner = new NpcTurnRunner(profile, "lethal-at-turn-cap",
+            () => planner?.IsDone == true ? 10000 : 0, () => game.CurrentPlayer == game.Player1 && game.State != State.COMPLETE,
+            () => new GoldenContext(game.Turn, attacked + 1, 17, profile),
+            ctx => { began++; return first = pilot.Job(View(), ctx); },
+            reason => throw new Exception("verified continuation reached fallback: " + reason),
+            decision => {
+                Check(decision.SearchInfo.VerifiedWin && decision.Action.Type == PlayerTaskType.MINION_ATTACK,
+                    "each decision must execute a verified attack");
+                if (attacked == 1) Check(decision.SearchInfo.Reused && decision.SearchInfo.SearchBudgetMilliseconds == 0,
+                    "second attack must come from the cache with zero search time left");
+                Check(game.Process(decision.Action.Resolve(game.Player1.Options())), "verified attack rejected");
+                attacked++;
+                if (attacked == 1) Check(game.Player2.Hero.Health == 2, "first attack should leave two health");
+            }, () => true, continueVerifiedWin: ctx => {
+                var view = View();
+                Check(ctx.DecisionIndex == 2 && pilot.CachedVerifiedWin && pilot.CanReuse(view), "second decision needs a valid cached win");
+                continued++;
+                return pilot.ContinueVerifiedWin(view, ctx);
+            });
+        runner.Start(); runner.RunSynchronously();
+        Check(first.LethalResult == "incomplete" && runner.ThinkWallMilliseconds == 10000 && began == 1 && continued == 1
+            && attacked == 2 && game.Player2.PlayState == PlayState.LOST, "second attack must win at the elapsed cap with no new search");
+    }
+
+    private static void FastFinishRescuesAttackWithOneNode()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(100, 100, 0, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75), original.PlanId);
+        foreach (bool clockCut in new[] { true, false })
+        {
+            var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, StartPlayer = 1, SkipMulligan = true });
+            game.StartGame();
+            game.Player1.Hero.HeroPower.IsExhausted = true;
+            Entity.FromCard(game.Player1, Cards.FromId("GAME_005"), zone: game.Player1.HandZone);
+            ((Minion)Entity.FromCard(game.Player1, Cards.FromId("CS2_168"), zone: game.Player1.BoardZone)).IsExhausted = false;
+            game.SummonedMinions.Clear();
+            var view = FairBotState.Create(game, 1, 17, DeckStyle.Value);
+            var legal = view.Actions;
+            var pass = legal.Single(a => a.Type == PlayerTaskType.END_TURN);
+            var hit = legal.Single(a => a.Type == PlayerTaskType.MINION_ATTACK);
+            Check(view.OrderedActions.First(a => a.Type != PlayerTaskType.END_TURN).Type == PlayerTaskType.PLAY_CARD,
+                "fixture must make the one-ply fallback spend its first node on Coin");
+            double now = 0;
+            GoldenDecision result = null;
+            NpcTurnRunner runner = null;
+            runner = new NpcTurnRunner(profile, "fast-finish-reserve", () => now, () => result == null,
+                () => new GoldenContext(game.Turn, 1, 17, profile),
+                _ => new InterruptedPassJob(pass, () => now = clockCut ? 2650 : 0, () => { }),
+                reason => {
+                    Check(reason == (clockCut ? "clock-cut" : "turn-nodes"), "wrong fallback route: " + reason);
+                    for (int i = 0; i < 4; i++) Check(runner.SpendFallbackNode(), "fixture needs five fallback nodes initially");
+                    var action = FastFinish.Fallback(view, legal, reason, reserve => runner.SpendFallbackNode(reserve), out var kind);
+                    Check(hit.Equals(action) && kind == FastFinish.Attack, reason + " must rescue the face attack");
+                    Check(!runner.SpendFallbackNode(), reason + " exceeded the shared node budget");
+                    return new GoldenDecision(action, 0, 0, 0, "Forced", reason, null, FastFinish.DriverKind);
+                }, decision => result = decision, () => true);
+            runner.Start(); runner.RunSynchronously();
+        }
+    }
+
+    private static void FastFinishReserveReleasesUnusedNodesForLethalSpell()
+    {
+        foreach (string reason in new[] { "clock-cut", "turn-nodes" })
+        {
+            var game = new Game(new GameConfig { Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                StartPlayer = 1, SkipMulligan = true });
+            game.StartGame();
+            foreach (var c in game.Player1.HandZone.ToArray()) { game.Player1.HandZone.Remove(c); game.Player1.SetasideZone.Add(c); }
+            game.Player1.BaseMana = 4; game.Player1.UsedMana = 0;
+            game.Player1.Hero.HeroPower.IsExhausted = true;
+            Entity.FromCard(game.Player1, Cards.FromId("CS2_029"), zone: game.Player1.HandZone);
+            game.Player2.Hero.Damage = game.Player2.Hero.BaseHealth - 6;
+            var view = FairBotState.Create(game, 1, 17, DeckStyle.Value);
+            var legal = view.Actions;
+            int nodes = NpcTurnRunner.FastFinishReserveNodes;
+            var picked = FastFinish.Fallback(view, legal, reason, reserve =>
+            {
+                if (nodes <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes--;
+                return true;
+            }, out var kind);
+            Check(picked.Type == PlayerTaskType.PLAY_CARD && picked.Target == game.Player2.Hero.Id && kind == null,
+                reason + " must release unused reserve for lethal Fireball: got " + picked + " kind=" + kind);
+
+            // Three-node regression: Blizzard is scored before the reserve pause; resuming must not re-score Blizzard.
+            var game3 = new Game(new GameConfig { Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                StartPlayer = 1, SkipMulligan = true });
+            game3.StartGame();
+            foreach (var c in game3.Player1.HandZone.ToArray()) { game3.Player1.HandZone.Remove(c); game3.Player1.SetasideZone.Add(c); }
+            game3.Player1.BaseMana = 6; game3.Player1.UsedMana = 0;
+            game3.Player1.Hero.HeroPower.IsExhausted = true;
+            Entity.FromCard(game3.Player1, Cards.FromId("CS2_028"), zone: game3.Player1.HandZone);
+            Entity.FromCard(game3.Player1, Cards.FromId("CORE_CS2_029"), zone: game3.Player1.HandZone);
+            game3.Player2.Hero.Damage = game3.Player2.Hero.BaseHealth - 6;
+            var view3 = FairBotState.Create(game3, 1, 17, DeckStyle.Value);
+            int nodes3 = NpcTurnRunner.FastFinishReserveNodes + 1;
+            var picked3 = FastFinish.Fallback(view3, view3.Actions, reason, reserve =>
+            {
+                if (nodes3 <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes3--;
+                return true;
+            }, out var kind3);
+            Check(picked3.Type == PlayerTaskType.PLAY_CARD && picked3.Target == game3.Player2.Hero.Id && kind3 == null,
+                reason + " must resume one-ply job without repeating Blizzard to find 3-node lethal Fireball: got " + picked3 + " kind=" + kind3);
+
+            // 16+ declined Stealth attacks ahead of CORE_CS2_029 must not truncate lethal Fireball before SkipAttacks runs.
+            var wispDeck = Enumerable.Repeat(Cards.FromId("CS2_231"), 35).ToList();
+            var game4 = new Game(new GameConfig { Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                Player1Deck = wispDeck, Player2Deck = wispDeck.ToList(), StartPlayer = 1, SkipMulligan = true, Shuffle = false });
+            game4.StartGame();
+            foreach (var c in game4.Player1.HandZone.ToArray()) { game4.Player1.HandZone.Remove(c); game4.Player1.SetasideZone.Add(c); }
+            game4.Player1.BaseMana = 4; game4.Player1.UsedMana = 0;
+            game4.Player1.Hero.HeroPower.IsExhausted = true;
+            for (int i = 0; i < 4; i++)
+            {
+                var ownWisp = (Minion)Entity.FromCard(game4.Player1, Cards.FromId("CS2_231"), zone: game4.Player1.BoardZone);
+                ownWisp[GameTag.STEALTH] = 1; ownWisp.IsExhausted = false;
+                Entity.FromCard(game4.Player2, Cards.FromId("CS2_231"), zone: game4.Player2.BoardZone);
+            }
+            game4.SummonedMinions.Clear();
+            Entity.FromCard(game4.Player1, Cards.FromId("CORE_CS2_029"), zone: game4.Player1.HandZone);
+            game4.Player2.Hero.Damage = game4.Player2.Hero.BaseHealth - 6;
+            var view4 = FairBotState.Create(game4, 1, 17, DeckStyle.Value);
+            Check(view4.OrderedActions.Take(16).All(a => a.Type == PlayerTaskType.MINION_ATTACK),
+                "fixture must put at least 16 declined attacks ahead of CORE_CS2_029");
+            int nodes4 = NpcTurnRunner.FastFinishReserveNodes;
+            var picked4 = FastFinish.Fallback(view4, view4.Actions, reason, reserve =>
+            {
+                if (nodes4 <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes4--;
+                return true;
+            }, out var kind4);
+            Check(picked4.Type == PlayerTaskType.PLAY_CARD && picked4.Target == game4.Player2.Hero.Id && kind4 == null,
+                reason + " must not truncate lethal Fireball behind 16+ declined Stealth attacks: got " + picked4 + " kind=" + kind4);
+
+            // Previously scored self-lethal Flame Imp must not consume a second node inside ChooseMana.
+            var game5 = new Game(new GameConfig { Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+                StartPlayer = 1, SkipMulligan = true });
+            game5.StartGame();
+            foreach (var c in game5.Player1.HandZone.ToArray()) { game5.Player1.HandZone.Remove(c); game5.Player1.SetasideZone.Add(c); }
+            game5.Player1.BaseMana = 5; game5.Player1.UsedMana = 0;
+            game5.Player1.Hero.HeroPower.IsExhausted = true;
+            game5.Player1.Hero.Damage = game5.Player1.Hero.BaseHealth - 3;
+            Entity.FromCard(game5.Player1, Cards.FromId("EX1_319"), zone: game5.Player1.HandZone);
+            Entity.FromCard(game5.Player1, Cards.FromId("CORE_CS2_029"), zone: game5.Player1.HandZone);
+            game5.Player2.Hero.Damage = game5.Player2.Hero.BaseHealth - 6;
+            var view5 = FairBotState.Create(game5, 1, 17, DeckStyle.Value);
+            int nodes5 = NpcTurnRunner.FastFinishReserveNodes + 1;
+            var picked5 = FastFinish.Fallback(view5, view5.Actions, reason, reserve =>
+            {
+                if (nodes5 <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes5--;
+                return true;
+            }, out var kind5);
+            Check(picked5.Type == PlayerTaskType.PLAY_CARD && picked5.Target == game5.Player2.Hero.Id && kind5 == null,
+                reason + " must reuse Flame Imp simulation across ChooseMana to find 3-node lethal Fireball: got " + picked5 + " kind=" + kind5);
+
+            // Placement-sensitive minion (Void Terror next to Abomination at 2 HP) must never reuse another position's simulation.
+            var game6 = new Game(new GameConfig { Player1HeroClass = CardClass.WARLOCK, Player2HeroClass = CardClass.WARRIOR,
+                StartPlayer = 1, SkipMulligan = true });
+            game6.StartGame();
+            foreach (var c in game6.Player1.HandZone.ToArray()) { game6.Player1.HandZone.Remove(c); game6.Player1.SetasideZone.Add(c); }
+            game6.Player1.BaseMana = 3; game6.Player1.UsedMana = 0;
+            game6.Player1.Hero.HeroPower.IsExhausted = true;
+            game6.Player1.Hero.Damage = game6.Player1.Hero.BaseHealth - 2;
+            ((Minion)Entity.FromCard(game6.Player1, Cards.FromId("EX1_097"), zone: game6.Player1.BoardZone)).IsExhausted = true;
+            ((Minion)Entity.FromCard(game6.Player1, Cards.FromId("CS2_231"), zone: game6.Player1.BoardZone)).IsExhausted = true;
+            Entity.FromCard(game6.Player1, Cards.FromId("EX1_304"), zone: game6.Player1.HandZone);
+            var view6 = FairBotState.Create(game6, 1, 17, DeckStyle.Value);
+            int nodes6 = NpcTurnRunner.FastFinishReserveNodes;
+            var picked6 = FastFinish.Fallback(view6, view6.Actions, reason, reserve =>
+            {
+                if (nodes6 <= (reserve ? NpcTurnRunner.FastFinishReserveNodes : 0)) return false;
+                nodes6--;
+                return true;
+            }, out _);
+            Check(picked6.Type == PlayerTaskType.END_TURN,
+                reason + " must not reuse rightmost Void Terror simulation for self-lethal leftmost Abomination placement: got " + picked6);
+        }
+    }
+
+    private static void CachedVerifiedWinRespectsMandatoryBossAutocast()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(28000, 7000, 1, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75),
+            original.PlanId, fixes: new AiFixes(new[] { "lethal-recheck" }));
+        var game = new Game(new GameConfig {
+            Player1HeroClass = CardClass.MAGE,
+            Player1HeroCard = Cards.FromId("LOOTA_BOSS_50h"),
+            Player1HeroPower = Cards.FromId("LOOTA_BOSS_50p"),
+            Player2HeroClass = CardClass.WARRIOR,
+            StartPlayer = 1, SkipMulligan = true, Shuffle = false, RandomSeed = 19
+        });
+        game.StartGame();
+        foreach (var c in game.Player1.HandZone.ToArray()) { game.Player1.HandZone.Remove(c); game.Player1.SetasideZone.Add(c); }
+        game.Player1.BaseMana = 1; game.Player1.UsedMana = 0;
+        var coin = Entity.FromCard(game.Player1, Cards.FromId("GAME_005"), zone: game.Player1.HandZone);
+        var bolt = Entity.FromCard(game.Player1, Cards.FromId("CS2_024"), zone: game.Player1.HandZone);
+        game.Player2.Hero.Damage = game.Player2.Hero.BaseHealth - 3;
+
+        var pilot = new GoldenPilot(profile);
+        var preView = pilot.Options.FairViewFactory(game, 1, 19, DeckStyle.Value);
+        pilot.Job(preView, new GoldenContext(game.Turn, 1, 19, profile));
+        var coinAct = preView.Actions.Single(a => a.Source == coin.Id);
+        var afterCoin = preView.Apply(coinAct);
+        var boltAct = afterCoin.Actions.Single(a => a.Source == bolt.Id && a.Target == game.Player2.Hero.Id);
+        var passAct = afterCoin.Actions.Single(a => a.Type == PlayerTaskType.END_TURN);
+        pilot.Accept(preView, new[] { coinAct, boltAct, passAct }, 1, LethalOutcome.Found, interrupted: false, verifiedWin: true);
+        pilot.ChargePlan(int.MaxValue);
+        Check(game.Process(coinAct.Resolve(game.Player1.Options())), "play Coin");
+        var postTasks = game.Player1.Options();
+        var forced = BotDriver.Forced(game, postTasks, out _, pilot.Options);
+        Check(forced != null && forced.PlayerTaskType == PlayerTaskType.HERO_POWER, "fixture: LOOTA_BOSS_50p must be forced after Coin");
+        var postView = pilot.Options.FairViewFactory(game, 1, 19, DeckStyle.Value);
+        Check(pilot.CachedVerifiedWin && pilot.CanReuse(postView), "fixture: cached Frostbolt lethal is reusable");
+
+        // Verify verified-win continuation enforces mandatory autocast Hero Power ahead of cached Frostbolt.
+        var chosen = BotDriver.ContinueVerifiedWin(game, postTasks,
+            () => pilot.Options.FairViewFactory(game, 1, 19, DeckStyle.Value),
+            pilot, new GoldenContext(game.Turn, 2, 19, profile), pilot.Options);
+        Check(chosen != null && chosen.Action.Type == PlayerTaskType.HERO_POWER,
+            "ContinueVerifiedWin must enforce mandatory autocast hero power before cached lethal: got " + chosen?.Action);
+    }
+
+    private sealed class InterruptedPassJob : IGoldenDecisionJob, INpcSearchContinuation
+    {
+        private readonly BotAction pass;
+        private readonly Action step, stop;
+        internal InterruptedPassJob(BotAction pass, Action step, Action stop)
+        { this.pass = pass; this.step = step; this.stop = stop; }
+        public GoldenDecision Result { get; private set; }
+        public bool IsDone => Result != null;
+        public string LethalResult => "incomplete";
+        public bool PlanReused => false;
+        public void StepNode() => step();
+        public GoldenDecision StopSearch(SearchStop reason)
+        {
+            stop();
+            Result = new GoldenDecision(pass, 0, 1, 1, reason.ToString(), reason == SearchStop.Nodes ? "turn-nodes" : null, null);
+            Result.SearchInfo.Interrupted = true;
+            return Result;
+        }
     }
 
     // Fast finish (live incident 2026-11-01): after a clock-cut fallback chose a fast-finish action, later decisions of

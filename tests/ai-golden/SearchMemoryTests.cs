@@ -32,6 +32,38 @@ public static class SearchMemoryTests
     }
     private static NpcProfile Elite(NpcProfile p) => new NpcProfile(p.Id, p.Version, p.DisplayName, p.DeckId, p.HeroSkin, p.CardBack, p.Personality,
         new Budget(280000, 6000, 4000, 4, 3, 160, 25, dedupe: true), p.PlanId, p.HeroSkinPower);
+    internal static void BenchmarkBug4()
+    {
+        void Measure(string name, int count, Action action)
+        {
+            for (int i = 0; i < (count == 1 ? 3 : 200); i++) action();
+            var samples = new List<(double Ms, long Bytes)>();
+            for (int trial = 0; trial < 7; trial++) {
+                GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                long bytes = GC.GetAllocatedBytesForCurrentThread();
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                for (int i = 0; i < count; i++) action();
+                samples.Add((System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - bytes));
+            }
+            Console.WriteLine($"{name} x{count}: {samples.Select(s => s.Ms).OrderBy(x => x).ElementAt(3):F3} ms; {samples.Select(s => s.Bytes).OrderBy(x => x).ElementAt(3)} bytes");
+        }
+        var game = Wide();
+        for (int i = 0; i < 512; i++) _ = game.NextId;
+        Entity.FromCard(game.Player2, Cards.FromId("CS2_231"), zone: game.Player2.HandZone);
+        Measure("CloneExact sparse", 1000, () => GC.KeepAlive(game.CloneExact()));
+        Measure("Fair projection", 200, () => GC.KeepAlive(View(game)));
+        var root = View(game);
+        var ended = root.ForReplyEndTurn();
+        var sample = new HandSample(Enumerable.Repeat("CS2_182", ended.Facts.Opponent.Hand.Count(c => c.Unknown)), 1);
+        Measure("Reply sample", 200, () => GC.KeepAlive(ReplyModel.SampleRoots(ended, sample, 71, true)));
+        int nodes = 0;
+        Measure("Wide turn search", 1, () => {
+            var job = TurnPlanner.Job(root, Elite(NpcCatalog.All[0]), DeckPlans.DragonWarrior, 71);
+            while (!job.IsDone) job.StepNode();
+            nodes = job.Result.Nodes;
+        });
+        Console.WriteLine($"Search nodes: {nodes}");
+    }
     private static int Held(TurnPlannerJob job)
     {
         var beam = (TurnBeam)typeof(TurnPlannerJob).GetField("beam", Any).GetValue(job);
@@ -73,6 +105,35 @@ public static class SearchMemoryTests
             Check(!line.Holds && line.EffectsKey == effects, "release keeps summaries without the clone");
             Check(GoldenPublicKey.For(line.State) == key && line.Holds, "rebuilt clone equals the scored child: " + action);
         }
+    }
+
+    public static void TestResolveAllocatesZeroBytesForLegalLists()
+    {
+        var legal = Wide().CurrentPlayer.Options();
+        var action = BotAction.From(legal.Last());
+        var one = new[] { legal.Last() };
+        var many = legal.ToArray();
+        long Allocated(IReadOnlyList<SabberStoneCore.Tasks.PlayerTasks.PlayerTask> tasks)
+        {
+            _ = action.Resolve(tasks);
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 32; i++) _ = action.Resolve(tasks);
+            return GC.GetAllocatedBytesForCurrentThread() - start;
+        }
+        Check(many.Length > 10 && ReferenceEquals(action.Resolve(many), one[0]), "resolve fixture needs many legal tasks");
+        long singleBytes = Allocated(one), arrayBytes = Allocated(many), listBytes = Allocated(legal);
+        Check(singleBytes == 0 && arrayBytes == 0 && listBytes == 0,
+            $"Resolve allocated {singleBytes} bytes for a single task, {arrayBytes} for an array and {listBytes} for a list");
+    }
+
+    public static void TestUnchangedDeckKnowledgeIsShared()
+    {
+        var root = View(Wide());
+        var parent = root.Facts.OwnDeckKnowledge;
+        var attack = root.Actions.First(a => a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.MINION_ATTACK);
+        var child = root.Apply(attack);
+        Check(parent.Count > 0 && ReferenceEquals(child.Facts.OwnDeckKnowledge, parent),
+            "an attack with no draw should share the immutable deck knowledge");
     }
     // Fix Wo's offers to Ancestral Healing: expanding the real Past pool must not remove this cap regression.
     private static Game FreeSpellLoop()

@@ -1133,7 +1133,7 @@ public sealed class NativeMatch
     {
 #if ENGINE_SOURCE
         if (BossDeck && Encounter != null)
-            return RunBossPilot.Create(activeEncounter, seed, difficulty, NpcWorldRuntime.World?.Catalogs.Skills, out profile);
+            return RunBossPilot.Create(activeEncounter, seed, difficulty, NpcWorldRuntime.World?.Catalogs.Skills, out profile, live: true);
 #endif
         profile = BossDeck ? null : NpcCatalog.ForDeck(opponentDeck?.Id);
         return profile == null ? null : NpcPilots.Create(profile, line => BotTrace?.Invoke(line));
@@ -2901,44 +2901,64 @@ public sealed class NativeMatch
             // Nozdormu-style finite turn deadline (monotonic clock), so elite+ never searches into a timed-out turn.
             NpcTurnDeadlineLeft,
 #if ENGINE_SOURCE
-            OpposingChoiceHold);
+            OpposingChoiceHold,
 #else
-            null);
+            null,
 #endif
+            continueVerifiedWin: ContinueNpcVerifiedWin);
         npcRunner.Start();
     }
 
-    internal IGoldenDecisionJob BeginNpcDecision(GoldenContext context)
+    private bool TryForcedNpcDecision(List<PlayerTask> tasks, out DriverTrace trace)
     {
-        var tasks = NpcTasks();
 #if ENGINE_SOURCE
         var scripted = DebugScenario?.NextNpcPlay(Game, tasks, DebugScenarioLog);
-        if (scripted != null) return new ReadyNpcDecision(DriverTrace.Forced("npc-play-next-scenario", scripted));
+        if (scripted != null) { trace = DriverTrace.Forced("npc-play-next-scenario", scripted); return true; }
 #endif
         if (DebugScenario?.HeroAttack == "npc")
         {
             var attack = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.HERO_ATTACK && t.Target == Game.Player1.Hero);
-            if (attack != null) return new ReadyNpcDecision(DriverTrace.Forced("hero-skin-scenario", attack));
+            if (attack != null) { trace = DriverTrace.Forced("hero-skin-scenario", attack); return true; }
         }
         if (DebugScenario?.HeroPower == "npc")
         {
             var power = tasks.Where(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER)
                 .OrderByDescending(t => t.Target == Game.Player1.Hero).FirstOrDefault();
-            if (power != null) return new ReadyNpcDecision(DriverTrace.Forced("hero-skin-power-scenario", power));
+            if (power != null) { trace = DriverTrace.Forced("hero-skin-power-scenario", power); return true; }
         }
         var end = timedTurn == Game.Turn && MonotonicMilliseconds >= turnDeadline
             ? tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) : null;
-        if (end != null) return new ReadyNpcDecision(BotDriver.Timeout(end).Trace);
-        var forced = BotDriver.Forced(Game, tasks, out var trace, (npcPilot as IGoldenPilotHost)?.Options);
-        if (forced != null) return new ReadyNpcDecision(trace);
+        if (end != null) { trace = BotDriver.Timeout(end).Trace; return true; }
+        var forced = BotDriver.Forced(Game, tasks, out trace, (npcPilot as IGoldenPilotHost)?.Options);
+        return forced != null;
+    }
+
+    internal IGoldenDecisionJob BeginNpcDecision(GoldenContext context)
+    {
+        var tasks = NpcTasks();
+        if (TryForcedNpcDecision(tasks, out var trace)) return new ReadyNpcDecision(trace);
+        var view = NpcDecisionView(context);
+        var publicContext = new GoldenContext(context.Turn, context.DecisionIndex, context.ArtificialSeed,
+            context.NpcProfile, (npcPilot as IGoldenPilotHost)?.PublicInputs);
+        return ((IFrameSlicedGoldenPilot)npcPilot).Begin(view, publicContext);
+    }
+
+    internal GoldenDecision ContinueNpcVerifiedWin(GoldenContext context)
+    {
+        var tasks = NpcTasks();
+        if (TryForcedNpcDecision(tasks, out var trace)) return new ReadyNpcDecision(trace).Result;
+        return BotDriver.ContinueVerifiedWin(Game, tasks, () => NpcDecisionView(context),
+            npcPilot as INpcVerifiedContinuation, context, (npcPilot as IGoldenPilotHost)?.Options);
+    }
+
+    private FairBotState NpcDecisionView(GoldenContext context)
+    {
         var options = (npcPilot as IGoldenPilotHost)?.Options;
         var view = options?.FairViewFactory == null
             ? FairBotState.Create(Game, BotPlayerId, context.ArtificialSeed, opponentDeck.Style)
             : options.FairViewFactory(Game, BotPlayerId, context.ArtificialSeed, BossDeck ? DeckStyle.Value : opponentDeck.Style);
         view.FaultReporter = line => BotTrace?.Invoke(line);
-        var publicContext = new GoldenContext(context.Turn, context.DecisionIndex, context.ArtificialSeed,
-            context.NpcProfile, (npcPilot as IGoldenPilotHost)?.PublicInputs);
-        return ((IFrameSlicedGoldenPilot)npcPilot).Begin(view, publicContext);
+        return view;
     }
 
     private GoldenDecision NpcFallback(string reason)
@@ -2947,8 +2967,10 @@ public sealed class NativeMatch
         var forced = BotDriver.Forced(Game, tasks, out var trace, (npcPilot as IGoldenPilotHost)?.Options);
         var task = forced ?? (reason == "action-limit" ? tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) : null);
         // A search-free fast-finish decision still honours a hard turn deadline (Nozdormu) like BeginNpcDecision.
-        if (task == null && reason == FastFinish.Reason && timedTurn == Game.Turn && MonotonicMilliseconds >= turnDeadline)
+        if (task == null && FastFinish.Applies(reason) && timedTurn == Game.Turn && MonotonicMilliseconds >= turnDeadline)
             task = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN);
+        if (task == null && npcRunner?.ElapsedSearchBudget == true && !npcRunner.CanSpendFallbackNode())
+            task = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) ?? LocalBot.Choose(tasks);
         string fastFinish = null;
         IReadOnlyList<KeyValuePair<BotAction, double>> compared = null;
         if (task == null)
@@ -2962,13 +2984,15 @@ public sealed class NativeMatch
                 // Turn budget exhausted (clock cut, no planner line): never pass with free useful actions left because the
                 // one-ply fallback had no time to look at them (FastFinish.Fallback; other reasons keep the bounded fallback).
                 task = FastFinish.Fallback(view, tasks.Select(BotAction.From).ToArray(), reason,
-                    () => npcRunner.SpendFallbackNode(), out fastFinish, out compared).Resolve(tasks);
+                    reserve => npcRunner.SpendFallbackNode(reserve), out fastFinish, out compared,
+                    compareIfNoObviousAction: npcRunner?.ElapsedSearchBudget == true).Resolve(tasks);
                 view.ReportAllDiscarded();
             }
             catch (Exception error) when (!(error is OutOfMemoryException)) {
                 BotTrace?.Invoke("fallback-evaluation-fault=" + error.GetType().Name);
                 fastFinish = null;
-                task = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) ?? LocalBot.Choose(tasks);
+                task = npcRunner?.ElapsedSearchBudget == true && FastFinish.Applies(reason) ? LocalBot.Choose(tasks)
+                    : tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) ?? LocalBot.Choose(tasks);
             }
         }
         var decision = new GoldenDecision(BotAction.From(task), 0, 0, 0, "Forced", reason, compared,

@@ -18,6 +18,7 @@ internal static class Program
                 Console.WriteLine("power " + id);
             return 0;
         }
+        if (args.SequenceEqual(new[] { "--bug4-benchmark" })) { SearchMemoryTests.BenchmarkBug4(); return 0; }
         if (args.Length > 0 && args[0] == "--lethal-benchmark")
             return LethalBenchmarks.Run(args.Skip(1).ToArray());
         // --audit: the dated one-off audit reproductions (tests/run.py runs them as the `ai-golden-audit` suite); the rest of
