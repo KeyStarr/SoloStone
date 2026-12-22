@@ -552,6 +552,19 @@ internal static class Program
     {
         const string cthun = "OG_280", potion = "LOOTA_800";
         var engine = new RunEngine(RunAdmission.Evaluate(loot, Playable, Labelled, RunClassCards.ClassCards));
+        var staged = engine.Start("MAGE", "HERO_08", 8);
+        engine.AdvanceForTest(staged, 2, null, null);
+        Check(staged.NextBoss == "candlebeard", "seed 8 draws Candlebeard in round 2");
+        bool rejected = false;
+        try { engine.AdvanceForTest(staged.Clone(), 3, "candlebeard", null); }
+        catch (InvalidOperationException error) when (error.Message.Contains("run history")) { rejected = true; }
+        Check(rejected, "staging round 3 rejects Candlebeard after defeating him in round 2");
+        var overrideRun = staged.Clone();
+        engine.AdvanceForTest(staged, 3, null, null);
+        engine.AdvanceForTest(overrideRun, 3, staged.NextBoss, null);
+        Check(overrideRun.NextBoss == staged.NextBoss && overrideRun.BossesFought.SequenceEqual(staged.BossesFought),
+            "staging accepts the eligible boss drawn for round 3");
+
         var cults = loot.Buckets.Where(b => b.GuaranteedCard != null).ToList();
         Check(cults.Select(b => b.Class).SequenceEqual(new[] { "DRUID", "PRIEST", "ROGUE", "WARLOCK" })
             && cults.All(b => b.GuaranteedCard == cthun && b.ChosenWeight == 5 && engine.Admission.Buckets.Contains(b.Id)),

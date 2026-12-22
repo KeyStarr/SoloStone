@@ -243,6 +243,9 @@ internal static class RunProfileChecks
         var normalEngine = Engine(book);
         var heroicEngine = Engine(book, heroic);
         AdventureStage(dir, normalEngine, heroicEngine, Engine(off, heroic));
+        AdventureReset(dir, Engine(RunDefinition.Parse(authored.Replace(
+            "\"active\": [\"CS2_023\", \"CS2_025\", \"CS2_028\"]",
+            "\"active\": [\"CS2_023\", \"CS2_025\", \"CS2_028\", \"CS2_029\"], \"locked\": [\"CS2_023\"]"))));
         string path = Path.Combine(dir, "difficulty.xml");
         string receipt;
         int Dbf(string id) => EngineCards.FromId(id).AssetId;
@@ -474,6 +477,41 @@ internal static class RunProfileChecks
             Check(profile.ChapterCleared(book, "first", difficulty) && profile.ChapterCleared(book, "first")
                 && !profile.ChapterCleared(book, "second") && profile.RunOf(book)?.Seed == 19,
                 "Heroic unlock-all grants only required Normal chapter clears and preserves the Normal run");
+        }
+    }
+
+    private static void AdventureReset(string dir, RunEngine engine)
+    {
+        var book = engine.Definition;
+        using var profile = new LocalProfile(Path.Combine(dir, "adventure-reset.xml"));
+        Stage(profile, engine, "first", action: "unlock-all");
+        foreach (var end in new[] { RunFightResult.Lost, RunFightResult.Won })
+        {
+            var state = profile.StartRun(engine, "MAGE", "HERO_08", 12);
+            while (state.Status == RunStatus.Active)
+            {
+                if (state.Offer != null) state = profile.ChooseRunReward(engine, 0);
+                else
+                {
+                    var fight = profile.BeginRunFight(engine);
+                    var result = state.Round == 2 && fight.Encounter.Kind == RunEncounterKind.Boss ? end : RunFightResult.Won;
+                    state = profile.ResolveRunFight(engine, fight.Id, result, out _,
+                        counterDeltas: new Dictionary<string, long> { ["damage"] = 1 });
+                }
+            }
+            Check(state.Status == (end == RunFightResult.Lost ? RunStatus.Lost : RunStatus.Won)
+                && !state.RunEndSeen && book.Entry(profile.RunOf(book)) == RunTarget.DungeonCrawl,
+                "adventure reset fixture has an unseen " + end + " run");
+
+            var receipts = profile.UnshownRunRewards(book).Select(receipt => receipt.Id).ToArray();
+            long damage = profile.RunCounter(book, RunDifficulty.Normal, "HERO_08", "damage");
+            Stage(profile, engine, null, action: "reset");
+            Check(profile.RunOf(book) == null && book.Entry(profile.RunOf(book)) == RunTarget.ChapterBook
+                && profile.ChapterCleared(book, "first") && profile.ChapterCleared(book, "second")
+                && profile.UnlockedRunTreasures(book).Contains("CS2_023")
+                && damage > 0 && profile.RunCounter(book, RunDifficulty.Normal, "HERO_08", "damage") == damage
+                && receipts.Length > 0 && profile.UnshownRunRewards(book).Select(receipt => receipt.Id).SequenceEqual(receipts),
+                "adventure reset clears unseen " + end + " run and keeps progression");
         }
     }
 

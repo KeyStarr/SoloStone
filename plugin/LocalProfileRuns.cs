@@ -165,7 +165,8 @@ public sealed partial class LocalProfile
             }
             if (changesRun)
                 slot.ChapterProgress.RemoveAll(row => row.ChapterId == TestBossHealth);
-            if (action is "retire" or "reset")
+            if (action == "reset") slot.Run = null;
+            if (action == "retire")
             {
                 var previous = Usable(definition, slot);
                 if (previous?.Status == RunStatus.Active)

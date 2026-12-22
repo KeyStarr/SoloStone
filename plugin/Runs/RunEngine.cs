@@ -111,8 +111,8 @@ public sealed class RunEngine
         var rounds = Definition.RoundsFor(state.ChapterId);
         if (round < 1 || round > rounds.Count)
             throw new InvalidOperationException("Round is outside this chapter's encounters.");
-        if (bossId != null && !EligibleBosses(state, round, BossRoster(state, round, cleared)).Any(boss => boss.Id == bossId))
-            throw new InvalidOperationException("Boss is unavailable for this chapter, round or class: " + bossId);
+        if (round < state.Round)
+            throw new InvalidOperationException("Cannot stage a previous round.");
         while (state.Round < round)
         {
             state.Defeated.Add(state.NextBoss);
@@ -126,6 +126,12 @@ public sealed class RunEngine
         }
         if (bossId != null)
         {
+            var admitted = EligibleBosses(state, state.Round, BossRoster(state, state.Round, cleared))
+                .Select(boss => boss.Id).ToList();
+            // The current draw is being replaced. Only earlier encounters constrain its replacement.
+            var earlier = state.BossesFought.Take(state.BossesFought.Count - 1).ToList();
+            if (!BossCandidates(state, admitted, earlier, earlier.LastOrDefault()).Contains(bossId))
+                throw new InvalidOperationException("Boss is unavailable for this chapter, round, class or run history: " + bossId);
             state.NextBoss = bossId;
             state.BossesFought[state.BossesFought.Count - 1] = bossId;
         }
@@ -537,14 +543,7 @@ public sealed class RunEngine
             round = bosses.Where(b => b.MatchesClass(state.Class)
                 && (IsFullCatalogFinal(state) ? b.Rounds.Contains(state.Round) : Admission.Bosses.Contains(b.Id)))
                 .Select(b => b.Id).ToList();
-        var foughtFamilies = new HashSet<string>(state.BossesFought.Select(id => Definition.Boss(id)?.Family ?? id), StringComparer.Ordinal);
-        var fresh = round.Where(id => !foughtFamilies.Contains(Definition.Boss(id).Family)).ToList();
-        // A stage-specific roster may share bosses with later stages. Keep a complete distinct
-        // assignment available, including mandatory slots, as each next boss is drawn.
-        if (Definition.RoundsFor(state.ChapterId)[state.Round - 1].BossIds != null)
-            fresh = fresh.Where(id => CanFillLaterRounds(state, foughtFamilies, id)).ToList();
-        var candidates = fresh.Count > 0 ? fresh : round.Where(id => id != state.NextBoss).ToList();
-        if (candidates.Count == 0) candidates = round;
+        var candidates = BossCandidates(state, round, state.BossesFought, state.NextBoss);
         if (candidates.Count == 0)
         {
             if (preview) return null;
@@ -561,6 +560,18 @@ public sealed class RunEngine
             roll -= weights[i];
         }
         return candidates[candidates.Count - 1];
+    }
+
+    private List<string> BossCandidates(RunState state, List<string> round, IEnumerable<string> fought, string previousBoss)
+    {
+        var foughtFamilies = new HashSet<string>(fought.Select(id => Definition.Boss(id)?.Family ?? id), StringComparer.Ordinal);
+        var fresh = round.Where(id => !foughtFamilies.Contains(Definition.Boss(id).Family)).ToList();
+        // A stage-specific roster may share bosses with later stages. Keep a complete distinct
+        // assignment available, including mandatory slots, as each next boss is drawn.
+        if (Definition.RoundsFor(state.ChapterId)[state.Round - 1].BossIds != null)
+            fresh = fresh.Where(id => CanFillLaterRounds(state, foughtFamilies, id)).ToList();
+        var candidates = fresh.Count > 0 ? fresh : round.Where(id => id != previousBoss).ToList();
+        return candidates.Count > 0 ? candidates : round;
     }
 
     private bool CanFillLaterRounds(RunState state, HashSet<string> fought, string candidate)
