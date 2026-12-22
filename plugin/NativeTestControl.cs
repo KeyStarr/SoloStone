@@ -2323,13 +2323,16 @@ internal sealed partial class NativeTestControl
             // While presentation is busy the drained fault string is stale; give the tracker what the client shows now so
             // actor absence ends at the frame the actors appear, not at the later confirming drained sample.
             Func<int, string, bool> actorOk = !drained && current.boardFaults.Active ? BoardActorVisibleNow(front) : null;
-            var step = current.boardFaults.Observe(view.MatchId, drained, view.Terminal || !gameplay,
+            var (ended, sample) = current.boardFaults.Observe(view.MatchId, drained, view.Terminal || !gameplay,
                 drained ? string.Join("|", view.Differences.Where(d => d.Contains(":boardActor:"))) : null, Time.frameCount, Time.realtimeSinceStartup, actorOk);
-            if (step != null)
-                current.log.LogInfo("BOARD_ACTOR_INVARIANT match=" + step.Match + " frame=" + Time.frameCount
-                    + " status=" + step.Status + " episodeFrames=" + step.Frames
-                    + " episodeSeconds=" + step.Seconds.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " differences=" + step.Faults
-                    + " actors=" + Json.Serialize(front == null ? null : BoardActors(front)));
+            void LogFault(BoardActorFaultEvent step)
+            {
+                if (step != null)
+                    current.log.LogInfo(step.Format(Time.frameCount)
+                        + " actors=" + Json.Serialize(front == null || step.Match != view.MatchId ? null : BoardActors(front)));
+            }
+            LogFault(ended);
+            LogFault(sample);
         }
         view.Revision = TestControlProtocol.Hash(Json.Serialize(view.State));
         // Diagnostic strings must not influence stability/readiness or action settlement.

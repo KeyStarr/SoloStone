@@ -137,9 +137,15 @@ public sealed class NpcTurnRunner
     public int LateExtendedDecisions { get; private set; }
     internal bool SpendFallbackNode()
     {
-        if (fallbackNodes <= 0) return false;
-        if (ElapsedSearchBudget ? clock() >= fallbackDeadline : SearchLimitReached(sliceStart, true, false)) return false;
+        if (!CanSpendFallbackNode()) return false;
         fallbackNodes--; return true;
+    }
+    internal bool CanSpendFallbackNode()
+    {
+        if (fallbackNodes <= 0) return false;
+        if (!ElapsedSearchBudget) return !SearchLimitReached(sliceStart, true, false);
+        double now = clock();
+        return now < fallbackDeadline && ElapsedSearchLeft(now, reserveFallback: false) > 0;
     }
     private double fallbackDeadline;
     private readonly Func<BotAction, double> actedCardDwell;
@@ -359,10 +365,7 @@ public sealed class NpcTurnRunner
         int fallbackBefore = fallbackNodes;
         Func<string, GoldenDecision> chooseFallback = reason => {
             selectingFallback = true;
-            if (ElapsedSearchBudget) {
-                double deadline = turnDeadlineLeft?.Invoke() ?? double.PositiveInfinity;
-                fallbackDeadline = clock() + (double.IsNaN(deadline) ? FallbackMilliseconds : Math.Min(FallbackMilliseconds, deadline));
-            }
+            if (ElapsedSearchBudget) fallbackDeadline = clock() + FallbackMilliseconds;
             return fallback(reason);
         };
         sliceGap = job != null && workersSince >= 0 ? Math.Max(0, start - workersSince) : 0;
@@ -479,7 +482,8 @@ public sealed class NpcTurnRunner
             if (decision == null && (job as INpcPassValidation)?.Validating != true && SearchLimitReached(start, freeze))
                 CutClock(chooseFallback);
             if (ElapsedSearchBudget && !selectingFallback && decision?.Action?.Type == PlayerTaskType.END_TURN
-                && decision.SearchInfo.Interrupted && !decision.SearchInfo.ValidationCompared && lethal != "found")
+                && decision.SearchInfo.Interrupted && !decision.SearchInfo.ValidationCompared
+                && !decision.SearchInfo.EvaluatedPass && !decision.SearchInfo.VerifiedWin && lethal != "found")
                 decision = chooseFallback("clock-cut");
         }
         catch (Exception error)
@@ -583,8 +587,11 @@ public sealed class NpcTurnRunner
     // Search time this decision may still use before the guard (spent: this decision's search so far).
     private double WallSearchLeft(double now, double spent) =>
         (WallLeft(now) - WallMarginMilliseconds) * Share(spent, Math.Max(0, now - thinkStarted));
-    private double ElapsedSearchLeft(double now) =>
-        Math.Min(decisionLimit - Math.Max(0, now - thinkStarted), WallLeft(now));
+    private double ElapsedSearchLeft(double now, bool reserveFallback = true)
+    {
+        double reserve = reserveFallback && fallbackNodes > 0 ? Math.Min(FallbackMilliseconds, decisionLimit / 3) : 0;
+        return Math.Min(decisionLimit - Math.Max(0, now - thinkStarted), WallLeft(now)) - reserve;
+    }
     private void LogTurnSummary()
     {
         log?.Invoke(string.Format(CultureInfo.InvariantCulture,

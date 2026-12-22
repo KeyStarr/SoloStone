@@ -422,7 +422,29 @@ public sealed class BotAction : IEquatable<BotAction>
         return true;
     }
     public static BotAction From(PlayerTask task) => new BotAction(task);
-    public PlayerTask Resolve(IEnumerable<PlayerTask> legal) => legal.Single(Matches);
+    public PlayerTask Resolve(IEnumerable<PlayerTask> legal)
+    {
+        if (legal == null) throw new ArgumentNullException(nameof(legal));
+        PlayerTask match = null;
+        if (legal is IReadOnlyList<PlayerTask> tasks)
+        {
+            for (int i = 0; i < tasks.Count; i++)
+                FindMatch(tasks[i], ref match);
+        }
+        else
+        {
+            foreach (var task in legal)
+                FindMatch(task, ref match);
+        }
+        return match ?? throw new InvalidOperationException("Sequence contains no matching element");
+    }
+
+    private void FindMatch(PlayerTask task, ref PlayerTask match)
+    {
+        if (!Matches(task)) return;
+        if (match != null) throw new InvalidOperationException("Sequence contains more than one matching element");
+        match = task;
+    }
     public bool Equals(BotAction other) => other != null && Type == other.Type && Source == other.Source
         && Target == other.Target && ChooseOne == other.ChooseOne && Position == other.Position
         && choices == other.choices;

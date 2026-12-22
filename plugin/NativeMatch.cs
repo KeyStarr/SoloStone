@@ -2949,6 +2949,8 @@ public sealed class NativeMatch
         // A search-free fast-finish decision still honours a hard turn deadline (Nozdormu) like BeginNpcDecision.
         if (task == null && FastFinish.Applies(reason) && timedTurn == Game.Turn && MonotonicMilliseconds >= turnDeadline)
             task = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN);
+        if (task == null && npcRunner?.ElapsedSearchBudget == true && !npcRunner.CanSpendFallbackNode())
+            task = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) ?? LocalBot.Choose(tasks);
         string fastFinish = null;
         IReadOnlyList<KeyValuePair<BotAction, double>> compared = null;
         if (task == null)

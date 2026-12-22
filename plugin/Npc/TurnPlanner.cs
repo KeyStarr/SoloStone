@@ -12,6 +12,8 @@ public sealed class PlannedTurn
     public double Value { get; internal set; }
     public int Nodes { get; internal set; }
     public bool Interrupted { get; internal set; }
+    internal bool VerifiedWin { get; set; }
+    internal bool EvaluatedPass { get; set; }
     public SearchStop Stop { get; internal set; }
     public IReadOnlyList<KeyValuePair<BotAction, double>> Candidates { get; internal set; } = new KeyValuePair<BotAction, double>[0];
 }
@@ -35,6 +37,7 @@ internal sealed class TurnLine
         HandIds, TurnPlannerJob.HandKinds(State.Facts)));
     private int boardCount = -1;
     internal bool Expanded, Completed, UnverifiedWin, UncertifiedEndTurnWin;
+    internal bool VerifiedWin => Value >= 999000 && !UnverifiedWin;
     internal TurnManaSetup ManaSetup;
     internal bool PublicBoardSafe;
     internal BotAction EndTurnAction; // Keep finalization independent of released engine states.
@@ -634,7 +637,7 @@ public sealed class TurnPlannerJob : INodeJob
     public PlannedTurn Result { get; private set; }
     internal bool HasPassComparison => ComparisonLines.Any(n => n.Actions.Count == 0)
         && ComparisonLines.Any(n => n.Actions.Count > 0 && n.Actions[0].Type != PlayerTaskType.END_TURN);
-    internal bool HasVerifiedLethal => beam.IsDone && beam.ScoredLeaves.Any(n => n.Value >= 999000 && !n.UnverifiedWin);
+    internal bool HasVerifiedLethal => beam.IsDone && beam.ScoredLeaves.Any(n => n.VerifiedWin);
     private IEnumerable<TurnLine> ComparisonLines => replyLimit == 0 ? beam.ScoredLeaves : scored;
     internal bool HasEvaluatedAction => scored.Any(line => line.Actions.Count > 0) || beam.Progress.Any();
     internal TurnLine BestEvaluatedNonPass() =>
@@ -1059,6 +1062,9 @@ public sealed class TurnPlannerJob : INodeJob
                 && beam.ScoredLeaves.Any(n => n.FreeFaceParent == best && ImprovesWithFreeFaceHit(n))) finished = false;
             if (finished && best.EndTurnAction != null) line.Add(best.EndTurnAction);
             Result.Line = GoldenData.Copy(line); Result.Value = best.Value;
+            Result.VerifiedWin = best.VerifiedWin;
+            Result.EvaluatedPass = best.Completed && !best.UnverifiedWin && best.Actions.Count == 0
+                && candidates.Any(n => n.Actions.Count > 0 && n.Actions[0].Type != PlayerTaskType.END_TURN);
         }
         Result.Nodes = steps;
         DiagnosticFinished?.Invoke(this);

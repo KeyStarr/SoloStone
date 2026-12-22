@@ -22,6 +22,7 @@ internal static class NpcTurnRunnerTests
         SearchClockBoundary();
         EliteTurnBudget();
         RunBossElapsedBudget();
+        ElapsedFallbackDoesNotRestartAtTurnCap();
         FastFinishSearchFree();
         PassValidationDeadlines();
         SharedLateSearchDeadline();
@@ -162,19 +163,54 @@ internal static class NpcTurnRunnerTests
                 if (runner.State == NpcTurnState.Thinking && begins > jumped)
                 {
                     // A long frame or GC pause between slices must count even while no worker is running.
-                    now += timed ? 100 : Math.Min(2750, 10000 - runner.ThinkWallMilliseconds);
+                    now += timed ? 100 : Math.Min(2620, 10000 - runner.ThinkWallMilliseconds);
                     jumped = begins;
                 }
                 runner.Tick();
             }
-            Check(!runner.Active && plays == 6, "boss budget cutoff must play useful cards before passing");
+            Check(!runner.Active && plays == (timed ? 0 : 3),
+                $"boss budget cutoff should play useful cards only while fallback time remains (timed={timed}, plays={plays})");
             Check(begins == (timed ? 1 : 4) && stepped == begins && runner.ClockCuts == begins,
                 $"expected one step per replan before fast finish (timed={timed}, begins={begins}, steps={stepped}, cuts={runner.ClockCuts})");
             Check(cuts.All(ms => ms <= (timed ? 135 : 2785)) && runner.ThinkWallMilliseconds <= (timed ? 135 : 10035)
                 && runner.SearchMilliseconds == 35 * begins, "elapsed budget must count gaps as well as work inside slices");
-            Check(reasons.Take(begins).All(reason => reason == "clock-cut")
-                && reasons.Skip(begins).All(reason => reason == FastFinish.Reason), "boss cutoff fallback routing");
+            Check(reasons.Count == begins && reasons.All(reason => reason == "clock-cut"), "boss cutoff fallback routing");
         }
+    }
+
+    private static void ElapsedFallbackDoesNotRestartAtTurnCap()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(28000, 7000, 0, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75), original.PlanId);
+        var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, StartPlayer = 1, SkipMulligan = true });
+        game.StartGame();
+        game.Player1.BaseMana = 2;
+        var view = FairBotState.Create(game, 1, 17, DeckStyle.Value);
+        var legal = view.Actions.ToArray();
+        var pass = legal.Single(a => a.Type == PlayerTaskType.END_TURN);
+        Check(legal.Any(a => a.Type == PlayerTaskType.HERO_POWER)
+            && FastFinish.Choose(view, legal, out _)?.Type == PlayerTaskType.HERO_POWER, "fixture needs a useful fast-finish play");
+        double now = 0;
+        int acted = 0;
+        var starts = new List<double>();
+        NpcTurnRunner runner = null;
+        runner = new NpcTurnRunner(profile, "elapsed-fallback-cap", () => now, () => acted < 3,
+            () => new GoldenContext(game.Turn, acted + 1, 17, profile),
+            _ => new InterruptedPassJob(pass, () => now = 10000, () => { }),
+            reason => {
+                starts.Add(now);
+                Check(!runner.SpendFallbackNode(), "fallback opened an overtime window at " + now);
+                var action = FastFinish.Fallback(view, legal, reason, runner.SpendFallbackNode, out _, out _,
+                    compareIfNoObviousAction: true);
+                Check(action.Equals(pass), "fast finish simulated a hero power after the budget expired");
+                return new GoldenDecision(action, 0, 0, 0, "Forced", reason, null, "fallback");
+            },
+            _ => { acted++; now += 90; }, () => true);
+        runner.Start(); runner.RunSynchronously();
+        Check(starts.SequenceEqual(new double[] { 10000, 10090, 10180 }) && runner.ThinkWallMilliseconds == 10000,
+            "expected three fallback calls with no work after the shared cap");
     }
 
     private sealed class InterruptedPassJob : IGoldenDecisionJob, INpcSearchContinuation

@@ -100,15 +100,24 @@ internal static class PassivitySuite
                 Program.Require(attacker.CanAttack && warlock.BoardZone.Count == 0 && view.Apply(hit).Facts.Opponent.Hero.Health == 11,
                     "free four damage in fair simulation");
                 var decision = pilot.Decide(view, new GoldenContext(game.Turn, 28, seed, profile));
-                var fallback = FastFinish.Fallback(view, view.Actions, "turn-nodes", () => false, out _);
+                var fallback = FinishWithReserve(view, out var kind);
                 Program.Require(hit.Equals(decision.Action), attacker.Card.Id + " must attack before passing: " + decision.Action);
-                Program.Require(hit.Equals(fallback), attacker.Card.Id + " must attack when turn nodes run out");
+                Program.Require(hit.Equals(fallback) && kind == FastFinish.Attack,
+                    attacker.Card.Id + " must attack when search runs out and fallback nodes remain");
                 Program.Require(game.Process(decision.Action.Resolve(hunter.Options())) && warlock.Hero.Health == 11
                     && !hunter.Options().Any(a => a.PlayerTaskType == PlayerTaskType.MINION_ATTACK), "one legal attack lands");
             }
         } finally { NpcWorldHooks.ClassicPopulation = previous; }
-        Console.WriteLine("PASS #596 free face attacks: narrow beam, Animal Companion, ready minion, exhausted turn budget");
+        Console.WriteLine("PASS #596 free face attacks: narrow beam, Animal Companion, ready minion, fallback reserve");
     }
+
+    // These fixtures exercise fast finish after search, with the runner's reserved simulation allowance.
+    private static BotAction FinishWithReserve(FairBotState view, out string kind)
+    {
+        int nodes = 16;
+        return FastFinish.Fallback(view, view.Actions, FastFinish.Reason, () => nodes-- > 0, out kind);
+    }
+
     private static void RiskyFaceAttacks()
     {
         foreach (string risk in new[] { "Stealth", "Secret", "self-harm" }) {
@@ -130,7 +139,7 @@ internal static class PassivitySuite
             var hits = beam.ScoredLeaves.Where(n => n.Actions.Count == 1 && n.Actions[0].Equals(face)).ToArray();
             Program.Require(hits.Length > 0 && hits.All(n => n.FreeFaceParent == null),
                 risk + " must keep the beam's pass option");
-            var fallback = FastFinish.Fallback(view, view.Actions, "turn-nodes", () => false, out var kind);
+            var fallback = FinishWithReserve(view, out var kind);
             Program.Require(fallback.Type == PlayerTaskType.END_TURN && kind == FastFinish.None,
                 risk + " must keep the budget fallback from attacking");
         }
@@ -313,7 +322,7 @@ internal static class PassivitySuite
         var lethalToSelf = view.Actions.Single(a => a.Source == lifesteal.Id && a.Target == game.Player2.Hero.Id);
         Program.Require(view.Apply(lethalToSelf).Facts.Own.Hero.Health <= 0, "converted Lifesteal kills the two-health hero");
         var safe = view.Actions.Single(a => a.Source == vanilla.Id && a.Target == game.Player2.Hero.Id);
-        var fallback = FastFinish.Fallback(view, view.Actions, "turn-nodes", () => false, out var kind);
+        var fallback = FinishWithReserve(view, out var kind);
         Program.Require(safe.Equals(fallback) && kind == FastFinish.Attack, "aggregate lethal starts with the safe two-attack minion");
         CheckTrade(view.Apply(safe), "favourable trade");
 
@@ -328,7 +337,7 @@ internal static class PassivitySuite
         {
             var trade = after.Actions.Single(a => a.Source == lifesteal.Id && a.Target == defender.Id);
             Program.Require(after.Apply(trade).Facts.Own.Hero.Health <= 0, "fixture: self-lethal " + attack);
-            var next = FastFinish.Fallback(after, after.Actions, "turn-nodes", () => false, out var nextKind);
+            var next = FinishWithReserve(after, out var nextKind);
             Program.Require(next.Type == PlayerTaskType.END_TURN && nextKind == FastFinish.None,
                 "fallback must skip self-lethal " + attack);
         }
@@ -347,7 +356,7 @@ internal static class PassivitySuite
         var after = view.Apply(trade).Facts;
         Program.Require(after.Own.Hero.Health > 0 && after.Own.PlayState == PlayState.LOST,
             "fixture: Mecha'thun's Deathrattle wins while the destroyed hero has positive health");
-        var fallback = FastFinish.Fallback(view, view.Actions, "turn-nodes", () => false, out var kind);
+        var fallback = FinishWithReserve(view, out var kind);
         Program.Require(fallback.Type == PlayerTaskType.END_TURN && kind == FastFinish.None,
             "fallback must skip trading into Mecha'thun's winning Deathrattle");
         Console.WriteLine("PASS FastFinish skips positive-health hero destruction");

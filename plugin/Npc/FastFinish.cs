@@ -23,6 +23,9 @@ public static class FastFinish
     // Attacks first (visible lethal, favourable trades, face, then Taunt-forced), then obvious mana, else null (none:
     // END_TURN). A pending choice returns null with kind null.
     public static BotAction Choose(FairBotState state, IEnumerable<BotAction> legal, out string kind)
+        => Choose(state, legal, () => true, out kind);
+
+    private static BotAction Choose(FairBotState state, IEnumerable<BotAction> legal, Func<bool> spend, out string kind)
     {
         kind = None;
         if (state == null || legal == null) return null;
@@ -30,9 +33,9 @@ public static class FastFinish
         // A pending choice (Discover, Choose One, mulligan) is never answered here: kind null, the caller decides.
         if (actions.Any(a => a.Type == PlayerTaskType.CHOOSE)) { kind = null; return null; }
         var facts = state.Facts;
-        var attack = ChooseAttack(state, actions);
+        var attack = ChooseAttack(state, actions, spend);
         if (attack != null) { kind = Attack; return attack; }
-        var mana = ChooseMana(state, facts, actions);
+        var mana = ChooseMana(state, facts, actions, spend);
         if (mana != null) { kind = Mana; return mana; }
         return null;
     }
@@ -50,7 +53,7 @@ public static class FastFinish
         if (reason != Reason) chosen = BotDriver.BoundedFallback(view, legal, spend, out complete, out compared);
         if (Applies(reason) && (chosen == null || !complete && chosen.Type == PlayerTaskType.END_TURN))
         {
-            var finish = Choose(view, legal, out kind);
+            var finish = Choose(view, legal, spend, out kind);
             if (finish == null && reason == Reason && compareIfNoObviousAction)
             {
                 // Spells and targeted plays may have useful lines even when the safe fast-finish moves are exhausted.
@@ -88,7 +91,7 @@ public static class FastFinish
         player.Hero.Health > 0 && player.PlayState != PlayState.LOST && player.PlayState != PlayState.TIED;
 
     // shells: killing a harmless payoff body is no trade, it hands the owner the payoff (death-chip).
-    private static BotAction ChooseAttack(FairBotState state, BotAction[] actions)
+    private static BotAction ChooseAttack(FairBotState state, BotAction[] actions, Func<bool> spend)
     {
         var facts = state.Facts;
         var own = new Dictionary<int, FairCard>();
@@ -102,6 +105,7 @@ public static class FastFinish
         FairCard Attacker(BotAction a) => own[a.Source];
         bool KeepsHeroAlive(BotAction attack)
         {
+            if (!spend()) return false;
             try { return HeroSurvives(state.Apply(attack).Facts.Own); }
             catch (Exception error) when (!(error is OutOfMemoryException)) { return false; }
         }
@@ -113,6 +117,7 @@ public static class FastFinish
         if (faceSwings.Length > 0 && faceDamage >= enemyLife) {
             BotAction progress = null;
             foreach (var hit in faceSwings.OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source)) {
+                if (!spend()) break;
                 try {
                     var next = state.Apply(hit);
                     var after = next.Facts;
@@ -136,6 +141,7 @@ public static class FastFinish
         // 3. Nonlethal face damage, biggest first. Preserve Stealth and check public attack effects.
         if (facts.OpponentSecretCount == 0) {
             foreach (var hit in faceSwings.Where(a => !Attacker(a).Stealth).OrderByDescending(a => Attacker(a).Attack).ThenBy(a => a.Source)) {
+                if (!spend()) break;
                 try {
                     var next = state.Apply(hit);
                     if (!next.HasPendingChoice && KeepsBoardOnFaceHit(facts, next.Facts)) return hit;
@@ -169,7 +175,7 @@ public static class FastFinish
     // friendly minion on board at its stats, so a public drawback or a board wipe in a battlecry skips it. Spells are
     // never cast here. Live 2026-11-01 (tater96): a carved Treant ("Battlecry: Cast {0}") cast Typhoon and shuffled away a
     // 24-attack board; the fair one-ply cannot always see a carried card's effect, so such minions are never obvious.
-    private static BotAction ChooseMana(FairBotState state, FairFacts facts, BotAction[] actions)
+    private static BotAction ChooseMana(FairBotState state, FairFacts facts, BotAction[] actions, Func<bool> spend)
     {
         var hand = new Dictionary<int, FairCard>();
         foreach (var card in facts.Own.Hand) if (card.EntityId != 0) hand[card.EntityId] = card;
@@ -183,11 +189,13 @@ public static class FastFinish
         var ordered = minions.Concat(powers).OrderByDescending(c => c.Cost).ThenBy(c => c.Order)
             .ThenBy(c => c.Action.Source).ThenBy(c => c.Action.Target).Select(c => c.Action).ToArray();
         if (ordered.Length == 0) return null;
-        double before = state.FallbackValue();
+        double? before = null;
         foreach (var action in ordered)
         {
+            if (!spend()) break;
             try
             {
+                if (!before.HasValue) before = state.FallbackValue();
                 var next = state.Apply(action);
                 // A play that opens a choice (Discover, Adapt, ...) needs a decision this heuristic cannot make safely.
                 if (!next.HasPendingChoice && KeepsBoard(facts, next.Facts) && next.FallbackValue() > before + 1e-9) return action;

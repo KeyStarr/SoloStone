@@ -107,13 +107,13 @@ public static class SearchMemoryTests
         }
     }
 
-    public static void TestResolveAllocationsDoNotScaleWithLegalTasks()
+    public static void TestResolveAllocatesZeroBytesForLegalLists()
     {
         var legal = Wide().CurrentPlayer.Options();
         var action = BotAction.From(legal.Last());
         var one = new[] { legal.Last() };
         var many = legal.ToArray();
-        long Allocated(SabberStoneCore.Tasks.PlayerTasks.PlayerTask[] tasks)
+        long Allocated(IReadOnlyList<SabberStoneCore.Tasks.PlayerTasks.PlayerTask> tasks)
         {
             _ = action.Resolve(tasks);
             long start = GC.GetAllocatedBytesForCurrentThread();
@@ -121,7 +121,9 @@ public static class SearchMemoryTests
             return GC.GetAllocatedBytesForCurrentThread() - start;
         }
         Check(many.Length > 10 && ReferenceEquals(action.Resolve(many), one[0]), "resolve fixture needs many legal tasks");
-        Check(Allocated(many) == Allocated(one), "Resolve should allocate the same amount regardless of legal-task count");
+        long singleBytes = Allocated(one), arrayBytes = Allocated(many), listBytes = Allocated(legal);
+        Check(singleBytes == 0 && arrayBytes == 0 && listBytes == 0,
+            $"Resolve allocated {singleBytes} bytes for a single task, {arrayBytes} for an array and {listBytes} for a list");
     }
 
     public static void TestUnchangedDeckKnowledgeIsShared()
