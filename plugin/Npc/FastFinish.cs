@@ -44,13 +44,20 @@ public static class FastFinish
     public static BotAction Fallback(FairBotState view, BotAction[] legal, string reason, Func<bool> spend, out string kind)
         => Fallback(view, legal, reason, spend, out kind, out _);
     internal static BotAction Fallback(FairBotState view, BotAction[] legal, string reason, Func<bool> spend, out string kind,
-        out IReadOnlyList<KeyValuePair<BotAction, double>> compared)
+        out IReadOnlyList<KeyValuePair<BotAction, double>> compared, bool compareIfNoObviousAction = false)
     {
         kind = null; BotAction chosen = null; bool complete = false; compared = null;
         if (reason != Reason) chosen = BotDriver.BoundedFallback(view, legal, spend, out complete, out compared);
         if (Applies(reason) && (chosen == null || !complete && chosen.Type == PlayerTaskType.END_TURN))
         {
             var finish = Choose(view, legal, out kind);
+            if (finish == null && reason == Reason && compareIfNoObviousAction)
+            {
+                // Spells and targeted plays may have useful lines even when the safe fast-finish moves are exhausted.
+                finish = BotDriver.BoundedFallback(view, legal, spend, out _, out compared);
+                if (kind != null && finish != null && finish.Type != PlayerTaskType.END_TURN)
+                    kind = finish.Type == PlayerTaskType.MINION_ATTACK || finish.Type == PlayerTaskType.HERO_ATTACK ? Attack : Mana;
+            }
             chosen = finish ?? chosen ?? legal.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN)
                 ?? BotDriver.BoundedFallback(view, legal, () => false);
         }

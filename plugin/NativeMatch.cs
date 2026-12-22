@@ -1133,7 +1133,7 @@ public sealed class NativeMatch
     {
 #if ENGINE_SOURCE
         if (BossDeck && Encounter != null)
-            return RunBossPilot.Create(activeEncounter, seed, difficulty, NpcWorldRuntime.World?.Catalogs.Skills, out profile);
+            return RunBossPilot.Create(activeEncounter, seed, difficulty, NpcWorldRuntime.World?.Catalogs.Skills, out profile, live: true);
 #endif
         profile = BossDeck ? null : NpcCatalog.ForDeck(opponentDeck?.Id);
         return profile == null ? null : NpcPilots.Create(profile, line => BotTrace?.Invoke(line));
@@ -2947,7 +2947,7 @@ public sealed class NativeMatch
         var forced = BotDriver.Forced(Game, tasks, out var trace, (npcPilot as IGoldenPilotHost)?.Options);
         var task = forced ?? (reason == "action-limit" ? tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) : null);
         // A search-free fast-finish decision still honours a hard turn deadline (Nozdormu) like BeginNpcDecision.
-        if (task == null && reason == FastFinish.Reason && timedTurn == Game.Turn && MonotonicMilliseconds >= turnDeadline)
+        if (task == null && FastFinish.Applies(reason) && timedTurn == Game.Turn && MonotonicMilliseconds >= turnDeadline)
             task = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN);
         string fastFinish = null;
         IReadOnlyList<KeyValuePair<BotAction, double>> compared = null;
@@ -2962,13 +2962,15 @@ public sealed class NativeMatch
                 // Turn budget exhausted (clock cut, no planner line): never pass with free useful actions left because the
                 // one-ply fallback had no time to look at them (FastFinish.Fallback; other reasons keep the bounded fallback).
                 task = FastFinish.Fallback(view, tasks.Select(BotAction.From).ToArray(), reason,
-                    () => npcRunner.SpendFallbackNode(), out fastFinish, out compared).Resolve(tasks);
+                    () => npcRunner.SpendFallbackNode(), out fastFinish, out compared,
+                    compareIfNoObviousAction: npcRunner?.ElapsedSearchBudget == true).Resolve(tasks);
                 view.ReportAllDiscarded();
             }
             catch (Exception error) when (!(error is OutOfMemoryException)) {
                 BotTrace?.Invoke("fallback-evaluation-fault=" + error.GetType().Name);
                 fastFinish = null;
-                task = tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) ?? LocalBot.Choose(tasks);
+                task = npcRunner?.ElapsedSearchBudget == true && FastFinish.Applies(reason) ? LocalBot.Choose(tasks)
+                    : tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.END_TURN) ?? LocalBot.Choose(tasks);
             }
         }
         var decision = new GoldenDecision(BotAction.From(task), 0, 0, 0, "Forced", reason, compared,

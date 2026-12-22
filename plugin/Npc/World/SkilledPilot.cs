@@ -90,8 +90,8 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
         // No reply: ReplyL = 0 and a per-leaf reply allowance larger than any plan cap, so TurnPlanner keeps the
         // whole allowance for its own beam and scores lines statically (ReplyK = 0 would hit CardFrequencies' k > 0 guard).
         var budget = (variant & SkilledVariant.NoReply) != 0
-            ? new Budget(b.TurnNodes, b.PlanNodes, lethal, 1, 0, Math.Max(b.ReplyR, 2 * b.PlanNodes + 64), b.OwnBeamWidth, b.Dedupe, b.TurnSearchSeconds, b.TurnWallSeconds, b.Brain)
-            : new Budget(b.TurnNodes, b.PlanNodes, lethal, b.ReplyK, b.ReplyL, b.ReplyR, b.OwnBeamWidth, b.Dedupe, b.TurnSearchSeconds, b.TurnWallSeconds, b.Brain);
+            ? new Budget(b.TurnNodes, b.PlanNodes, lethal, 1, 0, Math.Max(b.ReplyR, 2 * b.PlanNodes + 64), b.OwnBeamWidth, b.Dedupe, b.TurnSearchSeconds, b.TurnWallSeconds, b.Brain, b.DecisionSearchSeconds)
+            : new Budget(b.TurnNodes, b.PlanNodes, lethal, b.ReplyK, b.ReplyL, b.ReplyR, b.OwnBeamWidth, b.Dedupe, b.TurnSearchSeconds, b.TurnWallSeconds, b.Brain, b.DecisionSearchSeconds);
         return new NpcProfile(profile.Id, profile.Version, profile.DisplayName, profile.DeckId, profile.HeroSkin,
             profile.CardBack, personality, budget, profile.PlanId, profile.HeroSkinPower, skill == null ? profile.Fixes : profile.Fixes.ForSoftmax(skill.Temperature)).WithArenaPlay(profile.Arena, profile.SkillRollId);
     }

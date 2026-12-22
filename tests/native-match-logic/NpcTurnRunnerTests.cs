@@ -6,6 +6,7 @@ using System.Reflection;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Config;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 
@@ -20,6 +21,7 @@ internal static class NpcTurnRunnerTests
         CoveredSearchClock();
         SearchClockBoundary();
         EliteTurnBudget();
+        RunBossElapsedBudget();
         FastFinishSearchFree();
         PassValidationDeadlines();
         SharedLateSearchDeadline();
@@ -106,6 +108,93 @@ internal static class NpcTurnRunnerTests
         var guarded = new Rig(WithLiveBudget(NpcCatalog.All[0], 60, 12)) { NodeCost = 1000 };
         for (int i = 0; guarded.Runner.ClockCuts < 1 && i < 400; i++) { guarded.Now += 10000; guarded.Runner.Tick(); }
         Check(guarded.Runner.ClockCut && guarded.Runner.SearchMilliseconds <= 12000, "elite+ wall guard: " + guarded.Runner.SearchMilliseconds);
+    }
+
+    private static void RunBossElapsedBudget()
+    {
+        var catalog = SkillCatalog.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "npc", "skills-v1.json")));
+        var encounter = new EncounterSpec { NpcHero = "HERO_01", NpcDeck = new[] { "CS2_231" }, PlayerBossesDefeated = 7 };
+        RunBossPilot.Create(encounter, 5, "hard", catalog, out var offline);
+        RunBossPilot.Create(encounter, 5, "hard", catalog, out var live, live: true);
+        Check(offline.Budget.PlanNodes == 70000 && offline.Budget.DecisionSearchSeconds == 0,
+            "offline boss must retain its deterministic tier budget");
+        Check(live.Budget.PlanNodes == 7000 && live.Budget.TurnNodes == 28000 && live.Budget.LethalNodes == 500,
+            "live bosses must cap search strength at Master");
+
+        foreach (bool timed in new[] { false, true })
+        {
+            var game = new Game(new GameConfig { Player1HeroClass = CardClass.WARRIOR, StartPlayer = 1,
+                SkipMulligan = true, RandomSeed = 17 });
+            game.StartGame();
+            game.Player1.BaseMana = 1;
+            game.Player1.UsedMana = 0;
+            foreach (int i in Enumerable.Range(0, 6))
+                Entity.FromCard(game.Player1, Cards.FromId("CS2_231"), zone: game.Player1.HandZone);
+            int begins = 0, jumped = 0, plays = 0, stepped = 0;
+            double now = 0;
+            var reasons = new List<string>();
+            var cuts = new List<double>();
+            NpcTurnRunner runner = null;
+            runner = new NpcTurnRunner(live, "run-boss-clock", () => now, () => game.CurrentPlayer == game.Player1,
+                () => new GoldenContext(game.Turn, plays + 1, 17, live),
+                ctx => {
+                    begins++;
+                    double start = now;
+                    return new InterruptedPassJob(BotAction.From(EndTurnTask.Any(game.Player1)),
+                        () => { now += 35; stepped++; }, () => cuts.Add(now - start));
+                },
+                reason => {
+                    reasons.Add(reason);
+                    var legal = game.Player1.Options().Select(BotAction.From).ToArray();
+                    var view = FairBotState.Create(game, 1, 17, DeckStyle.Value);
+                    var action = FastFinish.Fallback(view, legal, reason, runner.SpendFallbackNode, out var kind,
+                        out _, compareIfNoObviousAction: true);
+                    return new GoldenDecision(action, 0, 0, 0, "Forced", reason, null, FastFinish.DriverKind);
+                },
+                decision => {
+                    if (decision.Action.Type == PlayerTaskType.PLAY_CARD) plays++;
+                    Check(game.Process(decision.Action.Resolve(game.Player1.Options())), "boss cutoff action rejected");
+                }, () => true, turnDeadlineLeft: () => timed ? NpcTurnRunner.DeadlineReserveMilliseconds + 100 - now : double.PositiveInfinity)
+                { MaxIdleSliceMilliseconds = 30 };
+            runner.Start();
+            for (int tick = 0; runner.Active && tick < 100; tick++)
+            {
+                if (runner.State == NpcTurnState.Thinking && begins > jumped)
+                {
+                    // A long frame or GC pause between slices must count even while no worker is running.
+                    now += timed ? 100 : Math.Min(2750, 10000 - runner.ThinkWallMilliseconds);
+                    jumped = begins;
+                }
+                runner.Tick();
+            }
+            Check(!runner.Active && plays == 6, "boss budget cutoff must play useful cards before passing");
+            Check(begins == (timed ? 1 : 4) && stepped == begins && runner.ClockCuts == begins,
+                $"expected one step per replan before fast finish (timed={timed}, begins={begins}, steps={stepped}, cuts={runner.ClockCuts})");
+            Check(cuts.All(ms => ms <= (timed ? 135 : 2785)) && runner.ThinkWallMilliseconds <= (timed ? 135 : 10035)
+                && runner.SearchMilliseconds == 35 * begins, "elapsed budget must count gaps as well as work inside slices");
+            Check(reasons.Take(begins).All(reason => reason == "clock-cut")
+                && reasons.Skip(begins).All(reason => reason == FastFinish.Reason), "boss cutoff fallback routing");
+        }
+    }
+
+    private sealed class InterruptedPassJob : IGoldenDecisionJob, INpcSearchContinuation
+    {
+        private readonly BotAction pass;
+        private readonly Action step, stop;
+        internal InterruptedPassJob(BotAction pass, Action step, Action stop)
+        { this.pass = pass; this.step = step; this.stop = stop; }
+        public GoldenDecision Result { get; private set; }
+        public bool IsDone => Result != null;
+        public string LethalResult => "incomplete";
+        public bool PlanReused => false;
+        public void StepNode() => step();
+        public GoldenDecision StopSearch(SearchStop reason)
+        {
+            stop();
+            Result = new GoldenDecision(pass, 0, 1, 1, reason.ToString(), null, null);
+            Result.SearchInfo.Interrupted = true;
+            return Result;
+        }
     }
 
     // Fast finish (live incident 2026-11-01): after a clock-cut fallback chose a fast-finish action, later decisions of

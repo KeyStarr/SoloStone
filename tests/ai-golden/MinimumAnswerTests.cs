@@ -47,6 +47,33 @@ public static class MinimumAnswerTests
         }
         finally { GoldenPilot.ParallelLethalEnabled = false; }
     }
+
+    public static void TestElapsedBossBudgetKeepsCompletedPassAndProvenLethal()
+    {
+        var original = NpcCatalog.All[0];
+        var profile = new NpcProfile(original.Id, original.Version, original.DisplayName, original.DeckId,
+            original.HeroSkin, original.CardBack, original.Personality,
+            new Budget(28000, 7000, 500, 8, 3, 160, 16, turnSearchSeconds: 10, decisionSearchSeconds: 2.75), original.PlanId);
+        GoldenDecisionJob Begin(Game game) => new GoldenPilot(profile).Job(View(game), new GoldenContext(game.Turn, 1, 71, profile));
+
+        var pass = Fixture(CardClass.MAGE);
+        pass.Player1.Hero.HeroPower.IsExhausted = true;
+        Entity.FromCard(pass.Player1, Cards.FromId("CS2_032"), zone: pass.Player1.HandZone);
+        var ready = Begin(pass);
+        Run(ready);
+        var kept = ready.StopSearch(SearchStop.Clock);
+        Check(kept.Action.Type == PlayerTaskType.END_TURN && !kept.SearchInfo.Interrupted,
+            "a completed search can deliberately pass with mana and a playable spell");
+
+        var lethal = Fixture();
+        Board(lethal, true, "CS2_182", true);
+        lethal.Player2.Hero.Damage = lethal.Player2.Hero.BaseHealth - 2;
+        var pending = Begin(lethal);
+        Run(pending.LethalSearch);
+        Check(pending.LethalResult == "found" && !pending.IsDone, "fixture needs a verified witness before the decision completes");
+        var attack = pending.StopSearch(SearchStop.Clock);
+        Check(attack.Action.Type == PlayerTaskType.MINION_ATTACK && attack.Value == 1000000, "elapsed cutoff discarded a proven lethal");
+    }
     private static void ClockCutKeepsEvaluatedMove()
     {
         var game = Fixture();

@@ -115,6 +115,20 @@ internal static class OwnSecretFairnessTests
                 && replyBot.SecretZone.Single().Card.Id == IceBarrier,
                 "reply scoring replaced the owner-known Secret");
 
+            var ended = view.ForReplyEndTurn();
+            string endedKey = FairViewTests.Fingerprint(ended);
+            var belief = new HandSample(Enumerable.Repeat("CS2_182", ended.Facts.Opponent.Hand.Count(c => c.Unknown)), 1);
+            var roots = ReplyModel.SampleRoots(ended, belief, 71, keepDeckOrder: true, searchPolicy: true);
+            var actualSecret = BotIn(roots.Actual, seat).SecretZone.Single();
+            var policySecret = BotIn(roots.Policy, seat).SecretZone.Single();
+            DriverTests.Check(actualSecret.Card.Id == IceBarrier && !ReferenceEquals(actualSecret, policySecret),
+                "reply policy must own its Secret actor and preserve the actual Secret");
+            string actualKey = FairViewTests.Fingerprint(roots.Actual);
+            var policyPlay = roots.Policy.OrderedActions.First(a => a.Type != PlayerTaskType.END_TURN);
+            roots.Policy.Apply(policyPlay);
+            DriverTests.Check(FairViewTests.Fingerprint(ended) == endedKey && FairViewTests.Fingerprint(roots.Actual) == actualKey,
+                "reply sampling and policy play must leave the parent and actual world unchanged");
+
             // The actual Counterspell fires on a sampled hand play; it must never borrow Ice Barrier armor.
             bool countered = false;
             for (int k = 0; k < 64 && !countered; k++)

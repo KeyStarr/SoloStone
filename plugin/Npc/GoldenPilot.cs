@@ -468,13 +468,28 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         if (line.Count == 0) searchInfo.FallbackWhy = "first-legal:" + stop + ":empty-line";
         if (line.Count == 0) line = new[] { FallbackAction(view, new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }) };
         interrupted |= !pilot.PlanReused && (stop == SearchStop.Clock || stop == SearchStop.Nodes) || planner?.Result.Interrupted == true;
-        if (!validated && interrupted && Lethal.Outcome != LethalOutcome.Found && value < 999000 && line[0].Type == PlayerTaskType.END_TURN && view.CanExpand) {
+        bool unconfirmedPass = interrupted && Lethal.Outcome != LethalOutcome.Found
+            && value < 999000 && line[0].Type == PlayerTaskType.END_TURN;
+        bool elapsedCut = stop == SearchStop.Clock && pilot.Profile.Budget.DecisionSearchSeconds > 0;
+        if (unconfirmedPass && !elapsedCut && !validated && view.CanExpand) {
             pilot.MarkReplanned();
             originalLine = line; originalValue = value; originalStop = stop; originalCandidates = candidates;
             searchInfo.ValidationNodeCap = PassValidationNodes;
             validation = TurnPlanner.Job(view, pilot.Profile, pilot.Plan, pilot.TurnSeed, PassValidationNodes,
                 inputs.OpponentPlayed, inputs, comparePass: true);
             return;
+        }
+        // Live boss deadlines also bound pass validation. If it never compared the pass, play evaluated progress.
+        if (unconfirmedPass && elapsedCut && !searchInfo.ValidationCompared) {
+            var best = validation?.BestEvaluatedNonPass() ?? planner?.BestEvaluatedNonPass();
+            var progress = best != null ? new KeyValuePair<BotAction, double>(best.Actions[0], best.Value)
+                : minimum?.Compared.Where(p => p.Key.Type != PlayerTaskType.END_TURN && p.Value > -999000)
+                    .OrderByDescending(p => p.Value).FirstOrDefault() ?? default;
+            if (progress.Key != null) {
+                pilot.MarkReplanned();
+                line = new[] { progress.Key };
+                value = progress.Value;
+            }
         }
         PlanReused = pilot.PlanReused;
         pilot.Accept(view, line, (minimum?.Nodes ?? 0) + (planner == null ? 0 : planner.Result.Nodes), Lethal.Outcome, validation != null ? searchInfo.ValidationFallback || searchInfo.ValidationDeadline || validation.Result.Interrupted : interrupted);

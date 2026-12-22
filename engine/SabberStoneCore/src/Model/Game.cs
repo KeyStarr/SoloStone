@@ -464,8 +464,8 @@ namespace SabberStoneCore.Model
 		private Game(Game game, bool logging, bool resetRandomSeed, bool history, long? derivedSeed = null, bool detached = false) : base(null, game)
 		{
             if (!detached) game.Resolution.RequireQuiescent();
-			//IdEntityDic = new Dictionary<int, IPlayable>(game.IdEntityDic.Count);
-			IdEntityDic = new EntityList(game.IdEntityDic.Count);
+			// Cover every occupied ID, with a few extra slots for the next simulated action.
+			IdEntityDic = new EntityList(game.IdEntityDic.UsedLength + 8);
 			Game = this;
 
 			if (logging)

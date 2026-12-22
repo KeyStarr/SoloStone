@@ -637,6 +637,11 @@ public sealed class TurnPlannerJob : INodeJob
     internal bool HasVerifiedLethal => beam.IsDone && beam.ScoredLeaves.Any(n => n.Value >= 999000 && !n.UnverifiedWin);
     private IEnumerable<TurnLine> ComparisonLines => replyLimit == 0 ? beam.ScoredLeaves : scored;
     internal bool HasEvaluatedAction => scored.Any(line => line.Actions.Count > 0) || beam.Progress.Any();
+    internal TurnLine BestEvaluatedNonPass() =>
+        TurnLine.Rank(Candidates().Where(NonPass)).FirstOrDefault()
+        ?? TurnLine.Rank(beam.ScoredLeaves.Concat(beam.Progress).Where(NonPass)).FirstOrDefault();
+    private static bool NonPass(TurnLine line) => line.Actions.Count > 0
+        && line.Actions[0].Type != PlayerTaskType.END_TURN && line.Value > -999000;
     internal int Deepest => beam.Deepest;
     internal int Expansions => beam.Expansions;
     internal int EndpointScores => beam.EndpointScores;

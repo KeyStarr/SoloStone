@@ -32,7 +32,7 @@ internal static class RunBossPilot
     }
 
     internal static IFrameSlicedGoldenPilot Create(EncounterSpec encounter, int seed, string difficultyId,
-        SkillCatalog catalog, out NpcProfile profile)
+        SkillCatalog catalog, out NpcProfile profile, bool live = false)
     {
         string hero = encounter.NpcHero;
         string id = "run-boss:" + hero;
@@ -51,7 +51,18 @@ internal static class RunBossPilot
             int position = (round - 1) * LadderRules.LegendIndex / 7;
             skill = NpcDifficulties.Find(difficultyId).Apply(tiers.Tiers[tier], tiers.Tiers[0], position);
         }
-        profile = new NpcProfile(id, 1, deck.Name, deck.Id, null, 0, Mission, skill?.Budget ?? NpcCatalog.All[0].Budget, plan.Id);
+        var budget = skill?.Budget ?? NpcCatalog.All[0].Budget;
+        if (live)
+        {
+            var master = tiers?.Find("master")?.Budget ?? NpcCatalog.All[0].Budget;
+            if (budget.PlanNodes > master.PlanNodes || budget.TurnNodes > master.TurnNodes) budget = master;
+            budget = new Budget(budget.TurnNodes, budget.PlanNodes, budget.LethalNodes, budget.ReplyK, budget.ReplyL,
+                budget.ReplyR, budget.OwnBeamWidth, budget.Dedupe, 10, budget.TurnWallSeconds, budget.Brain, 2.75);
+            if (skill != null) skill = new SkillProfile(skill.Id, skill.Tier, skill.RatingMin, skill.RatingMax, budget,
+                skill.Temperature, skill.TopN, skill.ReplyBlendScale, skill.Mistakes, skill.SoftmaxMaxValueLoss)
+                { PersonalityStyle = skill.PersonalityStyle };
+        }
+        profile = new NpcProfile(id, 1, deck.Name, deck.Id, null, 0, Mission, budget, plan.Id);
         return skill == null ? (IFrameSlicedGoldenPilot)new GoldenPilot(profile, plan) : SkilledPilot.Wrap(profile, skill, seed, plan);
     }
 }

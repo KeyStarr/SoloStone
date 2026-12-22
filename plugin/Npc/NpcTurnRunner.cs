@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
+using SabberStoneCore.Tasks.PlayerTasks;
 
 // Optional planner progress hook; final-result candidates remain available for existing decision jobs.
 public interface INpcThinkingCandidates
@@ -73,6 +74,7 @@ public sealed class NpcTurnRunner
     public bool FastFinishing => fastFinishing;
     // Every wall-aware rule below applies to guarded (elite+) profiles only; other profiles behave exactly as before.
     private bool WallGuarded => profile.Budget.TurnWallSeconds > 0;
+    internal bool ElapsedSearchBudget => profile.Budget.DecisionSearchSeconds > 0;
     // Guarded profiles: search shares the wall with rendering and native work (live think wall ~1.5-1.8x search), so a
     // decision's search limit and plan cap use (wall left before the guard - margin) x the measured search share; the
     // plan then finishes by nodes, replies included, before the guard. Share: search / think wall over this match, else
@@ -82,6 +84,7 @@ public sealed class NpcTurnRunner
     internal const double DeadlineReserveMilliseconds = 5000;
     internal const double ReplanReserveMilliseconds = 1000;
     internal const double LateDecisionMilliseconds = 300;
+    private const double FallbackMilliseconds = 100;
     // Guarded profiles, past the wall guard (owner 2026-10-27, replaces the per-decision 1.5 s floor that made every late
     // action take ~1.4 s): while a plausible lethal search is unfinished, the decisions of one NPC turn may together search
     // this much beyond their nominal limit. Spent only while lethal runs (an interrupted extension still counts); reset by
@@ -132,7 +135,13 @@ public sealed class NpcTurnRunner
     private double workersSince = -1, sliceGap;
     public double LatePoolSpentMilliseconds => latePoolSpent;
     public int LateExtendedDecisions { get; private set; }
-    internal bool SpendFallbackNode() { if (fallbackNodes <= 0 || SearchLimitReached(sliceStart, true, false)) return false; fallbackNodes--; return true; }
+    internal bool SpendFallbackNode()
+    {
+        if (fallbackNodes <= 0) return false;
+        if (ElapsedSearchBudget ? clock() >= fallbackDeadline : SearchLimitReached(sliceStart, true, false)) return false;
+        fallbackNodes--; return true;
+    }
+    private double fallbackDeadline;
     private readonly Func<BotAction, double> actedCardDwell;
     // A native-display wait before acting (opposing choice backs being dealt, the choice source's play spell, and the beat
     // after the deal). It bounds itself and, by the owner's call, is outside the 4 s artificial-delay budget: it never
@@ -170,7 +179,7 @@ public sealed class NpcTurnRunner
     internal int OwnerNodes => ownerNodes + (job == null || decision != null ? 0
         : Math.Max(0, scheduler.Nodes - decisionNodes) + validationReserveNodes + decisionFallbackStart - fallbackNodes);
     // Wall time from a decision's first search slice to its result (search plus the frames between slices): the
-    // visible think when the board is idle. Telemetry only; budgets use search time.
+    // visible think when the board is idle. Also charged to the live run-boss budget.
     public double ThinkWallMilliseconds { get; private set; }
     public double SearchMilliseconds { get; private set; }
     public double FreezeSearchMilliseconds { get; private set; }
@@ -243,7 +252,10 @@ public sealed class NpcTurnRunner
         if (pausedAt < 0) pausedAt = clock();
         (job as INpcBackgroundSearch)?.StopBackground();
         // An extension interrupted by a human choice was still spent: Resume() starts a fresh decision on the same pool.
-        if (decision == null) ChargeLatePool();
+        if (decision == null) {
+            ChargeLatePool();
+            if (ElapsedSearchBudget && job != null) ThinkWallMilliseconds += Math.Max(0, pausedAt - thinkStarted);
+        }
         decisionExtended = false;
         job = null; decision = null; State = NpcTurnState.Cancelled;
     }
@@ -345,7 +357,14 @@ public sealed class NpcTurnRunner
         }
         bool selectingFallback = false;
         int fallbackBefore = fallbackNodes;
-        Func<string, GoldenDecision> chooseFallback = reason => { selectingFallback = true; return fallback(reason); };
+        Func<string, GoldenDecision> chooseFallback = reason => {
+            selectingFallback = true;
+            if (ElapsedSearchBudget) {
+                double deadline = turnDeadlineLeft?.Invoke() ?? double.PositiveInfinity;
+                fallbackDeadline = clock() + (double.IsNaN(deadline) ? FallbackMilliseconds : Math.Min(FallbackMilliseconds, deadline));
+            }
+            return fallback(reason);
+        };
         sliceGap = job != null && workersSince >= 0 ? Math.Max(0, start - workersSince) : 0;
         try
         {
@@ -357,12 +376,18 @@ public sealed class NpcTurnRunner
                 decisionCap = -1; validationReserveNodes = 0; Decisions++; thinkStarted = start;
                 decisionHeapStart = decisionHeapPeak = GC.GetTotalMemory(false); decisionDeepest = 0;
                 workersSince = -1; decisionPoolUsed = 0; decisionExtended = decisionPlausible = decisionClockCut = false;
-                decisionPoolStart = UsesLatePool && WallGuarded ? Math.Max(0, LateLethalPoolMilliseconds - latePoolSpent) : 0;
-                // Wall guard (elite+ only): search must also end before the guard, in search time at the measured share.
-                if (WallGuarded) decisionLimit = Math.Max(LateDecisionMilliseconds, Math.Min(decisionLimit, WallSearchLeft(start, 0)));
+                decisionPoolStart = !ElapsedSearchBudget && UsesLatePool && WallGuarded ? Math.Max(0, LateLethalPoolMilliseconds - latePoolSpent) : 0;
+                if (ElapsedSearchBudget)
+                    decisionLimit = Math.Max(0, Math.Min(WallLeft(start),
+                        Math.Min(1000 * profile.Budget.DecisionSearchSeconds, TurnSearchBudgetMilliseconds - ThinkWallMilliseconds)));
+                // Legacy tiers express the wall guard in search time at the measured share.
+                else if (WallGuarded) decisionLimit = Math.Max(LateDecisionMilliseconds, Math.Min(decisionLimit, WallSearchLeft(start, 0)));
+                sliceStart = start;
                 if (actions >= MaxTurnActions)
                 { decision = chooseFallback("action-limit"); }
                 // Fast finish already fired this turn and the budget is still spent: search-free completion.
+                else if (ElapsedSearchBudget && ElapsedSearchLeft(clock()) <= 0)
+                { fastFinishing = true; decision = chooseFallback(FastFinish.Reason); }
                 else if (fastFinishing && TurnBudgetSpent(start))
                 { decision = chooseFallback(FastFinish.Reason); }
                 else
@@ -375,7 +400,8 @@ public sealed class NpcTurnRunner
                     if (job is INpcBackgroundSearch background && background.BackgroundClock)
                     {
                         // Same decision window as the owner (late-lethal pool included), including setup time already spent.
-                        background.LimitBackground(BackgroundWindow() - Math.Max(0, clock() - start));
+                        background.LimitBackground(ElapsedSearchBudget ? ElapsedSearchLeft(clock())
+                            : BackgroundWindow() - Math.Max(0, clock() - start));
                     }
                     var lethalSearch = (job as INpcLethalSearch)?.LethalSearch;
                     if (lethalSearch != null)
@@ -392,7 +418,7 @@ public sealed class NpcTurnRunner
             {
                 // Preparation and every expansion count, even when a single node exceeds a slice.
                 if ((job as INpcPassValidation)?.Validating == true) {
-                    if (WallLeft(clock()) <= 0) {
+                    if (ElapsedSearchBudget ? ElapsedSearchLeft(clock()) <= 0 : WallLeft(clock()) <= 0) {
                         decision = ((INpcPassValidation)job).StopValidation();
                         MarkClockCut();
                     } else {
@@ -452,6 +478,9 @@ public sealed class NpcTurnRunner
             }
             if (decision == null && (job as INpcPassValidation)?.Validating != true && SearchLimitReached(start, freeze))
                 CutClock(chooseFallback);
+            if (ElapsedSearchBudget && !selectingFallback && decision?.Action?.Type == PlayerTaskType.END_TURN
+                && decision.SearchInfo.Interrupted && !decision.SearchInfo.ValidationCompared && lethal != "found")
+                decision = chooseFallback("clock-cut");
         }
         catch (Exception error)
         {
@@ -505,7 +534,8 @@ public sealed class NpcTurnRunner
         if (rate <= 0 || double.IsNaN(rate) || double.IsInfinity(rate)) return -1;
         double left = decisionLimit - spent;
         // Guarded profiles: the plan, replies included, must finish by nodes before the wall guard (late slice as floor).
-        if (WallGuarded) left = Math.Min(left, Math.Max(LateDecisionMilliseconds - spent, WallSearchLeft(clock(), spent)));
+        if (ElapsedSearchBudget) left = ElapsedSearchLeft(clock()) * Share(spent, Math.Max(0, clock() - thinkStarted));
+        else if (WallGuarded) left = Math.Min(left, Math.Max(LateDecisionMilliseconds - spent, WallSearchLeft(clock(), spent)));
         if (left > 2 * ReplanReserveMilliseconds) left -= ReplanReserveMilliseconds;
         double nodes = WithReplanReserve(rate * Math.Max(0, left) * NodeRateMargin);
         decisionCap = nodes >= int.MaxValue ? int.MaxValue : Math.Max(MinLivePlanNodes, (int)nodes);
@@ -553,6 +583,8 @@ public sealed class NpcTurnRunner
     // Search time this decision may still use before the guard (spent: this decision's search so far).
     private double WallSearchLeft(double now, double spent) =>
         (WallLeft(now) - WallMarginMilliseconds) * Share(spent, Math.Max(0, now - thinkStarted));
+    private double ElapsedSearchLeft(double now) =>
+        Math.Min(decisionLimit - Math.Max(0, now - thinkStarted), WallLeft(now));
     private void LogTurnSummary()
     {
         log?.Invoke(string.Format(CultureInfo.InvariantCulture,
@@ -619,6 +651,7 @@ public sealed class NpcTurnRunner
     }
     private bool SearchLimitReached(double start, bool freeze, bool reserveFallback = true)
     {
+        if (ElapsedSearchBudget) return ElapsedSearchLeft(clock()) <= 0;
         double spent = decisionSearch + Charged(start);
         if (!WallGuarded) return spent >= decisionLimit;
         if (GoldenAblation.LateLethal == GoldenAblation.LateLethalTiming.DecisionFloor)
