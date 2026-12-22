@@ -521,8 +521,7 @@ namespace SabberStoneCore.Actions
                 if (p.Card.Shatter != null || p.Card.HandProgress != null) CardStateBoundary.ChangingDefinition(p, newCard);
 
                 if (p is Minion modern && DormantRules.HasState(modern) && p.Zone is BoardZone) DormantRules.LeavePlay(modern);
-                // Schema 2 replays use the old reset sequence. Transform-copy supplies its own runtime state.
-                var resetBody = removeEnchantments && dormantCopy == null && !c.Game.LegacyPoolReplay
+                var resetBody = removeEnchantments && dormantCopy == null
                     && p.Zone is BoardZone ? p as Minion : null;
                 var statusChanges = c.Game.History ? resetBody?.CaptureTransformStatus(newCard) : null;
                 bool clearDeathrattle = removeEnchantments && p.HasDeathrattle;
@@ -775,7 +774,6 @@ namespace SabberStoneCore.Actions
                     m.BoardEntryTurn = c.Game.Turn;
                     if (removeEnchantments && dormantCopy == null)
                     {
-                        if (c.Game.LegacyPoolReplay) m.ClearNativeKeywords(clearTransformOverrides: false);
                         m.AttackableByRush = false;
                         c.Game.RushMinions.Remove(m.Id);
                     }

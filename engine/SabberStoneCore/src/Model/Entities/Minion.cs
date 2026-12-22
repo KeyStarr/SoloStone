@@ -478,7 +478,7 @@ namespace SabberStoneCore.Model.Entities
             if (clearTransformOverrides)
             {
                 Clear(GameTag.HAS_BEEN_REBORN);
-                if (!Game.LegacyPoolReplay) Clear(GameTag.SILENCED);
+                Clear(GameTag.SILENCED);
                 Clear(GameTag.DEATHRATTLE);
                 Clear(GameTag.SPELLBURST);
             }

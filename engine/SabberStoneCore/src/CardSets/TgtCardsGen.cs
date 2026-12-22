@@ -694,14 +694,6 @@ namespace SabberStoneCore.CardSets
 					SingleTask = new CustomTask((game, controller, source, target, stack) =>
 					{
 						var pool = Cards.RandomPool(game, PoolDestination.Hand, source, controller);
-						if (pool.Legacy)
-						{
-							// Legacy replays keep the frozen behaviour (including rolling AT_061)
-							// and do not write CREATOR tags.
-							ComplexTask.Create(new RandomCardTask(CardType.INVALID, CardClass.HUNTER),
-								new AddStackTo(EntityType.HAND)).Process(game, controller, source, target, stack);
-							return;
-						}
 						IReadOnlyList<Card> candidates = pool.WithoutSource(
 							pool.ClassOnly(CardClass.HUNTER)
 								.Where(p => !p.IsSameCardAs(Cards.FromId("AT_061"))).ToArray(),

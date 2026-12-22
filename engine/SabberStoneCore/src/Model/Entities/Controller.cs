@@ -458,7 +458,7 @@ namespace SabberStoneCore.Model.Entities
 				else
 				{
 					IPlayable[] playables = handSpan[i].ChooseOnePlayables;
-					int count = Game.LegacyTwoBranchReplay ? 2 : playables.Length;
+					int count = playables.Length;
 					for (int j = 1; j <= count; j++)
 						GetPlayCardTasks(handSpan[i], playables[j - 1], j);
 				}

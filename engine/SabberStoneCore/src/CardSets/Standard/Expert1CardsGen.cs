@@ -2554,11 +2554,6 @@ namespace SabberStoneCore.CardSets.Standard
 					{
 						var pool = Cards.RandomPool(game, PoolDestination.Hand, source, controller);
 						stack.Playables = System.Array.Empty<IPlayable>();
-						if (pool.Legacy)
-						{
-							new RandomCardTask(EntityType.OP_HERO).Process(game, controller, source, target, stack);
-							return;
-						}
 						var eligible = pool.WithoutSource(pool.All.Where(card => !pool.InClass(card, controller.HeroClass)
 							&& !pool.InClass(card, CardClass.NEUTRAL) && !card.IsQuest).ToArray(), source);
 						if (eligible.Count == 0) return;
@@ -4539,26 +4534,17 @@ namespace SabberStoneCore.CardSets.Standard
 			// GameTag:
 			// - BATTLECRY = 1
 			// --------------------------------------------------------
-			var legacyMindControlTech = ComplexTask.Create(
-				new IncludeTask(EntityType.OP_MINIONS),
-				new ConditionTask(EntityType.SOURCE, new SelfCondition(LegacyPoweredUpRules.FourEnemyMinions)),
-				new FlagTask(false, new FuncPlayablesTask(p => new List<IPlayable>())),
-				new RandomTask(1, EntityType.STACK),
-				new ConditionTask(EntityType.SOURCE, SelfCondition.IsBoardFull),
-				new FlagTask(false, new ControlTask(EntityType.STACK)),
-				new FlagTask(true, new DestroyTask(EntityType.STACK)));
 			var stealMinion = new ControlTask(EntityType.TARGET);
 			cards.Add("EX1_085", new CardDef(new Dictionary<PlayReq, int>() {
 				{ PlayReq.REQ_TARGET_IF_AVAILABLE, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_ENEMY_TARGET, 0 }
 			}, new Power
 			{
 				PowerTask = new CustomTask((g, c, s, t, stack) => {
-					if (g.HistoricalCardReplay) legacyMindControlTech.Process(g, c, s, t, stack);
-					else if (t is Minion && !c.BoardZone.IsFull && c.Opponent.BoardZone.CountExceptUntouchables >= 4)
+					if (t is Minion && !c.BoardZone.IsFull && c.Opponent.BoardZone.CountExceptUntouchables >= 4)
 						stealMinion.Process(g, c, s, t, stack);
 				})
 			}) { Configure = card => card.TargetingAvailabilityPredicate = (c, _) =>
-				!c.Game.HistoricalCardReplay && c.BoardZone.FreeSpace > 1 && c.Opponent.BoardZone.CountExceptUntouchables >= 4 });
+				c.BoardZone.FreeSpace > 1 && c.Opponent.BoardZone.CountExceptUntouchables >= 4 });
 
 			// --------------------------------------- MINION - NEUTRAL
 			// [EX1_089] Arcane Golem - COST:3 [ATK:4/HP:4]

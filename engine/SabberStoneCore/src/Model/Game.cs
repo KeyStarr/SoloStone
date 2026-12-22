@@ -126,12 +126,6 @@ namespace SabberStoneCore.Model
 		public OfflinePoolManifest OfflinePools { get; private set; }
 
 		internal void RestoreOfflinePools(OfflinePoolManifest manifest) => OfflinePools = manifest;
-		internal bool LegacyPoolReplay => _gameConfig.LegacyPoolReplay;
-		internal bool UnversionedRandomPoolReplay => _gameConfig.UnversionedRandomPoolReplay;
-		internal bool LegacyChoiceResolution => _gameConfig.LegacyChoiceResolution;
-		internal bool LegacyMulliganOrder => _gameConfig.LegacyMulliganOrder;
-		internal bool LegacyTwoBranchReplay => _gameConfig.LegacyTransformedOptionTags;
-        internal bool HistoricalCardReplay => LegacyPoolReplay || UnversionedRandomPoolReplay;
         internal bool MonsterHunt => IsMonsterHuntHero(_gameConfig.Player1HeroCard) || IsMonsterHuntHero(_gameConfig.Player2HeroCard);
 
         private static bool IsMonsterHuntHero(Card card) => card?.Id.StartsWith("GILA_", StringComparison.Ordinal) == true;
@@ -140,45 +134,6 @@ namespace SabberStoneCore.Model
             _gameConfig.Coop ? CardSets.Client.Adventures.NefarianRises.NefarianBoss.Printing(card)
                 : Loader.ClassicMatchCatalog.Resolve(this, card);
 
-        internal Card CardForHistoricalReplay(Card card)
-        {
-            if (!HistoricalCardReplay) return card;
-            // These are pre-update definitions used by the legacy-format replay records.
-            int? cost = card.Id switch
-            {
-                "EX1_085" => 3,
-                "CS2_094" or "EX1_619" => 4,
-                "EX1_005" => 5,
-                "EX1_002" => 6,
-                _ => null
-            };
-            (int Attack, int Health)? stats = card.Id switch
-            {
-                "EX1_007" => (1, 3),
-                "EX1_093" => (2, 3),
-                "EX1_284" => (4, 4),
-                "EX1_002" => (4, 5),
-                _ => null
-            };
-            bool clearRace = card.Id is "CS2_221" or "CS2_231" or "EX1_001" or "EX1_002" or "EX1_012" or "EX1_016" or "EX1_059"
-                or "EX1_093" or "EX1_097" or "EX1_350" or "EX1_382" or "EX1_405" or "EX1_591" or "EX1_595" or "NEW1_020" or "tt_004";
-            if ((cost == null && stats == null && !clearRace) || !ReferenceEquals(card, Cards.FromId(card.Id))) return card;
-            var historical = card.Clone();
-            if (cost.HasValue) historical.SetPrintedCost(cost.Value);
-            if (stats is { } printed) historical.SetPrintedStats(printed.Attack, printed.Health);
-            if (clearRace)
-            {
-                historical.SetPrintedRaces(Race.INVALID);
-                historical.Tags.Remove(GameTag.CARDRACE);
-            }
-            if (card.Id is "EX1_002" or "EX1_005")
-            {
-                historical.Tags.Remove(GameTag.TRADEABLE);
-                historical.Tags.Remove((GameTag)1743);
-                historical.Tags.Remove((GameTag)2589);
-            }
-            return historical;
-        }
 		/// <summary>The match's random pool policy (see <see cref="GameConfig.PoolFormat"/>).</summary>
 		public GenerationFormat PoolFormat => _gameConfig.EffectivePoolFormat;
 
@@ -2122,9 +2077,7 @@ namespace SabberStoneCore.Model
 			set
 			{
 				// Lethal can finish the game inside a step. Keep that step from scheduling another turn.
-				// Replays using historical card or choice rules retain their recorded post-lethal steps before the limit.
-				if (State == State.COMPLETE && value != Step.FINAL_WRAPUP && value != Step.FINAL_GAMEOVER
-					&& (!(HistoricalCardReplay || LegacyChoiceResolution) || Turn >= MaxTurns || CoopRules.IsCoop(this))) return;
+				if (State == State.COMPLETE && value != Step.FINAL_WRAPUP && value != Step.FINAL_GAMEOVER) return;
 				this[GameTag.NEXT_STEP] = (int)value;
 				GamesEventManager.NextStepEvent(this, value);
 			}
