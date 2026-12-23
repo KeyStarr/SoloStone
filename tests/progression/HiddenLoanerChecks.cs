@@ -33,11 +33,10 @@ internal static class HiddenLoanerChecks
             "Modern native loaner view contains exactly the eleven current Core starter decks");
         Check(LocalDecks.PlayerCoreStarterDecks.All(deck => deck.Build().Count == 30 && !string.IsNullOrWhiteSpace(deck.Strategy)),
             "each native starter loaner has thirty cards and strategy text");
-        Check(NativeUIProjection.UsePlayLoanerPicker(true, false, true, true)
-                && !NativeUIProjection.UsePlayLoanerPicker(false, false, true, true)
-                && !NativeUIProjection.UsePlayLoanerPicker(true, true, true, true)
-                && !NativeUIProjection.UsePlayLoanerPicker(true, false, false, true)
-                && !NativeUIProjection.UsePlayLoanerPicker(true, false, true, false),
+        Check(NativeUIProjection.UsePlayLoanerPicker(true, true, true)
+                && !NativeUIProjection.UsePlayLoanerPicker(false, true, true)
+                && !NativeUIProjection.UsePlayLoanerPicker(true, false, true)
+                && !NativeUIProjection.UsePlayLoanerPicker(true, true, false),
             "the native loaner picker is limited to fully initialized supported Play formats");
         int first = NativeUIProjection.FirstStarterTemplateId;
         int end = first + NativeUIProjection.PlayerLoanerCapacity + LocalDecks.ClassicHeroes.Count;
@@ -143,15 +142,26 @@ internal static class HiddenLoanerChecks
                 "restore clears a hidden Classic starter");
         }
 
-        string sandboxPath = Path.Combine(dir, "sandbox-claim.xml");
-        using (var sandbox = new LocalProfile(sandboxPath, new ProfileOptions { InfiniteGold = true }))
+        foreach (bool allCards in new[] { false, true })
         {
-            sandbox.CommitChange(_ => true); // A fresh profile is in memory until its first write.
-            byte[] beforeClaim = File.ReadAllBytes(sandboxPath);
-            Reject(() => sandbox.ClaimStarter(mage), "Sandbox refuses a Standard claim");
-            Check(sandbox.CustomDeckCount == 0 && !sandbox.StarterGroupClaimed(false)
-                && File.ReadAllBytes(sandboxPath).SequenceEqual(beforeClaim),
-                "Sandbox claim leaves the save, personal decks and starter group unchanged");
+            string sandboxPath = Path.Combine(dir, "sandbox-claim-" + allCards + ".xml");
+            var options = new ProfileOptions { InfiniteGold = true, AllCards = allCards };
+            long deckId;
+            using (var sandbox = new LocalProfile(sandboxPath, options))
+            {
+                sandbox.PersistNewProfile(options);
+                var expected = LocalDecks.PlayerCoreStarterDecks.Single(d => d.Id == mage).CardIds
+                    .GroupBy(id => id).ToDictionary(g => g.Key, g => Math.Max(g.Count(), sandbox.TotalOwnedCount(g.Key)));
+                deckId = sandbox.ClaimStarter(mage).Id;
+                Check(sandbox.IsSandbox && sandbox.IsDeckComplete(deckId)
+                    && expected.All(row => sandbox.TotalOwnedCount(row.Key) == row.Value),
+                    "Sandbox grants only missing copies with a " + (allCards ? "full" : "starter") + " collection");
+            }
+            using var restored = new LocalProfile(sandboxPath, options);
+            Check(restored.CustomDeckCount == 1 && restored.IsDeckComplete(deckId)
+                && starters.All(restored.IsLoanerHidden) && !restored.StarterGroupClaimed(true),
+                "Sandbox keeps the Standard choice and leaves Classic available");
+            Reject(() => restored.ClaimStarter(priest), "Sandbox cannot claim another Standard deck");
         }
 
         foreach (var starter in LocalDecks.PlayerCoreStarterDecks)
@@ -188,6 +198,33 @@ internal static class HiddenLoanerChecks
                         "one Golden copy counts toward the pair and only one Normal copy is granted");
             }
         }
+
+        // The last missing pair in this expansion comes from the Mage starter.
+        string completion = Path.Combine(dir, "starter-completion.xml");
+        using (var profile = new LocalProfile(completion))
+        {
+            const string last = "CATA_484";
+            var set = LocalShop.StandardCollectionCards.First(card => card.Id == last).Set;
+            profile.CommitChange(next => {
+                foreach (var card in LocalShop.StandardCollectionCards.Where(card => card.Set == set)
+                    .GroupBy(card => LocalCardCatalog.CopyGroup(card.Id))
+                    .Where(group => group.Key != LocalCardCatalog.CopyGroup(last)).Select(group => group.First()))
+                {
+                    int copies = LocalEconomy.PlayableCap(card);
+                    next.Collection.Add(new LocalCardCount { Id = card.Id, Count = copies, Acquired = copies });
+                }
+                return true;
+            });
+            Check(profile.TotalOwnedCount(last) == 0 && !profile.OwnedCardBacks.Contains(189),
+                "the Mage pair and completion reward are missing before claiming");
+            profile.ClaimStarter(mage);
+            Check(profile.OwnedCardBacks.Contains(189) && profile.PendingNonMatchAchievementNoticeId == "the-complete-works",
+                "claiming the final pair awards the expansion card back and notice");
+        }
+        using (var restored = new LocalProfile(completion))
+            Check(restored.Achievements.Unlocks.Count(row => row.Id == "the-complete-works") == 1
+                && restored.OwnedCardBacks.Contains(189) && restored.PendingNonMatchAchievementNoticeId == "the-complete-works",
+                "the claim reward and notice survive restart exactly once");
 
         string claimed = Path.Combine(dir, "claimed.xml");
         File.Copy(path, claimed);

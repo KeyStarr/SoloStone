@@ -264,7 +264,7 @@ internal static class NativeLoanerPicker
 
     // The manager retains the originals for selection and cosmetics, even after a claim.
     private static bool CollectionContext => NativeUIProbe.IsolatedLaunch && LocalLadder.Profile != null
-        && !LocalLadder.Profile.IsSandbox && SceneMgr.IsInitialized()
+        && SceneMgr.IsInitialized()
         && SceneMgr.Get().GetMode() == SceneMgr.Mode.COLLECTIONMANAGER;
 
     internal static bool PersonalCollection => Ready && CollectionContext;

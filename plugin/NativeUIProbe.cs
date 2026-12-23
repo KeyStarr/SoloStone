@@ -509,7 +509,7 @@ internal static partial class NativeUIProbe
     private static void Bootstrap()
     {
         State("Projecting"); baselineHash = Hash();
-        try { LocalDecks.ConfigureClassicLoaners(NativeLoanerPicker.Ready && !Profile.IsSandbox); }
+        try { LocalDecks.ConfigureClassicLoaners(NativeLoanerPicker.Ready); }
         catch (Exception error) { log.LogWarning("LOANER_PICKER using Basic Classic decks: " + error.Message); }
         EnsureSyntheticHeroSkins();
         // Native Options reads these dimensions; Unity restores the display separately.
@@ -2817,6 +2817,7 @@ internal static partial class NativeUIProbe
         AddNativeGrants(NativeUIProjection.ShopGrantCounts(owned, saved.Cards.Where(owned.ContainsKey),
             id => manager.GetOwnedCount(id, TAG_PREMIUM.NORMAL)));
         ProjectNewPersonalDeck(saved);
+        RefreshCosmetics();
     }
 
     internal static int[] VisibleStarterSlots() =>
@@ -2849,7 +2850,7 @@ internal static partial class NativeUIProbe
     internal static bool IsPlayLoanerContext(bool setupSucceeded) => Profile != null
         && NativeUIProjection.UsePlayLoanerPicker(
             SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.TOURNAMENT,
-            Profile.IsSandbox, LocalDeckFormat == FormatType.FT_STANDARD || LocalDeckFormat == FormatType.FT_WILD
+            LocalDeckFormat == FormatType.FT_STANDARD || LocalDeckFormat == FormatType.FT_WILD
                 || (LocalDeckFormat == FormatType.FT_CLASSIC && NativeFormatLock.ClassicPlayAvailable), setupSucceeded);
 
     private static readonly HashSet<string> refusedStarterSelections = new HashSet<string>(StringComparer.Ordinal);

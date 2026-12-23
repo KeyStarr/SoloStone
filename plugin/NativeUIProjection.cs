@@ -501,8 +501,8 @@ internal static class NativeUIProjection
         return index >= 0 && index < starters.Count ? starters[index] : null;
     }
 
-    internal static bool UsePlayLoanerPicker(bool playScreen, bool sandbox, bool supportedFormat,
-        bool setupSucceeded) => setupSucceeded && playScreen && !sandbox && supportedFormat;
+    internal static bool UsePlayLoanerPicker(bool playScreen, bool supportedFormat,
+        bool setupSucceeded) => setupSucceeded && playScreen && supportedFormat;
 
     // A failed picker returns unclaimed starters to the tray. A permanent choice still applies
     // to both Play and Collection until the next bootstrap removes those decks from the manager.
@@ -1282,7 +1282,13 @@ internal static class NativeUIProjection
         Action reloadGroup)
     {
         try { profile.SetPreferredPlayMode(casual, format); }
-        finally { if (wasClassic != (format == LocalProfile.ClassicFormat)) reloadGroup(); }
+        finally
+        {
+            // Once both pages have retired, the native tray can switch formats in place.
+            if (wasClassic != (format == LocalProfile.ClassicFormat)
+                && (!profile.StarterGroupClaimed(false) || !profile.StarterGroupClaimed(true)))
+                reloadGroup();
+        }
     }
 
     // The native picker's ranked/Casual choice (NativeFormatLock.StandardMode keeps it; boot restores the save's

@@ -15,7 +15,7 @@ public sealed partial class LocalProfile
     internal LocalCustomDeck ClaimStarter(string key)
     {
         var starter = LocalDecks.PlayerCoreStarterDecks.Concat(LocalDecks.ClassicStarters).FirstOrDefault(deck => deck.Id == key);
-        if (IsSandbox || starter == null || IsLoanerHidden(key)
+        if (starter == null || IsLoanerHidden(key)
             || (starter.IsClassic && !LocalDecks.ClassicLoanersReady))
             throw new InvalidOperationException("This loaner is no longer available.");
         return SavePersonalCopy(starter.Name, starter.Hero, starter.CardIds, null,

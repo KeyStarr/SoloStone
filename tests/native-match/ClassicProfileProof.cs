@@ -404,8 +404,31 @@ internal static partial class Program
                 .SequenceEqual(new[] { personal }), "Casual excludes both retired groups");
         }
         Console.WriteLine("PASS Casual starter visibility in both claim orders");
+        var sandboxClaim = new ProfileOptions { InfiniteGold = true };
+        string sandboxClaimPath = Path.Combine(Path.GetDirectoryName(path), "sandbox-claims.xml");
+        using (var profile = new LocalProfile(sandboxClaimPath, sandboxClaim))
+        {
+            profile.PersistNewProfile(sandboxClaim);
+            var classicCopy = profile.ClaimStarter(starters[0].Id);
+            Check(profile.IsDeckComplete(classicCopy.Id) && !profile.StarterGroupClaimed(false),
+                "Sandbox Classic claim leaves Standard available");
+            int reloads = 0;
+            NativeUIProjection.RememberPlayMode(profile, false, LocalProfile.ClassicFormat, false, () => reloads++);
+            Check(reloads == 1, "one remaining group still needs fresh Play controls");
+            profile.ClaimStarter(LocalDecks.PlayerCoreStarterDecks[0].Id);
+        }
+        using (var profile = new LocalProfile(sandboxClaimPath, sandboxClaim))
+        {
+            Check(profile.CustomDeckCount == 2 && profile.StarterGroupClaimed(true) && profile.StarterGroupClaimed(false),
+                "Sandbox keeps both independent choices after restart");
+            int reloads = 0;
+            NativeUIProjection.RememberPlayMode(profile, false, LocalProfile.ClassicFormat, false, () => reloads++);
+            NativeUIProjection.RememberPlayMode(profile, false, LocalProfile.WildFormat, true, () => reloads++);
+            Check(reloads == 0 && profile.IsWildPreferred, "after both claims, format changes persist without reloading Play");
+        }
+        Console.WriteLine("PASS Sandbox Classic and Standard claims");
         LocalDecks.ConfigureClassicLoaners(false);
-        Check(ReferenceEquals(basic, LocalDecks.ClassicStarters), "Sandbox and fallback retain the Basic decks");
+        Check(ReferenceEquals(basic, LocalDecks.ClassicStarters), "fallback retains the Basic decks");
         // The original editor proof below builds a personal deck from cards every new save owns.
         starters = basic;
         using (var fallbackProfile = new LocalProfile(Path.Combine(Path.GetDirectoryName(path), "basic-fallback.xml")))

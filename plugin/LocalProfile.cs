@@ -799,6 +799,7 @@ public sealed partial class LocalProfile : IDisposable
             int missing = row.Count() - (owned.TryGetValue(row.Key, out int count) ? count : 0);
             if (missing > 0) AddDeckCopies(next, row.Key, missing, LocalCardCatalog.IsCore(row.Key));
         }
+        ReconcileCollectionAchievement(next);
         if (starter.IsClassic) next.ClaimedClassicStarter = starter.Id;
         else next.ClaimedStandardStarter = starter.Id;
         next.HiddenLoaners.RemoveAll(key => key.StartsWith(starter.IsClassic ? ClassicStarterLoanerPrefix : StarterLoanerPrefix, StringComparison.Ordinal));

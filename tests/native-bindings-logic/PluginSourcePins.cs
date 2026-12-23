@@ -163,7 +163,7 @@ internal static class PluginSourcePins
         string probe = File.ReadAllText(Path.Combine(root, "plugin/NativeUIProbe.cs"));
         foreach (string required in new[] {
             "if (ClientChecks.LoanerBindingsAvailable)", "NativeLoanerPicker.Initialize(logger)",
-            "ConfigureClassicLoaners(NativeLoanerPicker.Ready && !Profile.IsSandbox)",
+            "ConfigureClassicLoaners(NativeLoanerPicker.Ready)",
             "copy.CopyFrom(projected)", "copy.ID = projected.ID", "TryValidatePickerSelection(native, \"bind\")",
             "TryValidatePickerSelection(native, \"play\")", "ValidateNative(CollectionManager.Get().GetDeck(id))" })
             if (!probe.Contains(required, StringComparison.Ordinal)) failures.Add("starter picker wiring missing " + required);
