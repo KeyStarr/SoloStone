@@ -284,6 +284,7 @@ internal static class AdventureRegressionInventory
                     int runSeed = FixedSeed(caseId, 1);
                     int matchSeed = FixedSeed(caseId, 2);
                     var hero = chapter.FixedHeroId ?? def.Classes[0].Hero;
+                    bool isFinale = TombsCampaign.IsFinale(chapter);
                     doc.Cases.Add(new AdventureScenarioCase {
                         CaseId = caseId,
                         Adapter = adapter.Name,
@@ -296,9 +297,11 @@ internal static class AdventureRegressionInventory
                         BatchClass = "isolated",
                         MaxBatchSize = 1,
                         ExpectedSettledScene = "ADVENTURE",
-                        EffectWitness = "mulligan-3-or-4-cards-and-turn1-options",
-                        Tags = new List<string> { "chapter", "mulligan", diffName },
-                        ScriptedActions = new List<string> { "open-adventure", "enter-fight", "verify-mulligan", "mulligan-keep", "verify-turn1", "concede", "verify-settled-adventure" },
+                        EffectWitness = isFinale ? "finale-no-mulligan-hand5-mana2" : "mulligan-3-or-4-cards-and-turn1-options",
+                        Tags = isFinale ? new List<string> { "chapter", "finale", diffName } : new List<string> { "chapter", "mulligan", diffName },
+                        ScriptedActions = isFinale
+                            ? new List<string> { "open-adventure", "enter-fight", "verify-turn1", "concede", "verify-settled-adventure" }
+                            : new List<string> { "open-adventure", "enter-fight", "verify-mulligan", "mulligan-keep", "verify-turn1", "concede", "verify-settled-adventure" },
                         Stage = new AdventureStagePayload {
                             Mode = def.Id, Difficulty = diffName, Chapter = chapter.Id, Hero = hero,
                             Round = 1, UnlockAll = true, Seed = runSeed, MatchSeed = matchSeed,
@@ -400,6 +403,9 @@ internal static class AdventureRegressionInventory
                     string caseId = $"{def.Id}/{chapter.Id}/normal/boss-checkpoint/{bossId}-hp{hp}";
                     int runSeed = FixedSeed(caseId, 1);
                     int matchSeed = FixedSeed(caseId, 2);
+                    string expectedHost = def.BossPhaseHeroResolver != null
+                        ? def.BossPhaseHeroResolver(boss.Hero, RunEncounterSpec.PhaseAt(hp, boss.PhaseThresholds))
+                        : boss.Hero;
                     doc.Cases.Add(new AdventureScenarioCase {
                         CaseId = caseId,
                         Adapter = adapter.Name,
@@ -412,9 +418,9 @@ internal static class AdventureRegressionInventory
                         BatchClass = "isolated",
                         MaxBatchSize = 1,
                         ExpectedSettledScene = "ADVENTURE",
-                        ExpectedHostCardId = boss.Hero,
+                        ExpectedHostCardId = expectedHost,
                         EffectWitness = "boss-starts-at-checkpoint-health-and-phase",
-                        CardIds = new List<string> { boss.Hero },
+                        CardIds = new List<string> { expectedHost },
                         Tags = new List<string> { "boss-checkpoint", "phase-swap" },
                         ScriptedActions = new List<string> { "open-adventure", "enter-fight", "verify-boss-health", "mulligan-keep", "verify-turn1", "concede", "verify-settled-adventure" },
                         Stage = new AdventureStagePayload {
@@ -608,7 +614,16 @@ internal static class AdventureRegressionInventory
         {
             var caps = doc.AdapterCapabilities[c.Adapter];
             if (c.Category == "tavern") Check(caps.HasTaverns, c.CaseId, c.RunSeed, c.MatchSeed, "tavern emitted without HasTaverns capability");
-            if (c.Category == "boss-checkpoint") Check(caps.HasBossCheckpoints, c.CaseId, c.RunSeed, c.MatchSeed, "checkpoint emitted without HasBossCheckpoints capability");
+            if (c.Category == "boss-checkpoint")
+            {
+                Check(caps.HasBossCheckpoints, c.CaseId, c.RunSeed, c.MatchSeed, "checkpoint emitted without HasBossCheckpoints capability");
+                if (c.Mode == "tombs-of-terror")
+                {
+                    if (c.Stage.BossHealth == 200) Check(c.ExpectedHostCardId.EndsWith("h2", StringComparison.Ordinal), c.CaseId, c.RunSeed, c.MatchSeed, $"hp200 checkpoint expected phase-2 hero (*h2), got {c.ExpectedHostCardId}");
+                    if (c.Stage.BossHealth == 100) Check(c.ExpectedHostCardId.EndsWith("h3", StringComparison.Ordinal), c.CaseId, c.RunSeed, c.MatchSeed, $"hp100 checkpoint expected phase-3 hero (*h3), got {c.ExpectedHostCardId}");
+                    if (c.Stage.BossHealth == 300) Check(c.ExpectedHostCardId.EndsWith("h", StringComparison.Ordinal), c.CaseId, c.RunSeed, c.MatchSeed, $"hp300 checkpoint expected base hero (*h), got {c.ExpectedHostCardId}");
+                }
+            }
             if (c.Category == "passive") Check(caps.HasPassives, c.CaseId, c.RunSeed, c.MatchSeed, "passive emitted without HasPassives capability");
             if (c.Category == "active") Check(caps.HasPersistentDeck, c.CaseId, c.RunSeed, c.MatchSeed, "active emitted without HasPersistentDeck capability");
         }

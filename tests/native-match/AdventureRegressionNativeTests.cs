@@ -136,7 +136,7 @@ internal static partial class Program
         }
 
         // 3. Plague Lord checkpoint cases: verify starting boss Health & R1-R7.
-        foreach (var c in doc.Cases.Where(x => x.Category == "boss-checkpoint").Take(6))
+        foreach (var c in doc.Cases.Where(x => x.Category == "boss-checkpoint"))
         {
             var engine = GetEngine(c.Mode, RunDifficulty.Normal);
             var chapter = engine.Definition.Chapter(c.ChapterId);
@@ -161,6 +161,8 @@ internal static partial class Program
             Check(spec.NpcStartingHealth == c.Stage.BossHealth,
                 $"[{c.CaseId}] expected checkpoint HP {c.Stage.BossHealth}, got {spec.NpcStartingHealth}");
             var (match, capture) = HeistAdmissionMatch(spec, first: 1, seed: c.MatchSeed);
+            Check(spec.NpcHero == c.ExpectedHostCardId && match.Game.Player2.Hero.Card.Id == c.ExpectedHostCardId,
+                $"[{c.CaseId}] expected checkpoint host {c.ExpectedHostCardId}, got spec={spec.NpcHero} match={match.Game.Player2.Hero.Card.Id}");
             Check(match.Game.Player2.Hero.Health == c.Stage.BossHealth,
                 $"[{c.CaseId}] match boss HP mismatch: {match.Game.Player2.Hero.Health}!={c.Stage.BossHealth}");
             AdmitFixture("adv-reg-checkpoint", boss.Id, 1, capture.HistorySnapshots().ToArray(), match.Game);
