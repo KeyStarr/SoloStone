@@ -399,10 +399,6 @@ internal static class NativeUIProjection
         if (engineTag == SabberStoneCore.Enums.GameTag.HEALTH && card.Type == SabberStoneCore.Enums.CardType.WEAPON)
             engineTag = SabberStoneCore.Enums.GameTag.DURABILITY;
         value = card[engineTag];
-        if (value == 0 && (engineTag == SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_SPELLS
-            || engineTag == SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_HERO_POWERS)
-            && card.CantBeTargetedBySpells)
-            value = 1;
         return true;
     }
     internal static bool TryGetDbfTag(bool uiContext, string id, int nativeTag, out int value)
@@ -418,10 +414,6 @@ internal static class NativeUIProjection
         if (engineTag == SabberStoneCore.Enums.GameTag.HEALTH && card.Type == SabberStoneCore.Enums.CardType.WEAPON)
             engineTag = SabberStoneCore.Enums.GameTag.DURABILITY;
         value = card[engineTag];
-        if (value == 0 && (engineTag == SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_SPELLS
-            || engineTag == SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_HERO_POWERS)
-            && card.CantBeTargetedBySpells)
-            value = 1;
         if (FlattenedDbfTags.Contains(engineTag) && card.RefTags.TryGetValue(engineTag, out int referenced))
             value = Math.Max(value, referenced);
         return true;

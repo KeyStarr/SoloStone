@@ -837,8 +837,8 @@ var directDifferences = new (string Id, SabberStoneCore.Enums.GameTag Tag, int E
     ("EX1_591", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.DRAENEI),
     ("EX1_595", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.UNDEAD),
     ("NEW1_020", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.UNDEAD),
-    ("NEW1_023", SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_SPELLS, 1),
-    ("NEW1_023", SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_HERO_POWERS, 1),
+    ("NEW1_023", SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_SPELLS, 0),
+    ("NEW1_023", SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_HERO_POWERS, 0),
     ("tt_004", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.UNDEAD)
 };
 foreach (var difference in directDifferences)
