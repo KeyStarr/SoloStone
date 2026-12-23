@@ -62,6 +62,12 @@ internal static class NativeDuelsDeck
             TryPatch(harmony, typeof(DeckRuleset), method, postfix: nameof(DuelsDeckSize));
         foreach (string method in new[] { "GetMaximumDeckSize", "GetMinimumDeckSize" })
             TryPatch(harmony, typeof(DeckRule_DeckSize), method, postfix: nameof(DuelsDeckSize));
+        TryPatch(harmony, typeof(DeckRuleset), "GetMaxCopiesOfCardAllowed", postfix: nameof(DuelsSingletonMaxCopies),
+            args: new[] { typeof(EntityDef), typeof(CollectionDeck) });
+        TryPatch(harmony, typeof(DeckRule_CountCopiesOfEachCard), "GetMaxCopiesInDeck", postfix: nameof(DuelsSingletonMaxCopiesInDeck),
+            args: new[] { typeof(string), typeof(CollectionDeck), typeof(bool) });
+        TryPatch(harmony, typeof(CollectionDeckBoxVisual), "CanShowInvalidCardCountIndicator", postfix: nameof(HideTempDeckInvalidIndicator),
+            args: Type.EmptyTypes);
 
         TryPatch(harmony, typeof(GameUtils), "IsWildCard", postfix: nameof(AdmitNotWild), args: new[] { typeof(EntityDef) });
         TryPatch(harmony, typeof(GameUtils), "IsCardRotated", postfix: nameof(AdmitNotWild), args: new[] { typeof(EntityDef), typeof(DateTime) });
@@ -219,12 +225,16 @@ internal static class NativeDuelsDeck
             if (box == null) return;
             box.SetDeckID(TempDeckId);
             box.SetDeckName("Duels Deck");
+            AccessTools.Method(typeof(CollectionDeckBoxVisual), "UpdateInvalidCardCountIndicator")?.Invoke(box, null);
+            var indicator = AccessTools.Field(typeof(CollectionDeckBoxVisual), "m_invalidCardCountIndicator")?.GetValue(box) as UnityEngine.GameObject;
+            if (indicator != null) indicator.SetActive(false);
             foreach (var r in box.GetComponentsInChildren<UnityEngine.Renderer>(true))
             {
                 string what = (r.name + " " + (r.sharedMaterial == null ? "" : r.sharedMaterial.name)).ToLowerInvariant();
                 if (what.Contains("portrait") || what.Contains("hero") || what.Contains("legendary") || what.Contains("golden"))
                     r.enabled = false;
             }
+            tray.GetCardsContent()?.TriggerCardCountUpdate();
         }
         catch (Exception error) { log?.LogWarning("DUELS deck plate update skipped: " + error.Message); }
     }
@@ -338,10 +348,30 @@ internal static class NativeDuelsDeck
             __result = Math.Max(0, __result - 1);
     }
 
-    private static void DuelsDeckSize(ref int __result)
+    private static void DuelsDeckSize(CollectionDeck __0, ref int __result)
     {
         if (!StepActive) return;
+        if (__0 != null && !IsTempDeck(__0)) return;
         __result = requiredDeckSize + (string.IsNullOrEmpty(activeSignature) ? 0 : 1);
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void DuelsSingletonMaxCopies(CollectionDeck __1, ref int __result)
+    {
+        if (StepActive && IsTempDeck(__1)) __result = 1;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void DuelsSingletonMaxCopiesInDeck(CollectionDeck __1, ref int __result)
+    {
+        if (StepActive && IsTempDeck(__1)) __result = 1;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void HideTempDeckInvalidIndicator(CollectionDeckBoxVisual __instance, ref bool __result)
+    {
+        if (StepActive && __instance != null && IsTempDeck(__instance.GetCollectionDeck()))
+            __result = false;
     }
 
     [HarmonyPriority(Priority.Last)]
