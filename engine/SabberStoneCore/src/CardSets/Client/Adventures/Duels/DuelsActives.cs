@@ -164,15 +164,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 }, null, 0, false);
             });
 
-            // Greedy Pickaxe (4, 3/2 weapon): After your hero attacks, gain an empty Mana Crystal.
+            // Greedy Pickaxe (4, 2/2 weapon): After your hero attacks, gain an empty Mana Crystal.
+            // ManaCrystalEmptyTask raises the maximum and spends the new crystal, so the available Mana is unchanged.
             register(65936, "PVPDR_SCH_Active27", card => {
                 card.Power = new Power {
                     Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
                         TriggerSource = TriggerSource.HERO,
                         OwnerCondition = new SelfCondition(p => p == p.Controller.Hero?.Weapon),
-                        SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (c.BaseMana < 10) c.BaseMana += 1;
-                        })
+                        SingleTask = new ManaCrystalEmptyTask(1)
                     }
                 };
                 DuelsCards.Plain(card);
@@ -243,8 +242,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         Generic.Draw(c); Generic.Draw(c);
                         Generic.Draw(c.Opponent); Generic.Draw(c.Opponent);
-                        if (c.BaseMana < 10) c.BaseMana += 1;
-                        if (c.Opponent.BaseMana < 10) c.Opponent.BaseMana += 1;
+                        // "Gain a Mana Crystal" (no "empty") is a filled crystal: raise the maximum up to the
+                        // cap and refill a spent crystal past it, for both players.
+                        Generic.ChangeManaCrystal(c, 1, true);
+                        Generic.ChangeManaCrystal(c.Opponent, 1, true);
                     })
                 };
                 DuelsCards.Plain(card);

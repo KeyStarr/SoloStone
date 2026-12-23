@@ -15,6 +15,7 @@ internal static class DuelsTreasuresProof
         AllTreasuresImplemented();
         PassivesStartOfGameAndTriggers();
         ActivesProof();
+        ManaCrystalTreasures();
         Console.WriteLine("PASS Duels Season 0 passives & actives proofs (18 passives, 20 actives)");
     }
 
@@ -170,5 +171,51 @@ internal static class DuelsTreasuresProof
         qdGame.Process(HeroAttackTask.Any(qdGame.Player1, qdGame.Player2.Hero));
         Check(qdGame.Player2.Hero.Damage == 8 && eMinion.Damage == 4,
             "Quel'Delar deals 4 attack + 4 AoE to enemy hero and 4 to enemy minions");
+    }
+
+    private static void ManaCrystalTreasures()
+    {
+        // Greedy Pickaxe: an empty crystal raises the maximum only, so 0/4 becomes 0/5, not 1/5.
+        var pick = NewGame(CardClass.MAGE);
+        pick.Player1.UsedMana = 0;
+        Play(pick, AddToHand(pick.Player1, "PVPDR_SCH_Active27"));
+        pick.Player1.BaseMana = 4; pick.Player1.UsedMana = 4;
+        Check(pick.Process(HeroAttackTask.Any(pick.Player1, pick.Player2.Hero)), "Greedy Pickaxe: hero attack");
+        Check(pick.Player1.BaseMana == 5 && pick.Player1.UsedMana == 5 && pick.Player1.RemainingMana == 0,
+            "Greedy Pickaxe: empty crystal keeps 0/4 at 0/5 (got " + pick.Player1.BaseMana + "/" + pick.Player1.RemainingMana + ")");
+
+        // An empty crystal at the cap changes nothing, and the cap is MAXRESOURCES, not a hard-coded 10.
+        var capped = NewGame(CardClass.MAGE);
+        capped.Player1.UsedMana = 0;
+        Play(capped, AddToHand(capped.Player1, "PVPDR_SCH_Active27"));
+        capped.Player1.BaseMana = 10; capped.Player1.UsedMana = 4;
+        capped.Process(HeroAttackTask.Any(capped.Player1, capped.Player2.Hero));
+        Check(capped.Player1.BaseMana == 10 && capped.Player1.RemainingMana == 6, "Greedy Pickaxe: empty crystal at the cap");
+
+        var raised = NewGame(CardClass.MAGE);
+        raised.Player1.UsedMana = 0;
+        Play(raised, AddToHand(raised.Player1, "PVPDR_SCH_Active27"));
+        raised.Player1[GameTag.MAXRESOURCES] = 15; raised.Player1.BaseMana = 14; raised.Player1.UsedMana = 14;
+        raised.Process(HeroAttackTask.Any(raised.Player1, raised.Player2.Hero));
+        Check(raised.Player1.BaseMana == 15 && raised.Player1.RemainingMana == 0, "Greedy Pickaxe: empty crystal past a hard-coded 10 cap");
+
+        // Mindpocalypse: "gain a Mana Crystal" (no "empty") is a filled crystal, for both players.
+        var mind = NewGame(CardClass.MAGE);
+        mind.Player1.BaseMana = 10; mind.Player1.UsedMana = 4;
+        mind.Player2.BaseMana = 10; mind.Player2.UsedMana = 0;
+        int hand1 = mind.Player1.HandZone.Count, hand2 = mind.Player2.HandZone.Count;
+        Play(mind, AddToHand(mind.Player1, "PVPDR_SCH_Active58"));
+        Check(mind.Player1.HandZone.Count == hand1 + 2 && mind.Player2.HandZone.Count == hand2 + 2,
+            "Mindpocalypse: both players draw 2");
+        Check(mind.Player1.BaseMana == 10 && mind.Player1.RemainingMana == 7 && mind.Player2.RemainingMana == 10,
+            "Mindpocalypse: filled crystal at the cap refills a spent one (got " + mind.Player1.RemainingMana + "/" + mind.Player2.RemainingMana + ")");
+
+        var raisedMind = NewGame(CardClass.MAGE);
+        raisedMind.Player1[GameTag.MAXRESOURCES] = 15; raisedMind.Player1.BaseMana = 14; raisedMind.Player1.UsedMana = 14;
+        raisedMind.Player2[GameTag.MAXRESOURCES] = 15; raisedMind.Player2.BaseMana = 14; raisedMind.Player2.UsedMana = 14;
+        Play(raisedMind, AddToHand(raisedMind.Player1, "PVPDR_SCH_Active58"));
+        Check(raisedMind.Player1.BaseMana == 15 && raisedMind.Player1.RemainingMana == 1
+            && raisedMind.Player2.BaseMana == 15 && raisedMind.Player2.RemainingMana == 1,
+            "Mindpocalypse: filled crystal past a hard-coded 10 cap");
     }
 }
