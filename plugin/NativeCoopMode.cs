@@ -331,6 +331,7 @@ internal static class NativeCoopMode
         if (!Enabled || owner != null || returnToModes) return;
         RestoreAudio();
         departingScreen = null;
+        settledCoopMatchId = null;
         try
         {
             bool swapped = random.Next(2) == 1;
@@ -367,6 +368,7 @@ internal static class NativeCoopMode
     private static CoopSeat[] seats;
     private static NativeMatch owner;
     private static EndGameScreen resultScreen, departingScreen;
+    private static string settledCoopMatchId;
     private static bool returnToModes;
 
     internal static bool OwnsMatch(NativeMatch match) => match != null && ReferenceEquals(owner, match);
@@ -523,6 +525,25 @@ internal static class NativeCoopMode
     {
         if (!InCoopMatch || __instance?.m_hitbox == null) return;
         resultScreen = __instance;
+        if (__instance is VictoryScreen && Current != null)
+        {
+            string matchId = ClientBridge.CurrentMatch?.MatchId;
+            if (matchId != null && matchId != settledCoopMatchId)
+            {
+                settledCoopMatchId = matchId;
+                try
+                {
+                    var profile = NativeUIProbe.RewardProfile;
+                    if (profile != null)
+                    {
+                        profile.RecordCoopWin(Current.Id, ClientBridge.CurrentMatch?.DebugScenario != null);
+                        NativeCrafting.RefreshProfileDust(profile);
+                        NativeUIProbe.RefreshCosmetics(notifyPetXp: false);
+                    }
+                }
+                catch (Exception error) { log?.LogWarning("COOP feat settlement failed: " + error.GetBaseException().Message); }
+            }
+        }
         float shownAt = UnityEngine.Time.realtimeSinceStartup;
         var bannerShown = AccessTools.Field(typeof(EndGameScreen), "m_haveShownTwoScoop");
         __instance.m_hitbox.AddEventListener(UIEventType.RELEASE, _ => {
