@@ -291,6 +291,8 @@ public sealed class RunDefinition
     public IReadOnlyList<string> DoubleStartingHealth;
     public IReadOnlyList<RunCardBackReward> CardBackRewards;
 
+    public int WinTargetFor(string chapterId) => MaxLosses > 1 && MaxWins > 0 ? MaxWins : RoundsFor(chapterId).Count;
+
     private static IReadOnlyList<RunLoadout> ParseLoadouts(IDictionary<string, object> chapter)
     {
         var loadouts = new List<RunLoadout>();

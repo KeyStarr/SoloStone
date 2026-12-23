@@ -403,7 +403,7 @@ public sealed class RunEngine
                         if (!Definition.SingletonBundles || !state.Deck.Contains(granted)) state.AddCard(granted);
                     }
                 state.NextBoss = null;
-                if (state.BossesDefeated >= (Definition.MaxWins > 0 ? Definition.MaxWins : rounds.Count))
+                if (state.BossesDefeated >= Definition.WinTargetFor(state.ChapterId))
                 {
                     state.Status = RunStatus.Won;
                     return;
