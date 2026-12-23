@@ -547,8 +547,8 @@ internal static class KrakenOgProof
         Core2026Proof.Check(chosen.Card.Cost == 4 && chosen.AttackDamage == 4 && chosen.Health == 2 && chosen.HasDivineShield,
             "C'Thun's Chosen is 4m 4/2 Divine Shield");
         var stats = ProxyStats(g, p);
-        Core2026Proof.Check(stats.Atk == 8 && stats.Hp == 8, "proxy C'Thun buffed +2/+2");
-        Core2026Proof.Check(cthunHand.AttackDamage == 8 && cthunHand.Health == 8, "hand C'Thun buffed +2/+2");
+        Core2026Proof.Check(stats.Atk == 9 && stats.Hp == 9, "proxy C'Thun buffed +3/+3");
+        Core2026Proof.Check(cthunHand.AttackDamage == 9 && cthunHand.Health == 9, "hand C'Thun buffed +3/+3");
     }
 
     private static void TwilightGeomancer(Game g, Controller p, string id)
@@ -584,8 +584,8 @@ internal static class KrakenOgProof
         Core2026Proof.Check(arakkoa.Card.Cost == 6 && arakkoa.AttackDamage == 5 && arakkoa.Health == 7 && arakkoa.HasTaunt,
             "Dark Arakkoa is 6m 5/7 Taunt");
         var stats = ProxyStats(g, p);
-        Core2026Proof.Check(stats.Atk == 9 && stats.Hp == 9, "proxy C'Thun buffed +3/+3");
-        Core2026Proof.Check(cthunBoard.AttackDamage == 9 && cthunBoard.Health == 9, "board C'Thun buffed +3/+3");
+        Core2026Proof.Check(stats.Atk == 10 && stats.Hp == 10, "proxy C'Thun buffed +4/+4");
+        Core2026Proof.Check(cthunBoard.AttackDamage == 10 && cthunBoard.Health == 10, "board C'Thun buffed +4/+4");
     }
 
     private static void UsherOfSouls(Game g, Controller p, string id)

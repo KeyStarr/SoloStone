@@ -282,7 +282,7 @@ internal static class MammothIccLootProof
         var spell = Add(p, id);
         Core2026Proof.Check(!OffersPlay(p, spell, enemy), "Dark Pact cannot target an enemy minion");
         PlayEntity(g, p, spell, friendly);
-        Core2026Proof.Check(friendly.Zone == p.GraveyardZone && p.Hero.Damage == 6 && enemy.Health == 5, "Dark Pact destroys the target and heals for 4");
+        Core2026Proof.Check(friendly.Zone == p.GraveyardZone && p.Hero.Damage == 2 && enemy.Health == 5, "Dark Pact destroys the target and heals for 8");
     }
 
     private static void Hydra(Game g, Controller p, string id)

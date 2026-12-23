@@ -58,7 +58,7 @@ internal static partial class Program
                 var owner = match.Game.CurrentPlayer;
                 // The trailing OG_284 is a redundant Taunt grant: the enchantment is a no-op but the
                 // played card still opens the empowerment display.
-                foreach (var (card, bonus, taunt) in new[] { ("OG_281", 2, 0), ("OG_283", 4, 0), ("OG_284", 4, 1), ("OG_284", 4, 1) })
+                foreach (var (card, bonus, taunt) in new[] { ("OG_281", 2, 0), ("OG_283", 5, 0), ("OG_284", 5, 1), ("OG_284", 5, 1) })
                 {
                     owner.BaseMana = 10;
                     owner.UsedMana = 0;

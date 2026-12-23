@@ -808,7 +808,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_001", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
-				PowerTask = new DamageTask(8, EntityType.TARGET, true)
+				PowerTask = new DamageTask(25, EntityType.TARGET, true)
 			}));
 
 			// ------------------------------------------- SPELL - MAGE
@@ -1646,8 +1646,8 @@ namespace SabberStoneCore.CardSets
 			cards.Add("AT_048", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
 				PowerTask = new RevealTask(
-						new HealTask(14, EntityType.TARGET),
-						new HealTask(7, EntityType.TARGET))
+						new HealTask(16, EntityType.TARGET),
+						new HealTask(8, EntityType.TARGET))
 			}));
 
 			// ----------------------------------------- SPELL - SHAMAN
@@ -1940,7 +1940,8 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_021e", new CardDef(new Power
 			{
-				Enchant = new OngoingEnchant(Effects.AttackHealth_N(1))
+				// 37.0: the discard buff is +2/+1.
+				Enchant = new OngoingEnchant(Effects.Attack_N(2), Effects.Health_N(1))
 			}));
 
 			// ---------------------------------- ENCHANTMENT - WARLOCK

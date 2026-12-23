@@ -140,7 +140,7 @@ internal static class TgtCompletionProof
         var minion = Summon(p.Opponent, "CS2_200");
         Check(p.Options().Where(t => t.Source == spell).All(t => t.Target is Minion), "Flame Lance targets minions only");
         Play(game, spell, minion);
-        Check(minion.Damage == 9, "Flame Lance deals eight plus Spell Damage");
+        Check(minion.Damage == 26, "Flame Lance deals twenty-five plus Spell Damage");
     }
 
     private static void DalaranAspirant(Game game, Controller p, IPlayable card)
@@ -301,7 +301,7 @@ internal static class TgtCompletionProof
             Check(Generic.DiscardBlock(p, AddToHand(p, "CS2_182")), "friendly discard resolves");
             game.DeathProcessingAndAuraUpdate();
         }
-        Check(knight.AttackDamage == 5 && knight.Health == 4, "each friendly discard grants +1/+1");
+        Check(knight.AttackDamage == 7 && knight.Health == 4, "each friendly discard grants +2/+1");
     }
 
     private static void Demonfuse(Game game, Controller p, IPlayable spell)
@@ -321,7 +321,7 @@ internal static class TgtCompletionProof
         Play(game, card);
         var combo = (Minion)AddToHand(p, card.Card.Id);
         Play(game, combo);
-        Check(((Minion)card).AttackDamage == 3 && combo.AttackDamage == 6, "Shado-Pan Rider gains +3 Attack only with Combo");
+        Check(((Minion)card).AttackDamage == 3 && combo.AttackDamage == 7, "Shado-Pan Rider gains +4 Attack only with Combo");
     }
 
     private static void Burgle(Game game, Controller p, IPlayable card)
@@ -412,8 +412,8 @@ internal static class TgtCompletionProof
             var cast = win ? spell : AddToHand(p, spell.Card.Id);
             Play(game, cast, p.Hero);
             var reveal = game.PowerHistory.Full.OfType<PowerHistoryMetaData>().Last(m => m.Type == MetaDataType.JOUST);
-            Check(p.Hero.Damage == (win ? 6 : 13) && reveal.Info.SequenceEqual(new[] { p.DeckZone[0].Id, p.Opponent.DeckZone[0].Id }),
-                "Healing Wave reveals both minions and heals fourteen on a win or seven on a tie");
+            Check(p.Hero.Damage == (win ? 4 : 12) && reveal.Info.SequenceEqual(new[] { p.DeckZone[0].Id, p.Opponent.DeckZone[0].Id }),
+                "Healing Wave reveals both minions and heals sixteen on a win or eight on a tie");
         }
     }
 
@@ -449,7 +449,7 @@ internal static class TgtCompletionProof
     {
         SetDeck(p, "CS2_182", "CS2_029");
         Play(game, spell);
-        Check(p.HandZone.Count == 2 && p.DeckZone.Count == 0 && p.OverloadOwed == 2, "Ancestral Knowledge draws two and owes two mana");
+        Check(p.HandZone.Count == 2 && p.DeckZone.Count == 0 && p.OverloadOwed == 1, "Ancestral Knowledge draws two and owes one mana");
     }
 
     private static void BraveArcher(Game game, Controller p, IPlayable card)

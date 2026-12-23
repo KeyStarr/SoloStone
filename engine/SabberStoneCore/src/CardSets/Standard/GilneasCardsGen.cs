@@ -2484,7 +2484,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_667", new CardDef(new Power
 			{
-				DeathrattleTask = new HealTask(4, EntityType.HERO)
+				DeathrattleTask = new HealTask(6, EntityType.HERO)
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
