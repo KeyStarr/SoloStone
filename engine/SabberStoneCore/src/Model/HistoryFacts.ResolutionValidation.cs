@@ -25,6 +25,10 @@ namespace SabberStoneCore.Model
             if(fact is HeroHealthChangedFact h)
                 return Entity(h.HeroId) && h.OldHealth!=h.NewHealth && Enum.IsDefined(typeof(HistoryHealthChangeReason),h.Reason);
             if(fact is ArmorGainedFact armor) return Entity(armor.EntityId) && armor.Amount>0;
+            if (fact is HeistProgressFact heist)
+                return game.IsHeistEncounter && heist.ControllerId == game.Player1.Id
+                    && Enum.IsDefined(typeof(HeistProgressKind), heist.Kind) && heist.Amount > 0
+                    && (heist.Kind is HeistProgressKind.HeroAttack or HeistProgressKind.HealthRestored || heist.Amount == 1);
             if(fact is AttackHistoryFact attack)
                 return attack.AttackId>0 && attack.AttackId<=attack.Sequence && Entity(attack.AttackerId) && Character(attack.AttackerType)
                     && Entity(attack.TargetId) && Owner(attack.TargetControllerId) && Character(attack.TargetType)
@@ -247,6 +251,7 @@ namespace SabberStoneCore.Model
                             HistoryPlayerActionKind.HeroPower=>source is Entities.HeroPower,
                             HistoryPlayerActionKind.ActivateLocation=>source is Entities.BoardObject or Entities.Minion,
                             HistoryPlayerActionKind.ActivateOldGod=>source is Entities.Minion,
+                            HistoryPlayerActionKind.ActivateTitan=>source is Entities.Minion,
                             _=>source is Entities.IPlayable });
                     }
                     if(action.Kind==HistoryPlayerActionKind.PlayCard)
@@ -254,11 +259,11 @@ namespace SabberStoneCore.Model
                             && actionPlay.EntityId==action.SourceId && actionPlay.ControllerId==action.ControllerId && actionPlays.Add(action.RelatedPlayId)
                             && action.Sequence>1 && records[action.Sequence-2] is ManaSpentFact playPayment
                             && playPayment.RelatedPlayId==action.RelatedPlayId && playPayment.ActionKind==HistoryPaymentKind.Play);
-                    else if(action.Kind is HistoryPlayerActionKind.HeroPower or HistoryPlayerActionKind.TradeCard or HistoryPlayerActionKind.PrepareCard)
+                    else if(action.Kind is HistoryPlayerActionKind.HeroPower or HistoryPlayerActionKind.TradeCard or HistoryPlayerActionKind.PrepareCard or HistoryPlayerActionKind.ForgeCard)
                         Require(action.Sequence>1 && records[action.Sequence-2] is ManaSpentFact actionPayment
                             && actionPayment.EntityId==action.SourceId && actionPayment.ControllerId==action.ControllerId
                             && actionPayment.ActionKind==(action.Kind==HistoryPlayerActionKind.HeroPower ? HistoryPaymentKind.HeroPower
-                                : action.Kind==HistoryPlayerActionKind.TradeCard ? HistoryPaymentKind.Trade : HistoryPaymentKind.Prepare));
+                                : action.Kind==HistoryPlayerActionKind.TradeCard ? HistoryPaymentKind.Trade : action.Kind==HistoryPlayerActionKind.ForgeCard ? HistoryPaymentKind.Forge : HistoryPaymentKind.Prepare));
                     else if(action.Kind is HistoryPlayerActionKind.MinionAttack or HistoryPlayerActionKind.HeroAttack)
                         Require(action.Sequence<records.Length && records[action.Sequence] is AttackStartedFact acceptedAttack
                             && acceptedAttack.AttackerId==action.SourceId && acceptedAttack.ControllerId==action.ControllerId

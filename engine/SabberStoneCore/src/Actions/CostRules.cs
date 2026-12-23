@@ -204,8 +204,13 @@ namespace SabberStoneCore.Actions
             InfinityRules.CopyCost(source, copy);
             if (source._costOverlay == null || source._costOverlay.Modifiers.Count == 0 && source._costOverlay.Payments.Count == 0) return;
             var manager = Overlay(copy);
-            copy.Game.CostState.OverlayCount += source._costOverlay.Modifiers.Count + source._costOverlay.Payments.Count;
-            foreach (var m in source._costOverlay.Modifiers)
+            // A modifier bound to a provider entity instead of an enchantment actor on the source card
+            // (Reckless Experimenter's aura owner) must not survive a copy: the copy either re-earns it
+            // from its own controller's aura or never deserved it (#663).
+            var modifiers = source._costOverlay.Modifiers.Where(m => m.EnchantmentId == 0
+                || source.AppliedEnchantments?.Exists(e => e.Id == m.EnchantmentId) == true).ToArray();
+            copy.Game.CostState.OverlayCount += modifiers.Length + source._costOverlay.Payments.Count;
+            foreach (var m in modifiers)
                 manager.Modifiers.Add(new CostModifier(checked(++copy.Game.CostState.Counter), m.Operator, m.Value,
                     m.ExpiryTurn, CopyEnchantment(source, copy, m.EnchantmentId)));
             foreach (var m in source._costOverlay.Payments)
@@ -213,7 +218,7 @@ namespace SabberStoneCore.Actions
                     m.ExpiryTurn, CopyEnchantment(source, copy, m.EnchantmentId), NextPaymentOrder(copy.Game)));
         }
 
-        private static int CopyEnchantment(Playable source, Playable copy, int id)
+        internal static int CopyEnchantment(Playable source, Playable copy, int id)
         {
             if (id == 0 || source.AppliedEnchantments == null || copy.AppliedEnchantments == null) return 0;
             int index = source.AppliedEnchantments.FindIndex(e => e.Id == id);
@@ -224,10 +229,15 @@ namespace SabberStoneCore.Actions
             return copy.AppliedEnchantments.Where(e => e.Card.Id == original.Card.Id).Skip(ordinal).FirstOrDefault()?.Id ?? 0;
         }
 
+        // A plain card reduction (SCH_333 Nature Studies) lives on the controller-scoped rule, consumed at
+        // payment time like the other one-use rules.
         public static long AddNextCardRule(Controller controller, CostPaymentKind? kind = null,
             CardType? cardType = null, Race? race = null, int? maxEffectiveCost = null,
-            int? setCost = null, int? expiryTurn = null, int enchantmentId = 0)
-            => AddRule(controller, false, kind, cardType, race, maxEffectiveCost, setCost, expiryTurn, enchantmentId);
+            int? setCost = null, int? expiryTurn = null, int enchantmentId = 0, int reduction = 0)
+        {
+            if (reduction < 0) throw new ArgumentOutOfRangeException(nameof(reduction));
+            return AddRule(controller, false, kind, cardType, race, maxEffectiveCost, setCost, expiryTurn, enchantmentId, false, reduction);
+        }
 
         public static long AddNextHeroPowerRule(Controller controller, int? setCost = null,
             CostPaymentKind? kind = null, int? expiryTurn = null, int enchantmentId = 0, int? reduction = null)
@@ -273,14 +283,28 @@ namespace SabberStoneCore.Actions
                 {
                     if (rule.SetCost.HasValue) amount = rule.SetCost.Value;
                     // SetCost first, then the reduction, each rule clamped at zero (two Fencing Coaches stack).
-                    if (rule.OnlyTemporary || rule.HeroPower && rule.Reduction > 0)
+                    if (rule.Reduction > 0)
                         amount = Math.Max(0, amount - rule.Reduction);
                 }
+            // Each drawn Frost Plague taxes the next real hand payment, capped at ten without reducing cards already over ten.
+            if (!(source is HeroPower) && source.Zone == source.Controller.HandZone && amount < 10)
+                amount = Math.Min(10, amount + FrostTaxes(source.Controller).Length);
             // Actual Echo copies keep their floor even when the aura that granted Echo leaves play.
             if (amount == 0 && source.Zone == source.Controller.HandZone && source[GameTag.GHOSTLY] == 1 &&
                 source.Card[GameTag.NON_KEYWORD_ECHO] == 0)
-                return 1;
+                amount = 1;
+            if (source.Zone == source.Controller.HandZone && source is not HeroPower &&
+                source.Game.Player1.BoardZone.Concat(source.Game.Player2.BoardZone).Any(m=>m.Card.Id=="TTN_924"&&!m.IsSilenced&&!m.IsDead&&!m.Untouchable))
+                amount=Math.Max(2,amount);
             return amount;
+        }
+
+        private static readonly Dictionary<int, int> CardCostDivisors = new Dictionary<int, int>();
+
+        internal static void DeclareCardCostDivisor(Card playerEnchantment, int divisor)
+        {
+            if (divisor < 2) throw new ArgumentOutOfRangeException(nameof(divisor));
+            CardCostDivisors.Add(playerEnchantment.AssetId, divisor);
         }
 
         internal static int AfterExternalCostAuras(Playable source, int amount)
@@ -288,7 +312,12 @@ namespace SabberStoneCore.Actions
             if (source.Zone == source.Controller.HandZone)
                 amount -= source.AppliedEnchantments?.Where(e => e.Card.Id == "TIME_030e1")
                     .Sum(e => e[GameTag.TAG_SCRIPT_DATA_NUM_1]) ?? 0;
-            return Math.Max(0, amount - DeathwingDiscount(source));
+            amount = Math.Max(0, amount - DeathwingDiscount(source));
+            if (CardCostDivisors.Count != 0 && !(source is HeroPower) && source.Controller.AppliedEnchantments != null)
+                foreach (var actor in source.Controller.AppliedEnchantments)
+                    if (CardCostDivisors.TryGetValue(actor.Card.AssetId, out int divisor))
+                        amount /= divisor;
+            return amount;
         }
 
         public static int EffectiveCost(IPlayable source) => source.Cost;
@@ -320,11 +349,11 @@ namespace SabberStoneCore.Actions
             var applied = new System.Collections.Generic.List<CostOneUseRule>();
             int running = numeric;
             foreach (var rule in payer.Game.CostState.Rules)
-                if ((rule.SetCost.HasValue || rule.OnlyTemporary || rule.HeroPower && rule.Reduction > 0)
+                if ((rule.SetCost.HasValue || rule.Reduction > 0 || rule.OnlyTemporary)
                     && Matches(rule, source, running))
                 {
                     if (rule.SetCost.HasValue) running = rule.SetCost.Value;
-                    if (rule.OnlyTemporary || rule.HeroPower && rule.Reduction > 0)
+                    if (rule.Reduction > 0)
                         running = Math.Max(0, running - rule.Reduction);
                     applied.Add(rule);
                 }
@@ -401,6 +430,13 @@ namespace SabberStoneCore.Actions
             ConsumeRules(payer, quote);
             if (!(source is HeroPower) && source.Zone == payer.HandZone)
             {
+                var taxes=FrostTaxes(payer);
+                if(taxes.Length>0)
+                {
+                    var before=Capture(payer.HandZone.OfType<Playable>());
+                    foreach(var tax in taxes)tax.Remove();
+                    Publish(before);
+                }
                 var grants = OpponentHealthGrants(payer);
                 if (grants.Length > 0)
                 {
@@ -411,6 +447,16 @@ namespace SabberStoneCore.Actions
             }
             if (quote.Kind == OpponentHealth && payer.Opponent.Hero.ToBeDestroyed) payer.Game.GraveYard();
             return true;
+        }
+
+        private static Enchantment[] FrostTaxes(Controller owner) => owner.AppliedEnchantments?
+            .Where(e=>e.Card.Id=="TTN_450e").ToArray() ?? Array.Empty<Enchantment>();
+
+        internal static void GrantFrostTax(Controller owner,IPlayable source)
+        {
+            var before=Capture(owner.HandZone.OfType<Playable>());
+            Generic.AddEnchantmentBlock(owner.Game,Cards.FromId("TTN_450e"),source,owner);
+            Publish(before);
         }
 
         internal static void ConsumeRules(Controller payer, CostQuote quote)

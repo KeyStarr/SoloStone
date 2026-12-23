@@ -20,6 +20,34 @@ internal static class ReviewRegressions
         using var stream = File.Create(path);
         new XmlSerializer(typeof(LocalProfileData)).Serialize(stream, data);
     }
+    internal static void WildPrintings()
+    {
+        const string rag = "EX1_298";
+        Check(LocalDecks.IsLegalWildCard(rag) && !LocalCardCatalog.IsStandardId(rag)
+            && LocalCrafting.GetIneligibility(rag) == CraftIneligibility.None
+            && NativeUIProjection.IsNativeCollectible(rag, null)
+            && NativeUIProjection.NativeCollectiblePool(LocalCrafting.CraftableCardIds).Contains(rag)
+            && NativeUIProjection.NativeFallbackSet(true, rag, (int)Cards.FromId(rag).Set) == NativeUIProjection.NativeLegacySet,
+            "Ragnaros is a craftable Wild original in the native collection");
+        LocalDecks.WildDraft("Ragnaros", "HERO_08", new[] { rag }, null, complete: false);
+
+        var knights = new[] { "EX1_002", "CORE_EX1_002" };
+        var hunters = new[] { "EX1_005", "CORE_EX1_005" };
+        Check(NativeUIProjection.DeckCopyLimitReached(knights.Take(1), knights[1])
+            && NativeUIProjection.DeckCopyLimitReached(hunters, hunters[0]),
+            "native Wild editor counts Core and Legacy copies together");
+        Check(!LocalCoreProgression.ById.ContainsKey("CORE_CS2_231")
+            && !LocalCardCatalog.WithinCopyLimits(new[] { "CS2_231", "CS2_231", "CORE_CS2_231" }),
+            "a rotated Core reprint still counts as a copy outside the unlock schedule");
+        Reject(() => LocalDecks.WildDraft("Mixed", "HERO_08", knights, null, complete: false));
+        Reject(() => LocalDecks.WildDraft("Mixed", "HERO_08", hunters.Append(hunters[0]).ToArray(), null, complete: false));
+        LocalDecks.WildDraft("Mixed", "HERO_08", hunters, null, complete: false);
+        var legacyDeck = LocalDecks.Get("mage").CardIds.Take(28).Concat(knights).ToArray();
+        var stored = LocalDecks.WildDraft("Old", "HERO_08", legacyDeck, null, complete: true, stored: true);
+        Check(stored.CardIds.SequenceEqual(legacyDeck), "old over-limit Wild decks remain editable");
+        Reject(() => stored.Build());
+    }
+
     internal static void Run(string root)
     {
         var failures = new List<string>();
@@ -28,6 +56,7 @@ internal static class ReviewRegressions
             catch (Exception error) { failures.Add(name + ": " + error.Message); }
         }
         bool source = LocalCoreProgression.AvailableCards.Count != 0;
+        if (source) Test("Wild Hall of Fame availability and reprint limits", WildPrintings);
         Test("counterpart copy limits and preserved invalid drafts", () => {
             Check(NativeUIProjection.DeckCopyCount(new[] { "CS2_029", "CORE_CS2_029" }, "CS2_029") == 2
                 && NativeUIProjection.DeckCopyCount(new[] { "CS2_029", "CORE_CS2_029" }, "CORE_CS2_029") == 2,
@@ -173,19 +202,19 @@ internal static class ReviewRegressions
             Directory.CreateDirectory(path + ".tmp");
             int refreshes = 0;
             bool rejected = false;
-            try { NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => refreshes++, out _); }
+            try { NativeUIProjection.AcknowledgeAndRefreshRewards(profile, match.Id, bonusCardId => refreshes++, out _); }
             catch (IOException) { rejected = true; }
             catch (UnauthorizedAccessException) { rejected = true; }
             Check(rejected && refreshes == 0 && profile.PendingRewardPresentation != null, "refresh ran before failed commit");
             Directory.Delete(path + ".tmp");
             bool sawCommitted = false;
-            Check(NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => {
+            Check(NativeUIProjection.AcknowledgeAndRefreshRewards(profile, match.Id, bonusCardId => {
                 sawCommitted = Read(path).PendingRewardPresentationId == null;
                 throw new InvalidOperationException("native unavailable");
             }, out var error), "ack was not committed");
             Check(sawCommitted && error?.Message == "native unavailable" && profile.PendingRewardPresentation == null,
                 "refresh failure lost acknowledgement or error");
-            Check(!NativeUIProjection.AcknowledgeAndRefreshCore(profile, match.Id, () => refreshes++, out error)
+            Check(!NativeUIProjection.AcknowledgeAndRefreshRewards(profile, match.Id, bonusCardId => refreshes++, out error)
                 && error == null, "retry must remain acknowledged");
             Check(profile.Begin("mage", "priest", 8) != null, "refresh failure blocked match start");
         });

@@ -55,7 +55,7 @@ namespace SabberStoneCore.Actions
             var recipients = targets.Where(t => t != null).ToArray();
             if (recipients.Length == 0) return;
             var owner = modifiers ?? source.Controller;
-            var grants = owner.AppliedEnchantments?.Where(e => e.Card.Id == "CATA_301e").ToArray()
+            var grants = owner.AppliedEnchantments?.Where(e => e.Card.Id == "CATA_301e" || e.Card.Id == "YOG_300e").ToArray()
                 ?? Array.Empty<Enchantment>();
             bool converted = owner.RestoreToDamage || grants.Length > 0;
             // Snapshot and consume before any recipient reactions; prevented/full-health attempts still consume.
@@ -74,6 +74,9 @@ namespace SabberStoneCore.Actions
                 var game = source.Game;
                 if (game.TriggerManager.Events.HasSubscribers<HealIntentEvent>())
                 {
+                    // #470: snapshot full Health before the intent event. Wilted Shadow's attack resolves inside
+                    // the event; a target that started undamaged must still restore 0, not the fresh wound.
+                    bool wasFullHealth = target.Damage == 0;
                     game.TaskQueue.StartEvent();
                     var previous = game.CurrentEventData;
                     try
@@ -85,6 +88,7 @@ namespace SabberStoneCore.Actions
                     finally { game.CurrentEventData = previous; game.TaskQueue.EndEvent(); }
                     if (game.State == State.COMPLETE || target is Hero h && h.ToBeDestroyed
                         || target is Minion m && m.Zone.Type != Zone.PLAY) continue;
+                    if (wasFullHealth) continue;
                 }
                 if (SpellDamageRules.PreventsHealing(target)) continue;
                 RecordHealing(source,target,Math.Min(target.Damage,heal));

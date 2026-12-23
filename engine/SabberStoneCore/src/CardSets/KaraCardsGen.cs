@@ -304,7 +304,7 @@ namespace SabberStoneCore.CardSets
 			}));
 
 			// ---------------------------------------- MINION - PRIEST
-			// [KAR_204] Onyx Bishop - COST:5 [ATK:3/HP:4]
+			// [KAR_204] Onyx Bishop - COST:4 [ATK:3/HP:4]
 			// - Set: kara, Rarity: rare
 			// --------------------------------------------------------
 			// Text: <b>Battlecry:</b> Summon a friendly minion that died this game.
@@ -846,17 +846,17 @@ namespace SabberStoneCore.CardSets
 			// GameTag:
 			// - ELITE = 1
 			// --------------------------------------------------------
-			cards.Add("KAR_096", new CardDef(new Power
+			cards.Add("KAR_096", new CardDef
 			{
-				Trigger = new Trigger(TriggerType.GAME_START)
+				Configure = card =>
 				{
-					TriggerActivation = TriggerActivation.DECK,
-					RemoveAfterTriggered = true,
-					SingleTask = ComplexTask.Create(
+					var addLegendaries = ComplexTask.Create(
 						new RandomMinionTask(GameTag.RARITY, (int)Rarity.LEGENDARY, 5, RelaSign.EQ, true, true),
-						new AddStackTo(EntityType.DECK))
+						new AddStackTo(EntityType.DECK));
+					StartOfGameRules.Declare(card, source =>
+						source.Game.TaskQueue.Enqueue(addLegendaries, source.Controller, source, null));
 				}
-			}));
+			});
 
 			// --------------------------------------- MINION - NEUTRAL
 			// [KAR_097] Medivh, the Guardian - COST:8 [ATK:7/HP:7]

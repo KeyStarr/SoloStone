@@ -21,7 +21,8 @@ namespace SabberStoneCore.Actions
         private static readonly string[] Actors = { "TTN_719e1", "TTN_719e3", "TTN_719e", "TTN_719e4",
             "TTN_719e5", "TTN_719e2", "TTN_719e7", "TTN_719e6" };
 
-        internal static bool RetainActor(Card card) => Actors.Contains(card.Id)
+        internal static bool IsSparkbotAttachment(Card card) => Actors.Contains(card.Id);
+        internal static bool RetainActor(Card card) => IsSparkbotAttachment(card)
             || card.Id == "BE_996e" || card.Id == "JAIL_101e" || card.Id == "TLC_465e";
         internal static bool HasState(Minion minion) => minion[State] != 0 || minion.Card.Id == "CATA_206";
 
@@ -31,6 +32,9 @@ namespace SabberStoneCore.Actions
         public static GameTag[] Eligible(Minion minion) => minion.Untouchable ? Array.Empty<GameTag>() : Pool.Where(k => !Active(minion, k)
             && (k != GameTag.RUSH || minion.Game.CurrentPlayer == minion.Controller
                 && minion.NumAttacksThisTurn == 0 && !minion.CanAttack)).ToArray();
+
+        internal static bool HideGrant(Card card, IPlayable creator) =>
+            creator?.Card.Id == "EDR_849" && Actors.Contains(card.Id);
 
         public static int GiveRandom(Minion target, IPlayable source, int count)
         {
@@ -61,9 +65,23 @@ namespace SabberStoneCore.Actions
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             var keyword = Pool[index];
-            card.Power = new Power { Enchant = keyword == Elusive
-                ? new Enchant(Effects.CantBeTargetedBySpellsAndHeroPowers)
-                : new Enchant(keyword, EffectOperator.SET, 1) };
+            // The same actor is used by the original Magnetic Sparkbot and unrelated
+            // Bonus Effect grants. Only Magnetic supplies attack/health script values.
+            var keywordEffect = keyword == Elusive ? Effects.CantBeTargetedBySpellsAndHeroPowers
+                : (IEffect)new Effect(keyword, EffectOperator.SET, 1);
+            card.Power = new Power
+            {
+                Enchant = new Enchant(new[] { Effects.Attack_N(0), Effects.Health_N(0), keywordEffect })
+                {
+                    UseScriptTag = true
+                }
+            };
+        }
+
+        internal static void ActivateKeywordGrant(Card card, IEntity target)
+        {
+            // Preserve the existing grant's wire behavior: it carries no stat changes.
+            new Enchant(card.Power.Enchant.Effects[2]).ActivateTo(target);
         }
 
         private static void Set(Minion target, GameTag keyword, bool active)

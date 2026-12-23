@@ -275,11 +275,13 @@ namespace SabberStoneCore.Model.Entities
                     Game.PowerHistory.Add(PowerHistoryBuilder.ShowEntity(playable));
 				if (_logging)
 					Game.Log(LogLevel.DEBUG, BlockType.TRIGGER, "Entity", !Game.Logging? "":$"{this} set data {t} to {value}");
-				if (_history && ((int)t < 1000 || t == GameTag.TAG_SCRIPT_DATA_NUM_6 || t == Actions.TemporaryRules.Temporary || t == GameTag.DORMANT || t == GameTag.DORMANT_VISUAL || t == GameTag.DORMANT_AWAKENED_THIS_TURN || t == GameTag.REBORN || t == GameTag.HAS_BEEN_REBORN
+				if (_history && ((int)t < 1000 || t == GameTag.TAG_SCRIPT_DATA_NUM_3 || t == GameTag.TAG_SCRIPT_DATA_NUM_4
+                    || t == GameTag.TAG_SCRIPT_DATA_NUM_6 || t == Actions.TemporaryRules.Temporary || t == GameTag.DORMANT || t == GameTag.DORMANT_VISUAL || t == GameTag.DORMANT_AWAKENED_THIS_TURN || t == GameTag.REBORN || t == GameTag.HAS_BEEN_REBORN || t == GameTag.SPELLBURST
                     || t == GameTag.REWIND || t == GameTag.USED_REWIND || t == Actions.CombatRules.Tag4128
                     || t == Actions.BonusEffects.Keyword1 || t == Actions.BonusEffects.Keyword2
                     || t == GameTag.PREPARE || t == GameTag.DECK_ACTION_COST || t == GameTag.PREPARING
                     || t == GameTag.LOCATION_ACTION_COST || t == GameTag.LOCATION_ACTION_COOLDOWN
+                    || t == GameTag.ALTERNATE_MOUSE_OVER_CARD || t == GameTag.ENCHANTMENT_BANNER_TEXT
                     || (int)t == 4239 || (int)t == 4240
                     || t == GameTag.PREPARED || t == GameTag.IS_USING_PREPARE_OPTION || t == GameTag.PREPARE_REVEALED
                     || ((t == GameTag.QUEST_REWARD_DATABASE_ID || t == GameTag.REPEATABLE)
@@ -341,16 +343,18 @@ namespace SabberStoneCore.Model.Entities
 			IDictionary<GameTag, int> tags = null,
 			in IZone zone = null, in int id = -1, in int zonePos = -1,
 			in IEntity creator = null, int rebornFrom = 0)
-		    => Create(controller, Loader.ClassicMatchCatalog.Resolve(controller.Game, card), tags, zone, id, zonePos, creator, rebornFrom);
+		    => Create(controller, controller.Game.MatchCard(card), tags, zone, id, zonePos, creator, rebornFrom);
 
-        private static IPlayable Create(in Controller controller, in Card card, IDictionary<GameTag, int> tags,
+        private static IPlayable Create(in Controller controller, Card card, IDictionary<GameTag, int> tags,
             in IZone zone, in int id, in int zonePos, in IEntity creator, int rebornFrom)
         {
             Game game = controller.Game;
+            card = game.CardForHistoricalReplay(card);
             var currentOptions = id >= 0 && game.IdEntityDic.TryGetValue(id, out var previous)
                 ? previous.ChooseOnePlayables : null;
 
 			tags = tags ?? new EntityData();
+            if (Actions.TitansAnomalyRules.Golden(controller.Game, card)) tags[GameTag.PREMIUM] = 1;
 			//tags[GameTag.CARD_ID] = card.AssetId;
 
 			//if (creator != null)
@@ -364,8 +368,7 @@ namespace SabberStoneCore.Model.Entities
 					break;
 
 				case CardType.MINION:
-					Card minionDefinition = game.CardForHistoricalReplay(card);
-					result = new Minion(in controller, in minionDefinition, in tags, in id);
+					result = new Minion(in controller, in card, in tags, in id);
 					break;
 
 				case CardType.SPELL:
