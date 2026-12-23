@@ -19,10 +19,17 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
         /// <summary>Registered recipe computes offers once; any continuation values belong in its saved stack.</summary>
         public DiscoverThenContinueTask(Func<Game, Controller, IEntity, TaskStack, Card[]> offers,
-            Action<IEntity,IPlayable> prepareOffer = null)
+            Action<IEntity,IPlayable> prepareOffer = null) : this(offers, prepareOffer, false) { }
+
+        public DiscoverThenContinueTask(Func<Game, Controller, IEntity, TaskStack, Card[]> offers,
+            bool markDiscover) : this(offers, null, markDiscover) { }
+
+        private DiscoverThenContinueTask(Func<Game, Controller, IEntity, TaskStack, Card[]> offers,
+            Action<IEntity,IPlayable> prepareOffer, bool markDiscover)
         {
             _offers = offers ?? throw new ArgumentNullException(nameof(offers));
             if (prepareOffer != null) OfferPreparations[offers] = prepareOffer;
+            if (markDiscover) MarkedDiscovers[this] = 0;
         }
         // Definition callbacks are installed recipes; they must not alter the historical task field layout.
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Func<Game, Controller, IEntity, TaskStack, Card[]>, Action<IEntity,IPlayable>>
@@ -40,16 +47,22 @@ namespace SabberStoneCore.Tasks.SimpleTasks
         private readonly int _offerCount;
         private readonly string _discount;
         private readonly int _reductionBudget;
+        // A true Discover (e.g. Madame Lazul) also counts for history and Discover-triggered effects; enemy-hand
+        // looks (Ancient Augur, Inspector Murloc Holmes) and guesses stay unmarked. Kept in a static registry like
+        // OfferPreparations so the historical SnapshotSchema task field layout stays unchanged.
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<DiscoverThenContinueTask, byte>
+            MarkedDiscovers = new System.Collections.Concurrent.ConcurrentDictionary<DiscoverThenContinueTask, byte>();
 
         public DiscoverThenContinueTask(DiscoverEntitySource source, DiscoverEntityAction action = DiscoverEntityAction.Select,
             RejectedOfferAction rejected = RejectedOfferAction.Keep, int count = 3, string discount = null,
-            OfflinePoolFilter? fallback = null, int? recipeDbfId = null)
+            OfflinePoolFilter? fallback = null, int? recipeDbfId = null, bool markDiscover = false)
         {
             if (!Enum.IsDefined(typeof(DiscoverEntitySource), source) || !Enum.IsDefined(typeof(DiscoverEntityAction), action)
                 || !Enum.IsDefined(typeof(RejectedOfferAction), rejected) || count < 1 || count > 4)
                 throw new ArgumentOutOfRangeException(nameof(source));
             EntitySource = source; _entityAction = action; _rejected = rejected; _offerCount = count;
             _discount = discount; _poolFilter = fallback; _recipeDbfId = recipeDbfId;
+            if (markDiscover) MarkedDiscovers[this] = 0;
         }
 
         public DiscoverThenContinueTask(OfflinePoolFilter filter, PoolCostBinding costBinding = PoolCostBinding.None,
@@ -91,6 +104,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                 stack.Playables = Array.Empty<IPlayable>();
                 if (offers.Length > 0)
                     Actions.Generic.CreateChoiceCards(controller, source, null, ChoiceType.GENERAL, ChoiceAction.STACK, offers, null);
+                if (controller.Choice != null && MarkedDiscovers.ContainsKey(this)) game.Facts.MarkDiscover(controller.Choice);
                 if (controller.Choice != null && OfferPreparations.TryGetValue(_offers,out var prepareOffer))
                     foreach (int id in controller.Choice.Choices) prepareOffer(source,game.IdEntityDic[id]);
                 result = TaskState.COMPLETE;
@@ -98,7 +112,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             else if (EntitySource.HasValue)
             {
                 if (stack.Playables?.Count > 0) stack.Playables = new List<IPlayable>();
-                DiscoverRealRules.Open(controller, source, EntitySource.Value, _offerCount, _poolFilter, _recipeDbfId);
+                if (DiscoverRealRules.Open(controller, source, EntitySource.Value, _offerCount, _poolFilter, _recipeDbfId)
+                    && MarkedDiscovers.ContainsKey(this))
+                    game.Facts.MarkDiscover(controller.Choice);
                 result = TaskState.COMPLETE;
             }
             else if (_poolFilter.HasValue)

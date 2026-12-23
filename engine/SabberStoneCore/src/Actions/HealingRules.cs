@@ -11,6 +11,13 @@ namespace SabberStoneCore.Actions
 {
     public static class HealingRules
     {
+        private static readonly Dictionary<int,SabberStoneCore.Tasks.ISimpleTask> OverhealEffects=new();
+        internal static void DeclareOverheal(Card card,SabberStoneCore.Tasks.ISimpleTask effect)=>OverhealEffects.Add(card.AssetId,effect);
+        private static void Overheal(ICharacter recipient,int amount)
+        {
+            if(amount<=0||recipient is not Minion m||m.IsSilenced||m.IsDormant||m.Zone!=m.Controller.BoardZone||!OverhealEffects.TryGetValue(m.Card.AssetId,out var task))return;
+            task.Process(m.Game,m.Controller,m,null,new TaskStack());
+        }
         private const GameTag LifestealDepth = (GameTag)31280;
         private const GameTag LifestealTotal = (GameTag)31281;
         private const GameTag ConvertedHeal = (GameTag)31282;
@@ -74,6 +81,9 @@ namespace SabberStoneCore.Actions
                 var game = source.Game;
                 if (game.TriggerManager.Events.HasSubscribers<HealIntentEvent>())
                 {
+                    // #470: snapshot full Health before the intent event. Wilted Shadow's attack resolves inside
+                    // the event; a target that started undamaged must still restore 0, not the fresh wound.
+                    bool wasFullHealth = target.Damage == 0;
                     game.TaskQueue.StartEvent();
                     var previous = game.CurrentEventData;
                     try
@@ -85,10 +95,13 @@ namespace SabberStoneCore.Actions
                     finally { game.CurrentEventData = previous; game.TaskQueue.EndEvent(); }
                     if (game.State == State.COMPLETE || target is Hero h && h.ToBeDestroyed
                         || target is Minion m && m.Zone.Type != Zone.PLAY) continue;
+                    if (wasFullHealth) { if(!SpellDamageRules.PreventsHealing(target))Overheal(target,heal); continue; }
                 }
                 if (SpellDamageRules.PreventsHealing(target)) continue;
+                int excess=Math.Max(0,heal-target.Damage);
                 RecordHealing(source,target,Math.Min(target.Damage,heal));
                 ((Character)target).ApplyHeal(source, heal);
+                Overheal(target,excess);
             }
         }
 

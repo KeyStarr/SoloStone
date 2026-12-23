@@ -67,7 +67,7 @@ namespace SabberStoneCore.Model.Entities
             }
 			if (target == null)
 			{
-				if (Card.MustHaveTargetToPlay)
+				if (Actions.QuickdrawRules.RequiresTarget(this, Card))
 				{
 					// target reqiuired for this card
 					Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Targeting", !Game.Logging ? "" :
@@ -227,9 +227,12 @@ namespace SabberStoneCore.Model.Entities
 			}
 		}
 
-		public ICharacter GetRandomValidTarget()
+		public ICharacter GetRandomValidTarget() => GetRandomValidTarget(null);
+
+		internal ICharacter GetRandomValidTarget(ICharacter excluded)
 		{
 			List<ICharacter> validTargets = GetValidPlayTargets();
+			if (excluded != null) validTargets.Remove(excluded);
 			if (validTargets.Count == 0)
 				return null;
 

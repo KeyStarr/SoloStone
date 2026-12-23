@@ -127,11 +127,14 @@ internal static class ClassHeroesProof
         var legacyMinions = Offer(legacyMage, legacyMage.Player1, new DiscoverTask(DiscoverType.MINION));
         long legacyMinionRng = legacyMage.Random.NextLong();
         Offer(legacyMage, legacyMage.Player1, new DiscoverTask(DiscoverType.OP_HERO));
-        // NewGame uses unversioned replay. Independently exclude Wave 7 from the pre-wave roster.
+        // NewGame uses unversioned replay. Independently exclude post-legacy Wild waves (Wave 7 + Scholomance) from the pre-wave roster.
         var outland = new HashSet<string>();
         SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple.BtDemonHunterCards.Apply(
             (_, id, _) => { if (Cards.FromId(id).Collectible) outland.Add(id); });
         Check(outland.Count == 24, "Wave 7 adds 24 Demon Hunter collectibles");
+        SabberStoneCore.CardSets.Client.Sets.Wild.ScholomanceDemonHunterCards.Apply(
+            (_, id, _) => { if (Cards.FromId(id).Collectible) outland.Add(id); });
+        Check(outland.Count == 37, "Wave 7 + Scholomance add 37 Demon Hunter collectibles");
         foreach (var format in new[] { FormatType.FT_WILD, FormatType.FT_STANDARD, FormatType.FT_WILD })
         foreach (int seed in new[] { 7, 123 })
         {
@@ -434,7 +437,8 @@ internal static class ClassHeroesProof
     {
         player.Choice = null;
         var state = task.Process(game, player, player.Hero, null);
-        var offered = player.Choice?.Choices.Select(id => game.IdEntityDic[id].Card).ToArray() ?? Array.Empty<Card>();
+        // Historical replay clones changed printings on Entity.Create; normalize back to canonical Card definitions.
+        var offered = player.Choice?.Choices.Select(id => Cards.FromId(game.IdEntityDic[id].Card.Id)).ToArray() ?? Array.Empty<Card>();
         Check(state == (expected.Length == 0 ? TaskState.STOP : TaskState.COMPLETE)
             && offered.Length == Math.Min(3, expected.Length)
             && offered.Distinct().Count() == offered.Length && offered.All(expected.Contains), message);

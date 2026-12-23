@@ -90,6 +90,15 @@ namespace SabberStoneCore.Model.Entities
 
 		public override int AttackDamage => Actions.DamageArithmetic.Add(base.AttackDamage, Game.CurrentPlayer != Controller ? 0 : Weapon?.AttackDamage ?? 0);
 
+        internal int AttackWithoutWeapon =>
+            Actions.DamageArithmetic.Cap((long)(_modifiedATK ?? Card.ATK) + (AuraEffects?.ATK ?? 0));
+
+        internal void RecordHeistAttackGain(int previous)
+        {
+            if (ReferenceEquals(Controller.Hero, this))
+                Game.Facts.HeistProgress(Controller, HeistProgressKind.HeroAttack, AttackWithoutWeapon - previous);
+        }
+
 		public int TotalAttackDamage => AttackDamage/* + (Weapon?.AttackDamage ?? 0)*/;
 
 		public override bool CanAttack
@@ -164,6 +173,7 @@ namespace SabberStoneCore.Model.Entities
 				UpdateAttackReadinessAfterAttackLimitChange(previousLimit);
 			}
 
+            Game.Facts.HeistProgress(Controller, HeistProgressKind.WeaponEquipped);
 			Game.TriggerManager.OnEquipWeaponTrigger(weapon);
 		}
 
@@ -206,6 +216,30 @@ namespace SabberStoneCore.Model.Entities
 			removedWeapon.PublishArmorAttackChange(previousWeaponAttack);
 			UpdateAttackReadinessAfterAttackLimitChange(previousLimit);
 		}
+
+        internal Weapon DetachBorrowedWeapon()
+        {
+            var weapon = Weapon;
+            if (weapon == null) return null;
+            int previousLimit = AttackLimit;
+            int attack = weapon.AttackDamage;
+            Actions.WeaponBorrowRules.SuspendBindings(weapon);
+            foreach (var actor in weapon.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
+                Actions.WeaponBorrowRules.SuspendBindings(actor);
+            Weapon = null;
+            EquippedWeapon = 0;
+            weapon.PublishArmorAttackChange(attack);
+            UpdateAttackReadinessAfterAttackLimitChange(previousLimit);
+            return weapon;
+        }
+
+        internal void RestoreBorrowedWeapon(Weapon weapon)
+        {
+            Actions.WeaponBorrowRules.ResumeBindings(weapon);
+            foreach (var actor in weapon.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
+                Actions.WeaponBorrowRules.ResumeBindings(actor);
+            AddWeapon(weapon);
+        }
 
 		public override IPlayable Clone(in Controller controller)
 		{

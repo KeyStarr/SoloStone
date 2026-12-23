@@ -66,7 +66,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented=true;
             card.Power=new Power { PowerTask=new CustomTask((g,c,s,t,stack)=>{
-                foreach(var m in c.BoardZone.GetAll().Concat(c.Opponent.BoardZone.GetAll()).Where(m=>Ysera.Contains(m.Card.Id)).ToArray())m.Destroy();
+                foreach(var m in c.Opponent.BoardZone.Interactable.Where(m=>Ysera.Contains(m.Card.Id)).ToArray())m.Destroy();
                 g.DeathProcessingAndAuraUpdate();
                 new EffectContext(g,c.Id,s.Id,stack:stack).DamageBatch(c.Opponent.BoardZone.GetAll().Cast<ICharacter>()
                     .Append(c.Opponent.Hero).Where(m=>!m.IsDead).Select(m=>m.Id).ToArray(),5,spellDamage:true);
@@ -93,6 +93,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.SetPlayRequirements(new Dictionary<PlayReq,int>{{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}});
             card.Power=new Power {PowerTask=new CustomTask((g,c,s,t,stack)=>{
                 if (t is not Minion minion) return;
+                if (CoopRules.LockedOnBoard(g, minion)) return;
                 var owner = minion.Controller;
                 minion.Zone.Remove(minion);
                 minion.Reset();

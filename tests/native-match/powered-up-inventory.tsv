@@ -1650,11 +1650,11 @@ TIME_433	N	no pre-play condition (unconditional, scaling or target-limited effec
 TIME_434	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Temporal Traveler
 TIME_434t	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Temporal Shadow
 TIME_441	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Aeon Rend
+TIME_442	N	target-limited or unconditional payload effect; no pre-play condition	existing	Timeway Warden
+TIME_442e	N	not a conditional hand play: token, enchantment or trigger	existing	Eternal Imprisonment
 TIME_443	G	deck contains no minions	existing	Hounds of Fury
 TIME_443t	N	no pre-play condition (forced combat, trigger, Deathrattle or token)	existing	Sargeran Felhound
 TIME_443t2	N	no pre-play condition (forced combat, trigger, Deathrattle or token)	existing	Sargeran Felhound
-TIME_442	N	target-limited or unconditional payload effect; no pre-play condition	existing	Timeway Warden
-TIME_442e	N	not a conditional hand play: token, enchantment or trigger	existing	Eternal Imprisonment
 TIME_447	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Power Word: Barrier
 TIME_447e2	N	not a hand play effect: enchantment, trigger, deathrattle or aura	existing	Barrier
 TIME_448	G	deck has no minions	existing	Solitude
@@ -1895,6 +1895,35 @@ TRL_348t	N	no pre-play condition (unconditional, scaling or target-limited effec
 TSC_076t	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Worn Statue
 TSC_076t2	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Living Statue
 TSC_076t3	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Pristine Statue
+TTN_075	N	Titan body and ability actor; not conditional hand play	existing	Norgannon
+TTN_075t	N	Titan body and ability actor; not conditional hand play	existing	Progenitor's Power
+TTN_075t2	N	Titan body and ability actor; not conditional hand play	existing	Ancient Knowledge
+TTN_075t3	N	Titan body and ability actor; not conditional hand play	existing	Unlimited Potential
+TTN_092	N	Titan card or ability actor; no conditional hand play effect	existing	Aggramar, the Avenger
+TTN_092e	N	Titan card or ability actor; no conditional hand play effect	existing	Scouring
+TTN_092e2	N	Titan card or ability actor; no conditional hand play effect	existing	Commanding
+TTN_092e2t	N	Titan card or ability actor; no conditional hand play effect	existing	Vry'kul Enforcer
+TTN_092e3	N	Titan card or ability actor; no conditional hand play effect	existing	Swiftness
+TTN_092t	N	Titan card or ability actor; no conditional hand play effect	existing	Taeshalach
+TTN_092t1	N	Titan card or ability actor; no conditional hand play effect	existing	Maintain Order
+TTN_092t2	N	Titan card or ability actor; no conditional hand play effect	existing	Commanding Presence
+TTN_092t3	N	Titan card or ability actor; no conditional hand play effect	existing	Swift Slash
+TTN_415	N	Titan card or ability actor; no conditional hand play effect	existing	Khaz'goroth
+TTN_415e	N	Titan card or ability actor; no conditional hand play effect	existing	Heat Treatment
+TTN_415t	N	Titan card or ability actor; no conditional hand play effect	existing	Titanforge
+TTN_415t2	N	Titan card or ability actor; no conditional hand play effect	existing	Tempering
+TTN_415t2e	N	not a hand play effect: enchantment	existing	Warforged
+TTN_415t2e2	N	not a hand play effect: enchantment	existing	Battle Hardened
+TTN_415t3	N	Titan card or ability actor; no conditional hand play effect	existing	Heart of Flame
+TTN_415te	N	not a hand play effect: enchantment	existing	Titanforged
+TTN_429	N	Titan body and ability actor; not conditional hand play	existing	Aman'Thul
+TTN_429t	N	Titan body and ability actor; not conditional hand play	existing	Shape the Stars
+TTN_429t2	N	Titan body and ability actor; not conditional hand play	existing	Strike from History
+TTN_429t3	N	Titan body and ability actor; not conditional hand play	existing	Vision of Heroes
+TTN_717	N	Algalon and private hero power choice, not conditional hand play	existing	Algalon the Observer
+TTN_717t	N	Algalon and private hero power choice, not conditional hand play	existing	Algalon's Vision
+TTN_717t2	N	Algalon and private hero power choice, not conditional hand play	existing	Keep on Top!
+TTN_717t3	N	Algalon and private hero power choice, not conditional hand play	existing	Put on Bottom!
 TTN_719e	N	not a hand play effect: enchantment, trigger, deathrattle or aura	existing	Sparkbot
 TTN_719e1	N	not a hand play effect: enchantment, trigger, deathrattle or aura	existing	Sparkbot
 TTN_719e2	N	not a hand play effect: enchantment, trigger, deathrattle or aura	existing	Sparkbot
@@ -1903,7 +1932,42 @@ TTN_719e4	N	not a hand play effect: enchantment, trigger, deathrattle or aura	ex
 TTN_719e5	N	not a hand play effect: enchantment, trigger, deathrattle or aura	existing	Sparkbot
 TTN_719e6	N	not a hand play effect: enchantment, trigger, deathrattle or aura	existing	Sparkbot
 TTN_719e7	N	not a hand play effect: enchantment, trigger, deathrattle or aura	existing	Sparkbot
+TTN_721	N	Titan card or ability actor; no conditional hand play effect	existing	V-07-TR-0N Prime
+TTN_721t	N	Titan card or ability actor; no conditional hand play effect	existing	Attach the Cannons!
+TTN_721t1	N	Titan card or ability actor; no conditional hand play effect	existing	Full Power!
+TTN_721t1e	N	not a hand play effect: enchantment	existing	Plating Reinforced!
+TTN_721t2	N	Titan card or ability actor; no conditional hand play effect	existing	Maximize Defenses!
+TTN_721t2e2	N	not a hand play effect: enchantment	existing	Sneak Attack!
+TTN_721te	N	not a hand play effect: enchantment	existing	Cannons Armed!
+TTN_737	N	Titan body and ability actor; not conditional hand play	existing	The Primus
+TTN_737t	N	Titan body and ability actor; not conditional hand play	existing	Runes of Blood
+TTN_737t1	N	Titan body and ability actor; not conditional hand play	existing	Runes of the Unholy
+TTN_737t3	N	Titan body and ability actor; not conditional hand play	existing	Runes of Frost
+TTN_800	N	Titan body and ability actor; not conditional hand play	existing	Golganneth, the Thunderer
+TTN_800t	N	Titan body and ability actor; not conditional hand play	existing	Roaring Oceans
+TTN_800t2	N	Titan body and ability actor; not conditional hand play	existing	Lord of Skies
+TTN_800t3	N	Titan body and ability actor; not conditional hand play	existing	Shargahn's Wrath
 TTN_843t1	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Invading Felbat
+TTN_858	N	Titan body and ability actor; not conditional hand play	existing	Amitus, the Peacekeeper
+TTN_858t1	N	Titan body and ability actor; not conditional hand play	existing	Reinforced
+TTN_858t2	N	Titan body and ability actor; not conditional hand play	existing	Empowered
+TTN_858t3	N	Titan body and ability actor; not conditional hand play	existing	Pacified
+TTN_862	N	Titan body and ability actor; not conditional hand play	existing	Argus, the Emerald Star
+TTN_862t1	N	Titan body and ability actor; not conditional hand play	existing	Crystal Carving
+TTN_862t2	N	Titan body and ability actor; not conditional hand play	existing	Show of Force
+TTN_862t3	N	Titan body and ability actor; not conditional hand play	existing	Argunite Army
+TTN_903	N	Titan card or ability actor; no conditional hand play effect	existing	Eonar, the Life-Binder
+TTN_903t	N	Titan card or ability actor; no conditional hand play effect	existing	Spontaneous Growth
+TTN_903t2	N	Titan card or ability actor; no conditional hand play effect	existing	Bountiful Harvest
+TTN_903t3	N	Titan card or ability actor; no conditional hand play effect	existing	Flourish
+TTN_903t4	N	Titan card or ability actor; no conditional hand play effect	existing	Timeless Ancient
+TTN_960	N	Titan body and ability actor; not conditional hand play	existing	Sargeras, the Destroyer
+TTN_960t	N	Titan body and ability actor; not conditional hand play	existing	The Twisting Nether
+TTN_960t2	N	Titan body and ability actor; not conditional hand play	existing	To the Void!
+TTN_960t3	N	Titan body and ability actor; not conditional hand play	existing	Inferno!
+TTN_960t4	N	Titan body and ability actor; not conditional hand play	existing	Legion Invasion!
+TTN_960t4e	N	Titan body and ability actor; not conditional hand play	existing	Fel Fueled
+TTN_960t6	N	Titan body and ability actor; not conditional hand play	existing	Felblaze Imp
 ULD_178a	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Siamat's Wind
 ULD_178a2	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Siamat's Shield
 ULD_178a3	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Siamat's Heart
@@ -1936,6 +2000,10 @@ WC_042e	N	not a hand play effect: enchantment, trigger, deathrattle or aura	exis
 WON_141e	N	not a hand play effect: enchantment, trigger, deathrattle or aura	existing	Sip of Tea
 WW_001t	N	no pre-play condition (unconditional, scaling or target-limited effect)	existing	Rock
 WW_329e	N	not a hand play effect: enchantment, trigger, deathrattle or aura	existing	Tauntier Taunt
+YOG_516	N	Titan body and ability actor; not conditional hand play	existing	Yogg-Saron, Unleashed
+YOG_516t	N	Titan body and ability actor; not conditional hand play	existing	Reign of Chaos
+YOG_516t2	N	Titan body and ability actor; not conditional hand play	existing	Induce Insanity
+YOG_516t3	N	Titan body and ability actor; not conditional hand play	existing	Tentacle Swarm
 YOP_001e	N	not a hand play effect: enchantment	existing	Loner
 hexfrog	N	no pre-play condition (unconditional, scaling or target-limited effect)	legacy	Frog
 skele21	N	no pre-play condition (unconditional, scaling or target-limited effect)	legacy	Damaged Golem

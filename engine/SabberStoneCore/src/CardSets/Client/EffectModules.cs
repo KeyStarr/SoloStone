@@ -28,11 +28,35 @@ namespace SabberStoneCore.CardSets.Client
             Adventures.DungeonRunCards.Apply(Register);
             Adventures.MonsterHuntCards.Apply(Register);
             Adventures.NefarianRisesCards.Apply(Register);
+            Adventures.LeagueRevivalCards.Apply(Register);
+
+            void RegisterAdventure(string id, Action<Card> configure)
+            {
+                if (!cards.TryGetValue(id, out var card))
+                    throw new InvalidOperationException("Missing adventure card definition: " + id);
+                Register(card.AssetId, id, configure);
+            }
+            Adventures.SharedAdventureCards.Apply(RegisterAdventure);
+            Adventures.DalaranHeistCards.Apply(RegisterAdventure);
+            Adventures.TombsOfTerrorCards.Apply(RegisterAdventure);
+
+            Register(1754, "PRO_001", Adventures.DalaranHeist.EliteTaurenChieftain.Configure);
+            Register(1843, "PRO_001a", Adventures.DalaranHeist.EliteTaurenChieftain.ConfigureIAmMurloc);
+            Register(1845, "PRO_001b", Adventures.DalaranHeist.EliteTaurenChieftain.ConfigureRoguesDoIt);
+            Register(1846, "PRO_001c", Adventures.DalaranHeist.EliteTaurenChieftain.ConfigurePowerOfTheHorde);
+            Register(1844, "PRO_001at", card => card.Implemented = true);
+            Register(50095, "TRL_318", Adventures.DalaranHeist.HexLordMalacrass.Configure);
             Sets.Legacy.LegacyWildCards.Apply(Register);
             Sets.Legacy.LegacyLootCards.Apply(Register);
 
+            Sets.TitansForgeCards.Apply(Register);
             Sets.LocationCards.Apply(Register);
             WildModules.Apply(Register);
+            Sets.Wild.TitansAbilitiesWave1.Apply(Register);
+            Sets.Wild.TitansAlgalon.Apply(Register);
+            Sets.Wild.TitansAbilitiesWave2.Apply(Register);
+            Sets.Wild.TitansAbilitiesWave3.Apply(Register);
+            Sets.Wild.TitansAbilitiesWave4.Apply(Register);
             Sets.Wild.SharedLackeys.Apply(Register, Registry);
             // Per-set registries also define the collectible stress corpus.
             void RegisterStandard(int dbfId, string id, Action<Card> configure)

@@ -1036,7 +1036,11 @@ internal static class NativeAchievements
         {
             if (!(__instance is HeroSkinInfoManager)) return;
             var entity = HeroPreviewEntity?.GetValue(__instance) as EntityDef;
-            string copy = LocalAchievementCosmeticCopy.ForHeroSkin(entity?.GetCardId(), entity?.GetFlavorText());
+            string flavor = entity?.GetFlavorText();
+            if (string.IsNullOrEmpty(flavor) && entity != null)
+                flavor = GameUtils.GetCardHeroRecordForCardId(GameUtils.TranslateCardIdToDbId(entity.GetCardId()))?.Description;
+            string copy = LocalAchievementCosmeticCopy.ForHeroSkin(entity?.GetCardId(), flavor,
+                LocalNativeText.ClientLocale(), ButtonLabel);
             if (copy == null) return;
             SetDescription(HeroVanillaDescription, __instance, copy);
             SetDescription(HeroNewDescription, __instance, copy);
@@ -1050,7 +1054,8 @@ internal static class NativeAchievements
         {
             object current = CardBackPreviewId?.GetValue(__instance);
             if (!(current is int shownId) || shownId != cardBackIdx) return;
-            string copy = LocalAchievementCosmeticCopy.ForCardBack(cardBackIdx, GameDbf.CardBack.GetRecord(cardBackIdx)?.Description);
+            string copy = LocalAchievementCosmeticCopy.ForCardBack(cardBackIdx, GameDbf.CardBack.GetRecord(cardBackIdx)?.Description,
+                LocalNativeText.ClientLocale(), ButtonLabel);
             if (copy != null) SetDescription(CardBackDescription, __instance, copy);
         }
         catch (Exception error) { log?.LogWarning("NATIVE_ACHIEVEMENTS card-back acquisition copy unavailable: " + error.Message); }

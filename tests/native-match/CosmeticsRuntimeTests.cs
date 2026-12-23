@@ -12,12 +12,15 @@ using PegasusGame;
 internal static partial class NativeUIProbe
 {
     internal static bool ready = true;
+    // Headless stand-in for the plugin logger referenced by extracted NativeCosmetics methods.
+    internal static NativeUIProbeLog log;
+    internal sealed class NativeUIProbeLog { internal void LogWarning(string value) { } }
     internal static bool IsolatedLaunch = true;
     internal static readonly string[] Heroes = LocalDecks.PlayerHeroes.ToArray();
     internal static readonly Dictionary<Type, object> cache = new Dictionary<Type, object>();
     private static void CosmeticSelectionFailed(Exception error, bool saved) { }
     private static void Publish<T>(T value) => cache[typeof(T)] = value;
-    private static MethodInfo Required(Type type, string name) => AccessTools.Method(type, name)
+    private static MethodInfo Required(Type type, string name, Type[] args = null) => AccessTools.Method(type, name, args)
         ?? throw new MissingMethodException(type.FullName, name);
     private static void Hook(Harmony harmony, Type type, string method, string prefix, Type[] parameters) =>
         harmony.Patch(AccessTools.Method(type, method, parameters), prefix: new HarmonyMethod(typeof(NativeUIProbe), prefix));

@@ -20,6 +20,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Loader;
 using SabberStoneCore.Tasks.PlayerTasks;
+using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Model.Zones;
 
 namespace SabberStoneCore.Model.Entities
@@ -82,6 +83,9 @@ namespace SabberStoneCore.Model.Entities
 
 
 		public readonly List<Card> CardsPlayedThisTurn;
+
+		/// <summary>Card definitions dealt after the mulligan, in hand order.</summary>
+		public IReadOnlyList<Card> OpeningHand => Actions.TurnQueueRules.MulliganHand(this);
 		public readonly List<PlayHistoryEntry> PlayHistory;
         public readonly Queue<(string CardId, int CreatorId)> PendingQuestRewards = new Queue<(string, int)>();
 		private Card[] _cardsPlayedPreviousTurn;
@@ -202,7 +206,7 @@ namespace SabberStoneCore.Model.Entities
 				// that the client's card-text builder reads.
 				if (_history && ((int)t < 1000 || t == Actions.HeraldRules.Progress || t == Actions.HeraldRules.Profile || t == GameTag.IMBUE ||
 					t == GameTag.CORPSES || t == GameTag.CORPSES_SPENT_THIS_GAME || t == (GameTag)4806 || t == Actions.BasicHeroPowerRules.SecondaryEntity ||
-					t == GameTag.PROXY_GALAKROND))
+					t == GameTag.PROXY_GALAKROND || t == GameTag.NUM_HERO_POWER_DAMAGE_THIS_GAME))
 					if (value + ControllerAuraEffects[t] != this[t])
 						Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Id, t, value));
 
@@ -429,6 +433,7 @@ namespace SabberStoneCore.Model.Entities
 
 			//	EndTurnTask
 			var allOptions = new List<PlayerTask>(20) { EndTurnTask.Any(this) };
+			if (Actions.PlayLockRules.BlocksTurnActions(this)) return allOptions;
 
 			#region PlayCardTasks
 			int mana = RemainingMana;
@@ -444,6 +449,8 @@ namespace SabberStoneCore.Model.Entities
 			var handSpan = HandZone.GetSpan();
 			for (int i = 0; i < handSpan.Length; i++)
 			{
+                if (ForgeCardTask.IsValid(this, handSpan[i]))
+                    allOptions.Add(ForgeCardTask.Any(this, handSpan[i]));
                 if (PrepareCardTask.IsValid(this, handSpan[i]))
                     allOptions.Add(PrepareCardTask.Any(this, handSpan[i]));
 				if (TradeCardTask.IsValid(this, handSpan[i]))
@@ -502,7 +509,7 @@ namespace SabberStoneCore.Model.Entities
 			for (int j = 0; j < boardSpan.Length; j++)
 			{
 				Minion minion = boardSpan[j];
-                if (Actions.OldGodRules.BlocksAttack(minion)) continue;
+                if (Actions.OldGodRules.BlocksAttack(minion) || Actions.TitanRules.BlocksAttack(minion)) continue;
 
 				if (minion.IsExhausted && (!minion.HasCharge || minion.NumAttacksThisTurn != 0))
 					continue;
@@ -552,6 +559,7 @@ namespace SabberStoneCore.Model.Entities
                 foreach (var handCard in HandZone)
                     if (Actions.QuestRules.CanActivateRift(this, rift, handCard))
                         allOptions.Add(new ActivateLocationTask(this, rift, handCard));
+            foreach (var titan in BoardZone) allOptions.AddRange(Actions.TitanRules.Options(this,titan));
             foreach (var god in BoardZone)
                 if (Actions.OldGodRules.CanActivate(this, god)) allOptions.Add(new ActivateOldGodTask(this, god));
             return allOptions;
@@ -585,7 +593,7 @@ namespace SabberStoneCore.Model.Entities
 				{
 					//	REQ_MINION_CAP
 					case CardType.LOCATION when BoardZone.IsFull:
-					case CardType.MINION when BoardZone.IsFull:
+					case CardType.MINION when BoardZone.IsFull && !MagneticTask.CanAttach((Minion)playable):
 						return;
 					case CardType.SPELL when (chooseOnePlayable ?? playable) is Spell spell && !SecretZone.CanPlay(spell):
 						return;
@@ -618,6 +626,15 @@ namespace SabberStoneCore.Model.Entities
                         targets = targets.Where(t => card.SourceTargetingPredicate(source, t)).ToArray();
                     }
 
+                    if (BoardZone.IsFull && playable is Minion magnetic)
+                    {
+                        if (targets != null && (targets.Length != 0 || Actions.QuickdrawRules.RequiresTarget(chooseOnePlayable ?? playable, card))) return;
+                        for (int i = 0; i < BoardZone.SlotCount; i++)
+                            if (MagneticTask.HostAt(magnetic, i) != null)
+                                allOptions.Add(PlayCardTask.Any(this, magnetic, null, i, subOption, skipPrePhase));
+                        return;
+                    }
+
 					// Card doesn't require any targets
 					if (targets == null)
 					{
@@ -631,7 +648,7 @@ namespace SabberStoneCore.Model.Entities
 					{
 						if (targets.Length == 0)
 						{
-							if (chooseBoth ? !playable.IsValidPlayTarget(null) : card.MustHaveTargetToPlay)
+							if (chooseBoth ? !playable.IsValidPlayTarget(null) : Actions.QuickdrawRules.RequiresTarget(chooseOnePlayable ?? playable, card))
 								return;
 
 							if (playable is Minion || playable is BoardObject)
@@ -856,7 +873,7 @@ namespace SabberStoneCore.Model.Entities
 				attackTargets = eMinions;
 
 				isOpHeroValidAttackTarget =
-					!Opponent.Hero.IsImmune && !Opponent.Hero.HasStealth;
+					!Opponent.Hero.IsImmune && !Opponent.Hero.HasStealth && !Actions.BossRules.AvoidsEnemyHero(this);
 				CoopTargets();
 			}
 
