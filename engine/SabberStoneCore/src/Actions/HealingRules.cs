@@ -153,6 +153,13 @@ namespace SabberStoneCore.Actions
                 source.Id, "", -1, 0, effectIndex: -1, triggerKeyword: (int)GameTag.LIFESTEAL));
             try
             {
+                if (source.Controller.BoardZone.AnyInteractable(m => !m.IsSilenced && m.Card.Id == "DMF_230"))
+                {
+                    source[ConvertedHeal] = 1;
+                    try { source.Controller.Opponent.Hero.TakeDamage(source, amount); }
+                    finally { source.NativeTags.Remove(ConvertedHeal); }
+                    return;
+                }
                 Heal(source, new[] { source.Controller.Hero }, amount);
                 if (both) Heal(source, new[] { source.Controller.Opponent.Hero }, amount,
                     modifiers: source.Controller.Opponent);

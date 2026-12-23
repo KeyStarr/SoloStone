@@ -29,6 +29,15 @@
       "Description": "Five Wild cards with at least one Rare or better."
     },
     {
+      "Id": "pack-darkmoon-faire",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "DARKMOON_FAIRE",
+      "Description": "Five Madness at the Darkmoon Faire cards, including Darkmoon Races, with at least one Rare or better."
+    },
+    {
       "Id": "pack-black-temple",
       "Kind": "Pack",
       "Price": 100,
@@ -364,7 +373,7 @@
       "Class": "HERO_04",
       "HeroSkin": "HERO_04c",
       "Description": "Sir Annoy-O",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -403,7 +412,7 @@
       "Class": "HERO_02",
       "HeroSkin": "HERO_02c",
       "Description": "The Thunder King",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -481,7 +490,7 @@
       "Class": "HERO_05",
       "HeroSkin": "HERO_05d",
       "Description": "Warsong Rexxar",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -611,7 +620,7 @@
       "Class": "HERO_08",
       "HeroSkin": "HERO_08l",
       "Description": "Lady Katrana Prestor",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -715,7 +724,7 @@
       "Class": "HERO_06",
       "HeroSkin": "HERO_06r",
       "Description": "Xuen",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -754,7 +763,7 @@
       "Class": "HERO_04",
       "HeroSkin": "HERO_04w",
       "Description": "Sir Finley Mrrgglton",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -806,7 +815,7 @@
       "Class": "HERO_01",
       "HeroSkin": "HERO_01v",
       "Description": "Sire Denathrius",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -858,7 +867,7 @@
       "Class": "HERO_07",
       "HeroSkin": "HERO_07z",
       "Description": "Mal'Ganis",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -923,7 +932,7 @@
       "Class": "HERO_10",
       "HeroSkin": "HERO_10x",
       "Description": "Omen",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -988,7 +997,7 @@
       "Class": "HERO_09",
       "HeroSkin": "HERO_09ab",
       "Description": "Hedanis",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1105,7 +1114,7 @@
       "Class": "HERO_07",
       "HeroSkin": "HERO_07am_Godfrey",
       "Description": "Lord Godfrey",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -1118,7 +1127,7 @@
       "Class": "HERO_10",
       "HeroSkin": "HERO_10ak_Kailene",
       "Description": "Kailene Evergaze",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1157,7 +1166,7 @@
       "Class": "HERO_02",
       "HeroSkin": "HERO_02at_Nerzhul_hl",
       "Description": "Ner'zhul",
-      "verify": true,
+      "verify": false,
       "Tier": "Diamond",
       "Curation": "Alternate"
     },
@@ -1170,7 +1179,7 @@
       "Class": "HERO_11",
       "HeroSkin": "HERO_11u_Arfus",
       "Description": "Arfus",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1196,7 +1205,7 @@
       "Class": "HERO_11",
       "HeroSkin": "HERO_11v",
       "Description": "Poxi",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1209,7 +1218,7 @@
       "Class": "HERO_04",
       "HeroSkin": "HERO_04au",
       "Description": "Aponi Brightmane",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1222,7 +1231,7 @@
       "Class": "HERO_08",
       "HeroSkin": "HERO_08bc",
       "Description": "Malygos",
-      "verify": true,
+      "verify": false,
       "Tier": "Diamond",
       "Curation": "Alternate"
     },
@@ -1261,7 +1270,7 @@
       "Class": "HERO_01",
       "HeroSkin": "HERO_01au",
       "Description": "Warlord Draka",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1300,7 +1309,7 @@
       "Class": "HERO_06",
       "HeroSkin": "HERO_06as",
       "Description": "Leyara",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -1326,7 +1335,7 @@
       "Class": "HERO_02",
       "HeroSkin": "HERO_02az",
       "Description": "Akama",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -1482,7 +1491,7 @@
       "Class": "HERO_11",
       "HeroSkin": "HERO_11ae",
       "Description": "Ursoc",
-      "verify": true,
+      "verify": false,
       "Tier": "Diamond",
       "Curation": "Alternate"
     },
@@ -1495,7 +1504,7 @@
       "Class": "HERO_07",
       "HeroSkin": "HERO_07az",
       "Description": "Xavius",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1508,7 +1517,7 @@
       "Class": "HERO_06",
       "HeroSkin": "HERO_06ay",
       "Description": "Winter Queen",
-      "verify": true,
+      "verify": false,
       "Tier": "Diamond",
       "Curation": "Alternate"
     },
@@ -1547,7 +1556,7 @@
       "Class": "HERO_02",
       "HeroSkin": "HERO_02bf",
       "Description": "Lord Ahune",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1560,7 +1569,7 @@
       "Class": "HERO_07",
       "HeroSkin": "HERO_07bb",
       "Description": "Spiritsinger Umbra",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1586,7 +1595,7 @@
       "Class": "HERO_03",
       "HeroSkin": "HERO_03bc",
       "Description": "Artanis",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1612,7 +1621,7 @@
       "Class": "HERO_05",
       "HeroSkin": "HERO_05az",
       "Description": "Kerrigan",
-      "verify": true,
+      "verify": false,
       "Tier": "Legendary",
       "Curation": "Alternate"
     },
@@ -1625,7 +1634,7 @@
       "Class": "HERO_05",
       "HeroSkin": "HERO_05ba",
       "Description": "Gonk",
-      "verify": true,
+      "verify": false,
       "Tier": "Diamond",
       "Curation": "Alternate"
     },
@@ -1638,7 +1647,7 @@
       "Class": "HERO_08",
       "HeroSkin": "HERO_08bk",
       "Description": "Aegwynn",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1651,7 +1660,7 @@
       "Class": "HERO_01",
       "HeroSkin": "HERO_01bf",
       "Description": "Shandris Feathermoon",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1664,7 +1673,7 @@
       "Class": "HERO_10",
       "HeroSkin": "HERO_10bb",
       "Description": "Dirdra",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1690,7 +1699,7 @@
       "Class": "HERO_03",
       "HeroSkin": "HERO_03bg",
       "Description": "Tess Greymane",
-      "verify": true,
+      "verify": false,
       "Tier": "Diamond",
       "Curation": "Alternate"
     },
@@ -1703,7 +1712,7 @@
       "Class": "HERO_09",
       "HeroSkin": "HERO_09be",
       "Description": "Empress Alexstrasza",
-      "verify": true,
+      "verify": false,
       "Tier": "Legendary",
       "Curation": "Alternate"
     },
@@ -1729,7 +1738,7 @@
       "Class": "HERO_08",
       "HeroSkin": "HERO_08bo",
       "Description": "Timewalker Chromie",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1768,7 +1777,7 @@
       "Class": "HERO_04",
       "HeroSkin": "HERO_04bf",
       "Description": "Gelbin Mekkatorque",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1833,7 +1842,7 @@
       "Class": "HERO_05",
       "HeroSkin": "HERO_05bh",
       "Description": "Banshee Queen Sylvanas",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1846,7 +1855,7 @@
       "Class": "HERO_10",
       "HeroSkin": "HERO_10bg",
       "Description": "Allari the Souleater",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -1859,7 +1868,7 @@
       "Class": "HERO_07",
       "HeroSkin": "HERO_07bj",
       "Description": "Wilfred Fizzlebang",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1885,7 +1894,7 @@
       "Class": "HERO_03",
       "HeroSkin": "HERO_03bk",
       "Description": "Sinestra",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1937,7 +1946,7 @@
       "Class": "HERO_11",
       "HeroSkin": "HERO_11ax",
       "Description": "Lord Victor Nefarius",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -1950,7 +1959,7 @@
       "Class": "HERO_06",
       "HeroSkin": "HERO_06bm",
       "Description": "Merithra",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -1976,7 +1985,7 @@
       "Class": "HERO_03",
       "HeroSkin": "HERO_03bm",
       "Description": "Mathias Shaw",
-      "verify": true,
+      "verify": false,
       "Tier": "Diamond",
       "Curation": "Alternate"
     },
@@ -2015,7 +2024,7 @@
       "Class": "HERO_01",
       "HeroSkin": "HERO_01bt",
       "Description": "Gazlowe",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -2028,7 +2037,7 @@
       "Class": "HERO_09",
       "HeroSkin": "HERO_09bn",
       "Description": "G'huun",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -2054,7 +2063,7 @@
       "Class": "HERO_10",
       "HeroSkin": "HERO_10br",
       "Description": "Irida Sinseeker",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -2067,7 +2076,7 @@
       "Class": "HERO_08",
       "HeroSkin": "HERO_08ck",
       "Description": "Millhouse Manastorm",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -2080,7 +2089,7 @@
       "Class": "HERO_04",
       "HeroSkin": "HERO_04cb",
       "Description": "Arator the Redeemer",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -2093,7 +2102,7 @@
       "Class": "HERO_03",
       "HeroSkin": "HERO_03by",
       "Description": "Aya Blackpaw",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -2106,7 +2115,7 @@
       "Class": "HERO_06",
       "HeroSkin": "HERO_06bv",
       "Description": "Eonar",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -2132,7 +2141,7 @@
       "Class": "HERO_01",
       "HeroSkin": "HERO_01cb",
       "Description": "Diablo, Lord of Terror",
-      "verify": true,
+      "verify": false,
       "Tier": "Diamond",
       "Curation": "Alternate"
     },
@@ -2158,7 +2167,7 @@
       "Class": "HERO_11",
       "HeroSkin": "HERO_11bl",
       "Description": "Teron Gorefiend",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Alternate"
     },
@@ -2197,7 +2206,7 @@
       "Class": "HERO_05",
       "HeroSkin": "HERO_05ce",
       "Description": "Vereesa Windrunner",
-      "verify": true,
+      "verify": false,
       "Tier": "Classic",
       "Curation": "Primary"
     },
@@ -6646,6 +6655,138 @@
       "RecipeId": "wild-drg-embiggen-druid",
       "Format": "Wild",
       "Description": "Recipe plus missing Wild cards: Wild Embiggen Dragon Druid"
+    },
+    {
+      "Id": "recipe-wild-dmf-corrupt-control-warlock",
+      "Kind": "Recipe",
+      "NativeId": 142,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-corrupt-control-warlock",
+      "Format": "Wild",
+      "Description": "Trade early removal for time, then exhaust the opposing deck with upgraded demons."
+    },
+    {
+      "Id": "deck-wild-dmf-corrupt-control-warlock",
+      "Kind": "Deck",
+      "NativeId": 142,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-corrupt-control-warlock",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Corrupt Control Warlock"
+    },
+    {
+      "Id": "recipe-wild-dmf-clown-ramp-druid",
+      "Kind": "Recipe",
+      "NativeId": 143,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-clown-ramp-druid",
+      "Format": "Wild",
+      "Description": "Accelerate your mana and follow a ten mana spell with a board of Taunt minions."
+    },
+    {
+      "Id": "deck-wild-dmf-clown-ramp-druid",
+      "Kind": "Deck",
+      "NativeId": 143,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-clown-ramp-druid",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Clown Ramp Druid"
+    },
+    {
+      "Id": "recipe-wild-dmf-cthun-control-warrior",
+      "Kind": "Recipe",
+      "NativeId": 144,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-cthun-control-warrior",
+      "Format": "Wild",
+      "Description": "Build Armor, clear the board and assemble all four pieces of the Shattered Old God."
+    },
+    {
+      "Id": "deck-wild-dmf-cthun-control-warrior",
+      "Kind": "Deck",
+      "NativeId": 144,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-cthun-control-warrior",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild C'Thun Control Warrior"
+    },
+    {
+      "Id": "recipe-wild-dmf-wheel-spell-mage",
+      "Kind": "Recipe",
+      "NativeId": 145,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-wheel-spell-mage",
+      "Format": "Wild",
+      "Description": "Chain cheap spells and Secrets to reach ten casts before spinning the Wheel."
+    },
+    {
+      "Id": "deck-wild-dmf-wheel-spell-mage",
+      "Kind": "Deck",
+      "NativeId": 145,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-wheel-spell-mage",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Wheel Spell Mage"
+    },
+    {
+      "Id": "recipe-wild-dmf-menagerie-paladin",
+      "Kind": "Recipe",
+      "NativeId": 146,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-menagerie-paladin",
+      "Format": "Wild",
+      "Description": "Build a diverse board of Dragons, Mechs and Beasts to bring back in the late game."
+    },
+    {
+      "Id": "deck-wild-dmf-menagerie-paladin",
+      "Kind": "Deck",
+      "NativeId": 146,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-menagerie-paladin",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Menagerie Paladin"
+    },
+    {
+      "Id": "recipe-wild-dmf-lifesteal-demon-hunter",
+      "Kind": "Recipe",
+      "NativeId": 147,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-lifesteal-demon-hunter",
+      "Format": "Wild",
+      "Description": "Use Outcast draw and a damage multiplier to set up a Lifesteal finish."
+    },
+    {
+      "Id": "deck-wild-dmf-lifesteal-demon-hunter",
+      "Kind": "Deck",
+      "NativeId": 147,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dmf-lifesteal-demon-hunter",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Lifesteal Demon Hunter"
     }
   ],
   "CosmeticsSource": {

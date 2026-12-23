@@ -85,6 +85,12 @@ DAL_771|SelfAttack|Priced|1|0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0
 DAL_773|OwnMinion|Partial|0.222|0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 DAL_774|OwnSpell|Priced|1|1,2.5,2.75,3,0,0.125,0,0,0,-0.109,0.016,0.047,-0.047,0,0,0,0,0,0,0
 DINO_401|SelfAttack|Priced|0.667|0,0,0,0,0,0,0,0,0,0,-0.5,-1.5,-3.5,0,0,0,0,0,0,0
+DMF_068|SelfAttack|Priced|1|0,0,-0.125,0,0,0,0,0,0,0.25,-0.042,-0.125,-0.083,0,0,0,0,0,0,0
+DMF_087|SelfAttack|Partial|0.333|0,0,0,0,0,0,0,0,0,-3,0,0,0,0,0,0,0,0,0,0
+DMF_120|OwnSpell|Priced|1|0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,0,0,0,0,0
+DMF_222|OwnCard|NoEffect|0|
+DMF_237|OwnMinion|Partial|0.444|0,1,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+DMF_520|OwnMinion|NoEffect|0|
 DRG_023|OwnMinion|Partial|0.111|0,0,0,0,0,0,0,0,0,-0.25,-0.375,-1.125,-1.75,0,0,0,0,0,0,0
 DRG_092|OwnDraw|NoEffect|0|
 DRG_104|OwnSpell|NoEffect|0|
@@ -218,8 +224,8 @@ TRL_131|OwnSpell|Priced|1|1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TRL_223|HeroAttack|NoEffect|0|
 TRL_241|HeroAttack|NoEffect|0|
 TRL_309|OwnSpell|Priced|1|1,1.5,1.5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-TRL_405|OwnDraw|Priced|1|0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0
 TRL_327|OwnMinion|NoEffect|0|
+TRL_405|OwnDraw|Priced|1|0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0
 TRL_507|HeroAttack|Priced|1|1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TRL_901|OwnMinion|Partial|0.111|0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TSC_030|SelfAttack|NoEffect|0|
@@ -246,5 +252,6 @@ YOD_022|OwnMinion|Priced|1|-0.444,-1.111,-4,-0.889,0,0,0.111,0,0,0,0,0,-2,0,0,0,
 YOD_022_COPY|OwnMinion|Priced|1|-0.444,-1.111,-4,-0.889,0,0,0.111,0,0,0,0,0,-2,0,0,0,0,0,0,0
 YOD_024|SelfDamage|Priced|1|1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 YOD_035|OwnCard|NoEffect|0|
+YOP_028|OwnMinion|Partial|0.111|0,0,0,0,0,0,1,0,0,0,0,0,0,0,-0.125,1,0,0,0,0
 ";
 }
