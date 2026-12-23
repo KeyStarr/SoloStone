@@ -25,6 +25,7 @@ internal static class NativeDuelsDeck
     private static Action onCancelled;
     private static string activeHero;
     private static string activeClass;
+    private static string activeHeroPower;
     private static string activeSignature;
     private static HashSet<string> eligibleCards;
     private static int[] legalSetIds = Array.Empty<int>();
@@ -68,6 +69,8 @@ internal static class NativeDuelsDeck
             args: new[] { typeof(string), typeof(CollectionDeck), typeof(bool) });
         TryPatch(harmony, typeof(CollectionDeckBoxVisual), "CanShowInvalidCardCountIndicator", postfix: nameof(HideTempDeckInvalidIndicator),
             args: Type.EmptyTypes);
+        TryPatch(harmony, typeof(CollectionDeckInfo), "SetupHeroPowerForHero", prefix: nameof(OverrideDuelsDeckInfoHeroPower),
+            args: new[] { typeof(string), typeof(string), typeof(TAG_PREMIUM) });
 
         TryPatch(harmony, typeof(GameUtils), "IsWildCard", postfix: nameof(AdmitNotWild), args: new[] { typeof(EntityDef) });
         TryPatch(harmony, typeof(GameUtils), "IsCardRotated", postfix: nameof(AdmitNotWild), args: new[] { typeof(EntityDef), typeof(DateTime) });
@@ -83,12 +86,13 @@ internal static class NativeDuelsDeck
 
     internal static bool IsTempDeck(CollectionDeck deck) => deck != null && deck.ID == TempDeckId;
 
-    internal static void Open(string heroId, string heroClass, string signatureTreasure, int startingDeckSize,
+    internal static void Open(string heroId, string heroClass, string heroPowerId, string signatureTreasure, int startingDeckSize,
         IEnumerable<string> legalCardIds, IEnumerable<int> seasonSets,
         Action<IReadOnlyList<string>> confirmed, Action cancelled)
     {
         activeHero = heroId;
         activeClass = heroClass;
+        activeHeroPower = heroPowerId;
         activeSignature = signatureTreasure;
         requiredDeckSize = startingDeckSize > 0 ? startingDeckSize : 15;
         eligibleCards = new HashSet<string>(legalCardIds ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
@@ -372,6 +376,12 @@ internal static class NativeDuelsDeck
     {
         if (StepActive && __instance != null && IsTempDeck(__instance.GetCollectionDeck()))
             __result = false;
+    }
+
+    private static void OverrideDuelsDeckInfoHeroPower(ref string __1)
+    {
+        if (StepActive && !string.IsNullOrEmpty(activeHeroPower) && IsTempDeck(CollectionManager.Get()?.GetEditedDeck()))
+            __1 = activeHeroPower;
     }
 
     [HarmonyPriority(Priority.Last)]

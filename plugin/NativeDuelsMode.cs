@@ -556,7 +556,7 @@ internal static class NativeDuelsMode
             .Select(c => c.Id)
             .ToList();
 
-        NativeDuelsDeck.Open(draftHero, draftClass, draftSignature, definition.StartingDeckSize, legalCards, definition.LegalSets,
+        NativeDuelsDeck.Open(draftHero, draftClass, draftHeroPower, draftSignature, definition.StartingDeckSize, legalCards, definition.LegalSets,
             cards => {
                 StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards, heroic: draftHeroic);
                 Open(showLobby: false);
@@ -977,7 +977,7 @@ internal static class NativeDuelsMode
                         && (c.Class == CardClass.MAGE || c.Class == CardClass.NEUTRAL)
                         && legalSets.Contains((int)c.Set))
                     .Select(c => c.Id).ToList();
-                NativeDuelsDeck.Open(draftHero, draftClass, draftSignature, definition.StartingDeckSize, legalCards, definition.LegalSets,
+                NativeDuelsDeck.Open(draftHero, draftClass, draftHeroPower, draftSignature, definition.StartingDeckSize, legalCards, definition.LegalSets,
                     cards => { StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards); Open(); },
                     () => Open());
             }
