@@ -116,6 +116,8 @@ namespace SabberStoneCore.Actions
                 CopyPlayHistory.Record(c, source);
 				using var historyPlay = game.Facts.Play(source);
                 if (playedFromHand) DiscoverRealRules.PlayCommitted(source);
+                if (playedFromHand && game.State != State.COMPLETE)
+                    CorruptRules.PlayCommitted(c, playedCost);
                 if (game.State == State.COMPLETE)
                 {
                     c.GraveyardZone.Add(source);

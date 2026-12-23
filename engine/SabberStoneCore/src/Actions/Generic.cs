@@ -166,8 +166,11 @@ namespace SabberStoneCore.Actions
 			if (c.Game.History && playable != null)
 			{
 				var show = PowerHistoryBuilder.ShowEntity(playable);
-				if (show.Entity.Tags[GameTag.ZONE] == (int)Zone.DECK && playable.Power?.TopdeckTask == null)
+				int from = show.Entity.Tags[GameTag.ZONE];
+				if (c.Game.PowerHistory.PrepareHandSpawn(playable))
 					show.Entity.Tags[GameTag.ZONE] = (int)Zone.HAND;
+				else if (from == (int)Zone.DECK || from == (int)Zone.SETASIDE && entryKind == HistoryHandEntryKind.Draw)
+					show.Entity.Tags[GameTag.ZONE] = (int)(playable.Power?.TopdeckTask == null ? Zone.HAND : Zone.DECK);
 				c.Game.PowerHistory.Add(show);
 			}
 
@@ -321,7 +324,8 @@ namespace SabberStoneCore.Actions
                 alreadyHidden: alreadyHidden, shufflePrefab: shufflePrefab, shuffleSourceId: shuffleSourceId);
 
         internal static bool ShuffleIntoDeck(Controller c, IEntity sender, IPlayable playable, bool animateGenerated,
-            bool revealGenerated, bool alreadyHidden, string shufflePrefab = null, int? shuffleSourceId = null)
+            bool revealGenerated, bool alreadyHidden, string shufflePrefab = null, int? shuffleSourceId = null,
+            string shuffleEffectCard = null)
 			{
 				using var operation = c.Game.Facts.EnsureShuffle(sender?.Controller.Id ?? 0);
 				if (c.DeckZone.IsFull)
@@ -336,7 +340,7 @@ namespace SabberStoneCore.Actions
 				// don't activate powers when shuffling cards back into the deck
 				//c.DeckZone.Add(playable, c.DeckZone.Count == 0 ? -1 : Util.Random.Next(c.DeckZone.Count + 1));
 				c.DeckZone.AddAtRandomPosition(playable);
-				bool presented = c.Game.History && animateGenerated && c.Game.PowerHistory.GeneratedShuffle(playable, revealGenerated, shufflePrefab, shuffleSourceId);
+				bool presented = c.Game.History && animateGenerated && c.Game.PowerHistory.GeneratedShuffle(playable, revealGenerated, shufflePrefab, shuffleSourceId, shuffleEffectCard);
 
 				if (sender is IPlayable p && c.Game.TriggerManager.HasShuffleIntoDeckTrigger)
 				{
@@ -419,10 +423,12 @@ namespace SabberStoneCore.Actions
             using var statGain = StatGainRules.Begin(target, creator, enchantmentCard);
             // A fair-view simulation cannot see a hidden card, so its buff is unknowable (e.g. draw-then-buff).
             if (target is Unknown && g.HistoryFacts.IsProjected) return;
-            // Location combat/stat auras are unsupported; trigger and Deathrattle attachments are valid.
+            // Locations accept cost buffs in deck and hand. Combat/stat effects and auras are unsupported.
             if (target is BoardObject location && (power.Aura != null || power.Enchant != null &&
                 !(location.Zone == location.Controller.HandZone && Array.TrueForAll(power.Enchant.Effects,
-                    effect => effect.Tag == GameTag.SHIFTING || effect.Tag == GameTag.COST)))) return;
+                    effect => effect.Tag == GameTag.SHIFTING || effect.Tag == GameTag.COST)
+                || location.Zone == location.Controller.DeckZone && Array.TrueForAll(power.Enchant.Effects,
+                    effect => effect.Tag == GameTag.COST)))) return;
 
 			if (power.Enchant is OngoingEnchant &&
 			    target is IPlayable entity &&
@@ -482,7 +488,7 @@ namespace SabberStoneCore.Actions
 			{
                 // The tracked co-op boss keeps his card (Hex, Polymorph, Devolve): another body would drop his boss rules.
                 if (CoopRules.LockedOnBoard(c.Game, p)) return p;
-                newCard = Loader.ClassicMatchCatalog.Resolve(c.Game, newCard);
+                newCard = c.Game.MatchCard(newCard);
                 if (intercept) TransformRules.Intercept(p as Minion, newCard, out newCard);
                 if (newCard == null) return p;
                 // Aya also replaces Coins made in place; resolve before publishing CHANGE_ENTITY.
@@ -516,6 +522,10 @@ namespace SabberStoneCore.Actions
                 if (p.Card.Shatter != null || p.Card.HandProgress != null) CardStateBoundary.ChangingDefinition(p, newCard);
 
                 if (p is Minion modern && DormantRules.HasState(modern) && p.Zone is BoardZone) DormantRules.LeavePlay(modern);
+                // Schema 2 replays use the old reset sequence. Transform-copy supplies its own runtime state.
+                var resetBody = removeEnchantments && dormantCopy == null && !c.Game.LegacyPoolReplay
+                    && p.Zone is BoardZone ? p as Minion : null;
+                var statusChanges = c.Game.History ? resetBody?.CaptureTransformStatus(newCard) : null;
                 bool clearDeathrattle = removeEnchantments && p.HasDeathrattle;
                 bool rebasePrepare = removeEnchantments && (p[GameTag.PREPARE] != 0 || p[GameTag.PREPARED] != 0 || newCard[GameTag.PREPARE] != 0);
 				if (removeEnchantments)
@@ -586,6 +596,8 @@ namespace SabberStoneCore.Actions
                 if (p is Minion sleeping && sleeping.IsDormant)
                     sleeping.LeaveDormant();
 
+                resetBody?.ClearTransformStatus(newCard);
+
 				if (p.Card.Type == newCard.Type)
 				{
 					if (c.Game.History)
@@ -602,6 +614,8 @@ namespace SabberStoneCore.Actions
 								differTags.Add(item);
 
                         if (clearDeathrattle) differTags[GameTag.DEATHRATTLE] = newCard[GameTag.DEATHRATTLE];
+                        if (statusChanges != null)
+                            foreach (var status in statusChanges) differTags[status.Key] = status.Value;
 
                         // Explicit grants survive retained-enchantment transforms; snapshot them before later mutations.
                         if (p is Minion retained && retained._modifiedTaunt.HasValue)
@@ -667,6 +681,8 @@ namespace SabberStoneCore.Actions
 								differTags.Add(item);
 
                         if (clearDeathrattle) differTags[GameTag.DEATHRATTLE] = newCard[GameTag.DEATHRATTLE];
+                        if (statusChanges != null)
+                            foreach (var status in statusChanges) differTags[status.Key] = status.Value;
 
 						c.Game.PowerHistory.Add(new PowerHistoryChangeEntity()
 						{
@@ -760,10 +776,7 @@ namespace SabberStoneCore.Actions
                     m.BoardEntryTurn = c.Game.Turn;
                     if (removeEnchantments && dormantCopy == null)
                     {
-                        // Readiness must use the new form, not a granted Charge/Rush on the old body.
-                        m.ClearNativeKeywords(clearTransformOverrides: !c.Game.LegacyPoolReplay);
-                        // Schema 2 replays preserve Freeze on in-place transforms.
-                        if (!c.Game.LegacyPoolReplay && m.IsFrozen) m.IsFrozen = false;
+                        if (c.Game.LegacyPoolReplay) m.ClearNativeKeywords(clearTransformOverrides: false);
                         m.AttackableByRush = false;
                         c.Game.RushMinions.Remove(m.Id);
                     }

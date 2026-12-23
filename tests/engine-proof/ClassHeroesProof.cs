@@ -135,6 +135,10 @@ internal static class ClassHeroesProof
         SabberStoneCore.CardSets.Client.Sets.Wild.ScholomanceDemonHunterCards.Apply(
             (_, id, _) => { if (Cards.FromId(id).Collectible) outland.Add(id); });
         Check(outland.Count == 37, "Wave 7 + Scholomance add 37 Demon Hunter collectibles");
+        var faire = "DMF_217 DMF_219 DMF_221 DMF_222 DMF_223 DMF_224 DMF_225 DMF_226 DMF_227 DMF_229 DMF_230 DMF_231 DMF_247 DMF_248 DMF_249 YOP_001 YOP_002 YOP_003 YOP_030".Split(' ');
+        Check(faire.All(id => Cards.FromId(id).Implemented && Cards.FromId(id).Collectible),
+            "Darkmoon Faire and Races add 19 Demon Hunter collectibles including dual-class cards");
+        outland.UnionWith(faire);
         foreach (var format in new[] { FormatType.FT_WILD, FormatType.FT_STANDARD, FormatType.FT_WILD })
         foreach (int seed in new[] { 7, 123 })
         {
@@ -437,7 +441,8 @@ internal static class ClassHeroesProof
     {
         player.Choice = null;
         var state = task.Process(game, player, player.Hero, null);
-        var offered = player.Choice?.Choices.Select(id => game.IdEntityDic[id].Card).ToArray() ?? Array.Empty<Card>();
+        // Historical replay clones changed printings on Entity.Create; normalize back to canonical Card definitions.
+        var offered = player.Choice?.Choices.Select(id => Cards.FromId(game.IdEntityDic[id].Card.Id)).ToArray() ?? Array.Empty<Card>();
         Check(state == (expected.Length == 0 ? TaskState.STOP : TaskState.COMPLETE)
             && offered.Length == Math.Min(3, expected.Length)
             && offered.Distinct().Count() == offered.Length && offered.All(expected.Contains), message);
