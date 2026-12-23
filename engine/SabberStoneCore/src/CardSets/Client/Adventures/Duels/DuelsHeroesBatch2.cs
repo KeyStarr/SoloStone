@@ -140,7 +140,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         if (ally != null && (stolenAtk > 0 || stolenHp > 0))
                         {
                             if (stolenAtk > 0) ally.AttackDamage += stolenAtk;
-                            if (stolenHp > 0) ally.Health += stolenHp;
+                            // BaseHealth, not Health: the Health setter clears Damage, which would heal the Beast.
+                            if (stolenHp > 0) ally.BaseHealth += stolenHp;
                         }
                     })
                 };
@@ -235,7 +236,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         if (discarded > 0 && s is Minion killmox && !killmox.IsDead)
                         {
                             killmox.AttackDamage += discarded;
-                            killmox.Health += discarded;
+                            killmox.BaseHealth += discarded;
                         }
                     }),
                     Trigger = new Trigger(TriggerType.DISCARD) {

@@ -142,6 +142,15 @@ internal static class DuelsTreasuresProof
         Check(yetis.Count == 3 && yetis.All(m => m.AttackDamage == 6 && m.Health == 7),
             "Banana Split buffs +2/+2 and summons 2 copies");
 
+        // Ancient Reflections fills the board with 1/1 copies of the chosen minion.
+        var reflections = NewGame(CardClass.MAGE);
+        var reflectionsModel = Summon(reflections.Player1, "CS2_182");
+        Play(reflections, AddToHand(reflections.Player1, "PVPDR_SCH_Active21"), reflectionsModel);
+        Check(reflections.Player1.BoardZone.Interactable.Count() == 7
+            && reflectionsModel.AttackDamage == 4 && reflectionsModel.BaseHealth == 5
+            && reflections.Player1.BoardZone.Interactable.Where(m => m.Id != reflectionsModel.Id).All(m => m.AttackDamage == 1 && m.BaseHealth == 1),
+            "Ancient Reflections: board filled with 1/1 copies of the chosen minion");
+
         // Pure Cold deals 8 damage to enemy hero and freezes it.
         game.Player1.UsedMana = 0;
         Play(game, AddToHand(game.Player1, "PVPDR_SCH_Active61"));

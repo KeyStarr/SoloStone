@@ -109,8 +109,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             });
 
             // Ancient Reflections (4): Choose a minion. Fill your board with 1/1 copies of it.
-            register(65767, "PVPDR_SCH_Active21e1", card => DuelsCards.Enchant(card,
-                new Effect(GameTag.ATK, EffectOperator.SET, 1), new Effect(GameTag.HEALTH, EffectOperator.SET, 1)));
+            register(65767, "PVPDR_SCH_Active21e1", card => DuelsCards.Enchant(card, Effects.SetAttack(1), Effects.SetMaxHealth(1)));
             register(65766, "PVPDR_SCH_Active21", card => {
                 card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }

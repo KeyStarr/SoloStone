@@ -113,8 +113,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             int idx = enemies.Count == 1 ? 0 : DuelsCards.Pick(g, enemies.Count);
                             var chosen = enemies[idx];
                             enemies.RemoveAt(idx);
-                            chosen[GameTag.DORMANT] = 1;
-                            chosen[GameTag.DORMANT_AWAKEN_CONDITION_ENCHANT] = 2;
+                            // DormantRules.Make sets the timed-dormant state (Mode/Remaining/EntryTurn) that
+                            // TickControllerStart ticks; setting only the DORMANT tag never awakens.
+                            DormantRules.Make(chosen, 2, null, s);
                         }
                     })
                 };
@@ -170,6 +171,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         if (!(t is Minion victim)) return;
                         Controller owner = victim.Controller;
                         victim.Destroy();
+                        // Settle the death first so a full board frees the slot for the Saplings.
+                        g.DeathProcessingAndAuraUpdate();
                         Card sapling = Cards.FromId("EX1_158t");
                         for (int i = 0; i < 2 && !owner.BoardZone.IsFull; i++)
                             DuelsCards.Summon(owner, sapling, s);
@@ -390,8 +393,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             });
 
             // Modest Aspirations (2): Set a minion's Attack and Health to 3.
-            register(67395, "PVPDR_YOP_PaladinP1e1", card => DuelsCards.Enchant(card,
-                new Effect(GameTag.ATK, EffectOperator.SET, 3), new Effect(GameTag.HEALTH, EffectOperator.SET, 3)));
+            register(67395, "PVPDR_YOP_PaladinP1e1", card => DuelsCards.Enchant(card, Effects.SetAttack(3), Effects.SetMaxHealth(3)));
             register(67394, "PVPDR_YOP_PaladinP1", card => {
                 card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }
@@ -462,12 +464,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
 
             // Humble Blessings (3): Change the Attack, Health, and Cost of all your minions to 3 for the rest of the game.
             register(67399, "PVPDR_YOP_PaladinT3e2", card => DuelsCards.Enchant(card,
-                Effects.SetCost(3), new Effect(GameTag.ATK, EffectOperator.SET, 3), new Effect(GameTag.HEALTH, EffectOperator.SET, 3)));
+                Effects.SetCost(3), Effects.SetAttack(3), Effects.SetMaxHealth(3)));
             register(67400, "PVPDR_YOP_PaladinT3e3", card => DuelsCards.Enchant(card,
-                Effects.SetCost(3), new Effect(GameTag.ATK, EffectOperator.SET, 3), new Effect(GameTag.HEALTH, EffectOperator.SET, 3)));
+                Effects.SetCost(3), Effects.SetAttack(3), Effects.SetMaxHealth(3)));
             register(67398, "PVPDR_YOP_PaladinT3e1", card => {
                 card.Power = new Power {
-                    Aura = new Aura(AuraType.BOARD, new Effect(GameTag.ATK, EffectOperator.SET, 3), new Effect(GameTag.HEALTH, EffectOperator.SET, 3)),
+                    Aura = new Aura(AuraType.BOARD, Effects.SetAttack(3), Effects.SetMaxHealth(3)),
                     Trigger = new Trigger(TriggerType.DRAW) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
@@ -576,6 +578,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         if (!(t is Minion victim)) return;
                         int count = (Math.Max(0, victim.Health) + 1) / 2;
                         victim.Destroy();
+                        // Settle the death first so a full board frees slots for the Voidfiends.
+                        g.DeathProcessingAndAuraUpdate();
                         Card fiend = Cards.FromId("PVPDR_YOP_PriestP1m1");
                         for (int i = 0; i < count && !c.BoardZone.IsFull; i++)
                             DuelsCards.Summon(c, fiend, s);
@@ -770,7 +774,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         int count = DuelsCards.ScriptCount(s, 1);
-                        var totems = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.IsRace(Race.TOTEM));
+                        // Non-basic Totems only (the basic four are CS2_050/051/052 and NEW1_009).
+                        var totems = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.IsRace(Race.TOTEM)
+                            && def.Id != "CS2_050" && def.Id != "CS2_051" && def.Id != "CS2_052" && def.Id != "NEW1_009");
                         for (int i = 0; i < count && !c.HandZone.IsFull; i++)
                         {
                             var picked = DuelsCards.PickOne(g, totems);
