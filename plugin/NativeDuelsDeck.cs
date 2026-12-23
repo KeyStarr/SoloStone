@@ -7,7 +7,7 @@ using PegasusShared;
 
 // Native 15-card singleton Duels deckbuilder using the client's own CollectionManager in PVPDR_DECK mode
 // (CollectionDeckTray.EnterDeckEditForPVPDR). The deck uses a negative temporary ID so it is never sent to a server
-// or saved to LocalDecks. Legal Season 0 cards are temporarily lent in-memory for this screen only and restored on
+// or saved to LocalDecks. Legal Season 1 cards are temporarily lent in-memory for this screen only and restored on
 // close without touching LocalProfile.
 internal static class NativeDuelsDeck
 {

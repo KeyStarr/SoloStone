@@ -45,7 +45,7 @@ public sealed class DuelsOpponent
 
 // Deterministic offline Duels matchmaker: generates virtual opponents using ONLY the player's public (wins, losses)
 // record and (runSeed, matchNumber) — never reading the player's class, deck, or treasures (zero counter-picking).
-// Each virtual candidate advances through RunEngine with the same Season 0 treasure and bucket schedule as a human run.
+// Each virtual candidate advances through RunEngine with the same Season 1 treasure and bucket schedule as a human run.
 public sealed class DuelsMatchmaker
 {
     private const long CandidateDraw = 0x444D4D4B; // DMMK

@@ -46,7 +46,7 @@ internal static class NativeDuelsLobbyUI
                 HighWatermark = bestWins,
                 Rating = casualRating,
                 PaidRating = paidRating,
-                TimeRemainingString = "Season 0: Wizard Duels",
+                TimeRemainingString = "Season 1: Madness at the Darkmoon Faire",
             };
             widget.BindDataModel(model, true);
             log?.LogInfo("DUELS lobby spawned (bestWins=" + bestWins + ", casual=" + casualRating + ", paid=" + paidRating + ")");

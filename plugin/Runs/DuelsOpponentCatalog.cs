@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-// Starter archetypes and virtual duelist personas for offline Duels matchmaking (data/runs/duels/duels-s0-opponents-v1.json).
+// Starter archetypes and virtual duelist personas for offline Duels matchmaking (data/runs/duels/duels-s1-opponents-v1.json).
 // Pure data model and strict parser, no client or engine types, so the `runs` suite builds and validates it directly.
 public sealed class DuelsOpponentArchetype
 {

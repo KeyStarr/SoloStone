@@ -1440,12 +1440,16 @@ internal static class Program
 
     private static void DuelsSeason0Rules()
     {
-        RunDefinition duels = RunDefinition.Parse(Read("data", "runs", "duels", "duels-s0-v1.json"));
-        Check(duels.Id == "duels-s0" && duels.MaxWins == 12 && duels.MaxLosses == 3
+        RunDefinition duels = RunDefinition.Parse(Read("data", "runs", "duels", "duels-s1-v1.json"));
+        Check(duels.Id == "duels-s1" && duels.MaxWins == 12 && duels.MaxLosses == 3
             && duels.BaseHealth == 20 && duels.HealthPerWin == 5 && duels.MaxStartingHealth == 40
             && duels.HealthScalesWithMatches && duels.RewardOnLoss && duels.SimulatedOpponents
-            && duels.StartingDeckSize == 15 && duels.SingletonStartingDeck && duels.Classes.Count == 10,
-            "duels-s0: definition metadata and rules");
+            && duels.StartingDeckSize == 15 && duels.SingletonStartingDeck && duels.Classes.Count == 10
+            && duels.Classes.Sum(c => c.HeroPowers.Count) == 30
+            && duels.Classes.SelectMany(c => c.SignatureTreasures).Distinct().Count() == 55
+            && duels.PassiveTreasures.Count == 34 && duels.ActiveTreasures.Count == 63
+            && duels.LegalSets.Contains(21) && duels.LegalSets.Contains(1466),
+            "duels-s1: definition metadata, Season 1 pools, and rules");
 
         var allIds = duels.Classes.SelectMany(c => c.AllCards())
             .Concat(duels.Buckets.SelectMany(b => b.Cards.Concat(new[] { b.Title })))
@@ -1592,29 +1596,29 @@ internal static class Program
 
     private static void DuelsOpponentsAndMatchmakerRules()
     {
-        RunDefinition duels = RunDefinition.Parse(Read("data", "runs", "duels", "duels-s0-v1.json"));
+        RunDefinition duels = RunDefinition.Parse(Read("data", "runs", "duels", "duels-s1-v1.json"));
         RunAdmission admission = RunAdmission.Evaluate(duels, Playable, Labelled, RunClassCards.ClassCards);
         var engine = new RunEngine(admission);
         Func<string, int> setOf = id => (int)Find(id).Set;
 
-        DuelsOpponentCatalog catalog = DuelsOpponentCatalog.Parse(Read("data", "runs", "duels", "duels-s0-opponents-v1.json"));
-        Check(catalog.RunId == "duels-s0" && catalog.Archetypes.Count == 40 && catalog.Personas.Count >= 12,
-            "duels-s0-opponents: 40 archetypes (4 per class) and personas");
+        DuelsOpponentCatalog catalog = DuelsOpponentCatalog.Parse(Read("data", "runs", "duels", "duels-s1-opponents-v1.json"));
+        Check(catalog.RunId == "duels-s1" && catalog.Archetypes.Count == 50 && catalog.Personas.Count >= 12,
+            "duels-s1-opponents: 50 archetypes (5 per class) and personas");
 
-        // Every single archetype must pass strict Season 0 deck + class + heroPower + signature validation.
+        // Every single archetype must pass strict Season 1 deck + class + heroPower + signature validation.
         foreach (var cls in duels.Classes)
-            Check(catalog.Archetypes.Count(a => a.Class == cls.Class) == 4, "duels-s0-opponents: 4 archetypes for " + cls.Class);
+            Check(catalog.Archetypes.Count(a => a.Class == cls.Class) == 5, "duels-s1-opponents: 5 archetypes for " + cls.Class);
         foreach (DuelsOpponentArchetype arch in catalog.Archetypes)
         {
             var errors = engine.ValidateStartingDeck(arch.Class, arch.Deck, setOf);
-            Check(errors.Count == 0, "duels-s0-opponents " + arch.Id + ": deck valid (" + string.Join("; ", errors) + ")");
+            Check(errors.Count == 0, "duels-s1-opponents " + arch.Id + ": deck valid (" + string.Join("; ", errors) + ")");
             CardClass expectedClass = (CardClass)Enum.Parse(typeof(CardClass), arch.Class);
             var wrongClass = arch.Deck.Where(id => !SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(Find(id), expectedClass)).ToList();
-            Check(wrongClass.Count == 0, "duels-s0-opponents " + arch.Id + ": no other-class cards (" + string.Join(", ", wrongClass) + ")");
+            Check(wrongClass.Count == 0, "duels-s1-opponents " + arch.Id + ": no other-class cards (" + string.Join(", ", wrongClass) + ")");
         }
 
         var matchmaker = new DuelsMatchmaker(engine, catalog, setOf);
-        Check(matchmaker.AdmittedArchetypes.Count == 40, "duels-s0-opponents: all 40 archetypes admitted");
+        Check(matchmaker.AdmittedArchetypes.Count == 50, "duels-s1-opponents: all 50 archetypes admitted");
 
         // Determinism and zero counter-picking: same (seed, wins, losses, matchNumber) produces identical opponent.
         DuelsOpponent oppA = matchmaker.Choose(9001, 0, 0, 1);

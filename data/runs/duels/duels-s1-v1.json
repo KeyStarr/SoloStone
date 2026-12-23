@@ -1,8 +1,8 @@
 {
   "schema": "solostone.run/1",
-  "id": "duels-s0",
+  "id": "duels-s1",
   "version": 1,
-  "name": "Wizard Duels (Season 0)",
+  "name": "Wizard Duels (Season 1)",
   "source": "https://hearthstone.wiki.gg/wiki/Duels",
   "client": {
     "adventure": 642,
@@ -35,9 +35,11 @@
       2,
       3,
       12,
+      21,
       23,
       1443,
       1463,
+      1466,
       1635
     ],
     "denylist": []
@@ -136,10 +138,17 @@
       "hero": "PVPDR_Hero_Turalyon",
       "deck": [],
       "heroPowers": [
-        "PVPDR_SCH_Paladinp1"
+        "PVPDR_SCH_Paladinp1",
+        "PVPDR_DMF_Paladinp1",
+        "PVPDR_YOP_PaladinP1"
       ],
       "signatureTreasures": [
-        "PVPDR_SCH_Paladint1"
+        "PVPDR_SCH_Paladint1",
+        "PVPDR_DMF_Paladint1",
+        "PVPDR_DMF_Paladint2",
+        "PVPDR_YOP_PaladinT1",
+        "PVPDR_YOP_PaladinT3",
+        "PVPDR_YOP_WarPalT1"
       ]
     },
     {
@@ -147,11 +156,17 @@
       "hero": "PVPDR_Hero_Stelina",
       "deck": [],
       "heroPowers": [
-        "PVPDR_SCH_DemonHunterp1"
+        "PVPDR_SCH_DemonHunterp1",
+        "PVPDR_DMF_DemonHunterp1",
+        "PVPDR_YOP_DemonHunterP1"
       ],
       "signatureTreasures": [
         "PVPDR_035",
-        "PVPDR_SCH_DemonHuntert2"
+        "PVPDR_SCH_DemonHuntert2",
+        "PVPDR_DMF_DemonHuntert1",
+        "PVPDR_YOP_DemonHuntert1",
+        "PVPDR_YOP_DemonHuntert2",
+        "PVPDR_YOP_DemHun"
       ]
     },
     {
@@ -159,12 +174,17 @@
       "hero": "PVPDR_Hero_Mozaki",
       "deck": [],
       "heroPowers": [
-        "PVPDR_SCH_Magep3"
+        "PVPDR_SCH_Magep3",
+        "PVPDR_DMF_Magep1",
+        "PVPDR_YOP_MageP1"
       ],
       "signatureTreasures": [
         "PVPDR_042",
         "PVPDR_SCH_Maget3",
-        "PVPDR_SCH_Maget5"
+        "PVPDR_SCH_Maget5",
+        "PVPDR_YOP_MageT1",
+        "PVPDR_YOP_MageT3",
+        "PVPDR_YOP_RogMagT1"
       ]
     },
     {
@@ -172,10 +192,17 @@
       "hero": "PVPDR_Hero_Illucia",
       "deck": [],
       "heroPowers": [
-        "PVPDR_SCH_Priestp1"
+        "PVPDR_SCH_Priestp1",
+        "PVPDR_DMF_Priestp1",
+        "PVPDR_YOP_PriestP1"
       ],
       "signatureTreasures": [
-        "PVPDR_SCH_Priestt1"
+        "PVPDR_SCH_Priestt1",
+        "PVPDR_DMF_Priestt1",
+        "PVPDR_DMF_Priestt2",
+        "PVPDR_YOP_PriestT1",
+        "PVPDR_YOP_PriestT2",
+        "PVPDR_YOP_LocPriT1"
       ]
     },
     {
@@ -183,12 +210,17 @@
       "hero": "PVPDR_Hero_Omu",
       "deck": [],
       "heroPowers": [
-        "PVPDR_SCH_Druidp3"
+        "PVPDR_SCH_Druidp3",
+        "PVPDR_DMF_Druidp1",
+        "PVPDR_YOP_DruidP1"
       ],
       "signatureTreasures": [
         "PVPDR_SCH_Druidt2",
         "PVPDR_SCH_Druidt5",
-        "PVPDR_SCH_Druidt6"
+        "PVPDR_SCH_Druidt6",
+        "PVPDR_DMF_Druidt1",
+        "PVPDR_YOP_DruidT1",
+        "PVPDR_YOP_DruShaT1"
       ]
     },
     {
@@ -196,11 +228,17 @@
       "hero": "PVPDR_Hero_Lilian",
       "deck": [],
       "heroPowers": [
-        "PVPDR_SCH_Roguep1"
+        "PVPDR_SCH_Roguep1",
+        "PVPDR_DMF_Roguep1",
+        "PVPDR_YOP_RogueP1"
       ],
       "signatureTreasures": [
         "PVPDR_SCH_Roguet1",
-        "PVPDR_SCH_Roguet2"
+        "PVPDR_SCH_Roguet2",
+        "PVPDR_DMF_Roguet1",
+        "PVPDR_DMF_Roguet2",
+        "PVPDR_YOP_RogueT1",
+        "PVPDR_YOP_RogMagT1"
       ]
     },
     {
@@ -208,11 +246,17 @@
       "hero": "PVPDR_Hero_Slate",
       "deck": [],
       "heroPowers": [
-        "PVPDR_SCH_Hunterp1"
+        "PVPDR_SCH_Hunterp1",
+        "PVPDR_DMF_Hunterp1",
+        "PVPDR_YOP_HunterP1"
       ],
       "signatureTreasures": [
         "PVPDR_036",
-        "PVPDR_SCH_Huntert2"
+        "PVPDR_SCH_Huntert2",
+        "PVPDR_DMF_Huntert2",
+        "PVPDR_YOP_HunterT1",
+        "PVPDR_YOP_HunterT2",
+        "PVPDR_YOP_DemHun"
       ]
     },
     {
@@ -221,13 +265,16 @@
       "deck": [],
       "heroPowers": [
         "PVPDR_SCH_Warlockp2",
-        "PVPDR_SCH_Warlockp3"
+        "PVPDR_SCH_Warlockp3",
+        "PVPDR_DMF_Warlockp1"
       ],
       "signatureTreasures": [
         "PVPDR_022",
         "PVPDR_SCH_Warlockt2",
         "PVPDR_SCH_Warlockt4",
-        "PVPDR_SCH_Warlockt5"
+        "PVPDR_SCH_Warlockt5",
+        "PVPDR_DMF_Warlockt3",
+        "PVPDR_YOP_LocPriT1"
       ]
     },
     {
@@ -235,10 +282,17 @@
       "hero": "PVPDR_Hero_Fireheart",
       "deck": [],
       "heroPowers": [
-        "PVPDR_SCH_Shamanp1"
+        "PVPDR_SCH_Shamanp1",
+        "PVPDR_DMF_Shamanp1",
+        "PVPDR_YOP_ShamanP1"
       ],
       "signatureTreasures": [
-        "PVPDR_SCH_Shamant2"
+        "PVPDR_SCH_Shamant2",
+        "PVPDR_DMF_Shamant1",
+        "PVPDR_DMF_Shamant2",
+        "PVPDR_YOP_ShamanT1",
+        "PVPDR_YOP_ShamanT2",
+        "PVPDR_YOP_DruShaT1"
       ]
     },
     {
@@ -246,11 +300,17 @@
       "hero": "PVPDR_Hero_Rattlegore",
       "deck": [],
       "heroPowers": [
-        "PVPDR_SCH_Warriorp1"
+        "PVPDR_SCH_Warriorp1",
+        "PVPDR_DMF_Warriorp1",
+        "PVPDR_YOP_WarriorP1"
       ],
       "signatureTreasures": [
         "PVPDR_SCH_Warriort1",
-        "PVPDR_SCH_Warriort2"
+        "PVPDR_SCH_Warriort2",
+        "PVPDR_DMF_Warriort1",
+        "PVPDR_DMF_Warriort2",
+        "PVPDR_YOP_WarriorT1",
+        "PVPDR_YOP_WarPalT1"
       ]
     }
   ],
@@ -1563,6 +1623,180 @@
         "SCH_337",
         "SCH_621"
       ]
+    },
+    {
+      "id": "duels-mage-darkmoon",
+      "class": "MAGE",
+      "title": "PVPDR_BucketList_Secrets",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_102",
+        "DMF_105",
+        "DMF_106",
+        "DMF_107",
+        "DMF_109",
+        "DMF_103",
+        "YOP_019",
+        "OG_090"
+      ]
+    },
+    {
+      "id": "duels-paladin-darkmoon",
+      "class": "PALADIN",
+      "title": "PVPDR_BucketList_DivineShield",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_235",
+        "DMF_237",
+        "DMF_238",
+        "DMF_240",
+        "DMF_244",
+        "DMF_064",
+        "YOP_010",
+        "OG_222",
+        "OG_310"
+      ]
+    },
+    {
+      "id": "duels-demonhunter-darkmoon",
+      "class": "DEMONHUNTER",
+      "title": "PVPDR_BucketList_Outcast",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_217",
+        "DMF_219",
+        "DMF_222",
+        "DMF_223",
+        "DMF_226",
+        "DMF_227",
+        "DMF_229",
+        "DMF_249",
+        "YOP_001"
+      ]
+    },
+    {
+      "id": "duels-priest-darkmoon",
+      "class": "PRIEST",
+      "title": "PVPDR_BucketList_Shadow",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_053",
+        "DMF_054",
+        "DMF_055",
+        "DMF_120",
+        "DMF_186",
+        "DMF_187",
+        "YOP_007",
+        "OG_100",
+        "OG_234"
+      ]
+    },
+    {
+      "id": "duels-druid-darkmoon",
+      "class": "DRUID",
+      "title": "PVPDR_BucketList_Nature",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_057",
+        "DMF_058",
+        "DMF_061",
+        "DMF_075",
+        "DMF_732",
+        "DMF_733",
+        "DMF_734",
+        "YOP_026",
+        "OG_044",
+        "OG_047"
+      ]
+    },
+    {
+      "id": "duels-rogue-darkmoon",
+      "class": "ROGUE",
+      "title": "PVPDR_BucketList_Combo",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_071",
+        "DMF_511",
+        "DMF_512",
+        "DMF_514",
+        "DMF_515",
+        "DMF_519",
+        "YOP_016",
+        "OG_070",
+        "OG_080"
+      ]
+    },
+    {
+      "id": "duels-hunter-darkmoon",
+      "class": "HUNTER",
+      "title": "PVPDR_BucketList_Deathrattle",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_084",
+        "DMF_085",
+        "DMF_086",
+        "DMF_087",
+        "DMF_088",
+        "DMF_122",
+        "DMF_123",
+        "OG_179",
+        "OG_216",
+        "OG_309"
+      ]
+    },
+    {
+      "id": "duels-warlock-darkmoon",
+      "class": "WARLOCK",
+      "title": "PVPDR_BucketList_Demons",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_110",
+        "DMF_111",
+        "DMF_113",
+        "DMF_117",
+        "DMF_118",
+        "DMF_533",
+        "YOP_004",
+        "YOP_033",
+        "OG_113",
+        "OG_241"
+      ]
+    },
+    {
+      "id": "duels-shaman-darkmoon",
+      "class": "SHAMAN",
+      "title": "PVPDR_BucketList_Weapon",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_700",
+        "DMF_701",
+        "DMF_702",
+        "DMF_704",
+        "DMF_705",
+        "DMF_708",
+        "DMF_709",
+        "YOP_023",
+        "OG_024",
+        "OG_028"
+      ]
+    },
+    {
+      "id": "duels-warrior-darkmoon",
+      "class": "WARRIOR",
+      "title": "PVPDR_BucketList_Weapon",
+      "source": "https://hearthstone.wiki.gg/wiki/Duels#Card_buckets",
+      "cards": [
+        "DMF_521",
+        "DMF_522",
+        "DMF_524",
+        "DMF_525",
+        "DMF_526",
+        "DMF_528",
+        "DMF_529",
+        "YOP_013",
+        "OG_149",
+        "OG_312"
+      ]
     }
   ],
   "treasures": {
@@ -1594,7 +1828,16 @@
       "LOOTA_832",
       "LOOTA_831",
       "LOOTA_825",
-      "LOOTA_800"
+      "LOOTA_800",
+      "PVPDR_DMF_Passive01",
+      "PVPDR_DMF_Passive02",
+      "PVPDR_SCH_Passive05",
+      "PVPDR_SCH_Passive12",
+      "PVPDR_SCH_Passive20",
+      "PVPDR_SCH_Passive22",
+      "PVPDR_SCH_Passive24",
+      "PVPDR_SCH_Passive30",
+      "PVPDR_SCH_Passive34"
     ],
     "passivePool2": [
       "PVPDR_SCH_Passive07",
@@ -1605,7 +1848,13 @@
       "LOOTA_845",
       "LOOTA_828",
       "LOOTA_832",
-      "LOOTA_831"
+      "LOOTA_831",
+      "PVPDR_DMF_Passive01",
+      "PVPDR_SCH_Passive12",
+      "PVPDR_SCH_Passive20",
+      "PVPDR_SCH_Passive22",
+      "PVPDR_SCH_Passive30",
+      "PVPDR_SCH_Passive34"
     ],
     "active": [
       "PVPDR_SCH_Active03",
@@ -1650,7 +1899,27 @@
       "LOOTA_843",
       "LOOTA_847",
       "LOOT_998k",
-      "LOOT_998l"
+      "LOOT_998l",
+      "PVPDR_YOP_Active01",
+      "PVPDR_YOP_Active02",
+      "PVPDR_SCH_Active05",
+      "PVPDR_SCH_Active19",
+      "PVPDR_SCH_Active20",
+      "PVPDR_SCH_Active26",
+      "PVPDR_SCH_Active29",
+      "PVPDR_SCH_Active34",
+      "PVPDR_SCH_Active38",
+      "PVPDR_SCH_Active42",
+      "PVPDR_SCH_Active43",
+      "PVPDR_SCH_Active44",
+      "PVPDR_SCH_Active45",
+      "PVPDR_SCH_Active47",
+      "PVPDR_SCH_Active48",
+      "PVPDR_SCH_Active49",
+      "PVPDR_SCH_Active50",
+      "PVPDR_SCH_Active51",
+      "PVPDR_SCH_Active52",
+      "PVPDR_SCH_Active53"
     ],
     "activePool2": [
       "PVPDR_SCH_Active07",
@@ -1666,7 +1935,18 @@
       "LOOTA_840",
       "LOOTA_843",
       "LOOT_998k",
-      "LOOT_998l"
+      "LOOT_998l",
+      "PVPDR_YOP_Active01",
+      "PVPDR_SCH_Active19",
+      "PVPDR_SCH_Active20",
+      "PVPDR_SCH_Active34",
+      "PVPDR_SCH_Active38",
+      "PVPDR_SCH_Active43",
+      "PVPDR_SCH_Active45",
+      "PVPDR_SCH_Active47",
+      "PVPDR_SCH_Active49",
+      "PVPDR_SCH_Active52",
+      "PVPDR_SCH_Active53"
     ],
     "forged": [
       "PVPDR_SCH_Active25"

@@ -10,14 +10,14 @@ using SabberStoneCore.Enums;
 using EngineCard = SabberStoneCore.Model.Card;
 using EngineCards = SabberStoneCore.Model.Cards;
 
-// Offline Wizard Duels (Season 0) wired into SoloStone's native Modes menu ("PVPDR"), the client's own Adventure 642
+// Offline Wizard Duels (Season 1: Madness at the Darkmoon Faire) wired into SoloStone's native Modes menu ("PVPDR"), the client's own Adventure 642
 // Dungeon Crawl screens (Guest Hero Picker, Hero Power / Signature Treasure loadouts, loot buckets, treasures, run mat),
 // native CollectionManager PVPDR deckbuilder (NativeDuelsDeck), and local virtual-opponent matches (DuelsMatchmaker ->
 // ClientBridge -> NativeMatch).
 internal static class NativeDuelsMode
 {
-    internal const string DefinitionResource = "SoloStone.Duels.duels-s0-v1.json";
-    internal const string OpponentsResource = "SoloStone.Duels.duels-s0-opponents-v1.json";
+    internal const string DefinitionResource = "SoloStone.Duels.duels-s1-v1.json";
+    internal const string OpponentsResource = "SoloStone.Duels.duels-s1-opponents-v1.json";
 
     private static ManualLogSource log;
     private static string reportsDirectory;
@@ -1140,7 +1140,7 @@ internal static class NativeDuelsMode
     }
 
     // Arena-style emergent synergy picker for Duels "Group Learning": detects races, build-around keywords,
-    // spell schools, and spell/weapon skew from the current run deck (+ Hero Power / Passives), scores Season 0
+    // spell schools, and spell/weapon skew from the current run deck (+ Hero Power / Passives), scores Season 1
     // class candidates with copy-count decay, and samples deterministically without replacement.
     private static IReadOnlyList<string> PickSmartBucket(RunState state, IReadOnlyList<string> pool, int count, Random rng)
     {
