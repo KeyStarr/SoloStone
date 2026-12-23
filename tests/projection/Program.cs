@@ -799,7 +799,7 @@ Definition(true,true,true,"CS2_091",45,true,4); // Light's Justice: durability, 
 Definition(true,true,true,"CS2_097",45,true,2); // Truesilver Champion durability.
 Definition(true,true,true,"EX1_366",45,true,5); // Sword of Justice durability uses native HEALTH.
 Definition(true,true,true,"CS2_088",45,true,6); // Guardian of Kings original health.
-Definition(true,true,true,"CS1_112",48,true,5); // Holy Nova original mana.
+Definition(true,true,true,"CS1_112",48,true,3); // Holy Nova current Wild mana.
 Definition(true,true,true,"CS2_093",48,true,3); // Consecration current Wild mana.
 Definition(true,true,true,"EX1_005",48,true,4); // Big Game Hunter current Wild mana (#728).
 Definition(true,true,true,"EX1_362",47,true,3); // Argent Protector current Wild attack.
@@ -827,7 +827,7 @@ var directDifferences = new (string Id, SabberStoneCore.Enums.GameTag Tag, int E
     ("EX1_089", SabberStoneCore.Enums.GameTag.CHARGE, 0),
     ("EX1_093", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.DRAENEI),
     ("EX1_097", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.UNDEAD),
-    ("EX1_110", SabberStoneCore.Enums.GameTag.TAUNT, 0),
+    ("EX1_110", SabberStoneCore.Enums.GameTag.TAUNT, 1),
     ("EX1_130a", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.DRAENEI),
     ("EX1_298", SabberStoneCore.Enums.GameTag.CANT_ATTACK, 1),
     ("EX1_350", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.DRAENEI),

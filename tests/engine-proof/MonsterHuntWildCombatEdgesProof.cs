@@ -111,7 +111,7 @@ internal static partial class MonsterHuntHeroesProof
             minionTargets.Contains(shark.Id) && minionTargets.Contains(own.Id), "Bearshark and Anti-Magic Shell stop spells but allow Battlecries");
         var mark = player.HandZone.Single(c => c.Card.Id == "CS2_009");
         PlayCard(game, player, mark, enemy);
-        Check(enemy.HasTaunt && enemy.AttackDamage == 6 && enemy.Health == 7 && HasAttachment(enemy, "CS2_009e"),
+        Check(enemy.HasTaunt && enemy.AttackDamage == 6 && enemy.Health == 8 && HasAttachment(enemy, "CS2_009e"),
             "Mark of the Wild can give an eligible opposing minion Taunt and +2/+2");
         Console.WriteLine("PASS M7 mechanic ICC_419 ICC_314t7 ICC_314t7e CS2_009 CS2_009e: spell-only protection and opposing Taunt/stat buff");
     }

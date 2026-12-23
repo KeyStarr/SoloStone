@@ -2740,7 +2740,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("UNG_084", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_IF_AVAILABLE,0},{PlayReq.REQ_NONSELF_TARGET,0}}, new Power
 			{
-				PowerTask = new DamageTask(2, EntityType.TARGET)
+				PowerTask = new DamageTask(3, EntityType.TARGET)
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

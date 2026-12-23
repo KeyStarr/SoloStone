@@ -21,6 +21,35 @@ namespace SabberStoneCore.Loader
                 case "VAN_EX1_248":
                     card.Overload = 2;
                     break;
+                // The 2014 Classic printings keep their original numbers and targets.
+                case "VAN_CS1_112":
+                    card.Power = new Power { PowerTask = ComplexTask.Create(new DamageTask(2, EntityType.ENEMIES, true),
+                        new HealTask(2, EntityType.FRIENDS)) };
+                    break;
+                case "VAN_CS1_130":
+                    card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
+                    card.Power = new Power { PowerTask = new DamageTask(2, EntityType.TARGET, true) };
+                    break;
+                case "VAN_CS2_009":
+                    var enchant = Cards.FromId("CS2_009e").Clone();
+                    enchant.Power = new Power { Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(2),
+                        new Effect(GameTag.TAUNT, EffectOperator.SET, 1)) };
+                    card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) =>
+                        Actions.Generic.AddEnchantmentBlock(g, enchant, (IPlayable)s, t, 0, 0, 0)) };
+                    break;
+                case "VAN_CS2_042":
+                    card.Power = new Power { PowerTask = new DamageTask(3, EntityType.TARGET) };
+                    break;
+                case "VAN_EX1_134":
+                    card.Power = new Power { ComboTask = new DamageTask(2, EntityType.TARGET) };
+                    break;
+                case "VAN_EX1_250":
+                    card.Overload = 3;
+                    break;
+                case "VAN_EX1_259":
+                    card.Overload = 2;
+                    card.Power = new Power { PowerTask = new DamageTask(2, 1, EntityType.OP_MINIONS, true) };
+                    break;
                 case "VAN_EX1_560":
                     card.Power = new Power { Aura = new Aura(AuraType.CONTROLLERS,
                         new Effect(GameTag.TIMEOUT, EffectOperator.SET, -60)) };

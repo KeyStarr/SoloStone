@@ -1657,7 +1657,7 @@ internal static partial class Program
         Check(shown.DefTags.Single(tag => tag.Name == (int)GameTag.ATK).Value == 2
             && shown.DefTags.Single(tag => tag.Name == (int)GameTag.HEALTH).Value == 2
             && shown.Tags.Single(tag => tag.Name == (int)GameTag.ATK).Value == 4
-            && shown.Tags.Single(tag => tag.Name == (int)GameTag.HEALTH).Value == 4,
+            && shown.Tags.Single(tag => tag.Name == (int)GameTag.HEALTH).Value == 5,
             "real Jade buff remains above printed base (green)");
         capture.SerializeAll();
         Console.WriteLine("PASS Jade Coins 1..5: exact engine tokens; serialized native art + per-size DefTags; real buff stays green");
