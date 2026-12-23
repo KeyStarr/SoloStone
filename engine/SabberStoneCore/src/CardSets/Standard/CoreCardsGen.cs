@@ -1983,7 +1983,7 @@ namespace SabberStoneCore.CardSets.Standard
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsTagValue(GameTag.ATK, 3, RelaSign.LEQ),
-					SingleTask = ComplexTask.Charge(EntityType.EVENT_SOURCE)
+					SingleTask = ComplexTask.Charge(EntityType.TARGET)
 				}
 			}));
 
