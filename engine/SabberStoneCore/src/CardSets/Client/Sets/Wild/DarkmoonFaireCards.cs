@@ -460,6 +460,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         private static void SpinWheel(Game g, Controller c, IEntity source, IPlayable target, TaskStack stack)
         {
             if (PlayerCasts(c) < 10) return;
+            SpinWheelNow(g, c, source);
+        }
+
+        internal static void SpinWheelNow(Game g, Controller c, IEntity source)
+        {
             g.OnRandomHappened(true);
             int result = 1 + g.Random.Next(100) / 19;
             // The wheel reads its segment on Yogg's first sub-spell before
