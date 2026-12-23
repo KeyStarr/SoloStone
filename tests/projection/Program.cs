@@ -798,7 +798,7 @@ Dbf(true,"CS2_124",(int)SabberStoneCore.Enums.GameTag.CHARGE,true,1);
 Definition(true,true,true,"CS2_091",45,true,4); // Light's Justice: durability, not engine Health=0.
 Definition(true,true,true,"CS2_097",45,true,2); // Truesilver Champion durability.
 Definition(true,true,true,"EX1_366",45,true,5); // Sword of Justice durability uses native HEALTH.
-Definition(true,true,true,"CS2_088",45,true,6); // Guardian of Kings original health.
+Definition(true,true,true,"CS2_088",45,true,7); // Guardian of Kings 37.0 health.
 Definition(true,true,true,"CS1_112",48,true,3); // Holy Nova current Wild mana.
 Definition(true,true,true,"CS2_093",48,true,3); // Consecration current Wild mana.
 Definition(true,true,true,"EX1_005",48,true,4); // Big Game Hunter current Wild mana (#728).
@@ -808,13 +808,10 @@ Definition(true,true,true,"EX1_398t",47,true,2); // Generated Battle Axe attack.
 Definition(true,true,true,"EX1_398t",45,true,2); // Generated Battle Axe durability.
 
 var directDifferences = new (string Id, SabberStoneCore.Enums.GameTag Tag, int Expected)[] {
-    ("CS2_088", SabberStoneCore.Enums.GameTag.TAUNT, 0),
     ("CS2_221", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.UNDEAD),
     ("CS2_231", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.UNDEAD),
     ("CS2_235", SabberStoneCore.Enums.GameTag.RARITY, 2),
     ("CS2_236", SabberStoneCore.Enums.GameTag.RARITY, 2),
-    ("DREAM_01", SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_SPELLS, 1),
-    ("DREAM_01", SabberStoneCore.Enums.GameTag.CANT_BE_TARGETED_BY_HERO_POWERS, 1),
     ("DS1_055", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.NAGA),
     ("EX1_001", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.DRAENEI),
     ("EX1_002", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.UNDEAD),
@@ -823,8 +820,6 @@ var directDifferences = new (string Id, SabberStoneCore.Enums.GameTag Tag, int E
     ("EX1_025t", SabberStoneCore.Enums.GameTag.RARITY, 0),
     ("EX1_045", SabberStoneCore.Enums.GameTag.CANT_ATTACK, 1),
     ("EX1_059", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.UNDEAD),
-    ("EX1_084", SabberStoneCore.Enums.GameTag.AURA, 1),
-    ("EX1_089", SabberStoneCore.Enums.GameTag.CHARGE, 0),
     ("EX1_093", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.DRAENEI),
     ("EX1_097", SabberStoneCore.Enums.GameTag.CARDRACE, (int)SabberStoneCore.Enums.Race.UNDEAD),
     ("EX1_110", SabberStoneCore.Enums.GameTag.TAUNT, 1),
@@ -846,7 +841,7 @@ foreach (var difference in directDifferences)
     Definition(true,true,true,difference.Id,(int)difference.Tag,true,difference.Expected);
     Dbf(true,difference.Id,(int)difference.Tag,true,difference.Expected);
 }
-Check(directDifferences.Length == 32, "all observed direct differences are covered");
+Check(directDifferences.Length == 27, "all observed direct differences are covered");
 
 var flattenedReferences = new (string Id, SabberStoneCore.Enums.GameTag Tag)[] {
     ("CS2_027", SabberStoneCore.Enums.GameTag.TAUNT),

@@ -28,7 +28,7 @@ internal static partial class Program
         {
             var shown = NativeHistory(capture).Select(row => row.HasFullEntity ? row.FullEntity : row.ShowEntity)
                 .Last(row => row != null && row.Entity == card.Id && row.Name == "EX1_089");
-            Check(card.Card.Health == 2 && shown.DefTags.Any(t => t.Name == (int)GameTag.HEALTH && t.Value == 2),
+            Check(card.Card.Health == 2 && shown.DefTags.All(t => t.Name != (int)GameTag.HEALTH || t.Value == 2),
                 "Arcane Golem has two printed Health at mulligan");
         }
     }

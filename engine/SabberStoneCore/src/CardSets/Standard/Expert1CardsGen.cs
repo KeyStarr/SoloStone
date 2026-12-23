@@ -118,14 +118,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				// CHOOSE_ONE, Choose Both option
 				PowerTask = new TransformTask("OG_044a", EntityType.SOURCE)
-			}) { Configure = card => {
-                card.Text = "[x]<b>Choose One -</b> Transform\ninto a 7/6 with <b>Rush</b>;\nor a 4/9 with <b>Taunt</b>.";
-                card.RefTags.Clear();
-                card.RefTags[(GameTag)190] = 1;
-                card.RefTags[(GameTag)791] = 1;
-                card.SetPrintedStats(4, 6);
-                card.SetPrintedCost(6);
-            } });
+			}));
 
 			// ----------------------------------------- MINION - DRUID
 			// [EX1_166] Keeper of the Grove - COST:4 [ATK:2/HP:2]
@@ -201,11 +194,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// PlayReq:
 			// - REQ_TARGET_IF_AVAILABLE = 0
 			// --------------------------------------------------------
-			cards.Add("NEW1_008", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_IF_AVAILABLE,0}}) { Configure = card => {
-                card.Text = "<b>Choose One -</b> Draw 2 cards; or Restore #7 Health.";
-                card.RefTags.Clear();
-                card.SetPrintedStats(7, 7);
-            } });
+			cards.Add("NEW1_008", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_IF_AVAILABLE,0}}));
 
 			// ------------------------------------------ SPELL - DRUID
 			// [EX1_154] Wrath - COST:2
@@ -500,16 +489,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// GameTag:
 			// - CHARGE = 1
 			// --------------------------------------------------------
-			cards.Add("EX1_165t1", new CardDef() { Configure = card => {
-                card.Text = "<b>Rush</b>";
-                card.RefTags.Clear();
-                card.SetPrintedStats(7, 6);
-                card.SetPrintedCost(6);
-                card.SetPrintedCharge(false);
-                card.Rush = true;
-                card.Tags[(GameTag)791] = 1;
-                card.Tags[(GameTag)1584] = 1;
-            } });
+			cards.Add("EX1_165t1", new CardDef());
 
 			// ----------------------------------------- MINION - DRUID
 			// [EX1_165t2] Druid of the Claw (*) - COST:5 [ATK:4/HP:6]
@@ -616,10 +596,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("EX1_155a", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
 				PowerTask = new AddEnchantmentTask("EX1_155ae", EntityType.TARGET)
-			}) { Configure = card => {
-                card.Text = "Give a minion\n+4 Attack.";
-                card.RefTags.Clear();
-            } });
+			}));
 
 			// ------------------------------------------ SPELL - DRUID
 			// [EX1_155b] Mark of Nature (*) - COST:0
@@ -634,11 +611,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("EX1_155b", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
 				PowerTask = new AddEnchantmentTask("EX1_155be", EntityType.TARGET)
-			}) { Configure = card => {
-                card.Text = "Give a minion\n+4 Health and <b>Taunt</b>.";
-                card.RefTags.Clear();
-                card.RefTags[(GameTag)190] = 1;
-            } });
+			}));
 
 			// ------------------------------------------ SPELL - DRUID
 			// [EX1_160a] Summon a Panther (*) - COST:0
@@ -706,14 +679,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("EX1_165a", new CardDef(new Power
 			{
 				PowerTask = new TransformTask("EX1_165t1", EntityType.SOURCE)
-			}) { Configure = card => {
-                card.Text = "<b>Rush</b>";
-                card.RefTags.Clear();
-                card.RefTags[(GameTag)791] = 1;
-                card.SetPrintedStats(7, 6);
-                card.SetPrintedCost(6);
-                card.Tags[(GameTag)1584] = 1;
-            } });
+			}));
 
 			// ------------------------------------------ SPELL - DRUID
 			// [EX1_165b] Bear Form (*) - COST:0
@@ -873,10 +839,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("NEW1_008a", new CardDef(new Power
 			{
 				PowerTask = new DrawTask(2)
-			}) { Configure = card => {
-                card.Text = "Draw 2 cards.";
-                card.RefTags.Clear();
-            } });
+			}));
 
 			// ------------------------------------------ SPELL - DRUID
 			// [NEW1_008b] Ancient Secrets (*) - COST:0
@@ -890,10 +853,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("NEW1_008b", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
 				PowerTask = new HealTask(7, EntityType.TARGET),
-			}) { Configure = card => {
-                card.Text = "Restore 7 Health.";
-                card.RefTags.Clear();
-            } });
+			}));
 
 		}
 
@@ -1814,7 +1774,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// PlayReq:
 			// - REQ_TARGET_TO_PLAY = 0
 			// --------------------------------------------------------
-			cards.Add("EX1_365", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
+			cards.Add("EX1_365", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
 				PowerTask = ComplexTask.Create(
 					new DrawTask(true),
@@ -2216,12 +2176,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("EX1_625", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new ConditionTask(EntityType.SOURCE, LegacyPoweredUpRules.ShadowformTwo),
-					ComplexTask.True(new ReplaceHeroPower(Cards.FromId("EX1_625t2"))),
-					new FlagTask(false, new ConditionTask(EntityType.SOURCE, LegacyPoweredUpRules.ShadowformVoid)),
-					ComplexTask.True(new ReplaceHeroPower(Cards.FromId("EX1_625t2"))),
-					ComplexTask.False(new ReplaceHeroPower(Cards.FromId("EX1_625t"))))
+				PowerTask = new ReplaceHeroPower(Cards.FromId("EX1_625t"))
 			}));
 
 			// ----------------------------------------- SPELL - PRIEST
@@ -2695,7 +2650,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("EX1_258", new CardDef(new Power
 			{
-				Trigger = new Trigger(TriggerType.PLAY_CARD)
+				Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
 					Condition = SelfCondition.IsOverloadCard,
@@ -2838,13 +2793,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("EX1_248", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_NUM_MINION_SLOTS,1}}, new Power
 			{
 				PowerTask = new EnqueueTask(2, new SummonTask("EX1_tk11", SummonSide.SPELL))
-			}) { Configure = card => {
-                card.Text = "Summon two 2/3 Spirit Wolves with <b>Taunt</b>. <b>Overload:</b> (1)";
-                card.RefTags.Clear();
-                card.RefTags[(GameTag)190] = 1;
-                card.Tags[(GameTag)215] = 1;
-                card.Overload = 1;
-            } });
+			}) { Configure = card => { card.Overload = 1; } });
 
 			// ----------------------------------------- SPELL - SHAMAN
 			// [EX1_251] Forked Lightning - COST:1
@@ -5121,7 +5070,7 @@ namespace SabberStoneCore.CardSets.Standard
 				Trigger = new Trigger(TriggerType.TURN_END)
 				{
 					SingleTask = ComplexTask.Create(
-						new RandomEntourageTask(),
+						new RandomEntourageTask(2),
 						new AddStackTo(EntityType.HAND))
 				}
 			}));
@@ -5624,7 +5573,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("DREAM_05e", new CardDef(new Power
 			{
-				Enchant = Enchants.Enchants.GetAutoEnchantFromText("DREAM_05e"),
+				Enchant = new Enchant(Effects.Attack_N(5), Effects.Health_N(5)),
 				Trigger = new Trigger(TriggerType.TURN_START)
 				{
 					SingleTask = new DestroyTask(EntityType.TARGET)
