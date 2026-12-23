@@ -2,6 +2,13 @@ using System.Reflection;
 using System.Xml.Serialization;
 using SabberStoneCore.Model;
 
+if (args.SequenceEqual(new[] { "--wild-printings-only" }))
+{
+    ReviewRegressions.WildPrintings();
+    Console.WriteLine("PASS Wild Hall of Fame availability and reprint limits");
+    return;
+}
+
 if (args.Length == 2 && args[0] == "--deck-premium-owner-save")
 {
     DeckPremiumChecks.OwnerSave(args[1]);
@@ -64,11 +71,18 @@ if (args.SequenceEqual(new[] { "--grind-tiers-only" }))
     return;
 }
 
-if (args.Length == 0)
+if (args.SequenceEqual(new[] { "--arena-groups" }))
+{
+    ArenaChecks.ReportedGroups();
+    return;
+}
+
+if (args.Length == 0 || args.SequenceEqual(new[] { "--arena" }))
 {
     var arenaRoot = Path.Combine(Path.GetTempPath(), "hs-arena-" + Guid.NewGuid());
     Directory.CreateDirectory(arenaRoot);
     try { UndergroundArenaChecks.Run(arenaRoot); ArenaChecks.Run(arenaRoot); ClassicArenaChecks.RunAll(arenaRoot); NativeArenaBoundary.NativeArena.RunRealServiceTests(arenaRoot); } finally { Directory.Delete(arenaRoot, true); }
+    if (args.Length != 0) return;
     var premiumRoot = Path.Combine(Path.GetTempPath(), "hs-deck-premiums-" + Guid.NewGuid());
     Directory.CreateDirectory(premiumRoot);
     try { DeckPremiumChecks.Run(premiumRoot); } finally { Directory.Delete(premiumRoot, true); }
@@ -81,10 +95,13 @@ if (args.Length == 0)
     TouchUiOptionChecks.Run();
     MasteryChecks.Run();
     CurrentV14ProgressionChecks.Run();
+    var favoriteHeroRoot = Path.Combine(Path.GetTempPath(), "hs-favorite-rotation-" + Guid.NewGuid());
+    Directory.CreateDirectory(favoriteHeroRoot);
+    try { FavoriteHeroRotationChecks.Run(favoriteHeroRoot); } finally { Directory.Delete(favoriteHeroRoot, true); }
     // The gate runs only this no-argument path; keep the save-catalog/cheat checks in it.
     var gateCatalogRoot = Path.Combine(Path.GetTempPath(), "hs-profile-catalog-" + Guid.NewGuid());
     Directory.CreateDirectory(gateCatalogRoot);
-    try { RewardV5Checks.Run(gateCatalogRoot); MatchTimingChecks.Run(gateCatalogRoot); GrindTierChecks.Run(gateCatalogRoot); NpcDifficultyChecks.Run(gateCatalogRoot); ProfileCatalogChecks.Run(gateCatalogRoot); StartupSaveChecks.Run(gateCatalogRoot); SaveHoldChecks.Run(gateCatalogRoot); HiddenLoanerChecks.Run(gateCatalogRoot); TestLoanerGateChecks.Run(gateCatalogRoot); MassPackChecks.Run(gateCatalogRoot); DeathKnightTipChecks.Run(gateCatalogRoot); PremiumPackChecks.Run(gateCatalogRoot); DeckRecordChecks.Run(gateCatalogRoot); RunProfileChecks.Run(gateCatalogRoot); }
+    try { RewardV5Checks.Run(gateCatalogRoot); MatchTimingChecks.Run(gateCatalogRoot); GrindTierChecks.Run(gateCatalogRoot); NpcDifficultyChecks.Run(gateCatalogRoot); ProfileCatalogChecks.Run(gateCatalogRoot); StartupSaveChecks.Run(gateCatalogRoot); SaveHoldChecks.Run(gateCatalogRoot); HiddenLoanerChecks.Run(gateCatalogRoot); TestLoanerGateChecks.Run(gateCatalogRoot); MassPackChecks.Run(gateCatalogRoot); DeathKnightTipChecks.Run(gateCatalogRoot); PremiumPackChecks.Run(gateCatalogRoot); DeckRecordChecks.Run(gateCatalogRoot); RunProfileChecks.Run(gateCatalogRoot); BonusRewardChecks.Run(gateCatalogRoot); }
     finally { Directory.Delete(gateCatalogRoot, true); }
     return;
 }
@@ -347,11 +364,11 @@ if (args.SequenceEqual(new[] { "--extended" }))
                 "restart lost derived deck ownership");
         var native = new Dictionary<string, int> { { "CORE_CS2_024", 1 } };
         var derived = new Dictionary<string, int> { { "CORE_CS2_024", 2 } };
-        var grants = NativeUIProjection.CoreGrantCounts(derived, id => native.TryGetValue(id, out int count) ? count : 0);
+        var grants = NativeUIProjection.MatchGrantCounts(derived, id => native.TryGetValue(id, out int count) ? count : 0);
         Check(grants["CORE_CS2_024"] == 1, "partial native refresh must add only missing copies");
         native["CORE_CS2_024"] += grants["CORE_CS2_024"];
-        Check(NativeUIProjection.CoreGrantCounts(derived, id => native[id]).Count == 0, "native refresh retry duplicates Core");
-        Reject(() => NativeUIProjection.CoreGrantCounts(derived, id => 3), "native Core overgrant");
+        Check(NativeUIProjection.MatchGrantCounts(derived, id => native[id]).Count == 0, "native refresh retry duplicates Core");
+        Reject(() => NativeUIProjection.MatchGrantCounts(derived, id => 3), "native Core overgrant");
         var saved = Read(path);
         saved.ClassXp.ForEach(entry => entry.Xp = 2700);
         saved.CustomDecks[0].Cards = new() { "CORE_CS2_024" };

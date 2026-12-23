@@ -16,6 +16,7 @@
     <Compile Include="../../plugin/NativeDeckRunes.cs" />
     <Compile Include="../../plugin/RecipeLibrary.cs" />
     <Compile Include="../../plugin/LocalProfile.cs" />
+    <Compile Include="../../plugin/Runs/RunProgress.cs" />
     <Compile Include="../../plugin/DeckStats.cs" Link="DeckStats.cs" />
     <Compile Include="../../plugin/LocalAchievements.cs" Link="LocalAchievements.cs" />
     <Compile Include="../../plugin/LocalProfileAchievements.cs" Link="LocalProfileAchievements.cs" />
@@ -25,6 +26,7 @@
     <Compile Include="../../plugin/LocalClassRewards.cs" />
     <Compile Include="../../plugin/LadderRules.cs" />
     <Compile Include="../../plugin/LocalProfileLadder.cs" />
+    <Compile Include="../../plugin/LocalProfileSeason.cs" Link="LocalProfileSeason.cs" />
     <Compile Include="../../plugin/LocalLadderMilestones.cs" />
     <Compile Include="../../plugin/LocalProfileMilestones.cs" />
     <Compile Include="../../plugin/LocalDecks.cs" />

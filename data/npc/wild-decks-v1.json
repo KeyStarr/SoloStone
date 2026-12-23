@@ -7112,6 +7112,178 @@
      "count": 1
     }
    ]
+  },
+  {
+   "id": "npc-wild-rlk-arcane-mage",
+   "version": 1,
+   "name": "March Arcane Mage",
+   "hero": "HERO_08",
+   "class": "MAGE",
+   "origin": "recipe:wild-rlk-arcane-mage",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "tempo",
+    "powerTier": 1,
+    "pilotDifficulty": 2,
+    "annoyance": 2,
+    "fun": 4,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "RLK_548",
+     "count": 2
+    },
+    {
+     "id": "RLK_843",
+     "count": 2
+    },
+    {
+     "id": "RLK_543",
+     "count": 2
+    },
+    {
+     "id": "RLK_542",
+     "count": 2
+    },
+    {
+     "id": "RLK_546",
+     "count": 2
+    },
+    {
+     "id": "RLK_547",
+     "count": 2
+    },
+    {
+     "id": "NX2_002",
+     "count": 2
+    },
+    {
+     "id": "NX2_003",
+     "count": 2
+    },
+    {
+     "id": "NX2_001",
+     "count": 2
+    },
+    {
+     "id": "RLK_544",
+     "count": 2
+    },
+    {
+     "id": "CORE_CS2_023",
+     "count": 2
+    },
+    {
+     "id": "CORE_CS2_029",
+     "count": 2
+    },
+    {
+     "id": "CORE_CS2_024",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_287",
+     "count": 2
+    },
+    {
+     "id": "RLK_541",
+     "count": 1
+    },
+    {
+     "id": "RLK_803",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "id": "npc-wild-rlk-concoction-rogue",
+   "version": 1,
+   "name": "March Concoction Rogue",
+   "hero": "HERO_03",
+   "class": "ROGUE",
+   "origin": "recipe:wild-rlk-concoction-rogue",
+   "admission": "admitted",
+   "tags": {
+    "archetype": "tempo",
+    "powerTier": 1,
+    "pilotDifficulty": 2,
+    "annoyance": 2,
+    "fun": 4,
+    "bands": [
+     "silver",
+     "legend"
+    ]
+   },
+   "cards": [
+    {
+     "id": "RLK_568",
+     "count": 2
+    },
+    {
+     "id": "RLK_569",
+     "count": 2
+    },
+    {
+     "id": "RLK_570",
+     "count": 2
+    },
+    {
+     "id": "RLK_571",
+     "count": 2
+    },
+    {
+     "id": "RLK_573",
+     "count": 2
+    },
+    {
+     "id": "NX2_004",
+     "count": 2
+    },
+    {
+     "id": "NX2_005",
+     "count": 2
+    },
+    {
+     "id": "NX2_006",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_145",
+     "count": 2
+    },
+    {
+     "id": "CORE_CS2_072",
+     "count": 2
+    },
+    {
+     "id": "EX1_124",
+     "count": 2
+    },
+    {
+     "id": "CORE_EX1_134",
+     "count": 2
+    },
+    {
+     "id": "CORE_KAR_069",
+     "count": 2
+    },
+    {
+     "id": "CS2_073",
+     "count": 2
+    },
+    {
+     "id": "RLK_572",
+     "count": 1
+    },
+    {
+     "id": "RLK_567",
+     "count": 1
+    }
+   ]
   }
  ]
 }

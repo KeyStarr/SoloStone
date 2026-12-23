@@ -191,8 +191,13 @@ namespace SabberStoneCore.Enchants
 		/// </summary>
 		public void ApplyAuraTo(IPlayable playable, int sourceId = 0)
 		{
+            if (playable is Unknown) return;
+            var attackHero = Tag == GameTag.ATK ? playable as Hero : null;
+            int previousHeroAttack = attackHero?.AttackWithoutWeapon ?? 0;
             var windfuryHero = Tag == GameTag.WINDFURY ? playable as Hero : null;
             int previousAttackLimit = windfuryHero?.AttackLimit ?? 1;
+            var megaMinion = Tag == GameTag.MEGA_WINDFURY ? playable as Minion : null;
+            int previousMinionLimit = megaMinion == null ? 1 : Actions.CombatRules.AttackLimit(megaMinion);
 
             if (Tag == GameTag.COST && playable is Playable costTarget)
             { Actions.CostRules.Manager(costTarget).AddCostAura(Operator, Value, sourceId); return; }
@@ -256,7 +261,11 @@ namespace SabberStoneCore.Enchants
                 gainer.UpdateAttackReadinessAfterKeywordGain();
             else if (!hadAttackKeyword && Tag == GameTag.WINDFURY && playable is Minion windfury)
                 windfury.UpdateAttackReadinessAfterWindfuryGain();
+            attackHero?.RecordHeistAttackGain(previousHeroAttack);
             windfuryHero?.UpdateAttackReadinessAfterAttackLimitChange(previousAttackLimit);
+            if (megaMinion != null && megaMinion.NumAttacksThisTurn > 0 &&
+                previousMinionLimit != Actions.CombatRules.AttackLimit(megaMinion))
+                megaMinion.IsExhausted = megaMinion.NumAttacksThisTurn >= Actions.CombatRules.AttackLimit(megaMinion);
 		}
 
 		/// <summary>
@@ -301,6 +310,11 @@ namespace SabberStoneCore.Enchants
 					entity[Tag] = entity.NativeTags[Tag] + Value;
 					break;
 				case EffectOperator.SET:
+					if (Tag == GameTag.CANNOT_ATTACK_HEROES && entity.AppliedEnchantments != null
+						&& entity.AppliedEnchantments.Exists(e => e.Power?.Enchant?.Effects != null
+							&& Array.Exists(e.Power.Enchant.Effects, eff => eff.Tag == GameTag.CANNOT_ATTACK_HEROES
+								&& eff.Operator == EffectOperator.SET && eff.Value > 0)))
+						break;
 					entity[Tag] = 0;
 					entity.NativeTags.Remove(Tag);		// unstable
 					if (entity.Game.History && !(Tag == GameTag.ATK && entity is Weapon { ArmorSetsAttack: true }))
@@ -316,8 +330,11 @@ namespace SabberStoneCore.Enchants
 		/// </summary>
 		public void RemoveAuraFrom(IPlayable playable, int sourceId = 0)
 		{
+            if (playable is Unknown) return;
             var windfuryHero = Tag == GameTag.WINDFURY ? playable as Hero : null;
             int previousAttackLimit = windfuryHero?.AttackLimit ?? 1;
+            var megaMinion = Tag == GameTag.MEGA_WINDFURY ? playable as Minion : null;
+            int previousMinionLimit = megaMinion == null ? 1 : Actions.CombatRules.AttackLimit(megaMinion);
 
             if (Tag == GameTag.COST && playable is Playable costTarget)
             { costTarget._costManager?.RemoveCostAura(Operator, Value, sourceId); return; }
@@ -348,6 +365,9 @@ namespace SabberStoneCore.Enchants
             if (hadAttackKeyword && playable[Tag] == 0 && playable is Minion minion)
                 minion.UpdateAttackReadinessAfterKeywordLoss();
             windfuryHero?.UpdateAttackReadinessAfterAttackLimitChange(previousAttackLimit);
+            if (megaMinion != null && megaMinion.NumAttacksThisTurn > 0 &&
+                previousMinionLimit != Actions.CombatRules.AttackLimit(megaMinion))
+                megaMinion.IsExhausted = megaMinion.NumAttacksThisTurn >= Actions.CombatRules.AttackLimit(megaMinion);
 		}
 
 		public void RemoveFrom(ControllerAuraEffects auraEffects, int sourceId = 0)

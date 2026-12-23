@@ -7,6 +7,7 @@ internal static class NativeHomeTests
 
     internal static void Run()
     {
+        CheckPickerCollectionNavigation();
         var box = new Box();
         foreach (var button in new[] { box.m_BattleGroundsButton })
         {
@@ -389,6 +390,18 @@ internal static class NativeHomeTests
         NativeAchievements.HomeJournalReady = false;
         Console.WriteLine("PASS native home disabled modes, tooltip, decorative plate, drawer labels, spacing and pack badge adapter");
     }
+
+    private static void CheckPickerCollectionNavigation()
+    {
+        Check(!NativeMenuFlow.PickerCollectionAllowed(collectionRequested: false, tournamentTransitionPending: true),
+            "My Collection must wait for the return to Tournament");
+        Check(NativeMenuFlow.PickerCollectionAllowed(collectionRequested: false, tournamentTransitionPending: false),
+            "settled Tournament allows the native Collection request");
+        Check(!NativeMenuFlow.PickerCollectionAllowed(collectionRequested: true, tournamentTransitionPending: true),
+            "a repeat click before SceneMgr consumes the request cannot re-arm the Box transition");
+        Check(!NativeMenuFlow.PickerCollectionAllowed(collectionRequested: true, tournamentTransitionPending: false),
+            "after SceneMgr sets the destination mode, a repeat release cannot reload Collection");
+    }
     private static void Check(bool passed, string message) { if (!passed) throw new Exception(message); }
 }
 
@@ -529,7 +542,9 @@ namespace UnityEngine
     internal static class Mathf
     {
         public static float Max(float a, float b) => MathF.Max(a, b);
+        public static float Min(float a, float b) => MathF.Min(a, b);
         public static float Round(float value) => MathF.Round(value);
+        public static float Clamp(float value, float min, float max) => MathF.Min(MathF.Max(value, min), max);
     }
     internal sealed class Mesh { public string name; }
     internal sealed class MeshFilter { public Mesh sharedMesh; }

@@ -16848,6 +16848,216 @@
         "deckCode": "curated:npc-wild-drg-embiggen-druid",
         "changes": ""
       }
+    },
+    {
+      "id": "wild-rlk-arcane-mage",
+      "name": "March Arcane Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "March Arcane Mage",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "tempo",
+      "research": null,
+      "preview": "Arcane Wyrm and Arcsplitter supply Arcane Bolts; apprentice discounts Arcane spells and Vexallus repeats them. Rommath recasts generated spells late.",
+      "guide": {
+        "strategy": "Play Apprentice and cheap Arcane spells, then build burst around Vexallus. Use Arcane Defenders for a board and Rommath to replay generated spells.",
+        "strategyCards": [
+          "RLK_548",
+          "RLK_543",
+          "RLK_542",
+          "RLK_541",
+          "RLK_803"
+        ],
+        "mulligan": "Keep early synergy cards and cheap removal; return high-cost payoffs.",
+        "keepCards": [
+          "RLK_548",
+          "RLK_543",
+          "RLK_542"
+        ]
+      },
+      "cards": [
+        {
+          "id": "RLK_548",
+          "count": 2
+        },
+        {
+          "id": "RLK_843",
+          "count": 2
+        },
+        {
+          "id": "RLK_543",
+          "count": 2
+        },
+        {
+          "id": "RLK_542",
+          "count": 2
+        },
+        {
+          "id": "RLK_546",
+          "count": 2
+        },
+        {
+          "id": "RLK_547",
+          "count": 2
+        },
+        {
+          "id": "NX2_002",
+          "count": 2
+        },
+        {
+          "id": "NX2_003",
+          "count": 2
+        },
+        {
+          "id": "NX2_001",
+          "count": 2
+        },
+        {
+          "id": "RLK_544",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_029",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 2
+        },
+        {
+          "id": "RLK_541",
+          "count": 1
+        },
+        {
+          "id": "RLK_803",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone local curated candidate",
+        "url": "https://hearthstone.blizzard.com/en-us/news/23852695/",
+        "accessed": "2026-12-23",
+        "patch": "37.2.0.258741 (Wild Wave 11 candidate)",
+        "deckCode": "curated:npc-wild-rlk-arcane-mage",
+        "changes": "Locally assembled thematic test deck; not claimed as a current competitive list."
+      }
+    },
+    {
+      "id": "wild-rlk-concoction-rogue",
+      "name": "March Concoction Rogue",
+      "format": "Wild",
+      "class": "ROGUE",
+      "hero": "HERO_03",
+      "archetype": "March Concoction Rogue",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "tempo",
+      "research": null,
+      "preview": "Mix Concoctions with Potion Belt and Putricide, reduce their cost with Ghoulish Alchemist, and pressure with cheap cards.",
+      "guide": {
+        "strategy": "Use early Concoctor, Potion Belt and cheap removal; preserve Alchemist for expensive mixed Concoctions, and use Shadow of Demise on a useful spell.",
+        "strategyCards": [
+          "RLK_568",
+          "RLK_569",
+          "RLK_570",
+          "RLK_572",
+          "RLK_567"
+        ],
+        "mulligan": "Keep early synergy cards and cheap removal; return high-cost payoffs.",
+        "keepCards": [
+          "RLK_568",
+          "RLK_569",
+          "NX2_006"
+        ]
+      },
+      "cards": [
+        {
+          "id": "RLK_568",
+          "count": 2
+        },
+        {
+          "id": "RLK_569",
+          "count": 2
+        },
+        {
+          "id": "RLK_570",
+          "count": 2
+        },
+        {
+          "id": "RLK_571",
+          "count": 2
+        },
+        {
+          "id": "RLK_573",
+          "count": 2
+        },
+        {
+          "id": "NX2_004",
+          "count": 2
+        },
+        {
+          "id": "NX2_005",
+          "count": 2
+        },
+        {
+          "id": "NX2_006",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_145",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_072",
+          "count": 2
+        },
+        {
+          "id": "EX1_124",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_134",
+          "count": 2
+        },
+        {
+          "id": "CORE_KAR_069",
+          "count": 2
+        },
+        {
+          "id": "CS2_073",
+          "count": 2
+        },
+        {
+          "id": "RLK_572",
+          "count": 1
+        },
+        {
+          "id": "RLK_567",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone local curated candidate",
+        "url": "https://hearthstone.blizzard.com/en-us/news/23852695/",
+        "accessed": "2026-12-23",
+        "patch": "37.2.0.258741 (Wild Wave 11 candidate)",
+        "deckCode": "curated:npc-wild-rlk-concoction-rogue",
+        "changes": "Locally assembled thematic test deck; not claimed as a current competitive list."
+      }
     }
   ]
 }

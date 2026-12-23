@@ -23,6 +23,7 @@ try {
         name => GameTypes.ByName(name) ?? throw new TypeLoadException(name), type => type.MakeByRefType(), type => type.MakeArrayType(),
         (type, argument) => type.MakeGenericType(argument));
     Check(popupSet == typeof(HashSet<string>), "metadata names resolve the closed HashSet type used for popup registration");
+    if (args.Contains("--wild-admission-only")) { WildAdmissionChecks.Run(root); return; }
     if (args.Contains("--crafting-only")) { CraftingLedgerTests.Run(root); return; }
     if (args.Contains("--perf-only")) { ProfilePerformanceTests.Run(root); return; }
     PetGrowthTests.Run(Check, Reject, Fresh, root);
@@ -38,6 +39,7 @@ try {
     if (args.Contains("--native-only")) { Console.WriteLine($"PASS {assertions} native shop checks"); return; }
     ProfileCopyTests.Run(Check);
     FavoriteCardBackTests.Run(Check, Reject, Fresh);
+    FavoriteHeroSkinsTests.Run(Check, Reject, Fresh);
     V13FixtureMigrationTests.Run(Check, root);
     V14BackupFailureTests.Run(Check, root);
     V16ClassicMigrationTests.Run(Check, root);
@@ -79,13 +81,24 @@ try {
     Check(!FairPackRules.IsKnown("BE") && FairPackRules.NewestSet == "ESCAPEFROM_VIOLET_HOLD", "pre-BE release meta");
     var expectedTypes = new[] { "STANDARD" }.Concat(LocalCardCatalog.PackEligibleSets);
     if (FairPackRules.IsKnown(FairPackRules.Classic)) expectedTypes = expectedTypes.Append(FairPackRules.Classic);
-    if (FairPackRules.IsKnown(FairPackRules.Wild)) expectedTypes = expectedTypes.Append(FairPackRules.Wild);
+    if (FairPackRules.IsKnown(FairPackRules.Wild))
+        expectedTypes = expectedTypes.Append(FairPackRules.Wild).Concat(FairPackRules.WildExpansionPackTypes);
     Check(FairPackRules.PackTypes.SequenceEqual(expectedTypes), "pack types come from active pool");
-    Check(FairPackRules.PackTypes.Count(type => type != FairPackRules.Classic && type != FairPackRules.Wild) == 6 && FairPackRules.NewestSet == LocalCardCatalog.ActiveMetaNewestSet,
+    Check(FairPackRules.PackTypes.Count(type => type != FairPackRules.Classic && !FairPackRules.IsWildPackType(type)) == 6 && FairPackRules.NewestSet == LocalCardCatalog.ActiveMetaNewestSet,
         "STANDARD plus five pre-BE sets and newest set agree with pool policy");
-    foreach (var booster in new[] { ("STANDARD", 713), ("WILD", 714), ("EMERALD_DREAM", 975), ("THE_LOST_CITY", 982),
-        ("TIME_TRAVEL", 989), ("CATACLYSM", 1030), ("ESCAPEFROM_VIOLET_HOLD", 1047) })
+    foreach (var booster in new[] { ("STANDARD", 713), ("WILD", 714), ("RETURN_OF_THE_LICH_KING", 821), ("BLACK_TEMPLE", 423), ("DRAGONS", 347), ("ULDUM", 128),
+        ("DALARAN", 49), ("TROLL", 40), ("BOOMSDAY", 38), ("GILNEAS", 31), ("LOOTAPALOOZA", 30), ("ICECROWN", 21),
+        ("UNGORO", 20), ("GANGS", 19), ("OG", 11), ("TGT", 10), ("GVG", 9),
+        ("EMERALD_DREAM", 975), ("THE_LOST_CITY", 982), ("TIME_TRAVEL", 989), ("CATACLYSM", 1030), ("ESCAPEFROM_VIOLET_HOLD", 1047) })
         Check(FairPackRules.NativeBoosterId(booster.Item1) == booster.Item2, "pinned booster ID " + booster.Item1);
+    foreach (string exp in FairPackRules.WildExpansionPackTypes) {
+        var receiptProduct = shop.ReceiptProduct("pack-" + exp.ToLowerInvariant().Replace('_', '-'));
+        Check(FairPackRules.IsWildPackType(exp) && receiptProduct != null && receiptProduct.PackType == exp,
+            "independent Wild expansion pack identity resolves with a matching PackType: " + exp);
+    }
+    Check(shop.Products.Where(p => p.Kind == "Pack" && p.IsWildOffer).Select(p => p.PackType)
+        .SequenceEqual(new[] { FairPackRules.Wild }.Concat(FairPackRules.WildExpansionPackTypes)),
+        "Wild shop packs list WILD first, then expansions newest to oldest");
     foreach (string type in FairPackRules.PackTypes)
         Check(FairPackRules.Eligible(type, 1).Count >= 5 && !FairPackRules.Eligible(type, 1).Any(c => c.Id.StartsWith("BE_")), "nonempty pre-BE pack pool " + type);
     foreach (var recipe in shop.Recipes) {
