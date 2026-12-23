@@ -21,6 +21,7 @@ internal static class DuelsHeroesProof
         OmuProof();
         LilianProof();
         SlateProof();
+        SyringeDamagedBeastProof();
         WillowProof();
         FireheartProof();
         RattlegoreProof();
@@ -227,6 +228,19 @@ internal static class DuelsHeroesProof
         Check(game.Player1.BoardZone.Interactable.Any(m => m.Card.Id == "FP1_001")
             && game.Player1.BoardZone.Interactable.Any(m => m.Card.Id == "FP1_002"),
             "Bonecrusher summons 2 other friendly Deathrattle minions that died");
+    }
+
+    private static void SyringeDamagedBeastProof()
+    {
+        // A damaged Beast keeps its Damage when it gains stolen Health (BaseHealth, not the Health setter).
+        var game = DuelsGame("PVPDR_Hero_Slate", "PVPDR_SCH_Hunterp1");
+        var beast = Summon(game.Player1, "CS2_120"); // 2/3 Beast
+        beast.Damage = 1;
+        var enemy = Summon(game.Player2, "CS2_182"); // 4/5 Yeti
+        Play(game, AddToHand(game.Player1, "PVPDR_036"), enemy);
+        Check(enemy.AttackDamage == 0 && enemy.Health == 1, "Syringe (damaged beast): steals 4/4 from the enemy");
+        Check(beast.AttackDamage == 6 && beast.BaseHealth == 7 && beast.Damage == 1 && beast.Health == 6,
+            "Syringe (damaged beast): Beast gains max Health without healing its Damage (got " + beast.BaseHealth + "/" + beast.Health + ", damage " + beast.Damage + ")");
     }
 
     private static void WillowProof()

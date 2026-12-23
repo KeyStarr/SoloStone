@@ -111,7 +111,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(65733, "PVPDR_SCH_Passive20e", card => {
                 card.Power = new Power {
                     Aura = new Aura(AuraType.HAND, Effects.ReduceCost(1)) {
-                        Condition = new SelfCondition(p => p.Card.IsRace(Race.DRAGON) && p.Game.CurrentPlayer == p.Controller),
+                        // First Dragon only: no Dragon may have been played this turn yet.
+                        Condition = new SelfCondition(p => p.Card.IsRace(Race.DRAGON) && p.Game.CurrentPlayer == p.Controller
+                            && !p.Game.HistoryFacts.Query.Plays().Any(f => f.ControllerId == p.Controller.Id && f.Turn == p.Game.Turn
+                                && f.DefinitionKnown && f.Definition.ReadDefinition().IsRace(Race.DRAGON))),
                         Restless = true
                     }
                 };
@@ -373,8 +376,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             });
 
             // Holy Book (5): Silence and destroy a minion. Summon a 10/10 copy of it.
-            register(66264, "PVPDR_SCH_Active43e1", card => DuelsCards.Enchant(card,
-                new Effect(GameTag.ATK, EffectOperator.SET, 10), new Effect(GameTag.HEALTH, EffectOperator.SET, 10)));
+            register(66264, "PVPDR_SCH_Active43e1", card => DuelsCards.Enchant(card, Effects.SetAttack(10), Effects.SetMaxHealth(10)));
             register(66263, "PVPDR_SCH_Active43", card => {
                 card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }
@@ -385,6 +387,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         Card def = victim.Card;
                         victim.Silence();
                         victim.Destroy();
+                        // Settle the death first so a full board frees the slot for the 10/10 copy.
+                        g.DeathProcessingAndAuraUpdate();
                         var copy = DuelsCards.Summon(c, def, s);
                         if (copy != null) DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Active43e1", s, copy);
                     })
