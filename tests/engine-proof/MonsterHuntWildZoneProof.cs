@@ -139,7 +139,7 @@ internal static partial class MonsterHuntHeroesProof
 
     private static void OpposingClassGeneration()
     {
-        foreach (var (id, count) in new[] { ("AT_033", 2), ("KAR_069", 1), ("GIL_827", 1), ("GIL_696", 1), ("OG_330", 1) })
+        foreach (var (id, count) in new[] { ("AT_033", 3), ("KAR_069", 1), ("GIL_827", 1), ("GIL_696", 1), ("OG_330", 1) })
         {
             var game = HeroFight("GILA_500h3", p1Hand: new[] { id });
             var tess = game.Player1;

@@ -363,11 +363,12 @@ internal static class DungeonRunRounds6To7Proof
     // and the Kobolds boss minions.
     private static void DeckCards()
     {
-        // King of Beasts: +1 Attack per other friendly Beast.
+        // King of Beasts: a continuous +1 Attack aura per other friendly Beast.
         Game king = DungeonRunRound1Proof.Fight("LOOTA_BOSS_23h");
         Summon(king.Player1, "CS2_120"); Summon(king.Player1, "CS2_120"); Summon(king.Player1, "CS2_182");
         var beasts = (Minion)Play(king, king.Player1, "GVG_046");
-        Check(beasts.AttackDamage == 4 && beasts.HasTaunt, "King of Beasts: +2 Attack for two Beasts");
+        Check(beasts.AttackDamage == 3 && beasts.Health == 5 && beasts.HasTaunt,
+            "King of Beasts: 1 Attack plus 2 for two Beasts");
 
         // Gahz'rilla: each time it takes damage its Attack doubles.
         Game gahz = DungeonRunRound1Proof.Fight("LOOTA_BOSS_23h");

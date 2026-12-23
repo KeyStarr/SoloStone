@@ -535,8 +535,9 @@ internal static class WildQuickWinsProof
         var wisp = Summon(paladin, "CS2_231");
         Check(alternate.Card[(GameTag)3444] == 1, "alternate Recruit fixture has the Recruit tag");
         Play(paladinGame, AddToHand(paladin, "AT_075"));
-        Check(recruit.AttackDamage == 2 && alternate.AttackDamage == 2 && wisp.AttackDamage == 1,
-            "AT_075 gives both Recruit variants +1 Attack and leaves other minions alone");
+        Check(recruit.AttackDamage == 3 && recruit.HasTaunt && alternate.AttackDamage == 3 && alternate.HasTaunt
+            && wisp.AttackDamage == 1 && !wisp.HasTaunt,
+            "AT_075 gives both Recruit variants +2 Attack and Taunt and leaves other minions alone");
 
         var game = NewGame();
         var owner = game.Player1;
@@ -579,10 +580,10 @@ internal static class WildQuickWinsProof
                 $"{id} not offered in legal PLAY_CARD options");
         }
 
-        // Spell Damage minions: GVG_123 (3/3 Mech, +1), CFM_039 (0/7 Demon, +2 in 37.0)
+        // Spell Damage minions: GVG_123 (3/4 Mech, +1 in 37.0), CFM_039 (0/7 Demon, +2 in 37.0)
         foreach (var (id, atk, hp, race, spellDamage, expectedHealth) in new[]
         {
-            ("GVG_123", 3, 3, Race.MECHANICAL, 1, 23),
+            ("GVG_123", 3, 4, Race.MECHANICAL, 1, 23),
             ("CFM_039", 0, 7, Race.DEMON, 2, 22),
         })
         {

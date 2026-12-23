@@ -16,6 +16,7 @@ namespace SabberStoneCore.CardSets
             cards["KAR_062"].PoweredUpWhen(HoldingDragon);
             cards["CORE_LOE_039"].PoweredUpWhen(AnotherMech);
             cards["LOE_039"].PoweredUpWhen(AnotherMech);
+            cards["GVG_123"].PoweredUpWhen(AnotherMech);
             cards["CORE_TRL_111"].PoweredUpWhen(ControlsBeast);
             cards["TRL_111"].PoweredUpWhen(ControlsBeast);
             cards["CORE_BRM_013"].PoweredUpWhen(EmptyHand);

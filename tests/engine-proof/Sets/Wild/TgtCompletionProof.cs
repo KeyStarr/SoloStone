@@ -146,15 +146,17 @@ internal static class TgtCompletionProof
     private static void DalaranAspirant(Game game, Controller p, IPlayable card)
     {
         Play(game, card);
+        Check(card[GameTag.SPELLPOWER] == 1, "the Aspirant is printed with base Spell Damage +1");
         Power(game, p.Opponent.Hero);
+        Check(card[GameTag.SPELLPOWER] == 2, "Inspire grants Spell Damage +1 on top of the printed amount");
         End(game);
         Power(game, p.Hero);
-        Check(card[GameTag.SPELLPOWER] == 1, "the opponent's hero power does not Inspire the Aspirant");
+        Check(card[GameTag.SPELLPOWER] == 2, "the opponent's hero power does not Inspire the Aspirant");
         End(game);
         Power(game, p.Opponent.Hero);
         var target = Summon(p.Opponent, "CS2_182");
         Play(game, AddToHand(p, "CS2_024"), target);
-        Check(card[GameTag.SPELLPOWER] == 2 && target.Damage == 5, "Aspirant stacks Spell Damage and boosts a spell");
+        Check(card[GameTag.SPELLPOWER] == 3 && target.Damage == 6, "Aspirant stacks Spell Damage and boosts a spell");
     }
 
     private static void Spellslinger(Game game, Controller p, IPlayable card)
@@ -169,6 +171,14 @@ internal static class TgtCompletionProof
                 && originals.Count(e => e[GameTag.DISPLAYED_CREATOR] == card.Id) >= 1,
                 "Spellslinger generates a spell for " + player.Name);
         }
+        // 37.0: only the owner's own roll costs (2) less. (Shatter halves inherit no discount check:
+        // the reduction is applied to the rolled parent before the hand split.)
+        var mine = p.HandZone.Where(e => e[GameTag.DISPLAYED_CREATOR] == card.Id && e.Card.Shatter == null).ToArray();
+        Check(mine.Length >= 1 && mine.All(e => e.Cost == Math.Max(0, e.Card.Cost - 2)),
+            "Spellslinger's own roll costs (2) less");
+        var theirs = p.Opponent.HandZone.Where(e => e[GameTag.DISPLAYED_CREATOR] == card.Id).ToArray();
+        Check(theirs.Length >= 1 && theirs.All(e => e.Cost == e.Card.Cost),
+            "the opponent's Spellslinger roll keeps its printed Cost");
     }
 
     private static void HolyChampion(Game game, Controller p, IPlayable card)
@@ -186,8 +196,10 @@ internal static class TgtCompletionProof
     private static void SpawnOfShadows(Game game, Controller p, IPlayable card)
     {
         Play(game, card);
+        Check(p.Hero.Damage == 4 && p.Opponent.Hero.Damage == 4, "Spawn of Shadows Battlecry damages both heroes");
         Power(game, p.Hero);
-        Check(p.Hero.Damage == 4 && p.Opponent.Hero.Damage == 4, "Spawn of Shadows damages both heroes");
+        // Priest's Lesser Heal restores 2 before Inspire fires, so net self-damage is 6 (enemy is 8).
+        Check(p.Hero.Damage == 6 && p.Opponent.Hero.Damage == 8, "Spawn of Shadows Inspire damages both heroes");
     }
 
     private static void PowerWordGlory(Game game, Controller p, IPlayable spell)
@@ -212,8 +224,8 @@ internal static class TgtCompletionProof
         Play(game, spell, enemy);
         var copy = (Minion)p.HandZone.Single();
         Check(copy.Id != enemy.Id && copy.Card.Id == enemy.Card.Id && copy.AttackDamage == 4 && copy.Health == 5
-            && enemy.AttackDamage == 8 && enemy.Zone == p.Opponent.BoardZone,
-            "Convert adds a fresh copy of the enemy minion to hand and leaves its original in play");
+            && copy.Cost == 1 && enemy.AttackDamage == 8 && enemy.Zone == p.Opponent.BoardZone,
+            "Convert adds a 1-Cost fresh copy of the enemy minion to hand and leaves its original in play");
     }
 
     private static IPlayable OriginalShatterCard(IPlayable card)
@@ -228,14 +240,15 @@ internal static class TgtCompletionProof
     private static void ConfessorPaletress(Game game, Controller p, IPlayable card)
     {
         Play(game, card);
+        Check(p.BoardZone.Count(m => m != card) == 1, "Paletress Battlecry summons a Legendary minion");
         int graveyardBefore = p.GraveyardZone.Count;
         var rngBefore = game.Random.CaptureState();
         Power(game, p.Hero);
         // A Dormant Legendary summon (e.g. TIME_063) sits in a board slot without being Interactable,
         // so scan every slot by entity instead of the Interactable view.
-        var summoned = p.BoardZone.Single(m => m != card);
-        Check(summoned.Card.Type == CardType.MINION && summoned.Card.Rarity == Rarity.LEGENDARY,
-            "Paletress summons a Legendary minion");
+        var summoned = p.BoardZone.Where(m => m != card).ToArray();
+        Check(summoned.Length == 2 && summoned.All(m => m.Card.Type == CardType.MINION && m.Card.Rarity == Rarity.LEGENDARY),
+            "Paletress Battlecry and Inspire each summon a Legendary minion");
         Check(!game.Random.CaptureState().Equals(rngBefore) && p.GraveyardZone.Count == graveyardBefore,
             "Paletress's inspire rolls and leaves no phantom minion");
 
@@ -312,8 +325,8 @@ internal static class TgtCompletionProof
         var targets = p.Options().Where(t => t.Source == spell).Select(t => t.Target).ToArray();
         Check(targets.SequenceEqual(new[] { demon }), "Demonfuse targets a Demon on either side");
         Play(game, spell, demon);
-        Check(demon.AttackDamage == 4 && demon.Health == 6 && p.Opponent.BaseMana == 4 && p.BaseMana == 10,
-            "Demonfuse buffs the Demon and grants the opponent a mana crystal");
+        Check(demon.AttackDamage == 4 && demon.Health == 6 && p.Opponent.BaseMana == 3 && p.BaseMana == 10,
+            "Demonfuse buffs the Demon without granting the opponent a mana crystal");
     }
 
     private static void ShadoPanRider(Game game, Controller p, IPlayable card)
@@ -331,7 +344,7 @@ internal static class TgtCompletionProof
         // Shatter halves in hand collapse back onto their rolled parent before counting.
         var originals = p.HandZone.Select(OriginalShatterCard).GroupBy(e => e.Id)
             .Select(g => g.First()).ToArray();
-        Check(originals.Length == 2 && originals.All(e => pool.Contains(e.Card)), "Burgle generates two cards from the opponent's class");
+        Check(originals.Length == 3 && originals.All(e => pool.Contains(e.Card)), "Burgle generates three cards from the opponent's class");
     }
 
     private static void PoisonedBlade(Game game, Controller p, IPlayable card)
@@ -424,9 +437,10 @@ internal static class TgtCompletionProof
         sleeper[GameTag.DORMANT] = 1;
         var enemy = Summon(p.Opponent, "CS2_050");
         Play(game, card);
+        Check(totem.AttackDamage == 3, "Thunder Bluff Valiant Battlecry buffs friendly Totems");
         Power(game);
-        Check(sleeper.Untouchable && sleeper.AttackDamage == 0 && enemy.AttackDamage == 1 && totem.AttackDamage == 3,
-            "Thunder Bluff Valiant buffs only friendly interactable Totems");
+        Check(sleeper.Untouchable && sleeper.AttackDamage == 0 && enemy.AttackDamage == 1 && totem.AttackDamage == 5,
+            "Thunder Bluff Valiant Battlecry and Inspire buff only friendly interactable Totems");
         Check(p.BoardZone.Interactable.Where(m => m.IsRace(Race.TOTEM)).All(m => m.AppliedEnchantments.Any(e => e.Card.Id == "AT_049e")),
             "the Totem summoned by the Hero Power also gains +2 Attack");
     }
@@ -506,10 +520,12 @@ internal static class TgtCompletionProof
         var enemy = Summon(p.Opponent, "CS2_182");
         Play(game, card);
         End(game);
-        Check(friendly.Damage == 1 && enemy.Damage == 1 && ((Minion)card).Damage == 0,
-            "Dreadscale damages all other minions on its owner's turn end");
+        Check(friendly.Damage == 0 && enemy.Damage == 1 && p.Hero.Damage == 0 && p.Opponent.Hero.Damage == 1
+            && ((Minion)card).Damage == 0,
+            "Dreadscale damages all enemies on its owner's turn end");
         End(game);
-        Check(friendly.Damage == 1 && enemy.Damage == 1, "Dreadscale does not trigger at the enemy turn end");
+        Check(friendly.Damage == 0 && enemy.Damage == 1 && p.Opponent.Hero.Damage == 1,
+            "Dreadscale does not trigger at the enemy turn end");
     }
 
     private static void WarhorseTrainer(Game game, Controller p, IPlayable card)
@@ -518,10 +534,11 @@ internal static class TgtCompletionProof
         Play(game, card);
         Power(game);
         var recruit = p.BoardZone.Interactable.Single(m => m.Card.Id == "CS2_101t");
-        Check(recruit.AttackDamage == 2 && recruit.Health == 1 && enemy.AttackDamage == 1,
-            "Warhorse Trainer grants friendly Recruits +1 Attack");
+        Check(recruit.AttackDamage == 3 && recruit.Health == 1 && recruit.HasTaunt
+            && enemy.AttackDamage == 1 && !enemy.HasTaunt,
+            "Warhorse Trainer grants friendly Recruits +2 Attack and Taunt");
         Kill(game, (Minion)card);
-        Check(recruit.AttackDamage == 1, "Warhorse Trainer's aura ends when it dies");
+        Check(recruit.AttackDamage == 1 && !recruit.HasTaunt, "Warhorse Trainer's aura ends when it dies");
     }
 
     private static void BoneguardLieutenant(Game game, Controller p, IPlayable card)
