@@ -5,6 +5,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Costs;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 
@@ -228,5 +229,169 @@ internal static class DuelsSeason1Proof
         Check(harvest.Process(HeroPowerTask.Any(harvest.Player1, own)), "Harvest Time! hero power processes");
         Check(harvest.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "EX1_158t") == 1,
             "Harvest Time! on a full board summons a Sapling");
+
+        // Emerald Goggles & Plaguebringer: 2-cost cards reduce to 1, not 0.
+        var goggles = new Game(new GameConfig {
+            StartPlayer = 1, Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+            Player1Loadout = new[] { "PVPDR_SCH_Passive12", "PVPDR_SCH_Passive30" },
+            SkipMulligan = true, FillDecks = false, Shuffle = false, RandomSeed = 23
+        });
+        goggles.StartGame();
+        foreach (var h in goggles.Player1.HandZone.ToArray()) goggles.Player1.SetasideZone.Add(goggles.Player1.HandZone.Remove(h));
+        var twoCostMinion = BlackTempleProof.AddToHand(goggles.Player1, "CS2_120"); // 2-cost Croc (left-most)
+        var twoCostSpell = BlackTempleProof.AddToHand(goggles.Player1, "CS2_024");  // 2-cost Frostbolt
+        var threeCostSpell = BlackTempleProof.AddToHand(goggles.Player1, "CS2_023"); // 3-cost Arcane Intellect
+        goggles.AuraUpdate();
+        Check(twoCostMinion.Cost == 1, "Emerald Goggles floors 2-cost left-most card at 1 (got " + twoCostMinion.Cost + ")");
+        Check(twoCostSpell.Cost == 1, "Plaguebringer floors 2-cost spell at 1 (got " + twoCostSpell.Cost + ")");
+        Check(threeCostSpell.Cost == 1, "Plaguebringer reduces 3-cost spell to 1 (got " + threeCostSpell.Cost + ")");
+
+        // Dragonbone Ritual: Dragon goes Dormant for 2 turns on death and awakens with +1 Attack.
+        var ritual = new Game(new GameConfig {
+            StartPlayer = 1, Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = CardClass.WARRIOR,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+            Player1Loadout = new[] { "PVPDR_SCH_Passive22" },
+            SkipMulligan = true, FillDecks = false, Shuffle = false, RandomSeed = 23
+        });
+        ritual.StartGame();
+        ritual.Player1.BaseMana = 10; ritual.Player1.UsedMana = 0;
+        BlackTempleProof.Play(ritual, BlackTempleProof.AddToHand(ritual.Player1, "CS2_231")); // non-Dragon (Wisp)
+        BlackTempleProof.Play(ritual, BlackTempleProof.AddToHand(ritual.Player1, "NEW1_023")); // Faerie Dragon (3/2)
+        var dragon = ritual.Player1.BoardZone.Interactable.Single(m => m.Card.Id == "NEW1_023");
+        dragon.Destroy();
+        ritual.DeathProcessingAndAuraUpdate();
+        var dormantDragon = ritual.Player1.BoardZone.SingleOrDefault(m => m.Card.Id == "NEW1_023" && m.IsDormant);
+        Check(dormantDragon != null, "Dragonbone Ritual resurrects Dragon Dormant");
+        Core2026Proof.End(ritual); Core2026Proof.End(ritual);
+        Check(dormantDragon.IsDormant, "Dragonbone Ritual: still Dormant after 1 turn");
+        Core2026Proof.End(ritual); Core2026Proof.End(ritual);
+        Check(!dormantDragon.IsDormant && dormantDragon.AttackDamage == dormantDragon.Card.ATK + 1,
+            "Dragonbone Ritual: awakens after 2 turns with +1 Attack (got " + dormantDragon.AttackDamage + ")");
+
+        // Amalgamate on a full 7-minion board settles deaths first and summons the Amalgamation.
+        var fullAmalg = BlackTempleProof.NewGame(CardClass.WARRIOR);
+        for (int i = 0; i < 7; i++) BlackTempleProof.Summon(fullAmalg.Player1, "CS2_182");
+        BlackTempleProof.Play(fullAmalg, BlackTempleProof.AddToHand(fullAmalg.Player1, "PVPDR_SCH_Active44"));
+        var bigAmalg = fullAmalg.Player1.BoardZone.Interactable.SingleOrDefault(m => m.Card.Id == "PVPDR_SCH_Active44m1");
+        Check(bigAmalg != null && bigAmalg.AttackDamage == 28 && bigAmalg.BaseHealth == 35,
+            "Amalgamate on full board summons combined 28/35 Amalgamation");
+
+        // Loyal Henchman: Start of Game draws itself and gains +1/+1 each turn in hand.
+        var henchDeck = Enumerable.Repeat(Cards.FromId("CS2_182"), 12).Append(Cards.FromId("PVPDR_SCH_Active50")).ToList();
+        var henchGame = new Game(new GameConfig {
+            StartPlayer = 1, Player1HeroClass = CardClass.WARRIOR, Player2HeroClass = CardClass.MAGE,
+            Player1Deck = henchDeck, Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+            SkipMulligan = true, FillDecks = false, Shuffle = false, RandomSeed = 31
+        });
+        henchGame.StartGame();
+        var hench = henchGame.Player1.HandZone.SingleOrDefault(c => c.Card.Id == "PVPDR_SCH_Active50") as Minion;
+        Check(hench != null, "Loyal Henchman draws itself at Start of Game");
+        int atkBefore = hench.AttackDamage, hpBefore = hench.Health;
+        Core2026Proof.End(henchGame); Core2026Proof.End(henchGame);
+        Check(hench.AttackDamage == atkBefore + 1 && hench.Health == hpBefore + 1,
+            "Loyal Henchman gains +1/+1 each turn in hand");
+
+        // Overpowered: replays minion WITH Battlecry and expires at end of turn.
+        var op = BlackTempleProof.NewGame(CardClass.MAGE);
+        BlackTempleProof.Play(op, BlackTempleProof.AddToHand(op.Player1, "PVPDR_SCH_Active05"));
+        int opHeroDmgBefore = op.Player2.Hero.Damage;
+        BlackTempleProof.Play(op, BlackTempleProof.AddToHand(op.Player1, "CS2_189"), op.Player2.Hero); // Elven Archer (Battlecry: Deal 1)
+        Check(op.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "CS2_189") == 2
+            && op.Player2.Hero.Damage >= opHeroDmgBefore + 1,
+            "Overpowered replays minion with its Battlecry");
+        Core2026Proof.End(op); Core2026Proof.End(op);
+        int countBeforeNext = op.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "CS2_231");
+        BlackTempleProof.Play(op, BlackTempleProof.AddToHand(op.Player1, "CS2_231")); // Wisp
+        Check(op.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "CS2_231") == countBeforeNext + 1,
+            "Overpowered expires at end of turn");
+
+        // Scion of the Deep: ONLY the 3rd spell each turn costs Health, not the 4th.
+        var scion = BlackTempleProof.NewGame(CardClass.PRIEST);
+        BlackTempleProof.Play(scion, BlackTempleProof.AddToHand(scion.Player1, "PVPDR_DMF_Priestt1"));
+        var sp3 = BlackTempleProof.AddToHand(scion.Player1, "CS2_029"); // Fireball
+        var sp4 = BlackTempleProof.AddToHand(scion.Player1, "CS2_029");
+        BlackTempleProof.Play(scion, BlackTempleProof.AddToHand(scion.Player1, "GAME_005"));
+        BlackTempleProof.Play(scion, BlackTempleProof.AddToHand(scion.Player1, "GAME_005"));
+        scion.AuraUpdate();
+        int scionCasts = scion.HistoryFacts.Query.Casts().Count(f => f.ControllerId == scion.Player1.Id && f.Turn == scion.Turn && f.CasterKind == HistoryCastKind.Player);
+        Check(CostRules.PaymentKind(sp3) == CostPaymentKind.Health,
+            $"Scion of the Deep: 3rd spell costs Health (casts={scionCasts}, cardCostHealth={sp3.AuraEffects?.CardCostHealth}, kind={CostRules.PaymentKind(sp3)}, auras={scion.Auras.Count})");
+        BlackTempleProof.Play(scion, sp3, scion.Player2.Hero);
+        scion.AuraUpdate();
+        Check(CostRules.PaymentKind(sp4) == CostPaymentKind.Mana, "Scion of the Deep: 4th spell costs Mana again");
+
+        // Nerubian Peddler: discounts cards added by effects (not just Draw).
+        var peddler = BlackTempleProof.NewGame(CardClass.ROGUE);
+        BlackTempleProof.Play(peddler, BlackTempleProof.AddToHand(peddler.Player1, "PVPDR_DMF_Roguet1"));
+        var addedYeti = BlackTempleProof.AddToHand(peddler.Player1, "CS2_182");
+        peddler.ProcessTasks();
+        Check(addedYeti.Cost == 2, "Nerubian Peddler reduces Cost of card added to hand by 2 (got " + addedYeti.Cost + ")");
+
+        // Chaos Storm: adds Overload card this turn, expires at end of turn.
+        var storm = BlackTempleProof.NewGame(CardClass.SHAMAN);
+        BlackTempleProof.Play(storm, BlackTempleProof.AddToHand(storm.Player1, "PVPDR_YOP_ShamanT2"));
+        int handBeforeBolt = storm.Player1.HandZone.Count;
+        BlackTempleProof.Play(storm, BlackTempleProof.AddToHand(storm.Player1, "EX1_238"), storm.Player2.Hero); // Lightning Bolt (Overload 1)
+        Check(storm.Player1.HandZone.Count == handBeforeBolt + 1, "Chaos Storm adds Overload card on same turn");
+        Core2026Proof.End(storm); Core2026Proof.End(storm);
+        int handNextTurn = storm.Player1.HandZone.Count;
+        BlackTempleProof.Play(storm, BlackTempleProof.AddToHand(storm.Player1, "EX1_238"), storm.Player2.Hero);
+        Check(storm.Player1.HandZone.Count == handNextTurn, "Chaos Storm expires at end of turn");
+
+        // Magnetic Mines / Scrapmetal Demolitionist: drawn Bomb casts when drawn (deals 5 and draws next card).
+        var bombGame = BlackTempleProof.NewGame(CardClass.WARRIOR);
+        var bomb = Entity.FromCard(bombGame.Player2, Cards.FromId("PVPDR_YOP_WarriorP1s1"));
+        bombGame.Player2.DeckZone.Add(bomb);
+        int p2HandBefore = bombGame.Player2.HandZone.Count;
+        int p2DmgBefore = bombGame.Player2.Hero.Damage;
+        Generic.Draw(bombGame.Player2);
+        Check(bombGame.Player2.Hero.Damage == p2DmgBefore + 5 && bombGame.Player2.HandZone.Count == p2HandBefore + 1,
+            "Magnetic Mine Bomb casts when drawn for 5 damage and draws replacement card");
+
+        // Outlander (Hero Power): opens real Discover choice of Fel Spells after Outcast play.
+        var outlander = BlackTempleProof.NewGame(CardClass.DEMONHUNTER);
+        var outPower = (HeroPower)Entity.FromCard(outlander.Player1, Cards.FromId("PVPDR_DMF_DemonHunterp1"));
+        outPower[GameTag.ZONE] = (int)Zone.PLAY;
+        outlander.Player1.Hero.HeroPower = outPower;
+        BlackTempleProof.Play(outlander, BlackTempleProof.AddToHand(outlander.Player1, "BT_495")); // Glaivebound/Outcast card or Eye Beam
+        // Ensure played-outcast flag via right-most Outcast card (Skull of Gul'dan / Crimson Sigil Runner BT_480)
+        var sigil = BlackTempleProof.AddToHand(outlander.Player1, "BT_480");
+        BlackTempleProof.Play(outlander, sigil);
+        Check(outlander.Process(HeroPowerTask.Any(outlander.Player1)), "Outlander hero power processes");
+        Check(outlander.Player1.Choice != null && outlander.Player1.Choice.Choices.Count > 0,
+            "Outlander opens a real Discover choice of Fel Spells");
+        Check(outlander.Process(ChooseTask.Pick(outlander.Player1, outlander.Player1.Choice.Choices[0])),
+            "Outlander Discover pick adds chosen Fel Spell to hand");
+
+        // Gift of the Old Gods: 2 real Discover choices, adds Corrupted cards to hand.
+        var giftGame = BlackTempleProof.NewGame(CardClass.WARLOCK);
+        int giftHandBefore = giftGame.Player1.HandZone.Count;
+        BlackTempleProof.Play(giftGame, BlackTempleProof.AddToHand(giftGame.Player1, "PVPDR_DMF_Warlockt3"));
+        for (int i = 0; i < 2; i++)
+        {
+            Check(giftGame.Player1.Choice != null && giftGame.Player1.Choice.Choices.Count == 3,
+                $"Gift of the Old Gods Discover #{i + 1} presents 3 Corrupt choices");
+            PlayerDecisionProof.Answer(giftGame, giftGame.Player1.Choice.Choices[0]);
+        }
+        Check(giftGame.Player1.HandZone.Count == giftHandBefore + 2,
+            "Gift of the Old Gods adds 2 Corrupted cards to hand");
+
+        // Yogg-tastic Tasties: respects TAG_SCRIPT_DATA_NUM_1 cost reduction.
+        var yoggCostGame = BlackTempleProof.NewGame(CardClass.MAGE);
+        var yoggCard = BlackTempleProof.AddToHand(yoggCostGame.Player1, "PVPDR_YOP_MageT1");
+        yoggCard[GameTag.TAG_SCRIPT_DATA_NUM_1] = 4;
+        yoggCostGame.AuraUpdate();
+        Check(yoggCard.Cost == 6, "Yogg-tastic Tasties costs (4) less with TAG_SCRIPT_DATA_NUM_1=4 (got " + yoggCard.Cost + ")");
+
+        // Acquired Allies: returned minion resets damage & enchantments.
+        var bounceGame = BlackTempleProof.NewGame(CardClass.ROGUE);
+        var bruised = BlackTempleProof.Summon(bounceGame.Player2, "CS2_182");
+        bruised.Damage = 3;
+        BlackTempleProof.Play(bounceGame, BlackTempleProof.AddToHand(bounceGame.Player1, "PVPDR_DMF_Roguet2"), bruised);
+        Check(bruised.Zone == bounceGame.Player2.HandZone && bruised.Damage == 0,
+            "Acquired Allies resets returned minion's damage");
     }
 }

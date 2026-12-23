@@ -44,6 +44,10 @@ namespace SabberStoneCore.Actions
             PendingTurns = (GameTag)32007, PendingCondition = (GameTag)32008, Moving = (GameTag)32009,
             Checkpoint = (GameTag)32010;
         private const int IntrinsicCondition = int.MaxValue;
+        private static readonly System.Collections.Generic.Dictionary<string, ISimpleTask> HelperAwakenTasks =
+            new System.Collections.Generic.Dictionary<string, ISimpleTask>(StringComparer.Ordinal);
+        public static void RegisterHelperAwaken(string helperCardId, ISimpleTask onAwaken) =>
+            HelperAwakenTasks[helperCardId] = onAwaken;
         public static bool IsPrivateTag(GameTag tag) => (int)tag >= 32000 && (int)tag <= 32010;
         public static bool HasState(Minion minion) => minion[Mode] != 0;
         public static int SleepGeneration(Minion minion) => minion.IsDormant ? minion[Helper] : 0;
@@ -246,6 +250,10 @@ namespace SabberStoneCore.Actions
                 minion[GameTag.DORMANT] = 0; minion[GameTag.DORMANT_VISUAL] = 0; minion[GameTag.UNTOUCHABLE] = 0;
                 minion[GameTag.DORMANT_AWAKENED_THIS_TURN] = 1;
                 if (minion.Card.Dormant != null) minion[GameTag.TAG_SCRIPT_DATA_NUM_1] = 0;
+                ISimpleTask helperAwaken = null;
+                if (game.IdEntityDic.TryGetValue(minion[Helper], out var helperEntity)
+                    && HelperAwakenTasks.TryGetValue(helperEntity.Card.Id, out var registeredAwaken))
+                    helperAwaken = registeredAwaken;
                 RemoveHelpers(minion);
                 minion.IsExhausted = !minion.HasCharge;
                 BoardZone.InitialiseMinion(minion);
@@ -254,13 +262,16 @@ namespace SabberStoneCore.Actions
                 foreach (var aura in minion.Controller.BoardZone.Auras.ToArray()) aura.EntityAdded(minion);
                 foreach (var aura in minion.Controller.BoardZone.AdjacentAuras) aura.BoardChanged = true;
                 game.Facts.Awakened(minion,minion);
-                if (!minion.IsSilenced && minion.Card.Dormant?.OnAwaken != null)
+                if (!minion.IsSilenced && (minion.Card.Dormant?.OnAwaken != null || helperAwaken != null))
                 {
                     // A queued release must not recursively drain its own parent activation.
                     game.TaskQueue.StartEvent();
                     try
                     {
-                        game.TaskQueue.Enqueue(minion.Card.Dormant.OnAwaken, minion.Controller, minion, minion);
+                        if (minion.Card.Dormant?.OnAwaken != null)
+                            game.TaskQueue.Enqueue(minion.Card.Dormant.OnAwaken, minion.Controller, minion, minion);
+                        if (helperAwaken != null)
+                            game.TaskQueue.Enqueue(helperAwaken, minion.Controller, minion, minion);
                         game.ProcessTasks();
                     }
                     finally { game.TaskQueue.EndEvent(); }

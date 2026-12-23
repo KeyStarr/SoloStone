@@ -258,7 +258,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.ALL_MINIONS,
                         OwnerCondition = new SelfCondition(p => p == p.Controller.Hero?.Weapon),
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (g.CurrentEventData?.EventSource is Minion dead && dead.Card.Deathrattle
+                            if (g.CurrentEventData?.EventSource is Minion dead && dead.HasDeathrattle
                                 && s is Weapon w && w == c.Hero?.Weapon)
                             {
                                 DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Active59e", s, w);

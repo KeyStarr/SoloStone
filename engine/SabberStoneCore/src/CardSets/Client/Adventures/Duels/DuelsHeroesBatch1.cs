@@ -87,7 +87,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(64693, "PVPDR_SCH_DemonHunterp1e", card => {
                 card.Power = new Power {
                     Enchant = new Enchant(Effects.Attack_N(1)) { IsOneTurnEffect = true },
-                    Trigger = new Trigger(TriggerType.AFTER_ATTACK) {
+                    Trigger = DuelsCards.OneTurnTrigger(new Trigger(TriggerType.AFTER_ATTACK) {
                         TriggerSource = TriggerSource.HERO,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (g.CurrentEventData?.EventTarget is Minion victim
@@ -96,7 +96,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                                 DuelsCards.AddToHand(c, Cards.FromId("BT_175t"), s);
                             }
                         })
-                    }
+                    })
                 };
                 DuelsCards.Plain(card);
             });
@@ -206,15 +206,13 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.TURN_START) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
+                            if (c.Choice != null) return;
                             var destroyed = c.SetasideZone.Where(e => e[DestroyedByInfiniteArcane] == 1).ToList();
-                            if (destroyed.Count == 0 || c.HandZone.IsFull) return;
-                            var picked = DuelsCards.PickOne(g, destroyed);
-                            if (picked == null) return;
-                            picked[DestroyedByInfiniteArcane] = 0;
-                            c.SetasideZone.Remove(picked);
-                            Generic.AddHandPhase(c, picked);
-                            if (picked.Zone == c.HandZone)
-                                DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Maget5e2", s, picked);
+                            if (destroyed.Count == 0) return;
+                            var offers = DuelsCards.PickDistinct(g, destroyed, 3);
+                            var choiceIds = offers.Select(o => o.Id).ToList();
+                            if (Generic.CreateChoice(c, s, ChoiceType.GENERAL, ChoiceAction.HAND, choiceIds))
+                                foreach (var offer in offers) DiscoverRealRules.PrepareDiscover(s, offer);
                         })
                     }
                 };
@@ -319,22 +317,26 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
 
             // Marvelous Mycelium (1): Discover a Choose One card, then shuffle it into your deck. It has both effects combined. Repeat 3 times.
             register(64407, "PVPDR_SCH_Druidt5", card => {
+                ISimpleTask discover = new DiscoverThenContinueTask((g, c, s, stack) =>
+                {
+                    var pool = DuelsCards.RandomPool(g, cardDef => cardDef.ChooseOne);
+                    return DuelsCards.PickDistinct(g, pool, 3).ToArray();
+                }, DiscoverRealRules.PrepareDiscover);
+                ISimpleTask shuffle = new CustomTask((g, c, s, t, stack) =>
+                {
+                    var chosen = stack?.Playables?.FirstOrDefault();
+                    if (chosen == null) return;
+                    var created = Entity.FromCard(c, chosen.Card, new EntityData {
+                        { GameTag.CREATOR, s.Id },
+                        { GameTag.DISPLAYED_CREATOR, s.Id },
+                        { GameTag.CHOOSE_BOTH, 1 },
+                        { Playable.SequentialChooseBothTag, 1 }
+                    });
+                    Generic.ShuffleIntoDeck(c, s as IPlayable ?? created, created, true);
+                });
                 card.Power = new Power {
-                    PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        var pool = DuelsCards.RandomPool(g, cardDef => cardDef.ChooseOne);
-                        for (int i = 0; i < 3; i++)
-                        {
-                            var picked = DuelsCards.PickOne(g, pool);
-                            if (picked == null) break;
-                            var created = Entity.FromCard(c, picked, new EntityData {
-                                { GameTag.CREATOR, s.Id },
-                                { GameTag.DISPLAYED_CREATOR, s.Id },
-                                { GameTag.CHOOSE_BOTH, 1 },
-                            { Playable.SequentialChooseBothTag, 1 }
-                            });
-                            Generic.ShuffleIntoDeck(c, s as IPlayable ?? created, created, true);
-                        }
-                    })
+                    PowerTask = new DecisionSpellTask("duels/PVPDR_SCH_Druidt5/v1",
+                        discover, shuffle, discover, shuffle, discover, shuffle)
                 };
                 DuelsCards.Plain(card);
             });

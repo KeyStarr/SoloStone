@@ -111,6 +111,49 @@ internal static class DuelsTreasuresProof
         var lavaYeti = lava.Player1.BoardZone.Interactable.Single(m => m.Card.Id == "CS2_182");
         Check(lavaYeti.Damage == 1 && lavaYeti.AttackDamage == 6,
             "The Floor is Lava deals 1 and gives +2 Attack to first minion played");
+
+        // Crystal Gem: grants +1 temp mana on first two turns, not turn 3.
+        var gemGame = new Game(new GameConfig
+        {
+            StartPlayer = 1,
+            Player1HeroClass = CardClass.MAGE,
+            Player2HeroClass = CardClass.WARRIOR,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
+            Player1Loadout = new[] { "PVPDR_SCH_Passive14" },
+            SkipMulligan = true,
+            FillDecks = false,
+            Shuffle = false,
+            RandomSeed = 23
+        });
+        gemGame.StartGame();
+        Check(gemGame.Player1.RemainingMana == 2, "Crystal Gem grants 1 extra Mana Crystal on turn 1 (got " + gemGame.Player1.RemainingMana + ")");
+        Core2026Proof.End(gemGame);
+        Core2026Proof.End(gemGame);
+        Check(gemGame.Player1.RemainingMana == 3, "Crystal Gem grants 1 extra Mana Crystal on turn 2 (got " + gemGame.Player1.RemainingMana + ")");
+        Core2026Proof.End(gemGame);
+        Core2026Proof.End(gemGame);
+        Check(gemGame.Player1.RemainingMana == 3, "Crystal Gem does NOT grant extra Mana Crystal on turn 3 (got " + gemGame.Player1.RemainingMana + ")");
+
+        // Pillage the Fallen: enemy weapon dying does NOT trigger; playing a new weapon does NOT overwrite it; breaking your own weapon equips a same-cost replacement with +1 Attack.
+        var pillage = LoadoutGame("PVPDR_SCH_Passive16");
+        var enemyWep = (Weapon)Entity.FromCard(pillage.Player2, Cards.FromId("CS2_106"));
+        pillage.Player2.Hero.AddWeapon(enemyWep);
+        enemyWep.Destroy();
+        pillage.DeathProcessingAndAuraUpdate();
+        Check(pillage.Player1.Hero.Weapon == null, "Pillage the Fallen ignores enemy weapon destruction");
+        Play(pillage, AddToHand(pillage.Player1, "CS2_106")); // 3-cost Fiery War Axe
+        Play(pillage, AddToHand(pillage.Player1, "CS2_091")); // 1-cost Light's Justice replaces Axe
+        Check(pillage.Player1.Hero.Weapon?.Card.Id == "CS2_091",
+            "Pillage the Fallen does not overwrite newly played weapon");
+        int brokenCost = pillage.Player1.Hero.Weapon.Card.Cost;
+        pillage.Player1.Hero.Weapon.Damage = pillage.Player1.Hero.Weapon.Durability - 1;
+        Check(pillage.Process(HeroAttackTask.Any(pillage.Player1, pillage.Player2.Hero)),
+            "Pillage the Fallen: hero attacks to break own weapon");
+        Check(pillage.Player1.Hero.Weapon != null && pillage.Player1.Hero.Weapon.Card.Cost == brokenCost
+            && pillage.Player1.Hero.Weapon.AttackDamage == pillage.Player1.Hero.Weapon.Card.ATK + 1,
+            "Pillage the Fallen equips same-cost replacement with +1 Attack when own weapon breaks (got "
+            + (pillage.Player1.Hero.Weapon == null ? "null" : pillage.Player1.Hero.Weapon.Card.Id + " cost=" + pillage.Player1.Hero.Weapon.Card.Cost + " atk=" + pillage.Player1.Hero.Weapon.AttackDamage + " base=" + pillage.Player1.Hero.Weapon.Card.ATK) + ")");
     }
 
     private static void ActivesProof()

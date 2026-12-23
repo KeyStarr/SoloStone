@@ -52,6 +52,70 @@ namespace SabberStoneCore.CardSets.Client.Adventures
         internal static T PickOne<T>(Game game, IList<T> items) where T : class =>
             items == null || items.Count == 0 ? null : items.Count == 1 ? items[0] : items[Pick(game, items.Count)];
 
+        internal static List<T> PickDistinct<T>(Game game, IList<T> items, int count) where T : class
+        {
+            var result = new List<T>();
+            if (items == null || items.Count == 0 || count <= 0) return result;
+            var pool = new List<T>(items);
+            for (int i = 0; i < count && pool.Count > 0; i++)
+            {
+                int idx = pool.Count == 1 ? 0 : Pick(game, pool.Count);
+                result.Add(pool[idx]);
+                pool.RemoveAt(idx);
+            }
+            return result;
+        }
+
+        internal static Triggers.Trigger OneTurnTrigger(Triggers.Trigger activeTrigger) =>
+            new Triggers.MultiTrigger(
+                activeTrigger,
+                new Triggers.Trigger(TriggerType.TURN_END)
+                {
+                    TriggerSource = TriggerSource.FRIENDLY,
+                    SingleTask = new Tasks.SimpleTasks.CustomTask((g, c, s, t, stack) =>
+                    {
+                        if (s is Enchantment ench) ench.Remove();
+                    })
+                });
+
+        internal static void ReplayCard(Game g, Controller c, IEntity source, Card cardDef)
+        {
+            if (cardDef == null || g.State == State.COMPLETE) return;
+            int prevAuto = c[Generic.AutomaticDecisionTag];
+            c[Generic.AutomaticDecisionTag] = 1;
+            try
+            {
+                if (cardDef.Type == CardType.SPELL)
+                {
+                    var spell = (Spell)Entity.FromCard(c, cardDef, new EntityData {
+                        { GameTag.CREATOR, source.Id }, { GameTag.DISPLAYED_CREATOR, source.Id }
+                    });
+                    var target = spell.GetRandomValidTarget();
+                    Generic.CastAutomaticSpell(c, g, spell, target, 0);
+                }
+                else if (cardDef.Type == CardType.MINION && !c.BoardZone.IsFull)
+                {
+                    var minion = (Minion)Entity.FromCard(c, cardDef, new EntityData {
+                        { GameTag.CREATOR, source.Id }, { GameTag.DISPLAYED_CREATOR, source.Id }
+                    });
+                    var target = minion.GetRandomValidTarget();
+                    Generic.PlayMinion.Invoke(c, g, minion, target, c.BoardZone.SlotCount, 0);
+                }
+                else if (cardDef.Type == CardType.WEAPON)
+                {
+                    var weapon = (Weapon)Entity.FromCard(c, cardDef, new EntityData {
+                        { GameTag.CREATOR, source.Id }, { GameTag.DISPLAYED_CREATOR, source.Id }
+                    });
+                    var target = weapon.GetRandomValidTarget();
+                    Generic.PlayWeapon.Invoke(c, g, weapon, target, 0);
+                }
+            }
+            finally
+            {
+                c[Generic.AutomaticDecisionTag] = prevAuto;
+            }
+        }
+
         internal static IPlayable AddToHand(Controller c, Card card, IEntity source)
         {
             if (card == null || c.HandZone.IsFull) return null;
