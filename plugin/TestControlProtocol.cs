@@ -312,7 +312,7 @@ internal sealed class ControlRequest
             // main thread against the live card db, so the wire check only bounds shape and size.
             case "sandbox-stage": extras = "matchId scenario"; Text("matchId"); ScenarioText(); break;
             case "adventure-stage":
-                extras = "mode difficulty action chapter hero heroPower starterDeck signatureTreasure round boss bossHealth tavern unlockAll seed passives addCards removeSlots enchantSlots nextBossBonusMana nextBossExtraDraws tavernId vip matchSeed";
+                extras = "mode difficulty action chapter hero heroPower starterDeck signatureTreasure round boss bossHealth tavern unlockAll seed passives addCards removeSlots enchantSlots nextBossBonusMana nextBossExtraDraws tavernId vip matchSeed grantFeats";
                 if (Has("action") && Text("action") is not ("stage" or "retire" or "clear-chapter" or "unlock-all" or "reset"))
                     throw new FormatException("Invalid adventure action");
                 if (Has("difficulty") && Text("difficulty") is not ("normal" or "heroic"))
@@ -330,6 +330,7 @@ internal sealed class ControlRequest
                 if (Has("nextBossExtraDraws")) Integer("nextBossExtraDraws", 0, 10);
                 if (Has("vip")) Integer("vip", 0, 1);
                 if (Has("matchSeed")) Integer("matchSeed", 1, int.MaxValue);
+                if (Has("grantFeats")) Integer("grantFeats", 0, 1);
                 if (Has("passives")) AdventureCardList("passives");
                 if (Has("addCards")) AdventureCardList("addCards");
                 if (Has("removeSlots")) AdventureSlotList("removeSlots");

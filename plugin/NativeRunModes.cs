@@ -1094,7 +1094,12 @@ internal static class NativeRunModes
         {
             var outcome = MatchOutcome.From(match.Game, match.HumanConceded);
             result = outcome.Result == "Won" ? RunFightResult.Won : outcome.Result == "Lost" ? RunFightResult.Lost : RunFightResult.Tied;
-            bool debugFight = match.DebugScenario != null || match.NpcConcededForTest;
+#if !SOLOSTONE_RELEASE
+            bool allowTestWin = stagedGrantFeats.Remove((fightEngine.Definition.Id, fightEngine.Difficulty));
+#else
+            bool allowTestWin = false;
+#endif
+            bool debugFight = match.DebugScenario != null || (match.NpcConcededForTest && !allowTestWin);
             if (fightIsBonus)
             {
                 bool bonusWon = profile.ResolveBonusFight(fightEngine, fightId, result, out RunFightXp bonusXp,
@@ -1870,6 +1875,7 @@ internal static class NativeRunModes
     // ---- Test tools ----
     private static readonly Dictionary<(string, RunDifficulty), int> stagedMatchSeeds = new Dictionary<(string, RunDifficulty), int>();
     private static readonly Dictionary<(string, RunDifficulty), int> lastMatchSeeds = new Dictionary<(string, RunDifficulty), int>();
+    private static readonly HashSet<(string, RunDifficulty)> stagedGrantFeats = new HashSet<(string, RunDifficulty)>();
     internal static JsonNode StageForTest(ControlRequest request)
     {
         var profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
@@ -1908,6 +1914,7 @@ internal static class NativeRunModes
             NextBossExtraDraws = request.Has("nextBossExtraDraws") ? request.Integer("nextBossExtraDraws") : (int?)null,
             TavernId = Read("tavernId"),
             Vip = request.Has("vip") ? request.Integer("vip") == 1 : (bool?)null,
+            GrantFeats = request.Has("grantFeats") && request.Integer("grantFeats") == 1,
         };
         profile.StageRunForTest(engine, action, chapterId, unlockAll,
             request.Has("round") ? request.Integer("round") : 1, Read("boss"),
@@ -1960,6 +1967,10 @@ internal static class NativeRunModes
         {
             pendingSeeds.Remove((definition.Id, difficulty));
             if (Shown == definition && ShownDifficulty == difficulty) selection = new RunSelection();
+            if (action == "stage" && stageOptions.GrantFeats)
+                stagedGrantFeats.Add((definition.Id, difficulty));
+            else
+                stagedGrantFeats.Remove((definition.Id, difficulty));
             if (action == "stage" && request.Has("matchSeed"))
                 stagedMatchSeeds[(definition.Id, difficulty)] = request.Integer("matchSeed");
             else
