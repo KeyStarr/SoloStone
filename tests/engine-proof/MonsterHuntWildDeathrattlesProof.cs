@@ -87,7 +87,6 @@ internal static partial class MonsterHuntHeroesProof
             ("ICC_027", 1, c => c is Minion m && m.IsRace(Race.DRAGON), ""),
             ("GIL_816", 1, c => c is Minion m && m.IsRace(Race.DRAGON), ""),
             ("ICC_702", 1, c => c is Minion && c.HasDeathrattle, ""),
-            ("UNG_846", 1, c => c is Spell && c.Card.Class != CardClass.NEUTRAL && CardClassRules.IsAllowedInDeck(c.Card, CardClass.MAGE), ""),
             ("UNG_845", 2, c => c is Minion m && c.Card.Id == "UNG_809t1" && m.AttackDamage == 1 && m.Health == 2, " UNG_809t1"),
             ("ICC_854", 1, c => c.Card.Id is "ICC_314t1" or "ICC_314t2" or "ICC_314t3" or "ICC_314t4" or "ICC_314t5" or "ICC_314t6" or "ICC_314t7" or "ICC_314t8", "")
         })

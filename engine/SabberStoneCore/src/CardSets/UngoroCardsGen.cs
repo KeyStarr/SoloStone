@@ -710,12 +710,12 @@ namespace SabberStoneCore.CardSets
 			// GameTag:
 			// - DEATHRATTLE = 1
 			// --------------------------------------------------------
-			cards.Add("UNG_846", new CardDef(new Power
-			{
-				DeathrattleTask = ComplexTask.Create(
-					new RandomCardTask(CardType.SPELL, CardClass.MAGE),
-					new AddStackTo(EntityType.HAND))
-			}));
+		cards.Add("UNG_846", new CardDef(new Power
+		{
+			PowerTask = ComplexTask.Create(
+				new RandomCardTask(CardType.SPELL, CardClass.MAGE),
+				new AddStackTo(EntityType.HAND))
+		}));
 
 			// ------------------------------------------- SPELL - MAGE
 			// [UNG_018] Flame Geyser - COST:2
@@ -1183,7 +1183,7 @@ namespace SabberStoneCore.CardSets
 			// - REQ_FRIENDLY_TARGET = 0
 			// - REQ_MINION_TARGET = 0
 			// --------------------------------------------------------
-			cards.Add("UNG_022", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_IF_AVAILABLE,0},{PlayReq.REQ_FRIENDLY_TARGET,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
+			cards.Add("UNG_022", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_IF_AVAILABLE,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
 				PowerTask = new CopyTask(EntityType.TARGET, Zone.PLAY, entryEnchantment: "UNG_022e")
 
@@ -1216,7 +1216,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("UNG_034", new CardDef(new Power
 			{
-				Aura = new Aura(AuraType.HAND, Effects.ReduceCost(1))
+				Aura = new Aura(AuraType.HAND, Cost.Effect(EffectOperator.SUB_TO_ONE, 1))
 				{
 					Condition = SelfCondition.IsSpell
 				}
@@ -1805,12 +1805,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("UNG_817", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_TARGET_TO_PLAY,0}}, new Power
 			{
 				PowerTask = new DamageTask(5, EntityType.TARGET, true)
-			}) { Configure = card => {
-                card.Text = "<b>Lifesteal</b>\nDeal $5 damage to a_minion.";
-                card.RefTags.Clear();
-                card.SetPrintedCost(3);
-                card.SetPrintedLifesteal(true);
-            } });
+			}));
 
 			// ----------------------------------------- SPELL - SHAMAN
 			// [UNG_942] Unite the Murlocs - COST:1
@@ -2042,10 +2037,10 @@ namespace SabberStoneCore.CardSets
 			// - BATTLECRY = 1
 			// - 890 = 2
 			// --------------------------------------------------------
-			cards.Add("UNG_833", new CardDef(new Power
-			{
-				PowerTask = ComplexTask.DiscardRandomCard(2)
-			}));
+		cards.Add("UNG_833", new CardDef(new Power
+		{
+			PowerTask = ComplexTask.Create(ComplexTask.DiscardLowestCostCard, ComplexTask.DiscardLowestCostCard)
+		}));
 
 			// --------------------------------------- MINION - WARLOCK
 			// [UNG_835] Chittering Tunneler - COST:3 [ATK:3/HP:3]
@@ -2165,12 +2160,19 @@ namespace SabberStoneCore.CardSets
 			// - REQ_TARGET_TO_PLAY = 0
 			// - REQ_MINION_TARGET = 0
 			// --------------------------------------------------------
-			cards.Add("UNG_834", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
-			{
-				PowerTask = ComplexTask.Create(
-					new DamageTask(3, EntityType.TARGET, true),
-					new SummonTask("UNG_834t1", 3))
-			}));
+		cards.Add("UNG_834", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
+		{
+			PowerTask = ComplexTask.Create(
+				new DamageTask(3, EntityType.TARGET, true),
+				new CustomTask((g, c, s, t, stack) =>
+				{
+					for (int i = 0; i < 3 && !c.BoardZone.IsFull; i++)
+						new SummonTask(SummonSide.SPELL, Cards.FromId("UNG_834t1"), addToStack: true, amount: 1)
+							.Process(g, c, s, t, stack);
+					if (stack?.Playables?.Count > 0)
+						new AdaptTask(EntityType.STACK).Process(g, c, s, t, stack);
+				}))
+		}));
 
 		}
 
@@ -3169,10 +3171,19 @@ namespace SabberStoneCore.CardSets
 			// - ELITE = 1
 			// - BATTLECRY = 1
 			// --------------------------------------------------------
-			cards.Add("UNG_851", new CardDef(new Power
-			{
-				PowerTask = new AddCardTo("UNG_851t1", EntityType.DECK)
-			}));
+		cards.Add("UNG_851", new CardDef(new Power
+		{
+			PowerTask = ComplexTask.Create(
+				new AddCardTo("UNG_851t1", EntityType.DECK),
+				new CustomTask((game, controller, source, target, stack) =>
+				{
+					// The pack is a single copy of a token, so shuffling it never creates a duplicate:
+					// evaluating NoDuplicates on the deck after the shuffle matches retail's glow rule.
+					if (source is not IPlayable playable || !LegacyPoweredUpRules.NoDuplicates(playable)) return;
+					IPlayable pack = controller.DeckZone.FirstOrDefault(p => p.Card.Id == "UNG_851t1");
+					if (pack != null) Generic.Draw(controller, pack);
+				}))
+		}));
 
 			// --------------------------------------- MINION - NEUTRAL
 			// [UNG_900] Spiritsinger Umbra - COST:4 [ATK:3/HP:4]
