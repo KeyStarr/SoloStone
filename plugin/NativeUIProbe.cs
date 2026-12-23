@@ -323,7 +323,7 @@ internal static partial class NativeUIProbe
         NativeWelcomeUI.Initialize(logger);
         NativeFormatLock.Initialize(harmony, logger);
         if (ClientChecks.LoanerBindingsAvailable)
-            NativeLoanerPicker.Initialize(harmony, logger);
+            NativeLoanerPicker.Initialize(logger);
         InitializeRecipePicker(harmony);
     }
 
@@ -509,6 +509,8 @@ internal static partial class NativeUIProbe
     private static void Bootstrap()
     {
         State("Projecting"); baselineHash = Hash();
+        try { LocalDecks.ConfigureClassicLoaners(NativeLoanerPicker.Ready && !Profile.IsSandbox); }
+        catch (Exception error) { log.LogWarning("LOANER_PICKER using Basic Classic decks: " + error.Message); }
         EnsureSyntheticHeroSkins();
         // Native Options reads these dimensions; Unity restores the display separately.
         // Test lanes skip it: the options file is shared with the owner's full-screen lane 0 and a windowed lane must not leave its size there.
@@ -542,7 +544,7 @@ internal static partial class NativeUIProbe
         foreach (string key in NativeUIProjection.VisibleLoanerKeys(
             NativeUIProjection.ProjectedLoanerKeys(decks.Count, testLoanerGroup)
                 .Concat(LocalDecks.ClassicStarters.Select(deck => deck.Id)),
-            Profile.HiddenLoaners))
+            Profile.HiddenLoaners).Where(key => !Profile.RetiredStarter(key)))
             decks.Add(NativeUIProjection.DeckId(key), LocalDecks.Get(key));
 #if !SOLOSTONE_RELEASE
         AuditCards();
@@ -2804,17 +2806,31 @@ internal static partial class NativeUIProbe
     }
 
     // Keep these members after MassBoosterOpened. The binding scanner pins its generated iterator name.
+    // Collection hides the starter slots, but the native manager still needs space for them.
+    internal static int DisplayedDeckLimit(int retail) => active && NativeLoanerPicker.PersonalCollection
+        ? NativeUIProjection.MaximumPersonalDecks : DeckTraySlots(retail);
+
+    internal static void ProjectClaimedStarter(LocalCustomDeck saved)
+    {
+        var manager = CollectionManager.Get();
+        var owned = Profile.Collection;
+        AddNativeGrants(NativeUIProjection.ShopGrantCounts(owned, saved.Cards.Where(owned.ContainsKey),
+            id => manager.GetOwnedCount(id, TAG_PREMIUM.NORMAL)));
+        ProjectNewPersonalDeck(saved);
+    }
+
     internal static int[] VisibleStarterSlots() =>
-        NativeUIProjection.VisibleStarterSlots(SessionLoanerKeys(), Profile.HiddenLoaners);
+        NativeUIProjection.VisibleStarterSlots(SessionLoanerKeys().Where(key => !Profile.RetiredStarter(key)), Profile.HiddenLoaners,
+            LocalDeckFormat == FormatType.FT_CLASSIC);
 
     // Only the copy gets a loaner template. Collection keeps the original deck and cosmetics.
     internal static bool TryGetProjectedStarterDeck(string key, out CollectionDeck deck)
     {
         deck = null;
         if (string.IsNullOrEmpty(key) || Profile == null
-            || !LocalDecks.PlayerCoreStarterDecks.Any(candidate => candidate.Id == key)
+            || !LocalProfile.IsHideableLoaner(key)
             || Profile.IsLoanerHidden(key)
-            || !IsModernPlayLoanerContext(true)) return false;
+            || !IsPlayLoanerContext(true)) return false;
         try
         {
             var manager = CollectionManager.Get();
@@ -2830,18 +2846,20 @@ internal static partial class NativeUIProbe
         catch (Exception error) when (!(error is OutOfMemoryException)) { return false; }
     }
 
-    internal static bool IsModernPlayLoanerContext(bool setupSucceeded) => Profile != null
-        && NativeUIProjection.UseModernPlayLoanerPicker(
+    internal static bool IsPlayLoanerContext(bool setupSucceeded) => Profile != null
+        && NativeUIProjection.UsePlayLoanerPicker(
             SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.TOURNAMENT,
-            Profile.IsSandbox, LocalDeckFormat == PegasusShared.FormatType.FT_STANDARD, setupSucceeded);
+            Profile.IsSandbox, LocalDeckFormat == FormatType.FT_STANDARD || LocalDeckFormat == FormatType.FT_WILD
+                || (LocalDeckFormat == FormatType.FT_CLASSIC && NativeFormatLock.ClassicPlayAvailable), setupSucceeded);
 
     private static readonly HashSet<string> refusedStarterSelections = new HashSet<string>(StringComparer.Ordinal);
     private static LocalDeck TryValidatePickerSelection(CollectionDeck native, string where)
     {
+        if (native != null && decks.TryGetValue(native.ID, out var local) && Profile.RetiredStarter(local.Id)) return null;
         try { return ValidateNative(native); }
         catch (InvalidOperationException error) when (native != null
-            && IsModernPlayLoanerContext(ClientChecks.LoanerBindingsAvailable)
-            && LocalDecks.PlayerCoreStarterDecks.Any(deck => NativeUIProjection.DeckId(deck.Id) == native.ID))
+            && IsPlayLoanerContext(ClientChecks.LoanerBindingsAvailable)
+            && NativeUIProjection.HideableLoanerKey(native.ID) != null)
         {
             string id = native.ID + "|" + native.Name + "|" + error.Message;
             if (refusedStarterSelections.Add(id))

@@ -162,17 +162,22 @@ internal static class PluginSourcePins
         string picker = File.ReadAllText(Path.Combine(root, "plugin/NativeLoanerPicker.cs"));
         string probe = File.ReadAllText(Path.Combine(root, "plugin/NativeUIProbe.cs"));
         foreach (string required in new[] {
-            "if (ClientChecks.LoanerBindingsAvailable)", "NativeLoanerPicker.Initialize(harmony, logger)",
+            "if (ClientChecks.LoanerBindingsAvailable)", "NativeLoanerPicker.Initialize(logger)",
+            "ConfigureClassicLoaners(NativeLoanerPicker.Ready && !Profile.IsSandbox)",
             "copy.CopyFrom(projected)", "copy.ID = projected.ID", "TryValidatePickerSelection(native, \"bind\")",
             "TryValidatePickerSelection(native, \"play\")", "ValidateNative(CollectionManager.Get().GetDeck(id))" })
             if (!probe.Contains(required, StringComparison.Ordinal)) failures.Add("starter picker wiring missing " + required);
         foreach (string required in new[] {
-            "LocalDecks.PlayerCoreStarterDecks", "deck.TemplateSource = Assets.DeckTemplate.SourceType.LOANER",
+            "NativeUIProjection.StarterForSlot(slot)", "deck.TemplateSource = Assets.DeckTemplate.SourceType.LOANER",
             "deck.MarkNetworkContentsLoaded()", "cards.Length != 30", "[\"DESCRIPTION\"] = source.Strategy",
             "\"SetupDeckPages\"", "NativeUIProjection.FilterOrdinaryStarterDecks(", "DateTime.UtcNow.AddYears(50)",
             "nameof(SuppressTimer)", "Required(timerIterator, \"MoveNext\")", "nameof(RetailTimerStep)",
-            "RemainingDeckTrialTime = string.Empty", "\"ConfirmDeckSelection\"", "nameof(Confirm)",
-            "bool Confirm() => !projected", "nameof(NeverSend)" })
+            "RemainingDeckTrialTime = \"∞\"", "\"ConfirmDeckSelection\"", "nameof(Confirm)",
+            // Pending class buttons must keep their original deck lookup across a format switch.
+            "loanerDecksField.SetValue(manager, new Dictionary<int, CollectionDeck>(decks))",
+            "loanerDecksField?.SetValue(manager, new Dictionary<int, CollectionDeck>())",
+            "nameof(SkipTrialHint)", "nameof(SelectionChanged)", "NativeUIProbe.ProjectClaimedStarter(copy)", "nameof(CollectionDecks)", "scene.ReloadMode()",
+            "SelectedStarter(display)?.Id != starter.Id", "profile.ClaimStarter(starter.Id)", "AlertPopup.Response.CONFIRM", "nameof(NeverSend)" })
             if (!picker.Contains(required, StringComparison.Ordinal)) failures.Add("native starter picker missing " + required);
     }
 

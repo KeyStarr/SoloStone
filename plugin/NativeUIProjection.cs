@@ -477,25 +477,50 @@ internal static class NativeUIProjection
 
     // Restoring hidden decks takes effect at the next bootstrap. Use only this session's
     // projected starters and retain their original slots so template IDs never shift.
-    internal static int[] VisibleStarterSlots(IEnumerable<string> sessionKeys, IEnumerable<string> hidden)
+    internal static int[] VisibleStarterSlots(IEnumerable<string> sessionKeys, IEnumerable<string> hidden, bool classic = false)
     {
         var visible = new HashSet<string>(VisibleLoanerKeys(sessionKeys, hidden), StringComparer.Ordinal);
-        var starters = LocalDecks.PlayerCoreStarterDecks;
-        return Enumerable.Range(0, starters.Count).Where(slot => visible.Contains(starters[slot].Id)).ToArray();
+        var starters = classic ? LocalDecks.ClassicStarters : LocalDecks.PlayerCoreStarterDecks;
+        // Synthetic rows survive scene changes. Classic and Core must never reuse a template ID.
+        int offset = classic ? PlayerLoanerCapacity : 0;
+        return Enumerable.Range(0, starters.Count).Where(slot => visible.Contains(starters[slot].Id))
+            .Select(slot => offset + slot).ToArray();
     }
 
-    internal static bool UseModernPlayLoanerPicker(bool playScreen, bool sandbox, bool standardFormat,
-        bool setupSucceeded) => setupSucceeded && playScreen && !sandbox && standardFormat;
+    internal const int FirstStarterTemplateId = 1790000000;
 
-    // Preserve order, duplicates and object identity unless the complete picker setup succeeded
-    // for Modern Play. A faulty classifier leaves the native page list intact.
-    internal static IReadOnlyList<T> FilterOrdinaryStarterDecks<T>(IEnumerable<T> decks,
-        Func<T, bool> isStarter, bool modernPlay, bool setupSucceeded)
+    // A queued click can outlive Classic support. Reserve its IDs even when no decks are available.
+    internal static bool IsStarterTemplate(int id) => id >= FirstStarterTemplateId
+        && id < FirstStarterTemplateId + PlayerLoanerCapacity + LocalDecks.ClassicHeroes.Count;
+
+    internal static LocalDeck StarterForSlot(int slot)
     {
-        var original = (decks ?? Enumerable.Empty<T>()).ToList();
-        if (!modernPlay || !setupSucceeded || isStarter == null) return original;
-        try { return original.Where(deck => !isStarter(deck)).ToArray(); }
-        catch { return original; }
+        bool classic = slot >= PlayerLoanerCapacity;
+        var starters = classic ? LocalDecks.ClassicStarters : LocalDecks.PlayerCoreStarterDecks;
+        int index = classic ? slot - PlayerLoanerCapacity : slot;
+        return index >= 0 && index < starters.Count ? starters[index] : null;
+    }
+
+    internal static bool UsePlayLoanerPicker(bool playScreen, bool sandbox, bool supportedFormat,
+        bool setupSucceeded) => setupSucceeded && playScreen && !sandbox && supportedFormat;
+
+    // A failed picker returns unclaimed starters to the tray. A permanent choice still applies
+    // to both Play and Collection until the next bootstrap removes those decks from the manager.
+    internal static List<T> FilterOrdinaryStarterDecks<T>(List<T> decks, Func<T, long> deckId,
+        LocalProfile profile, bool hideStarters, bool casual = false)
+    {
+        if (!hideStarters && !ClassicPickerUnavailable && !profile.StarterGroupClaimed(false) && !profile.StarterGroupClaimed(true)) return decks;
+        return decks.Where(deck => {
+            long id = deckId(deck);
+            if (IsPersonalId(id)) return true;
+            string key = HideableLoanerKey(id);
+            if (key == null) return true;
+            if (profile.RetiredStarter(key)) return false;
+            // Casual accepts Classic decks too, but its native page only projects Standard.
+            bool classic = key.StartsWith(LocalProfile.ClassicStarterLoanerPrefix, StringComparison.Ordinal);
+            if (classic && ClassicPickerUnavailable) return false;
+            return !hideStarters || (casual && classic);
+        }).ToList();
     }
 
     internal static long DeckId(string key)
@@ -1236,10 +1261,30 @@ internal static class NativeUIProjection
         }
         return null;
     }
+    // A broken tray must not invalidate decks already loaded into CollectionManager.
+    internal static bool ClassicPickerUnavailable;
+    internal static void DisableClassicPicker(bool wasClassic, Action restore, Action reloadGroup)
+    {
+        if (ClassicPickerUnavailable) return;
+        ClassicPickerUnavailable = true;
+        if (!wasClassic) return;
+        restore();
+        reloadGroup();
+    }
+
     // Classic requires the installed Classic catalog; Wild requires admitted Wild cards.
     internal static bool IsDisabledFormatMode(string mode) => mode != null && mode != "STANDARD" && mode != "CASUAL"
-        && (mode != "CLASSIC" || LocalDecks.ClassicStarters.Count == 0)
+        && (mode != "CLASSIC" || ClassicPickerUnavailable || LocalDecks.ClassicStarters.Count == 0)
         && (mode != "WILD" || !LocalDecks.WildEnabled);
+    // The tray has already switched. Even if the preference cannot be saved, its buttons must
+    // follow the live format, which may differ from the remembered choice on a fallback client.
+    internal static void RememberPlayMode(LocalProfile profile, bool casual, string format, bool wasClassic,
+        Action reloadGroup)
+    {
+        try { profile.SetPreferredPlayMode(casual, format); }
+        finally { if (wasClassic != (format == LocalProfile.ClassicFormat)) reloadGroup(); }
+    }
+
     // The native picker's ranked/Casual choice (NativeFormatLock.StandardMode keeps it; boot restores the save's
     // LocalProfile.PrefersCasual). IN_RANKED_PLAY_MODE reads its inverse, so the client renders Casual natively.
     internal static bool CasualPlayMode;

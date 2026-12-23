@@ -19,6 +19,10 @@ internal static class HiddenLoanerChecks
         string dir = Path.Combine(root, "hidden-loaners"); Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "profile.xml");
         string[] starters = LocalDecks.PlayerCoreStarterDecks.Select(deck => deck.Id).ToArray();
+        Check(NativeUIProjection.VisibleStarterSlots(starters, Array.Empty<string>(), classic: true).Length == 0
+            && NativeUIProjection.VisibleStarterSlots(starters, Array.Empty<string>())
+                .Select(slot => NativeUIProjection.StarterForSlot(slot).Id).SequenceEqual(starters),
+            "Classic ignores Core starters and Standard and Wild share stable Core slots");
         string mage = starters.First(key => key == "player-core-mage"), priest = starters.First(key => key == "player-core-priest");
         Check(starters.Length == NativeUIProjection.PlayerLoanerCapacity && starters.All(LocalProfile.IsHideableLoaner)
             && !LocalProfile.IsHideableLoaner("player-rogue-imbue") && !LocalProfile.IsHideableLoaner(LocalDecks.TestDecisionsId)
@@ -29,25 +33,30 @@ internal static class HiddenLoanerChecks
             "Modern native loaner view contains exactly the eleven current Core starter decks");
         Check(LocalDecks.PlayerCoreStarterDecks.All(deck => deck.Build().Count == 30 && !string.IsNullOrWhiteSpace(deck.Strategy)),
             "each native starter loaner has thirty cards and strategy text");
-        Check(NativeUIProjection.UseModernPlayLoanerPicker(true, false, true, true)
-                && !NativeUIProjection.UseModernPlayLoanerPicker(false, false, true, true)
-                && !NativeUIProjection.UseModernPlayLoanerPicker(true, true, true, true)
-                && !NativeUIProjection.UseModernPlayLoanerPicker(true, false, false, true)
-                && !NativeUIProjection.UseModernPlayLoanerPicker(true, false, true, false),
-            "the native loaner picker is limited to fully initialized Modern Play");
+        Check(NativeUIProjection.UsePlayLoanerPicker(true, false, true, true)
+                && !NativeUIProjection.UsePlayLoanerPicker(false, false, true, true)
+                && !NativeUIProjection.UsePlayLoanerPicker(true, true, true, true)
+                && !NativeUIProjection.UsePlayLoanerPicker(true, false, false, true)
+                && !NativeUIProjection.UsePlayLoanerPicker(true, false, true, false),
+            "the native loaner picker is limited to fully initialized supported Play formats");
+        int first = NativeUIProjection.FirstStarterTemplateId;
+        int end = first + NativeUIProjection.PlayerLoanerCapacity + LocalDecks.ClassicHeroes.Count;
+        Check(!NativeUIProjection.IsStarterTemplate(first - 1) && !NativeUIProjection.IsStarterTemplate(end)
+            && Enumerable.Range(first, end - first).All(NativeUIProjection.IsStarterTemplate)
+            && NativeUIProjection.StarterForSlot(end - first) == null
+            && (LocalDecks.ClassicStarters.Count != 0
+                || NativeUIProjection.StarterForSlot(NativeUIProjection.PlayerLoanerCapacity) == null),
+            "deferred Classic choices stay local even when the Classic list is unavailable");
         var starterNativeIds = starters.Select(NativeUIProjection.DeckId).ToHashSet();
-        var ordinary = new[] { starterNativeIds.First(), 910000010L, starterNativeIds.First(), 910000011L };
-        Check(NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, starterNativeIds.Contains, true, true)
-                .SequenceEqual(new[] { 910000010L, 910000011L }),
-            "only current starter duplicates leave successfully prepared Modern Play ordinary pages");
-        Check(NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, starterNativeIds.Contains, false, true)
-                .SequenceEqual(ordinary)
-            && NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, starterNativeIds.Contains, true, false)
-                .SequenceEqual(ordinary),
-            "non-Play and failed picker setup preserve every ordinary page entry and its order");
-        Check(NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, _ => throw new InvalidOperationException("classification unavailable"), true, true)
-                .SequenceEqual(ordinary),
-            "ordinary Play page filtering fails closed when deck classification throws");
+        var ordinary = new List<long> { starterNativeIds.First(), 910000010L, starterNativeIds.First(), 910000011L };
+        using (var fresh = new LocalProfile(Path.Combine(dir, "fallback.xml")))
+        {
+            Check(NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, id => id, fresh, true)
+                    .SequenceEqual(new[] { 910000010L, 910000011L }),
+                "only starters leave ordinary Play and Collection pages");
+            Check(ReferenceEquals(ordinary, NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, id => id, fresh, false)),
+                "failed picker setup preserves the unclaimed tray");
+        }
         var sessionKeys = starters.Where(key => key != mage && key != priest).ToArray();
         int[] hiddenSlots = NativeUIProjection.VisibleStarterSlots(sessionKeys, new[] { mage, priest });
         int[] expectedSessionSlots = Enumerable.Range(0, starters.Length).Where(slot => starters[slot] != mage && starters[slot] != priest).ToArray();
@@ -133,6 +142,84 @@ internal static class HiddenLoanerChecks
             Check(profile.RestoreLoaners() && profile.HiddenLoaners.Count == 0 && !profile.IsLoanerHidden("classic-mage"),
                 "restore clears a hidden Classic starter");
         }
+
+        string sandboxPath = Path.Combine(dir, "sandbox-claim.xml");
+        using (var sandbox = new LocalProfile(sandboxPath, new ProfileOptions { InfiniteGold = true }))
+        {
+            sandbox.CommitChange(_ => true); // A fresh profile is in memory until its first write.
+            byte[] beforeClaim = File.ReadAllBytes(sandboxPath);
+            Reject(() => sandbox.ClaimStarter(mage), "Sandbox refuses a Standard claim");
+            Check(sandbox.CustomDeckCount == 0 && !sandbox.StarterGroupClaimed(false)
+                && File.ReadAllBytes(sandboxPath).SequenceEqual(beforeClaim),
+                "Sandbox claim leaves the save, personal decks and starter group unchanged");
+        }
+
+        foreach (var starter in LocalDecks.PlayerCoreStarterDecks)
+        {
+            string save = Path.Combine(dir, starter.Id + ".xml");
+            const string paired = "CATA_484";
+            Dictionary<string, int> expected;
+            long copyId;
+            using (var profile = new LocalProfile(save))
+            {
+                if (starter.Id == mage)
+                {
+                    Check(starter.CardIds.Count(id => id == paired) == 2 && profile.TotalOwnedCount(paired) == 0,
+                        "Mage fixture requires two unowned copies");
+                    profile.CommitChange(next => {
+                        next.PremiumCollection.Add(new LocalCardCount { Id = paired, Premium = 1, Count = 1, Acquired = 1 });
+                        return true;
+                    });
+                }
+                expected = starter.CardIds.GroupBy(id => id).ToDictionary(group => group.Key,
+                    group => Math.Max(group.Count(), profile.TotalOwnedCount(group.Key)));
+                copyId = profile.ClaimStarter(starter.Id).Id;
+                VerifyClaim(profile);
+            }
+            using (var restored = new LocalProfile(save)) VerifyClaim(restored);
+
+            void VerifyClaim(LocalProfile profile)
+            {
+                Check(profile.IsDeckComplete(copyId) && profile.GetDraft(copyId).Cards.SequenceEqual(starter.CardIds)
+                    && expected.All(row => profile.TotalOwnedCount(row.Key) == row.Value),
+                    "claim grants exactly the missing copies for " + starter.Id);
+                if (starter.Id == mage)
+                    Check(profile.OwnedCount(paired, 0) == 1 && profile.OwnedCount(paired, 1) == 1,
+                        "one Golden copy counts toward the pair and only one Normal copy is granted");
+            }
+        }
+
+        string claimed = Path.Combine(dir, "claimed.xml");
+        File.Copy(path, claimed);
+        using (var profile = new LocalProfile(claimed))
+        {
+            var before = profile.Collection;
+            profile.HideLoaner(priest);
+            Reject(() => profile.ClaimStarter(priest), "hidden starter cannot be claimed");
+            byte[] unchanged = File.ReadAllBytes(claimed);
+            profile.CommitFailure = phase => { if (phase == "replace") throw new IOException("claim fault"); };
+            try { profile.ClaimStarter(mage); throw new Exception("claim should fail before replacement"); }
+            catch (IOException) { }
+            finally { profile.CommitFailure = null; }
+            Check(!profile.StarterGroupClaimed(false) && profile.CustomDeckCount == 0 && unchanged.SequenceEqual(File.ReadAllBytes(claimed))
+                && before.OrderBy(row => row.Key).SequenceEqual(profile.Collection.OrderBy(row => row.Key)), "failed claim saves no cards, deck or choice");
+            var copy = profile.ClaimStarter(mage);
+            Check(copy.Format == LocalProfile.StandardFormat && copy.Cards.SequenceEqual(LocalDecks.Get(mage).CardIds)
+                && profile.IsDeckComplete(copy.Id) && starters.All(profile.IsLoanerHidden) && !profile.StarterGroupClaimed(true),
+                "one Standard claim grants a playable deck and retires only Standard and Wild");
+            Check(NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, id => id, profile, false)
+                .SequenceEqual(new[] { 910000010L, 910000011L }), "picker failure cannot restore a retired group");
+            profile.DeleteDraft(copy.Id);
+            profile.RestoreLoaners();
+        }
+        using (var profile = new LocalProfile(claimed))
+        {
+            byte[] before = File.ReadAllBytes(claimed);
+            Reject(() => profile.ClaimStarter(priest), "deletion, restore and reload cannot undo a claim");
+            Check(before.SequenceEqual(File.ReadAllBytes(claimed)) && profile.CustomDeckCount == 0, "duplicate claim writes nothing");
+        }
+        using (var other = new LocalProfile(path))
+            Check(!other.StarterGroupClaimed(false), "a different profile keeps its starters");
 
         // Tamper: non-starter or repeated ids are rejected on load.
         foreach (var (name, hidden) in new[] { ("retired", new[] { "player-rogue-imbue" }),

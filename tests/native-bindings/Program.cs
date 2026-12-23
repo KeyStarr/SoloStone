@@ -504,6 +504,18 @@ var hooks = new[] {
     ("CollectionManager", "GetThemeShowing", "NativeClassicFormatUi", "CardInfoPaneTheme"),
     ("HeroPickerButton", "SetClassIcon", "NativeClassicFormatUi", "ClassicHeroIcon"),
     ("DeckPickerTrayDisplay", "Awake", "NativeClassicFormatUi", "AddClassicPages"),
+    ("DeckTrayDeckListContent", "GetActiveDecks", "NativeLoanerPicker", "CollectionDecks"),
+    ("CollectionDeckTray", "OnDeckCountUpdated", "NativeLoanerPicker", "CollectionCount"),
+    ("LoanerDeckDisplay", "ShowLoanerFTUENotification", "NativeLoanerPicker", "SkipTrialHint"),
+    ("LoanerDeckSelectButton", "OnDeckChoiceButtonClicked", "NativeLoanerPicker", "SelectionChanged"),
+    ("Network", "SendFreeDeckChoice", "NativeLoanerPicker", "NeverSend"),
+    ("FreeDeckMgr", "InitializeLoanerDeckData", "NativeLoanerPicker", "LoanerDeckData"),
+    ("DeckPickerTrayDisplay", "Awake", "NativeLoanerPicker", "BeforeTray"),
+    ("LoanerDeckDisplay", "Awake", "NativeLoanerPicker", "BeforePicker"),
+    ("DeckPickerTrayDisplay", "SetupDeckPages", "NativeLoanerPicker", "OrdinaryPages"),
+    ("LoanerDeckDisplay", "TickDownEligibilityTimer", "NativeLoanerPicker", "SuppressTimer"),
+    ("LoanerDeckDisplay", "ConfirmDeckSelection", "NativeLoanerPicker", "Confirm"),
+    ("LoanerDeckDetailsController", "ShowPaginationFTUENotification", "NativeLoanerPicker", "PaginationHint"),
     ("SwitchFormatButton", "UpdateIcon", "NativeClassicFormatUi", "RestoreBadge"),
     ("SwitchFormatButton", "UpdateIcon", "NativeClassicFormatUi", "UpdateBadge"),
     ("Options", "SetFormatType", "NativeFormatLock", "StandardFormat"),
@@ -539,7 +551,9 @@ var hooks = new[] {
     ("GameMenu", "GetButtons", "NativeGameMenuTidy", "Tidy"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "WidenHelpText"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "FitHelpPopup"),
+#if !SOLOSTONE_MACOS // NativePowerSource only installs this Steam Deck hook in non-Mac builds.
     ("UnityTouchScreenService", "GetBatteryMode", "NativePowerSource", "AlwaysMains"),
+#endif
     ("GraphicsManager", "UpdateFramerateSettings", "NativePowerSource", "RememberRate"),
     ("GraphicsManager", "UpdateFramerateSettings", "NativePowerSource", "KeepRate"),
     ("MulliganManager", "BeginDealNewCards", "DeckLayout", "BeforeNativeTransition"),
@@ -885,10 +899,11 @@ if (finalizerSignature.ReturnType != "Exception" || finalizerParameters.Length !
 var modeDone = Method(pluginMetadata, "NativeFormatLock", "StandardModeDone");
 var modeDoneSignature = modeDone.DecodeSignature(signatures, (object)null);
 var modeDoneParameters = Parameters(pluginMetadata, modeDone);
-if (modeDoneSignature.ReturnType != "Exception" || modeDoneParameters.Length != 3
+if (modeDoneSignature.ReturnType != "Exception" || modeDoneParameters.Length != 4
     || pluginMetadata.GetString(modeDoneParameters[0].Name) != "__instance" || modeDoneSignature.ParameterTypes[0] != "DeckPickerTrayDisplay"
     || pluginMetadata.GetString(modeDoneParameters[1].Name) != "__exception" || modeDoneSignature.ParameterTypes[1] != "Exception"
     || pluginMetadata.GetString(modeDoneParameters[2].Name) != "__0" || modeDoneSignature.ParameterTypes[2] != "VisualsFormatType"
+    || pluginMetadata.GetString(modeDoneParameters[3].Name) != "__state" || modeDoneSignature.ParameterTypes[3] != "Boolean"
     || !File.ReadAllText(Path.Combine(root, "plugin/NativeFormatLock.cs")).Contains("finalizer: new HarmonyMethod(typeof(NativeFormatLock), nameof(StandardModeDone))"))
     failures.Add("NativeFormatLock.StandardModeDone: invalid Harmony finalizer signature or registration");
 var pendingSend = Method(gameMetadata, "CollectionDeck", "SendChangesIfPending");

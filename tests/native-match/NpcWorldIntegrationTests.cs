@@ -79,6 +79,16 @@ internal static class NpcWorldIntegrationTests
                 }
             }
             var pick = ranked.Next(new MatchRequest(123, 0, 120, 1500, null, null));
+            foreach (bool enabled in new[] { true, false })
+            {
+                LocalDecks.ConfigureClassicLoaners(enabled);
+                NpcWorldRuntime.Begin(pick);
+                try {
+                    var candidates = DeckInference.Candidates().ToDictionary(d => d.Id);
+                    Check(LocalDecks.ClassicStarters.All(d => candidates[d.Id].Cards.SequenceEqual(d.CardIds)),
+                        "Classic inference follows the active starter lists after world installation");
+                } finally { NpcWorldRuntime.End(); }
+            }
             NpcWorldRuntime.Begin(pick);
             var opponent = LocalDecks.Get(pick.Deck.Id);
             Check(opponent.IsClassic && DeckInference.Candidates().All(d => d.Cards.All(LocalDecks.IsLegalClassicCard))
