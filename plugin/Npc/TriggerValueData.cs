@@ -194,10 +194,9 @@ OG_318|SelfDamage|Priced|1|1,2,2,2,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 OG_321|SelfDamage|NoEffect|0|
 PVPDR_022|OwnMinion|Partial|0.111|0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 PVPDR_DMF_DemonHuntert1|OwnCard|Priced|1|0.5,2,2.5,2,0,0,0,0,0,-1,0,0,-1,0,0,0,0,0,0,0
-PVPDR_DMF_Roguet1|OwnDraw|NoEffect|0|
 PVPDR_DMF_Warriort2|SelfAttack|NoEffect|0|
 PVPDR_SCH_Active08|OwnSpell|Priced|1|1,1.547,2.141,1.5,0.109,0,0,0,0,0,0.016,0.047,-0.016,0,0,0,0,0,0,0
-PVPDR_SCH_Active29|SelfAttack|NoEffect|0|
+PVPDR_SCH_Active29|SelfAttack|Partial|0.333|0,6,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 PVPDR_SCH_Warriort1|SelfDamage|Priced|1|0,0,0,0,0,0,1,0,0,0,0,0,0,2,0,0,0,0,0,0
 PVPDR_YOP_DemHun|HeroAttack|Priced|1|0.5,1.375,0.938,0.5,0.25,0,0,0,0,-0.813,0,0,-0.813,0,0,0,0,0,0,0
 PVPDR_YOP_DruShaT1|OwnCard|NoEffect|0|
