@@ -183,12 +183,13 @@ internal static class NativeDuelsVaultUI
             vaultWidget.transform.Rotate(cam.transform.forward, 180f, Space.World);
             livesWidget.transform.Rotate(cam.transform.forward, 180f, Space.World);
 
+            bool phone = UniversalInputManager.UsePhoneUI;
             float k = Screen.height / 1080f;
             float xOff = (Screen.width - 1920f * k) * 0.5f;
             Func<float, float, Vector2> at = (x, y) => new Vector2(xOff + x * k, Screen.height - y * k);
 
             Vector2 delta = Vector2.zero;
-            if (activePlayButton != null)
+            if (!phone && activePlayButton != null)
             {
                 Rect playRect = ScreenRect(cam, VisibleBounds(activePlayButton));
                 Vector2 expected = at(1130f, 825f);
@@ -207,17 +208,23 @@ internal static class NativeDuelsVaultUI
                 return;
             }
 
-            vaultWidget.transform.localScale *= 430f * k / vault0.height;
-            livesWidget.transform.localScale *= 89f * k / lives0.height;
+            float targetVaultHeight = (phone ? 530f : 430f) * k;
+            float targetLivesHeight = (phone ? 112f : 89f) * k;
+            vaultWidget.transform.localScale *= targetVaultHeight / vault0.height;
+            livesWidget.transform.localScale *= targetLivesHeight / lives0.height;
+
+            Vector2 vaultCenter = phone ? at(960f, 405f) : at(790f, 342f) + delta;
+            Vector2 livesCenter = phone ? at(990f, 765f) : at(795f, 603f) + delta;
+            Vector2 labelCenter = phone ? at(835f, 770f) : at(677f, 608f) + delta;
 
             vb = vaultFace == null ? VisibleBounds(vaultWidget.gameObject) : vaultFace.bounds;
-            MoveTo(cam, vaultWidget.transform, vb.center, at(790f, 342f) + delta);
+            MoveTo(cam, vaultWidget.transform, vb.center, vaultCenter);
 
             lb = VisibleBounds(livesWidget.gameObject);
-            MoveTo(cam, livesWidget.transform, lb.center, at(795f, 603f) + delta);
+            MoveTo(cam, livesWidget.transform, lb.center, livesCenter);
 
             lb = VisibleBounds(livesWidget.gameObject);
-            ShowLivesLabel(cam, lb.center - cam.transform.forward * 0.5f, at(677f, 608f) + delta);
+            ShowLivesLabel(cam, lb.center - cam.transform.forward * 0.5f, labelCenter, phone ? 1.2f : 1f);
 
             vaultWidget.Show();
             livesWidget.Show();
@@ -237,7 +244,7 @@ internal static class NativeDuelsVaultUI
 
     private static readonly Type UberTextType = GameTypes.ByName("UberText");
 
-    private static void ShowLivesLabel(Camera cam, Vector3 referenceWorld, Vector2 screenPos)
+    private static void ShowLivesLabel(Camera cam, Vector3 referenceWorld, Vector2 screenPos, float scaleMultiplier = 1f)
     {
         if (livesLabelObject != null || activePane == null || UberTextType == null) return;
         Component template = activeMat.GetComponentsInChildren(UberTextType, false)
@@ -249,6 +256,8 @@ internal static class NativeDuelsVaultUI
         SetLayerRecursive(livesLabelObject, activePane.layer);
         livesLabelObject.transform.rotation = template.transform.rotation;
         livesLabelObject.transform.position = referenceWorld;
+        if (Mathf.Abs(scaleMultiplier - 1f) > 0.001f)
+            livesLabelObject.transform.localScale *= scaleMultiplier;
         livesLabelObject.SetActive(true);
         try
         {
@@ -333,9 +342,12 @@ internal static class NativeDuelsVaultUI
     {
         Camera best = null;
         float bestDist = float.MaxValue;
+        bool phone = UniversalInputManager.UsePhoneUI;
         float k = Screen.height / 1080f;
         float xOff = (Screen.width - 1920f * k) * 0.5f;
-        Vector2 expectedPlay = new Vector2(xOff + 1130f * k, Screen.height - 825f * k);
+        Vector2 expectedPlay = phone
+            ? new Vector2(xOff + 1620f * k, Screen.height - 760f * k)
+            : new Vector2(xOff + 1130f * k, Screen.height - 825f * k);
         Bounds playBounds = activePlayButton != null ? VisibleBounds(activePlayButton) : default(Bounds);
 
         foreach (Camera cam in Camera.allCameras)
