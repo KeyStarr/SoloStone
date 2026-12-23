@@ -24,6 +24,7 @@ namespace SabberStoneCore.CardSets
             cards["EX1_085"].PoweredUpWhen(FourEnemyMinions);
             cards["EX1_408"].PoweredUpWhen(MortalStrike);
             cards["EX1_409"].PoweredUpWhen(WeaponEquipped);
+            cards["CFM_643"].PoweredUpWhen(WeaponEquipped);
             // #366: card powers and hand glows share the same friendly Beast condition.
             cards["EX1_539"].PoweredUpWhen(ControlsBeast);
             cards["GVG_080"].PoweredUpWhen(ControlsBeast);

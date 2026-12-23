@@ -21,7 +21,7 @@ static partial class Program
     // A new entry here is a decision; a new mismatch outside it fails. Each is either in EngineRetailText (below) or shows English.
     static readonly string[] EngineRewrittenText={
         "DAL_721",
-        "FP1_025","LOOT_392","LOOT_412","OG_044a","UNG_028t",
+        "FP1_025","LOOT_392","LOOT_412","UNG_028t",
         "UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"
     };
 
@@ -30,7 +30,7 @@ static partial class Program
     // locale that has a text for them. The rest of EngineRewrittenText (or cards rewritten before the locale files are regenerated)
     // shows English.
     static readonly string[] EngineRetailText={
-        "LOOT_392","OG_044a","UNG_028t",
+        "LOOT_392","UNG_028t",
         "UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"
     };
 
