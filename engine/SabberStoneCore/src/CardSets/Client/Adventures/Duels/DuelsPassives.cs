@@ -65,7 +65,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.TURN_START) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (c.NumTurnsLeft <= 0 && s[GameTag.TAG_SCRIPT_DATA_NUM_1] < 2)
+                            if (s[GameTag.TAG_SCRIPT_DATA_NUM_1] < 2)
                             {
                                 s[GameTag.TAG_SCRIPT_DATA_NUM_1] += 1;
                                 c[GameTag.TEMP_RESOURCES] += 1;
@@ -99,7 +99,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion m) || !m.Card.Deathrattle || m.IsDead) return;
+                            if (!(g.CurrentEventData?.EventSource is Minion m) || !m.HasDeathrattle || m.IsDead) return;
                             if (!OncePerTurn(s)) return;
                             m.ActivateTask(PowerActivation.DEATHRATTLE, null, 0, m, false);
                         })
@@ -149,17 +149,15 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.DEATH) {
                         TriggerSource = TriggerSource.WEAPON,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Weapon broken)) return;
-                            if (s[GameTag.TAG_SCRIPT_DATA_NUM_2] == broken.Id) return;
+                            var broken = t as Weapon ?? g.CurrentEventData?.EventSource as Weapon;
+                            if (broken == null || broken.Controller != c) return;
+                            if (c.Hero?.Weapon != null && c.Hero.Weapon.Id != broken.Id) return;
                             var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.WEAPON && def.Cost == broken.Card.Cost);
                             var picked = DuelsCards.PickOne(g, pool);
                             if (picked == null) return;
                             new WeaponTask(picked.Id).Process(g, c, s, t, stack);
                             if (c.Hero?.Weapon != null)
-                            {
-                                s[GameTag.TAG_SCRIPT_DATA_NUM_2] = c.Hero.Weapon.Id;
                                 DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive16e3", s, c.Hero.Weapon);
-                            }
                         })
                     }
                 };

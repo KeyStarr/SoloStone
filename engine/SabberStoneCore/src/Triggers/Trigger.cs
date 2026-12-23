@@ -736,10 +736,10 @@ namespace SabberStoneCore.Triggers
 				    if (!(_owner is Enchantment e) || e.Target.Id != source.Id) return;
 				    break;
 				case TriggerSource.WEAPON:
-					if (!(source is Weapon w) || w.Controller != source.Controller) return;
+					if (!(source is Weapon w) || w.Controller != _owner.Controller) return;
 					break;
 				case TriggerSource.HERO_POWER:
-					if (!(source is HeroPower hp) || hp.Controller != source.Controller) return;
+					if (!(source is HeroPower hp) || hp.Controller != _owner.Controller) return;
 					break;
 				case TriggerSource.FRIENDLY_SPELL_CASTED_ON_THE_OWNER:
 					if (!(source is Spell) || source.Controller != _owner.Controller || Game.CurrentEventData?.EventTarget != _owner) return;

@@ -113,6 +113,16 @@ internal static class DuelsHeroesProof
         Check(game.Player1.Hero.AttackDamage >= 2, "Gift of the Legion grants Attack for minion deaths");
         Check(game.Player1.HandZone.Any(c => c.Card.Id == "PVPDR_035"), "Gift of the Legion Outcast returns copy to hand");
 
+        // Infernal Strike: expires at end of turn (does not grant Second Slice on later turns).
+        Core2026Proof.End(game);
+        Core2026Proof.End(game);
+        int slicesBefore = game.Player1.HandZone.Count(c => c.Card.Id == "BT_175t");
+        var laterTarget = Summon(game.Player2, "CS2_189");
+        Play(game, AddToHand(game.Player1, "CS2_106")); // Fiery War Axe
+        game.Process(HeroAttackTask.Any(game.Player1, laterTarget));
+        Check(game.Player1.HandZone.Count(c => c.Card.Id == "BT_175t") == slicesBefore,
+            "Infernal Strike Second Slice trigger expires at end of turn");
+
         // Summoning Ritual: summons 3 Demons from deck Dormant for 2 turns.
         Play(game, AddToHand(game.Player1, "PVPDR_SCH_DemonHuntert2"));
         var dormantDemons = game.Player1.BoardZone.Where(m => m.Card.Id == "CS2_065" && m.IsDormant).ToList();
@@ -131,15 +141,19 @@ internal static class DuelsHeroesProof
         Check(game.Player1.BoardZone.Interactable.Any(m => m.Card.Id == "NEW1_012"), "Wyrm Bolt summons Mana Wyrm on kill");
         Check(game.Player1.Hero.Weapon.Damage == 1, "Wand of Dueling loses 1 Durability after Hero Power");
 
-        // Infinite Arcane destroys deck and draws a discounted card next turn.
+        // Infinite Arcane destroys deck and presents a real Discover choice of 3 destroyed cards next turn.
         game.Player1.UsedMana = 0;
         Play(game, AddToHand(game.Player1, "PVPDR_SCH_Maget5"));
         Check(game.Player1.DeckZone.Count == 0, "Infinite Arcane destroys deck");
         int handBefore = game.Player1.HandZone.Count;
         Core2026Proof.End(game);
         Core2026Proof.End(game);
-        Check(game.Player1.HandZone.Count > handBefore && game.Player1.HandZone.Any(c => c.Cost == 2),
-            "Infinite Arcane gives discounted card from destroyed deck on turn start");
+        Check(game.Player1.Choice != null && game.Player1.Choice.Choices.Count == 3,
+            "Infinite Arcane opens a 3-card Discover choice on turn start");
+        Check(game.Process(ChooseTask.Pick(game.Player1, game.Player1.Choice.Choices[0])),
+            "Infinite Arcane Discover pick processes");
+        Check(game.Player1.HandZone.Count == handBefore + 1 && game.Player1.HandZone.Any(c => c.Cost == 2),
+            "Infinite Arcane draws chosen destroyed card with -2 Cost");
     }
 
     private static void IlluciaProof()
@@ -171,10 +185,19 @@ internal static class DuelsHeroesProof
         Check(game.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "EX1_158t") == 7,
             "Warden's Insight option 2 fills board with Treants");
 
-        // Marvelous Mycelium shuffles 3 Choose One cards with CHOOSE_BOTH into deck.
+        // Marvelous Mycelium presents 3 sequential Discover choices of distinct Choose One cards and shuffles with CHOOSE_BOTH.
         int deckBefore = game.Player1.DeckZone.Count;
         Play(game, AddToHand(game.Player1, "PVPDR_SCH_Druidt5"));
-        Check(game.Player1.DeckZone.Count == deckBefore + 3
+        for (int pickIdx = 0; pickIdx < 3; pickIdx++)
+        {
+            Check(game.Player1.Choice != null && game.Player1.Choice.Choices.Count == 3,
+                $"Marvelous Mycelium Discover #{pickIdx + 1} presents 3 choices");
+            var offerIds = game.Player1.Choice.Choices.Select(id => game.IdEntityDic[id].Card.Id).ToList();
+            Check(offerIds.Distinct().Count() == 3, $"Marvelous Mycelium Discover #{pickIdx + 1} offers 3 distinct cards");
+            PlayerDecisionProof.Answer(game, game.Player1.Choice.Choices[0]);
+        }
+        Check(game.Player1.Choice == null
+            && game.Player1.DeckZone.Count == deckBefore + 3
             && game.Player1.DeckZone.Count(c => c[GameTag.CHOOSE_BOTH] == 1) == 3,
             "Marvelous Mycelium shuffles 3 CHOOSE_BOTH cards into deck");
     }
@@ -259,6 +282,27 @@ internal static class DuelsHeroesProof
         Check(game.Player2.BoardZone.Interactable.Count() == 0, "Demonology 101 destroys enemy minions");
         Check(game.Player1.BoardZone.Interactable.Any(m => m.Card.Id == "EX1_319"),
             "Soulcial Studies passive summons Flame Imp when playing Soul Fragment creator");
+
+        // Soulcial Studies: triggers on Marrowslicer (SCH_252), does NOT trigger on Raise Dead (SCH_514).
+        game.Player1.UsedMana = 0;
+        int impsBefore = game.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "EX1_319");
+        Play(game, AddToHand(game.Player1, "SCH_514"));
+        Check(game.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "EX1_319") == impsBefore,
+            "Soulcial Studies does NOT trigger on Raise Dead (SCH_514)");
+        Play(game, AddToHand(game.Player1, "SCH_252"));
+        Check(game.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "EX1_319") == impsBefore + 1,
+            "Soulcial Studies triggers on Marrowslicer (SCH_252)");
+
+        // Dark Arts: presents a choice of up to 3 hand cards, discards the chosen one, then draws a card.
+        var darkGame = DuelsGame("PVPDR_Hero_Willow", "PVPDR_SCH_Warlockp2");
+        int handBeforeDark = darkGame.Player1.HandZone.Count;
+        Check(darkGame.Process(HeroPowerTask.Any(darkGame.Player1)), "Dark Arts hero power opens choice");
+        Check(darkGame.Player1.Choice != null && darkGame.Player1.Choice.Choices.Count == 3,
+            "Dark Arts presents 3 cards from hand");
+        Check(darkGame.Process(ChooseTask.Pick(darkGame.Player1, darkGame.Player1.Choice.Choices[0])),
+            "Dark Arts choice pick processes");
+        Check(darkGame.Player1.NumDiscardedThisGame == 1 && darkGame.Player1.HandZone.Count == handBeforeDark,
+            "Dark Arts discards chosen card and draws 1 card");
 
         // Demonizer reads TAG_SCRIPT_DATA_NUM_1 = 3 from GameConfig.
         game.Player1.UsedMana = 0;

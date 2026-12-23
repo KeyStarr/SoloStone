@@ -57,9 +57,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(66729, "PVPDR_DMF_DemonHunterp1", card => {
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        if (!OutcastRules.PlayedOutcastThisTurn(c)) return;
+                        if (!OutcastRules.PlayedOutcastThisTurn(c) || c.Choice != null) return;
                         var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.SPELL && def[GameTag.SPELL_SCHOOL] == 7);
-                        DiscoverFromList(g, c, s, pool);
+                        var offers = DuelsCards.PickDistinct(g, pool, 3).ToArray();
+                        if (offers.Length == 0) return;
+                        if (Generic.CreateChoiceCards(c, s, null, ChoiceType.GENERAL, ChoiceAction.HAND, offers, null) && c.Choice != null)
+                            foreach (int id in c.Choice.Choices) DiscoverRealRules.PrepareDiscover(s, g.IdEntityDic[id]);
                     })
                 };
                 DuelsCards.Plain(card);
@@ -95,7 +98,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             if (s.Zone != c.BoardZone) return;
                             var played = g.CurrentEventData?.EventSource as IPlayable;
                             if (played == null || played.Id == s.Id || !OutcastRules.PlayedFromAnyEdge(played)) return;
-                            ReplayCard(g, c, s, played.Card);
+                            DuelsCards.ReplayCard(g, c, s, played.Card);
                         })
                     }
                 };
@@ -133,7 +136,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         {
                             var match = c.DeckZone.FirstOrDefault(e => e.Card[GameTag.OUTCAST] == 1);
                             if (match == null) break;
-                            DrawSpecific(c, match);
+                            Generic.Draw(c, match);
                             if (match.Zone == c.HandZone)
                                 DuelsCards.ApplyEnchant(g, "PVPDR_YOP_DemonHuntert2e1", s, match);
                         }
@@ -312,7 +315,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         var secret = c.DeckZone.FirstOrDefault(e => e.Card[GameTag.SECRET] == 1);
-                        if (secret != null) DrawSpecific(c, secret);
+                        if (secret != null) Generic.Draw(c, secret);
                     })
                 };
                 DuelsCards.Plain(card);
@@ -356,7 +359,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             });
             register(67437, "PVPDR_YOP_MageT1", card => {
                 card.Power = new Power {
-                    PowerTask = new CustomTask((g, c, s, t, stack) => Sets.Wild.DarkmoonFaireCards.SpinWheelNow(g, c, s))
+                    PowerTask = new CustomTask((g, c, s, t, stack) => Sets.Wild.DarkmoonFaireCards.SpinWheelNow(g, c, s)),
+                    Aura = new AdaptiveCostEffect(p => Math.Max(0, p[GameTag.TAG_SCRIPT_DATA_NUM_1]))
                 };
                 DuelsCards.Plain(card);
             });
@@ -434,7 +438,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             if (c.HandZone.IsFull) break;
                             var match = c.DeckZone.FirstOrDefault(e => e.Card.IsRace(race));
                             if (match == null) continue;
-                            DrawSpecific(c, match);
+                            Generic.Draw(c, match);
                             if (match.Zone == c.HandZone)
                                 DuelsCards.ApplyEnchant(g, "PVPDR_DMF_Paladint2e", s, match);
                         }
@@ -470,10 +474,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(67398, "PVPDR_YOP_PaladinT3e1", card => {
                 card.Power = new Power {
                     Aura = new Aura(AuraType.BOARD, Effects.SetAttack(3), Effects.SetMaxHealth(3)),
-                    Trigger = new Trigger(TriggerType.DRAW) {
-                        TriggerSource = TriggerSource.FRIENDLY,
+                    Trigger = new Trigger(TriggerType.ZONE) {
+                        TriggerSource = TriggerSource.ALL,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (g.CurrentEventData?.EventSource is Minion m)
+                            var m = t as Minion ?? g.CurrentEventData?.EventSource as Minion;
+                            if (m != null && m.Zone == c.HandZone && m.Controller == c
+                                && !(m.AppliedEnchantments?.Any(e => e.Card.Id == "PVPDR_YOP_PaladinT3e2") ?? false))
                                 DuelsCards.ApplyEnchant(g, "PVPDR_YOP_PaladinT3e2", s, m);
                         })
                     }
@@ -523,6 +529,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             if (s.Zone != c.BoardZone || c.Opponent.Hero.IsDead) return;
                             c.Opponent.Hero.BaseHealth = Math.Max(0, c.Opponent.Hero.BaseHealth - 1);
                             DuelsCards.ApplyEnchant(g, "PVPDR_YOP_PriestP1m1e", s, s);
+                            g.DeathProcessingAndAuraUpdate();
                         })
                     }
                 };
@@ -541,7 +548,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     Aura = new Aura(AuraType.HAND, new Effect(GameTag.CARD_COSTS_HEALTH, EffectOperator.SET, 1)) {
                         Condition = new SelfCondition(p => p.Card.Type == CardType.SPELL
-                            && p.Game.HistoryFacts.Query.Casts().Count(f => f.ControllerId == p.Controller.Id && f.Turn == p.Game.Turn && f.CasterKind == HistoryCastKind.Player) >= 2),
+                            && p.Game.HistoryFacts.Query.Casts().Count(f => f.ControllerId == p.Controller.Id && f.Turn == p.Game.Turn
+                                && f.CasterKind == HistoryCastKind.Player && f.Outcome == HistoryCastOutcome.Completed) == 2),
                         Restless = true
                     }
                 };
@@ -653,11 +661,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(66740, "PVPDR_DMF_Roguet1e1", card => DuelsCards.Enchant(card, Effects.ReduceCost(2)));
             register(66738, "PVPDR_DMF_Roguet1", card => {
                 card.Power = new Power {
-                    Trigger = new Trigger(TriggerType.DRAW) {
-                        TriggerSource = TriggerSource.FRIENDLY,
+                    Trigger = new Trigger(TriggerType.ZONE) {
+                        TriggerSource = TriggerSource.ALL,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone != c.BoardZone) return;
-                            if (g.CurrentEventData?.EventSource is IPlayable added && added.Zone == c.HandZone)
+                            var added = t as IPlayable ?? g.CurrentEventData?.EventSource as IPlayable;
+                            if (added != null && added.Zone == c.HandZone && added.Controller == c && added.Id != s.Id)
                                 DuelsCards.ApplyEnchant(g, "PVPDR_DMF_Roguet1e1", s, added);
                         })
                     }
@@ -674,7 +683,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         if (!(t is Minion target)) return;
                         Card def = target.Card;
-                        ReturnMinionToHand(target);
+                        Generic.ReturnToHandBlock(target.Controller, target);
                         for (int i = 0; i < 2; i++)
                         {
                             var copy = Entity.FromCard(c, def, new EntityData {
@@ -697,7 +706,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             var enemies = c.Opponent.BoardZone.Interactable.Where(m => !m.IsDead).ToList();
                             var picked = DuelsCards.PickOne(g, enemies);
                             if (picked == null) break;
-                            ReturnMinionToHand(picked);
+                            Generic.ReturnToHandBlock(picked.Controller, picked);
                         }
                     })
                 };
@@ -723,15 +732,17 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             // Stormcatcher (Passive): You can't be Overloaded.
             register(67459, "PVPDR_YOP_ShamanP1", card => {
                 PassiveHeroPowerRules.Mark(card);
+                var clearOverload = new CustomTask((g, c, s, t, stack) => {
+                    if (c.Hero?.HeroPower != s) return;
+                    c.OverloadOwed = 0;
+                    c.OverloadLocked = 0;
+                });
                 card.Power = new Power {
-                    Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
-                        TriggerSource = TriggerSource.FRIENDLY,
-                        SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (c.Hero?.HeroPower != s) return;
-                            c.OverloadOwed = 0;
-                            c.OverloadLocked = 0;
-                        })
-                    }
+                    Trigger = new MultiTrigger(
+                        new Trigger(TriggerType.AFTER_PLAY_CARD) { TriggerSource = TriggerSource.FRIENDLY, SingleTask = clearOverload },
+                        new Trigger(TriggerType.OVERLOAD) { TriggerSource = TriggerSource.FRIENDLY, SingleTask = clearOverload },
+                        new Trigger(TriggerType.TURN_END) { TriggerSource = TriggerSource.FRIENDLY, SingleTask = clearOverload }
+                    )
                 };
                 DuelsCards.Plain(card);
             });
@@ -791,8 +802,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             // Chaos Storm (2): After you play a card with Overload this turn, add an Overload card to your hand.
             register(67465, "PVPDR_YOP_ShamanT2e1", card => {
                 card.Power = new Power {
-                    Enchant = new Enchant() { IsOneTurnEffect = true },
-                    Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
+                    Trigger = DuelsCards.OneTurnTrigger(new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             var played = g.CurrentEventData?.EventSource;
@@ -801,7 +811,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             var picked = DuelsCards.PickOne(g, pool);
                             if (picked != null) DuelsCards.AddToHand(c, picked, s);
                         })
-                    }
+                    })
                 };
                 DuelsCards.Plain(card);
             });
@@ -833,18 +843,24 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
 
             // Gift of the Old Gods (4): Discover 2 Corrupt cards, then Corrupt them.
             register(66820, "PVPDR_DMF_Warlockt3", card => {
+                ISimpleTask discoverCorrupt = new DiscoverThenContinueTask((g, c, s, stack) =>
+                {
+                    var pool = CorruptRules.CorruptibleAssetIds
+                        .Select(id => Cards.All.FirstOrDefault(x => x.AssetId == id))
+                        .Where(def => def != null && def.Collectible && def.Implemented && CorruptRules.TryCorruptId(def.AssetId, out _))
+                        .ToList();
+                    return DuelsCards.PickDistinct(g, pool, 3).ToArray();
+                }, DiscoverRealRules.PrepareDiscover);
+                ISimpleTask addCorrupted = new CustomTask((g, c, s, t, stack) =>
+                {
+                    var chosen = stack?.Playables?.FirstOrDefault();
+                    if (chosen == null || c.HandZone.IsFull) return;
+                    if (CorruptRules.TryCorruptId(chosen.Card.AssetId, out string corruptedId))
+                        DuelsCards.AddToHand(c, Cards.FromId(corruptedId), s);
+                });
                 card.Power = new Power {
-                    PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        var corruptedPool = CorruptRules.CorruptibleAssetIds
-                            .Select(id => {
-                                var def = Cards.All.FirstOrDefault(x => x.AssetId == id);
-                                return def != null && def.Collectible && def.Implemented && CorruptRules.TryCorruptId(id, out string next)
-                                    ? Cards.FromId(next) : null;
-                            })
-                            .Where(def => def != null).ToList();
-                        for (int i = 0; i < 2 && !c.HandZone.IsFull && corruptedPool.Count > 0; i++)
-                            DiscoverFromList(g, c, s, corruptedPool);
-                    })
+                    PowerTask = new DecisionSpellTask("duels/PVPDR_DMF_Warlockt3/v1",
+                        discoverCorrupt, addCorrupted, discoverCorrupt, addCorrupted)
                 };
                 DuelsCards.Plain(card);
             });
@@ -873,10 +889,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
 
             // Magnetic Mines (Passive): At the end of your turn, if your hero has Armor, shuffle a Bomb into your opponent's deck.
             register(67416, "PVPDR_YOP_WarriorP1s1", card => {
+                var bombDamage = new DamageTask(5, EntityType.HERO);
                 card.Power = new Power {
-                    PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        new DamageTask(5, EntityType.HERO).Process(g, c, s, c.Hero, stack);
-                    })
+                    PowerTask = bombDamage,
+                    TopdeckTask = ComplexTask.DrawAfter(bombDamage)
                 };
                 DuelsCards.Plain(card);
             });
@@ -977,7 +993,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone != c.BoardZone) return;
                             if (g.CurrentEventData?.EventSource is Spell spell && spell.Card.Cost >= 4)
-                                ReplayCard(g, c, s, spell.Card);
+                                DuelsCards.ReplayCard(g, c, s, spell.Card);
                         })
                     }
                 };
@@ -1055,51 +1071,11 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
         // =========================================================================
         // Shared helpers
         // =========================================================================
-        private static void ReturnMinionToHand(Minion target)
-        {
-            if (target == null || target.IsDead) return;
-            Controller owner = target.Controller;
-            owner.BoardZone.Remove(target);
-            if (owner.HandZone.IsFull) target.Destroy();
-            else Generic.AddHandPhase(owner, target);
-        }
-
-        private static void DrawSpecific(Controller c, IPlayable card)
-        {
-            if (card == null || c.HandZone.IsFull) return;
-            c.DeckZone.Remove(card);
-            Generic.AddHandPhase(c, card);
-        }
-
         private static void RecruitFromDeck(Game g, Controller c, Minion m, IEntity source)
         {
             if (m == null || c.BoardZone.IsFull) return;
             c.DeckZone.Remove(m);
             Generic.SummonBlock(g, m, c.BoardZone.SlotCount, source);
-        }
-
-        private static void DiscoverFromList(Game g, Controller c, IEntity source, List<Card> pool)
-        {
-            if (pool == null || pool.Count == 0 || c.HandZone.IsFull) return;
-            var picked = DuelsCards.PickOne(g, pool);
-            if (picked != null) DuelsCards.AddToHand(c, picked, source);
-        }
-
-        private static void ReplayCard(Game g, Controller c, IEntity source, Card cardDef)
-        {
-            if (cardDef == null) return;
-            if (cardDef.Type == CardType.SPELL)
-            {
-                var spell = (Spell)Entity.FromCard(c, cardDef, new EntityData {
-                    { GameTag.CREATOR, source.Id }, { GameTag.DISPLAYED_CREATOR, source.Id }
-                });
-                var target = spell.GetRandomValidTarget();
-                Generic.CastAutomaticSpell(c, g, spell, target, 0);
-            }
-            else if (cardDef.Type == CardType.MINION && !c.BoardZone.IsFull)
-            {
-                DuelsCards.Summon(c, cardDef, source);
-            }
         }
     }
 }

@@ -62,20 +62,13 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 PlayerEnchant(s, "PVPDR_DMF_Passive01e1");
                 var weapon = s.Controller.DeckZone.FirstOrDefault(e => e.Card.Type == CardType.WEAPON);
                 if (weapon != null && !s.Controller.HandZone.IsFull)
-                {
-                    s.Controller.DeckZone.Remove(weapon);
-                    Generic.AddHandPhase(s.Controller, weapon);
-                }
+                    Generic.Draw(s.Controller, weapon);
             }));
 
             // Sticky Fingers: Cards that didn't start in your deck cost (1) less, but not less than (1).
             register(67380, "PVPDR_DMF_Passive02e1", card => {
-                card.Power = new Power {
-                    Aura = new Aura(AuraType.HAND, Effects.ReduceCost(1)) {
-                        Condition = new SelfCondition(p => p[GameTag.CREATOR] != 0 && p.Card.Cost > 1),
-                        Restless = true
-                    }
-                };
+                CostRules.DeclareFloorCostReduction(card, 1, 1, p => p[GameTag.CREATOR] != 0);
+                card.Power = new Power();
                 DuelsCards.Plain(card);
             });
             register(67379, "PVPDR_DMF_Passive02", card => Passive(card, s => PlayerEnchant(s, "PVPDR_DMF_Passive02e1")));
@@ -97,12 +90,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             // Emerald Goggles: The left-most card in your hand costs (2) less, but not less than (1).
             register(65711, "PVPDR_SCH_Passive12e2", card => DuelsCards.Enchant(card, Effects.ReduceCost(2)));
             register(65710, "PVPDR_SCH_Passive12e1", card => {
-                card.Power = new Power {
-                    Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) {
-                        Condition = new SelfCondition(p => p.Zone == p.Controller.HandZone && p.ZonePosition == 0 && p.Card.Cost > 1),
-                        Restless = true
-                    }
-                };
+                CostRules.DeclareFloorCostReduction(card, 2, 1, p => p.Zone == p.Controller.HandZone && p.ZonePosition == 0);
+                card.Power = new Power();
                 DuelsCards.Plain(card);
             });
             register(65709, "PVPDR_SCH_Passive12", card => Passive(card, s => PlayerEnchant(s, "PVPDR_SCH_Passive12e1")));
@@ -122,14 +111,19 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             });
             register(65732, "PVPDR_SCH_Passive20", card => Passive(card, s => PlayerEnchant(s, "PVPDR_SCH_Passive20e")));
 
-            // Dragonbone Ritual: After you play a Dragon, give it "Deathrattle: Resummon this with +1 Attack."
+            // Dragonbone Ritual: After you play a Dragon, give it "Deathrattle: Go dormant. Revive in two turns. When this awakens, give it +1 Attack."
             register(105585, "PVPDR_SCH_Passive22e3", card => DuelsCards.Enchant(card, Effects.Attack_N(1)));
+            DormantRules.RegisterHelperAwaken("PVPDR_SCH_Passive22e2", new CustomTask((g, c, s, t, stack) => {
+                if (s is Minion awakened && !awakened.IsDead)
+                    DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive22e3", awakened, awakened);
+            }));
             register(65743, "PVPDR_SCH_Passive22e2", card => {
                 card.Power = new Power {
                     DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                         if (c.BoardZone.IsFull) return;
                         var summoned = DuelsCards.Summon(c, s.Card, s);
-                        if (summoned != null) DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive22e3", s, summoned);
+                        if (summoned != null && !summoned.IsDead)
+                            DormantRules.Make(summoned, 2, "PVPDR_SCH_Passive22e2", s);
                     })
                 };
                 DuelsCards.Plain(card);
@@ -168,11 +162,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             // Plaguebringer: Your spells Overload (1) and cost (2) less, but not less than (1).
             register(67378, "PVPDR_SCH_Passive30e2", card => DuelsCards.Enchant(card, Effects.ReduceCost(2)));
             register(65773, "PVPDR_SCH_Passive30e", card => {
+                CostRules.DeclareFloorCostReduction(card, 2, 1, p => p.Card.Type == CardType.SPELL);
                 card.Power = new Power {
-                    Aura = new Aura(AuraType.HAND, Effects.ReduceCost(2)) {
-                        Condition = new SelfCondition(p => p.Card.Type == CardType.SPELL && p.Card.Cost > 1),
-                        Restless = true
-                    },
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
@@ -233,25 +224,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             // Overpowered (2): After you play a card this turn, replay it (targets chosen randomly).
             register(65749, "PVPDR_SCH_Active05e1", card => {
                 card.Power = new Power {
-                    Enchant = new Enchant() { IsOneTurnEffect = true },
-                    Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
+                    Trigger = DuelsCards.OneTurnTrigger(new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             var played = g.CurrentEventData?.EventSource;
                             if (played == null || played.Card.Id == "PVPDR_SCH_Active05") return;
-                            if (played is Spell sp)
-                            {
-                                var copy = (Spell)Entity.FromCard(c, sp.Card, new EntityData {
-                                    { GameTag.CREATOR, s.Id }, { GameTag.DISPLAYED_CREATOR, s.Id }
-                                });
-                                Generic.CastAutomaticSpell(c, g, copy, copy.GetRandomValidTarget(), 0);
-                            }
-                            else if (played is Minion && !c.BoardZone.IsFull)
-                            {
-                                DuelsCards.Summon(c, played.Card, s);
-                            }
+                            DuelsCards.ReplayCard(g, c, s, played.Card);
                         })
-                    }
+                    })
                 };
                 DuelsCards.Plain(card);
             });
@@ -293,7 +273,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.HERO,
                         OwnerCondition = new SelfCondition(p => p == p.Controller.Hero?.Weapon),
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (g.CurrentEventData?.EventTarget is Minion victim && victim.IsDead)
+                            if (g.CurrentEventData?.EventTarget is Minion victim
+                                && (victim.IsDead || victim.ToBeDestroyed || victim.Zone == victim.Controller.GraveyardZone))
                                 DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Active20e1", s, s);
                         })
                     }
@@ -304,15 +285,18 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             // Loyal Sidekick (1, 2/2 Taunt): Has +1/+1 for each Opponent you've defeated this run.
             register(65779, "PVPDR_SCH_Active26", card => {
                 card.Power = new Power {
-                    PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        if (!(s is Minion self)) return;
-                        int bonus = Math.Max(0, s[GameTag.TAG_SCRIPT_DATA_NUM_1]);
-                        if (bonus > 0)
-                        {
-                            self.AttackDamage += bonus;
-                            self.BaseHealth += bonus;
-                        }
-                    })
+                    Trigger = new Trigger(TriggerType.SUMMON) {
+                        TriggerSource = TriggerSource.SELF,
+                        SingleTask = new CustomTask((g, c, s, t, stack) => {
+                            if (!(s is Minion self)) return;
+                            int bonus = Math.Max(0, s[GameTag.TAG_SCRIPT_DATA_NUM_1]);
+                            if (bonus > 0)
+                            {
+                                self.AttackDamage += bonus;
+                                self.BaseHealth += bonus;
+                            }
+                        })
+                    }
                 };
                 DuelsCards.Plain(card);
             });
@@ -325,7 +309,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.SELF,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s is Minion self && self.Zone == c.BoardZone && !self.IsDead && g.CurrentEventData?.EventTarget is Minion)
-                                Generic.ChangeEntityBlock(c, self, Cards.FromId("PVPDR_SCH_Active29m1"), false);
+                                Generic.ChangeEntityBlock(c, self, Cards.FromId("PVPDR_SCH_Active29m1"), true);
                         })
                     }
                 };
@@ -354,7 +338,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         if (c.HandZone.IsFull || c.Opponent.HandZone.Count == 0) return;
                         var picked = DuelsCards.PickOne(g, c.Opponent.HandZone.ToList());
                         var copy = picked != null ? DuelsCards.AddToHand(c, picked.Card, s) : null;
-                        if (copy != null) copy.Cost = Math.Max(0, copy.Cost - 3);
+                        if (copy != null) Effects.ReduceCost(3).ApplyTo(copy);
                     })
                 };
                 DuelsCards.Plain(card);
@@ -406,6 +390,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         int totalAtk = allies.Sum(m => Math.Max(0, m.AttackDamage));
                         int totalHp = allies.Sum(m => Math.Max(0, m.Health));
                         foreach (var m in allies) m.Destroy();
+                        g.DeathProcessingAndAuraUpdate();
                         var amalgam = DuelsCards.Summon(c, Cards.FromId("PVPDR_SCH_Active44m1"), s);
                         if (amalgam != null)
                         {
@@ -419,16 +404,21 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
 
             // Butch (5, 1/1 Rush): Has +1/+1 for each friendly Beast that died this game.
             register(66278, "PVPDR_SCH_Active45", card => {
+                card.ConsumesHistory = true;
                 card.Power = new Power {
-                    PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        if (!(s is Minion self)) return;
-                        int beasts = c.GraveyardZone.OfType<Minion>().Count(m => m.IsRace(Race.BEAST));
-                        if (beasts > 0)
-                        {
-                            self.AttackDamage += beasts;
-                            self.BaseHealth += beasts;
-                        }
-                    })
+                    Trigger = new Trigger(TriggerType.SUMMON) {
+                        TriggerSource = TriggerSource.SELF,
+                        SingleTask = new CustomTask((g, c, s, t, stack) => {
+                            if (!(s is Minion self)) return;
+                            int beasts = g.HistoryFacts.Query.Deaths().Count(f =>
+                                f.ControllerId == c.Id && f.DefinitionKnown && f.Definition.ReadDefinition().IsRace(Race.BEAST));
+                            if (beasts > 0)
+                            {
+                                self.AttackDamage += beasts;
+                                self.BaseHealth += beasts;
+                            }
+                        })
+                    }
                 };
                 DuelsCards.Plain(card);
             });
@@ -457,16 +447,19 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(66266, "PVPDR_SCH_Active48", card => {
                 card.ConsumesHistory = true;
                 card.Power = new Power {
-                    PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        if (!(s is Minion self)) return;
-                        int spells = g.HistoryFacts.Query.Casts().Count(f =>
-                            f.ControllerId == c.Id && f.CasterKind == HistoryCastKind.Player && f.Outcome == HistoryCastOutcome.Completed);
-                        if (spells > 0)
-                        {
-                            self.AttackDamage += spells;
-                            self.BaseHealth += spells;
-                        }
-                    })
+                    Trigger = new Trigger(TriggerType.SUMMON) {
+                        TriggerSource = TriggerSource.SELF,
+                        SingleTask = new CustomTask((g, c, s, t, stack) => {
+                            if (!(s is Minion self)) return;
+                            int spells = g.HistoryFacts.Query.Casts().Count(f =>
+                                f.ControllerId == c.Id && f.CasterKind == HistoryCastKind.Player && f.Outcome == HistoryCastOutcome.Completed);
+                            if (spells > 0)
+                            {
+                                self.AttackDamage += spells;
+                                self.BaseHealth += spells;
+                            }
+                        })
+                    }
                 };
                 DuelsCards.Plain(card);
             });
@@ -489,11 +482,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 DuelsCards.Plain(card);
             });
 
-            // Loyal Henchman (4, 2/2 Taunt): Each turn this is in your hand, gain +1/+1.
+            // Loyal Henchman (2, 1/1 Taunt): Start of Game: Draw this. Each turn this is in your hand, gain +1/+1.
             register(66255, "PVPDR_SCH_Active50e", card => DuelsCards.Enchant(card, Effects.Attack_N(1), Effects.Health_N(1)));
             register(66254, "PVPDR_SCH_Active50", card => {
                 card.Power = new Power {
                     Trigger = new Trigger(TriggerType.TURN_START) {
+                        TriggerActivation = TriggerActivation.HAND,
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone == c.HandZone)
@@ -502,6 +496,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     }
                 };
                 DuelsCards.Plain(card);
+                StartOfGameRules.Declare(card, s => {
+                    if (s.Zone == s.Controller.DeckZone && !s.Controller.HandZone.IsFull)
+                        Generic.Draw(s.Controller, s);
+                }, null, 0, false);
             });
 
             // Hyperblaster (4, 1/3 Weapon): Poisonous. Your hero is Immune while attacking.

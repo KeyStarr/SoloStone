@@ -24,7 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
         // Scholomance Academy cards that shuffle Soul Fragments into your deck (for retail Soulcial Studies).
         private static readonly HashSet<string> SoulFragmentCreators = new HashSet<string>(StringComparer.Ordinal)
         {
-            "SCH_307", "SCH_514", "SCH_700", "SCH_701", "PVPDR_SCH_Warlockt4"
+            "SCH_252", "SCH_307", "SCH_700", "SCH_701", "PVPDR_SCH_Warlockt4"
         };
 
         internal static void Apply(Action<int, string, Action<Card>> register)
@@ -153,7 +153,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                         var candidates = c.GraveyardZone.OfType<Minion>()
-                            .Where(m => m.Id != s.Id && m.Card.Id != "PVPDR_SCH_Huntert2" && m.Card.Deathrattle)
+                            .Where(m => m.Id != s.Id && (m.Card.Deathrattle || m.HasDeathrattle))
                             .ToList();
                         for (int i = 0; i < 2 && !c.BoardZone.IsFull && candidates.Count > 0; i++)
                         {
@@ -179,13 +179,23 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(64210, "PVPDR_SCH_Warlockp2", card => {
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        if (c.HandZone.Count > 0)
+                        if (c.HandZone.Count == 0)
                         {
-                            var hand = c.HandZone.ToList();
-                            var pick = DuelsCards.PickOne(g, hand);
-                            if (pick != null) Generic.DiscardBlock.Invoke(c, pick);
+                            Generic.Draw(c);
+                            return;
                         }
-                        Generic.Draw(c);
+                        var shown = DuelsCards.PickDistinct(g, c.HandZone.ToList(), 3);
+                        var choiceIds = new List<int>(shown.Count);
+                        foreach (var handCard in shown)
+                        {
+                            var offer = Entity.FromCard(c, handCard.Card, new EntityData {
+                                { GameTag.CREATOR, s.Id },
+                                { GameTag.DISPLAYED_CREATOR, s.Id },
+                                { DiscoverRealRules.BoundEntity, handCard.Id }
+                            }, c.SetasideZone);
+                            choiceIds.Add(offer.Id);
+                        }
+                        Generic.CreateChoice(c, s, ChoiceType.GENERAL, ChoiceAction.HAND, choiceIds);
                     })
                 };
                 DuelsCards.Plain(card);
@@ -231,21 +241,37 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(64972, "PVPDR_SCH_Warlockt2e", DuelsCards.Plain);
             register(64276, "PVPDR_SCH_Warlockt2", card => {
                 card.Power = new Power {
-                    PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        int discarded = c.NumDiscardedThisGame;
-                        if (discarded > 0 && s is Minion killmox && !killmox.IsDead)
-                        {
-                            killmox.AttackDamage += discarded;
-                            killmox.BaseHealth += discarded;
-                        }
-                    }),
-                    Trigger = new Trigger(TriggerType.DISCARD) {
-                        TriggerActivation = TriggerActivation.HAND,
-                        TriggerSource = TriggerSource.SELF,
-                        SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!c.HandZone.IsFull) DuelsCards.AddToHand(c, Cards.FromId("PVPDR_SCH_Warlockt2"), s);
+                    Trigger = new MultiTrigger(
+                        new Trigger(TriggerType.DISCARD) {
+                            TriggerActivation = TriggerActivation.HAND,
+                            TriggerSource = TriggerSource.SELF,
+                            SingleTask = new CustomTask((g, c, s, t, stack) => {
+                                if (!c.HandZone.IsFull) DuelsCards.AddToHand(c, Cards.FromId("PVPDR_SCH_Warlockt2"), s);
+                            })
+                        },
+                        new Trigger(TriggerType.SUMMON) {
+                            TriggerActivation = TriggerActivation.PLAY,
+                            TriggerSource = TriggerSource.SELF,
+                            SingleTask = new CustomTask((g, c, s, t, stack) => {
+                                int discarded = c.NumDiscardedThisGame;
+                                if (discarded > 0 && s is Minion killmox && !killmox.IsDead)
+                                {
+                                    killmox.AttackDamage += discarded;
+                                    killmox.BaseHealth += discarded;
+                                }
+                            })
+                        },
+                        new Trigger(TriggerType.DISCARD) {
+                            TriggerActivation = TriggerActivation.PLAY,
+                            TriggerSource = TriggerSource.FRIENDLY,
+                            SingleTask = new CustomTask((g, c, s, t, stack) => {
+                                if (s is Minion killmox && killmox.Zone == c.BoardZone && !killmox.IsDead)
+                                {
+                                    killmox.AttackDamage += 1;
+                                    killmox.BaseHealth += 1;
+                                }
+                            })
                         })
-                    }
                 };
                 DuelsCards.Plain(card);
             });

@@ -77,6 +77,24 @@ namespace SabberStoneCore.Actions
 							CompleteDraw(c, c.SetasideZone.Remove(playable));
 							break;
 						}
+						if (handChoiceSource?.Card.Id == "PVPDR_SCH_Maget5e" && playable.Zone == c.SetasideZone)
+						{
+							// Infinite Arcane: Discover a card from your destroyed deck to draw; it costs (2) less.
+							playable[(GameTag)32111] = 0;
+							var drawn = CompleteDraw(c, c.SetasideZone.Remove(playable));
+							if (drawn != null && drawn.Zone == c.HandZone)
+								AddEnchantmentBlock(g, Cards.FromId("PVPDR_SCH_Maget5e2"), handChoiceSource as IPlayable, drawn);
+							break;
+						}
+						if (handChoiceSource?.Card.Id == "PVPDR_SCH_Warlockp2")
+						{
+							// Dark Arts: Look at 3 cards in your hand. Discard one, then draw a card.
+							int boundId = playable[DiscoverRealRules.BoundEntity];
+							if (boundId != 0 && g.IdEntityDic.TryGetValue(boundId, out var realCard) && realCard.Zone == c.HandZone)
+								DiscardBlock.Invoke(c, realCard);
+							Draw(c);
+							break;
+						}
 						if (playable.Zone == c.DeckZone && handChoiceSource?.Card.Id == "DS1_184")
 						{
 							foreach (int id in c.Choice.Choices)
