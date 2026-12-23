@@ -13,7 +13,7 @@ public sealed class DuelsOpponentArchetype
 
 public sealed class DuelsVirtualPersona
 {
-    public string Id, Name;
+    public string Id, Name, PersonalityId;
     public IReadOnlyList<string> PreferredStyles;
 }
 
@@ -69,10 +69,14 @@ public sealed class DuelsOpponentCatalog
             string id = Slug(NpcWorldJson.Text(row, "id"), "personas.id");
             if (personas.Any(p => p.Id == id)) throw new InvalidDataException("Duplicate persona id: " + id);
             string name = NonEmpty(NpcWorldJson.Text(row, "name"), id + ".name");
+            // The shared personality archetype (data/npc/personalities-v1.json) this duelist plays like; the runs
+            // suite checks every value against that catalog, and RunBossPilot falls back to the boss personality
+            // for an id it cannot resolve.
+            string personality = Slug(NpcWorldJson.Text(row, "personality"), "personas.personality");
             var styles = NpcWorldJson.Strings(row, "preferredStyles", false).ToList();
             foreach (string s in styles)
                 if (!KnownStyles.Contains(s)) throw new InvalidDataException(id + ": unknown preferred style " + s);
-            personas.Add(new DuelsVirtualPersona { Id = id, Name = name, PreferredStyles = styles });
+            personas.Add(new DuelsVirtualPersona { Id = id, Name = name, PersonalityId = personality, PreferredStyles = styles });
         }
         if (personas.Count == 0) throw new InvalidDataException("Duels opponent catalog needs at least one persona.");
 

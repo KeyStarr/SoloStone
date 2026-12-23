@@ -6,6 +6,7 @@
     {
       "id": "archivist-talia",
       "name": "Archivist Talia",
+      "personality": "professor",
       "preferredStyles": [
         "CONTROL",
         "COMBO"
@@ -14,6 +15,7 @@
     {
       "id": "brawler-grom",
       "name": "Brawler Grom",
+      "personality": "speedster",
       "preferredStyles": [
         "AGGRO",
         "TEMPO"
@@ -22,6 +24,7 @@
     {
       "id": "scholar-milo",
       "name": "Scholar Milo",
+      "personality": "professor",
       "preferredStyles": [
         "COMBO",
         "MIDRANGE"
@@ -30,6 +33,7 @@
     {
       "id": "duelist-sera",
       "name": "Duelist Sera",
+      "personality": "showboat",
       "preferredStyles": [
         "TEMPO",
         "MIDRANGE"
@@ -38,6 +42,7 @@
     {
       "id": "warden-kale",
       "name": "Warden Kale",
+      "personality": "veteran",
       "preferredStyles": [
         "CONTROL",
         "MIDRANGE"
@@ -46,6 +51,7 @@
     {
       "id": "scout-lyra",
       "name": "Scout Lyra",
+      "personality": "chaotic",
       "preferredStyles": [
         "AGGRO",
         "TEMPO"
@@ -54,6 +60,7 @@
     {
       "id": "alchemist-fen",
       "name": "Alchemist Fen",
+      "personality": "gambler",
       "preferredStyles": [
         "COMBO",
         "CONTROL"
@@ -62,6 +69,7 @@
     {
       "id": "knight-alden",
       "name": "Knight Alden",
+      "personality": "friendly",
       "preferredStyles": [
         "MIDRANGE",
         "TEMPO"
@@ -70,6 +78,7 @@
     {
       "id": "mystic-nora",
       "name": "Mystic Nora",
+      "personality": "professor",
       "preferredStyles": [
         "CONTROL",
         "COMBO"
@@ -78,6 +87,7 @@
     {
       "id": "raider-vex",
       "name": "Raider Vex",
+      "personality": "chaotic",
       "preferredStyles": [
         "AGGRO"
       ]
@@ -85,6 +95,7 @@
     {
       "id": "tactician-ren",
       "name": "Tactician Ren",
+      "personality": "pro",
       "preferredStyles": [
         "TEMPO",
         "CONTROL"
@@ -93,11 +104,13 @@
     {
       "id": "wanderer-orion",
       "name": "Wanderer Orion",
+      "personality": "gambler",
       "preferredStyles": []
     },
     {
       "id": "initiate-cora",
       "name": "Initiate Cora",
+      "personality": "friendly",
       "preferredStyles": [
         "AGGRO",
         "MIDRANGE"
@@ -106,6 +119,7 @@
     {
       "id": "proctor-silas",
       "name": "Proctor Silas",
+      "personality": "grinder",
       "preferredStyles": [
         "CONTROL"
       ]
@@ -113,6 +127,7 @@
     {
       "id": "conjurer-elise",
       "name": "Conjurer Elise",
+      "personality": "showboat",
       "preferredStyles": [
         "COMBO",
         "TEMPO"
@@ -121,6 +136,7 @@
     {
       "id": "vanguard-bren",
       "name": "Vanguard Bren",
+      "personality": "veteran",
       "preferredStyles": [
         "MIDRANGE"
       ]
@@ -128,6 +144,7 @@
     {
       "id": "hexer-zara",
       "name": "Hexer Zara",
+      "personality": "chaotic",
       "preferredStyles": [
         "CONTROL",
         "AGGRO"
@@ -136,6 +153,7 @@
     {
       "id": "champion-dax",
       "name": "Champion Dax",
+      "personality": "pro",
       "preferredStyles": [
         "TEMPO",
         "MIDRANGE"

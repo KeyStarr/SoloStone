@@ -5,7 +5,7 @@ using System.Linq;
 // One simulated Duels opponent advanced through the exact same RunEngine reward schedule as the player.
 public sealed class DuelsOpponent
 {
-    public string PersonaId, Name, ArchetypeId, ArchetypeName, Class, Style, Hero, HeroPower, SignatureTreasure;
+    public string PersonaId, Name, PersonalityId, ArchetypeId, ArchetypeName, Class, Style, Hero, HeroPower, SignatureTreasure;
     public int Wins, Losses, Health;
     public IReadOnlyList<string> Deck, Passives;
 
@@ -33,6 +33,7 @@ public sealed class DuelsOpponent
             NpcLoadout = Passives.Count == 0 ? null : Passives.Select(RunEncounterSpec.CurrentPrinting).ToList(),
             NpcScriptDataNum1 = npcScriptData,
             NpcArchetype = Style,
+            NpcPersonalityId = PersonalityId,
             NpcCoin = definition.BossCoin,
             FirstPlayer = definition.PlayerFirst ? 1 : (int?)null,
             MissionId = definition.Client.Scenario,
@@ -151,6 +152,7 @@ public sealed class DuelsMatchmaker
         return new DuelsOpponent {
             PersonaId = persona.Id,
             Name = persona.Name,
+            PersonalityId = persona.PersonalityId,
             ArchetypeId = arch.Id,
             ArchetypeName = arch.Name,
             Class = arch.Class,

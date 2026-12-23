@@ -45,6 +45,10 @@ public sealed class EncounterSpec
     public IReadOnlyDictionary<string, int> NpcScriptDataNum1;
     // Optional archetype hint ("AGGRO", "TEMPO", "MIDRANGE", "CONTROL", "COMBO") and run win cap for AI scaling.
     public string NpcArchetype;
+    // Shared personality archetype id (data/npc/personalities-v1.json) for a run opponent played like a ladder NPC:
+    // its pacing, reply risk, concessions and emote profile. Null keeps the boss Mission personality and hover-only
+    // presentation (e.g. a mission boss whose portrait and voice come from the client).
+    public string NpcPersonalityId;
     public int MaxWins;
     // The boss has no deck at all (Dungeon Run's Treasure Vault): an empty NpcDeck then replaces the opponent's deck.
     public bool NpcHasNoDeck;

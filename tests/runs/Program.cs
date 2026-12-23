@@ -1605,6 +1605,15 @@ internal static class Program
         Check(catalog.RunId == "duels-s1" && catalog.Archetypes.Count == 50 && catalog.Personas.Count >= 12,
             "duels-s1-opponents: 50 archetypes (5 per class) and personas");
 
+        // Every persona plays like a real shared personality archetype (the id RunBossPilot resolves).
+        var personalityIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (object row in NpcWorldJson.List(
+                NpcWorldJson.Object(NpcWorldJson.Parse(Read("data", "npc", "personalities-v1.json"))), "archetypes"))
+            personalityIds.Add(NpcWorldJson.Text(NpcWorldJson.Object(row), "id"));
+        foreach (DuelsVirtualPersona persona in catalog.Personas)
+            Check(!string.IsNullOrEmpty(persona.PersonalityId) && personalityIds.Contains(persona.PersonalityId),
+                "duels-s1-opponents " + persona.Id + ": personality '" + persona.PersonalityId + "' is a shared archetype");
+
         // Every single archetype must pass strict Season 1 deck + class + heroPower + signature validation.
         foreach (var cls in duels.Classes)
             Check(catalog.Archetypes.Count(a => a.Class == cls.Class) == 5, "duels-s1-opponents: 5 archetypes for " + cls.Class);
@@ -1625,8 +1634,10 @@ internal static class Program
         DuelsOpponent oppB = matchmaker.Choose(9001, 0, 0, 1);
         Check(oppA.PersonaId == oppB.PersonaId && oppA.ArchetypeId == oppB.ArchetypeId
             && oppA.Deck.SequenceEqual(oppB.Deck) && oppA.Passives.SequenceEqual(oppB.Passives)
-            && oppA.Health == oppB.Health,
+            && oppA.Health == oppB.Health && oppA.PersonalityId == oppB.PersonalityId,
             "duels matchmaker: deterministic for same (seed, wins, losses, matchNumber)");
+        Check(catalog.Personas.First(p => p.Id == oppA.PersonaId).PersonalityId == oppA.PersonalityId,
+            "duels matchmaker: opponent carries its persona's personality");
 
         // Match 1 (0-0): opponent starts near 0-0 with legal Duels HP and deck size.
         Check(oppA.Wins <= 1 && oppA.Losses <= 1 && oppA.Deck.Count >= 16 && oppA.Health >= 20 && oppA.Health <= 30,
@@ -1646,8 +1657,18 @@ internal static class Program
         Check(spec.PlayerHero == "PVPDR_Hero_Mozaki" && spec.PlayerHeroPower == "PVPDR_SCH_Magep3"
             && spec.PlayerStartingHealth == 20 && spec.NpcHero == highOpp.Hero && spec.NpcHeroPower == highOpp.HeroPower
             && spec.NpcStartingHealth == 40 && spec.NpcLoadout.Count == 2 && spec.NpcDeck.Count == highOpp.Deck.Count
-            && spec.NpcArchetype == highOpp.Style && spec.MaxWins == 12 && spec.MissionId == 3466,
-            "duels matchmaker: ToSpec populates full Duels EncounterSpec");
+            && spec.NpcArchetype == highOpp.Style && spec.MaxWins == 12 && spec.MissionId == 3466
+            && spec.NpcPersonalityId == highOpp.PersonalityId && !string.IsNullOrEmpty(spec.NpcPersonalityId),
+            "duels matchmaker: ToSpec populates full Duels EncounterSpec, including the personality");
+
+        // A persona without a personality is rejected: a Duels opponent must play like a ladder NPC.
+        const string minimal = "{\"schema\":\"solostone.duels-opponents/1\",\"runId\":\"duels-test\",\"version\":1,"
+            + "\"archetypes\":[{\"id\":\"test-aggro\",\"class\":\"MAGE\",\"name\":\"Test\",\"style\":\"AGGRO\","
+            + "\"heroPower\":\"PVPDR_SCH_Magep3\",\"signatureTreasure\":\"PVPDR_042\",\"deck\":[\"CS2_182\"]}],"
+            + "\"personas\":[{\"id\":\"test-one\",\"name\":\"Test\",\"preferredStyles\":[]}]}";
+        Throws<InvalidDataException>(() => DuelsOpponentCatalog.Parse(minimal), "persona without a personality is rejected");
+        var parsed = DuelsOpponentCatalog.Parse(minimal.Replace("\"preferredStyles\"", "\"personality\":\"pro\",\"preferredStyles\""));
+        Check(parsed.Personas[0].PersonalityId == "pro", "persona personality is parsed");
     }
 
     private static void ParserRejects()

@@ -599,8 +599,20 @@ internal static class NpcPresentationTests
         Check(catalog.Archetypes.Select(a => a.Id).OrderBy(id => id, StringComparer.Ordinal).SequenceEqual(
             new[] { "chaotic", "friendly", "gambler", "grinder", "pro", "professor", "showboat", "silent", "speedster", "veteran" }),
             "unexpected personality catalog");
-        RunBossPilot.Create(new EncounterSpec { NpcHero = "HERO_01", NpcDeck = new[] { "CS2_182" } }, 8427, null, null, out var boss);
+        RunBossPilot.Create(new EncounterSpec { NpcHero = "HERO_01", NpcDeck = new[] { "CS2_182" } }, 8427, null, null, null, out var boss);
         Check(NpcConcession.TiltConcessionChance(boss.Personality) == 0, "run boss can tilt");
+        // A personality-bearing run opponent (Duels) takes the shared archetype: gambler's emote budget and
+        // concession, not the boss Mission personality. An unknown id keeps the boss personality.
+        RunBossPilot.Create(new EncounterSpec { NpcHero = "HERO_01", NpcDeck = new[] { "CS2_182" }, NpcPersonalityId = "gambler" },
+            8427, null, null, catalog, out var duelist);
+        Check(duelist.Personality.Emotes.Budget == 6 && duelist.Personality.Emotes.Rules.Count > 0
+            && duelist.Personality.ConcessionWillingness == .25 && duelist.Personality.ConcedeFromTurn == 12
+            && NpcConcession.TiltConcessionChance(duelist.Personality) == .06,
+            "personality-bearing run opponent keeps the shared archetype, not the boss Mission personality");
+        RunBossPilot.Create(new EncounterSpec { NpcHero = "HERO_01", NpcDeck = new[] { "CS2_182" }, NpcPersonalityId = "not-a-personality" },
+            8427, null, null, catalog, out var unknown);
+        Check(unknown.Personality.Emotes.Budget == 0 && NpcConcession.TiltConcessionChance(unknown.Personality) == 0,
+            "unknown run-opponent personality falls back to the boss Mission personality");
     }
 
     private static NativeMatch TiltMatch(string matchId, List<object> packets, List<UserUI> ui)

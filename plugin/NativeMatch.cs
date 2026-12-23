@@ -994,7 +994,12 @@ public sealed class NativeMatch
         string npcDifficulty = cosmetics?.NpcDifficulty;
         npcPilot = hotSeat ? null : CreateNpcPilot(npcDifficulty, out npcProfile);
 #if ENGINE_SOURCE
-        if (!hotSeat && BossDeck && Encounter != null) PresentationSettings = new NpcPresentationSettings { Hover = true };
+        // A boss keeps its client presentation (hover only). A personality-bearing run opponent (Duels) is played
+        // like a ladder NPC, so it gets emotes and hover; its skin/card back stay the encounter's defaults.
+        if (!hotSeat && BossDeck && Encounter != null)
+            PresentationSettings = string.IsNullOrEmpty(Encounter.NpcPersonalityId)
+                ? new NpcPresentationSettings { Hover = true }
+                : new NpcPresentationSettings { Emotes = true, Hover = true };
 #endif
         EngineCard ordinaryBotHero = ResolveHero(opponentDeck == null ? "HERO_08" : opponentDeck.Hero);
         // The game's setup: the ordinary match, with whatever the encounter (a run's boss fight or a debug scenario's boss keys)
@@ -1140,7 +1145,8 @@ public sealed class NativeMatch
     {
 #if ENGINE_SOURCE
         if (BossDeck && Encounter != null)
-            return RunBossPilot.Create(activeEncounter, seed, difficulty, NpcWorldRuntime.World?.Catalogs.Skills, out profile);
+            return RunBossPilot.Create(activeEncounter, seed, difficulty, NpcWorldRuntime.World?.Catalogs.Skills,
+                NpcWorldRuntime.World?.Catalogs.Personalities, out profile);
 #endif
         profile = BossDeck ? null : NpcCatalog.ForDeck(opponentDeck?.Id);
         return profile == null ? null : NpcPilots.Create(profile, line => BotTrace?.Invoke(line));
