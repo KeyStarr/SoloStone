@@ -584,6 +584,9 @@ F	Assembly-CSharp	GameModeDisplay	m_slidingTray	SlidingTray
 F	Assembly-CSharp	GameSaveDataManager+SubkeySaveRequest	Key	GameSaveKeyId
 F	Assembly-CSharp	GameSaveDataManager+SubkeySaveRequest	Long_Values	System.Int64[]
 F	Assembly-CSharp	GameSaveDataManager+SubkeySaveRequest	Subkey	GameSaveKeySubkeyId
+F	Assembly-CSharp	GameSaveKeyId	RETURNING_PLAYER_EXPERIENCE	*
+F	Assembly-CSharp	GameSaveKeySubkeyId	HAS_SEEN_LOANER_DECKS_ON_FIRST_LOGIN_TRIAL_START	*
+F	Assembly-CSharp	GameSaveKeySubkeyId	LAST_LOANER_DECK_SELECTED_TEMPLATE_ID	*
 F	Assembly-CSharp	GameState	m_reconnectIfStuckTimer	*
 F	Assembly-CSharp	GameState	m_serverBlockingSpellControllers	*
 F	Assembly-CSharp	GameState	m_serverBlockingSpells	*
@@ -1542,6 +1545,7 @@ M	Assembly-CSharp	DeckOptionsMenu	ShowConvertButton	()
 M	Assembly-CSharp	DeckOptionsMenu	ShowConvertButton	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	Awake	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetFormatPickerEvent	()
+M	Assembly-CSharp	DeckPickerTrayDisplay	GetLastChosenDeckId	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetSelectedCollectionDeck	CollectionDeck()
 M	Assembly-CSharp	DeckPickerTrayDisplay	NavigateToCollectionManager	()
 M	Assembly-CSharp	DeckPickerTrayDisplay	NavigateToCollectionManager	*

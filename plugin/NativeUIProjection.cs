@@ -504,12 +504,20 @@ internal static class NativeUIProjection
     internal static bool UsePlayLoanerPicker(bool playScreen, bool supportedFormat,
         bool setupSucceeded) => setupSucceeded && playScreen && supportedFormat;
 
+    // On the format reload, let the client resolve the loaner template or default to page zero.
+    // Leave the saved deck ID intact for normal entry and post-match selection.
+    internal static long InitialPlayDeck(long remembered, bool classicLoaners, bool playReload) =>
+        classicLoaners && playReload ? 0L : remembered;
+
+    internal static bool ClassicInOrdinaryPlay(bool pickerReady, bool casual) =>
+        !pickerReady || casual || !LocalDecks.ClassicLoanersReady;
+
     // A failed picker returns unclaimed starters to the tray. A permanent choice still applies
     // to both Play and Collection until the next bootstrap removes those decks from the manager.
     internal static List<T> FilterOrdinaryStarterDecks<T>(List<T> decks, Func<T, long> deckId,
-        LocalProfile profile, bool hideStarters, bool casual = false)
+        LocalProfile profile, bool pickerReady, bool casual = false, bool collection = false)
     {
-        if (!hideStarters && !ClassicPickerUnavailable && !profile.StarterGroupClaimed(false) && !profile.StarterGroupClaimed(true)) return decks;
+        if (!pickerReady && !ClassicPickerUnavailable && !profile.StarterGroupClaimed(false) && !profile.StarterGroupClaimed(true)) return decks;
         return decks.Where(deck => {
             long id = deckId(deck);
             if (IsPersonalId(id)) return true;
@@ -519,7 +527,7 @@ internal static class NativeUIProjection
             // Casual accepts Classic decks too, but its native page only projects Standard.
             bool classic = key.StartsWith(LocalProfile.ClassicStarterLoanerPrefix, StringComparison.Ordinal);
             if (classic && ClassicPickerUnavailable) return false;
-            return !hideStarters || (casual && classic);
+            return classic && !collection ? ClassicInOrdinaryPlay(pickerReady, casual) : !pickerReady;
         }).ToList();
     }
 
@@ -1229,12 +1237,16 @@ internal static class NativeUIProjection
         "NetCacheFeatures", "NetCacheHeroLevels", "NetCacheBoosters", "NetCacheProfileProgress", "NetCachePlayerRecords",
         "NetCacheMedalInfo", "NetCacheCardBacks", "NetCacheCoins", "NetCacheFavoriteHeroes", "NetCachePets"
     }.Contains(name);
-    internal static bool AllowedPreference(string name) => name == "COLLECTION_MANAGER" || name == "PLAYER_FLAGS" || name == "GAME_MODE_SCENE";
+    internal static bool AllowedPreference(string name) => name == "COLLECTION_MANAGER" || name == "PLAYER_FLAGS" || name == "GAME_MODE_SCENE"
+        || name == "RETURNING_PLAYER_EXPERIENCE";
     // The Modes screen remembers the entry last selected and the modes already seen (its "new" banners).
     internal static bool AllowedPreferenceSave(string key, string subkey, long[] values) => key == "COLLECTION_MANAGER"
         || key == "GAME_MODE_SCENE" && (subkey == "GAME_MODE_SCENE_LAST_SELECTED_GAME_MODE" || subkey == "GAME_MODE_SCENE_SEEN_GAME_MODES")
         || key == "PLAYER_FLAGS" && subkey == "PLAYER_FLAGS_HAS_SEEN_MASS_PACK_OPENING_TOOLTIP"
             && values != null && values.Length == 1 && values[0] == 1
+        || key == "RETURNING_PLAYER_EXPERIENCE" && values?.Length == 1
+            && (subkey == "HAS_SEEN_LOANER_DECKS_ON_FIRST_LOGIN_TRIAL_START" && values[0] == 1
+                || subkey == "LAST_LOANER_DECK_SELECTED_TEMPLATE_ID" && values[0] >= 0)
         || key == "PLAYER_FLAGS" && AllowedArenaPreference(subkey, values);
     internal static bool AllowedArenaPreference(string subkey, long[] values) => values != null && values.Length == 1
         && (subkey == "PLAYER_FLAGS_LAST_SEEN_ARENA_SEASON" && values[0] == 1
@@ -1263,13 +1275,13 @@ internal static class NativeUIProjection
     }
     // A broken tray must not invalidate decks already loaded into CollectionManager.
     internal static bool ClassicPickerUnavailable;
-    internal static void DisableClassicPicker(bool wasClassic, Action restore, Action reloadGroup)
+    internal static void DisableClassicPicker(bool wasClassic, bool refreshTray, Action restore, Action reloadGroup)
     {
         if (ClassicPickerUnavailable) return;
         ClassicPickerUnavailable = true;
-        if (!wasClassic) return;
-        restore();
-        reloadGroup();
+        if (wasClassic) restore();
+        // Casual and fallback trays may already contain Classic starters.
+        if (wasClassic || refreshTray) reloadGroup();
     }
 
     // Classic requires the installed Classic catalog; Wild requires admitted Wild cards.
@@ -1279,14 +1291,16 @@ internal static class NativeUIProjection
     // The tray has already switched. Even if the preference cannot be saved, its buttons must
     // follow the live format, which may differ from the remembered choice on a fallback client.
     internal static void RememberPlayMode(LocalProfile profile, bool casual, string format, bool wasClassic,
-        Action reloadGroup)
+        Action reloadGroup, bool wasCasual = false)
     {
         try { profile.SetPreferredPlayMode(casual, format); }
         finally
         {
             // Once both pages have retired, the native tray can switch formats in place.
-            if (wasClassic != (format == LocalProfile.ClassicFormat)
-                && (!profile.StarterGroupClaimed(false) || !profile.StarterGroupClaimed(true)))
+            bool classicPage = LocalDecks.ClassicLoanersReady && !ClassicPickerUnavailable && !profile.StarterGroupClaimed(true);
+            // Casual also exposes Classic starters on ordinary pages built at scene load.
+            if ((wasClassic != (format == LocalProfile.ClassicFormat) && (!profile.StarterGroupClaimed(false) || classicPage))
+                || (wasCasual != casual && classicPage))
                 reloadGroup();
         }
     }

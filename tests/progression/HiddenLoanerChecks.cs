@@ -226,6 +226,21 @@ internal static class HiddenLoanerChecks
                 && restored.OwnedCardBacks.Contains(189) && restored.PendingNonMatchAchievementNoticeId == "the-complete-works",
                 "the claim reward and notice survive restart exactly once");
 
+        string pending = Path.Combine(dir, "pending.xml");
+        using (var profile = new LocalProfile(pending))
+        {
+            profile.CommitChange(next => { next.GoldBalance = LocalEconomy.PackPrice; return true; });
+            profile.BuyPack();
+            profile.BeginNativePack();
+        }
+        using (var profile = new LocalProfile(pending))
+        {
+            byte[] before = File.ReadAllBytes(pending);
+            try { profile.ClaimStarter(mage); throw new Exception("claimed during pack reveal"); }
+            catch (InvalidOperationException e) when (e.Message == "A native pack reveal is pending.") { }
+            Check(profile.PackRevealPending && before.SequenceEqual(File.ReadAllBytes(pending)),
+                "pending reveal after restart blocks claims before collection changes");
+        }
         string claimed = Path.Combine(dir, "claimed.xml");
         File.Copy(path, claimed);
         using (var profile = new LocalProfile(claimed))
@@ -246,6 +261,8 @@ internal static class HiddenLoanerChecks
                 "one Standard claim grants a playable deck and retires only Standard and Wild");
             Check(NativeUIProjection.FilterOrdinaryStarterDecks(ordinary, id => id, profile, false)
                 .SequenceEqual(new[] { 910000010L, 910000011L }), "picker failure cannot restore a retired group");
+            Check(!profile.HideLoaner(mage) && profile.HiddenLoaners.Count == 0,
+                "retired Standard starters cannot be hidden again");
             profile.DeleteDraft(copy.Id);
             profile.RestoreLoaners();
         }
@@ -258,6 +275,16 @@ internal static class HiddenLoanerChecks
         using (var other = new LocalProfile(path))
             Check(!other.StarterGroupClaimed(false), "a different profile keeps its starters");
 
+        foreach (var (name, standard, classic) in new[] {
+            ("empty", "", "classic-mage"), ("swapped", "classic-mage", "classic-priest"),
+            ("wrong-classic", mage, priest), ("bare-prefix", mage, "classic-"), ("unknown", "custom:1", "classic-mage") })
+        {
+            var data = Read(path);
+            data.ClaimedStandardStarter = standard;
+            data.ClaimedClassicStarter = classic;
+            string bad = Path.Combine(dir, "bad-claim-" + name + ".xml"); Write(bad, data);
+            Reject(() => { using var profile = new LocalProfile(bad); }, "invalid starter claim rejected: " + name);
+        }
         // Tamper: non-starter or repeated ids are rejected on load.
         foreach (var (name, hidden) in new[] { ("retired", new[] { "player-rogue-imbue" }),
             ("duplicate", new[] { mage, mage }), ("personal", new[] { "custom:910000010" }),

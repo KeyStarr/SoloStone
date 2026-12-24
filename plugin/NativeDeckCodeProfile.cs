@@ -14,6 +14,7 @@ public sealed partial class LocalProfile
 
     internal LocalCustomDeck ClaimStarter(string key)
     {
+        if (data.PackRevealPending) throw new InvalidOperationException("A native pack reveal is pending.");
         var starter = LocalDecks.PlayerCoreStarterDecks.Concat(LocalDecks.ClassicStarters).FirstOrDefault(deck => deck.Id == key);
         if (starter == null || IsLoanerHidden(key)
             || (starter.IsClassic && !LocalDecks.ClassicLoanersReady))

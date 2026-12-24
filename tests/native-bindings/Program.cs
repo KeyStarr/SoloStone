@@ -512,6 +512,7 @@ var hooks = new[] {
     ("FreeDeckMgr", "InitializeLoanerDeckData", "NativeLoanerPicker", "LoanerDeckData"),
     ("DeckPickerTrayDisplay", "Awake", "NativeLoanerPicker", "BeforeTray"),
     ("LoanerDeckDisplay", "Awake", "NativeLoanerPicker", "BeforePicker"),
+    ("DeckPickerTrayDisplay", "GetLastChosenDeckId", "NativeLoanerPicker", "PreferClassicLoaners"),
     ("DeckPickerTrayDisplay", "SetupDeckPages", "NativeLoanerPicker", "OrdinaryPages"),
     ("LoanerDeckDisplay", "TickDownEligibilityTimer", "NativeLoanerPicker", "SuppressTimer"),
     ("LoanerDeckDisplay", "ConfirmDeckSelection", "NativeLoanerPicker", "Confirm"),
@@ -771,7 +772,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         }
         else if (name == "__state")
         {
-            expected = patchName == "BeforeOpen" ? "Int32&" : "Boolean&";
+            expected = patchName == "BeforeOpen" ? "Int32&"
+                : patchName == "StandardMode" ? "ValueTuple`2<Boolean,Boolean>&" : "Boolean&";
             if ((parameter.Attributes & ParameterAttributes.Out) == 0)
                 failures.Add(patchName + ": __state must be an out parameter owned by this invocation");
         }
@@ -895,6 +897,18 @@ if (finalizerSignature.ReturnType != "Exception" || finalizerParameters.Length !
     || pluginMetadata.GetString(finalizerParameters[2].Name) != "__state"
     || finalizerSignature.ParameterTypes[2] != "Boolean")
     failures.Add("FinishLocalReorder: invalid Harmony finalizer signature");
+if (!Calls(game, gameMetadata, Method(gameMetadata, "DeckPickerTrayDisplay", "SetSelectionAndPageFromOptions"))
+        .Contains(("DeckPickerTrayDisplay", "GetLastChosenDeckId"))
+    || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "PreferClassicLoaners"))
+        .Contains(("NativeUIProjection", "InitialPlayDeck")))
+    failures.Add("Classic landing page must use the native selection lookup");
+// A retired format has no projected page, but the other group still belongs on its own page.
+if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "OrdinaryPages"))
+        .Contains(("NativeLoanerPicker", "get_Ready")))
+    failures.Add("OrdinaryPages must check picker availability independently of the current projection");
+if (Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "ReloadPlay"))
+        .Contains(("NativeLoanerPicker", "get_Ready")))
+    failures.Add("Classic control loss must be able to refresh ordinary pages after loaner failure");
 // #37: the picker switch's finalizer clears the single-use switch flag even when the native body throws.
 var modeDone = Method(pluginMetadata, "NativeFormatLock", "StandardModeDone");
 var modeDoneSignature = modeDone.DecodeSignature(signatures, (object)null);
@@ -903,7 +917,7 @@ if (modeDoneSignature.ReturnType != "Exception" || modeDoneParameters.Length != 
     || pluginMetadata.GetString(modeDoneParameters[0].Name) != "__instance" || modeDoneSignature.ParameterTypes[0] != "DeckPickerTrayDisplay"
     || pluginMetadata.GetString(modeDoneParameters[1].Name) != "__exception" || modeDoneSignature.ParameterTypes[1] != "Exception"
     || pluginMetadata.GetString(modeDoneParameters[2].Name) != "__0" || modeDoneSignature.ParameterTypes[2] != "VisualsFormatType"
-    || pluginMetadata.GetString(modeDoneParameters[3].Name) != "__state" || modeDoneSignature.ParameterTypes[3] != "Boolean"
+    || pluginMetadata.GetString(modeDoneParameters[3].Name) != "__state" || modeDoneSignature.ParameterTypes[3] != "ValueTuple`2<Boolean,Boolean>"
     || !File.ReadAllText(Path.Combine(root, "plugin/NativeFormatLock.cs")).Contains("finalizer: new HarmonyMethod(typeof(NativeFormatLock), nameof(StandardModeDone))"))
     failures.Add("NativeFormatLock.StandardModeDone: invalid Harmony finalizer signature or registration");
 var pendingSend = Method(gameMetadata, "CollectionDeck", "SendChangesIfPending");

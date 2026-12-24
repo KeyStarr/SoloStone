@@ -2,9 +2,13 @@
 loaner	F	Assembly-CSharp	CollectionDeck	DeckTemplateId	System.Int32
 loaner	F	Assembly-CSharp	FreeDeckMgr	m_collectionLoanerDecks	*
 loaner	F	Assembly-CSharp	FreeDeckMgr	m_loanerDeckTemplateMap	*
+loaner	F	Assembly-CSharp	GameSaveKeyId	RETURNING_PLAYER_EXPERIENCE	*
+loaner	F	Assembly-CSharp	GameSaveKeySubkeyId	HAS_SEEN_LOANER_DECKS_ON_FIRST_LOGIN_TRIAL_START	*
+loaner	F	Assembly-CSharp	GameSaveKeySubkeyId	LAST_LOANER_DECK_SELECTED_TEMPLATE_ID	*
 loaner	F	Assembly-CSharp	LoanerDeckDetailsController	m_paginationFTUENotification	*
 loaner	F	Assembly-CSharp	LoanerDeckDisplay	m_currentlySelectedDeck	*
 loaner	M	Assembly-CSharp	CollectionDeck	GetClass	TAG_CLASS()
+loaner	M	Assembly-CSharp	DeckPickerTrayDisplay	GetLastChosenDeckId	*
 loaner	M	Assembly-CSharp	DeckPickerTrayDisplay	SetupDeckPages	*
 loaner	M	Assembly-CSharp	DeckTrayDeckListContent	GetActiveDecks	*
 loaner	M	Assembly-CSharp	FreeDeckMgr	Get	FreeDeckMgr()

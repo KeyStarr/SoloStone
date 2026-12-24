@@ -140,6 +140,8 @@ public sealed partial class LocalProfile
     {
         if (match?.Deck == null) return null;
         bool personal = match.Deck.StartsWith("custom:", StringComparison.Ordinal);
+        if (match.Deck.StartsWith(StarterLoanerPrefix, StringComparison.Ordinal))
+            return IsLoanerHidden(match.Deck) ? "starter unavailable" : null;
         if (!personal && !match.Deck.StartsWith(ClassicStarterLoanerPrefix, StringComparison.Ordinal)) return null;
         var played = match.AchievementContext;
         if (played == null || played.PersonalDeck != personal) return "played deck not recorded";

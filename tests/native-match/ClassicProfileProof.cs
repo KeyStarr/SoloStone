@@ -373,18 +373,22 @@ internal static partial class Program
                 .SequenceEqual(new[] { classicId }), "Casual keeps Classic alongside the Standard picker");
             Check(!NativeUIProjection.FilterOrdinaryStarterDecks(mixed, value => value, casual, true).Any(),
                 "Collection and ranked pages exclude both starter groups");
+            int switches = 0;
+            NativeUIProjection.RememberPlayMode(casual, true, LocalProfile.StandardFormat, false, () => switches++);
+            NativeUIProjection.RememberPlayMode(casual, false, LocalProfile.WildFormat, false, () => switches++, wasCasual: true);
+            Check(switches == 2, "entering and leaving Casual rebuilds ordinary pages for Classic starters");
             void LoseClassicPicker(bool coreClaimed)
             {
                 int reloads = 0;
                 bool restored = false;
                 try
                 {
-                    NativeUIProjection.DisableClassicPicker(true, () => restored = true, () => {
+                    NativeUIProjection.DisableClassicPicker(true, false, () => restored = true, () => {
                         Check(restored && NativeUIProjection.IsDisabledFormatMode("CLASSIC"),
                             "Classic controls disabled before Standard refresh");
                         reloads++;
                     });
-                    NativeUIProjection.DisableClassicPicker(true, () => restored = false, () => reloads++);
+                    NativeUIProjection.DisableClassicPicker(true, false, () => restored = false, () => reloads++);
                     Check(reloads == 1 && restored && NativeUIProjection.HideableLoanerKey(classicId) == starters[0].Id
                         && NativeUIProjection.DeckId(starters[0].Id) == classicId
                         && NativeUIProjection.VisibleStarterSlots(keys.Where(key => !casual.RetiredStarter(key)), casual.HiddenLoaners).Any() == !coreClaimed
@@ -394,9 +398,37 @@ internal static partial class Program
                 finally { NativeUIProjection.ClassicPickerUnavailable = false; }
             }
             LoseClassicPicker(false);
+            foreach (bool ready in new[] { true, false })
+            {
+                try
+                {
+                    var visible = NativeUIProjection.FilterOrdinaryStarterDecks(mixed, value => value, casual, ready, casual: true);
+                    int reloads = 0;
+                    void RefreshCasual()
+                    {
+                        reloads++;
+                        visible = NativeUIProjection.FilterOrdinaryStarterDecks(mixed, value => value, casual, ready, casual: true);
+                    }
+                    void UnexpectedRestore() => throw new Exception("Casual must keep its format");
+                    bool refresh = NativeUIProjection.ClassicInOrdinaryPlay(ready, true);
+                    NativeUIProjection.DisableClassicPicker(false, refresh, UnexpectedRestore, RefreshCasual);
+                    NativeUIProjection.DisableClassicPicker(false, refresh, UnexpectedRestore, RefreshCasual);
+                    Check(reloads == 1 && !visible.Contains(classicId) && visible.Contains(mixed[1]) == !ready,
+                        "losing Classic controls refreshes Casual once and preserves Standard fallback");
+                }
+                finally { NativeUIProjection.ClassicPickerUnavailable = false; }
+            }
+            var playedCore = new LocalMatchRecord { Deck = core.Id };
+            Check(casual.PlayedDeckChange(playedCore) == null && casual.HideLoaner(core.Id)
+                && casual.PlayedDeckChange(playedCore) == "starter unavailable" && casual.RestoreLoaners(),
+                "hidden Standard starters are unavailable for rematch");
             long personal = casual.ClaimStarter(core.Id).Id;
+            Check(casual.PlayedDeckChange(playedCore) == "starter unavailable",
+                "retired Standard starters are unavailable for rematch");
             LoseClassicPicker(true);
             mixed.Add(personal);
+            Check(NativeUIProjection.FilterOrdinaryStarterDecks(mixed, value => value, casual, true)
+                .SequenceEqual(new[] { personal }), "ranked pages keep Classic off the tray after Standard retires");
             Check(NativeUIProjection.FilterOrdinaryStarterDecks(mixed, value => value, casual, false, casual: true)
                 .SequenceEqual(new[] { classicId, personal }), "Classic remains available after a Standard claim");
             casual.ClaimStarter(starters[0].Id);
@@ -415,6 +447,9 @@ internal static partial class Program
             int reloads = 0;
             NativeUIProjection.RememberPlayMode(profile, false, LocalProfile.ClassicFormat, false, () => reloads++);
             Check(reloads == 1, "one remaining group still needs fresh Play controls");
+            NativeUIProjection.RememberPlayMode(profile, true, LocalProfile.StandardFormat, true, () => reloads++);
+            NativeUIProjection.RememberPlayMode(profile, false, LocalProfile.StandardFormat, false, () => reloads++, wasCasual: true);
+            Check(reloads == 2, "after a Classic claim only crossing Classic requires a reload");
             profile.ClaimStarter(LocalDecks.PlayerCoreStarterDecks[0].Id);
         }
         using (var profile = new LocalProfile(sandboxClaimPath, sandboxClaim))
@@ -433,6 +468,10 @@ internal static partial class Program
         starters = basic;
         using (var fallbackProfile = new LocalProfile(Path.Combine(Path.GetDirectoryName(path), "basic-fallback.xml")))
         {
+            var fallbackDecks = new[] { NativeUIProjection.DeckId(basic[0].Id),
+                NativeUIProjection.DeckId(LocalDecks.PlayerCoreStarterDecks[0].Id) }.ToList();
+            Check(NativeUIProjection.FilterOrdinaryStarterDecks(fallbackDecks, value => value, fallbackProfile, true)
+                .SequenceEqual(fallbackDecks.Take(1)), "Classic fallback keeps Basic decks and hides Standard starters");
             int reloads = 0;
             fallbackProfile.CommitFailure = phase => { if (phase == "replace") throw new IOException("format write failed"); };
             bool failed = false;

@@ -754,6 +754,8 @@ public sealed partial class LocalProfile : IDisposable
         && (key.StartsWith(StarterLoanerPrefix, StringComparison.Ordinal)
             || key.StartsWith(ClassicStarterLoanerPrefix, StringComparison.Ordinal))
         && key.Length <= 64 && ValidName(key, 64);
+    private static bool ValidClaim(string key, string prefix) => key == null
+        || (IsStarterLoanerShape(key) && key.StartsWith(prefix, StringComparison.Ordinal) && key.Length > prefix.Length);
     public IReadOnlyList<string> HiddenLoaners => data.HiddenLoaners.ToArray();
     internal bool StarterGroupClaimed(bool classic) =>
         (classic ? data.ClaimedClassicStarter : data.ClaimedStandardStarter) != null;
@@ -809,7 +811,7 @@ public sealed partial class LocalProfile : IDisposable
     public bool HideLoaner(string key)
     {
         if (!IsHideableLoaner(key)) throw new InvalidOperationException("Only starter decks can be hidden.");
-        if (data.HiddenLoaners.Contains(key)) return false;
+        if (IsLoanerHidden(key)) return false;
         var next = Snapshot(); next.HiddenLoaners.Add(key); Commit(next);
         return true;
     }
@@ -2654,6 +2656,9 @@ public sealed partial class LocalProfile : IDisposable
         if (profile.HiddenLoaners == null || profile.HiddenLoaners.Any(key => !IsStarterLoanerShape(key))
             || profile.HiddenLoaners.Distinct(StringComparer.Ordinal).Count() != profile.HiddenLoaners.Count)
             throw new InvalidOperationException("Invalid hidden starter decks.");
+        if (!ValidClaim(profile.ClaimedStandardStarter, StarterLoanerPrefix)
+            || !ValidClaim(profile.ClaimedClassicStarter, ClassicStarterLoanerPrefix))
+            throw new InvalidOperationException("Invalid claimed starter deck.");
         ValidateRuns(profile);
         // A format this build does not know (a later Wild mode) keeps the deck saved and unplayable here (IsDeckComplete).
         if (profile.Version >= 16 && profile.CustomDecks.Any(deck => deck != null && deck.Format != null && !ValidName(deck.Format, 32)))

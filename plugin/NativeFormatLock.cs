@@ -128,9 +128,9 @@ internal static class NativeFormatLock
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static void StoreClassicFormat(FormatType format) => Options.Get().SetEnum(Option.FORMAT_TYPE, format);
 
-    private static void StandardMode(ref VisualsFormatType __0, out bool __state)
+    private static void StandardMode(ref VisualsFormatType __0, out (bool classic, bool casual) __state)
     {
-        __state = NativeUIProbe.LocalDeckFormat == FormatType.FT_CLASSIC;
+        __state = (NativeUIProbe.LocalDeckFormat == FormatType.FT_CLASSIC, NativeUIProjection.CasualPlayMode);
         if (!NativeUIProbe.IsolatedLaunch) return;
         if (__0 != VisualsFormatType.VFT_CASUAL && __0 != VisualsFormatType.VFT_STANDARD
             && (__0 != VisualsFormatType.VFT_CLASSIC || !ClassicAvailable)
@@ -153,7 +153,7 @@ internal static class NativeFormatLock
     // Only the Play screen's picker switch is a player choice: it is kept and remembered per save once the switch completes.
     // Finalizer: the single-use switch flag is cleared even when the native body throws (nothing is kept then). Other
     // switch callers (adventure InitMode forcing Wild/Standard) never touch the Standard/Casual choice.
-    private static Exception StandardModeDone(DeckPickerTrayDisplay __instance, Exception __exception, VisualsFormatType __0, bool __state)
+    private static Exception StandardModeDone(DeckPickerTrayDisplay __instance, Exception __exception, VisualsFormatType __0, (bool classic, bool casual) __state)
     {
         NativeUIProjection.PickerSwitchActive = false;
         var target = switchingFormat;
@@ -184,7 +184,7 @@ internal static class NativeFormatLock
                     : target == FormatType.FT_CLASSIC ? LocalProfile.ClassicFormat
                     : target == FormatType.FT_WILD ? LocalProfile.WildFormat
                     : LocalProfile.StandardFormat;
-                NativeUIProjection.RememberPlayMode(profile, casual, format, __state, NativeLoanerPicker.ReloadForGroupChange);
+                NativeUIProjection.RememberPlayMode(profile, casual, format, __state.classic, NativeLoanerPicker.ReloadForGroupChange, __state.casual);
             }
             catch (Exception error) { log?.LogWarning("NATIVE_FORMAT " + error.Message); }
         }
@@ -255,7 +255,9 @@ internal static class NativeFormatLock
     {
         log?.LogWarning(reason);
         NativeUIProjection.DisableClassicPicker(NativeUIProbe.LocalDeckFormat == FormatType.FT_CLASSIC,
-            () => Restore(LocalLadder.Profile), NativeLoanerPicker.ReloadForGroupChange);
+            NativeUIProjection.ClassicInOrdinaryPlay(NativeLoanerPicker.Ready, NativeUIProjection.CasualPlayMode)
+                && LocalLadder.Profile?.StarterGroupClaimed(true) == false,
+            () => Restore(LocalLadder.Profile), NativeLoanerPicker.ReloadPlay);
     }
 
     private static void ReportClassicUnavailable()

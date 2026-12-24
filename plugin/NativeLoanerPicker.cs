@@ -51,6 +51,8 @@ internal static class NativeLoanerPicker
                 prefix: new HarmonyMethod(typeof(NativeLoanerPicker), nameof(BeforeTray)));
             harmony.Patch(Required(typeof(LoanerDeckDisplay), "Awake"),
                 prefix: new HarmonyMethod(typeof(NativeLoanerPicker), nameof(BeforePicker)));
+            harmony.Patch(Required(typeof(DeckPickerTrayDisplay), "GetLastChosenDeckId"),
+                postfix: new HarmonyMethod(typeof(NativeLoanerPicker), nameof(PreferClassicLoaners)));
             harmony.Patch(Required(typeof(DeckPickerTrayDisplay), "SetupDeckPages", new[] { typeof(List<CollectionDeck>) }),
                 prefix: new HarmonyMethod(typeof(NativeLoanerPicker), nameof(OrdinaryPages)));
             harmony.Patch(Required(typeof(DeckTrayDeckListContent), "GetActiveDecks"),
@@ -95,7 +97,7 @@ internal static class NativeLoanerPicker
         try { Withdraw(); } catch { }
     }
 
-    private static void Sync()
+    private static void Sync(bool settingUpPages = false)
     {
         if (!Ready) return;
         try
@@ -106,7 +108,12 @@ internal static class NativeLoanerPicker
                 return;
             }
             var manager = FreeDeckMgr.Get();
-            if (manager == null) { if (projected) Withdraw(); return; }
+            if (manager == null)
+            {
+                if (settingUpPages) throw new InvalidOperationException("Loaner manager unavailable during page setup.");
+                if (projected) Withdraw();
+                return;
+            }
             if (!BuildDecks()) { if (projected) Withdraw(); return; }
             var map = loanerDecksField.GetValue(manager) as Dictionary<int, CollectionDeck>;
             var templateMap = loanerTemplatesField.GetValue(manager) as Dictionary<int, DeckTemplateDbfRecord>;
@@ -166,7 +173,7 @@ internal static class NativeLoanerPicker
         foreach (int slot in slots)
         {
             LocalDeck starter = NativeUIProjection.StarterForSlot(slot);
-            if (starter == null) return false;
+            if (starter == null) throw new InvalidOperationException("Loaner slot unavailable: " + slot);
             string key = starter.Id;
             if (!NativeUIProbe.TryGetProjectedStarterDeck(key, out CollectionDeck deck) || deck == null)
                 throw new InvalidOperationException("Projected starter is unavailable: " + key);
@@ -242,7 +249,13 @@ internal static class NativeLoanerPicker
     // once in Awake, so crossing the Classic boundary needs a fresh tray and detail widget.
     internal static void ReloadForGroupChange()
     {
-        if (!Ready || !NativeUIProbe.IsPlayLoanerContext(true)) return;
+        if (Ready) ReloadPlay();
+    }
+
+    // Ordinary pages also need rebuilding when Classic controls fail during tray fallback.
+    internal static void ReloadPlay()
+    {
+        if (!NativeUIProbe.IsPlayLoanerContext(true)) return;
         if (projected && projectedFormat != NativeUIProbe.LocalDeckFormat)
         {
             try { Withdraw(); }
@@ -254,12 +267,20 @@ internal static class NativeLoanerPicker
         scene.ReloadMode();
     }
 
+    private static void PreferClassicLoaners(ref long __result)
+    {
+        if (!Ready || !projected || !NativeUIProbe.IsPlayLoanerContext(true)) return;
+        __result = NativeUIProjection.InitialPlayDeck(__result,
+            projectedFormat == PegasusShared.FormatType.FT_CLASSIC,
+            SceneMgr.Get().GetPrevMode() == SceneMgr.Mode.TOURNAMENT);
+    }
+
     private static void OrdinaryPages(ref List<CollectionDeck> __0)
     {
-        Sync();
+        Sync(settingUpPages: true);
         if (__0 == null || !NativeUIProbe.IsPlayLoanerContext(true)) return;
         __0 = NativeUIProjection.FilterOrdinaryStarterDecks(__0, deck => deck?.ID ?? 0, LocalLadder.Profile,
-            projected, casual: NativeUIProjection.CasualPlayMode && NativeUIProbe.LocalDeckFormat != PegasusShared.FormatType.FT_CLASSIC);
+            Ready, casual: NativeUIProjection.CasualPlayMode && NativeUIProbe.LocalDeckFormat != PegasusShared.FormatType.FT_CLASSIC);
     }
 
     // The manager retains the originals for selection and cosmetics, even after a claim.
@@ -273,7 +294,7 @@ internal static class NativeLoanerPicker
     {
         if (__result != null && CollectionContext)
             __result = NativeUIProjection.FilterOrdinaryStarterDecks(__result, deck => deck?.ID ?? 0,
-                LocalLadder.Profile, PersonalCollection);
+                LocalLadder.Profile, PersonalCollection, collection: true);
     }
 
     private static void CollectionCount(ref int __0)
@@ -336,6 +357,7 @@ internal static class NativeLoanerPicker
         try
         {
             var profile = LocalLadder.Profile;
+            if (profile.PackRevealPending) { Notice("Finish the pending pack reveal first."); return false; }
             var starter = SelectedStarter(__instance);
             if (starter == null) { Notice("Select an available loaner first."); return false; }
             string blocker = NativeUIProbe.PersonalDeckBlocker();

@@ -603,6 +603,13 @@ internal static partial class NativeUIProbe
             contents.Add(content);
         }
         Publish(headers);
+        // Suppress the first-visit page reset so returning to Play preserves selection for Rematch.
+        if (ClientChecks.LoanerBindingsAvailable)
+        {
+            EnsurePreference(GameSaveKeyId.RETURNING_PLAYER_EXPERIENCE);
+            SaveLocal(new GameSaveDataManager.SubkeySaveRequest(GameSaveKeyId.RETURNING_PLAYER_EXPERIENCE,
+                GameSaveKeySubkeyId.HAS_SEEN_LOANER_DECKS_ON_FIRST_LOGIN_TRIAL_START, 1L));
+        }
         EnsurePreference(GameSaveKeyId.COLLECTION_MANAGER); EnsurePreference(GameSaveKeyId.PLAYER_FLAGS);
         NativeArena.TryBootstrap();
         SaveLocal(new GameSaveDataManager.SubkeySaveRequest(GameSaveKeyId.PLAYER_FLAGS, GameSaveKeySubkeyId.PLAYER_FLAGS_HAS_UNLOCKED_ARENA, 1L));
@@ -2807,8 +2814,16 @@ internal static partial class NativeUIProbe
 
     // Keep these members after MassBoosterOpened. The binding scanner pins its generated iterator name.
     // Collection hides the starter slots, but the native manager still needs space for them.
-    internal static int DisplayedDeckLimit(int retail) => active && NativeLoanerPicker.PersonalCollection
-        ? NativeUIProjection.MaximumPersonalDecks : DeckTraySlots(retail);
+    internal static int DisplayedDeckLimit(int retail)
+    {
+        try
+        {
+            if (active && ClientChecks.LoanerBindingsAvailable && NativeLoanerPicker.PersonalCollection)
+                return NativeUIProjection.MaximumPersonalDecks;
+        }
+        catch (Exception) { } // Transpiled callers must still get the normal tray limit.
+        return DeckTraySlots(retail);
+    }
 
     internal static void ProjectClaimedStarter(LocalCustomDeck saved)
     {
