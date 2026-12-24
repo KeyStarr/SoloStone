@@ -430,6 +430,14 @@ namespace SabberStoneCore.Model.Entities
             if (aura != null) Power.Aura?.Activate(this);
         }
 
+        internal void SuspendAuraForWeaponStorage()
+        {
+            // Removing an aura normally retires the attachment; the borrowed weapon retains it.
+            _rebindingController = true;
+            try { OngoingEffect?.Remove(); Game.AuraUpdate(); }
+            finally { _rebindingController = false; }
+        }
+
 		public void Remove()
 		{
             if (_rebindingController) return;

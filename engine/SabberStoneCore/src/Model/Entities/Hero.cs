@@ -217,6 +217,30 @@ namespace SabberStoneCore.Model.Entities
 			UpdateAttackReadinessAfterAttackLimitChange(previousLimit);
 		}
 
+        internal Weapon DetachBorrowedWeapon()
+        {
+            var weapon = Weapon;
+            if (weapon == null) return null;
+            int previousLimit = AttackLimit;
+            int attack = weapon.AttackDamage;
+            Actions.WeaponBorrowRules.SuspendBindings(weapon);
+            foreach (var actor in weapon.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
+                Actions.WeaponBorrowRules.SuspendBindings(actor);
+            Weapon = null;
+            EquippedWeapon = 0;
+            weapon.PublishArmorAttackChange(attack);
+            UpdateAttackReadinessAfterAttackLimitChange(previousLimit);
+            return weapon;
+        }
+
+        internal void RestoreBorrowedWeapon(Weapon weapon)
+        {
+            Actions.WeaponBorrowRules.ResumeBindings(weapon);
+            foreach (var actor in weapon.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
+                Actions.WeaponBorrowRules.ResumeBindings(actor);
+            AddWeapon(weapon);
+        }
+
 		public override IPlayable Clone(in Controller controller)
 		{
 			return new Hero(in controller, this);

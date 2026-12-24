@@ -119,6 +119,7 @@ namespace SabberStoneCore.Model.Zones
                     }
                     if (this.Any(card => card.Card.Shatter != null)) ShatterRules.StabilizeHand(Controller);
                     QuestRules.CombineHeldRewards(Controller);
+                    CardSets.Client.Sets.Wild.BadlandsHandCards.FillMurlocs(Controller);
                 } while (_cardStateEntries.Count != 0);
                 CardSets.Client.Sets.GennCursedKing.Refresh(Controller);
             }

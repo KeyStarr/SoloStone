@@ -31,8 +31,8 @@ namespace SabberStoneCore.Kettle
         public const GameTag SummonSourceTag = (GameTag)1254;
         // Older decision tags belong to frozen engine histories; native transport filters their full range.
         internal static Dictionary<GameTag, int> SnapshotTags(IDictionary<GameTag, int> tags) =>
-            tags.Where(pair => !Actions.TurnQueueRules.IsInternalTag(pair.Key) && !Actions.RepeatRules.IsInternalTag(pair.Key) && pair.Key != Actions.OutcastRules.PlayedFromEdgeTag && !Actions.LeylineRules.IsInternalTag(pair.Key) && !Actions.ShatterRules.IsInternalTag(pair.Key) && !Actions.HandProgressRules.IsInternalTag(pair.Key)
-                && !Actions.CardClassRules.IsInternalTag(pair.Key) && !IsPrivateAdventureTag(pair.Key))
+            tags.Where(pair => !Actions.TurnQueueRules.IsInternalTag(pair.Key) && !Actions.RepeatRules.IsInternalTag(pair.Key) && pair.Key != Actions.OutcastRules.PlayedFromEdgeTag && pair.Key != Actions.QuickdrawRules.PrimaryTag && pair.Key != Actions.WeaponBorrowRules.BindingState && !Actions.LeylineRules.IsInternalTag(pair.Key) && !Actions.ShatterRules.IsInternalTag(pair.Key) && !Actions.HandProgressRules.IsInternalTag(pair.Key)
+                && !Actions.CardClassRules.IsInternalTag(pair.Key) && !Actions.ExcavateRules.IsInternalTag(pair.Key) && !IsPrivateAdventureTag(pair.Key))
                 .ToDictionary(pair => pair.Key, pair => pair.Value);
 
         private static bool IsPrivateAdventureTag(GameTag tag) =>
@@ -154,14 +154,14 @@ namespace SabberStoneCore.Kettle
                 // Match ordinary snapshots: definition metadata (e.g. Smoldering IMMOLATING) is not live actor state.
                 // Printed client fields use NativeMatch's normal projection; instance zeros still undo gameplay changes.
                 foreach (var tag in playable.NativeTags.Keys)
-                    if (tag != Actions.OutcastRules.PlayedFromEdgeTag) tags[tag] = playable[tag];
+                    if (tag != Actions.OutcastRules.PlayedFromEdgeTag && tag != Actions.QuickdrawRules.PrimaryTag && tag != Actions.WeaponBorrowRules.BindingState) tags[tag] = playable[tag];
                 // A scoped printing can change real state (e.g. text counters); freeze only its differences from the registry.
                 Card registered = null;
                 try { registered = Cards.FromId(playable.Card.Id); }
                 catch (KeyNotFoundException) { }
                 if (registered != null && !ReferenceEquals(registered, playable.Card))
                     foreach (var tag in playable.Card.Tags.Keys.Concat(registered.Tags.Keys).Distinct())
-                        if (playable.Card[tag] != registered[tag] && tag != Actions.OutcastRules.PlayedFromEdgeTag)
+                        if (playable.Card[tag] != registered[tag] && tag != Actions.OutcastRules.PlayedFromEdgeTag && tag != Actions.QuickdrawRules.PrimaryTag && tag != Actions.WeaponBorrowRules.BindingState)
                             tags[tag] = playable[tag];
                 tags[GameTag.COST] = playable.Cost;
                 if (playable.Card[Actions.HeraldRules.Keyword] > 0 || Actions.HeraldRules.IsSoldier(playable.Card))

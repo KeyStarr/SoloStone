@@ -585,7 +585,7 @@ namespace SabberStoneCore.Model.Entities
 				}
 
 				// check if we need a target and there are some
-				if (Card.MustHaveTargetToPlay && !HasAnyValidPlayTargets)
+				if (Actions.QuickdrawRules.RequiresTarget(this, Card) && !HasAnyValidPlayTargets)
 				{
 					Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable", !Game.Logging ? "" : $"{this} isn't playable, because need valid target and we don't have one.");
 					return false;

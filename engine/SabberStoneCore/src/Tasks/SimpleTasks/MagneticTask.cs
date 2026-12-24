@@ -21,18 +21,32 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 {
 	public class MagneticTask : SimpleTask
 	{
+        private readonly Race _additionalHostRace;
+        private readonly string _attachmentId;
+        public MagneticTask() : this(Race.INVALID) { }
+        public MagneticTask(Race additionalHostRace, string attachmentId = null) { _additionalHostRace=additionalHostRace; _attachmentId=attachmentId; }
+
+        internal static bool CanHost(Minion source, Minion host)
+        {
+            if(host==null || host.Untouchable || host.ToBeDestroyed || host.IsDead || host.Controller!=source.Controller) return false;
+            return host.IsRace(Race.MECHANICAL) ||
+                source.Power?.PowerTask is MagneticTask magnetic && magnetic._additionalHostRace != Race.INVALID && host.IsRace(magnetic._additionalHostRace);
+        }
+
+        // TITANS attachment actors are identified by their reviewed public card facts.
+        internal static bool IsSparkbot(Minion source) => source.Card.Id is "TTN_719t" or "TTN_719t1" or
+            "TTN_719t2" or "TTN_719t3" or "TTN_719t4" or "TTN_719t5" or "TTN_719t6" or "TTN_719t7";
+
 		internal static bool CanAttach(Minion source) => source.Card.Modular && source.Power?.PowerTask is MagneticTask
-			&& source.Controller.BoardZone.AnyInteractable(IsMech);
+			&& source.Controller.BoardZone.AnyInteractable(host=>CanHost(source,host));
 
 		internal static Minion HostAt(Minion source, int slot)
 		{
 			var board = source.Controller.BoardZone;
 			return source.Card.Modular && slot >= 0 && slot < board.SlotCount
-				&& board.GetSlot(slot) is Minion host && IsMech(host) ? host : null;
+				&& board.GetSlot(slot) is Minion host && CanHost(source,host) ? host : null;
 		}
 
-		private static bool IsMech(Minion minion) => !minion.Untouchable && !minion.ToBeDestroyed
-			&& minion.IsRace(Race.MECHANICAL);
 
 		public override TaskState Process(in Game game, in Controller controller, in IEntity source,
 			in IPlayable target,
@@ -57,11 +71,13 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			if (game.History)
 				s[GameTag.TAG_SCRIPT_DATA_NUM_1] = t.Id;
 
-			Generic.AddEnchantmentBlock(game, Cards.FromId(s.Card.Id + "e"), s, t, s.AttackDamage,
+            Card attachment = IsSparkbot(s) ? Cards.FromId(s.Card.Id.Replace("TTN_719t", "TTN_719e"))
+                : Cards.FromId((s.Power.PowerTask as MagneticTask)?._attachmentId ?? s.Card.Id + "e");
+            Generic.AddEnchantmentBlock(game, attachment, s, t, s.AttackDamage,
 				s.BaseHealth, 0);
 
 			// Aggregate triggers
-			if (s.Power.Trigger != null)
+			if (s.Power.Trigger != null && attachment.Power.Trigger == null)
 			{
 				if (t.ActivatedTrigger != null)
 				{

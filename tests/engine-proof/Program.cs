@@ -297,6 +297,9 @@ if (args.Contains("--cross-class-only"))
     return;
 }
 
+if (args.Contains("--native-titans-only")) { NativeTitansProof.Run(); return; }
+if (args.Contains("--forge-only")) { ForgeProof.Run(); return; }
+
 if (args.Contains("--prepare-only"))
 {
     PrepareProof.Run();
@@ -747,6 +750,8 @@ HeraldProof.Run();
 CrossClassPlayabilityProof.Run(keywordOnly: false); // ~10 s for every implemented collectible: no sample mode
 ColossalProof.Run();
 FabledProof.Run();
+ForgeProof.Run();
+NativeTitansProof.Run();
 PrepareProof.Run();
 OutcastProof.Run();
 StateTaskListDeterminismProof.Run();

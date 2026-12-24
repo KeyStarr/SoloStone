@@ -108,7 +108,7 @@ namespace SabberStoneCore.Actions
 					// A trigger canceled combat after a valid attack was accepted.
 					return true;
 				}
-                if (PastColossalCombat.Replace(source, historyAttack.IsForced))
+                if (PastColossalCombat.Replace(source, historyAttack.IsForced) || CardSets.Client.Sets.Wild.BadlandsGangCards.ReplaceAttack(source, historyAttack.IsForced))
                 {
                     historyAttack.SetTarget((ICharacter)g.CurrentEventData.EventTarget);
                     historyAttack.Finish(false);

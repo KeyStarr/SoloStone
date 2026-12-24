@@ -661,6 +661,10 @@ namespace SabberStoneCore.Model
             }
             if (Model.Rewind.TimeResetRules.TryExecuteTemporalLoop(this, gameTask))
                 return true;
+            if (gameTask is ForgeCardTask forge && (forge.Game != this || forge.DecisionId != _optionsDecisionId)) return false;
+            if (gameTask is ActivateTitanTask titanActivation &&
+                (titanActivation.Game != this || titanActivation.DecisionId != _optionsDecisionId ||
+                 !TitanRules.CanUse(titanActivation.Controller,titanActivation.Source as Minion,titanActivation.ChooseOne,titanActivation.ActionTarget))) return false;
             if (gameTask is ActivateOldGodTask godActivation &&
                 (godActivation.Game != this || godActivation.DecisionId != _optionsDecisionId ||
                  !(godActivation.Source is Minion god) || !OldGodRules.CanActivate(godActivation.Controller, god))) return false;
@@ -1300,6 +1304,11 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public void FinishMainStartTriggers()
 		{
+            if (!Actions.StartOfTurnDecisionRules.Run(CurrentPlayer))
+            {
+                if (Resolution.HasSuspendedEffect) this[Objectives.ObjectiveState.PendingStart] = 2;
+                return;
+            }
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, CurrentPlayer.Id, "", 8, 0, effectIndex: -1));
 
@@ -1743,6 +1752,7 @@ namespace SabberStoneCore.Model
             CardSets.Client.Sets.Isiset.Refresh(this);
             Actions.DormantRules.CheckConditions(this);
             Actions.CombatRules.RefreshIgnoreTaunt(this);
+            Actions.TitanRules.Refresh(this);
             RefreshHistoryDisplays();
         }
 

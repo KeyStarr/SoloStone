@@ -250,6 +250,13 @@ namespace SabberStoneCore.Actions
 
         internal static void SpendMana(Controller payer,IPlayable source,int amount,HistoryPaymentKind? kind=null,bool preserveZeroWrites=false)
         {
+            SpendManaResources(payer,amount,preserveZeroWrites);
+            payer.Game.Facts.Paid(payer,source,amount,action:kind);
+            CardSets.Client.Sets.Isiset.SpellManaPaid(payer, source, amount);
+        }
+
+        internal static void SpendManaResources(Controller payer,int amount,bool preserveZeroWrites=false)
+        {
             if(amount<0) throw new ArgumentOutOfRangeException(nameof(amount));
             if(amount>0 || preserveZeroWrites)
             {
@@ -258,8 +265,6 @@ namespace SabberStoneCore.Actions
                 payer.UsedMana+=amount-temporary;
                 payer.TotalManaSpentThisGame+=amount;
             }
-            payer.Game.Facts.Paid(payer,source,amount,action:kind);
-            CardSets.Client.Sets.Isiset.SpellManaPaid(payer, source, amount);
         }
 
 		public static Func<Controller, Game, Hero, ICharacter, int, bool> PlayHero
@@ -541,6 +546,7 @@ namespace SabberStoneCore.Actions
 
                     // Standalone Manathirst effects resolve once, after all Battlecry grants.
                     ManathirstRules.Enqueue(minion, target);
+                    QuickdrawRules.Enqueue(minion, target);
 					OverloadBlock(EitherSideRules.Supports(minion.Card) ? minion.Controller : c, minion, game.History);
 
 					game.ProcessTasks();

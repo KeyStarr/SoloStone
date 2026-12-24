@@ -67,7 +67,7 @@ namespace SabberStoneCore.Model.Entities
             }
 			if (target == null)
 			{
-				if (Card.MustHaveTargetToPlay)
+				if (Actions.QuickdrawRules.RequiresTarget(this, Card))
 				{
 					// target reqiuired for this card
 					Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Targeting", !Game.Logging ? "" :

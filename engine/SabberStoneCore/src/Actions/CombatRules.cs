@@ -129,6 +129,10 @@ namespace SabberStoneCore.Actions
 
         // Bolf redirects the remaining hit in PREDAMAGE. Leave its amount intact, regardless of the minions' play order.
         // Otherwise Animated Armor caps the whole hit, including the portion absorbed by Armor.
+        internal static int CapMinionDamage(Minion target, int damage)
+            => damage > 2 && target.Controller.BoardZone.AnyInteractable(m => m.Card.Id == "TTN_858"
+                && !m.IsSilenced && !m.IsDead && !m.ToBeDestroyed) ? 2 : damage;
+
         internal static int CapHeroDamage(Hero target, int damage)
         {
             if (target == null || damage <= 0) return damage;

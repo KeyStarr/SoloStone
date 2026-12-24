@@ -462,6 +462,7 @@ namespace SabberStoneCore.Model.Entities
 					return 0;
 				}
 			}
+            if (minion != null) amount = game.CurrentEventData.EventNumber = Actions.CombatRules.CapMinionDamage(minion, amount);
 			if (IsImmune)
 			{
 				game.TaskQueue.EndEvent();
