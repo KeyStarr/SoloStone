@@ -33,7 +33,7 @@ namespace SoloStone
         readonly SkinFooter footer = new SkinFooter { Name = "launcher.footer" };
         readonly LegalPanel legal = new LegalPanel();
         readonly Ornament sep1 = new Ornament { Name = "launcher.sep1" }, sep2 = new Ornament { Name = "launcher.sep2" };
-        readonly Label fanNotice = new Label { Name = "launcher.fan-notice", Text = Texts.FanNotice, AutoSize = false, UseMnemonic = false, TextAlign = ContentAlignment.MiddleCenter, BackColor = Skin.LegalFill, ForeColor = Skin.Tint(255,112,124,146) };
+        readonly Label fanNotice = new Label { Name = "launcher.fan-notice", AutoSize = false, UseMnemonic = false, TextAlign = ContentAlignment.MiddleCenter, BackColor = Skin.LegalFill, ForeColor = Skin.Tint(255,112,124,146) };
         readonly LinkLabel freeNotice;
 
         // ---- launcher content (same names and roles as before) ----
@@ -97,6 +97,11 @@ namespace SoloStone
             pillButtons = new[] { skip, installUpdate, updateNow, later, skipVersion, changeProtection, upgradeRecheck, upgradeGo, upgradeCancel, uninstallGo, uninstallKeep, rollback, restore, backupSaves, restoreSaves, upgradeClient, deleteClientBackup, firewall, uninstall, themeButton, savesButton };
             checkBoxes = new[] { accept, upgradeAccept, deleteSaves, switchBox };
             footer.BackColor = Skin.BarFill; legal.BackColor = Skin.LegalFill;
+            fanNotice.SetText(Texts.FanNotice);
+            // The notices keep their official roles: the fan notice is always shown, and the anti-scam link is docked
+            // to the bottom strip. Skinned layout groups them in LegalPanel (the classic order was
+            // Controls.Add(footer); Controls.Add(freeNotice); Controls.Add(header);) so they survive every status change.
+            foreach (var c in new Control[] { uninstallButtons, fanNotice }) c.TabStop = false;
 
             Icon = Ui.AppIcon(); Name = "launcher"; Text = Texts.AppName; StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.None; AutoScaleMode = AutoScaleMode.None; KeyPreview = true; MaximizeBox = false;
@@ -104,13 +109,17 @@ namespace SoloStone
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
             freeNotice = new LinkLabel {
-                Name = "launcher.free-notice", Text = Texts.FreeNotice, AutoSize = false, UseMnemonic = false,
+                Name = "launcher.free-notice", Text = Texts.FreeNotice, Dock = DockStyle.Bottom, AutoSize = false, UseMnemonic = false,
                 BackColor = Skin.LegalFill, TextAlign = ContentAlignment.MiddleCenter, ForeColor = Skin.Tint(255,138,150,174),
                 LinkArea = new LinkArea(Texts.FreeNoticePrefix.Length, Texts.ProjectLinkText.Length),
                 LinkColor = Skin.Tint(255,228,192,122), ActiveLinkColor = Skin.Tint(255,255,238,190), VisitedLinkColor = Skin.Tint(255,228,192,122)
             };
             freeNotice.LinkClicked += (s, e) => {
-                OpenExternal(Texts.ProjectUrl);
+                try { Process.Start(new ProcessStartInfo(Texts.ProjectUrl) { UseShellExecute = true })?.Dispose(); }
+                catch (Win32Exception) {
+                    model.Info(Loc.F("Could not open the browser. Visit {0}", Texts.ProjectUrl));
+                    Render();
+                }
             };
 
             // text blocks sit on the flat obsidian panel
@@ -141,6 +150,7 @@ namespace SoloStone
             panel.Controls.Add(stack);
 
             legal.Fan = fanNotice; legal.Free = freeNotice;
+            freeNotice.Dock = DockStyle.None; // LegalPanel places both notices itself
             legal.Controls.Add(fanNotice); legal.Controls.Add(freeNotice);
             legal.Dock = DockStyle.Bottom; footer.Dock = DockStyle.Bottom;
 
@@ -500,7 +510,10 @@ namespace SoloStone
             news.SetLoading();
             Task.Run(() => {
                 List<FeedRelease> list = null;
-                try { list = ReleaseFeed.Fetch(); } catch { }
+                try {
+                    string atom = ops.FetchReleaseFeedText();
+                    if (!string.IsNullOrEmpty(atom)) list = ReleaseFeed.Parse(atom);
+                } catch { }
                 Ui.Post(this, () => {
                     if (IsDisposed) return;
                     feedBusy = false;
@@ -676,9 +689,9 @@ namespace SoloStone
                     if (IsDisposed) return;
                     if (string.Equals(ov, "themes", StringComparison.OrdinalIgnoreCase)) OpenThemeOverlay();
                     else if (string.Equals(ov, "saves", StringComparison.OrdinalIgnoreCase)) OpenSaveOverlay();
-                    // Diagnostics only: SOLOSTONE_TEST_APPLY=1 replays "apply theme while the sheet is open, then close"
+                    // Diagnostics only: SOLOSTONE_DIAG_APPLY=1 replays "apply theme while the sheet is open, then close"
                     // and records whether the footer buttons are clickable again afterwards.
-                    if (Environment.GetEnvironmentVariable("SOLOSTONE_TEST_APPLY") == "1" && overlay != null)
+                    if (Environment.GetEnvironmentVariable("SOLOSTONE_DIAG_APPLY") == "1" && overlay != null)
                     {
                         ApplyThemeLive();
                         string during = "during=" + themeButton.Enabled + "," + savesButton.Enabled;

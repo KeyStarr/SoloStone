@@ -5,7 +5,6 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
-using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -26,23 +25,20 @@ namespace SoloStone
         public const string FeedUrl = "https://github.com/KeyStarr/SoloStone/releases.atom";
         public const string ReleasesUrl = "https://github.com/KeyStarr/SoloStone/releases";
 
-        // Blocking; call from a background thread. Returns null when GitHub cannot be reached.
-        public static List<FeedRelease> Fetch(int timeoutMs = 9000)
+        // The feed is downloaded by WindowsLauncherOps.FetchReleaseFeedText (the window code's one
+        // network entry); this file only parses text, so it stays free of any network reference.
+        static string HtmlDecode(string s)
         {
-            try
-            {
-                var req = (HttpWebRequest)WebRequest.Create(FeedUrl);
-                req.UserAgent = "SoloStone-Launcher";
-                req.Accept = "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8";
-                req.Timeout = timeoutMs;
-                req.ReadWriteTimeout = timeoutMs;
-                req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-                using (var resp = req.GetResponse())
-                using (var stream = resp.GetResponseStream())
-                using (var reader = new StreamReader(stream, Encoding.UTF8))
-                    return Parse(reader.ReadToEnd());
-            }
-            catch (Exception) { return null; }
+            if (string.IsNullOrEmpty(s)) return "";
+            s = s.Replace("&lt;", "<").Replace("&gt;", ">").Replace("&quot;", "\"").Replace("&#39;", "'").Replace("&#x27;", "'").Replace("&nbsp;", "\u00a0").Replace("&amp;", "&");
+            s = Regex.Replace(s, @"&#x([0-9a-fA-F]+);", m => {
+                int v;
+                return int.TryParse(m.Groups[1].Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v) && v > 0 && v <= 0x10FFFF && (v < 0xD800 || v > 0xDFFF) ? char.ConvertFromUtf32(v) : m.Value;
+            });
+            return Regex.Replace(s, @"&#([0-9]+);", m => {
+                int v;
+                return int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out v) && v > 0 && v <= 0x10FFFF && (v < 0xD800 || v > 0xDFFF) ? char.ConvertFromUtf32(v) : m.Value;
+            });
         }
 
         public static List<FeedRelease> Parse(string atom)
@@ -63,7 +59,7 @@ namespace SoloStone
                     var updated = node.SelectSingleNode("a:updated", ns);
                     var link = node.SelectSingleNode("a:link[@rel='alternate']/@href", ns) ?? node.SelectSingleNode("a:link/@href", ns);
                     var content = node.SelectSingleNode("a:content", ns);
-                    r.Title = title != null ? WebUtility.HtmlDecode(title.InnerText ?? "").Trim() : "";
+                    r.Title = title != null ? HtmlDecode(title.InnerText ?? "").Trim() : "";
                     r.Url = link != null ? (link.Value ?? "").Trim() : "";
                     DateTimeOffset when;
                     if (updated != null && DateTimeOffset.TryParse(updated.InnerText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out when)) r.Published = when;
@@ -92,14 +88,14 @@ namespace SoloStone
         {
             var lines = new List<string>();
             if (string.IsNullOrEmpty(html)) return lines;
-            string s = WebUtility.HtmlDecode(html);
+            string s = HtmlDecode(html);
             s = Regex.Replace(s, @"<h[1-6][^>]*>", "\n## ", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, @"</h[1-6]>", "\n", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, @"<li[^>]*>", "\n• ", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, @"</li>", "\n", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, @"</p>|<br\s*/?>|</ul>|</ol>|</div>|</blockquote>", "\n", RegexOptions.IgnoreCase);
             s = Regex.Replace(s, @"<[^>]+>", "");
-            s = WebUtility.HtmlDecode(s).Replace('\u00a0', ' ').Replace("\r", "");
+            s = HtmlDecode(s).Replace('\u00a0', ' ').Replace("\r", "");
             foreach (string raw in s.Split('\n'))
             {
                 string t = Regex.Replace(raw, @"[ \t]+", " ").Trim();

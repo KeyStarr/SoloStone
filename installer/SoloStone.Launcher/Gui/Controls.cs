@@ -48,6 +48,16 @@ namespace SoloStone
         }
     }
 
+    // Lets plain labels use the same SetText spelling as WrapText for one-shot wording updates.
+    internal static class LabelTextExtensions
+    {
+        public static void SetText(this Label label, string value)
+        {
+            value = value ?? "";
+            if (label != null && label.Text != value) label.Text = value;
+        }
+    }
+
     // Stacks its visible children top to bottom at the full width of the panel. Long content scrolls instead of clipping.
     internal sealed class Stack : Panel
     {

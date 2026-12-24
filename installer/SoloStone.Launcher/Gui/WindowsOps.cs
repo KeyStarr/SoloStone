@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Text;
 using System.Threading;
 
@@ -77,6 +78,23 @@ namespace SoloStone
         public bool AfterHelper => afterHelper;
         UpdateEngine Engine(Action<string> progress = null) => new UpdateEngine(root, new WindowsUpdateHost(root), progress);
         UpdateService NewService() => new UpdateService(root, UpdateConfig.Compiled(), new WebHttp(), Engine(), afterHelper);
+        // Official GitHub release feed for the launcher's news card; blocking, call from a background thread.
+        // This is the only request the window code makes outside the update service. Returns null when GitHub cannot be reached.
+        public string FetchReleaseFeedText(int timeoutMs = 9000) {
+            try {
+                var req = (HttpWebRequest)WebRequest.Create(ReleaseFeed.FeedUrl);
+                req.UserAgent = "SoloStone-Launcher";
+                req.Accept = "application/atom+xml, application/xml;q=0.9, text/xml;q=0.8";
+                req.Timeout = timeoutMs;
+                req.ReadWriteTimeout = timeoutMs;
+                req.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+                using (var resp = req.GetResponse())
+                using (var stream = resp.GetResponseStream())
+                using (var reader = new StreamReader(stream, Encoding.UTF8))
+                    return reader.ReadToEnd();
+            }
+            catch (Exception) { return null; }
+        }
         // Startup must be able to display the installation and the recovery
         // error even when cleanup fails. All other actions retry under the lease.
         public IDisposable Lease(bool startup = false) => Program.OpenLease(root, recover: !startup);
