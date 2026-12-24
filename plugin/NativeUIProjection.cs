@@ -509,6 +509,16 @@ internal static class NativeUIProjection
     internal static long InitialPlayDeck(long remembered, bool classicLoaners, bool playReload) =>
         classicLoaners && playReload ? 0L : remembered;
 
+    // Loaner deckboxes carry DeckTemplateId instead of DeckID, so a remembered starter deck ID
+    // (for example after a restart or resumed results screen) resolves to its projected template ID.
+    internal static int RememberedLoanerTemplateId(long deckId, IEnumerable<KeyValuePair<int, long>> projected)
+    {
+        if (deckId == 0 || projected == null) return 0;
+        foreach (var pair in projected)
+            if (pair.Value == deckId && IsStarterTemplate(pair.Key)) return pair.Key;
+        return 0;
+    }
+
     internal static bool ClassicInOrdinaryPlay(bool pickerReady, bool casual) =>
         !pickerReady || casual || !LocalDecks.ClassicLoanersReady;
 

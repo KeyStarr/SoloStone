@@ -2825,6 +2825,14 @@ internal static partial class NativeUIProbe
         return DeckTraySlots(retail);
     }
 
+    internal static void RememberLoanerTemplate(int templateId)
+    {
+        if (!ClientChecks.LoanerBindingsAvailable || templateId <= 0 || GameSaveDataManager.Get() == null) return;
+        EnsurePreference(GameSaveKeyId.RETURNING_PLAYER_EXPERIENCE);
+        SaveLocal(new GameSaveDataManager.SubkeySaveRequest(GameSaveKeyId.RETURNING_PLAYER_EXPERIENCE,
+            GameSaveKeySubkeyId.LAST_LOANER_DECK_SELECTED_TEMPLATE_ID, templateId));
+    }
+
     internal static void ProjectClaimedStarter(LocalCustomDeck saved)
     {
         var manager = CollectionManager.Get();

@@ -255,7 +255,7 @@ internal static class NativeFormatLock
     {
         log?.LogWarning(reason);
         NativeUIProjection.DisableClassicPicker(NativeUIProbe.LocalDeckFormat == FormatType.FT_CLASSIC,
-            NativeUIProjection.ClassicInOrdinaryPlay(NativeLoanerPicker.Ready, NativeUIProjection.CasualPlayMode)
+            NativeUIProjection.ClassicInOrdinaryPlay(ClientChecks.LoanerBindingsAvailable && NativeLoanerPicker.Ready, NativeUIProjection.CasualPlayMode)
                 && LocalLadder.Profile?.StarterGroupClaimed(true) == false,
             () => Restore(LocalLadder.Profile), NativeLoanerPicker.ReloadPlay);
     }

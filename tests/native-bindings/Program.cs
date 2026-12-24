@@ -900,15 +900,18 @@ if (finalizerSignature.ReturnType != "Exception" || finalizerParameters.Length !
 if (!Calls(game, gameMetadata, Method(gameMetadata, "DeckPickerTrayDisplay", "SetSelectionAndPageFromOptions"))
         .Contains(("DeckPickerTrayDisplay", "GetLastChosenDeckId"))
     || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "PreferClassicLoaners"))
-        .Contains(("NativeUIProjection", "InitialPlayDeck")))
-    failures.Add("Classic landing page must use the native selection lookup");
+        .Contains(("NativeUIProjection", "InitialPlayDeck"))
+    || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "PreferClassicLoaners"))
+        .Contains(("NativeUIProjection", "RememberedLoanerTemplateId")))
+    failures.Add("Classic landing page and post-restart loaner selection must use the native selection lookup");
 // A retired format has no projected page, but the other group still belongs on its own page.
 if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "OrdinaryPages"))
         .Contains(("NativeLoanerPicker", "get_Ready")))
     failures.Add("OrdinaryPages must check picker availability independently of the current projection");
 if (Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "ReloadPlay"))
-        .Contains(("NativeLoanerPicker", "get_Ready")))
-    failures.Add("Classic control loss must be able to refresh ordinary pages after loaner failure");
+        .Contains(("NativeLoanerPicker", "get_Ready"))
+    || (Method(pluginMetadata, "NativeLoanerPicker", "Withdraw").ImplAttributes & MethodImplAttributes.NoInlining) == 0)
+    failures.Add("Classic control loss must refresh ordinary pages safely without inlining optional loaner types");
 // #37: the picker switch's finalizer clears the single-use switch flag even when the native body throws.
 var modeDone = Method(pluginMetadata, "NativeFormatLock", "StandardModeDone");
 var modeDoneSignature = modeDone.DecodeSignature(signatures, (object)null);

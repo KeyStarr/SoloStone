@@ -751,6 +751,17 @@ Check(NativeUIProjection.InitialPlayDeck(910000010L, true, true) == 0
     && NativeUIProjection.InitialPlayDeck(910000010L, true, false) == 910000010L
     && NativeUIProjection.InitialPlayDeck(900000215L, false, false) == 900000215L,
     "only a Play reload with Classic loaners defers owned selection to the loaner page");
+var loanerSlots = new[] {
+    new KeyValuePair<int, long>(NativeUIProjection.FirstStarterTemplateId, 900000215L),
+    new KeyValuePair<int, long>(NativeUIProjection.FirstStarterTemplateId + 11, 900000251L),
+    new KeyValuePair<int, long>(999, 900000299L)
+};
+Check(NativeUIProjection.RememberedLoanerTemplateId(900000215L, loanerSlots) == NativeUIProjection.FirstStarterTemplateId
+    && NativeUIProjection.RememberedLoanerTemplateId(900000251L, loanerSlots) == NativeUIProjection.FirstStarterTemplateId + 11
+    && NativeUIProjection.RememberedLoanerTemplateId(910000010L, loanerSlots) == 0
+    && NativeUIProjection.RememberedLoanerTemplateId(0L, loanerSlots) == 0
+    && NativeUIProjection.RememberedLoanerTemplateId(900000299L, loanerSlots) == 0,
+    "remembered starter deck IDs resolve only to projected starter template IDs");
 const string returning = "RETURNING_PLAYER_EXPERIENCE";
 const string seenLoaners = "HAS_SEEN_LOANER_DECKS_ON_FIRST_LOGIN_TRIAL_START";
 const string lastLoaner = "LAST_LOANER_DECK_SELECTED_TEMPLATE_ID";

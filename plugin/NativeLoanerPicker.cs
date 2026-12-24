@@ -148,6 +148,7 @@ internal static class NativeLoanerPicker
         catch (Exception error) { Disable("leaving Play", error); }
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static void Withdraw()
     {
         projected = false;
@@ -256,7 +257,7 @@ internal static class NativeLoanerPicker
     internal static void ReloadPlay()
     {
         if (!NativeUIProbe.IsPlayLoanerContext(true)) return;
-        if (projected && projectedFormat != NativeUIProbe.LocalDeckFormat)
+        if (ClientChecks.LoanerBindingsAvailable && projected && projectedFormat != NativeUIProbe.LocalDeckFormat)
         {
             try { Withdraw(); }
             catch (Exception error) { Disable("switching groups", error); }
@@ -273,6 +274,13 @@ internal static class NativeLoanerPicker
         __result = NativeUIProjection.InitialPlayDeck(__result,
             projectedFormat == PegasusShared.FormatType.FT_CLASSIC,
             SceneMgr.Get().GetPrevMode() == SceneMgr.Mode.TOURNAMENT);
+        try
+        {
+            int templateId = NativeUIProjection.RememberedLoanerTemplateId(__result,
+                decks.Select(pair => new KeyValuePair<int, long>(pair.Key, pair.Value.ID)));
+            if (templateId != 0) NativeUIProbe.RememberLoanerTemplate(templateId);
+        }
+        catch (Exception error) { log?.LogWarning("LOANER_PICKER selection cache failed: " + error.Message); }
     }
 
     private static void OrdinaryPages(ref List<CollectionDeck> __0)
