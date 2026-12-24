@@ -128,9 +128,19 @@ static class Program
         Check(FairPackRules.NewestSet == policy.NewestSet && FairPackRules.NewestSet == "ESCAPEFROM_VIOLET_HOLD", "Newest reward set comes from real pool");
         Check(!FairPackRules.IsKnown(null) && !FairPackRules.IsKnown("standard"), "Exact type identity");
         Check(FairPackRules.WildExpansionPackTypes.SequenceEqual(new[] {
-            "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
+            "RETURN_OF_THE_LICH_KING", "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
             "LOOTAPALOOZA", "ICECROWN", "UNGORO", "GANGS", "OG", "TGT", "GVG"
         }), "Wild expansion pack types appear newest to oldest");
+        const string lichKingPack = "RETURN_OF_THE_LICH_KING";
+        var lichKingCards = Cards.All.Where(c => c.Collectible && (int)c.Set == 1776
+            && (c.Id.StartsWith("RLK_", StringComparison.Ordinal) || c.Id.StartsWith("NX2_", StringComparison.Ordinal))).ToArray();
+        Check(lichKingCards.Length == 183 && lichKingCards.All(c => c.Implemented && FairPackRules.IsWildAdmitted(c.Id)),
+            "all March of the Lich King and Return to Naxxramas collectibles are implemented and admitted");
+        Check(FairPackRules.NativeBoosterId(lichKingPack) == 821 && FairPackRules.Eligible(lichKingPack, FairPackRules.RuleVersion)
+            .Select(c=>c.Id).OrderBy(id=>id, StringComparer.Ordinal).SequenceEqual(lichKingCards.Select(c=>c.Id).OrderBy(id=>id,StringComparer.Ordinal)),
+            "Lich King packs use exact regular booster ID and 183-card expansion pool");
+        Check(FairPackRules.HasWildPoolVersion(lichKingPack, 11) && !FairPackRules.HasWildPoolVersion(lichKingPack, 10),
+            "new expansion pack begins only at version eleven; old Wild pack records remain unchanged");
         foreach (string exp in FairPackRules.WildExpansionPackTypes)
         {
             var expPool = FairPackRules.Eligible(exp, FairPackRules.RuleVersion);

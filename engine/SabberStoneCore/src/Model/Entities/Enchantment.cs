@@ -226,7 +226,7 @@ namespace SabberStoneCore.Model.Entities
             invisible |= Actions.BonusEffects.HideGrant(card, creator);
             if (invisible) tags[GameTag.ENCHANTMENT_INVISIBLE] = 1;
 
-            bool follow = card.Id == "CAP_002e" || card.Id == "CAP_101e" || card.Id == "CAP_402e" || card.Id == "CAP_802e1";
+            bool follow = Actions.FollowRules.IsGrantCard(card.Id);
             if (follow) Actions.CardStateBoundary.EnrollAttachments(target);
 
 			var instance = new Enchantment(in controller, in card, in tags, in id)

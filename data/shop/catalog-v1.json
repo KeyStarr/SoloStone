@@ -29,6 +29,15 @@
       "Description": "Five Wild cards with at least one Rare or better."
     },
     {
+      "Id": "pack-return-of-the-lich-king",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "RETURN_OF_THE_LICH_KING",
+      "Description": "Five March of the Lich King cards with at least one Rare or better."
+    },
+    {
       "Id": "pack-black-temple",
       "Kind": "Pack",
       "Price": 100,
@@ -6646,6 +6655,50 @@
       "RecipeId": "wild-drg-embiggen-druid",
       "Format": "Wild",
       "Description": "Recipe plus missing Wild cards: Wild Embiggen Dragon Druid"
+    },
+    {
+      "Id": "recipe-wild-rlk-arcane-mage",
+      "Kind": "Recipe",
+      "NativeId": 142,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rlk-arcane-mage",
+      "Format": "Wild",
+      "Description": "Arcane Wyrm and Arcsplitter supply Arcane Bolts; apprentice discounts Arcane spells and Vexallus repeats them. Rommath recasts generated spells late."
+    },
+    {
+      "Id": "deck-wild-rlk-arcane-mage",
+      "Kind": "Deck",
+      "NativeId": 142,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rlk-arcane-mage",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: March Arcane Mage"
+    },
+    {
+      "Id": "recipe-wild-rlk-concoction-rogue",
+      "Kind": "Recipe",
+      "NativeId": 143,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rlk-concoction-rogue",
+      "Format": "Wild",
+      "Description": "Mix Concoctions with Potion Belt and Putricide, reduce their cost with Ghoulish Alchemist, and pressure with cheap cards."
+    },
+    {
+      "Id": "deck-wild-rlk-concoction-rogue",
+      "Kind": "Deck",
+      "NativeId": 143,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rlk-concoction-rogue",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: March Concoction Rogue"
     }
   ],
   "CosmeticsSource": {

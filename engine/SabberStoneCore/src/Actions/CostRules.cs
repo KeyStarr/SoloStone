@@ -20,6 +20,19 @@ namespace SabberStoneCore.Actions
         private static Enchantment[] OpponentHealthGrants(Controller controller) => controller.AppliedEnchantments?
             .Where(e => e.Card.Id == "EDR_489e1").ToArray() ?? Array.Empty<Enchantment>();
 
+        private static Enchantment[] ArmorGrants(Controller owner) => owner.AppliedEnchantments?
+            .Where(e=>e.Card.Id=="RLK_659e"&&e.ScriptTag1>0).ToArray()??Array.Empty<Enchantment>();
+
+        public static void GrantMinionArmor(IPlayable source)
+        {
+            var owner=source.Controller;
+            var before=Capture(owner.HandZone.OfType<Playable>());
+            var enchant=Enchantment.GetInstance(owner,source,owner,Cards.FromId("RLK_659e"),3);
+            enchant.CostPaymentAppliedAt=NextPaymentOrder(owner.Game);
+            enchant.ExpireAtEndOfTurn();
+            Publish(before);
+        }
+
         public static void GrantOpponentHealth(IPlayable source)
         {
             var owner = source.Controller;
@@ -359,6 +372,8 @@ namespace SabberStoneCore.Actions
                 }
             if (!(source is HeroPower) && source.Zone == payer.HandZone)
                 foreach (var grant in OpponentHealthGrants(payer)) Replace(OpponentHealth, grant.CostPaymentAppliedAt);
+            if (source is Minion && source.Zone == payer.HandZone)
+                foreach (var grant in ArmorGrants(payer)) Replace(CostPaymentKind.Armor, grant.CostPaymentAppliedAt);
             var rules = applied.OrderBy(r => r.Handle).ToArray();
             return new CostQuote(source.Id, payer.Id, Math.Max(0, amount), kind, rules.Select(r => r.Handle).ToArray());
         }
@@ -429,6 +444,15 @@ namespace SabberStoneCore.Actions
                 {
                     var before = Capture(payer.HandZone.OfType<Playable>());
                     foreach (var grant in grants) grant.Remove();
+                    Publish(before);
+                }
+            }
+            if (source is Minion && source.Zone == payer.HandZone)
+            {
+                var grants=ArmorGrants(payer);
+                if(grants.Length>0){
+                    var before=Capture(payer.HandZone.OfType<Playable>());
+                    foreach(var grant in grants)if(--grant[GameTag.TAG_SCRIPT_DATA_NUM_1]<=0)grant.Remove();
                     Publish(before);
                 }
             }

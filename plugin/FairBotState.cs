@@ -715,10 +715,14 @@ public sealed class FairBotState
                 || SabberStoneCore.Actions.PayloadRules.ReferencesEntity(host.Card, GameTag.TAG_SCRIPT_DATA_NUM_1)
                     && host[GameTag.TAG_SCRIPT_DATA_NUM_1] == c.Id))
             .Select(c => c.Id));
+        // Souleater's Scythe reveals the consumed identities only to its owner. Retain this explicit
+        // knowledge for their own Bound Soul search, never the opposing controller's pool.
+        var knownSouls = new HashSet<int>(SabberStoneCore.CardSets.Client.Sets.Wild.SouleatersScythe
+            .Souls(copyChooser).Select(c => c.Id));
         foreach (var actor in copy.IdEntityDic.Values.Where(c => !(c is Enchantment)
             && (c.Zone?.Type == EngineZone.SETASIDE || c[GameTag.ZONE] == (int)EngineZone.REMOVEDFROMGAME)
             && !exact && !offered.Contains(c.Id)
-            && !knownCrew.Contains(c.Id) && !displayedPayloads.Contains(c.Id)
+            && !knownCrew.Contains(c.Id) && !displayedPayloads.Contains(c.Id) && !knownSouls.Contains(c.Id)
             && (SabberStoneCore.Actions.PayloadRules.IsStored(c) || !visibleOffboard.Contains(c.Id)))) privateActors.Add(actor.Id);
         // Retain only the public queue membership, never original links or queue order.
         var retainedSlots = copyChooser.SetasideZone.Where(c => privateActors.Contains(c.Id)

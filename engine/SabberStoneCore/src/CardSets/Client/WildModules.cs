@@ -87,7 +87,10 @@ namespace SabberStoneCore.CardSets.Client
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_10bp"] = "HERO_10bp2";
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_11bp"] = "HERO_11bp2";
             Sets.Wild.WildDemonHunterCards.Apply(register);
+            Sets.Wild.SouleatersScythe.Apply(register);
             Sets.Wild.PathOfArthasCards.Apply(register);
+            Sets.Wild.MarchLichKingDeathCards.Apply(register);
+            Sets.Wild.MarchLichKingClassCards.Apply(register);
             Sets.Wild.WildDeathKnightCards.Apply(register);
             Sets.Wild.ScholomancePaladinCards.Apply(register);
             Sets.Wild.ScholomanceNeutralBCards.Apply(register);
@@ -103,6 +106,7 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.ScholomanceRogueWarlockCards.Apply(register);
             Sets.Wild.ScholomanceDruidShaman.Apply(register);
             Sets.Wild.ScholomanceHunterWarrior.Apply(register);
+            Sets.Wild.MarchLichKingRemainingCards.Apply(register);
             WildEffectHooks.PoisonousSpells = Sets.Wild.ScholomanceHunterWarrior.HasPoisonousSpells;
         }
     }

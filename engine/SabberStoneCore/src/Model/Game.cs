@@ -1299,7 +1299,12 @@ namespace SabberStoneCore.Model
 		/// decision (PendingStart == 2) is answered.
 		/// </summary>
 		public void FinishMainStartTriggers()
-		{
+        {
+            if (Actions.LichKingGuessRules.OpenNext(CurrentPlayer))
+            {
+                this[Objectives.ObjectiveState.PendingStart] = 2;
+                return;
+            }
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, CurrentPlayer.Id, "", 8, 0, effectIndex: -1));
 
