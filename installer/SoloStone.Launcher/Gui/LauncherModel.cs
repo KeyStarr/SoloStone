@@ -89,27 +89,26 @@ namespace SoloStone
         public bool CanRunClientUpgrade => Idle && UpgradeOpen && !UpgradeChecking && UpgradePlan != null && UpgradePlan.Ready
             && (!UpgradePlan.NeedsWarningConfirmation || UpgradeWarningConfirmed);
         public string UpgradeGoText => UpgradePlan?.SameBuild == true
-            ? (UpgradePlan.Space == UpgradeSpaceKind.NoRollbackOnly ? "Recopy without rollback" : "Recopy same build…")
-            : CoupledRelease != null ? "Update SoloStone and client copy" : UpgradePlan?.Space == UpgradeSpaceKind.NoRollbackOnly ? Texts.UpgradeClientNoRollback : Texts.UpgradeClientGo;
+            ? (UpgradePlan.Space == UpgradeSpaceKind.NoRollbackOnly ? Loc.T("Recopy without rollback") : Loc.T("Recopy same build…"))
+            : CoupledRelease != null ? Loc.T("Update SoloStone and client copy") : UpgradePlan?.Space == UpgradeSpaceKind.NoRollbackOnly ? Texts.UpgradeClientNoRollback : Texts.UpgradeClientGo;
         public string UpgradeStatusText {
             get {
-                if (UpgradeChecking) return "Checking Hearthstone folder and disk space…";
+                if (UpgradeChecking) return Loc.T("Checking Hearthstone folder and disk space…");
                 if (UpgradePlan == null) return CoupledRelease == null
-                    ? "Update Hearthstone in Battle.net, quit Battle.net, then check your folder."
-                    : "SoloStone " + CoupledRelease + " needs a new Hearthstone copy. Update Hearthstone in Battle.net, quit Battle.net, then check its folder.";
-                if (UpgradePlan.Problem != null) return UpgradePlan.Problem;
-                string found = UpgradePlan.SourceVerdict?.FoundVersion ?? "unknown";
-                string lead = UpgradePlan.NeedsWarningConfirmation
-                    ? UpgradePlan.SourceVerdict.Message + " "
-                    : "Ready to update your offline copy to Hearthstone " + found + ". ";
+                    ? Loc.T("Update Hearthstone in Battle.net, quit Battle.net, then check your folder.")
+                    : Loc.F("SoloStone {0} needs a new Hearthstone copy. Update Hearthstone in Battle.net, quit Battle.net, then check its folder.", CoupledRelease);
+                if (UpgradePlan.Problem != null) return Loc.T(UpgradePlan.Problem);
+                string found = UpgradePlan.SourceVerdict?.FoundVersion ?? Loc.T("unknown");
+                string warn = UpgradePlan.NeedsWarningConfirmation ? Loc.T(UpgradePlan.SourceVerdict.Message) : "";
+                string lead;
                 if (UpgradePlan.SameBuild)
-                    lead = "Both copies use Hearthstone " + Texts.Version(found, UpgradePlan.SourceVerdict.FoundBuild)
-                        + ". Update Hearthstone in Battle.net first for a newer version. Recopy only for repair or a language change. "
-                        + (UpgradePlan.NeedsWarningConfirmation ? UpgradePlan.SourceVerdict.Message + " " : "");
+                    lead = Loc.F("Both copies use Hearthstone {0}. Update Hearthstone in Battle.net first for a newer version. Recopy only for repair or a language change. ", Texts.Version(found, UpgradePlan.SourceVerdict.FoundBuild))
+                        + (UpgradePlan.NeedsWarningConfirmation ? warn + " " : "");
+                else
+                    lead = UpgradePlan.NeedsWarningConfirmation ? warn + " " : Loc.F("Ready to update your offline copy to Hearthstone {0}. ", found);
                 if (UpgradePlan.Space == UpgradeSpaceKind.NoRollbackOnly)
-                    return lead + "Not enough free space to keep a rollback backup: free up " + ClientUpgrade.Gb(UpgradePlan.ExtraBytesForRollback)
-                        + " and click Check again to keep rollback available, or choose \"" + UpgradeGoText + "\".";
-                return lead + "Your current " + (UpgradePlan.CurrentClientVersion ?? "client") + " copy will be kept as a rollback backup. Saves stay untouched.";
+                    return lead + Loc.F("Not enough free space to keep a rollback backup: free up {0} and click Check again to keep rollback available, or choose \"{1}\".", ClientUpgrade.Gb(UpgradePlan.ExtraBytesForRollback), UpgradeGoText);
+                return lead + Loc.F("Your current {0} copy will be kept as a rollback backup. Saves stay untouched.", UpgradePlan.CurrentClientVersion ?? Loc.T("client"));
             }
         }
         public bool CanSwitch => Idle && Installed && Report.UpdatesConfigured;

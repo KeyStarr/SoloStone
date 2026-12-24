@@ -64,7 +64,7 @@ namespace SoloStone
                 int nextGap = 0;
                 foreach (Control c in Controls) {
                     if (!c.Visible) continue;
-                    if (c is WrapText || c is Row || c is ProgressBar || c is FlowLayoutPanel) c.Width = width;
+                    if (c is WrapText || c is Row || c is SkinRow || c is SkinCheck || c is Ornament || c is SkinProgress || c is ProgressBar || c is FlowLayoutPanel) c.Width = width;
                     else if (c.AutoSize) c.MaximumSize = new Size(width, 0);
                     else c.Width = Math.Min(c.Width, width);
                     c.Left = x; c.Top = y + nextGap; y = c.Bottom;
