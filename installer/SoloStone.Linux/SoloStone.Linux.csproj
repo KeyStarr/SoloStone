@@ -29,6 +29,7 @@
     <Compile Include="../SoloStone.Launcher/ClientIdentity.cs" Link="Shared/ClientIdentity.cs" />
     <Compile Include="../SoloStone.Launcher/LabGuard.cs" Link="Shared/LabGuard.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/Texts.cs" Link="Shared/Texts.cs" />
+    <Compile Include="../SoloStone.Launcher/Gui/Loc.cs" Link="Shared/Loc.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/Messages.cs" Link="Shared/Messages.cs" />
   </ItemGroup>
 </Project>

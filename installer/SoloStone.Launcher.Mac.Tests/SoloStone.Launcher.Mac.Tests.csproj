@@ -44,6 +44,7 @@
     <Compile Include="../SoloStone.Launcher/UpdateEngine.cs" Link="Shared/UpdateEngine.cs" />
     <Compile Include="../SoloStone.Launcher/LaunchGate.cs" Link="Shared/LaunchGate.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/Texts.cs" Link="Shared/Texts.cs" />
+    <Compile Include="../SoloStone.Launcher/Gui/Loc.cs" Link="Shared/Loc.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/Messages.cs" Link="Shared/Messages.cs" />
     <Compile Include="../SoloStone.Launcher.Mac/MacHost.cs" />
     <Compile Include="../SoloStone.Launcher.Mac/MacInstaller.cs" />

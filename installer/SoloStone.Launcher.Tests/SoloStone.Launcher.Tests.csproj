@@ -60,6 +60,7 @@
     <Compile Include="../SoloStone.Linux/LinuxMessages.cs" Link="Linux/LinuxMessages.cs" />
     <!-- Window logic without any WinForms: wording, wizard and launcher models, and the pure part of the live-test hooks. -->
     <Compile Include="../SoloStone.Launcher/Gui/Texts.cs" Link="Gui/Texts.cs" />
+    <Compile Include="../SoloStone.Launcher/Gui/Loc.cs" Link="Gui/Loc.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/Messages.cs" Link="Gui/Messages.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/WizardModel.cs" Link="Gui/WizardModel.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/LauncherModel.cs" Link="Gui/LauncherModel.cs" />
