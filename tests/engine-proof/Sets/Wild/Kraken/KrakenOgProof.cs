@@ -619,11 +619,19 @@ internal static class KrakenOgProof
         Core2026Proof.Check(offers.All(c => c.Type == CardType.MINION && c.Class == CardClass.PALADIN)
             && offers.Select(c => c.Identity).Distinct().Count() == 3, "Discover offers 3 distinct Paladin minions");
         var pickedCard = offers[0];
+        // Osk changes identity on entering hand. Predict the exact form without
+        // consuming the game's next random value.
+        string expected = pickedCard.Id;
+        if (expected == "TLC_452")
+        {
+            var forms = SabberStoneCore.CardSets.Client.Sets.TitanographerOsk.Variants;
+            expected = forms[g.CloneExact(history: true).Random.Next(forms.Length)];
+        }
         CoreCostProof.Answer(g, p.Choice.Choices[0]);
         var added = (Minion)p.HandZone.Single();
-        Core2026Proof.Check(added.Card.Id == pickedCard.Id &&
+        Core2026Proof.Check(added.Card.Id == expected &&
             added.AttackDamage == pickedCard.ATK + 2 && added.Health == pickedCard.Health + 2,
-            "discovered minion receives +2/+2");
+            $"discovered minion {expected} receives +2/+2, got {added.Card.Id} {added.AttackDamage}/{added.Health}");
     }
 
     private static void CrazedWorshipper(Game g, Controller p, string id)

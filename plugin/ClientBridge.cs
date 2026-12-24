@@ -91,6 +91,23 @@ internal static partial class ClientBridge
         return !OwnsLiveMatch || __0?.GetEntity()?.GetCardId() != DogWhistleId;
     }
 
+    // The Wheel covers the battlefield but still lets the pointer hit the
+    // minions behind it. Leave history previews and the spell queue alone.
+    private static bool BeforeBoardTooltip(InputManager __instance)
+    {
+        var card = __instance.GetMousedOverCard();
+        if (card == null || !OwnsLiveMatch) return true;
+        var task = GameState.Get()?.GetPowerProcessor()?.GetCurrentTaskList();
+        var origin = task?.GetSubSpellOrigin();
+        if (origin?.GetSourceEntity(false)?.GetCardId() != "DMF_004") return true;
+        if (card.IsShowingTooltip())
+        {
+            card.HideTooltip();
+            card.SetShouldShowTooltip();
+        }
+        return false;
+    }
+
     private static bool BeforeLocalPowerAnimation(PowerTaskList __1, ref bool __result)
     {
         if (!OwnsLiveMatch || __1 == null || (int)__1.GetBlockType() != (int)SabberStoneCore.Enums.BlockType.POWER)
@@ -123,6 +140,7 @@ internal static partial class ClientBridge
         NativeSpellStartupGuard.Initialize(harmony, logger);
         NativeWeaponDurabilityGate.Initialize(harmony, logger);
         Patch(harmony, typeof(InputManager), "ActivatePlaySpell", nameof(BeforeLocalPlaySpell), new[] { typeof(Card) });
+        Patch(harmony, typeof(InputManager), "ShowTooltipIfNecessary", nameof(BeforeBoardTooltip), Type.EmptyTypes);
         var powerAnimation = AccessTools.DeclaredMethod(typeof(PowerProcessor), "DoTaskListWithSpellController",
             new[] { typeof(GameState), typeof(PowerTaskList), typeof(Entity) });
         if (powerAnimation?.ReturnType == typeof(bool))

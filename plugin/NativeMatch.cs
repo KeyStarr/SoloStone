@@ -375,6 +375,7 @@ public sealed class NativeMatch
             ["JAIL_800"] = (10, 0), ["JAIL_384"] = (3, 1), ["EDR_000"] = (4, 0),
             ["EDR_845"] = (3, 1), ["JAIL_860"] = (2, 0), ["JAIL_509"] = (-1, -1),
             ["TIME_020"] = (2, 1), ["TIME_875t"] = (1, 0), ["CS3_035"] = (2, 0),
+            ["DMF_254"] = (2, 0),
             ["GIL_692"] = (2, 0), ["GIL_826"] = (2, 0),
             ["KAR_096"] = (2, 0) // Both trigger slots use Malchezaar_CardSummons_FX (pinned CardDef census).
         };
@@ -3957,6 +3958,7 @@ public sealed class NativeMatch
         TrackTemporaryOrigins(entries);
         int startOfGameSource = 0, startOfGameBody = 0;
         bool startOfGameRevealed = false;
+        EngineZone? deferredSourceHide = null;
         PowerHistoryStart startOfGameEffect = null;
         EngineHistoryEntity startOfGameIdentity = null;
 #endif
@@ -4101,6 +4103,7 @@ public sealed class NativeMatch
             if (startOfGameRevealed && startOfGameSource != 0 && entry is PowerHistoryHideEntity sourceHide
                 && sourceHide.EntityID == startOfGameSource)
             {
+                deferredSourceHide = sourceHide.Zone;
                 TrackHistoricalState(entry);
                 continue;
             }
@@ -4109,7 +4112,8 @@ public sealed class NativeMatch
                 if (startOfGameSource != 0)
                 {
                     startOfGameEffect.EffectIndex = StartOfGameSlots(Game.IdEntityDic[startOfGameSource], startOfGameIdentity.Name).Effect;
-                    AppendStartOfGameEnd(packet, startOfGameSource, startOfGameRevealed, startOfGameBody);
+                    AppendStartOfGameEnd(packet, startOfGameSource, startOfGameRevealed, startOfGameBody, deferredSourceHide);
+                    deferredSourceHide = null;
                     startOfGameSource = 0;
                     presentingStartOfGame = 0;
                 }
@@ -5326,7 +5330,7 @@ public sealed class NativeMatch
         return true;
     }
 
-    private void AppendStartOfGameEnd(NativePowerHistory packet, int source, bool revealed, int bodyStart)
+    private void AppendStartOfGameEnd(NativePowerHistory packet, int source, bool revealed, int bodyStart, EngineZone? deferredHide)
     {
         void Append(PowerHistoryData data) { packet.List.Add(data); TrackVisibility(data); }
         var targets = packet.List.Skip(bodyStart).Select(data => data.HasFullEntity ? data.FullEntity.Entity
@@ -5339,9 +5343,11 @@ public sealed class NativeMatch
             Append(new PowerHistoryData { MetaData = new PegasusGame.PowerHistoryMetaData {
                 Type = (HistoryMeta.Type)7, Data = 0, Info = targets
             } });
-        if (revealed && IsHiddenFromHuman(source, null))
+        // C'Thun leaves the deck entirely. Honor the explicit HIDE even though
+        // REMOVEDFROMGAME no longer qualifies as a private deck position.
+        if (revealed && (deferredHide == EngineZone.REMOVEDFROMGAME || IsHiddenFromHuman(source, null)))
         {
-            Append(new PowerHistoryData { HideEntity = new PowerHistoryHide { Entity = source, Zone = (int)historicalZones[source] } });
+            Append(new PowerHistoryData { HideEntity = new PowerHistoryHide { Entity = source, Zone = (int)(deferredHide ?? historicalZones[source]) } });
             Append(new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
                 Entity = source, Tag = (int)GameTag.REVEALED, Value = 0
             } });
@@ -7010,6 +7016,20 @@ public sealed class NativeMatch
                 native.PowerStart.SubOption = 1 - start.Index;
             if (start.EffectIndex.HasValue) native.PowerStart.EffectIndex = start.EffectIndex.Value;
             if (start.TriggerKeyword.HasValue) native.PowerStart.TriggerKeyword = start.TriggerKeyword.Value;
+            // Races lacks Corrupt trigger slots. Borrow the common hand impact
+            // only for a visible card, keeping the private hand anonymous.
+            if (start.BlockType == BlockType.TRIGGER && start.TriggerKeyword == 1524
+                && !IsHiddenFromHuman(start.Source, null)
+                && IdentityAt(identityPosition, start.Source, false, true, definitionOnly: true)?.Name
+                    is "YOP_003" or "YOP_011" or "YOP_015" or "YOP_025")
+                native.PowerStart.EffectCardId = "DMF_078";
+            // Eye and Heart have empty play slots. Reuse the Shattered
+            // missile volley and Corrupted Seer's full-board pulse.
+            if (start.BlockType == BlockType.POWER && start.Index == -1 && start.EffectIndex == 0
+                && Game.IdEntityDic.TryGetValue(start.Source, out var piece)
+                && piece.Card.Id is "DMF_254t3" or "DMF_254t4"
+                && (string.IsNullOrEmpty(start.EffectCardId) || start.EffectCardId == piece.Card.Id))
+                native.PowerStart.EffectCardId = piece.Card.Id == "DMF_254t3" ? "DMF_254" : "OG_161";
             // A card cast as it is drawn (TOPDECK, 377): PowerProcessor makes its history tile, and its big card when the
             // card is shown in hand, only for a block marked ShowInHistory, as retail marks it.
             // QuestCompleteSpell supplies animation only; PowerProcessor needs this flag for the completion tile.
