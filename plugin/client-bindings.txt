@@ -633,6 +633,7 @@ F	Assembly-CSharp	InputManager	m_lastObjectMousedDown	*
 F	Assembly-CSharp	InputManager	m_lastObjectMousedDown	UnityEngine.GameObject
 F	Assembly-CSharp	InputManager	m_lastObjectTwoFingerDown	UnityEngine.GameObject
 F	Assembly-CSharp	InputManager	m_touchedDownOnSmallHand	*
+F	Assembly-CSharp	LegendarySkinDynamicResController	Renderer	UnityEngine.Renderer
 F	Assembly-CSharp	LocalOptions	m_path	*
 F	Assembly-CSharp	ManaCrystalMgr	manaTrayPhone	SlidingTray
 F	Assembly-CSharp	MassDisenchant	m_disenchantButton	NormalButton
@@ -788,9 +789,15 @@ F	Assembly-CSharp	Shop	m_browserScroller	*
 F	Assembly-CSharp	Shop	m_shopTabController	*
 F	Assembly-CSharp	ShopBrowser	m_activeDividers	*
 F	Assembly-CSharp	ShopBrowser	m_instances	*
+F	Assembly-CSharp	ShopBrowser	m_loadingCoroutine	*
+F	Assembly-CSharp	ShopBrowser	m_popupRoot	*
+F	Assembly-CSharp	ShopBrowser	m_sections	*
 F	Assembly-CSharp	ShopButtonStatus	m_shopButtonDataModel	*
 F	Assembly-CSharp	ShopDivider	m_scrollableItem	*
+F	Assembly-CSharp	ShopSection	m_instances	*
 F	Assembly-CSharp	ShopSection	m_popupRoot	*
+F	Assembly-CSharp	ShopSection	m_scrollableItem	*
+F	Assembly-CSharp	ShopSection	m_slots	*
 F	Assembly-CSharp	ShopSlot	m_clickable	*
 F	Assembly-CSharp	ShopStatus	Failed	*
 F	Assembly-CSharp	ShopStatus	Initializing	*
@@ -856,7 +863,9 @@ F	Assembly-CSharp	TranslatedMedalInfo	starLevel	System.Int32
 F	Assembly-CSharp	TraySection	m_deckBox	CollectionDeckBoxVisual
 F	Assembly-CSharp	UIBButton	m_ButtonText	*
 F	Assembly-CSharp	UIBButton	m_RootObject	UnityEngine.GameObject
+F	Assembly-CSharp	UIBScrollable	m_ScrollBounds	*
 F	Assembly-CSharp	UIBScrollable	m_ScrollOnMouseDrag	System.Boolean
+F	Assembly-CSharp	UIBScrollable	m_ScrollPlane	*
 F	Assembly-CSharp	UIBScrollable	m_ScrollPlane	UIBScrollable+ScrollDirection
 F	Assembly-CSharp	UIBScrollable	m_scrollableItems	*
 F	Assembly-CSharp	UniversalInputManager	IsTouchDevice	PlatformDependentValue`1<System.Boolean>
@@ -2078,6 +2087,7 @@ M	Assembly-CSharp	Hearthstone.DataModels.ProductDataModel	set_Availability	Syste
 M	Assembly-CSharp	Hearthstone.DataModels.ProductDataModel	set_Description	System.Void(System.String)
 M	Assembly-CSharp	Hearthstone.DataModels.ProductDataModel	set_Name	System.Void(System.String)
 M	Assembly-CSharp	Hearthstone.DataModels.ProductDataModel	set_VariantName	System.Void(System.String)
+M	Assembly-CSharp	Hearthstone.DataModels.ProductSectionDataModel	get_BrowserButtons	Hearthstone.UI.DataModelList`1<Hearthstone.DataModels.ShopBrowserButtonDataModel>()
 M	Assembly-CSharp	Hearthstone.DataModels.ProductSectionDataModel	get_DisplayDivder	System.Boolean()
 M	Assembly-CSharp	Hearthstone.DataModels.ProductSectionDataModel	get_SectionId	System.String()
 M	Assembly-CSharp	Hearthstone.DataModels.RankedPlayDataModel	get_FormatType	PegasusShared.FormatType()
@@ -2351,6 +2361,7 @@ M	Assembly-CSharp	LeagueRankDbfRecord	get_ShowOpponentRankInGame	System.Boolean(
 M	Assembly-CSharp	LeagueRankDbfRecord	get_StarLevel	System.Int32()
 M	Assembly-CSharp	LeagueRankDbfRecord	get_Stars	System.Int32()
 M	Assembly-CSharp	LeagueRankDbfRecord	get_WinStreakThreshold	System.Int32()
+M	Assembly-CSharp	LegendarySkinDynamicResController	GetSize	*
 M	Assembly-CSharp	LoadingScreen	IsTransitioning	()
 M	Assembly-CSharp	LocalOptions	Get	LocalOptions()
 M	Assembly-CSharp	LocalOptions	LoadAllLines	*
@@ -3044,7 +3055,9 @@ M	Assembly-CSharp	Shared.Scripts.Game.Shop.Product.AttributeSet	AddAttributeIfVa
 M	Assembly-CSharp	Shared.Scripts.Util.ValueTypes.Record	op_Equality	System.Boolean(Shared.Scripts.Util.ValueTypes.Record,Shared.Scripts.Util.ValueTypes.Record)
 M	Assembly-CSharp	Shop	Get	Shop()
 M	Assembly-CSharp	Shop	IsOpen	System.Boolean()
+M	Assembly-CSharp	Shop	MoveToProduct	(Hearthstone.DataModels.ProductDataModel)
 M	Assembly-CSharp	Shop	Open	*
+M	Assembly-CSharp	Shop	TryGetCurrentTabIds	System.Boolean(System.String&,System.String&)
 M	Assembly-CSharp	Shop	get_IsBrowserDirty	System.Boolean()
 M	Assembly-CSharp	Shop	get_IsBrowserReady	System.Boolean()
 M	Assembly-CSharp	Shop	get_ProductPageController	ProductPageController()
@@ -3058,10 +3071,14 @@ M	Assembly-CSharp	ShopButtonStatus	HasNewItems	*
 M	Assembly-CSharp	ShopInitialization	InitializeShopCoroutine	*
 M	Assembly-CSharp	ShopInitialization	StartInitializing	*
 M	Assembly-CSharp	ShopPopupSpawner	CreatePurchaseConfirmPopup	*
+M	Assembly-CSharp	ShopSection	IsReady	System.Boolean()
+M	Assembly-CSharp	ShopSection	RefreshContent	()
+M	Assembly-CSharp	ShopSection	RefreshContent	System.Void()
 M	Assembly-CSharp	ShopSection	SetReservedSlotDataModel	*
 M	Assembly-CSharp	ShopSection	SetScrollableState	System.Void(System.Boolean)
 M	Assembly-CSharp	ShopSection	get_ProductSectionData	Hearthstone.DataModels.ProductSectionDataModel()
 M	Assembly-CSharp	ShopSlot	ClearData	()
+M	Assembly-CSharp	ShopSlot	ClearData	System.Void()
 M	Assembly-CSharp	ShopSlot	OnRelease	*
 M	Assembly-CSharp	ShopSlot	get_BrowserButtonDataModel	Hearthstone.DataModels.ShopBrowserButtonDataModel()
 M	Assembly-CSharp	ShopSlot	get_IsEmpty	System.Boolean()
@@ -3725,6 +3742,7 @@ M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_EffectCardId	System.Strin
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_EffectIndex	System.Int32()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_ShowInHistory	System.Boolean()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_Source	System.Int32()
+M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_SubOption	System.Int32()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_Target	System.Int32()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_TriggerKeyword	System.Int32()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_Type	PegasusGame.HistoryBlock+Type()
@@ -4266,6 +4284,8 @@ T	Assembly-CSharp	InputCollection
 T	Assembly-CSharp	InputManager		
 T	Assembly-CSharp	LeagueDbfRecord		
 T	Assembly-CSharp	LeagueRankDbfRecord		
+T	Assembly-CSharp	LegendarySkinDynamicResController		
+T	Assembly-CSharp	LegendarySkinDynamicResController+SizeResult		
 T	Assembly-CSharp	LoadingScreen		
 T	Assembly-CSharp	LocalOptions		
 T	Assembly-CSharp	LuckyDrawButton		

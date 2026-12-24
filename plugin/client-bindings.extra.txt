@@ -529,6 +529,9 @@ site NativeShopTileArt.Step | Property | (unknown type) # AssetHandle.Asset by n
 # NativeShopTilePrices.PopupMethod
 site NativeShopTilePrices.PopupMethod | Enumerate | (unknown type) # IPopupRoot interface methods found by name on the section's runtime type (CleanupPopupRendering and its pair); shop recipe tile price copies, errors logged once
 
+# NativeShopViewport.ResolveEnablePopupMethod
+site NativeShopViewport.ResolveEnablePopupMethod | Enumerate | (unknown type) # IPopupRendering.EnablePopupRendering found by interface name on ShopSection (Hearthstone.UI.Core is outside references/game); re-applies popup rendering after lazy section load
+
 # NativeSpellWatchdog+<>c.<UpdateGeneral>b__39_5
 site NativeSpellWatchdog+<>c.<UpdateGeneral>b__39_5 | Field | (unknown type) # stall watchdog, gameplay recovery: BlockingDiagnostics.Get reads on Spell, AttackSpellController, SpellController subclasses, PowerTaskList and ZoneChangeList (rows under NativeSpellWatchdog.Recover and .UpdateGeneral). A miss makes the watchdog observe-only or fail its recovery, never crash
 site NativeSpellWatchdog+<>c.<UpdateGeneral>b__39_5 | Property | (unknown type) # stall watchdog, gameplay recovery: BlockingDiagnostics.Get reads on Spell, AttackSpellController, SpellController subclasses, PowerTaskList and ZoneChangeList (rows under NativeSpellWatchdog.Recover and .UpdateGeneral). A miss makes the watchdog observe-only or fail its recovery, never crash

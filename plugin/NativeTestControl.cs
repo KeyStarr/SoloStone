@@ -514,6 +514,13 @@ internal sealed partial class NativeTestControl
                         AssertMainThread();
                         connection.Reply(Reply(request, "settled", TestControlShop.Catalog(LocalLadder.Profile,
                             NativeUIProbe.ShopContextReady && ControlBusy().Count == 0))); return;
+                    case "shop-perf":
+                        AssertMainThread();
+                        connection.Reply(Reply(request, "settled", NativeShopViewport.PerfDiagnostics(request.Has("reset") && request.Integer("reset") == 1))); return;
+                    case "shop-scroll":
+                        AssertMainThread();
+                        connection.Reply(Reply(request, "settled", NativeShopViewport.ScrollShopForTest(
+                            request.Integer("percent") / 100f, !request.Has("snap") || request.Integer("snap") == 1))); return;
                     case "cosmetic-check":
                         connection.Reply(Reply(request, "settled", NativeCosmeticCheck.Start(
                             request.Has("productIds") ? request.ProductIds() : new string[0]))); return;
@@ -1549,6 +1556,7 @@ internal sealed partial class NativeTestControl
         if (all) data["shopSubTabs"] = NativeShop.SubTabDiagnostics(); // Which object draws each sub-tab plate.
         if (all) data["shopRecipePrices"] = NativeShopTilePrices.Diagnostics(); // Deck tiles' recipe price plates.
         if (all) data["shopScroll"] = NativeShop.ScrollDiagnostics(); // Browser scroll height inputs.
+        if (all) data["shopPerf"] = NativeShopViewport.PerfDiagnostics(); // Rolling frame-time and viewport culling diagnostics.
         if (!all) data["elements"] = TestControlProtocol.List(snapshot.Elements.Where(element => element.OnScreen || element.Pack != null).Select(element => (object)element.ToJson()));
         // Explicit UI reads reuse the picker cache, never construct or lock profiles.
         foreach (JsonNode element in (JsonList)data["elements"])

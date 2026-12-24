@@ -686,6 +686,7 @@ internal static class NativeShop
             deckRowStyle.SettingChanged += (_, __) => NativeShopLayout.ConfigureDeckRowStyle(deckRowStyle.Value, message => log?.LogInfo(message));
 #endif
             NativeShopPurchase.PersonalDeckBlockerSeam = _ => NativeUIProbe.PersonalDeckBlocker();
+            NativeShopViewport.Initialize(harmony, logger);
             UiRules.LocalShopControlAllowed = element => {
                 try { return AllowControl(element); }
                 catch (Exception error) { Refuse("control identity: " + (error.InnerException ?? error).Message); return false; }
@@ -1745,6 +1746,8 @@ internal static class NativeShop
         {
             try { ExpireTilePress(); }
             catch (Exception error) { pressClickable = null; Refuse("tile press expiry: " + error.Message); } // Fails closed: no click.
+            try { NativeShopViewport.Tick(Shop.Get()); }
+            catch (Exception error) { Refuse("viewport: " + error.Message); }
             try { if (Shop.Get() != null && Shop.Get().IsOpen()) { NativeShopTabIcons.Tick(Shop.Get()); NativeShopTileArt.Tick(Shop.Get()); } }
             catch (Exception error) { Refuse("tab icons: " + error.Message); }
             try { if (Shop.Get() != null && Shop.Get().IsOpen()) NativeShopTilePrices.Tick(Shop.Get()); }
@@ -2226,11 +2229,12 @@ internal static class NativeShop
     // When LoadSection re-activates a reused section to run LoadSlotsCoroutine, the previous tab's deck tiles and
     // transitional placeholder states flash on screen before TIER_POSITIONED plays. Stage every section off-screen and
     // pause its scrollable item until LoadSectionsCoroutine positions it (matching FetchDivider and newly created tiers).
-    private static void StageReusedSections(ShopBrowser __instance)
+    private static void StageReusedSections(ShopBrowser __instance, int __0)
     {
         if (!Isolated || !Enabled || __instance == null) return;
         try
         {
+            NativeShopViewport.OnBrowserSetup(__instance, __0);
             var instances = Read(__instance, "m_instances") as IList;
             if (instances != null)
                 for (int i = 0; i < instances.Count; i++)

@@ -248,6 +248,10 @@ internal sealed class ControlRequest
             case "hello": extras = "runId token"; Text("runId"); Text("token"); break;
             case "state": case "export-card-db": case "shop-catalog": case "export-cardbacks": case "export-coins": case "npc-cardbacks": case "cosmetics-state":
             case "achievements-state": case "save-catalog": case "pet-database": case "ladder-season-status": extras = ""; break;
+#if !SOLOSTONE_RELEASE
+            case "shop-perf": extras = "reset"; if (Has("reset")) Integer("reset", 0, 1); break;
+            case "shop-scroll": extras = "percent snap"; Integer("percent", 0, 100); if (Has("snap")) Integer("snap", 0, 1); break;
+#endif
             // Lab builds only: cash in the active format's season (the same atomic transaction the Options plank runs).
             case "cash-in-rank":
                 extras = "format";
