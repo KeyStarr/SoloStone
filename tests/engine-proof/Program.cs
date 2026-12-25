@@ -41,6 +41,7 @@ if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return
 if (args.Contains("--black-temple")) { BlackTempleProof.Run(); return; }
 if (args.Contains("--dragons")) { DragonsProof.Run(); return; }
 if (args.Contains("--wild-quick-wins")) { WildQuickWinsProof.Run(); return; }
+if (args.Contains("--wild-nathria-low-risk")) { WildNathriaLowRiskProof.Run(); return; }
 if (args.Contains("--early-wild")) { SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run(); EarlyWildGvgProof.Run(); return; }
 if (args.Contains("--kraken")) { KrakenOgProof.Run(); KrakenKaraGangsProof.Run(); return; }
 if (args.Contains("--tgt-completion")) { TgtCompletionProof.Run(); return; }
@@ -698,6 +699,7 @@ WildGreatestHitsProof.Run();
 BlackTempleProof.Run();
 DragonsProof.Run();
 WildQuickWinsProof.Run();
+WildNathriaLowRiskProof.Run();
 SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run();
 EarlyWildGvgProof.Run();
 KrakenOgProof.Run();
