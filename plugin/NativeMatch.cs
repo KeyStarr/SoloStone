@@ -994,7 +994,12 @@ public sealed class NativeMatch
         string npcDifficulty = cosmetics?.NpcDifficulty;
         npcPilot = hotSeat ? null : CreateNpcPilot(npcDifficulty, out npcProfile);
 #if ENGINE_SOURCE
-        if (!hotSeat && BossDeck && Encounter != null) PresentationSettings = new NpcPresentationSettings { Hover = true };
+        // A boss keeps its client presentation (hover only). A personality-bearing run opponent (Duels) is played
+        // like a ladder NPC, so it gets emotes and hover; its skin/card back stay the encounter's defaults.
+        if (!hotSeat && BossDeck && Encounter != null)
+            PresentationSettings = string.IsNullOrEmpty(Encounter.NpcPersonalityId)
+                ? new NpcPresentationSettings { Hover = true }
+                : new NpcPresentationSettings { Emotes = true, Hover = true };
 #endif
         EngineCard ordinaryBotHero = ResolveHero(opponentDeck == null ? "HERO_08" : opponentDeck.Hero);
         // The game's setup: the ordinary match, with whatever the encounter (a run's boss fight or a debug scenario's boss keys)
@@ -1068,6 +1073,9 @@ public sealed class NativeMatch
                 OpeningChoice = setup?.OpeningChoice,
                 SkipCoin = setup != null && !setup.NpcCoin,
                 Player1Loadout = setup?.PlayerLoadout,
+                Player2Loadout = setup?.NpcLoadout,
+                Player1ScriptDataNum1 = setup?.PlayerScriptDataNum1,
+                Player2ScriptDataNum1 = setup?.NpcScriptDataNum1,
                 Player1StartingBoard = setup?.PlayerBoard,
                 Player2StartingBoard = setup?.NpcBoard,
                 Player2StartingWeapon = setup?.NpcStartingWeapon,
@@ -1080,6 +1088,9 @@ public sealed class NativeMatch
         }
         var config = Configure(activeEncounter);
         Game = CreateOpeningGame(config, entityPremiums, out cosmeticStartingPower);
+#if ENGINE_SOURCE
+        ApplyEncounterHeroPowers(Game, activeEncounter);
+#endif
         OpponentPlateName = NpcMemoryText.Plate(OpponentName, !BossDeck && npcProfile != null ? NpcMemory : null);
 #if ENGINE_SOURCE
         bool scenarioSet = DebugScenario != null;
@@ -1134,7 +1145,8 @@ public sealed class NativeMatch
     {
 #if ENGINE_SOURCE
         if (BossDeck && Encounter != null)
-            return RunBossPilot.Create(activeEncounter, seed, difficulty, NpcWorldRuntime.World?.Catalogs.Skills, out profile);
+            return RunBossPilot.Create(activeEncounter, seed, difficulty, NpcWorldRuntime.World?.Catalogs.Skills,
+                NpcWorldRuntime.World?.Catalogs.Personalities, out profile);
 #endif
         profile = BossDeck ? null : NpcCatalog.ForDeck(opponentDeck?.Id);
         return profile == null ? null : NpcPilots.Create(profile, line => BotTrace?.Invoke(line));
@@ -1150,6 +1162,29 @@ public sealed class NativeMatch
 
     private static bool AllPremium(Controller owner, Dictionary<int, int> premiums) => owner.DeckZone.Count > 0
         && owner.DeckZone.All(card => premiums.TryGetValue(card.Id, out int premium) && premium > 0);
+
+#if ENGINE_SOURCE
+    private static void ApplyEncounterHeroPowers(EngineGame game, EncounterSpec encounter)
+    {
+        if (game == null || encounter == null) return;
+        ApplySeatHeroPower(game.Player1, encounter.PlayerHeroPower);
+        ApplySeatHeroPower(game.Player2, encounter.NpcHeroPower);
+    }
+
+    private static void ApplySeatHeroPower(SabberStoneCore.Model.Entities.Controller player, string powerId)
+    {
+        if (player?.Hero == null || string.IsNullOrEmpty(powerId)) return;
+        if (player.Hero.HeroPower?.Card?.Id == powerId) return;
+        var oldPower = player.Hero.HeroPower;
+        if (oldPower != null)
+            player.SetasideZone.Add(oldPower);
+        var card = EngineCards.FromId(powerId);
+        var power = (SabberStoneCore.Model.Entities.HeroPower)SabberStoneCore.Model.Entities.Entity.FromCard(player, card);
+        power[GameTag.ZONE] = (int)SabberStoneCore.Enums.Zone.PLAY;
+        player.Hero.HeroPower = power;
+        SabberStoneCore.Actions.BasicHeroPowerRules.EnrollPowerAuras(player, power);
+    }
+#endif
 
     private EngineGame CreateOpeningGame(GameConfig config, Dictionary<int, int> premiums, out (int EntityId, string CardId) startingPower)
     {

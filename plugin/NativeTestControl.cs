@@ -2343,6 +2343,8 @@ internal sealed partial class NativeTestControl
         var scenarioOutcome = DebugScenario.LastOutcome;
         try { view.State["run"] = NativeRunModes.TestView(); }
         catch (Exception error) { view.State["run"] = new JsonNode { { "error", error.GetType().Name + ": " + error.Message } }; }
+        try { view.State["duels"] = NativeDuelsMode.TestView(); }
+        catch (Exception error) { view.State["duels"] = new JsonNode { { "error", error.GetType().Name + ": " + error.Message } }; }
         view.State["debugScenario"] = scenarioOutcome == null ? null : new JsonNode {
             { "status", scenarioOutcome.Status }, { "detail", scenarioOutcome.Detail }, { "runId", scenarioOutcome.RunId } };
 #if !SOLOSTONE_RELEASE && ENGINE_SOURCE

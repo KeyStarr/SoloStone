@@ -18,6 +18,8 @@
     <ProjectReference Include="../../engine/SabberStoneCore/SabberStoneCore.csproj" />
     <None Include="fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/runs/*.json" LinkBase="data/runs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../data/runs/duels/*.json" LinkBase="data/runs/duels" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../data/npc/personalities-v1.json" LinkBase="data/npc" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../facts/drift/violet-hold-2026-09.json" Link="violet-hold-2026-09.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="$(IntermediateOutputPath)NativeCardLookup.Generated.cs" />
     <EmbeddedResource Include="../../data/runs/rewards-v1.json" LogicalName="SoloStone.RunRewards.rewards-v1.json" />

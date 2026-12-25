@@ -131,7 +131,7 @@ internal static class DungeonRunBossAiProof
         tally.Games++;
 
         var encounter = new EncounterSpec { NpcHero = boss.Hero, NpcDeck = boss.Deck, PlayerBossesDefeated = round - 1 };
-        var pilot = RunBossPilot.Create(encounter, seed, "hard", skills, out var profile);
+        var pilot = RunBossPilot.Create(encounter, seed, "hard", skills, null, out var profile);
         var host = (IGoldenPilotHost)pilot;
         var playerOptions = BotDriver.ForBoss();
         var playerBudget = BotBudget.ForStars(0).WithoutClock();
@@ -321,7 +321,7 @@ internal static class DungeonRunBossAiProof
             }
             var encounter = new EncounterSpec { NpcHero = game.Player2.Hero.Card.Id,
                 NpcDeck = game.Player2.DeckZone.Select(card => card.Card.Id).ToArray() };
-            var pilot = RunBossPilot.Create(encounter, 11, health == 6 ? "easy" : "hard", skills, out var profile);
+            var pilot = RunBossPilot.Create(encounter, 11, health == 6 ? "easy" : "hard", skills, null, out var profile);
             var host = (IGoldenPilotHost)pilot;
             int decision = 0;
             for (int i = 0; i < 2; i++)
@@ -340,8 +340,8 @@ internal static class DungeonRunBossAiProof
     private static void ShippedSkill()
     {
         var encounter = new EncounterSpec { NpcHero = "LOOTA_BOSS_45h", NpcDeck = new[] { "CS2_182" }, PlayerBossesDefeated = 7 };
-        var world = RunBossPilot.Create(encounter, 5, "medium", ReadSkills(), out var worldProfile);
-        var shipped = RunBossPilot.Create(encounter, 5, "medium", null, out var shippedProfile);
+        var world = RunBossPilot.Create(encounter, 5, "medium", ReadSkills(), null, out var worldProfile);
+        var shipped = RunBossPilot.Create(encounter, 5, "medium", null, null, out var shippedProfile);
         Check(world is SkilledPilot && shipped is SkilledPilot && worldProfile.Budget.PlanNodes == shippedProfile.Budget.PlanNodes,
             "without an opponent world the boss keeps its round and difficulty skill");
     }

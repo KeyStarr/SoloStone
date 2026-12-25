@@ -263,6 +263,7 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(GameSaveDataManager), "SaveSubkeys", nameof(SavePreferences));
         NativeModesMenu.Install(harmony, log);
         NativeRunModes.Install(harmony, log);
+        NativeDuelsMode.Install(harmony, log, Reports);
         NativeCoopMode.Install(harmony, log);
         Hook(harmony, typeof(CollectionManager), "SendCreateDeck", nameof(CreateLocalDraft));
         InitializeCosmeticTrayBinding(harmony);
@@ -435,6 +436,7 @@ internal static partial class NativeUIProbe
             RoutePendingRewardHome();
             RouteFinishedMatchToPicker();
             NativeRunModes.Update();
+            NativeDuelsMode.Update();
             BindPicker();
             NativeRematchUI.Update(pickerTray);
             NativeDeckPickerGuide.Update(pickerTray);
@@ -488,9 +490,9 @@ internal static partial class NativeUIProbe
     private static void RouteFinishedMatchToPicker()
     {
         if (!SceneMgr.IsInitialized()) return;
-        // A run fight's or co-op match's game scene belongs to its mode, which leaves it for its own screen.
+        // A run fight's, Duels match's, or co-op match's game scene belongs to its mode, which leaves it for its own screen.
         bool stable = active && ready && !sceneWaiting && !SceneMgr.Get().IsTransitioning() && !NativeRewardUI.Active
-            && !NativeRunModes.OwnsMatch && !NativeCoopMode.OwnsMatch(ClientBridge.CurrentMatch);
+            && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch && !NativeCoopMode.OwnsMatch(ClientBridge.CurrentMatch);
         if (LocalRewardPresentation.ShouldRouteFinishedToPicker(stable, Profile?.PendingRewardPresentation != null,
             Profile?.Pending != null, LocalLadder.Screen, SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY))
             Navigate(SceneMgr.Mode.TOURNAMENT);
@@ -2281,10 +2283,11 @@ internal static partial class NativeUIProbe
     {
         if (!active) return true;
         bool valid = __0 != null && __0.Count > 0 && __0.All(k => NativeUIProjection.AllowedPreference(k.ToString()) || NativeRunModes.OwnsKey(k)
-            || NativeRunModes.IgnoresKey(k));
+            || NativeDuelsMode.OwnsKey(k) || NativeRunModes.IgnoresKey(k));
         if (valid) foreach (var key in __0)
         {
             if (NativeRunModes.OwnsKey(key)) NativeRunModes.Serve(key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
+            else if (NativeDuelsMode.OwnsKey(key)) NativeDuelsMode.Serve(key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
             else if (!NativeRunModes.IgnoresKey(key)) EnsurePreference(key);
         }
         else Fail(new InvalidOperationException("Unknown preference request: " + string.Join(",", __0 ?? new List<GameSaveKeyId>())));
@@ -2294,7 +2297,8 @@ internal static partial class NativeUIProbe
     {
         if (!active) return true;
         bool valid = __0 != null && __0.Count > 0 && __0.All(r => r != null
-            && (NativeUIProjection.AllowedPreferenceSave(r.Key.ToString(), r.Subkey.ToString(), r.Long_Values) || NativeRunModes.OwnsKey(r.Key)));
+            && (NativeUIProjection.AllowedPreferenceSave(r.Key.ToString(), r.Subkey.ToString(), r.Long_Values)
+                || NativeRunModes.OwnsKey(r.Key) || NativeDuelsMode.OwnsKey(r.Key)));
         try
         {
             // A batch that writes a paused run mode's key is refused whole before any of it is written or served, and answered
@@ -2312,6 +2316,13 @@ internal static partial class NativeUIProbe
                     // stays and the client can write it again. It is no gap in what is served here, so it does not block the UI.
                     if (!NativeRunModes.TryWrite(request)) { valid = false; continue; }
                     NativeRunModes.RefreshSaveKey(request.Key);
+                    continue;
+                }
+                if (NativeDuelsMode.OwnsKey(request.Key))
+                {
+                    if (!NativeDuelsMode.TryWrite(request)) { valid = false; continue; }
+                    SaveLocal(request);
+                    NativeDuelsMode.Serve(request.Key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
                     continue;
                 }
                 EnsurePreference(request.Key);

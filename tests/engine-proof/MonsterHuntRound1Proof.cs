@@ -139,7 +139,7 @@ internal static class MonsterHuntRound1Proof
                 Check(game.Process(ChooseTask.Mulligan(player, new List<int>())), label + " mulligan accepted");
         if (game.Step == Step.BEGIN_MULLIGAN) game.MainBegin();
 
-        var pilot = RunBossPilot.Create(encounter, 171, "medium", null, out var profile);
+        var pilot = RunBossPilot.Create(encounter, 171, "medium", null, null, out var profile);
         var host = (IGoldenPilotHost)pilot;
         if (auditFairView)
         {

@@ -281,7 +281,7 @@ public sealed class DraftRules
 
     // Build-around keywords the emergent counter can fire on. Generic lines (Battlecry, Taunt, Rush, Quest) never
     // trigger it on their own; a Pick-1 group that names them still steers toward them through its own synergy.
-    private static readonly string[] EmergentKeywords =
+    internal static readonly string[] EmergentKeywords =
     {
         "Deathrattle", "Discover", "Divine Shield", "Lifesteal", "Reborn", "Freeze", "Spell Damage", "Choose",
         "Combo", "Outcast", "Imbue", "Kindred", "Poisonous", "Stealth", "Windfury", "Elusive", "Dormant",

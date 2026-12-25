@@ -1,0 +1,502 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx.Logging;
+using HarmonyLib;
+using PegasusShared;
+
+// Native 15-card singleton Duels deckbuilder using the client's own CollectionManager in PVPDR_DECK mode
+// (CollectionDeckTray.EnterDeckEditForPVPDR). The deck uses a negative temporary ID so it is never sent to a server
+// or saved to LocalDecks. Legal Season 1 cards are temporarily lent in-memory for this screen only and restored on
+// close without touching LocalProfile.
+internal static class NativeDuelsDeck
+{
+    internal const long TempDeckId = -642001;
+
+    private struct LentCard
+    {
+        internal CollectibleCard Card;
+        internal int Owned;
+        internal int Seen;
+    }
+
+    private static ManualLogSource log;
+    private static Action<IReadOnlyList<string>> onConfirmed;
+    private static Action onCancelled;
+    private static string activeHero;
+    private static string activeClass;
+    private static string activeHeroPower;
+    private static string activeSignature;
+    private static HashSet<string> eligibleCards;
+    private static int[] legalSetIds = Array.Empty<int>();
+    private static int requiredDeckSize = 15;
+    private static bool opening;
+    private static bool opened;
+    private static CollectionDeck activeDeck;
+    private static CollectionDeckTray openedTray;
+    private static readonly List<LentCard> lentCards = new List<LentCard>();
+    private static bool filterLogged;
+
+    internal static bool StepActive { get; private set; }
+
+    internal static void Install(Harmony harmony, ManualLogSource logger)
+    {
+        log = logger;
+        TryPatch(harmony, typeof(CollectionDeck), "SendChanges", prefix: nameof(SkipTempDeckSend));
+        TryPatch(harmony, typeof(CollectionDeckTray), "DoneButtonPress", prefix: nameof(DonePressed));
+        TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelper", prefix: nameof(NoDeckHelper));
+        TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelpButtonIfNeeded", prefix: nameof(NoDeckHelper));
+        TryPatch(harmony, typeof(DeckOptionsMenu), "Show", prefix: nameof(NoDeckOptions));
+        TryPatch(harmony, typeof(DeckOptionsMenu), "ShowConvertButton", prefix: nameof(HideConvertButton), args: Type.EmptyTypes);
+        TryPatch(harmony, typeof(CollectionDeck), "GetTotalInvalidCardCount", postfix: nameof(IgnoreSignatureInvalid));
+        TryPatch(harmony, typeof(CollectionDeck), "IsValidSlot", postfix: nameof(SignatureSlotValid),
+            args: new[] { typeof(CollectionDeckSlot), typeof(bool), typeof(bool), typeof(bool), typeof(FormatType?) });
+        TryPatch(harmony, typeof(Options), "GetBoolImpl", postfix: nameof(SuppressDeckTips),
+            args: new[] { typeof(Option), typeof(bool).MakeByRefType() });
+        TryPatch(harmony, typeof(CollectionDeck), "AddCard", prefix: nameof(EnforceSingleton),
+            args: new[] { typeof(string), typeof(TAG_PREMIUM), typeof(int), typeof(bool), typeof(EntityDef), typeof(DeckRule.RuleType[]) });
+        PatchAllOverloads(harmony, typeof(CollectionDeck), "RemoveCard", nameof(ProtectSignatureDeckRemove));
+        PatchAllOverloads(harmony, typeof(CollectionDeckTray), "RemoveCard", nameof(ProtectSignatureTrayRemove));
+        PatchAllOverloads(harmony, typeof(CollectionInputMgr), "GrabCard", nameof(ProtectSignatureGrab));
+
+        foreach (string method in new[] { "GetDeckSize", "GetMinimumAllowedDeckSize", "GetDeckSizeWhileEditing" })
+            TryPatch(harmony, typeof(DeckRuleset), method, postfix: nameof(DuelsDeckSize));
+        foreach (string method in new[] { "GetMaximumDeckSize", "GetMinimumDeckSize" })
+            TryPatch(harmony, typeof(DeckRule_DeckSize), method, postfix: nameof(DuelsDeckSize));
+        TryPatch(harmony, typeof(DeckRuleset), "GetMaxCopiesOfCardAllowed", postfix: nameof(DuelsSingletonMaxCopies),
+            args: new[] { typeof(EntityDef), typeof(CollectionDeck) });
+        TryPatch(harmony, typeof(DeckRule_CountCopiesOfEachCard), "GetMaxCopiesInDeck", postfix: nameof(DuelsSingletonMaxCopiesInDeck),
+            args: new[] { typeof(string), typeof(CollectionDeck), typeof(bool) });
+        TryPatch(harmony, typeof(CollectionDeckBoxVisual), "CanShowInvalidCardCountIndicator", postfix: nameof(HideTempDeckInvalidIndicator),
+            args: Type.EmptyTypes);
+        TryPatch(harmony, typeof(CollectionDeckInfo), "SetupHeroPowerForHero", prefix: nameof(OverrideDuelsDeckInfoHeroPower),
+            args: new[] { typeof(string), typeof(string), typeof(TAG_PREMIUM) });
+
+        TryPatch(harmony, typeof(GameUtils), "IsWildCard", postfix: nameof(AdmitNotWild), args: new[] { typeof(EntityDef) });
+        TryPatch(harmony, typeof(GameUtils), "IsCardRotated", postfix: nameof(AdmitNotWild), args: new[] { typeof(EntityDef), typeof(DateTime) });
+        TryPatch(harmony, typeof(GameUtils), "IsStandardCard", postfix: nameof(AdmitStandard), args: new[] { typeof(EntityDef) });
+        TryPatch(harmony, typeof(GameUtils), "IsCardValidForFormat", postfix: nameof(AdmitValidFormat), args: new[] { typeof(FormatType), typeof(EntityDef) });
+        TryPatch(harmony, typeof(GameUtils), "IsCardGameplayEventActive", postfix: nameof(AdmitEventInDuels), args: new[] { typeof(string) });
+        TryPatch(harmony, typeof(GameUtils), "IsBanned", postfix: nameof(AdmitNotBanned), args: new[] { typeof(CollectionDeck), typeof(EntityDef) });
+
+        TryPatch(harmony, typeof(CollectionManager), "FindCards", prefix: nameof(ExpandFindCardSets), postfix: nameof(FilterToEligible));
+        foreach (string method in new[] { "GenerateResults", "GenerateUnOrderedResults" })
+            TryPatch(harmony, typeof(CollectibleCardFilter), method, postfix: nameof(FilterToEligible));
+    }
+
+    internal static bool IsTempDeck(CollectionDeck deck) => deck != null && deck.ID == TempDeckId;
+
+    internal static void Open(string heroId, string heroClass, string heroPowerId, string signatureTreasure, int startingDeckSize,
+        IEnumerable<string> legalCardIds, IEnumerable<int> seasonSets,
+        Action<IReadOnlyList<string>> confirmed, Action cancelled)
+    {
+        activeHero = heroId;
+        activeClass = heroClass;
+        activeHeroPower = heroPowerId;
+        activeSignature = signatureTreasure;
+        requiredDeckSize = startingDeckSize > 0 ? startingDeckSize : 15;
+        eligibleCards = new HashSet<string>(legalCardIds ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+        legalSetIds = (seasonSets ?? Enumerable.Empty<int>()).Distinct().ToArray();
+        onConfirmed = confirmed;
+        onCancelled = cancelled;
+        StepActive = true;
+        opening = true;
+        opened = false;
+        activeDeck = null;
+        openedTray = null;
+        filterLogged = false;
+        log?.LogInfo("DUELS deck: opening native PVPDR deckbuilder hero=" + heroId + " class=" + heroClass
+            + " sig=" + signatureTreasure + " eligible=" + eligibleCards.Count);
+        NativeUIProbe.Navigate(SceneMgr.Mode.COLLECTIONMANAGER);
+    }
+
+    internal static void Close()
+    {
+        StepActive = false;
+        opening = false;
+        opened = false;
+        RestoreCollection();
+        RemoveOwnBackHandler();
+        if (activeDeck != null && CollectionManager.Get() != null)
+        {
+            try
+            {
+                var cm = CollectionManager.Get();
+                if (IsTempDeck(cm.GetEditedDeck()))
+                    AccessTools.Method(typeof(CollectionManager), "SetEditedDeck")?.Invoke(cm, new object[] { null, null });
+                foreach (string field in new[] { "m_decks", "m_baseDecks" })
+                {
+                    var map = AccessTools.Field(typeof(CollectionManager), field)?.GetValue(cm);
+                    if (map != null) AccessTools.Method(map.GetType(), "Remove", new[] { typeof(long) })?.Invoke(map, new object[] { TempDeckId });
+                }
+            }
+            catch { }
+        }
+        activeDeck = null;
+        eligibleCards = null;
+    }
+
+    internal static void Update()
+    {
+        if (!StepActive || !SceneMgr.IsInitialized()) return;
+        SceneMgr.Mode mode = SceneMgr.Get().GetMode();
+        if (mode != SceneMgr.Mode.COLLECTIONMANAGER)
+        {
+            if (opened || (!SceneMgr.Get().IsTransitioning() && mode != SceneMgr.Mode.ADVENTURE))
+            {
+                Action cancel = onCancelled;
+                Close();
+                cancel?.Invoke();
+            }
+            return;
+        }
+        if (!opening || SceneMgr.Get().IsTransitioning()) return;
+        CollectionManager cm = CollectionManager.Get();
+        CollectionDeckTray tray = CollectionDeckTray.Get();
+        CollectionManagerDisplay display = cm?.GetCollectibleDisplay() as CollectionManagerDisplay;
+        if (cm == null || tray == null || display == null || !cm.IsFullyLoaded() || !display.IsReady()) return;
+
+        opening = false;
+        try
+        {
+            var deck = CreateTempDeck();
+            var baseDeck = CreateTempDeck();
+            foreach (var d in new[] { deck, baseDeck })
+            {
+                if (!string.IsNullOrEmpty(activeSignature))
+                    d.AddCard(activeSignature, TAG_PREMIUM.NORMAL, 0, true);
+            }
+            PutDeckMap(cm, "m_decks", deck);
+            PutDeckMap(cm, "m_baseDecks", baseDeck);
+            activeDeck = deck;
+
+            LendCollection(cm);
+            opened = true;
+            openedTray = tray;
+
+            AccessTools.Method(typeof(CollectionDeckTray), "EnterEditDeckModeForTavernBrawl")?.Invoke(tray, new object[] { deck, true });
+            var enterMethod = AccessTools.Method(typeof(CollectionDeckTray), "EnterDeckEditForPVPDR");
+            if (enterMethod != null) enterMethod.Invoke(tray, new object[] { deck });
+            else tray.SetTrayMode(CollectionDeckTray.DeckContentTypes.Cards);
+            display.SetViewMode(CollectionUtils.ViewMode.CARDS);
+            AccessTools.Method(typeof(CollectionManagerDisplay), "FilterBySearchText")?.Invoke(display, new object[] { "" });
+            UpdateDuelsPlate(tray);
+            log?.LogInfo("DUELS deck: PVPDR deckbuilder opened (" + lentCards.Count + " season cards lent for this screen)");
+        }
+        catch (Exception error)
+        {
+            log?.LogError("DUELS deck: open failed: " + error);
+            Action cancel = onCancelled;
+            Close();
+            cancel?.Invoke();
+        }
+    }
+
+    private static void LendCollection(CollectionManager cm)
+    {
+        RestoreCollection();
+        foreach (CollectibleCard card in cm.GetAllCards())
+        {
+            if (card == null || card.PremiumType != TAG_PREMIUM.NORMAL || !eligibleCards.Contains(card.CardId)) continue;
+            int copies = card.Rarity == TAG_RARITY.LEGENDARY ? 1 : 2;
+            if (card.OwnedCount >= copies) continue;
+            lentCards.Add(new LentCard { Card = card, Owned = card.OwnedCount, Seen = card.SeenCount });
+            card.OwnedCount = copies;
+            card.SeenCount = Math.Max(card.SeenCount, copies);
+        }
+    }
+
+    private static void RestoreCollection()
+    {
+        foreach (LentCard lent in lentCards)
+        {
+            try
+            {
+                lent.Card.OwnedCount = lent.Owned;
+                lent.Card.SeenCount = lent.Seen;
+            }
+            catch { }
+        }
+        lentCards.Clear();
+    }
+
+    private static void UpdateDuelsPlate(CollectionDeckTray tray)
+    {
+        try
+        {
+            var section = tray.GetDecksContent()?.GetEditingTraySection();
+            var box = section?.m_deckBox;
+            if (box == null) return;
+            box.SetDeckID(TempDeckId);
+            box.SetDeckName("Duels Deck");
+            AccessTools.Method(typeof(CollectionDeckBoxVisual), "UpdateInvalidCardCountIndicator")?.Invoke(box, null);
+            var indicator = AccessTools.Field(typeof(CollectionDeckBoxVisual), "m_invalidCardCountIndicator")?.GetValue(box) as UnityEngine.GameObject;
+            if (indicator != null) indicator.SetActive(false);
+            foreach (var r in box.GetComponentsInChildren<UnityEngine.Renderer>(true))
+            {
+                string what = (r.name + " " + (r.sharedMaterial == null ? "" : r.sharedMaterial.name)).ToLowerInvariant();
+                if (what.Contains("portrait") || what.Contains("hero") || what.Contains("legendary") || what.Contains("golden"))
+                    r.enabled = false;
+            }
+            tray.GetCardsContent()?.TriggerCardCountUpdate();
+        }
+        catch (Exception error) { log?.LogWarning("DUELS deck plate update skipped: " + error.Message); }
+    }
+
+    private static void RemoveOwnBackHandler()
+    {
+        if (openedTray == null) return;
+        try
+        {
+            var handler = (Navigation.NavigateBackHandler)Delegate.CreateDelegate(
+                typeof(Navigation.NavigateBackHandler), openedTray, "OnBackOutOfContainerContents");
+            Navigation.RemoveHandler(handler);
+        }
+        catch { }
+        openedTray = null;
+    }
+
+    private static CollectionDeck CreateTempDeck() => new CollectionDeck {
+        ID = TempDeckId,
+        Type = DeckType.PVPDR_DECK,
+        Name = "Duels Deck",
+        HeroCardID = activeHero,
+        FormatType = FormatType.FT_STANDARD,
+    };
+
+    private static void PutDeckMap(CollectionManager cm, string field, CollectionDeck deck)
+    {
+        var map = AccessTools.Field(typeof(CollectionManager), field)?.GetValue(cm);
+        if (map != null) AccessTools.Method(map.GetType(), "set_Item")?.Invoke(map, new object[] { TempDeckId, deck });
+    }
+
+    private static bool IsEligible(EntityDef def) =>
+        StepActive && eligibleCards != null && def != null && eligibleCards.Contains(def.GetCardId());
+
+    private static bool IsEligible(string cardId) =>
+        StepActive && eligibleCards != null && !string.IsNullOrEmpty(cardId) && eligibleCards.Contains(cardId);
+
+    [HarmonyPriority(Priority.First)]
+    private static bool SkipTempDeckSend(CollectionDeck __instance) => !IsTempDeck(__instance);
+
+    private static bool NoDeckHelper() => !(StepActive && IsTempDeck(CollectionManager.Get()?.GetEditedDeck()));
+
+    private static bool NoDeckOptions() => !(StepActive && IsTempDeck(CollectionManager.Get()?.GetEditedDeck()));
+
+    private static bool HideConvertButton(ref bool __result)
+    {
+        if (!StepActive || !IsTempDeck(CollectionManager.Get()?.GetEditedDeck())) return true;
+        __result = false;
+        return false;
+    }
+
+    private static bool ProtectSignatureDeckRemove(CollectionDeck __instance, string __0, ref bool __result)
+    {
+        if (!StepActive || !IsTempDeck(__instance) || string.IsNullOrEmpty(activeSignature) || __0 != activeSignature) return true;
+        __result = false;
+        return false;
+    }
+
+    private static bool ProtectSignatureTrayRemove(string __0)
+    {
+        if (!StepActive || string.IsNullOrEmpty(activeSignature) || __0 != activeSignature) return true;
+        return false;
+    }
+
+    private static bool ProtectSignatureGrab(object __0, ref bool __result)
+    {
+        if (!StepActive || string.IsNullOrEmpty(activeSignature)) return true;
+        var tile = __0 as DeckTrayDeckTileVisual;
+        if (tile == null) return true;
+        if (tile.GetCardID() == activeSignature)
+        {
+            __result = false;
+            return false;
+        }
+        return true;
+    }
+
+    private static bool EnforceSingleton(CollectionDeck __instance, string cardID, ref bool __result)
+    {
+        if (!StepActive || !IsTempDeck(__instance)) return true;
+        if (string.IsNullOrEmpty(cardID)) return true;
+        if (__instance.GetCardIdCount(cardID, true, false) >= 1)
+        {
+            __result = false;
+            return false;
+        }
+        return true;
+    }
+
+    private static readonly HashSet<int> suppressedDeckTips = new HashSet<int> { 217, 234, 240, 268, 269, 279, 280, 281, 282 };
+
+    [HarmonyPriority(Priority.Last)]
+    private static void SuppressDeckTips(Option __0, ref bool __1, ref bool __result)
+    {
+        if (!StepActive || !suppressedDeckTips.Contains((int)__0)) return;
+        __1 = true;
+        __result = true;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void SignatureSlotValid(CollectionDeck __instance, CollectionDeckSlot __0, ref bool __result)
+    {
+        if (!StepActive || !IsTempDeck(__instance) || __0 == null || string.IsNullOrEmpty(activeSignature)) return;
+        if (__0.CardID == activeSignature) __result = true;
+    }
+
+    private static void IgnoreSignatureInvalid(CollectionDeck __instance, ref int __result)
+    {
+        if (!StepActive || !IsTempDeck(__instance) || __result <= 0 || string.IsNullOrEmpty(activeSignature)) return;
+        if (__instance.GetCardIdCount(activeSignature, true, false) > 0)
+            __result = Math.Max(0, __result - 1);
+    }
+
+    private static void DuelsDeckSize(CollectionDeck __0, ref int __result)
+    {
+        if (!StepActive) return;
+        if (__0 != null && !IsTempDeck(__0)) return;
+        __result = requiredDeckSize + (string.IsNullOrEmpty(activeSignature) ? 0 : 1);
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void DuelsSingletonMaxCopies(CollectionDeck __1, ref int __result)
+    {
+        if (StepActive && IsTempDeck(__1)) __result = 1;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void DuelsSingletonMaxCopiesInDeck(CollectionDeck __1, ref int __result)
+    {
+        if (StepActive && IsTempDeck(__1)) __result = 1;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void HideTempDeckInvalidIndicator(CollectionDeckBoxVisual __instance, ref bool __result)
+    {
+        if (StepActive && __instance != null && IsTempDeck(__instance.GetCollectionDeck()))
+            __result = false;
+    }
+
+    private static void OverrideDuelsDeckInfoHeroPower(ref string __1)
+    {
+        if (StepActive && !string.IsNullOrEmpty(activeHeroPower) && IsTempDeck(CollectionManager.Get()?.GetEditedDeck()))
+            __1 = activeHeroPower;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void AdmitNotWild(EntityDef __0, ref bool __result)
+    {
+        if (__result && IsEligible(__0)) __result = false;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void AdmitStandard(EntityDef __0, ref bool __result)
+    {
+        if (!__result && IsEligible(__0)) __result = true;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void AdmitValidFormat(EntityDef __1, ref bool __result)
+    {
+        if (!__result && IsEligible(__1)) __result = true;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void AdmitEventInDuels(string __0, ref bool __result)
+    {
+        if (!__result && IsEligible(__0)) __result = true;
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void AdmitNotBanned(EntityDef __1, ref bool __result)
+    {
+        if (__result && IsEligible(__1)) __result = false;
+    }
+
+    [HarmonyPriority(Priority.First)]
+    private static void ExpandFindCardSets(ref TAG_CARD_SET[] theseCardSets)
+    {
+        if (!opened || theseCardSets == null || theseCardSets.Length == 0 || legalSetIds.Length == 0) return;
+        var expanded = new HashSet<TAG_CARD_SET>(theseCardSets);
+        foreach (int setId in legalSetIds) expanded.Add((TAG_CARD_SET)setId);
+        theseCardSets = expanded.ToArray();
+    }
+
+    [HarmonyPriority(Priority.Last)]
+    private static void FilterToEligible(ref CollectionManager.FindCardsResult __result)
+    {
+        if (!opened || eligibleCards == null || __result?.m_cards == null) return;
+        int before = __result.m_cards.Count;
+        __result.m_cards.RemoveAll(c => c == null || !eligibleCards.Contains(c.CardId));
+        if (!filterLogged)
+        {
+            filterLogged = true;
+            log?.LogInfo("DUELS deck: collection filter " + before + " -> " + __result.m_cards.Count + " cards");
+        }
+    }
+
+    private static bool DonePressed(CollectionDeckTray __instance)
+    {
+        if (!StepActive) return true;
+        CollectionDeck editing = CollectionManager.Get()?.GetEditedDeck();
+        if (!IsTempDeck(editing)) return true;
+
+        var cards = new List<string>();
+        foreach (CollectionDeckSlot slot in editing.GetSlots())
+        {
+            if (slot == null || string.IsNullOrEmpty(slot.CardID)) continue;
+            if (slot.CardID == activeSignature) continue;
+            for (int i = 0; i < slot.Count; i++) cards.Add(slot.CardID);
+        }
+        if (cards.Count != requiredDeckSize)
+        {
+            log?.LogInfo("DUELS deck: need " + requiredDeckSize + " cards, have " + cards.Count);
+            return false;
+        }
+        Action<IReadOnlyList<string>> confirm = onConfirmed;
+        Close();
+        confirm?.Invoke(cards);
+        return false;
+    }
+
+    private static void PatchAllOverloads(Harmony harmony, Type type, string method, string prefix)
+    {
+        try
+        {
+            var targets = AccessTools.GetDeclaredMethods(type).Where(m => m.Name == method).ToList();
+            if (targets.Count == 0) { log?.LogWarning("DUELS deck: missing " + type.Name + "." + method); return; }
+            foreach (var target in targets)
+            {
+                try
+                {
+                    harmony.Patch(target, prefix: new HarmonyMethod(typeof(NativeDuelsDeck), prefix));
+                }
+                catch (Exception inner)
+                {
+                    log?.LogWarning("DUELS deck: overload " + type.Name + "." + target + " skipped: " + inner.Message);
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS deck: patch " + type.Name + "." + method + " skipped: " + error.Message);
+        }
+    }
+
+    private static void TryPatch(Harmony harmony, Type type, string method, string prefix = null, string postfix = null, Type[] args = null)
+    {
+        try
+        {
+            var target = args == null ? AccessTools.Method(type, method) : AccessTools.Method(type, method, args);
+            if (target == null) { log?.LogWarning("DUELS deck: missing " + type.Name + "." + method); return; }
+            harmony.Patch(target,
+                prefix: prefix == null ? null : new HarmonyMethod(typeof(NativeDuelsDeck), prefix),
+                postfix: postfix == null ? null : new HarmonyMethod(typeof(NativeDuelsDeck), postfix));
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS deck: patch " + type.Name + "." + method + " skipped: " + error.Message);
+        }
+    }
+}
