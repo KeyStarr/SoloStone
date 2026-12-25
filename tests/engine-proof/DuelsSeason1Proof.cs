@@ -393,5 +393,16 @@ internal static class DuelsSeason1Proof
         BlackTempleProof.Play(bounceGame, BlackTempleProof.AddToHand(bounceGame.Player1, "PVPDR_DMF_Roguet2"), bruised);
         Check(bruised.Zone == bounceGame.Player2.HandZone && bruised.Damage == 0,
             "Acquired Allies resets returned minion's damage");
+
+        // Mo'arg Outcast + DecisionBattlecry minion (Scorchreaver FIR_952): replaying via AutoPlayRules must not throw.
+        var outcastGame = BlackTempleProof.NewGame(CardClass.DEMONHUNTER);
+        BlackTempleProof.Summon(outcastGame.Player1, "PVPDR_DMF_DemonHuntert1");
+        int boardBefore = outcastGame.Player1.BoardZone.Count;
+        var scorch = BlackTempleProof.AddToHand(outcastGame.Player1, "FIR_952");
+        BlackTempleProof.Play(outcastGame, scorch);
+        if (outcastGame.Player1.Choice != null)
+            PlayerDecisionProof.Answer(outcastGame, outcastGame.Player1.Choice.Choices[0]);
+        Check(outcastGame.Player1.BoardZone.Count == boardBefore + 2,
+            "Mo'arg Outcast replays DecisionBattlecry minion without throwing (board=" + outcastGame.Player1.BoardZone.Count + ")");
     }
 }
