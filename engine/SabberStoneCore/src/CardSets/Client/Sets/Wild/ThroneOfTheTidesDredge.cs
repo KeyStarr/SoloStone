@@ -8,11 +8,16 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 
-namespace SabberStoneCore.CardSets.Client.Sets
+namespace SabberStoneCore.CardSets.Client.Sets.Wild
 {
     internal static class ThroneOfTheTidesDredge
     {
-        [StandardCard("TID_703", 75070)]
+        internal static void Apply(Action<int, string, Action<Card>> register)
+        {
+            register(75070, "TID_703", ToppleTheIdol);
+            register(75631, "TID_714", IgneousLavagorger);
+        }
+
         internal static void ToppleTheIdol(Card card)
         {
             Mark(card);
@@ -32,7 +37,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
             };
         }
 
-        [StandardCard("TID_714", 75631)]
         internal static void IgneousLavagorger(Card card)
         {
             Mark(card);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
+using SabberStoneCore.CardSets.Client;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
@@ -39,6 +40,16 @@ internal static class ThroneOfTheTidesDredgeProof
             var card = Cards.FromId(id);
             Check(card != null && card.Implemented && card.Collectible && (int)card.Set == 1658,
                 id + " is an implemented collectible Throne of the Tides card");
+            Check(!StandardSets.CollectibleIds.Contains(id), id + " is not recorded as a current Standard card");
+            if (id == "TID_703")
+                Check(card.Class == CardClass.DEMONHUNTER && card.Type == CardType.SPELL && card.Cost == 4
+                    && card[GameTag.AFFECTED_BY_SPELL_POWER] == 1,
+                    "Topple the Idol has its Demon Hunter spell metadata and Spell Damage tag");
+            else
+                Check(card.Class == CardClass.WARRIOR && card.Type == CardType.MINION && card.Cost == 4
+                    && card.ATK == 3 && card.Health == 5 && card[GameTag.TAUNT] == 1
+                    && card[GameTag.BATTLECRY] == 1,
+                    "Igneous Lavagorger has its Warrior Taunt/Battlecry metadata");
             Check(WildCatalog.IsAdmitted(id), id + " is admitted in WildCatalog");
             Check(wildCards.Contains(id) && LocalDecks.IsAdmittedWildCard(id),
                 id + " is part of the Wild collection");
@@ -67,9 +78,11 @@ internal static class ThroneOfTheTidesDredgeProof
         }
         ToppleUsesCurrentCost();
         ToppleUsesSpellDamage();
+        ToppleZeroCostUsesSpellDamage();
         ToppleEmptyDeckDoesNothing();
         IgneousEmptyDeckGainsNothing();
         IgneousAcceptsShortDeck();
+        IgneousAcceptsOneCardDeck();
         Console.WriteLine("PASS Throne of the Tides Dredge cost payoffs: TID_703, TID_714");
     }
 
@@ -86,7 +99,7 @@ internal static class ThroneOfTheTidesDredgeProof
             FormatType = FormatType.FT_WILD,
             PoolFormat = GenerationFormat.Wild,
             Player1HeroClass = heroClass,
-            Player2HeroClass = CardClass.MAGE,
+            Player2HeroClass = heroClass,
             Player1Deck = Deck(),
             Player2Deck = Deck()
         });
@@ -142,7 +155,7 @@ internal static class ThroneOfTheTidesDredgeProof
 
     private static void ToppleDealsChosenCost(bool second)
     {
-        Game game = NewGame(CardClass.SHAMAN, second ? 704 : 703);
+        Game game = NewGame(CardClass.DEMONHUNTER, second ? 704 : 703);
         if (second) End(game);
         Controller player = game.CurrentPlayer;
         ClearHand(player);
@@ -172,7 +185,7 @@ internal static class ThroneOfTheTidesDredgeProof
 
     private static void ToppleUsesCurrentCost()
     {
-        Game game = NewGame(CardClass.SHAMAN, 705);
+        Game game = NewGame(CardClass.DEMONHUNTER, 705);
         Controller player = game.CurrentPlayer;
         ClearHand(player);
         SetDeck(player, ("CS2_172", 1), ("CS2_182", null), ("CS2_200", null));
@@ -193,7 +206,7 @@ internal static class ThroneOfTheTidesDredgeProof
 
     private static void ToppleUsesSpellDamage()
     {
-        Game game = NewGame(CardClass.SHAMAN, 706);
+        Game game = NewGame(CardClass.DEMONHUNTER, 706);
         Controller player = game.CurrentPlayer;
         ClearHand(player);
         SetDeck(player, ("CS2_182", null), ("CS2_182", null), ("CS2_200", null));
@@ -213,9 +226,31 @@ internal static class ThroneOfTheTidesDredgeProof
             "Spell Damage raises the 4-Cost sweep to 5 damage");
     }
 
+    private static void ToppleZeroCostUsesSpellDamage()
+    {
+        Game game = NewGame(CardClass.DEMONHUNTER, 718);
+        Controller player = game.CurrentPlayer;
+        ClearHand(player);
+        SetDeck(player, ("CS2_182", 0), ("CS2_172", null), ("CS2_200", null));
+        IPlayable[] bottom = Bottom(player);
+        int index = Array.FindIndex(bottom, card => card.Cost == 0);
+        Check(index >= 0, "a zero-Cost card is offered");
+
+        Minion spellDamage = Summon(player, "EX1_012");
+        Minion friendly = Summon(player, "CS2_171");
+        Minion enemy = Summon(player.Opponent, "CS2_171");
+        Play(game, player, "TID_703");
+        CheckOffers(game, player, bottom);
+        Resume(game, next => Answer(next, index));
+
+        Check(spellDamage.Zone == player.GraveyardZone && friendly.Zone == player.GraveyardZone
+            && enemy.Zone == player.Opponent.GraveyardZone,
+            "a zero-Cost Dredge still deals Spell Damage");
+    }
+
     private static void ToppleEmptyDeckDoesNothing()
     {
-        Game game = NewGame(CardClass.SHAMAN, 707);
+        Game game = NewGame(CardClass.DEMONHUNTER, 707);
         Controller player = game.CurrentPlayer;
         ClearHand(player);
         SetDeck(player);
@@ -280,6 +315,22 @@ internal static class ThroneOfTheTidesDredgeProof
         Check(player.DeckZone.Last().Id == bottom[0].Id
             && player.Hero.Armor == armor + bottom[0].Cost,
             "short-deck Igneous uses the selected card's Cost");
+    }
+
+    private static void IgneousAcceptsOneCardDeck()
+    {
+        Game game = NewGame(CardClass.WARRIOR, 717);
+        Controller player = game.CurrentPlayer;
+        ClearHand(player);
+        SetDeck(player, ("CS2_182", 4));
+        IPlayable bottom = Bottom(player).Single();
+        int armor = player.Hero.Armor;
+
+        Play(game, player, "TID_714");
+        Check(player.Choice?.Choices.Count == 1, "Dredge offers the sole card in a one-card deck");
+        Resume(game, next => Answer(next, 0));
+        Check(player.DeckZone.Last().Id == bottom.Id && player.Hero.Armor == armor + 4,
+            "one-card Igneous uses the sole card's Cost");
     }
 
     private static string AllowedHero(Card card)
