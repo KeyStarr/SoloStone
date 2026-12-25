@@ -95,6 +95,7 @@ namespace SabberStoneCore.Actions
 						c.UsedMana += amount;
 				}
 				c.Game.Facts.BaseManaChanged(c,baseMana);
+				if (c.BaseMana > baseMana) RankedSpellRules.OnMaxManaChanged(c);
 
 				return true;
 			};
@@ -832,6 +833,8 @@ namespace SabberStoneCore.Actions
                 }
                 if (dormantCopy != null) LifecycleRules.CopyState(dormantCopy, p);
                 else LifecycleRules.AdmitRecruit(p);
+                if (p.Zone is HandZone || p.Zone is DeckZone)
+                    p = RankedSpellRules.OnZoneEntered(p);
                 c.Game.Facts.FormChanged(p,oldCard);
 				return p;
 			}

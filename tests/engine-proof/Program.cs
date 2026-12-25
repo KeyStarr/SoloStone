@@ -38,6 +38,7 @@ if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); re
 if (args.Contains("--uldum")) { UldumProof.Run(); return; }
 if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
 if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
+if (args.Contains("--barrens-ranked-only")) { BarrensRankedSpellsProof.Run(); return; }
 if (args.Contains("--black-temple")) { BlackTempleProof.Run(); return; }
 if (args.Contains("--dragons")) { DragonsProof.Run(); return; }
 if (args.Contains("--wild-quick-wins")) { WildQuickWinsProof.Run(); return; }
@@ -698,6 +699,7 @@ WildGreatestHitsProof.Run();
 BlackTempleProof.Run();
 DragonsProof.Run();
 WildQuickWinsProof.Run();
+BarrensRankedSpellsProof.Run();
 SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run();
 EarlyWildGvgProof.Run();
 KrakenOgProof.Run();
