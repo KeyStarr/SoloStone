@@ -73,6 +73,7 @@ internal static partial class RunServiceTests
         {
             Chapters(Path.Combine(directory, "chapters.xml"), definition);
             PauseResume(Path.Combine(directory, "pause.xml"), shipped, definition);
+            HeroicDuelsZeroWinReceipt(Path.Combine(directory, "duels-heroic-0-3.xml"));
         }
         finally
         {
@@ -166,6 +167,45 @@ internal static partial class RunServiceTests
                 && profile.UnshownRunRewards(definition, RunDifficulty.Heroic).Count == 1, "Retire persists and awards a Heroic receipt.");
             profile.MarkRunRewardsShown(definition, new[] { receipt });
             Check(profile.UnshownRunRewards(definition).Count == 0, "Original receipt acknowledges once.");
+        }
+    }
+
+    private static void HeroicDuelsZeroWinReceipt(string path)
+    {
+        string repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        string defPath = Path.Combine(repoRoot, "data", "runs", "duels", "duels-s1-v1.json");
+        string oppPath = Path.Combine(repoRoot, "data", "runs", "duels", "duels-s1-opponents-v1.json");
+        var duelsDef = RunDefinition.Parse(File.ReadAllText(defPath));
+        var oppCatalog = DuelsOpponentCatalog.Parse(File.ReadAllText(oppPath));
+        var duelsEngine = Engine(duelsDef);
+        var matchmaker = new DuelsMatchmaker(duelsEngine, oppCatalog);
+        var arch = oppCatalog.Archetypes.First(a => a.Class == "MAGE");
+        Func<string, int> setOf = id => (int)Cards.FromId(id).Set;
+
+        using (var profile = new LocalProfile(path, new ProfileOptions { InfiniteGold = true }))
+        {
+            profile.StartDuelsRun(duelsEngine, arch.Class, arch.HeroPower, arch.SignatureTreasure,
+                arch.Deck, 703003, setOf, heroic: true);
+            for (int loss = 0; loss < 3; loss++)
+            {
+                var fight = profile.BeginDuelsFight(duelsEngine, matchmaker);
+                var updated = profile.ResolveRunFight(duelsEngine, fight.Id, RunFightResult.Lost, out _);
+                if (updated.Status == RunStatus.Active)
+                    TakeRewards(profile, duelsEngine, updated);
+            }
+            var finished = profile.RunOf(duelsDef);
+            Check(finished != null && finished.Status == RunStatus.Lost && finished.BossesDefeated == 0 && finished.Losses == 3,
+                "Heroic Duels 0-3 settles as Lost.");
+            var receipts = profile.UnshownRunRewards(duelsDef);
+            Check(receipts.Count == 1 && receipts[0].BossesDefeated == 0,
+                "Heroic Duels 0-3 awards a 0-win reward receipt.");
+        }
+
+        using (var reloaded = new LocalProfile(path))
+        {
+            var receipts = reloaded.UnshownRunRewards(duelsDef);
+            Check(receipts.Count == 1 && receipts[0].BossesDefeated == 0,
+                "Heroic Duels 0-win reward receipt survives profile validation and reload.");
         }
     }
 }
