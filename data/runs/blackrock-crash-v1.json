@@ -16,9 +16,8 @@
     "bossCardBack": 19,
     "skipHeroSelect": false,
     "chooserSortOrder": 5,
-    "chooserTemplateAdventure": 414,
-    "chooserTemplateMode": 5,
-    "chooserArtCard": "TB_EVILBRM_Ragnaros01",
+    "chooserTemplateAdventure": 4,
+    "chooserTemplateMode": 1,
     "chooserTitle": "Blackrock Crash",
     "chooserDescription": "Dalaran crashed into Blackrock Mountain! Take control of an E.V.I.L. boss and dungeon crawl your way out!",
     "completeBanner": "Blackrock Crash Cleared!"

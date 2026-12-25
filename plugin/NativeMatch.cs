@@ -6863,11 +6863,22 @@ public sealed class NativeMatch
             return new PowerHistoryData { FullEntity = ToNativeHistoryEntity(full.Entity, currentHealthSnapshot: currentHealth) };
         }
         if (entry is PowerHistoryShowEntity show)
+        {
+            bool revealOvermineBomb = false;
+#if ENGINE_SOURCE
+            if (TagValue(show.Entity.Tags, GameTag.ZONE) == (int)EngineZone.DECK
+                && show.Entity.Name == "BOT_511t"
+                && TagValue(show.Entity.Tags, GameTag.DISPLAYED_CREATOR) is int bombCreatorId && bombCreatorId > 0
+                && Game.IdEntityDic.TryGetValue(bombCreatorId, out var bombCreator)
+                && bombCreator.Card.Id == "TB_EVILBRM_BoomHeroPower"
+                && bombCreator.Controller?.PlayerId == HumanPlayerId)
+                revealOvermineBomb = true;
+#endif
             return new PowerHistoryData
             {
                 // Human draws reveal identity in their destination-zone SHOW; opponent draws stay hidden.
                 ShowEntity = ToNativeHistoryEntity(show.Entity,
-                    ((
+                    revealOvermineBomb || ((
 #if ENGINE_SOURCE
                     TagValue(show.Entity.Tags, SabberStoneCore.Actions.TemporaryRules.DiscardReveal) == 1 ||
 #endif
@@ -6877,6 +6888,7 @@ public sealed class NativeMatch
 #endif
                     ) || TagValue(show.Entity.Tags, GameTag.REVEALED) == 1)
             };
+        }
         if (entry is PowerHistoryHideEntity hide)
             return new PowerHistoryData { HideEntity = new PowerHistoryHide { Entity = hide.EntityID, Zone = HiddenHistoryZone(hide.EntityID, (int)hide.Zone) } };
         if (entry is SabberStoneCore.Kettle.PowerHistoryTagChange tag)

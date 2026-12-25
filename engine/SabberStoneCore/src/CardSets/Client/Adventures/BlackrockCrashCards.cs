@@ -46,9 +46,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             {
                 card.Power = new Power
                 {
-                    PowerTask = ComplexTask.Create(
-                        new AddCardTo("BOT_511t", EntityType.OP_DECK),
-                        new AddCardTo("BOT_511t", EntityType.OP_DECK))
+                    PowerTask = new AddCardTo("BOT_511t", EntityType.OP_DECK, 2)
                 };
                 Plain(card);
             });
@@ -131,8 +129,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             register(56553, "TB_EVILBRM_Omokk", Plain);
             register(2338, "BRMA07_2", card =>
             {
+                BossRules.MarkStandingTrigger(card);
                 card.Power = new Power
                 {
+                    Trigger = OpeningTurnEvent(10),
                     PowerTask = new CustomTask((game, controller, source, target, stack) =>
                     {
                         var damaged = controller.Opponent.BoardZone.Interactable
@@ -702,6 +702,13 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                 Plain(card);
             });
         }
+
+        private static Trigger OpeningTurnEvent(int missionEvent) => new Trigger(TriggerType.TURN_START)
+        {
+            EitherTurn = true,
+            Condition = new SelfCondition(p => p.Game.Turn == 1),
+            SingleTask = new CustomTask((game, controller, source, target, stack) => game[GameTag.MISSION_EVENT] = missionEvent)
+        };
 
         private static int Pick(Game game, int count)
         {
