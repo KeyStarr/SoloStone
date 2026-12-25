@@ -2748,7 +2748,7 @@ public sealed partial class LocalProfile : IDisposable
             foreach (var receipt in slot.RunRewards)
                 Require(Guid.TryParseExact(receipt.Id, "D", out _) && receipt.Definition == slot.Definition
                     && ValidName(receipt.Class, 32) && RunTerminalStatuses.Contains(receipt.Status)
-                    && receipt.BossesDefeated >= 0 && receipt.BossesDefeated <= 99 && receipt.TableVersion > 0
+                    && receipt.BossesDefeated >= (slot.Definition.StartsWith("duels-", StringComparison.Ordinal) ? 0 : 1) && receipt.BossesDefeated <= 99 && receipt.TableVersion > 0
                     && GrindTiers.IsKnown(receipt.GrindTier)
                     && receipt.Gold >= 0 && receipt.Dust >= 0 && receipt.Gold <= LocalProfile.MaximumRunRewardAmount && receipt.Dust <= LocalProfile.MaximumRunRewardAmount
                     && receipt.PackTypes != null && receipt.PackTypes.Count <= 16

@@ -170,9 +170,22 @@ internal static partial class RunServiceTests
         }
     }
 
+    private static string FindRepoRoot()
+    {
+        foreach (string start in new[] { Environment.CurrentDirectory, AppContext.BaseDirectory })
+        {
+            for (string dir = Path.GetFullPath(start); !string.IsNullOrEmpty(dir); dir = Path.GetDirectoryName(dir))
+            {
+                if (File.Exists(Path.Combine(dir, "data", "runs", "duels", "duels-s1-v1.json")))
+                    return dir;
+            }
+        }
+        throw new DirectoryNotFoundException("Could not locate data/runs/duels/duels-s1-v1.json from " + Environment.CurrentDirectory);
+    }
+
     private static void HeroicDuelsZeroWinReceipt(string path)
     {
-        string repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        string repoRoot = FindRepoRoot();
         string defPath = Path.Combine(repoRoot, "data", "runs", "duels", "duels-s1-v1.json");
         string oppPath = Path.Combine(repoRoot, "data", "runs", "duels", "duels-s1-opponents-v1.json");
         var duelsDef = RunDefinition.Parse(File.ReadAllText(defPath));
