@@ -29,6 +29,7 @@ namespace SabberStoneCore.CardSets.Client
             Adventures.MonsterHuntCards.Apply(Register);
             Adventures.NefarianRisesCards.Apply(Register);
             Adventures.LeagueRevivalCards.Apply(Register);
+            Adventures.BlackrockCrashCards.Apply(Register);
 
             void RegisterAdventure(string id, Action<Card> configure)
             {

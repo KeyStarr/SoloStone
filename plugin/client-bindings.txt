@@ -11,6 +11,7 @@ A	UnityEngine.PhysicsModule
 A	UnityEngine.ScreenCaptureModule			
 A	blizzard.bgsclient			
 C	*	Blizzard.Commerce.TransactionData	.ctor	(Blizzard.Commerce.ProductId,System.String,System.UInt32,System.Boolean)
+C	Assembly-CSharp	AdventureGuestHeroesDbfRecord	.ctor	System.Void()
 C	Assembly-CSharp	AlertPopup+PopupInfo	.ctor	System.Void()
 C	Assembly-CSharp	AlertPopup+ResponseCallback	.ctor	System.Void(System.Object,System.IntPtr)
 C	Assembly-CSharp	AnimationUtil+DelOnShownWithPunch	.ctor	System.Void(System.Object,System.IntPtr)
@@ -34,6 +35,7 @@ C	Assembly-CSharp	DialogManager+DialogProcessCallback	.ctor	System.Void(System.O
 C	Assembly-CSharp	GameSaveDataManager+OnSaveDataResponseDelegate	.ctor	System.Void(System.Object,System.IntPtr)
 C	Assembly-CSharp	GameSaveDataManager+SubkeySaveRequest	.ctor	System.Void(GameSaveKeyId,GameSaveKeySubkeyId,System.Int64[])
 C	Assembly-CSharp	GoldRewardData	.ctor	System.Void(System.Int64)
+C	Assembly-CSharp	GuestHeroDbfRecord	.ctor	System.Void()
 C	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryDataModel	.ctor	System.Void()
 C	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryListDataModel	.ctor	System.Void()
 C	Assembly-CSharp	Hearthstone.DataModels.AchievementDataModel	.ctor	System.Void()
@@ -543,6 +545,7 @@ F	Assembly-CSharp	Game.PackOpening.HiddenCards	m_cards	*
 F	Assembly-CSharp	GameDbf	AchievementCategory	Dbf`1<AchievementCategoryDbfRecord>
 F	Assembly-CSharp	GameDbf	Adventure	Dbf`1<AdventureDbfRecord>
 F	Assembly-CSharp	GameDbf	AdventureData	Dbf`1<AdventureDataDbfRecord>
+F	Assembly-CSharp	GameDbf	AdventureGuestHeroes	Dbf`1<AdventureGuestHeroesDbfRecord>
 F	Assembly-CSharp	GameDbf	Board	Dbf`1<BoardDbfRecord>
 F	Assembly-CSharp	GameDbf	Booster	Dbf`1<BoosterDbfRecord>
 F	Assembly-CSharp	GameDbf	BoxDressing	Dbf`1<BoxDressingDbfRecord>
@@ -555,6 +558,7 @@ F	Assembly-CSharp	GameDbf	Deck	Dbf`1<DeckDbfRecord>
 F	Assembly-CSharp	GameDbf	DeckCard	Dbf`1<DeckCardDbfRecord>
 F	Assembly-CSharp	GameDbf	DeckTemplate	Dbf`1<DeckTemplateDbfRecord>
 F	Assembly-CSharp	GameDbf	GameMode	Dbf`1<GameModeDbfRecord>
+F	Assembly-CSharp	GameDbf	GuestHero	Dbf`1<GuestHeroDbfRecord>
 F	Assembly-CSharp	GameDbf	League	Dbf`1<LeagueDbfRecord>
 F	Assembly-CSharp	GameDbf	Pet	Dbf`1<PetDbfRecord>
 F	Assembly-CSharp	GameDbf	PetLevel	Dbf`1<PetLevelDbfRecord>
@@ -1019,6 +1023,7 @@ M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpHeroPortrait	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	ShouldShowRunCompletedScreen	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay+PlayerHeroData	UpdateHeroDataFromHeroCardDbId	System.Void(System.Int32)
 M	Assembly-CSharp	AdventureDungeonCrawlPlayMat	GetPlayMatState	AdventureDungeonCrawlPlayMat+PlayMatState()
+M	Assembly-CSharp	AdventureGuestHeroesDbfRecord	get_AdventureId	System.Int32()
 M	Assembly-CSharp	AdventureHeroPowerDbfRecord	get_CardId	System.Int32()
 M	Assembly-CSharp	AdventureLocationSelectBook	PlayButtonRelease	(UIEvent)
 M	Assembly-CSharp	AdventureLocationSelectBook	PlayButtonRelease	System.Void(UIEvent)
@@ -1526,6 +1531,7 @@ M	Assembly-CSharp	Dbf`1	GetRecord	!0(System.Predicate`1<!0>)
 M	Assembly-CSharp	Dbf`1	GetRecords	System.Collections.Generic.List`1<!0>()
 M	Assembly-CSharp	Dbf`1	GetRecords	System.Collections.Generic.List`1<!0>(System.Predicate`1<!0>,System.Int32)
 M	Assembly-CSharp	Dbf`1	HasRecord	System.Boolean(System.Int32)
+M	Assembly-CSharp	Dbf`1	HasRecord	System.Boolean(System.Predicate`1<!0>)
 M	Assembly-CSharp	DeckCardDbfRecord	get_CardId	System.Int32()
 M	Assembly-CSharp	DeckCardDbfRecord	get_CardRecord	CardDbfRecord()
 M	Assembly-CSharp	DeckCardDbfRecord	get_DeckId	System.Int32()
@@ -1978,6 +1984,7 @@ M	Assembly-CSharp	GraphicsManager	UpdateFramerateSettings	*
 M	Assembly-CSharp	GraphicsResolution	get_list	System.Collections.Generic.List`1<GraphicsResolution>()
 M	Assembly-CSharp	GraphicsResolution	get_x	System.Int32()
 M	Assembly-CSharp	GraphicsResolution	get_y	System.Int32()
+M	Assembly-CSharp	GuestHeroDbfRecord	get_CardId	System.Int32()
 M	Assembly-CSharp	GuestHeroPickerTrayDisplay	Get	GuestHeroPickerTrayDisplay()
 M	Assembly-CSharp	GuestHeroPickerTrayDisplay	OnDestroy	*
 M	Assembly-CSharp	GuestHeroPickerTrayDisplay	OnNavigateBack	System.Boolean()
@@ -3750,6 +3757,7 @@ M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_EffectCardId	System.Strin
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_EffectIndex	System.Int32()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_ShowInHistory	System.Boolean()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_Source	System.Int32()
+M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_SubOption	System.Int32()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_Target	System.Int32()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_TriggerKeyword	System.Int32()
 M	blizzard.bgsclient	PegasusGame.PowerHistoryStart	get_Type	PegasusGame.HistoryBlock+Type()
@@ -3947,6 +3955,7 @@ T	Assembly-CSharp	AdventureDungeonCrawlDisplay
 T	Assembly-CSharp	AdventureDungeonCrawlDisplay+PlayerHeroData		
 T	Assembly-CSharp	AdventureDungeonCrawlPlayMat		
 T	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState		
+T	Assembly-CSharp	AdventureGuestHeroesDbfRecord		
 T	Assembly-CSharp	AdventureHeroPowerDbfRecord		
 T	Assembly-CSharp	AdventureLoadoutTreasuresDbfRecord		
 T	Assembly-CSharp	AdventureLocationSelectBook		
@@ -4188,6 +4197,7 @@ T	Assembly-CSharp	Gameplay
 T	Assembly-CSharp	GoldRewardData		
 T	Assembly-CSharp	GraphicsManager		
 T	Assembly-CSharp	GraphicsResolution		
+T	Assembly-CSharp	GuestHeroDbfRecord		
 T	Assembly-CSharp	GuestHeroPickerTrayDisplay		
 T	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryDataModel		
 T	Assembly-CSharp	Hearthstone.DataModels.AchievementCategoryListDataModel		

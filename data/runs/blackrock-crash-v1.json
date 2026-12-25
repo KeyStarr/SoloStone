@@ -1,0 +1,1779 @@
+{
+  "schema": "solostone.run/1",
+  "id": "blackrock-crash",
+  "requiresFullAdmission": true,
+  "version": 1,
+  "name": "Blackrock Crash",
+  "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash",
+  "client": {
+    "adventure": 574,
+    "mode": 5,
+    "scenario": 3447,
+    "wing": 2305,
+    "serverKey": 389,
+    "clientKey": 390,
+    "board": 7,
+    "bossCardBack": 19,
+    "skipHeroSelect": false,
+    "chooserSortOrder": 5,
+    "chooserTemplateAdventure": 414,
+    "chooserTemplateMode": 5,
+    "chooserArtCard": "TB_EVILBRM_Ragnaros01",
+    "chooserTitle": "Blackrock Crash",
+    "chooserDescription": "Dalaran crashed into Blackrock Mountain! Take control of an E.V.I.L. boss and dungeon crawl your way out!",
+    "completeBanner": "Blackrock Crash Cleared!"
+  },
+  "playerHealth": {
+    "base": 15,
+    "perWin": 5
+  },
+  "fight": {
+    "playerFirst": true,
+    "bossCoin": false
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "playerHealth": 15,
+      "rewards": [
+        "passiveTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 2,
+      "playerHealth": 20,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 3,
+      "playerHealth": 25,
+      "rewards": [
+        "activeTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 4,
+      "playerHealth": 30,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 5,
+      "playerHealth": 35,
+      "rewards": [
+        "passiveTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 6,
+      "playerHealth": 35,
+      "bossStartingMana": 1,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 7,
+      "playerHealth": 40,
+      "bossStartingMana": 1,
+      "rewards": [
+        "activeTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 8,
+      "playerHealth": 40,
+      "bossStartingMana": 2,
+      "rewards": []
+    }
+  ],
+  "classes": [
+    {
+      "class": "WARRIOR",
+      "hero": "TB_EVILBRM_BoomH",
+      "deck": [
+        "DAL_769",
+        "OG_315",
+        "OG_312",
+        "DAL_759",
+        "BOT_532",
+        "CS2_104",
+        "AT_064",
+        "EX1_407",
+        "BOT_559",
+        "LOOTA_838"
+      ]
+    },
+    {
+      "class": "PRIEST",
+      "hero": "TB_EVILBRM_LazulH",
+      "deck": [
+        "UNG_032",
+        "DAL_413",
+        "DAL_723",
+        "TB_EVILBRM_LOOTA_805",
+        "UNG_029",
+        "DS1_233",
+        "AT_014",
+        "ICC_212",
+        "EX1_043",
+        "DAL_065"
+      ]
+    },
+    {
+      "class": "ROGUE",
+      "hero": "TB_EVILBRM_TogwaggleH",
+      "deck": [
+        "LOOTA_836",
+        "LOOTA_835",
+        "LOE_010",
+        "DAL_714",
+        "DAL_716",
+        "DAL_416",
+        "DAL_415",
+        "KAR_069",
+        "LOOTA_843",
+        "GIL_827"
+      ]
+    },
+    {
+      "class": "SHAMAN",
+      "hero": "TB_EVILBRM_HagathaH",
+      "deck": [
+        "LOE_018",
+        "ICC_058",
+        "DAL_433",
+        "EX1_258",
+        "EX1_245",
+        "CS2_045",
+        "EX1_248",
+        "OG_328",
+        "DALA_721",
+        "BRM_012"
+      ],
+      "startingPassives": [
+        "DALA_736"
+      ]
+    },
+    {
+      "class": "WARLOCK",
+      "hero": "TB_EVILBRM_RafaamH",
+      "deck": [
+        "BRM_006",
+        "LOOTA_834",
+        "OG_241",
+        "LOE_023",
+        "DAL_606",
+        "DAL_563",
+        "CS2_062",
+        "DALA_726",
+        "CFM_611",
+        "ICC_075"
+      ]
+    }
+  ],
+  "bosses": [
+    {
+      "id": "highlord-omokk",
+      "hero": "TB_EVILBRM_Omokk",
+      "heroPower": "BRMA07_2",
+      "health": 15,
+      "boardId": 7,
+      "rounds": [
+        1
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Highlord_Omokk",
+      "deck": [
+        {
+          "id": "EX1_400",
+          "count": 2
+        },
+        {
+          "id": "CS2_108",
+          "count": 2
+        },
+        {
+          "id": "EX1_603",
+          "count": 2
+        },
+        {
+          "id": "EX1_402",
+          "count": 2
+        },
+        {
+          "id": "CS2_106",
+          "count": 2
+        },
+        {
+          "id": "CS2_105",
+          "count": 2
+        },
+        {
+          "id": "BRMA07_3",
+          "count": 2
+        },
+        {
+          "id": "CS2_179",
+          "count": 2
+        },
+        {
+          "id": "CS2_200",
+          "count": 2
+        },
+        {
+          "id": "EX1_025",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "baron-geddon",
+      "hero": "TB_EVILBRM_Geddon",
+      "heroPower": "BRMA05_2",
+      "health": 25,
+      "boardId": 7,
+      "rounds": [
+        2
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Baron_Geddon_(boss)",
+      "deck": [
+        {
+          "id": "CS2_029",
+          "count": 2
+        },
+        {
+          "id": "CS2_032",
+          "count": 2
+        },
+        {
+          "id": "CS2_062",
+          "count": 2
+        },
+        {
+          "id": "BRMA05_3",
+          "count": 2
+        },
+        {
+          "id": "EX1_249",
+          "count": 1
+        },
+        {
+          "id": "EX1_019",
+          "count": 2
+        },
+        {
+          "id": "CS2_118",
+          "count": 2
+        },
+        {
+          "id": "CS2_042",
+          "count": 2
+        },
+        {
+          "id": "EX1_248",
+          "count": 2
+        },
+        {
+          "id": "BRM_011",
+          "count": 2
+        },
+        {
+          "id": "EX1_258",
+          "count": 2
+        },
+        {
+          "id": "EX1_250",
+          "count": 2
+        },
+        {
+          "id": "BRM_012",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "omnotron-defense-system",
+      "hero": "TB_EVILBRM_Omnotron01",
+      "heroPower": "BRMA14_2",
+      "health": 30,
+      "boardId": 7,
+      "rounds": [
+        3
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Omnotron_Defense_System",
+      "deck": [
+        {
+          "id": "BRMA14_11",
+          "count": 2
+        },
+        {
+          "id": "BRMA14_12",
+          "count": 2
+        },
+        {
+          "id": "GVG_082",
+          "count": 2
+        },
+        {
+          "id": "GVG_085",
+          "count": 2
+        },
+        {
+          "id": "GVG_006",
+          "count": 2
+        },
+        {
+          "id": "GVG_044",
+          "count": 2
+        },
+        {
+          "id": "GVG_096",
+          "count": 2
+        },
+        {
+          "id": "GVG_111",
+          "count": 2
+        },
+        {
+          "id": "GVG_076",
+          "count": 2
+        },
+        {
+          "id": "EX1_556",
+          "count": 2
+        },
+        {
+          "id": "CS2_024",
+          "count": 2
+        },
+        {
+          "id": "CS2_029",
+          "count": 2
+        },
+        {
+          "id": "CS2_023",
+          "count": 2
+        },
+        {
+          "id": "GVG_051",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "garr",
+      "hero": "TB_EVILBRM_Garr",
+      "heroPower": "BRMA04_2",
+      "health": 35,
+      "boardId": 7,
+      "rounds": [
+        4
+      ],
+      "board": [
+        "BRMA04_3",
+        "BRMA04_3",
+        "BRMA04_3",
+        "BRMA04_3",
+        "BRMA04_3",
+        "BRMA04_3",
+        "BRMA04_3"
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Garr_(boss)",
+      "deck": [
+        {
+          "id": "BRMA04_4",
+          "count": 2
+        },
+        {
+          "id": "CS2_046",
+          "count": 2
+        },
+        {
+          "id": "EX1_248",
+          "count": 2
+        },
+        {
+          "id": "EX1_250",
+          "count": 2
+        },
+        {
+          "id": "EX1_259",
+          "count": 2
+        },
+        {
+          "id": "EX1_246",
+          "count": 2
+        },
+        {
+          "id": "CS2_042",
+          "count": 2
+        },
+        {
+          "id": "BRM_011",
+          "count": 2
+        },
+        {
+          "id": "BRM_012",
+          "count": 2
+        },
+        {
+          "id": "EX1_258",
+          "count": 2
+        },
+        {
+          "id": "EX1_565",
+          "count": 2
+        },
+        {
+          "id": "CS2_045",
+          "count": 2
+        },
+        {
+          "id": "EX1_245",
+          "count": 2
+        },
+        {
+          "id": "EX1_238",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "atramedes",
+      "hero": "TB_EVILBRM_Atramedes",
+      "heroPower": "BRMA16_2",
+      "health": 40,
+      "startingWeapon": "BRMA16_5",
+      "boardId": 7,
+      "rounds": [
+        5
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Atramedes",
+      "deck": [
+        {
+          "id": "BRMA16_3",
+          "count": 2
+        },
+        {
+          "id": "BRMA16_4",
+          "count": 2
+        },
+        {
+          "id": "BRM_033",
+          "count": 2
+        },
+        {
+          "id": "BRM_034",
+          "count": 2
+        },
+        {
+          "id": "BRM_024",
+          "count": 2
+        },
+        {
+          "id": "BRM_025",
+          "count": 2
+        },
+        {
+          "id": "EX1_284",
+          "count": 2
+        },
+        {
+          "id": "EX1_043",
+          "count": 2
+        },
+        {
+          "id": "CS2_108",
+          "count": 2
+        },
+        {
+          "id": "EX1_407",
+          "count": 2
+        },
+        {
+          "id": "EX1_606",
+          "count": 2
+        },
+        {
+          "id": "CS2_105",
+          "count": 2
+        },
+        {
+          "id": "EX1_410",
+          "count": 2
+        },
+        {
+          "id": "BRM_016",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "nefarian",
+      "hero": "TB_EVILBRM_Nefarian",
+      "heroPower": "BRMA13_4",
+      "health": 50,
+      "boardId": 7,
+      "rounds": [
+        6
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Showdown_at_Blackrock_Mountain",
+      "deck": [
+        {
+          "id": "BRMC_83",
+          "count": 2
+        },
+        {
+          "id": "BRMC_84",
+          "count": 2
+        },
+        {
+          "id": "BRMC_86",
+          "count": 1
+        },
+        {
+          "id": "BRMC_88",
+          "count": 2
+        },
+        {
+          "id": "BRMC_97",
+          "count": 1
+        },
+        {
+          "id": "BRMC_98",
+          "count": 1
+        },
+        {
+          "id": "BRM_033",
+          "count": 2
+        },
+        {
+          "id": "BRM_034",
+          "count": 2
+        },
+        {
+          "id": "BRM_024",
+          "count": 2
+        },
+        {
+          "id": "BRM_025",
+          "count": 2
+        },
+        {
+          "id": "BRM_020",
+          "count": 2
+        },
+        {
+          "id": "BRM_031",
+          "count": 1
+        },
+        {
+          "id": "EX1_284",
+          "count": 2
+        },
+        {
+          "id": "EX1_043",
+          "count": 2
+        },
+        {
+          "id": "EX1_562",
+          "count": 1
+        },
+        {
+          "id": "EX1_563",
+          "count": 1
+        },
+        {
+          "id": "EX1_572",
+          "count": 1
+        },
+        {
+          "id": "NEW1_030",
+          "count": 1
+        },
+        {
+          "id": "EX1_561",
+          "count": 1
+        },
+        {
+          "id": "BRM_030",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "vaelastrasz",
+      "hero": "TB_EVILBRM_Vaelastrasz",
+      "heroPower": "BRMA11_2",
+      "health": 50,
+      "boardId": 7,
+      "rounds": [
+        7
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Vaelastrasz_the_Corrupt",
+      "deck": [
+        {
+          "id": "BRMA11_3",
+          "count": 4
+        },
+        {
+          "id": "EX1_007",
+          "count": 2
+        },
+        {
+          "id": "EX1_050",
+          "count": 2
+        },
+        {
+          "id": "EX1_595",
+          "count": 2
+        },
+        {
+          "id": "CS2_023",
+          "count": 2
+        },
+        {
+          "id": "EX1_284",
+          "count": 2
+        },
+        {
+          "id": "EX1_043",
+          "count": 2
+        },
+        {
+          "id": "EX1_105",
+          "count": 2
+        },
+        {
+          "id": "EX1_620",
+          "count": 2
+        },
+        {
+          "id": "EX1_096",
+          "count": 2
+        },
+        {
+          "id": "EX1_012",
+          "count": 2
+        },
+        {
+          "id": "EX1_277",
+          "count": 2
+        },
+        {
+          "id": "CS2_024",
+          "count": 2
+        },
+        {
+          "id": "CS2_029",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "ragnaros",
+      "hero": "TB_EVILBRM_Ragnaros01",
+      "heroPower": "TBA01_6",
+      "health": 60,
+      "startingWeapon": "BRMC_94",
+      "boardId": 7,
+      "rounds": [
+        8
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Showdown_at_Blackrock_Mountain",
+      "deck": [
+        {
+          "id": "BRMC_89",
+          "count": 2
+        },
+        {
+          "id": "BRMC_90",
+          "count": 2
+        },
+        {
+          "id": "BRMC_91",
+          "count": 2
+        },
+        {
+          "id": "BRMC_95",
+          "count": 1
+        },
+        {
+          "id": "BRMC_95h",
+          "count": 2
+        },
+        {
+          "id": "BRMC_96",
+          "count": 1
+        },
+        {
+          "id": "BRMC_99",
+          "count": 1
+        },
+        {
+          "id": "BRMC_100",
+          "count": 2
+        },
+        {
+          "id": "CS2_029",
+          "count": 2
+        },
+        {
+          "id": "CS2_032",
+          "count": 2
+        },
+        {
+          "id": "EX1_249",
+          "count": 1
+        },
+        {
+          "id": "EX1_298",
+          "count": 1
+        },
+        {
+          "id": "BRM_011",
+          "count": 2
+        },
+        {
+          "id": "BRM_012",
+          "count": 2
+        },
+        {
+          "id": "EX1_250",
+          "count": 2
+        },
+        {
+          "id": "CS2_042",
+          "count": 2
+        },
+        {
+          "id": "EX1_248",
+          "count": 2
+        },
+        {
+          "id": "BRM_027",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "buckets": [
+    {
+      "id": "warrior-mercenaries",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_312",
+        "CFM_637",
+        "CS2_146",
+        "NEW1_018",
+        "TRL_507",
+        "GVG_075",
+        "OG_315",
+        "CS2_106",
+        "GIL_681",
+        "NEW1_027",
+        "CFM_631",
+        "FP1_021",
+        "NEW1_022",
+        "CFM_651",
+        "TRL_015",
+        "CS2_112",
+        "NEW1_024",
+        "KAR_028",
+        "GVG_070",
+        "AT_070"
+      ]
+    },
+    {
+      "id": "warrior-bombs-away",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_04",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "GIL_815",
+        "ICC_091",
+        "EX1_082",
+        "BOT_431",
+        "BOT_559",
+        "LOE_077",
+        "DAL_060",
+        "EX1_050",
+        "BOT_532",
+        "DAL_063",
+        "GVG_099",
+        "CFM_667",
+        "GVG_090",
+        "BOT_511",
+        "GVG_056",
+        "DAL_064",
+        "GVG_110"
+      ]
+    },
+    {
+      "id": "warrior-rush",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "TRL_327",
+        "GIL_580",
+        "NEW1_036",
+        "CS2_105",
+        "GIL_155",
+        "DAL_062",
+        "GIL_653",
+        "GIL_113",
+        "NEW1_011",
+        "GIL_803",
+        "GIL_547",
+        "EX1_116",
+        "EX1_067",
+        "TRL_550",
+        "TRL_329",
+        "GIL_202",
+        "EX1_414",
+        "BOT_069",
+        "DAL_070"
+      ]
+    },
+    {
+      "id": "warrior-iron-and-steel",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "BOT_299",
+        "GVG_051",
+        "GVG_085",
+        "BOT_907",
+        "GVG_006",
+        "DAL_759",
+        "GVG_050",
+        "DAL_060",
+        "DAL_770",
+        "BOT_312",
+        "BOT_104",
+        "BOT_406",
+        "BOT_563",
+        "BOT_548",
+        "GVG_056",
+        "BOT_107",
+        "BOT_218",
+        "BOT_237",
+        "BOT_238",
+        "GVG_114",
+        "DAL_070"
+      ]
+    },
+    {
+      "id": "warrior-armored-up",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "BOT_447",
+        "BOT_059",
+        "EX1_410",
+        "EX1_402",
+        "ICC_837",
+        "LOOT_367",
+        "LOOT_413",
+        "DAL_759",
+        "BOT_042",
+        "AT_064",
+        "ICC_062",
+        "LOOT_364",
+        "EX1_606",
+        "DAL_008",
+        "CFM_756",
+        "KAR_091",
+        "LOOT_365",
+        "GVG_053",
+        "LOOT_285",
+        "LOOT_519"
+      ]
+    },
+    {
+      "id": "warrior-arsenal",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "UNG_929",
+        "CS2_146",
+        "EX1_409",
+        "NEW1_018",
+        "CFM_643",
+        "BOT_083",
+        "CFM_755",
+        "AT_066",
+        "EX1_398",
+        "ICC_064",
+        "CFM_631",
+        "CS2_112",
+        "NEW1_024",
+        "BOT_406",
+        "GIL_537",
+        "TRL_325",
+        "EX1_411",
+        "LOOT_203",
+        "OG_220"
+      ]
+    },
+    {
+      "id": "warrior-all-might",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "TRL_321",
+        "CS2_114",
+        "NEW1_021",
+        "CS2_108",
+        "CS2_104",
+        "EX1_391",
+        "CFM_716",
+        "GVG_054",
+        "EX1_407",
+        "NEW1_041",
+        "GIL_124",
+        "AT_130",
+        "EX1_002",
+        "GVG_052",
+        "UNG_933",
+        "NEW1_030",
+        "BOT_424"
+      ]
+    },
+    {
+      "id": "priest-afterlife",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "BOT_509",
+        "DAL_413",
+        "LOE_006",
+        "DAL_030",
+        "LOOT_534",
+        "LOOT_187",
+        "DAL_040",
+        "UNG_900",
+        "UNG_037",
+        "DAL_039",
+        "BOT_566",
+        "GIL_805",
+        "EX1_016",
+        "DAL_775",
+        "TRL_537",
+        "GVG_114",
+        "ICC_214",
+        "OG_133"
+      ]
+    },
+    {
+      "id": "priest-shadows",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_04",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_101",
+        "DAL_723",
+        "DAL_011",
+        "CFM_603",
+        "GVG_009",
+        "TRL_501",
+        "DS1_233",
+        "ICC_210",
+        "UNG_029",
+        "CS2_234",
+        "DAL_030",
+        "ICC_212",
+        "EX1_622",
+        "AT_014",
+        "TRL_500",
+        "EX1_591",
+        "EX1_334",
+        "ICC_235",
+        "ICC_830"
+      ]
+    },
+    {
+      "id": "priest-whats-mind-is-mine",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "GIL_142",
+        "UNG_032",
+        "CS2_003",
+        "LOOT_353",
+        "BOT_435",
+        "TRL_097",
+        "DAL_729",
+        "EX1_339",
+        "EX1_345",
+        "EX1_334",
+        "OG_335",
+        "ICC_207",
+        "GIL_134",
+        "EX1_091",
+        "EX1_016",
+        "ICC_215",
+        "TRL_259",
+        "CS1_113"
+      ]
+    },
+    {
+      "id": "priest-old-god",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_281",
+        "OG_284",
+        "OG_162",
+        "OG_286",
+        "OG_283",
+        "OG_334",
+        "OG_321",
+        "OG_096",
+        "OG_339",
+        "OG_131",
+        "OG_255",
+        "OG_280"
+      ]
+    },
+    {
+      "id": "priest-pint-sized",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "UNG_809",
+        "DAL_544",
+        "TRL_502",
+        "FP1_001",
+        "DAL_030",
+        "DAL_773",
+        "UNG_022",
+        "GIL_212",
+        "TRL_131",
+        "LOOT_394",
+        "LOOT_278",
+        "GIL_813",
+        "KAR_114",
+        "NEW1_026",
+        "GIL_620",
+        "OG_316",
+        "TRL_260",
+        "GVG_110",
+        "BOT_567"
+      ]
+    },
+    {
+      "id": "priest-twisted",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_DALA_Priest_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_332",
+        "CFM_661",
+        "EX1_045",
+        "AT_016",
+        "DAL_735",
+        "KAR_013",
+        "UNG_034",
+        "GVG_011",
+        "DAL_434",
+        "UNG_844",
+        "LOE_107",
+        "EX1_626",
+        "EX1_048",
+        "LOE_111",
+        "CFM_657",
+        "TRL_258",
+        "GVG_014",
+        "LOE_104",
+        "LOOT_008"
+      ]
+    },
+    {
+      "id": "priest-miracles",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_004",
+        "BOT_558",
+        "EX1_055",
+        "UNG_034",
+        "UNG_029",
+        "ICC_802",
+        "NEW1_020",
+        "LOOT_209",
+        "BOT_219",
+        "EX1_044",
+        "TRL_131",
+        "LOOT_278",
+        "KAR_035",
+        "NEW1_026",
+        "UNG_963",
+        "BOT_529",
+        "EX1_095",
+        "BOT_258",
+        "TRL_408"
+      ]
+    },
+    {
+      "id": "rogue-combo",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_070",
+        "CS2_073",
+        "EX1_131",
+        "EX1_124",
+        "CFM_690",
+        "DAL_415",
+        "EX1_613",
+        "EX1_134",
+        "LOOT_211",
+        "TRL_092",
+        "UNG_064",
+        "GIL_557"
+      ]
+    },
+    {
+      "id": "rogue-thief",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "KAR_069",
+        "DAL_714",
+        "OG_330",
+        "GIL_827",
+        "GIL_677",
+        "CFM_781",
+        "DAL_416",
+        "ICC_811",
+        "GIL_672",
+        "DAL_716",
+        "KAR_070",
+        "GVG_028",
+        "GIL_598",
+        "BRM_030"
+      ]
+    },
+    {
+      "id": "rogue-trickery",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "DAL_010",
+        "DAL_400",
+        "BOT_288",
+        "EX1_581",
+        "BOT_559",
+        "AT_035",
+        "DAL_415",
+        "LOOT_165",
+        "BOT_087",
+        "LOOT_026",
+        "LOOT_412",
+        "DAL_720",
+        "DAL_417",
+        "OG_073",
+        "DAL_366",
+        "DAL_719",
+        "ICC_827",
+        "TRL_541"
+      ]
+    },
+    {
+      "id": "rogue-deathrattle",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_072",
+        "CFM_691",
+        "BOT_286",
+        "LOE_019",
+        "BOT_084",
+        "FP1_031",
+        "LOE_012",
+        "LOOT_503",
+        "BOT_243",
+        "BOT_508",
+        "DAL_749",
+        "DAL_775",
+        "TRL_537",
+        "AT_036",
+        "OG_133"
+      ]
+    },
+    {
+      "id": "rogue-scallywags",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "TRL_074",
+        "CS2_146",
+        "KAR_069",
+        "TRL_071",
+        "GVG_075",
+        "AT_032",
+        "NEW1_027",
+        "TRL_124",
+        "OG_267",
+        "TRL_015",
+        "GIL_687",
+        "TRL_157",
+        "NEW1_024",
+        "TRL_127",
+        "AT_070",
+        "TRL_126"
+      ]
+    },
+    {
+      "id": "rogue-cutthroat",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_188",
+        "EX1_008",
+        "CS2_073",
+        "EX1_162",
+        "EX1_124",
+        "AT_087",
+        "UNG_075",
+        "EX1_046",
+        "GVG_022",
+        "ICC_029",
+        "EX1_116",
+        "DAL_749",
+        "DAL_592"
+      ]
+    },
+    {
+      "id": "rogue-draw",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_145",
+        "EX1_012",
+        "EX1_096",
+        "EX1_278",
+        "EX1_007",
+        "EX1_050",
+        "EX1_129",
+        "UNG_060",
+        "LOOT_211",
+        "DAL_582",
+        "BOT_242",
+        "DAL_565",
+        "OG_073",
+        "CS2_077",
+        "BRM_031"
+      ]
+    },
+    {
+      "id": "rogue-battlecry",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_144",
+        "DAL_728",
+        "DAL_010",
+        "BOT_283",
+        "GIL_827",
+        "LOE_077",
+        "LOOT_165",
+        "GVG_107",
+        "LOOT_026",
+        "DAL_416",
+        "TRL_092",
+        "OG_080",
+        "ICC_257",
+        "TRL_409",
+        "OG_291",
+        "NEW1_004",
+        "TRL_077",
+        "ICC_705",
+        "UNG_848"
+      ]
+    },
+    {
+      "id": "rogue-spellslinger",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_072",
+        "EX1_145",
+        "EX1_012",
+        "GIL_506",
+        "EX1_124",
+        "CFM_690",
+        "UNG_058",
+        "EX1_278",
+        "EX1_129",
+        "EX1_044",
+        "OG_176",
+        "DAL_095",
+        "NEW1_026",
+        "EX1_284",
+        "EX1_095",
+        "EX1_563",
+        "OG_134"
+      ]
+    },
+    {
+      "id": "rogue-legends",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_12",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_613",
+        "GIL_677",
+        "EX1_116",
+        "FP1_030",
+        "BOT_243",
+        "EX1_110",
+        "BRM_028",
+        "FP1_010",
+        "EX1_016",
+        "GVG_110",
+        "LOOT_357",
+        "EX1_298",
+        "GVG_114",
+        "ICC_314",
+        "AT_036",
+        "EX1_563",
+        "EX1_572"
+      ]
+    },
+    {
+      "id": "shaman-flood",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "TRL_012",
+        "BOT_451",
+        "KAR_073",
+        "UNG_201",
+        "EX1_248",
+        "EX1_565",
+        "UNG_956",
+        "AT_046",
+        "CFM_310",
+        "CS2_046",
+        "LOOT_167",
+        "DAL_566",
+        "ICC_900",
+        "TRL_351",
+        "BOT_102",
+        "LOE_089",
+        "UNG_010",
+        "CS2_222",
+        "EX1_562"
+      ]
+    },
+    {
+      "id": "shaman-fishy",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "DAL_077",
+        "GIL_678",
+        "ICC_089",
+        "UNG_073",
+        "DAL_710",
+        "DAL_049",
+        "EX1_103",
+        "EX1_507",
+        "UNG_937",
+        "CFM_310",
+        "UNG_089",
+        "TRL_520",
+        "EX1_062",
+        "DAL_726",
+        "GVG_040",
+        "CFM_344",
+        "OG_161",
+        "LOE_113",
+        "GVG_042"
+      ]
+    },
+    {
+      "id": "shaman-big-shaman",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_039",
+        "ICC_912",
+        "DAL_052",
+        "CFM_324",
+        "BOT_548",
+        "BOT_099",
+        "NEW1_010",
+        "EX1_298",
+        "GIL_616",
+        "ICC_314",
+        "DAL_047",
+        "EX1_563",
+        "EX1_572",
+        "DAL_553",
+        "OG_042"
+      ]
+    },
+    {
+      "id": "shaman-elemental-wrath",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "UNG_809",
+        "BOT_093",
+        "UNG_202",
+        "BOT_533",
+        "GIL_581",
+        "UNG_070",
+        "EX1_250",
+        "UNG_816",
+        "CS2_042",
+        "EX1_249",
+        "UNG_847",
+        "UNG_208",
+        "UNG_211",
+        "EX1_298",
+        "DAL_047",
+        "UNG_907"
+      ]
+    },
+    {
+      "id": "shaman-battlecry",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "GIL_836",
+        "ICC_058",
+        "LOOT_517",
+        "LOE_077",
+        "LOOT_516",
+        "LOE_016",
+        "ICC_466",
+        "DAL_546",
+        "ICC_257",
+        "CFM_668",
+        "LOOT_167",
+        "FP1_030",
+        "LOOT_358",
+        "AT_054",
+        "DAL_431",
+        "UNG_848",
+        "GIL_820"
+      ]
+    },
+    {
+      "id": "shaman-spells",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_245",
+        "EX1_238",
+        "GIL_531",
+        "GVG_038",
+        "KAR_073",
+        "BOT_411",
+        "TRL_058",
+        "EX1_241",
+        "EX1_259",
+        "TRL_060",
+        "KAR_021",
+        "EX1_284",
+        "DAL_009",
+        "GIL_807",
+        "GIL_504",
+        "LOOT_506",
+        "EX1_563",
+        "OG_134"
+      ]
+    },
+    {
+      "id": "shaman-regeneration",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CFM_120",
+        "DAL_544",
+        "DAL_432",
+        "CS2_117",
+        "LOOT_373",
+        "AT_048",
+        "UNG_938",
+        "CFM_061",
+        "GIL_622",
+        "LOOT_291",
+        "UNG_817",
+        "GVG_069",
+        "OG_209",
+        "GIL_667",
+        "GIL_118"
+      ]
+    },
+    {
+      "id": "warlock-swarming",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_114",
+        "LOOT_014",
+        "OG_241",
+        "EX1_316",
+        "LOE_116",
+        "ICC_903",
+        "LOE_023",
+        "DAL_606",
+        "TRL_251",
+        "UNG_835",
+        "OG_113",
+        "BRM_006",
+        "AT_019",
+        "GIL_191",
+        "UNG_047",
+        "KAR_025",
+        "TRL_257",
+        "TRL_555"
+      ]
+    },
+    {
+      "id": "warlock-draw",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "LOOT_014",
+        "EX1_302",
+        "BOT_568",
+        "GIL_815",
+        "OG_109",
+        "DAL_602",
+        "BOT_559",
+        "EX1_050",
+        "LOE_079",
+        "DAL_582",
+        "LOOT_526",
+        "EX1_284",
+        "UNG_851",
+        "DAL_185",
+        "DAL_565",
+        "DAL_607",
+        "OG_239",
+        "TRL_541"
+      ]
+    },
+    {
+      "id": "warlock-in-control",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_012",
+        "ICC_041",
+        "NEW1_021",
+        "EX1_058",
+        "OG_174",
+        "LOOT_043",
+        "EX1_303",
+        "EX1_043",
+        "ICC_075",
+        "BRM_028",
+        "GIL_618",
+        "GIL_124",
+        "LOOT_415",
+        "EX1_309",
+        "CFM_751",
+        "GIL_825",
+        "ICC_314",
+        "LOOT_368",
+        "EX1_105",
+        "EX1_620"
+      ]
+    },
+    {
+      "id": "warlock-lil-demons",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_059",
+        "EX1_319",
+        "TRL_249",
+        "KAR_089",
+        "BOT_263",
+        "CS2_065",
+        "EX1_596",
+        "GVG_018",
+        "BOT_443",
+        "LOOT_013",
+        "BRM_005",
+        "BOT_224",
+        "BRM_006",
+        "DAL_605",
+        "DAL_007",
+        "CFM_610",
+        "GVG_045",
+        "DAL_751",
+        "DAL_561"
+      ]
+    },
+    {
+      "id": "warlock-empowering",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "ICC_092",
+        "TRL_249",
+        "BOT_263",
+        "EX1_004",
+        "ICC_094",
+        "TRL_251",
+        "CFM_611",
+        "BOT_224",
+        "OG_256",
+        "TRL_517",
+        "EX1_093",
+        "DAL_563",
+        "ICC_029",
+        "CFM_668",
+        "LOOT_167",
+        "AT_090",
+        "BOT_536",
+        "TRL_253"
+      ]
+    },
+    {
+      "id": "warlock-curatives",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "LOOT_017",
+        "CFM_120",
+        "GIL_558",
+        "ICC_055",
+        "GVG_018",
+        "OG_118",
+        "GIL_143",
+        "CS2_061",
+        "CS2_117",
+        "TRL_252",
+        "LOOT_043",
+        "GIL_622",
+        "ICC_905",
+        "GIL_565",
+        "GIL_667",
+        "BOT_548",
+        "DAL_185",
+        "EX1_309"
+      ]
+    }
+  ],
+  "treasures": {
+    "doubleStartingHealth": [
+      "LOOTA_800"
+    ],
+    "repeatablePassives": [
+      "LOOTA_800",
+      "LOOTA_825",
+      "LOOTA_828",
+      "LOOTA_804",
+      "LOOTA_831"
+    ],
+    "passive": [
+      "LOOTA_846",
+      "LOOTA_828",
+      "LOOTA_832",
+      "LOOTA_801",
+      "LOOTA_831",
+      "LOOTA_818",
+      "LOOTA_802",
+      "LOOTA_824",
+      "LOOTA_833",
+      "LOOTA_800",
+      "LOOTA_825",
+      "LOOTA_803",
+      "LOOTA_804",
+      "LOOTA_845",
+      "DALA_736"
+    ],
+    "active": [
+      "LOOTA_819",
+      "LOOTA_836",
+      "LOOTA_839",
+      "LOOTA_823",
+      "LOOTA_842a",
+      "LOOTA_812",
+      "LOOTA_834",
+      "LOOTA_842b",
+      "LOOTA_829",
+      "TB_EVILBRM_LOOTA_813",
+      "LOOTA_847",
+      "LOOTA_816",
+      "LOOTA_841",
+      "LOOTA_826",
+      "LOOTA_843",
+      "LOOTA_820",
+      "TB_EVILBRM_LOOTA_805",
+      "LOOTA_835",
+      "LOOTA_837",
+      "LOOTA_821",
+      "LOOTA_827",
+      "LOOT_998k",
+      "LOOTA_811",
+      "LOOTA_806",
+      "LOOTA_840",
+      "LOOT_998l",
+      "LOOTA_838",
+      "LOOTA_817",
+      "LOOTA_830",
+      "LOOTA_822",
+      "LOOTA_814",
+      "DALA_721",
+      "DALA_726"
+    ]
+  },
+  "cardBackRewards": [
+    {
+      "when": "firstClear",
+      "cardBack": 19,
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash"
+    }
+  ]
+}

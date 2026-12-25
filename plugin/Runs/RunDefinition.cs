@@ -456,10 +456,14 @@ public sealed class RunDefinition
     public bool IsBonusUnlocked(Func<string, int> runWins) =>
         BonusChallenge != null && Classes.All(c => runWins(c.Class) > 0);
 
-    public IEnumerable<int> EarnedCardBacks(Func<string, int> runWins) =>
-        Classes.All(c => runWins(c.Class) > 0)
-            ? CardBackRewards.Where(r => r.When == "allClasses").Select(r => r.CardBack)
-            : Enumerable.Empty<int>();
+    public IEnumerable<int> EarnedCardBacks(Func<string, int> runWins)
+    {
+        bool anyWin = Classes.Any(c => runWins(c.Class) > 0);
+        bool allWins = Classes.All(c => runWins(c.Class) > 0);
+        foreach (RunCardBackReward reward in CardBackRewards)
+            if ((reward.When == "firstClear" && anyWin) || (reward.When == "allClasses" && allWins))
+                yield return reward.CardBack;
+    }
 
     public IEnumerable<int> EarnedBonusCardBacks(bool bonusDefeated) =>
         bonusDefeated
@@ -728,8 +732,8 @@ public sealed class RunDefinition
         {
             var row = NpcWorldJson.Object(item);
             string when = NpcWorldJson.Text(row, "when");
-            if (when != "allClasses" && when != "bonusChallenge")
-                throw new InvalidDataException("cardBackRewards.when must be \"allClasses\" or \"bonusChallenge\": " + when);
+            if (when != "allClasses" && when != "firstClear" && when != "bonusChallenge")
+                throw new InvalidDataException("cardBackRewards.when must be \"allClasses\", \"firstClear\" or \"bonusChallenge\": " + when);
             if (when == "bonusChallenge" && definition.BonusChallenge == null)
                 throw new InvalidDataException("cardBackRewards: \"bonusChallenge\" requires bonusChallenge.");
             int back = Positive(NpcWorldJson.Integer(row, "cardBack"), "cardBackRewards.cardBack");

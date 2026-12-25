@@ -614,6 +614,10 @@ public sealed class LocalRunRecord
     public bool RunEndSeen;
     public bool DebugRun;
     public bool ShouldSerializeDebugRun() => DebugRun;
+    public long StartedUnixSeconds;
+    public bool ShouldSerializeStartedUnixSeconds() => StartedUnixSeconds > 0;
+    public int CompletedSeconds;
+    public bool ShouldSerializeCompletedSeconds() => CompletedSeconds > 0;
 }
 
 public sealed class LocalRunOffer
@@ -2775,7 +2779,7 @@ public sealed partial class LocalProfile : IDisposable
             Require(run.Status != "Won" || run.ChapterId == null || slot.ChapterProgress.Any(row => row.ChapterId == run.ChapterId && row.Cleared),
                 slot.Definition + " won chapter missing from cleared chapters");
             Require(run.DefinitionVersion > 0 && ValidName(run.Class, 32) && ValidName(run.Hero, 64) && RunStatuses.Contains(run.Status)
-                && run.Step >= 0 && run.BossesDefeated >= 0, slot.Definition + " run header");
+                && run.Step >= 0 && run.BossesDefeated >= 0 && run.StartedUnixSeconds >= 0 && run.CompletedSeconds >= 0, slot.Definition + " run header");
             Require(run.NextDeckSlotId >= 1 && run.DeckSlots != null
                 && run.DeckSlots.All(card => card != null && card.SlotId > 0 && card.SlotId < run.NextDeckSlotId
                     && ValidName(card.CardId, 64) && Ids(card.EnchantmentIds))
@@ -3359,7 +3363,8 @@ public sealed partial class LocalProfile : IDisposable
         Offer = run.Offer == null ? null : new LocalRunOffer { Kind = run.Offer.Kind,
             Options = run.Offer.Options?.Select(o => o == null ? null
                 : new LocalRunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards?.ToList() }).ToList() },
-        RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun
+        RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun,
+        StartedUnixSeconds = run.StartedUnixSeconds, CompletedSeconds = run.CompletedSeconds
     };
     private static LocalWelcome Copy(LocalWelcome welcome) => welcome == null ? null : new LocalWelcome {
         Version = welcome.Version, PackType = welcome.PackType, Packs = welcome.Packs, Gold = welcome.Gold, Dust = welcome.Dust,
