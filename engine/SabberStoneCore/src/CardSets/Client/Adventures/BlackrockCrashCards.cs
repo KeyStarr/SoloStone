@@ -62,9 +62,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                         if (opDeck.IsEmpty) return;
                         IPlayable stolen = opDeck[Pick(game, opDeck.Count)];
                         opDeck.Remove(stolen);
-                        stolen.Controller = controller;
+                        SwapRules.TransferController(stolen, controller);
                         if (stolen is Minion minion && !controller.BoardZone.IsFull)
                         {
+                            // untouchable-ok: rightmost summon position
                             Generic.SummonEntry(game, minion, controller.BoardZone.Count, source);
                         }
                         else if (!controller.HandZone.IsFull)

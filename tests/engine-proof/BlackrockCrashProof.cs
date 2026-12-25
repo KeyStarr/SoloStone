@@ -75,8 +75,9 @@ internal static class BlackrockCrashProof
         int opDeckBefore = g2.Player2.DeckZone.Count;
         g2.Process(HeroPowerTask.Any(g2.Player1));
         Check(g2.Player2.DeckZone.Count == opDeckBefore - 1 && g2.Player1.BoardZone.Count == 1
-            && g2.Player1.BoardZone[0].Card.Id == "CS2_182",
-            "Arch-Villainy steals a minion from opponent's deck and summons it");
+            && g2.Player1.BoardZone[0].Card.Id == "CS2_182"
+            && g2.Player1.BoardZone[0][GameTag.CONTROLLER] == g2.Player1.PlayerId,
+            "Arch-Villainy steals a minion from opponent's deck, transfers CONTROLLER tag, and summons it");
 
         // Rafaam Arch-Villainy steals a spell from opponent's deck into hand.
         var g3 = Start("TB_EVILBRM_RafaamH", "TB_EVILBRM_Omokk",
@@ -85,8 +86,9 @@ internal static class BlackrockCrashProof
         g3.Player1.UsedMana = 0;
         int handBefore = g3.Player1.HandZone.Count;
         g3.Process(HeroPowerTask.Any(g3.Player1));
-        Check(g3.Player1.HandZone.Count == handBefore + 1 && g3.Player1.HandZone.Last().Card.Id == "CS2_029",
-            "Arch-Villainy steals a spell from opponent's deck into hand");
+        Check(g3.Player1.HandZone.Count == handBefore + 1 && g3.Player1.HandZone.Last().Card.Id == "CS2_029"
+            && g3.Player1.HandZone.Last()[GameTag.CONTROLLER] == g3.Player1.PlayerId,
+            "Arch-Villainy steals a spell from opponent's deck into hand with transferred CONTROLLER tag");
     }
 
     private static void AmuletAndMirrorVariants()
