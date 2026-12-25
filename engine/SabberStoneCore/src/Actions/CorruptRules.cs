@@ -13,6 +13,10 @@ namespace SabberStoneCore.Actions
 
         internal static void Declare(Card card, string next) => Upgrades.Add(card.AssetId, next);
 
+        internal static bool TryCorruptId(int assetId, out string nextId) => Upgrades.TryGetValue(assetId, out nextId);
+
+        internal static IEnumerable<int> CorruptibleAssetIds => Upgrades.Keys;
+
         internal static void PlayCommitted(Controller owner, int cost)
         {
             if (cost <= 0) return;
