@@ -95,6 +95,7 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.BlackTemple.BlackTempleCards.Apply(register);
             Sets.Wild.Dragons.DragonsModules.Apply(register);
             Sets.Wild.WildQuickWinsCards.Apply(register);
+            Sets.Wild.StormwindLowRiskCards.Apply(register);
             Sets.Wild.ScholomanceSpellburstPilot.Apply(register);
             Sets.Wild.ScholomanceSpellburst.Apply(register);
             Sets.Wild.ScholomanceDemonHunterCards.Apply(register);

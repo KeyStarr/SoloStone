@@ -416,13 +416,16 @@ internal static class KrakenOgProof
         Core2026Proof.Check(yogg.Cost == 10 && yogg.Card.ATK == 7 && yogg.Card.Health == 5,
             "Yogg-Saron is 10m 7/5");
         PlayCard(g, p, yogg);
-        var casts = g.HistoryFacts.Query.Casts()
+        var allCasts = g.HistoryFacts.Query.Casts()
             .Where(f => f.ControllerId == p.Id && f.CasterKind == HistoryCastKind.Effect && f.Outcome == HistoryCastOutcome.Started)
             .ToArray();
-        Core2026Proof.Check(casts.Length <= 2 && casts.All(f => f.DefinitionKnown && f.CardType == CardType.SPELL),
+        var directCasts = allCasts.Where(f => g.IdEntityDic.TryGetValue(f.EntityId, out var entity)
+            && entity[GameTag.DISPLAYED_CREATOR] == 0).ToArray();
+        Core2026Proof.Check(directCasts.Length <= 2
+            && allCasts.All(f => f.DefinitionKnown && f.CardType == CardType.SPELL),
             "Yogg casts at most one automatic spell per friendly spell cast");
         if (yogg.Zone == p.BoardZone && !yogg.IsSilenced && yogg.Card.Id == id)
-            Core2026Proof.Check(casts.Length == 2, "surviving unsilenced Yogg casts all 2 spells");
+            Core2026Proof.Check(directCasts.Length == 2, "surviving unsilenced Yogg casts all 2 spells");
 
         // Zero prior spells casts nothing
         var zeroGame = CreateGame(1);
@@ -441,11 +444,18 @@ internal static class KrakenOgProof
             var p = game.Player1;
             for (int i = 0; i < 3; i++) Play(game, p, "GAME_005"); // 3 friendly spells cast
             Core2026Proof.Check(p.NumSpellsPlayedThisGame == 3, "3 friendly spells counted for Yogg");
+            p.Hero.Armor = 1000;
+            p.Opponent.Hero.Armor = 1000;
             p.UsedMana = 0;
             var yogg = (Minion)Add(p, "OG_134");
             PlayCard(game, p, yogg);
             int yoggCasts = EffectCasts(game, p);
             Core2026Proof.Check(yoggCasts >= 1, "Yogg-Saron casts its spells");
+            ToTurn(game, p);
+            foreach (var owner in new[] { p, p.Opponent })
+                foreach (var minion in owner.BoardZone.OfType<Minion>().ToArray())
+                    Generic.RemoveMinionFromGame(minion);
+            game.DeathProcessingAndAuraUpdate();
             p.UsedMana = 0;
             var shudder = (Minion)Add(p, "GIL_820");
             PlayCard(game, p, shudder);

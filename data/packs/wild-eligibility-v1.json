@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 10,
+  "currentPoolVersion": 11,
   "boosterId": 714,
   "expansions": [
     {
@@ -2465,6 +2465,18 @@
         "UNG_954",
         "UNG_957",
         "UNG_960"
+      ]
+    },
+    {
+      "poolVersion": 11,
+      "label": "wave-11-stormwind-low-risk",
+      "cards": [
+        "SW_055",
+        "SW_067",
+        "SW_093",
+        "SW_094",
+        "SW_107",
+        "SW_442"
       ]
     }
   ]
