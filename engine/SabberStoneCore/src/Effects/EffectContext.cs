@@ -48,7 +48,7 @@ namespace SabberStoneCore.EffectSystem
 
         private Controller Controller => _game.ControllerById(ControllerId);
         private IEntity Source => _game.IdEntityDic[SourceId];
-        private IPlayable Target(int id) => _game.IdEntityDic[id];
+        private IPlayable Target(int id) => HeroSwapRules.ResolvePhaseHero(_game.IdEntityDic[id]);
 
         /// <summary>Adapt a card recipe to the existing runner. Return STOP explicitly when the recipe needs it.</summary>
         public static ISimpleTask Task(Func<EffectContext, TaskState> resolve) => new EffectContextTask(resolve);

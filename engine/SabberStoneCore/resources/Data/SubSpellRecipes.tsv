@@ -1,6 +1,10 @@
 # SoloStone SubSpellRecipes data (pinned 37.0.0 census + retail 37.2/2024-2026 XML traces).
 # One row per recipe key: (card, block, effect_index, sub_option, keyword, phase).
 # card	block	phase	prefab	targets	pulse	group	keyword	sub_option	source	effect_index
+# Heroic Death's Gaze uses the same area prefab GUID as the Normal power, whose play effect is authored.
+ULDA_BOSS_37px3	POWER	DamageGroup	ReuseFX_Shadow_Fire_AE_Shockwave_Small_BothSides_Super:1f77cfbb2d94e3f4982cf07e849fa699	None	0	1	0	-1	Effect	0
+# Soul Pyre's trigger hits one hero per card played.
+ULDA_BOSS_67p3	TRIGGER	Damage	ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed	Resolved	0	0	0	-1	Hero	0
 TIME_001	POWER	Damage	ReuseFX_Generic_Missile_Throw_Knife_Super_Simultaneous:2fc5acc367f0ce34ab5ebd744d68aa84	Resolved	0	0	0	-1	Hero	0
 JAIL_470	POWER	Damage	ReuseFX_Generic_Missile_Cannon_Super_Quickest:ed9fdef57cbdcbb44bbfd9f06c1c8d24	Resolved	0	0	0	-1	Hero	0
 JAIL_225	POWER	Damage	ReuseFX_Generic_Missile_Cannon_Super_Quickest:ed9fdef57cbdcbb44bbfd9f06c1c8d24	Resolved	0	0	0	-1	Hero	0
