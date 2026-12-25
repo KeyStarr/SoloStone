@@ -80,39 +80,15 @@ namespace SabberStoneCore.CardSets.Client.Adventures
 
         internal static void ReplayCard(Game g, Controller c, IEntity source, Card cardDef)
         {
-            if (cardDef == null || g.State == State.COMPLETE) return;
-            int prevAuto = c[Generic.AutomaticDecisionTag];
-            c[Generic.AutomaticDecisionTag] = 1;
-            try
+            if (cardDef == null || g.State == State.COMPLETE || g.Resolution.HasSuspendedEffect) return;
+            if (cardDef.Type == CardType.MINION && c.BoardZone.IsFull) return;
+            var copy = Entity.FromCard(c, cardDef, new EntityData {
+                { GameTag.CREATOR, source.Id }, { GameTag.DISPLAYED_CREATOR, source.Id }
+            });
+            if (copy is IPlayable playable)
             {
-                if (cardDef.Type == CardType.SPELL)
-                {
-                    var spell = (Spell)Entity.FromCard(c, cardDef, new EntityData {
-                        { GameTag.CREATOR, source.Id }, { GameTag.DISPLAYED_CREATOR, source.Id }
-                    });
-                    var target = spell.GetRandomValidTarget();
-                    Generic.CastAutomaticSpell(c, g, spell, target, 0);
-                }
-                else if (cardDef.Type == CardType.MINION && !c.BoardZone.IsFull)
-                {
-                    var minion = (Minion)Entity.FromCard(c, cardDef, new EntityData {
-                        { GameTag.CREATOR, source.Id }, { GameTag.DISPLAYED_CREATOR, source.Id }
-                    });
-                    var target = minion.GetRandomValidTarget();
-                    Generic.PlayMinion.Invoke(c, g, minion, target, c.BoardZone.SlotCount, 0);
-                }
-                else if (cardDef.Type == CardType.WEAPON)
-                {
-                    var weapon = (Weapon)Entity.FromCard(c, cardDef, new EntityData {
-                        { GameTag.CREATOR, source.Id }, { GameTag.DISPLAYED_CREATOR, source.Id }
-                    });
-                    var target = weapon.GetRandomValidTarget();
-                    Generic.PlayWeapon.Invoke(c, g, weapon, target, 0);
-                }
-            }
-            finally
-            {
-                c[Generic.AutomaticDecisionTag] = prevAuto;
+                c.SetasideZone.Add(playable);
+                AutoPlayRules.Play(playable, source, battlecry: true);
             }
         }
 
