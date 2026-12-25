@@ -419,8 +419,7 @@ internal static class KrakenOgProof
         var allCasts = g.HistoryFacts.Query.Casts()
             .Where(f => f.ControllerId == p.Id && f.CasterKind == HistoryCastKind.Effect && f.Outcome == HistoryCastOutcome.Started)
             .ToArray();
-        var directCasts = allCasts.Where(f => g.IdEntityDic.TryGetValue(f.EntityId, out var entity)
-            && entity[GameTag.DISPLAYED_CREATOR] == 0).ToArray();
+        var directCasts = TopLevelEffectCasts(g, p);
         Core2026Proof.Check(directCasts.Length <= 2
             && allCasts.All(f => f.DefinitionKnown && f.CardType == CardType.SPELL),
             "Yogg casts at most one automatic spell per friendly spell cast");
@@ -449,7 +448,7 @@ internal static class KrakenOgProof
             p.UsedMana = 0;
             var yogg = (Minion)Add(p, "OG_134");
             PlayCard(game, p, yogg);
-            int yoggCasts = EffectCasts(game, p);
+            int yoggCasts = TopLevelEffectCasts(game, p).Length;
             Core2026Proof.Check(yoggCasts >= 1, "Yogg-Saron casts its spells");
             ToTurn(game, p);
             foreach (var owner in new[] { p, p.Opponent })
@@ -459,14 +458,24 @@ internal static class KrakenOgProof
             p.UsedMana = 0;
             var shudder = (Minion)Add(p, "GIL_820");
             PlayCard(game, p, shudder);
-            Core2026Proof.Check(EffectCasts(game, p) > yoggCasts,
+            Core2026Proof.Check(TopLevelEffectCasts(game, p).Length > yoggCasts,
                 "Shudderwock replays the Yogg-Saron Battlecry and casts spells");
             VerifyCloneAndSnapshot(game, "Shudderwock+Yogg seed=" + seed);
         }
     }
 
-    private static int EffectCasts(Game g, Controller p) => g.HistoryFacts.Query.Casts()
-        .Count(f => f.ControllerId == p.Id && f.CasterKind == HistoryCastKind.Effect && f.Outcome == HistoryCastOutcome.Started);
+    private static SpellCastFact[] TopLevelEffectCasts(Game game, Controller controller)
+    {
+        var casts = game.HistoryFacts.Query.Casts().ToArray();
+        var starts = casts.Where(f => f.Outcome == HistoryCastOutcome.Started).ToArray();
+        var ends = casts.Where(f => f.Outcome != HistoryCastOutcome.Started)
+            .GroupBy(f => f.CastId).ToDictionary(group => group.Key, group => group.Max(f => f.Sequence));
+        return starts.Where(cast => cast.ControllerId == controller.Id
+            && cast.CasterKind == HistoryCastKind.Effect
+            && !starts.Any(parent => parent.CastId != cast.CastId && parent.Sequence < cast.Sequence
+                && (ends.TryGetValue(parent.CastId, out long end) ? end : long.MaxValue) > cast.Sequence))
+            .ToArray();
+    }
 
     private static void KlaxxiAmberWeaver(Game g, Controller p, string id)
     {

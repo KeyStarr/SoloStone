@@ -107,13 +107,17 @@ internal static class StormwindLowRiskProof
         Check(game.Process(task), "legal play succeeds for " + card.Card.Id);
     }
 
-    private static void TradeableAtOneMana(CardClass actorClass, int seat, string id, int playCost)
+    private static void TradeableAtOneMana(CardClass actorClass, int seat, string id, int playCost,
+        bool verifyArmorNoop = false, bool verifyAoeNoop = false)
     {
         var game = NewGame(actorClass, seat);
         var actor = Actor(game, seat);
         SetDeck(actor, "CS2_182");
         var card = AddToHand(actor, id);
         actor.UsedMana = 9;
+        int armor = actor.Hero.Armor;
+        Minion friendly = verifyAoeNoop ? Summon(actor, "CS2_182") : null;
+        Minion enemy = verifyAoeNoop ? Summon(actor.Opponent, "CS2_182") : null;
 
         Check(card.Card.Cost == playCost && card[GameTag.DECK_ACTION_COST] == 1, id + " Tradeable cost");
         Check(actor.RemainingMana == 1, id + " fixture has one mana");
@@ -130,6 +134,10 @@ internal static class StormwindLowRiskProof
             id + " draws the deck replacement");
         Check(actor.RemainingMana == 0, id + " Trade spends exactly one mana");
         Check(card[GameTag.IS_USING_TRADE_OPTION] == 0, id + " clears the transient Trade tag");
+        if (verifyArmorNoop)
+            Check(actor.Hero.Armor == armor, id + " Trade does not resolve its Armor effect");
+        if (verifyAoeNoop)
+            Check(friendly.Health == 5 && enemy.Health == 5, id + " Trade does not resolve its AoE effect");
         BlackTempleProof.VerifyCloneAndSnapshot(game, id + " seat " + seat + " after Trade");
     }
 
@@ -309,6 +317,8 @@ internal static class StormwindLowRiskProof
         Play(bare, AddToHand(bareActor, "SW_093"));
         Check(bareActor.Hero.AttackDamage == 2, "SW_093 gives the hero +2 Attack");
         Check(bare.Process(EndTurnTask.Any(bareActor)), "SW_093 end turn accepted");
+        Check(bareActor.Hero[GameTag.ATK] == 0 && bare.OneTurnEffectEnchantments.Count == 0,
+            "SW_093 expires when its owner first ends the turn");
         Check(bare.Process(EndTurnTask.Any(Opponent(bare, seat))), "SW_093 opponent turn ends accepted");
         Check(bareActor.Hero.AttackDamage == 0, "SW_093 Attack expires after the turn");
         BlackTempleProof.VerifyCloneAndSnapshot(bare, "SW_093 no weapon seat " + seat);
@@ -322,6 +332,12 @@ internal static class StormwindLowRiskProof
         Check(weaponActor.Hero.AttackDamage == 5, "SW_093 adds +2 to weapon Attack");
         BlackTempleProof.VerifyCloneAndSnapshot(weapon, "SW_093 weapon seat " + seat);
         Check(weapon.Process(EndTurnTask.Any(weaponActor)), "SW_093 weapon turn ends");
+        Check(weaponActor.Hero[GameTag.ATK] == 0
+            && weaponActor.Hero.Weapon?.Card.Id == "CS2_106"
+            && weaponActor.Hero.Weapon.AttackDamage == 3
+            && !(weaponActor.Hero.AppliedEnchantments?.Any(e => e.Card.Id == "SW_093e") ?? false)
+            && weapon.OneTurnEffectEnchantments.Count == 0,
+            "SW_093 returns the equipped hero from 5 to 3 Attack on its owner's first end turn");
         Check(weapon.Process(EndTurnTask.Any(Opponent(weapon, seat))), "SW_093 weapon opponent turn ends");
         Check(weaponActor.Hero.AttackDamage == 3 && weaponActor.Hero.Weapon?.Card.Id == "CS2_106",
             "SW_093 expires without removing the weapon; attack=" + weaponActor.Hero.AttackDamage
@@ -337,7 +353,7 @@ internal static class StormwindLowRiskProof
         Play(game, AddToHand(actor, "SW_094"));
         Check(actor.Hero.Armor == armor + 8, "SW_094 gains 8 Armor");
         BlackTempleProof.VerifyCloneAndSnapshot(game, "SW_094 seat " + seat);
-        TradeableAtOneMana(CardClass.WARRIOR, seat, "SW_094", 3);
+        TradeableAtOneMana(CardClass.WARRIOR, seat, "SW_094", 3, verifyArmorNoop: true);
     }
 
     private static void FireSale(int seat)
@@ -375,7 +391,7 @@ internal static class StormwindLowRiskProof
         Check(empty.Player1.BoardZone.Count == 0 && empty.Player2.BoardZone.Count == 0,
             "SW_107 resolves on an empty board");
         BlackTempleProof.VerifyCloneAndSnapshot(empty, "SW_107 empty board seat " + seat);
-        TradeableAtOneMana(CardClass.MAGE, seat, "SW_107", 4);
+        TradeableAtOneMana(CardClass.MAGE, seat, "SW_107", 4, verifyAoeNoop: true);
     }
 
     private static void VoidShard(int seat)
