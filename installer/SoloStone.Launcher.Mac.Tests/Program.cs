@@ -732,6 +732,16 @@ static class Program
         Check(Saves.Scan(saves).MaxVersion == 29 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeHuntSkins, saves) == null
             && File.ReadAllText(profile) == huntSkins && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
             "a V28 bundle cannot replace the payload over a V29 Monster Hunt skin save");
+
+        string advFeats = huntSkins.Replace("<Version>29</Version>", "<Version>30</Version>")
+            .Replace("</OwnedHeroSkins>", "<string>DALA_Rakanishu</string><string>GILA_400h</string></OwnedHeroSkins>")
+            .Replace("</LocalProfileData>", "<DalaranHeistFeatUnlocks><LocalDalaranHeistFeatUnlock><Id>dalaran-heist-clear-mage</Id>"
+                + "<UnlockedUtc>2026-12-23T00:00:00.0000000Z</UnlockedUtc><Shown>true</Shown></LocalDalaranHeistFeatUnlock></DalaranHeistFeatUnlocks></LocalProfileData>");
+        File.WriteAllText(profile, advFeats);
+        string beforeAdvFeats = BundleDir(Path.Combine(temp, "bundle-v29"), "1.3.0", "payload-v29", 29);
+        Check(Saves.Scan(saves).MaxVersion == 30 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeAdvFeats, saves) == null
+            && File.ReadAllText(profile) == advFeats && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
+            "a V29 bundle cannot replace the payload over a V30 adventure feats save");
     }
 
     // #9: a cancelled or space-refused upgrade never costs the existing rollback backup.

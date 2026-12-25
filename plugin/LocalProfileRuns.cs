@@ -265,12 +265,8 @@ public sealed partial class LocalProfile
             }
             slot.FightId = null;
             slot.Run = ToRecord(state);
-            if (state.Status == RunStatus.Won && slot.Definition == DungeonRunAchievements.Mode && !state.DebugRun)
-                GrantDungeonRunFeats(next, UnclaimedDungeonRunFeats(next, slot));
-            if (state.Status == RunStatus.Won && slot.Definition == MonsterHuntAchievements.Mode && !state.DebugRun)
-                GrantMonsterHuntFeats(next, UnclaimedMonsterHuntFeats(next, slot));
-            if (state.Status == RunStatus.Won && SoloBrawlAchievements.IsMode(slot.Definition) && !state.DebugRun)
-                GrantSoloBrawlFeats(next, UnclaimedSoloBrawlFeats(next));
+            if (state.Status == RunStatus.Won && !state.DebugRun)
+                GrantRunFeats(next, slot);
             if (state.Status != RunStatus.Active) PayRunReward(next, slot, state, engine.Definition);
             // Commit grants Core and class rewards from this updated snapshot before saving it.
             return (State: state, Xp: awardXp

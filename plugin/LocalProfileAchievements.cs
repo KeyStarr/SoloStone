@@ -220,6 +220,8 @@ public sealed partial class LocalProfile
         next.GoldBalance = checked(next.GoldBalance + receipt.Gold);
         next.DustBalance = checked(next.DustBalance + receipt.Dust);
         if (receipt.StandardPacks > 0) AddPacks(next, FairPackRules.Standard, receipt.StandardPacks);
+        if (receipt.ExpansionPacks > 0 && !string.IsNullOrEmpty(receipt.ExpansionPackType))
+            AddPacks(next, receipt.ExpansionPackType, receipt.ExpansionPacks);
         if (receipt.CardBackId > 0 && !next.OwnedCardBacks.Contains(receipt.CardBackId)) next.OwnedCardBacks.Add(receipt.CardBackId);
         if (receipt.HeroSkinId != null) GrantHeroSkin(next, receipt.HeroSkinId);
         next.Achievements.Unlocks.Add(new LocalAchievementUnlock { Id = id, CatalogVersion = LocalAchievementCatalog.Version,
@@ -296,26 +298,75 @@ public sealed partial class LocalProfile
     {
         if (DungeonRunAchievements.IsFeat(id)) return RunModePaused(DungeonRunAchievements.Mode);
         if (MonsterHuntAchievements.IsFeat(id)) return RunModePaused(MonsterHuntAchievements.Mode);
+        if (DalaranHeistAchievements.IsFeat(id)) return RunModePaused(DalaranHeistAchievements.Mode);
+        if (TombsOfTerrorAchievements.IsFeat(id)) return RunModePaused(TombsOfTerrorAchievements.Mode);
         if (!SoloBrawlAchievements.IsFeat(id)) return false;
         foreach (var brawl in SoloBrawlAchievements.Brawls)
             if (string.Equals(brawl.FeatId, id, StringComparison.Ordinal)) return RunModePaused(brawl.Mode);
         return SoloBrawlAchievements.Brawls.All(brawl => RunModePaused(brawl.Mode));
     }
 
+    private static void ApplyAdventureFeatRewards(LocalProfileData next, string id)
+    {
+        var reward = LocalAchievementCatalog.Get(id)?.Reward;
+        if (reward == null) return;
+        next.GoldBalance = checked(next.GoldBalance + reward.Gold);
+        next.DustBalance = checked(next.DustBalance + reward.Dust);
+        if (reward.StandardPacks > 0) AddPacks(next, FairPackRules.Standard, reward.StandardPacks);
+        if (reward.ExpansionPacks > 0 && !string.IsNullOrEmpty(reward.ExpansionPackType))
+            AddPacks(next, reward.ExpansionPackType, reward.ExpansionPacks);
+        if (reward.CardBackId > 0 && !next.OwnedCardBacks.Contains(reward.CardBackId)) next.OwnedCardBacks.Add(reward.CardBackId);
+        if (reward.HeroSkinId != null) GrantHeroSkin(next, reward.HeroSkinId);
+    }
+
+    private static void GrantRunFeats(LocalProfileData next, LocalRunSlot slot)
+    {
+        if (slot == null) return;
+        if (slot.Definition == DungeonRunAchievements.Mode)
+            GrantDungeonRunFeats(next, UnclaimedDungeonRunFeats(next, slot));
+        else if (slot.Definition == MonsterHuntAchievements.Mode)
+            GrantMonsterHuntFeats(next, UnclaimedMonsterHuntFeats(next, slot));
+        else if (SoloBrawlAchievements.IsMode(slot.Definition))
+            GrantSoloBrawlFeats(next, UnclaimedSoloBrawlFeats(next));
+        else if (slot.Definition == DalaranHeistAchievements.Mode)
+        {
+            var normal = next.Runs.FirstOrDefault(row => row.Definition == DalaranHeistAchievements.Mode && row.Difficulty == RunDifficulty.Normal);
+            var heroic = next.Runs.FirstOrDefault(row => row.Definition == DalaranHeistAchievements.Mode && row.Difficulty == RunDifficulty.Heroic);
+            GrantDalaranHeistFeats(next, UnclaimedDalaranHeistFeats(next, normal, heroic));
+        }
+        else if (slot.Definition == TombsOfTerrorAchievements.Mode)
+        {
+            var normal = next.Runs.FirstOrDefault(row => row.Definition == TombsOfTerrorAchievements.Mode && row.Difficulty == RunDifficulty.Normal);
+            var heroic = next.Runs.FirstOrDefault(row => row.Definition == TombsOfTerrorAchievements.Mode && row.Difficulty == RunDifficulty.Heroic);
+            GrantTombsOfTerrorFeats(next, UnclaimedTombsOfTerrorFeats(next, normal, heroic));
+        }
+    }
+
     private void BackfillRunFeats()
     {
-        LocalRunSlot FeatSlot(string mode) =>
-            data.Runs.FirstOrDefault(row => row.Definition == mode) is LocalRunSlot slot && !RunModePaused(mode) ? slot : null;
+        LocalRunSlot FeatSlot(string mode, RunDifficulty difficulty = RunDifficulty.Normal) =>
+            data.Runs.FirstOrDefault(row => row.Definition == mode && row.Difficulty == difficulty) is LocalRunSlot slot && !RunModePaused(mode) ? slot : null;
         var dungeon = FeatSlot(DungeonRunAchievements.Mode);
         var hunt = FeatSlot(MonsterHuntAchievements.Mode);
+        var dalaranNormal = FeatSlot(DalaranHeistAchievements.Mode, RunDifficulty.Normal);
+        var dalaranHeroic = FeatSlot(DalaranHeistAchievements.Mode, RunDifficulty.Heroic);
+        var tombsNormal = FeatSlot(TombsOfTerrorAchievements.Mode, RunDifficulty.Normal);
+        var tombsHeroic = FeatSlot(TombsOfTerrorAchievements.Mode, RunDifficulty.Heroic);
         var dungeonIds = UnclaimedDungeonRunFeats(data, dungeon);
         var huntIds = UnclaimedMonsterHuntFeats(data, hunt);
         var brawlIds = UnclaimedSoloBrawlFeats(data);
-        if (dungeonIds.Count == 0 && huntIds.Count == 0 && brawlIds.Count == 0) return;
+        var dalaranIds = UnclaimedDalaranHeistFeats(data, dalaranNormal, dalaranHeroic);
+        var tombsIds = UnclaimedTombsOfTerrorFeats(data, tombsNormal, tombsHeroic);
+        var coopIds = UnclaimedCoopFeats(data);
+        if (dungeonIds.Count == 0 && huntIds.Count == 0 && brawlIds.Count == 0
+            && dalaranIds.Count == 0 && tombsIds.Count == 0 && coopIds.Count == 0) return;
         var next = Snapshot();
         GrantDungeonRunFeats(next, dungeonIds);
         GrantMonsterHuntFeats(next, huntIds);
         GrantSoloBrawlFeats(next, brawlIds);
+        GrantDalaranHeistFeats(next, dalaranIds);
+        GrantTombsOfTerrorFeats(next, tombsIds);
+        GrantCoopFeats(next, coopIds);
         Commit(next);
     }
 
@@ -355,7 +406,10 @@ public sealed partial class LocalProfile
         if (ids.Count == 0) return;
         string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
         foreach (string id in ids)
+        {
             next.DungeonRunFeatUnlocks.Add(new LocalDungeonRunFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+            ApplyAdventureFeatRewards(next, id);
+        }
     }
 
     private static List<string> UnclaimedMonsterHuntFeats(LocalProfileData profile, LocalRunSlot slot)
@@ -389,8 +443,7 @@ public sealed partial class LocalProfile
         foreach (string id in ids)
         {
             next.MonsterHuntFeatUnlocks.Add(new LocalMonsterHuntFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
-            string skin = MonsterHuntAchievements.HunterHeroSkin(id);
-            if (skin != null) GrantHeroSkin(next, skin);
+            ApplyAdventureFeatRewards(next, id);
         }
     }
 
@@ -427,15 +480,190 @@ public sealed partial class LocalProfile
         foreach (string id in ids)
         {
             next.SoloBrawlFeatUnlocks.Add(new LocalSoloBrawlFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
-            string skin = SoloBrawlAchievements.BrawlHeroSkin(id);
-            if (skin != null) GrantHeroSkin(next, skin);
+            ApplyAdventureFeatRewards(next, id);
         }
+    }
+
+    private static int NonDebugSlotClears(LocalRunSlot slot) => slot?.Wins.Sum(w => Math.Max(0, w.Runs - w.DebugRuns)) ?? 0;
+
+    private static bool WonWithTie(LocalRunRecord run)
+    {
+        if (run == null || run.DebugRun || run.Status != "Won" || run.Defeated == null || run.Defeated.Count == 0 || run.BossesFought == null)
+            return false;
+        int wins = 0;
+        foreach (string fought in run.BossesFought)
+            if (wins < run.Defeated.Count && fought == run.Defeated[wins]) wins++;
+        return wins == run.Defeated.Count && run.BossesFought.Count > wins;
+    }
+
+    private static bool ChapterClearedNonDebug(LocalRunSlot slot, string chapterId)
+    {
+        if (slot == null) return false;
+        if (slot.Run != null && !slot.Run.DebugRun && slot.Run.Status == "Won" && slot.Run.ChapterId == chapterId) return true;
+        return NonDebugSlotClears(slot) > 0 && slot.ChapterProgress.Any(p => p.ChapterId == chapterId && p.Cleared);
+    }
+
+    private static List<string> UnclaimedDalaranHeistFeats(LocalProfileData profile, LocalRunSlot normal, LocalRunSlot heroic)
+    {
+        var ids = new List<string>();
+        if (normal == null && heroic == null) return ids;
+        var earned = new HashSet<string>(profile.DalaranHeistFeatUnlocks.Select(row => row.Id), StringComparer.Ordinal);
+        void Add(string id) { if (earned.Add(id)) ids.Add(id); }
+
+        foreach (var hero in DalaranHeistAchievements.Heroes)
+            if (DalaranHeistAchievements.Clears(normal, heroic, hero.Class) > 0) Add(DalaranHeistAchievements.HeroFeat(hero.Class));
+        if (DalaranHeistAchievements.Heroes.All(hero => DalaranHeistAchievements.Clears(normal, heroic, hero.Class) > 0))
+            Add(DalaranHeistAchievements.AllHeroes);
+        if (DalaranHeistAchievements.Heroes.Any(hero => DalaranHeistAchievements.Clears(normal, heroic, hero.Class) >= 3))
+            Add(DalaranHeistAchievements.ThreeClears);
+
+        int normalOrHeroicChapters = 0, heroicChapters = 0;
+        foreach (var chapter in DalaranHeistAchievements.Chapters)
+        {
+            bool clearedNormal = ChapterClearedNonDebug(normal, chapter.Id);
+            bool clearedHeroic = ChapterClearedNonDebug(heroic, chapter.Id);
+            if (clearedNormal || clearedHeroic)
+            {
+                Add(DalaranHeistAchievements.ChapterFeat(chapter.Id));
+                normalOrHeroicChapters++;
+            }
+            if (clearedHeroic)
+            {
+                Add(DalaranHeistAchievements.HeroicChapter);
+                heroicChapters++;
+            }
+        }
+        if (normalOrHeroicChapters == DalaranHeistAchievements.Chapters.Length) Add(DalaranHeistAchievements.AllChapters);
+        if (heroicChapters == DalaranHeistAchievements.Chapters.Length) Add(DalaranHeistAchievements.HeroicAllChapters);
+        if (WonWithTie(normal?.Run) || WonWithTie(heroic?.Run)) Add(DalaranHeistAchievements.AfterTie);
+        return ids;
+    }
+
+    private static void GrantDalaranHeistFeats(LocalProfileData next, List<string> ids)
+    {
+        if (ids.Count == 0) return;
+        string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        foreach (string id in ids)
+        {
+            next.DalaranHeistFeatUnlocks.Add(new LocalDalaranHeistFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+            ApplyAdventureFeatRewards(next, id);
+        }
+    }
+
+    private static bool TombsExplorerCleared(LocalRunSlot slot, string heroId)
+    {
+        if (slot == null) return false;
+        if (slot.Run != null && !slot.Run.DebugRun && slot.Run.Status == "Won"
+            && slot.Run.ChapterId != TombsOfTerrorAchievements.FinaleChapter && slot.Run.Hero == heroId) return true;
+        return NonDebugSlotClears(slot) > 0 && slot.ChapterProgress.Any(p => p.Cleared
+            && p.ChapterId != TombsOfTerrorAchievements.FinaleChapter
+            && p.ClearLoadouts != null && p.ClearLoadouts.Any(loadout => loadout.HeroId == heroId));
+    }
+
+    internal static int TombsExplorerClears(LocalRunSlot normal, LocalRunSlot heroic, string heroId)
+    {
+        int Count(LocalRunSlot slot)
+        {
+            if (slot == null) return 0;
+            int nonDebugTotal = NonDebugSlotClears(slot);
+            if (nonDebugTotal <= 0) return 0;
+            long counter = slot.Counters?.FirstOrDefault(row => row.HeroId == heroId && row.CounterId == "chapter-clears")?.Value ?? 0;
+            return (int)Math.Min(nonDebugTotal, Math.Max(0, counter));
+        }
+        return Count(normal) + Count(heroic);
+    }
+
+    private static List<string> UnclaimedTombsOfTerrorFeats(LocalProfileData profile, LocalRunSlot normal, LocalRunSlot heroic)
+    {
+        var ids = new List<string>();
+        if (normal == null && heroic == null) return ids;
+        var earned = new HashSet<string>(profile.TombsOfTerrorFeatUnlocks.Select(row => row.Id), StringComparer.Ordinal);
+        void Add(string id) { if (earned.Add(id)) ids.Add(id); }
+
+        foreach (var explorer in TombsOfTerrorAchievements.Explorers)
+            if (TombsExplorerCleared(normal, explorer.HeroId) || TombsExplorerCleared(heroic, explorer.HeroId))
+                Add(TombsOfTerrorAchievements.ExplorerFeat(explorer.Class));
+        if (TombsOfTerrorAchievements.Explorers.All(explorer => earned.Contains(TombsOfTerrorAchievements.ExplorerFeat(explorer.Class))))
+            Add(TombsOfTerrorAchievements.AllHeroes);
+        if (TombsOfTerrorAchievements.Explorers.Any(explorer => TombsExplorerClears(normal, heroic, explorer.HeroId) >= 3))
+            Add(TombsOfTerrorAchievements.ThreeClears);
+
+        int clearedChapters = 0, heroicChapters = 0;
+        foreach (var lord in TombsOfTerrorAchievements.PlagueLords)
+        {
+            bool clearedNormal = ChapterClearedNonDebug(normal, lord.ChapterId);
+            bool clearedHeroic = ChapterClearedNonDebug(heroic, lord.ChapterId);
+            if (clearedNormal || clearedHeroic)
+            {
+                Add(lord.FeatId);
+                clearedChapters++;
+            }
+            if (clearedHeroic)
+            {
+                Add(TombsOfTerrorAchievements.HeroicChapter);
+                if (lord.ChapterId == TombsOfTerrorAchievements.FinaleChapter) Add(TombsOfTerrorAchievements.HeroicFinale);
+                heroicChapters++;
+            }
+        }
+        if (clearedChapters == TombsOfTerrorAchievements.PlagueLords.Length) Add(TombsOfTerrorAchievements.AllChapters);
+        if (heroicChapters == TombsOfTerrorAchievements.PlagueLords.Length) Add(TombsOfTerrorAchievements.HeroicAllChapters);
+        if (WonWithTie(normal?.Run) || WonWithTie(heroic?.Run)) Add(TombsOfTerrorAchievements.AfterTie);
+        return ids;
+    }
+
+    private static void GrantTombsOfTerrorFeats(LocalProfileData next, List<string> ids)
+    {
+        if (ids.Count == 0) return;
+        string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        foreach (string id in ids)
+        {
+            next.TombsOfTerrorFeatUnlocks.Add(new LocalTombsOfTerrorFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+            ApplyAdventureFeatRewards(next, id);
+        }
+    }
+
+    private static List<string> UnclaimedCoopFeats(LocalProfileData profile)
+    {
+        var ids = new List<string>();
+        var earned = new HashSet<string>(profile.CoopFeatUnlocks.Select(row => row.Id), StringComparer.Ordinal);
+        void Add(string id) { if (earned.Add(id)) ids.Add(id); }
+
+        int nefarianWins = CoopAchievements.Wins(profile, CoopAchievements.NefarianMode);
+        if (nefarianWins > 0) Add(CoopAchievements.NefarianRises);
+        return ids;
+    }
+
+    private static void GrantCoopFeats(LocalProfileData next, List<string> ids)
+    {
+        if (ids.Count == 0) return;
+        string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        foreach (string id in ids)
+        {
+            next.CoopFeatUnlocks.Add(new LocalCoopFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+            ApplyAdventureFeatRewards(next, id);
+        }
+    }
+
+    internal void RecordCoopWin(string coopId, bool debug = false)
+    {
+        if (coopId != CoopAchievements.NefarianMode)
+            throw new InvalidOperationException("Unknown co-op mode: " + coopId);
+        var next = Snapshot();
+        var row = next.CoopStats.FirstOrDefault(item => item.Id == coopId);
+        if (row == null) next.CoopStats.Add(row = new LocalCoopStats { Id = coopId });
+        row.Wins = checked(row.Wins + 1);
+        if (debug) row.DebugWins = checked(row.DebugWins + 1);
+        if (!debug) GrantCoopFeats(next, UnclaimedCoopFeats(next));
+        Commit(next);
     }
 
     internal int UnclaimedFeatCount => data.Achievements.Unlocks.Count(row => row.Unclaimed)
         + data.DungeonRunFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.MonsterHuntFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
-        + data.SoloBrawlFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
+        + data.SoloBrawlFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
+        + data.DalaranHeistFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
+        + data.TombsOfTerrorFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
+        + data.CoopFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
 
     // Rewards belong to settlement. Only dismissing the reveal consumes the marker.
     internal bool ClaimFeat(string id)
@@ -446,10 +674,16 @@ public sealed partial class LocalProfile
         var dungeon = next.DungeonRunFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var hunt = next.MonsterHuntFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var brawl = next.SoloBrawlFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var dalaran = next.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var tombs = next.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var coop = next.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
         if (regular?.Unclaimed == true) regular.Unclaimed = false;
         else if (dungeon?.Unclaimed == true) dungeon.Unclaimed = false;
         else if (hunt?.Unclaimed == true) hunt.Unclaimed = false;
         else if (brawl?.Unclaimed == true) brawl.Unclaimed = false;
+        else if (dalaran?.Unclaimed == true) dalaran.Unclaimed = false;
+        else if (tombs?.Unclaimed == true) tombs.Unclaimed = false;
+        else if (coop?.Unclaimed == true) coop.Unclaimed = false;
         else return false;
         Commit(next);
         return true;
@@ -515,9 +749,13 @@ public sealed partial class LocalProfile
         var unlock = data.DungeonRunFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var huntUnlock = data.MonsterHuntFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var brawlUnlock = data.SoloBrawlFeatUnlocks.SingleOrDefault(row => row.Id == id);
-        if (!collection && unlock == null && huntUnlock == null && brawlUnlock == null)
+        var dalaranUnlock = data.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var tombsUnlock = data.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var coopUnlock = data.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        if (!collection && unlock == null && huntUnlock == null && brawlUnlock == null
+            && dalaranUnlock == null && tombsUnlock == null && coopUnlock == null)
             throw new InvalidOperationException("Unknown non-match achievement acknowledgement.");
-        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock.Shown)) return false;
+        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock?.Shown ?? dalaranUnlock?.Shown ?? tombsUnlock?.Shown ?? coopUnlock.Shown)) return false;
         if (PendingNonMatchAchievementNoticeId != id)
             throw new InvalidOperationException("Non-match achievement acknowledgement does not match.");
         if (data.PackRevealPending)
@@ -526,7 +764,10 @@ public sealed partial class LocalProfile
         if (collection) next.PendingNonMatchAchievementNoticeId = null;
         else if (unlock != null) next.DungeonRunFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else if (huntUnlock != null) next.MonsterHuntFeatUnlocks.Single(row => row.Id == id).Shown = true;
-        else next.SoloBrawlFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else if (brawlUnlock != null) next.SoloBrawlFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else if (dalaranUnlock != null) next.DalaranHeistFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else if (tombsUnlock != null) next.TombsOfTerrorFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else next.CoopFeatUnlocks.Single(row => row.Id == id).Shown = true;
         Commit(next);
         return true;
     }
@@ -614,6 +855,29 @@ public sealed partial class LocalProfile
                 || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
             || brawlFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != brawlFeats.Count)
             throw new InvalidOperationException("Invalid Solo Brawl feat ledger.");
+        var dalaranFeats = profile.DalaranHeistFeatUnlocks;
+        if (dalaranFeats == null || dalaranFeats.Count > DalaranHeistAchievements.Feats().Count()
+            || dalaranFeats.Any(row => row == null || !DalaranHeistAchievements.IsFeat(row.Id)
+                || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
+            || dalaranFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != dalaranFeats.Count)
+            throw new InvalidOperationException("Invalid Dalaran Heist feat ledger.");
+        var tombsFeats = profile.TombsOfTerrorFeatUnlocks;
+        if (tombsFeats == null || tombsFeats.Count > TombsOfTerrorAchievements.Feats().Count()
+            || tombsFeats.Any(row => row == null || !TombsOfTerrorAchievements.IsFeat(row.Id)
+                || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
+            || tombsFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != tombsFeats.Count)
+            throw new InvalidOperationException("Invalid Tombs of Terror feat ledger.");
+        var coopStats = profile.CoopStats;
+        if (coopStats == null || coopStats.Any(row => row == null || string.IsNullOrEmpty(row.Id)
+                || row.Wins < 0 || row.DebugWins < 0 || row.DebugWins > row.Wins)
+            || coopStats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != coopStats.Count)
+            throw new InvalidOperationException("Invalid co-op stats ledger.");
+        var coopFeats = profile.CoopFeatUnlocks;
+        if (coopFeats == null || coopFeats.Count > CoopAchievements.Feats().Count()
+            || coopFeats.Any(row => row == null || !CoopAchievements.IsFeat(row.Id)
+                || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
+            || coopFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != coopFeats.Count)
+            throw new InvalidOperationException("Invalid co-op feat ledger.");
         if (state.Unlocks.Any(row => row == null || !known.Contains(row.Id) || row.CatalogVersion != LocalAchievementCatalog.Version
                 || !ValidAchievementDate(row.UnlockedUtc) || !ValidAchievementWitness(row.Id, row.Witness))
             || state.Unlocks.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != state.Unlocks.Count
@@ -766,7 +1030,9 @@ public sealed partial class LocalProfile
         LocalAchievementGrantReceipt expected;
         try { expected = LocalAchievementGrantReceipt.FromCatalog(receipt.AchievementId); } catch (ArgumentException) { return false; }
         return receipt.CatalogVersion == expected.CatalogVersion && receipt.Gold == expected.Gold && receipt.Dust == expected.Dust
-            && receipt.StandardPacks == expected.StandardPacks && receipt.CardBackId == expected.CardBackId
+            && receipt.StandardPacks == expected.StandardPacks
+            && receipt.ExpansionPacks == expected.ExpansionPacks && receipt.ExpansionPackType == expected.ExpansionPackType
+            && receipt.CardBackId == expected.CardBackId
             && receipt.HeroSkinId == expected.HeroSkinId && receipt.LinkedMilestoneId == expected.LinkedMilestoneId;
     }
 
@@ -861,7 +1127,8 @@ public sealed partial class LocalProfile
     };
     private static LocalAchievementGrantReceipt Copy(LocalAchievementGrantReceipt row) => row == null ? null : new LocalAchievementGrantReceipt {
         AchievementId = row.AchievementId, CatalogVersion = row.CatalogVersion, Gold = row.Gold, Dust = row.Dust,
-        StandardPacks = row.StandardPacks, CardBackId = row.CardBackId, HeroSkinId = row.HeroSkinId, LinkedMilestoneId = row.LinkedMilestoneId
+        StandardPacks = row.StandardPacks, ExpansionPacks = row.ExpansionPacks, ExpansionPackType = row.ExpansionPackType,
+        CardBackId = row.CardBackId, HeroSkinId = row.HeroSkinId, LinkedMilestoneId = row.LinkedMilestoneId
     };
     private static LocalAchievementCareer Copy(LocalAchievementCareer row) => row == null ? null : new LocalAchievementCareer {
         EligibleWins = row.EligibleWins, ClassWins = row.ClassWins?.Select(value => new LocalAchievementClassWins { Hero = value.Hero, Wins = value.Wins }).ToList(),
