@@ -23,6 +23,7 @@ internal static class BarrensBattlecriesProof
         MurlocCondition();
         DamageOwnHero();
         WeaponCondition();
+        BrannRepeatBattlecries();
         Console.WriteLine("PASS Barrens Battlecries (Wave 11, 5 cards)");
     }
 
@@ -137,16 +138,30 @@ internal static class BarrensBattlecriesProof
                 && enchantment.Power?.Enchant != null, id + " is an implemented enchantment");
         }
 
-        var barrens = Cards.FromId("BAR_061");
+        var summoner = Cards.FromId("BAR_060");
+        Check(summoner.Cost == 3 && summoner.ATK == 3 && summoner.Health == 2
+            && summoner.Class == CardClass.NEUTRAL && summoner.Rarity == Rarity.COMMON
+            && summoner.Text.Contains("2/1 Hog") && summoner.Text.Contains("Rush"),
+            "BAR_060 is a 3-Cost 3/2 Neutral Common that summons a 2/1 Rush Hog");
+        var weaponBuffer = Cards.FromId("BAR_061");
         var shamanCard = Cards.FromId("BAR_062");
+        var selfDamage = Cards.FromId("BAR_745");
         var warriorCard = Cards.FromId("WC_024");
-        Check(barrens.Cost == 3 && barrens.ATK == 4 && barrens.Health == 3 && barrens.Class == CardClass.NEUTRAL,
+        Check(weaponBuffer.Cost == 3 && weaponBuffer.ATK == 4 && weaponBuffer.Health == 3
+            && weaponBuffer.Class == CardClass.NEUTRAL && weaponBuffer.Rarity == Rarity.COMMON
+            && weaponBuffer.Text.Contains("Give your weapon +1 Attack"),
             "BAR_061 is a 3-Cost 4/3 Neutral minion");
         Check(shamanCard.Cost == 2 && shamanCard.ATK == 3 && shamanCard.Health == 2
             && shamanCard.Class == CardClass.NEUTRAL && shamanCard.IsRace(Race.MURLOC),
             "BAR_062 is a 2-Cost 3/2 Neutral Murloc");
+        Check(selfDamage.Cost == 2 && selfDamage.ATK == 2 && selfDamage.Health == 4
+            && selfDamage.Class == CardClass.NEUTRAL && selfDamage.Rarity == Rarity.RARE
+            && selfDamage.Text.Contains("Deal 3 damage to your hero"),
+            "BAR_745 is a 2-Cost 2/4 Neutral Rare that deals 3 damage to its controller's hero");
         Check(warriorCard.Cost == 2 && warriorCard.ATK == 2 && warriorCard.Health == 3
-            && warriorCard.Class == CardClass.WARRIOR, "WC_024 is a 2-Cost 2/3 Warrior card");
+            && warriorCard.Class == CardClass.WARRIOR && warriorCard.Rarity == Rarity.COMMON
+            && warriorCard.Text.Contains("If you have a weapon equipped"),
+            "WC_024 is a 2-Cost 2/3 Warrior Common");
     }
 
     private static void SummonRushHog()
@@ -197,6 +212,18 @@ internal static class BarrensBattlecriesProof
             Check(player.Hero.Weapon == weapon && weapon.AttackDamage == attack + 1
                 && weapon.Durability == durability, "BAR_061 gives only the equipped weapon +1 Attack");
         });
+
+        Case("BAR_061-enemy-weapon", CardClass.WARRIOR, (game, player, id) =>
+        {
+            Check(new WeaponTask("CS2_106", opponent: true).Process(game, player, player.Opponent.Hero, null) == TaskState.COMPLETE,
+                "opponent test weapon equipped");
+            var enemyWeapon = player.Opponent.Hero.Weapon;
+            int enemyAttack = enemyWeapon.AttackDamage;
+            Play(game, AddToHand(player, "BAR_061"));
+            Check(player.Hero.Weapon == null && player.Opponent.Hero.Weapon == enemyWeapon
+                && enemyWeapon.AttackDamage == enemyAttack,
+                "BAR_061 does nothing when only the opponent has a weapon");
+        });
     }
 
     private static void MurlocCondition()
@@ -206,8 +233,8 @@ internal static class BarrensBattlecriesProof
             var card = AddToHand(player, "BAR_062");
             Play(game, card);
             var source = player.BoardZone.Single(minion => minion.Card.Id == "BAR_062");
-            Check(source.AttackDamage == 4 && source.Health == 3,
-                "BAR_062 counts itself because the source is on the board during its Battlecry");
+            Check(source.AttackDamage == 3 && source.Health == 2,
+                "BAR_062 does not count its own source toward its Battlecry condition");
         });
 
         Case("BAR_062-other-murloc", CardClass.MAGE, (game, player, id) =>
@@ -218,6 +245,16 @@ internal static class BarrensBattlecriesProof
             var source = player.BoardZone.Single(minion => minion.Card.Id == "BAR_062");
             Check(source.AttackDamage == 4 && source.Health == 3 && ally.AttackDamage == 2 && ally.Health == 1,
                 "BAR_062 gains +1/+1 once and does not buff the other Murloc");
+        });
+
+        Case("BAR_062-enemy-murloc", CardClass.MAGE, (game, player, id) =>
+        {
+            var enemy = Summon(player.Opponent, "CS2_168");
+            Check(enemy.IsRace(Race.MURLOC), "test fixture is an enemy Murloc");
+            Play(game, AddToHand(player, "BAR_062"));
+            var source = player.BoardZone.Single(minion => minion.Card.Id == "BAR_062");
+            Check(source.AttackDamage == 3 && source.Health == 2,
+                "BAR_062 ignores an enemy Murloc when checking its controller's board");
         });
     }
 
@@ -248,6 +285,68 @@ internal static class BarrensBattlecriesProof
             Play(game, AddToHand(player, "WC_024"));
             var source = player.BoardZone.Single(minion => minion.Card.Id == "WC_024");
             Check(source.AttackDamage == 3 && source.Health == 4, "WC_024 gains +1/+1 while a weapon is equipped");
+        });
+
+        Case("WC_024-enemy-weapon", CardClass.WARRIOR, (game, player, id) =>
+        {
+            Check(new WeaponTask("CS2_106", opponent: true).Process(game, player, player.Opponent.Hero, null) == TaskState.COMPLETE,
+                "opponent test weapon equipped");
+            Play(game, AddToHand(player, "WC_024"));
+            var source = player.BoardZone.Single(minion => minion.Card.Id == "WC_024");
+            Check(source.AttackDamage == 2 && source.Health == 3,
+                "WC_024 ignores an opponent's weapon");
+        });
+    }
+
+    private static void BrannRepeatBattlecries()
+    {
+        Case("BAR_060-brann", CardClass.MAGE, (game, player, id) =>
+        {
+            Core2026Proof.Summon(player, "LOE_077");
+            Play(game, AddToHand(player, "BAR_060"));
+            Check(player.BoardZone.Count(minion => minion.Card.Id == "BAR_060t") == 2,
+                "Brann repeats BAR_060 and summons two Hog tokens");
+        });
+
+        Case("BAR_061-brann", CardClass.WARRIOR, (game, player, id) =>
+        {
+            Core2026Proof.Summon(player, "LOE_077");
+            Check(new WeaponTask("CS2_106").Process(game, player, player.Hero, null) == TaskState.COMPLETE,
+                "test weapon equipped");
+            int attack = player.Hero.Weapon.AttackDamage;
+            int durability = player.Hero.Weapon.Durability;
+            Play(game, AddToHand(player, "BAR_061"));
+            Check(player.Hero.Weapon.AttackDamage == attack + 2 && player.Hero.Weapon.Durability == durability,
+                "Brann repeats BAR_061 for +2 weapon Attack");
+        });
+
+        Case("BAR_062-brann", CardClass.MAGE, (game, player, id) =>
+        {
+            Core2026Proof.Summon(player, "LOE_077");
+            Summon(player, "CS2_168");
+            Play(game, AddToHand(player, "BAR_062"));
+            var source = player.BoardZone.Single(minion => minion.Card.Id == "BAR_062");
+            Check(source.AttackDamage == 5 && source.Health == 4,
+                "Brann repeats BAR_062 when another friendly Murloc is present");
+        });
+
+        Case("BAR_745-brann", CardClass.MAGE, (game, player, id) =>
+        {
+            Core2026Proof.Summon(player, "LOE_077");
+            Play(game, AddToHand(player, "BAR_745"));
+            Check(player.Hero.Health == 24 && player.Hero.Damage == 6,
+                "Brann repeats BAR_745 for 6 damage to its controller's hero");
+        });
+
+        Case("WC_024-brann", CardClass.WARRIOR, (game, player, id) =>
+        {
+            Core2026Proof.Summon(player, "LOE_077");
+            Check(new WeaponTask("CS2_106").Process(game, player, player.Hero, null) == TaskState.COMPLETE,
+                "test weapon equipped");
+            Play(game, AddToHand(player, "WC_024"));
+            var source = player.BoardZone.Single(minion => minion.Card.Id == "WC_024");
+            Check(source.AttackDamage == 4 && source.Health == 5,
+                "Brann repeats WC_024 for +2/+2 while a weapon is equipped");
         });
     }
 }

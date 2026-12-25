@@ -13,6 +13,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
     /// </summary>
     internal static class BarrensBattlecriesCards
     {
+        private static readonly SelfCondition ControlsOtherFriendlyMurloc =
+            new SelfCondition(source => source.Controller.BoardZone.AnyInteractable(minion =>
+                minion != source && minion.IsRace(Race.MURLOC)));
+
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
             void Register(int dbfId, string id, Action<Card> configure = null)
@@ -45,7 +49,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(62483, "BAR_062", card => card.Power = new Power
             {
                 PowerTask = ComplexTask.Create(
-                    new ConditionTask(EntityType.SOURCE, SelfCondition.IsControllingRace(Race.MURLOC)),
+                    new ConditionTask(EntityType.SOURCE, ControlsOtherFriendlyMurloc),
                     new FlagTask(true, new AddEnchantmentTask("BAR_062e", EntityType.SOURCE)))
             });
             Register(62579, "BAR_062e", card => card.Power = new Power
