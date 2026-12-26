@@ -95,6 +95,7 @@ namespace SabberStoneCore.Loader
             if (tags.TryGetValue(GameTag.OVERLOAD, out int overload) && overload == 1)
                 tags[GameTag.OVERLOAD] = row.Id switch
                 {
+                    "VAN_EX1_248" => 2,
                     "VAN_EX1_250" => 3,
                     "VAN_EX1_251" => 2,
                     "VAN_EX1_259" => 2,

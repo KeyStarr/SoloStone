@@ -114,7 +114,7 @@ namespace SabberStoneCore.Loader
                 case "VAN_EX1_084":
                     card.Power = new Power { Trigger = new Trigger(TriggerType.SUMMON) {
                         TriggerSource = TriggerSource.FRIENDLY, Condition = SelfCondition.IsTagValue(GameTag.ATK, 3, RelaSign.LEQ),
-                        SingleTask = ComplexTask.Charge(EntityType.EVENT_SOURCE) } };
+                        SingleTask = ComplexTask.Charge(EntityType.TARGET) } };
                     break;
                 case "VAN_EX1_103":
                     card.Power = new Power { PowerTask = ComplexTask.Create(new IncludeTask(EntityType.ALLMINIONS_NOSOURCE),
@@ -150,11 +150,6 @@ namespace SabberStoneCore.Loader
                     card.Power = new Power { Trigger = new Trigger(TriggerType.SECRET_REVEALED) {
                         SingleTask = new AddEnchantmentTask("EX1_536e", EntityType.WEAPON) } };
                     break;
-                case "VAN_EX1_549":
-                    var reqs = new Dictionary<PlayReq, int>(card.PlayRequirements);
-                    reqs.Remove(PlayReq.REQ_FRIENDLY_TARGET);
-                    card.SetPlayRequirements(reqs);
-                    break;
                 case "VAN_NEW1_008b":
                     card.Power = new Power { PowerTask = new HealTask(5, EntityType.TARGET) };
                     break;
@@ -179,6 +174,42 @@ namespace SabberStoneCore.Loader
                     break;
                 case "PRO_001b":
                     card.Power = new Power { PowerTask = ComplexTask.Create(new DamageTask(4, EntityType.TARGET), new DrawTask()) };
+                    break;
+                // The 2014 Classic prints keep their original numbers, targets and tiers.
+                case "VAN_CS2_089":
+                    card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
+                    card.Power = new Power { PowerTask = new HealTask(6, EntityType.TARGET) };
+                    break;
+                case "VAN_CS2_097":
+                    card.Power = new Power { Trigger = new Trigger(TriggerType.ATTACK) {
+                        TriggerSource = TriggerSource.HERO, SingleTask = new HealTask(2, EntityType.HERO) } };
+                    break;
+                case "VAN_EX1_258":
+                    card.Power = new Power { Trigger = new Trigger(TriggerType.PLAY_CARD) {
+                        TriggerSource = TriggerSource.FRIENDLY, Condition = SelfCondition.IsOverloadCard,
+                        SingleTask = new AddEnchantmentTask("EX1_258e", EntityType.SOURCE) } };
+                    break;
+                case "VAN_EX1_365":
+                    card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
+                    break;
+                case "VAN_EX1_572":
+                    card.Power = new Power { Trigger = new Trigger(TriggerType.TURN_END) {
+                        SingleTask = ComplexTask.Create(new RandomEntourageTask(), new AddStackTo(EntityType.HAND)) } };
+                    break;
+                case "VAN_EX1_625":
+                    card.Power = new Power { PowerTask = ComplexTask.Create(
+                        new ConditionTask(EntityType.SOURCE, LegacyPoweredUpRules.ShadowformTwo),
+                        ComplexTask.True(new ReplaceHeroPower(Cards.FromId("EX1_625t2"))),
+                        new FlagTask(false, new ConditionTask(EntityType.SOURCE, LegacyPoweredUpRules.ShadowformVoid)),
+                        ComplexTask.True(new ReplaceHeroPower(Cards.FromId("EX1_625t2"))),
+                        ComplexTask.False(new ReplaceHeroPower(Cards.FromId("EX1_625t")))) };
+                    card.PoweredUpWhen(LegacyPoweredUpRules.InShadowform);
+                    break;
+                case "VAN_EX1_549":
+                case "VAN_NEW1_003":
+                    var reqs = new Dictionary<PlayReq, int>(card.PlayRequirements);
+                    reqs.Remove(PlayReq.REQ_FRIENDLY_TARGET);
+                    card.SetPlayRequirements(reqs);
                     break;
                 default: return;
             }

@@ -738,7 +738,7 @@ public static class MammothUngoroProof
         var minion = Summon(p, "CS2_182");
         var enemy = Summon(p.Opponent, "CS2_182");
         p.Hero.Damage = 5;
-        Play(g, p, "CS2_089", p.Hero); // Holy Light on friendly hero -> must NOT count
+        Play(g, p, "CS2_007", p.Hero); // Healing Touch on friendly hero -> must NOT count
         Play(g, p, "CS2_004", enemy); // PW:S on enemy minion -> must NOT count
         Expect(quest.QuestProgress == 0, "UNG_954 ignores spells targeting friendly hero or enemy minions");
         for (int i = 0; i < 5; i++)
