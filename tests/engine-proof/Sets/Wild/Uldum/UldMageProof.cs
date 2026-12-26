@@ -41,8 +41,8 @@ internal static class UldMageProof
             Play(stateful, mage, id);
             CoreCostProof.Answer(stateful, mage.Choice.Choices.Single());
             Expect(mage.BoardZone.Any(m => m.Card.Id == "CS2_182")
-                && mage.DeckZone.Count(x => x.Card.Id == "ULD_286t" && PayloadRules.Entries(x, 1).Any()) == 3,
-                "Pilgrim casts a Shadow copy and leaves the originals intact");
+                && mage.DeckZone.Count(x => x.Card.Id == "ULD_286t" && PayloadRules.Entries(x, 1).Any()) == 2,
+                "Pilgrim casts the spell from deck instead of a copy");
             var cast = stateful.HistoryFacts.Query.Casts().Single(f => f.CasterKind == HistoryCastKind.Effect
                 && f.Outcome == HistoryCastOutcome.Started);
             var shadowCopy = stateful.IdEntityDic[cast.EntityId];
@@ -55,7 +55,7 @@ internal static class UldMageProof
             Play(g, p, id);
             if (p.Choice != null) CoreCostProof.Answer(g, p.Choice.Choices.First());
             Expect(quest.QuestProgress == 1 && g.HistoryFacts.Query.Discoveries().Count() == 1, "Pilgrim discovers once");
-            Expect(original.Zone == p.DeckZone && enemy.Damage == 1, $"copy original={original.Zone?.Type} damage={enemy.Damage}");
+            Expect(original.Zone == p.GraveyardZone && enemy.Damage == 1, $"cast original={original.Zone?.Type} damage={enemy.Damage}");
         });
         UldumProof.Case("ULD_236", (g, p, id) =>
         {

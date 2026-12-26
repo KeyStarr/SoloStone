@@ -20,7 +20,6 @@ static partial class Program
     // Cards the engine rewrites after load (Configure hooks) so that their text no longer says what the card file's English says.
     // A new entry here is a decision; a new mismatch outside it fails. Each is either in EngineRetailText (below) or shows English.
     static readonly string[] EngineRewrittenText={
-        "DAL_721",
         "FP1_025","LOOT_412"
     };
 
