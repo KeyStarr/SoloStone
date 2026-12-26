@@ -778,7 +778,7 @@ public sealed class FairBotState
         // knowledge for their own Bound Soul search, never the opposing controller's pool.
         var knownSouls = new HashSet<int>(SabberStoneCore.CardSets.Client.Sets.Wild.SouleatersScythe
             .Souls(copyChooser).Select(c => c.Id));
-        static bool IsPublicAnachronosPayload(EngineGame game, IPlayable entity)
+        bool IsPublicAnachronosPayload(EngineGame game, IPlayable entity)
         {
             if (!SabberStoneCore.Actions.PayloadRules.IsStored(entity)
                 || (entity[SabberStoneCore.Actions.PayloadRules.Policy] & (int)SabberStoneCore.Actions.PayloadPolicy.ShowAll) == 0)
