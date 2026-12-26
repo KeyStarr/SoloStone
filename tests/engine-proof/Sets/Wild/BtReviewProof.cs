@@ -182,6 +182,7 @@ internal static class BtReviewProof
     private static void PoolsAndTransforms()
     {
         var game = NewGame(CardClass.SHAMAN);
+        var pool = Cards.RandomPool(game, PoolDestination.Hand);
         Check(Cards.RandomPool(game, PoolDestination.Hand).ClassOnly(CardClass.DEMONHUNTER)
             .Any(c => c.Id == "BT_922"), "modern Wild still generates Umberwing");
         Check(!Cards.RandomPool(game, PoolDestination.Hand).ClassOnly(CardClass.DEMONHUNTER)
