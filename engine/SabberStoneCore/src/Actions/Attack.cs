@@ -306,12 +306,14 @@ namespace SabberStoneCore.Actions
 				int sourceAttack = CombatRules.OutgoingAttackDamage(source);
 
 				var cleaveTargets = CombatRules.CleaveTargets(source, target);
+                int previousTargetHealth=target.Health;
                 int excess = DeathContextRules.AllocateExcess(source, target, sourceAttack);
 
                 // hslog-tests/139963_battlegrounds_perfect_game.power.log:99182-99240: both hits precede poison.
                 using (game.History ? game.PowerHistory.DamageWave(2 + cleaveTargets.Length) : null)
                 {
 				int targetRealDamage = target.TakeDamage(source, sourceAttack, combat: true);
+                if (excess>0) excess=Math.Min(excess,Math.Max(0,targetRealDamage-previousTargetHealth));
 				bool targetDamaged = targetRealDamage > 0;
 
 				// freeze target if attacker is freezer

@@ -56,7 +56,7 @@ namespace SabberStoneCore.Model
             long play=kind==HistoryPaymentKind.Play?Seq:0;
             if(play!=0) _paymentPlay=play;
             Store.Append(new ManaSpentFact(Seq,Turn,payer.Id,Active,source.Id,mana,health,kind,play,mana>0 && payer.RemainingMana==0));
-            if(kind is HistoryPaymentKind.Play or HistoryPaymentKind.HeroPower or HistoryPaymentKind.Trade or HistoryPaymentKind.Prepare)
+            if(kind is HistoryPaymentKind.Play or HistoryPaymentKind.HeroPower or HistoryPaymentKind.Trade or HistoryPaymentKind.Prepare or HistoryPaymentKind.Forge)
                 AcceptPlayerAction(source);
             if(mana>0 && payer.RemainingMana==0 && _game.TriggerManager.Events.HasSubscribers<Events.LastManaSpentEvent>())
             {

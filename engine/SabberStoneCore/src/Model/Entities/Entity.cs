@@ -358,6 +358,7 @@ namespace SabberStoneCore.Model.Entities
                 ? previous.ChooseOnePlayables : null;
 
 			tags = tags ?? new EntityData();
+            if (Actions.TitansAnomalyRules.Golden(controller.Game, card)) tags[GameTag.PREMIUM] = 1;
 			//tags[GameTag.CARD_ID] = card.AssetId;
 
 			//if (creator != null)

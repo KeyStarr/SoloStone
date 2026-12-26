@@ -339,6 +339,7 @@ namespace SabberStoneCore.Actions
 				// don't activate powers when shuffling cards back into the deck
 				//c.DeckZone.Add(playable, c.DeckZone.Count == 0 ? -1 : Util.Random.Next(c.DeckZone.Count + 1));
 				c.DeckZone.AddAtRandomPosition(playable);
+                PlagueRules.AfterShuffle(c,playable);
 				bool presented = c.Game.History && animateGenerated && c.Game.PowerHistory.GeneratedShuffle(playable, revealGenerated, shufflePrefab, shuffleSourceId);
 
 				if (sender is IPlayable p && c.Game.TriggerManager.HasShuffleIntoDeckTrigger)
@@ -476,7 +477,10 @@ namespace SabberStoneCore.Actions
 
 			DarkGifts.TrackKeywordGrants(target, enchantmentCard);
 			//	no indicator enchantment entities when History option is off
-			power.Enchant?.ActivateBoundTo(target, num1, num2, costEnchantmentId, enchantmentCard[GameTag.TAG_ONE_TURN_EFFECT] == 1);
+            if (BonusEffects.IsSparkbotAttachment(enchantmentCard) && num1 < 0)
+                BonusEffects.ActivateKeywordGrant(enchantmentCard, target);
+            else
+                power.Enchant?.ActivateBoundTo(target, num1, num2, costEnchantmentId, enchantmentCard[GameTag.TAG_ONE_TURN_EFFECT] == 1);
             if (spellPower && g.History && previousSpellPower != target[GameTag.SPELLPOWER])
                 g.PowerHistory.Add(PowerHistoryBuilder.TagChange(target.Id, GameTag.SPELLPOWER, target[GameTag.SPELLPOWER]));
 		}
@@ -517,6 +521,7 @@ namespace SabberStoneCore.Actions
 				//	throw new InvalidOperationException($"{p} is not in Hand. ({p.Zone})");
 
                 OldGodRules.Reset(p);
+                TitanRules.Reset(p as Minion);
                 PayloadRules.Clear(p);
                 SwapRules.ChangingDefinition(p);
                 if (p.Card.Shatter != null || newCard.Shatter != null) ShatterRules.ChangingDefinition(p, newCard);

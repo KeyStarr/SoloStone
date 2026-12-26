@@ -379,7 +379,7 @@ namespace SabberStoneCore.Model.Entities
 			controller.Game.Log(LogLevel.VERBOSE, BlockType.ACTION, "Enchantment",
 				!controller.Game.Logging ? "" : $"Enchantment {card} created by {creator} is added to {target}.");
 
-			if (num1 > 0)
+			if (num1 > 0 || num1 == 0 && num2 > 0 && Actions.BonusEffects.IsSparkbotAttachment(card))
 			{
 				tags[GameTag.TAG_SCRIPT_DATA_NUM_1] = num1;
 				if (num2 > 0)
