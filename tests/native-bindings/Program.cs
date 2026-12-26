@@ -418,6 +418,9 @@ var hooks = new[] {
     ("Gameplay", "OnBoardLoaded", "ClientBridge", "RetryBoardLoad"),
     ("ThinkEmoteManager", "Update", "ClientBridge", "AllowIdleThinkEmotes"),
     ("Actor", "UpdatePortraitTexture", "NativeCreationPortrait", "UseFirstDragonPortrait"),
+    ("ChoiceCardMgr", "DisplaySubOptions", "NativeChooseOneLayout", "UseCentredSlot"),
+    ("HistoryCard", "LoadTile", "NativeChoiceHistoryTile", "RestoreOptionPortrait"),
+    ("HistoryCard", "LoadTile", "NativeChoiceHistoryTile", "UsePlayedCardTile"),
     ("GameEntity", "NotifyOfMulliganInitialized", "NativeNpcPresence", "LoadEnemyEmoteHandler"),
     ("RemoteActionHandler", "CanReceiveEnemyEmote", "NativeNpcPresence", "CanReceiveEnemyEmote"),
     ("Player", "UpdateName", "NativeNpcPresence", "UpdateOpponentName"),
@@ -504,6 +507,19 @@ var hooks = new[] {
     ("CollectionManager", "GetThemeShowing", "NativeClassicFormatUi", "CardInfoPaneTheme"),
     ("HeroPickerButton", "SetClassIcon", "NativeClassicFormatUi", "ClassicHeroIcon"),
     ("DeckPickerTrayDisplay", "Awake", "NativeClassicFormatUi", "AddClassicPages"),
+    ("DeckTrayDeckListContent", "GetActiveDecks", "NativeLoanerPicker", "CollectionDecks"),
+    ("CollectionDeckTray", "OnDeckCountUpdated", "NativeLoanerPicker", "CollectionCount"),
+    ("LoanerDeckDisplay", "ShowLoanerFTUENotification", "NativeLoanerPicker", "SkipTrialHint"),
+    ("LoanerDeckSelectButton", "OnDeckChoiceButtonClicked", "NativeLoanerPicker", "SelectionChanged"),
+    ("Network", "SendFreeDeckChoice", "NativeLoanerPicker", "NeverSend"),
+    ("FreeDeckMgr", "InitializeLoanerDeckData", "NativeLoanerPicker", "LoanerDeckData"),
+    ("DeckPickerTrayDisplay", "Awake", "NativeLoanerPicker", "BeforeTray"),
+    ("LoanerDeckDisplay", "Awake", "NativeLoanerPicker", "BeforePicker"),
+    ("DeckPickerTrayDisplay", "GetLastChosenDeckId", "NativeLoanerPicker", "PreferClassicLoaners"),
+    ("DeckPickerTrayDisplay", "SetupDeckPages", "NativeLoanerPicker", "OrdinaryPages"),
+    ("LoanerDeckDisplay", "TickDownEligibilityTimer", "NativeLoanerPicker", "SuppressTimer"),
+    ("LoanerDeckDisplay", "ConfirmDeckSelection", "NativeLoanerPicker", "Confirm"),
+    ("LoanerDeckDetailsController", "ShowPaginationFTUENotification", "NativeLoanerPicker", "PaginationHint"),
     ("SwitchFormatButton", "UpdateIcon", "NativeClassicFormatUi", "RestoreBadge"),
     ("SwitchFormatButton", "UpdateIcon", "NativeClassicFormatUi", "UpdateBadge"),
     ("Options", "SetFormatType", "NativeFormatLock", "StandardFormat"),
@@ -539,7 +555,9 @@ var hooks = new[] {
     ("GameMenu", "GetButtons", "NativeGameMenuTidy", "Tidy"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "WidenHelpText"),
     ("AlertPopup", "UpdateLayout", "NativeHelpUI", "FitHelpPopup"),
+#if !SOLOSTONE_MACOS // NativePowerSource only installs this Steam Deck hook in non-Mac builds.
     ("UnityTouchScreenService", "GetBatteryMode", "NativePowerSource", "AlwaysMains"),
+#endif
     ("GraphicsManager", "UpdateFramerateSettings", "NativePowerSource", "RememberRate"),
     ("GraphicsManager", "UpdateFramerateSettings", "NativePowerSource", "KeepRate"),
     ("MulliganManager", "BeginDealNewCards", "DeckLayout", "BeforeNativeTransition"),
@@ -598,6 +616,7 @@ var hooks = new[] {
     ("AdventureUtils", "IsAnomalyModeAvailable", "NativeRunModes", "AnomalyAvailable"),
     ("EndGameScreen", "ShouldMakeUtilRequests", "NativeRunModes", "NoUtilRequests"),
     ("AdventureUtils", "DisplayFirstChapterFreePopup", "NativeRunModes", "SuppressFreeChapterPopup"),
+    ("PopupDisplayManager", "ShowAnyOutstandingPopups", "NativeRunModes", "CompleteBookOutstandingPopups"),
     // Solo Brawls native Adventure shell (plugin/NativeAdventureShell.cs).
     ("AdventureScene", "Awake", "NativeAdventureShell", "BeforeAdventureSceneAwake"),
     ("AdventureDef", "Init", "NativeAdventureShell", "AfterAdventureDefInit"),
@@ -726,6 +745,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
             new[] { "Dbf`1<CardHeroDbfRecord>" }, "Void", signatures),
         ("AdventureProgressMgr", "HasDefeatedScenario") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "Int32", "Boolean&" }, "Boolean", signatures),
+        ("PopupDisplayManager", "ShowAnyOutstandingPopups") => MethodSignature(gameMetadata, typeName, methodName,
+            new[] { "Action" }, "Void", signatures),
         _ => Method(gameMetadata, typeName, methodName)
     };
     var patch = Method(pluginMetadata, patchType, patchName);
@@ -757,7 +778,8 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
         }
         else if (name == "__state")
         {
-            expected = patchName == "BeforeOpen" ? "Int32&" : "Boolean&";
+            expected = patchName == "BeforeOpen" || patchName == "UseCentredSlot" ? "Int32&"
+                : patchName == "StandardMode" ? "ValueTuple`2<Boolean,Boolean>&" : "Boolean&";
             if ((parameter.Attributes & ParameterAttributes.Out) == 0)
                 failures.Add(patchName + ": __state must be an out parameter owned by this invocation");
         }
@@ -881,14 +903,30 @@ if (finalizerSignature.ReturnType != "Exception" || finalizerParameters.Length !
     || pluginMetadata.GetString(finalizerParameters[2].Name) != "__state"
     || finalizerSignature.ParameterTypes[2] != "Boolean")
     failures.Add("FinishLocalReorder: invalid Harmony finalizer signature");
+if (!Calls(game, gameMetadata, Method(gameMetadata, "DeckPickerTrayDisplay", "SetSelectionAndPageFromOptions"))
+        .Contains(("DeckPickerTrayDisplay", "GetLastChosenDeckId"))
+    || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "PreferClassicLoaners"))
+        .Contains(("NativeUIProjection", "InitialPlayDeck"))
+    || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "PreferClassicLoaners"))
+        .Contains(("NativeUIProjection", "RememberedLoanerTemplateId")))
+    failures.Add("Classic landing page and post-restart loaner selection must use the native selection lookup");
+// A retired format has no projected page, but the other group still belongs on its own page.
+if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "OrdinaryPages"))
+        .Contains(("NativeLoanerPicker", "get_Ready")))
+    failures.Add("OrdinaryPages must check picker availability independently of the current projection");
+if (Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeLoanerPicker", "ReloadPlay"))
+        .Contains(("NativeLoanerPicker", "get_Ready"))
+    || (Method(pluginMetadata, "NativeLoanerPicker", "Withdraw").ImplAttributes & MethodImplAttributes.NoInlining) == 0)
+    failures.Add("Classic control loss must refresh ordinary pages safely without inlining optional loaner types");
 // #37: the picker switch's finalizer clears the single-use switch flag even when the native body throws.
 var modeDone = Method(pluginMetadata, "NativeFormatLock", "StandardModeDone");
 var modeDoneSignature = modeDone.DecodeSignature(signatures, (object)null);
 var modeDoneParameters = Parameters(pluginMetadata, modeDone);
-if (modeDoneSignature.ReturnType != "Exception" || modeDoneParameters.Length != 3
+if (modeDoneSignature.ReturnType != "Exception" || modeDoneParameters.Length != 4
     || pluginMetadata.GetString(modeDoneParameters[0].Name) != "__instance" || modeDoneSignature.ParameterTypes[0] != "DeckPickerTrayDisplay"
     || pluginMetadata.GetString(modeDoneParameters[1].Name) != "__exception" || modeDoneSignature.ParameterTypes[1] != "Exception"
     || pluginMetadata.GetString(modeDoneParameters[2].Name) != "__0" || modeDoneSignature.ParameterTypes[2] != "VisualsFormatType"
+    || pluginMetadata.GetString(modeDoneParameters[3].Name) != "__state" || modeDoneSignature.ParameterTypes[3] != "ValueTuple`2<Boolean,Boolean>"
     || !File.ReadAllText(Path.Combine(root, "plugin/NativeFormatLock.cs")).Contains("finalizer: new HarmonyMethod(typeof(NativeFormatLock), nameof(StandardModeDone))"))
     failures.Add("NativeFormatLock.StandardModeDone: invalid Harmony finalizer signature or registration");
 var pendingSend = Method(gameMetadata, "CollectionDeck", "SendChangesIfPending");
@@ -1957,6 +1995,7 @@ foreach (var contract in new[] {
     ("SceneMgr", "IsSceneLoaded", Array.Empty<string>(), "Boolean"),
     ("SceneMgr", "IsTransitionNowOrPending", Array.Empty<string>(), "Boolean"),
     ("PopupDisplayManager", "get_RewardPopups", Array.Empty<string>(), "RewardPopups"),
+    ("PopupDisplayManager", "ShowAnyOutstandingPopups", new[] { "Action" }, "Void"),
     ("RewardData", "LoadRewardObject", new[] { "DelOnRewardLoaded" }, "Void"),
     ("DelOnRewardLoaded", "Invoke", new[] { "Reward", "Object" }, "Void"),
     ("RewardPopups", "DisplayRewardObject", new[] { "Reward", "DelOnShownWithPunch" }, "Boolean"),
