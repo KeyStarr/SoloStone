@@ -1131,7 +1131,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("CS1_112", new CardDef(new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new DamageTask(2, EntityType.ENEMIES, true),
+					new DamageTask(2, EntityType.OP_MINIONS, true),
 					new HealTask(2, EntityType.FRIENDS))
 			}));
 
@@ -1161,9 +1161,9 @@ namespace SabberStoneCore.CardSets.Standard
 			// PlayReq:
 			// - REQ_TARGET_TO_PLAY = 0
 			// --------------------------------------------------------
-			cards.Add("CS1_130", new CardDef(new Dictionary<PlayReq, int>() { { PlayReq.REQ_TARGET_TO_PLAY, 0 } }, new Power
+			cards.Add("CS1_130", new CardDef(new Dictionary<PlayReq, int>() { { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 } }, new Power
 			{
-				PowerTask = new DamageTask(2, EntityType.TARGET, true)
+				PowerTask = new DamageTask(3, EntityType.TARGET, true)
 			}));
 
 			// ----------------------------------------- SPELL - PRIEST
@@ -1499,7 +1499,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("CS2_042", new CardDef(new Dictionary<PlayReq, int>() { { PlayReq.REQ_TARGET_IF_AVAILABLE, 0 } }, new Power
 			{
-				PowerTask = new DamageTask(3, EntityType.TARGET)
+				PowerTask = new DamageTask(4, EntityType.TARGET)
 			}));
 
 			// ---------------------------------------- MINION - SHAMAN

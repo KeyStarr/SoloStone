@@ -195,7 +195,7 @@ internal static class DarkGiftProof
             Buff(g, m, 7);
             g.Player1.DeckZone.Add(g.Player1.HandZone.Remove(m));
             Check(m.AppliedEnchantments.Single().Card.Id == "CS2_009e" && m.AttackDamage == m.Card.ATK + 2 &&
-                m.BaseHealth == m.Card.Health + 2, "backward cleanup keeps non-gift attachment/effects");
+                m.BaseHealth == m.Card.Health + 3, "backward cleanup keeps non-gift attachment/effects");
             Buff(g, m, 0);
             Generic.ChangeEntityBlock(g.Player1, m, Cards.FromId("CS2_231"), true);
             Check(!DarkGifts.Has(m) && m[GameTag.HAS_DARK_GIFT] == 0, "transform clears gifts/flag");

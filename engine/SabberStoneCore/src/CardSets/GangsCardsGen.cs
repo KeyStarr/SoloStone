@@ -17,6 +17,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
+using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -916,7 +917,9 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("CFM_604", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_FRIENDLY_TARGET,0}}, new Power
 			{
-				PowerTask = new HealTask(12, EntityType.TARGET)
+				PowerTask = ComplexTask.Create(
+					new HealTask(12, EntityType.TARGET),
+					new DrawTask())
 			}));
 
 			// ----------------------------------------- SPELL - PRIEST
@@ -1121,9 +1124,12 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.ATTACK)
 				{
 					TriggerSource = TriggerSource.SELF,
-					SingleTask = ComplexTask.Create(
-						new RandomCardTask(EntityType.OP_HERO),
-						new AddStackTo(EntityType.HAND))
+					SingleTask = EffectContext.Task(ctx =>
+					{
+						var chosen = ctx.PickRandomCard(Client.Sets.CoreCostPools.OtherClassCard(), recipeDbfId: Client.Core2026.ShakutheCollector.DbfId);
+						if (chosen != null) ctx.AddToHand(chosen.Id);
+						return TaskState.COMPLETE;
+					})
 				}
 			}));
 

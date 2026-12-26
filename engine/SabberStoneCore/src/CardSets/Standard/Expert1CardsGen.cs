@@ -17,6 +17,7 @@ using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Conditions;
+using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -2332,7 +2333,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("EX1_134", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_FOR_COMBO,0}}, new Power
 			{
-				ComboTask = new DamageTask(2, EntityType.TARGET)
+				ComboTask = new DamageTask(3, EntityType.TARGET)
 			}));
 
 			// ----------------------------------------- MINION - ROGUE
@@ -2681,7 +2682,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// - OVERLOAD = 3
 			// - OVERLOAD_OWED = 3
 			// --------------------------------------------------------
-			cards.Add("EX1_250", new CardDef());
+			cards.Add("EX1_250", new CardDef() { Configure = card => card.Overload = 2 });
 
 			// ---------------------------------------- MINION - SHAMAN
 			// [EX1_258] Unbound Elemental - COST:3 [ATK:2/HP:4]
@@ -2881,7 +2882,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("EX1_259", new CardDef(new Power
 			{
-				PowerTask = new DamageTask(2, 1, EntityType.OP_MINIONS, true)
+				PowerTask = new DamageTask(3, EntityType.OP_MINIONS, true)
 			}));
 
 			// ---------------------------------------- WEAPON - SHAMAN
@@ -3174,7 +3175,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("EX1_312", new CardDef(new Power
 			{
-				PowerTask = new DestroyTask(EntityType.ALLMINIONS)
+				PowerTask = EffectContext.Task(context => context.DestroyAllMinionsAndLocations())
 			}));
 
 			// ---------------------------------------- SPELL - WARLOCK

@@ -1465,7 +1465,15 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("GIL_836", new CardDef(new Power
 			{
-				PowerTask = new DiscoverTask(DiscoverType.BATTLECRY)
+				PowerTask = new DecisionSpellTask("client/GIL_836/v1",
+					new DiscoverThenContinueTask(Client.Sets.CoreCostPools.BattlecryMinion(), recipeDbfId: Client.Core2026.BlazingInvocation.DbfId),
+					new CustomTask((g, c, s, t, stack) =>
+					{
+						var chosen = stack.Playables.SingleOrDefault();
+						if (chosen == null) return;
+						new ApplyEffectTask(EntityType.TARGET, Effects.ReduceCost(1)).Process(g, c, s, chosen, stack);
+						if (Generic.RemoveFromZone(c, chosen)) Generic.AddHandPhase(c, chosen);
+					}))
 			}));
 
 		}

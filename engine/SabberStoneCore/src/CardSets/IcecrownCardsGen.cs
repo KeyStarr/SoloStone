@@ -2416,7 +2416,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("ICC_055", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0}}, new Power
 			{
-				PowerTask = new DamageTask(2, EntityType.TARGET, true)
+				PowerTask = new DamageTask(3, EntityType.TARGET, true)
 			}));
 
 			// ---------------------------------------- SPELL - WARLOCK

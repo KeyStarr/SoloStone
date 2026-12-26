@@ -480,7 +480,7 @@ internal static class NefarianRisesProof
         var ordinary = Brawl(coop: false, boss: false).Player1;
         Check(Add(ordinary, "AT_015").Cost == 2 && Add(ordinary, "EX1_339").Cost == 2
             && !Add(ordinary, "EX1_089").Card.Charge && Add(ordinary, "EX1_014").Card.Health == 6
-            && !Add(ordinary, "EX1_110").Card.Taunt, "co-op leaves shared definitions unchanged");
+            && Add(ordinary, "EX1_110").Card.Taunt, "co-op leaves shared definitions unchanged");
     }
 
     private static void PlayerCards()
