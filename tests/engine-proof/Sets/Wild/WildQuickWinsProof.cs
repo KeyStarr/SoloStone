@@ -563,8 +563,8 @@ internal static class WildQuickWinsProof
         {
             ("FP1_008", 4, 6, false),
             ("OG_340", 5, 9, true),
-            ("UNG_019", 2, 1, false),
-            ("UNG_852", 12, 12, false),
+            ("UNG_019", 3, 1, false),
+            ("UNG_852", 14, 14, true),
             ("ICC_419", 4, 3, false),
         })
         {

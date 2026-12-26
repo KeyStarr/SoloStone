@@ -8,7 +8,7 @@ namespace SabberStoneCore.CardSets
     {
         internal static void Apply(Dictionary<string, Card> cards)
         {
-            foreach (string id in new[] { "LOE_011", "CFM_020", "CFM_621", "CFM_687", "CFM_750", "WON_066", "WON_324" })
+            foreach (string id in new[] { "LOE_011", "CFM_020", "CFM_621", "CFM_687", "CFM_750", "WON_066", "WON_324", "UNG_851" })
                 cards[id].PoweredUpWhen(NoDuplicates);
             foreach (string id in new[] { "WW_010", "WW_337", "WW_392", "WW_401", "WW_815", "WW_824", "DEEP_020", "DEEP_037" })
                 cards[id].PoweredUpWhen(StartedWithoutDuplicates);
@@ -24,6 +24,7 @@ namespace SabberStoneCore.CardSets
             cards["EX1_085"].PoweredUpWhen(FourEnemyMinions);
             cards["EX1_408"].PoweredUpWhen(MortalStrike);
             cards["EX1_409"].PoweredUpWhen(WeaponEquipped);
+            cards["CFM_643"].PoweredUpWhen(WeaponEquipped);
             // #366: card powers and hand glows share the same friendly Beast condition.
             cards["EX1_539"].PoweredUpWhen(ControlsBeast);
             cards["GVG_080"].PoweredUpWhen(ControlsBeast);

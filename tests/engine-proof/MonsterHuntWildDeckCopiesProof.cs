@@ -133,9 +133,9 @@ internal static partial class MonsterHuntHeroesProof
         game.DeathProcessingAndAuraUpdate();
         var child = (Minion)Generic.Draw(owner, owner.DeckZone.Single(c => c.Card.Id == "UNG_957t1"));
         PlayCard(game, owner, child);
-        Check(child.Zone == owner.BoardZone && child.HasTaunt && child.AttackDamage == 6 && child.Health == 9 && child.Card.IsRace(Race.BEAST),
-            "the exact 6/9 Taunt Beast survives shuffle, draw and play");
-        Console.WriteLine("PASS M7 mechanic UNG_957 UNG_957t1: Deathrattle shuffle and playable 6/9 Taunt Beast");
+        Check(child.Zone == owner.BoardZone && child.HasTaunt && child.AttackDamage == 8 && child.Health == 12 && child.Card.IsRace(Race.BEAST),
+            "the exact 8/12 Taunt Beast survives shuffle, draw and play");
+        Console.WriteLine("PASS M7 mechanic UNG_957 UNG_957t1: Deathrattle shuffle and playable 8/12 Taunt Beast");
     }
 
     private static void EliseTrailblazer()

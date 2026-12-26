@@ -278,8 +278,20 @@ internal static class TombsRunTests
             crossing.Player2.Hero.Damage = 220;
             TombsBossPhases.Advance(crossing);
             Check(crossing.Player2.Hero.Health == 80 && crossing.Player2.Hero.BaseHealth == 100
-                && crossing.Player2.Hero.HeroPower.Card.Id == TombsCampaign.BossPower("ULDA_BOSS_39h3", false).Id,
-                "double crossing selects deepest power in battle");
+                && crossing.Player2.Hero.HeroPower.Card.Id == "ULDA_BOSS_39p3"
+                && crossing.Player2.Hero.HeroPower.Cost == 15,
+                "double crossing selects Normal Vesh Phase 3 15-mana Mur-nado");
+            Check(TombsCampaign.BossPower("ULDA_BOSS_39h2", false).Id == "ULDA_BOSS_39p2"
+                && TombsCampaign.BossPower("ULDA_BOSS_39h3", false).Id == "ULDA_BOSS_39p3"
+                && TombsCampaign.BossPower("ULDA_BOSS_39h2", true).Id == "ULDA_BOSS_39px2"
+                && TombsCampaign.BossPower("ULDA_BOSS_39h3", true).Id == "ULDA_BOSS_39px3"
+                && TombsCampaign.BossPower("ULDA_BOSS_37h3", false).Id == "ULDA_BOSS_37p3"
+                && TombsCampaign.BossPower("ULDA_BOSS_37h3", true).Id == "ULDA_BOSS_37px3"
+                && TombsCampaign.BossPower("ULDA_BOSS_38h2", false).Id == "ULDA_BOSS_38p1"
+                && TombsCampaign.BossPower("ULDA_BOSS_38h2", true).Id == "ULDA_BOSS_38px1"
+                && TombsCampaign.BossPower("ULDA_BOSS_40h2", false).Id == "ULDA_BOSS_40p2"
+                && TombsCampaign.BossPower("ULDA_BOSS_40h2", true).Id == "ULDA_BOSS_40px2",
+                "Normal and Heroic Plague Lord phase powers resolve cleanly without Heroic leak");
             profile.ResolveRunFight(normal, fight.Id, RunFightResult.Lost, out _, remainingBossHealth: crossing.Player2.Hero.Health);
             profile.MarkRunEndSeen(normal);
             Start(profile, heroic, chapter, TombsCampaign.Explorers[0]);
