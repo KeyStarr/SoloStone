@@ -14,8 +14,7 @@ namespace SabberStoneCore.Actions
         private static readonly GameTag[] CopiedKeywords = {
             GameTag.CHARGE, GameTag.RUSH, GameTag.DIVINE_SHIELD, GameTag.WINDFURY,
             GameTag.LIFESTEAL, GameTag.POISONOUS, GameTag.REBORN, GameTag.SPELLPOWER,
-            GameTag.CANNOT_ATTACK_HEROES, GameTag.TAUNT, GameTag.STEALTH, GameTag.IMMUNE,
-            GameTag.CANT_BE_TARGETED_BY_SPELLS
+            GameTag.CANNOT_ATTACK_HEROES
         };
 
         private static IPlayable Placeholder(Controller owner,IPlayable source)

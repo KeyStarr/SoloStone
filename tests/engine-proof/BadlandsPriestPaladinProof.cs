@@ -79,6 +79,16 @@ internal static class BadlandsPriestPaladinProof
         PlayEntity(g,p,transformed);
         Check(transformed.Zone==p.BoardZone&&transformed.AttackDamage==baseAtk+3&&transformed.BaseHealth==baseHp+3
             &&p.HandZone.Any(c=>c.Card.Id=="WW_337t"),"Mirage keeps buffs on board and returns placeholder after play");
+        // Mirage must not resurrect printed Elusive after it was explicitly cleared on the deck minion.
+        p=Fixture(out g,singleton:true);
+        var elusive=(Minion)Entity.FromCard(p,Cards.FromId("NEW1_023"),zone:p.DeckZone);
+        foreach(var other in p.DeckZone.Where(x=>x.Id!=elusive.Id).ToArray())p.SetasideZone.Add(p.DeckZone.Remove(other));
+        elusive.CantBeTargetedBySpells=false;
+        Play(g,p,"WW_337");End(g);End(g);
+        var mirageElusive=p.AppliedEnchantments.Single(e=>e.Card.Id=="WW_337e");
+        var copiedElusive=(Minion)g.IdEntityDic[mirageElusive.ScriptTag1];
+        Check(copiedElusive.Card.Id=="NEW1_023"&&!copiedElusive.CantBeTargetedBySpells,
+            "Mirage preserves cleared printed Elusive on deck minion");
         p=Fixture(out g);var left=Summon(p,"CS2_182");var right=Summon(p,"CS2_182");Play(g,p,"WW_341");
         Check(left.AttackDamage==6&&left.HasLifeSteal&&right.AttackDamage==4,"Deputization Aura left-most");
         Kill(g,left);Check(right.AttackDamage==6&&right.HasLifeSteal,"Deputization follows left-most after death");
