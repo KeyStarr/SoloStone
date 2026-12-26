@@ -6898,8 +6898,7 @@ public sealed class NativeMatch
                 ObservePowerController(tag.EntityId, tag.Value);
             // Engine-only discard evidence is consumed by pet projection, never native controller state.
             if (tag.Tag == GameTag.LAST_CARD_DISCARDED) return null;
-            // Native HERALD_COLOSSAL_AMOUNT semantics are unqualified; never publish our internal count.
-            if ((int)tag.Tag == 4327) return null;
+            // Retail replays (builds 253216/254477) publish tag 4327 as the player entity's running Herald count (#746); no longer blocked.
             if (IsDecisionInternalTag(tag.Tag)) return null;
 #if ENGINE_SOURCE
             // A subsequently revealed deck source must not be linked to an earlier hidden deck position.
@@ -8980,7 +8979,7 @@ public sealed class NativeMatch
     {
         var result = tags == null
             ? new List<NativeTag>()
-            : tags.Where(pair => pair.Key != GameTag.LAST_CARD_DISCARDED && (int)pair.Key != 4327 && !IsDecisionInternalTag(pair.Key)).Select(pair => new NativeTag { Name = (int)pair.Key, Value = pair.Value }).ToList();
+            : tags.Where(pair => pair.Key != GameTag.LAST_CARD_DISCARDED && !IsDecisionInternalTag(pair.Key)).Select(pair => new NativeTag { Name = (int)pair.Key, Value = pair.Value }).ToList();
         // Retail TagVisualConfiguration reads GHOSTLY (hand spell 128/200), not keyword reference 3630.
         var temporary = result.FirstOrDefault(tag => tag.Name == (int)TemporaryCardTag);
         if (temporary != null)
