@@ -10,21 +10,21 @@ using SabberStoneCore.Tasks.SimpleTasks;
 
 internal static class BarrensBattlecriesProof
 {
-    private static readonly string[] Wave11Ids =
+    private static readonly string[] CardIds =
     {
         "BAR_060", "BAR_061", "BAR_062", "BAR_745", "WC_024"
     };
 
     internal static void Run()
     {
-        AdmissionAndMetadata();
+        Metadata();
         SummonRushHog();
         BuffWeapon();
         MurlocCondition();
         DamageOwnHero();
         WeaponCondition();
         BrannRepeatBattlecries();
-        Console.WriteLine("PASS Barrens Battlecries (Wave 11, 5 cards)");
+        Console.WriteLine("PASS Barrens Battlecries (5 cards, engine-only)");
     }
 
     private static void Check(bool condition, string message) =>
@@ -105,23 +105,16 @@ internal static class BarrensBattlecriesProof
         }
     }
 
-    private static void AdmissionAndMetadata()
+    private static void Metadata()
     {
-        Check(Wave11Ids.Length == 5 && Wave11Ids.Distinct(StringComparer.Ordinal).Count() == 5,
-            "Wave 11 has five unique IDs");
-        Check(WildCatalog.CurrentPoolVersion == 11, "WildCatalog currentPoolVersion is 11");
-        Check(WildCatalog.Waves.Last().PoolVersion == 11
-            && WildCatalog.Waves.Last().CardIds.OrderBy(id => id, StringComparer.Ordinal).SequenceEqual(Wave11Ids),
-            "Wave 11 contains exactly the five proven cards");
-        Check(WildCatalog.IdsAtVersion(10).Count == 2332
-            && WildCatalog.IdsAtVersion(11).Count == 2337,
-            "Wave 11 only grows Wave 10 by five cards");
+        Check(CardIds.Length == 5 && CardIds.Distinct(StringComparer.Ordinal).Count() == 5,
+            "batch has five unique IDs");
 
-        foreach (string id in Wave11Ids)
+        foreach (string id in CardIds)
         {
             var card = Cards.FromId(id);
-            Check(card != null && card.Collectible && card.Implemented, id + " is a collectible implemented card");
-            Check(WildCatalog.IsAdmitted(id), id + " is admitted");
+            Check(card != null && card.Collectible && card.Implemented && card.ExcludeFromLegacyRandomPools,
+                id + " is a collectible implemented card excluded from legacy random pools");
             Check(!SabberStoneCore.CardSets.Client.StandardSets.CollectibleIds.Contains(id),
                 id + " remains outside the Standard corpus");
         }
@@ -129,7 +122,6 @@ internal static class BarrensBattlecriesProof
         var hog = Cards.FromId("BAR_060t");
         Check(hog != null && !hog.Collectible && hog.Implemented && hog[GameTag.RUSH] > 0
             && hog.ATK == 2 && hog.Health == 1, "BAR_060t is the implemented 2/1 Rush Hog token");
-        Check(!WildCatalog.IsAdmitted("BAR_060t"), "the generated Hog is not a deck card");
 
         foreach (string id in new[] { "BAR_061e", "BAR_062e", "WC_024e" })
         {

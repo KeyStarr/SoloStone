@@ -9,7 +9,7 @@ using SabberStoneCore.Tasks.SimpleTasks;
 namespace SabberStoneCore.CardSets.Client.Sets.Wild
 {
     /// <summary>
-    /// Forged in the Barrens Battlecry cards added as Wild Wave 11 without changing the Standard corpus.
+    /// Forged in the Barrens Battlecry cards (engine-only, outside the Standard corpus; Wild admission tracked separately).
     /// </summary>
     internal static class BarrensBattlecriesCards
     {
