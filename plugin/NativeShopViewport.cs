@@ -19,8 +19,14 @@ internal static class NativeShopViewportMath
     internal const float CullMarginFactor = 1.4f;
     internal const float SkinRenderMarginFactor = 0.2f;
 
-    internal static bool ShouldDeferInitialLoad(int sectionIndex, int totalSections) =>
-        totalSections > InitialEagerSections && sectionIndex >= InitialEagerSections;
+    internal static bool ShouldDeferInitialLoad(int sectionIndex, int totalSections, float scroll = 0f)
+    {
+        if (totalSections <= InitialEagerSections) return false;
+        float clamped = float.IsNaN(scroll) ? 0f : Math.Max(0f, Math.Min(1f, scroll));
+        int center = (int)Math.Round(clamped * (totalSections - 1));
+        int start = Math.Max(0, Math.Min(totalSections - InitialEagerSections, center - InitialEagerSections / 2));
+        return sectionIndex < start || sectionIndex >= start + InitialEagerSections;
+    }
 
     internal static bool OverlapsRange(float min, float max, float rangeMin, float rangeMax) =>
         max >= rangeMin && min <= rangeMax;
@@ -71,6 +77,7 @@ internal static class NativeShopViewportMath
     internal static (float Avg, float P50, float P95, float P99, float Max, int Over20, int Over33) SummarizeFrameTimes(float[] samples, int count)
     {
         if (samples == null || count <= 0) return (0f, 0f, 0f, 0f, 0f, 0, 0);
+        count = Math.Min(count, samples.Length);
         var copy = new float[count];
         float sum = 0f;
         int over20 = 0, over33 = 0;
@@ -97,11 +104,12 @@ internal static class NativeShopViewportMath
 internal static class NativeShopViewport
 {
     private static ManualLogSource log;
-    private static bool initialized, inert;
+    private static bool initialized, inert, lazyLoadEnabled;
 
     private static readonly FieldInfo ShopBrowserField = AccessTools.Field(typeof(Shop), "m_browser");
     private static readonly FieldInfo ShopScrollerField = AccessTools.Field(typeof(Shop), "m_browserScroller");
     private static readonly FieldInfo ShopTabControllerField = AccessTools.Field(typeof(Shop), "m_shopTabController");
+    private static readonly FieldInfo ShopMoveToProductField = AccessTools.Field(typeof(Shop), "m_moveToProductCoroutine");
     private static readonly FieldInfo BrowserSectionsField = AccessTools.Field(typeof(ShopBrowser), "m_sections");
     private static readonly FieldInfo BrowserLoadingField = AccessTools.Field(typeof(ShopBrowser), "m_loadingCoroutine");
     private static readonly FieldInfo BrowserPopupRootField = AccessTools.Field(typeof(ShopBrowser), "m_popupRoot");
@@ -134,9 +142,10 @@ internal static class NativeShopViewport
     private static int scrollAxis;
     private static float viewMin, viewMax;
 
-    private static ShopBrowser activeBrowser;
     private static bool inInitialLoad, wakingLazy;
     private static int initialLoadCount, initialSectionIndex;
+    private static float initialLoadScroll;
+    private static long pendingMoveToPmtId;
     private static ShopSection loadingLazySection;
     private static readonly HashSet<ShopSection> deferredSections = new HashSet<ShopSection>();
     private static readonly HashSet<ShopSection> culledSections = new HashSet<ShopSection>();
@@ -169,10 +178,19 @@ internal static class NativeShopViewport
                 log?.LogWarning("[NativeShop] viewport: LegendarySkinDynamicResController.GetSize not found");
 
             var refreshContent = AccessTools.Method(typeof(ShopSection), "RefreshContent", Type.EmptyTypes);
-            if (refreshContent != null)
+            bool lazyBindingsReady = ShopBrowserField != null && ShopScrollerField != null
+                && BrowserSectionsField != null && BrowserLoadingField != null && BrowserPopupRootField != null
+                && SectionInstancesField != null && SectionSlotsField != null && SectionScrollableField != null
+                && ScrollerBoundsField != null && SectionEnablePopupMethod != null;
+            if (refreshContent != null && lazyBindingsReady)
+            {
                 harmony.Patch(refreshContent, prefix: new HarmonyMethod(typeof(NativeShopViewport), nameof(DeferOffscreenSectionLoad)));
-            else
+                lazyLoadEnabled = true;
+            }
+            else if (refreshContent == null)
                 log?.LogWarning("[NativeShop] viewport: ShopSection.RefreshContent not found");
+            else
+                log?.LogWarning("[NativeShop] viewport: lazy section load disabled (missing binding)");
 
             var moveToProduct = AccessTools.Method(typeof(Shop), "MoveToProduct", new[] { typeof(ProductDataModel) });
             if (moveToProduct != null)
@@ -185,18 +203,29 @@ internal static class NativeShopViewport
         }
     }
 
+    private static bool SectionContainsProduct(ShopSection section, long pmtId)
+    {
+        if (section == null || pmtId == 0) return false;
+        var buttons = section.ProductSectionData?.BrowserButtons;
+        if (buttons == null) return false;
+        for (int j = 0; j < buttons.Count; j++)
+            if (buttons[j]?.DisplayProduct?.PmtId == pmtId) return true;
+        return false;
+    }
+
     internal static void OnBrowserSetup(ShopBrowser browser, int targetCount)
     {
         if (inert || browser == null) return;
-        activeBrowser = browser;
         deferredSections.Clear();
         culledSections.Clear();
         pendingPopupSections.Clear();
         skinInBrowser.Clear();
         loadingLazySection = null;
+        if (cachedScroller == null) EnsureShopRefs(Shop.Get());
+        initialLoadScroll = cachedScroller != null ? cachedScroller.GetScroll() : 0f;
         initialLoadCount = targetCount;
         initialSectionIndex = 0;
-        inInitialLoad = targetCount > NativeShopViewportMath.InitialEagerSections;
+        inInitialLoad = lazyLoadEnabled && targetCount > NativeShopViewportMath.InitialEagerSections;
     }
 
     private static bool DeferOffscreenSectionLoad(ShopSection __instance)
@@ -208,7 +237,8 @@ internal static class NativeShopViewport
             var shop = Shop.Get();
             if (shop == null || !shop.IsOpen()) return true;
             int idx = initialSectionIndex++;
-            if (!NativeShopViewportMath.ShouldDeferInitialLoad(idx, initialLoadCount)) return true;
+            if (pendingMoveToPmtId != 0 && SectionContainsProduct(__instance, pendingMoveToPmtId)) return true;
+            if (!NativeShopViewportMath.ShouldDeferInitialLoad(idx, initialLoadCount, initialLoadScroll)) return true;
 
             HideSectionSlots(__instance, true);
             deferredSections.Add(__instance);
@@ -223,23 +253,19 @@ internal static class NativeShopViewport
 
     private static void WakeSectionForProduct(ProductDataModel __0)
     {
-        if (inert || !NativeShop.Active || __0 == null || cachedBrowser == null) return;
+        if (inert || !NativeShop.Active || __0 == null) return;
         try
         {
+            pendingMoveToPmtId = __0.PmtId;
+            if (cachedBrowser == null) EnsureShopRefs(Shop.Get());
+            if (cachedBrowser == null) return;
             var sections = BrowserSectionsField?.GetValue(cachedBrowser) as List<ShopSection>;
             if (sections == null) return;
             for (int i = 0; i < sections.Count; i++)
             {
                 var section = sections[i];
                 if (section == null || !section.IsElementEnabled) continue;
-                var buttons = section.ProductSectionData?.BrowserButtons;
-                if (buttons == null) continue;
-                bool found = false;
-                for (int j = 0; j < buttons.Count; j++)
-                {
-                    if (buttons[j]?.DisplayProduct?.PmtId == __0.PmtId) { found = true; break; }
-                }
-                if (!found) continue;
+                if (!SectionContainsProduct(section, __0.PmtId)) continue;
                 if (culledSections.Remove(section)) SetSectionInstancesActive(section, true);
                 if (deferredSections.Remove(section)) WakeSection(section);
                 return;
@@ -286,14 +312,16 @@ internal static class NativeShopViewport
 
     private static void EnsureShopRefs(Shop shop)
     {
-        if (ReferenceEquals(shop, cachedShop) && cachedBrowser != null) return;
+        if (shop == null) return;
+        if (ReferenceEquals(shop, cachedShop) && cachedBrowser != null && cachedScroller != null
+            && cachedScrollBounds != null && cachedTabController != null) return;
+        if (!ReferenceEquals(shop, cachedShop)) skinInBrowser.Clear();
         cachedShop = shop;
         cachedBrowser = ShopBrowserField?.GetValue(shop) as ShopBrowser;
         cachedBrowserTransform = cachedBrowser == null ? null : cachedBrowser.transform;
         cachedScroller = ShopScrollerField?.GetValue(shop) as UIBScrollable;
         cachedScrollBounds = cachedScroller == null ? null : ScrollerBoundsField?.GetValue(cachedScroller) as BoxCollider;
         cachedTabController = ShopTabControllerField?.GetValue(shop) as ShopTabController;
-        skinInBrowser.Clear();
     }
 
     internal static void Tick(Shop shop)
@@ -301,7 +329,7 @@ internal static class NativeShopViewport
         if (inert) return;
         if (shop == null || !shop.IsOpen())
         {
-            if (hasViewport || cachedShop != null || deferredSections.Count != 0 || culledSections.Count != 0 || skinInBrowser.Count != 0)
+            if (hasViewport || cachedShop != null || deferredSections.Count != 0 || culledSections.Count != 0 || skinInBrowser.Count != 0 || pendingMoveToPmtId != 0)
             {
                 hasViewport = false;
                 cachedShop = null;
@@ -310,13 +338,15 @@ internal static class NativeShopViewport
                 cachedScroller = null;
                 cachedScrollBounds = null;
                 cachedTabController = null;
-                activeBrowser = null;
                 loadingLazySection = null;
                 inInitialLoad = false;
+                initialLoadScroll = 0f;
+                pendingMoveToPmtId = 0;
                 deferredSections.Clear();
                 culledSections.Clear();
                 pendingPopupSections.Clear();
                 skinInBrowser.Clear();
+                NativeShopTabIcons.ResetCache();
 #if !SOLOSTONE_RELEASE
                 lastTabKey = null;
                 ResetFrameTimes();
@@ -333,7 +363,10 @@ internal static class NativeShopViewport
                 return;
             }
             if (ScrollerPlaneField != null)
-                scrollAxis = Convert.ToInt32(ScrollerPlaneField.GetValue(cachedScroller));
+            {
+                int axis = Convert.ToInt32(ScrollerPlaneField.GetValue(cachedScroller));
+                scrollAxis = axis >= 0 && axis <= 2 ? axis : 2;
+            }
             else
                 scrollAxis = 2; // UIBScrollable.ScrollDirection.Z default
             var bounds = cachedScrollBounds.bounds;
@@ -357,6 +390,8 @@ internal static class NativeShopViewport
             // Wait until ShopBrowser.LoadSectionsCoroutine completes positioning all sections.
             if (BrowserLoadingField != null && BrowserLoadingField.GetValue(cachedBrowser) != null) return;
             inInitialLoad = false;
+            if (pendingMoveToPmtId != 0 && (ShopMoveToProductField == null || ShopMoveToProductField.GetValue(shop) == null))
+                pendingMoveToPmtId = 0;
 
             if (loadingLazySection != null && (!loadingLazySection.IsElementEnabled || loadingLazySection.IsReady()))
                 loadingLazySection = null;
@@ -386,23 +421,34 @@ internal static class NativeShopViewport
                     culledSections.Remove(section);
                     continue;
                 }
-                if (ReferenceEquals(section, loadingLazySection)) continue;
+                if (pendingMoveToPmtId != 0 && SectionContainsProduct(section, pendingMoveToPmtId))
+                {
+                    if (culledSections.Remove(section)) SetSectionInstancesActive(section, true);
+                    if (deferredSections.Remove(section)) WakeSection(section);
+                    continue;
+                }
+                if (deferredSections.Contains(section))
+                {
+                    var deferredItem = SectionScrollableField?.GetValue(section) as UIBScrollableItem;
+                    if (deferredItem == null || !deferredItem.IsActive()) continue;
+                    deferredItem.GetWorldBounds(out var dMin, out var dMax);
+                    float dSecMin = Math.Min(dMin[scrollAxis], dMax[scrollAxis]);
+                    float dSecMax = Math.Max(dMin[scrollAxis], dMax[scrollAxis]);
+                    if (NativeShopViewportMath.InWakeRange(dSecMin, dSecMax, viewMin, viewMax))
+                    {
+                        candidateSections.Add(section);
+                        candidateRanges.Add((dSecMin, dSecMax));
+                    }
+                    continue;
+                }
+                if (!section.IsReady() || ReferenceEquals(section, loadingLazySection) || pendingPopupSections.Contains(section))
+                    continue;
 
                 var item = SectionScrollableField?.GetValue(section) as UIBScrollableItem;
                 if (item == null || !item.IsActive()) continue;
                 item.GetWorldBounds(out var min, out var max);
                 float secMin = Math.Min(min[scrollAxis], max[scrollAxis]);
                 float secMax = Math.Max(min[scrollAxis], max[scrollAxis]);
-
-                if (deferredSections.Contains(section))
-                {
-                    if (NativeShopViewportMath.InWakeRange(secMin, secMax, viewMin, viewMax))
-                    {
-                        candidateSections.Add(section);
-                        candidateRanges.Add((secMin, secMax));
-                    }
-                    continue;
-                }
 
                 if (NativeShopViewportMath.OutsideCullRange(secMin, secMax, viewMin, viewMax))
                 {
@@ -432,10 +478,52 @@ internal static class NativeShopViewport
         }
         catch (Exception error)
         {
-            inert = true;
-            log?.LogWarning("[NativeShop] viewport tick disabled: " + (error.InnerException ?? error).Message);
-            RestoreAllCulled();
+            DisableViewport(error);
         }
+    }
+
+    private static void DisableViewport(Exception error)
+    {
+        inert = true;
+        hasViewport = false;
+        inInitialLoad = false;
+        initialLoadScroll = 0f;
+        pendingMoveToPmtId = 0;
+        loadingLazySection = null;
+        log?.LogWarning("[NativeShop] viewport tick disabled: " + (error.InnerException ?? error).Message);
+        var browser = cachedBrowser;
+        RestoreAllCulled();
+        if (deferredSections.Count > 0)
+        {
+            var toWake = new List<ShopSection>(deferredSections);
+            deferredSections.Clear();
+            wakingLazy = true;
+            try
+            {
+                for (int i = 0; i < toWake.Count; i++)
+                {
+                    var section = toWake[i];
+                    if (section == null || !section.IsElementEnabled) continue;
+                    SetSectionInstancesActive(section, true);
+                    try
+                    {
+                        section.RefreshContent();
+                        if (section.IsReady()) ReapplyPopupRendering(browser, section);
+                    }
+                    catch { }
+                }
+            }
+            finally { wakingLazy = false; }
+        }
+        pendingPopupSections.Clear();
+        skinInBrowser.Clear();
+        cachedShop = null;
+        cachedBrowser = null;
+        cachedBrowserTransform = null;
+        cachedScroller = null;
+        cachedScrollBounds = null;
+        cachedTabController = null;
+        NativeShopTabIcons.ResetCache();
     }
 
     private static void WakeSection(ShopSection section)
@@ -500,23 +588,29 @@ internal static class NativeShopViewport
         int id = controller.GetInstanceID();
         if (skinInBrowser.TryGetValue(id, out bool known)) return known;
         bool inside = controller.transform.IsChildOf(cachedBrowserTransform);
+        if (!inside && controller.transform.parent == null) return false;
         skinInBrowser[id] = inside;
         return inside;
     }
 
     private static void CullOffscreenLegendarySkin(LegendarySkinDynamicResController __instance, ref float size, ref LegendarySkinDynamicResController.SizeResult __result)
     {
-        if (!hasViewport || __instance == null || __instance.Renderer == null || __result == LegendarySkinDynamicResController.SizeResult.Invalid)
+        if (inert || !hasViewport || (uint)scrollAxis > 2 || __instance == null || __instance.Renderer == null
+            || __result == LegendarySkinDynamicResController.SizeResult.Invalid)
             return;
-        if (!IsInShopBrowser(__instance)) return;
-        var b = __instance.Renderer.bounds;
-        float skinMin = Math.Min(b.min[scrollAxis], b.max[scrollAxis]);
-        float skinMax = Math.Max(b.min[scrollAxis], b.max[scrollAxis]);
-        if (!NativeShopViewportMath.InSkinRenderRange(skinMin, skinMax, viewMin, viewMax))
+        try
         {
-            size = 0f;
-            __result = LegendarySkinDynamicResController.SizeResult.Bounded;
+            if (!IsInShopBrowser(__instance)) return;
+            var b = __instance.Renderer.bounds;
+            float skinMin = Math.Min(b.min[scrollAxis], b.max[scrollAxis]);
+            float skinMax = Math.Max(b.min[scrollAxis], b.max[scrollAxis]);
+            if (!NativeShopViewportMath.InSkinRenderRange(skinMin, skinMax, viewMin, viewMax))
+            {
+                size = 0f;
+                __result = LegendarySkinDynamicResController.SizeResult.Bounded;
+            }
         }
+        catch { }
     }
 
 #if !SOLOSTONE_RELEASE
@@ -609,6 +703,9 @@ internal static class NativeShopViewport
         var shop = Shop.Get();
         if (!NativeUIProbe.IsolatedLaunch || shop == null || !shop.IsOpen())
             throw new InvalidOperationException("Open the shop first.");
+        string overlay = NativeShop.RevealOverlay(shop);
+        if (overlay != null)
+            throw new InvalidOperationException("Shop browser covered: " + overlay);
         EnsureShopRefs(shop);
         if (cachedScroller == null) throw new InvalidOperationException("Shop scroller unavailable.");
         float target = Mathf.Clamp01(percent);
@@ -616,6 +713,45 @@ internal static class NativeShopViewport
         else AccessTools.Method(typeof(UIBScrollable), "SetScroll", new[] { typeof(float), typeof(bool), typeof(bool) })
             ?.Invoke(cachedScroller, new object[] { target, false, true });
         return new MiniJSON.JsonNode { { "requested", target }, { "scroll", cachedScroller.GetScroll() } };
+    }
+
+    internal static NativeShopReveal.Outcome RevealDeferredOrCulledProductForTest(string id, bool layoutWaitOver)
+    {
+        try
+        {
+            var shop = Shop.Get();
+            if (!NativeUIProbe.IsolatedLaunch || !NativeShop.Active || shop == null || !shop.IsOpen()
+                || id == null || !id.StartsWith("shop.product.", StringComparison.Ordinal)
+                || !long.TryParse(id.Substring(13), out long pmtId) || !NativeShopPurchase.IsLocalPmtId(pmtId)
+                || id != "shop.product." + pmtId || NativeShop.RevealOverlay(shop) != null)
+                return NativeShopReveal.Outcome.Refused;
+            EnsureShopRefs(shop);
+            if (cachedBrowser == null || cachedScroller == null || cachedScroller.ScrollObject == null)
+                return NativeShopReveal.Outcome.Refused;
+            var sections = BrowserSectionsField?.GetValue(cachedBrowser) as List<ShopSection>;
+            if (sections == null) return NativeShopReveal.Outcome.Refused;
+            ShopSection target = null;
+            for (int i = 0; i < sections.Count; i++)
+            {
+                var section = sections[i];
+                if (section != null && section.IsElementEnabled && SectionContainsProduct(section, pmtId))
+                { target = section; break; }
+            }
+            if (target == null) return NativeShopReveal.Outcome.Refused;
+            if (!layoutWaitOver && !NativeShopReveal.LaidOut(shop.IsBrowserReady, shop.IsBrowserDirty))
+                return NativeShopReveal.Outcome.Pending;
+            if (culledSections.Remove(target)) SetSectionInstancesActive(target, true);
+            bool woke = false;
+            if (deferredSections.Remove(target)) { WakeSection(target); woke = true; }
+            bool moved = NativeShop.CenterBrowserObjectForTest(cachedScroller, target.gameObject);
+            if (woke || !target.IsReady()) return NativeShopReveal.Outcome.Pending;
+            return moved ? NativeShopReveal.Outcome.Started : NativeShopReveal.Outcome.Pending;
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("[NativeShop] viewport reveal product error: " + (error.InnerException ?? error).Message);
+            return NativeShopReveal.Outcome.Refused;
+        }
     }
 #endif
 }

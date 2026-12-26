@@ -3293,7 +3293,7 @@ internal static class NativeShop
 #endif
 #if !SOLOSTONE_RELEASE
     // Null when the browser is uncovered; otherwise what covers it.
-    private static string RevealOverlay(Shop shop)
+    internal static string RevealOverlay(Shop shop)
     {
         if (transaction != null || confirmation != null || localConfirmation != null || kitQuestion != null) return "purchase pending";
         var pages = shop.ProductPageController;
@@ -3304,6 +3304,10 @@ internal static class NativeShop
         if (dialogs != null && Read(dialogs, "m_currentDialog") != null) return "dialog shown";
         return null;
     }
+
+    internal static bool CenterBrowserObjectForTest(UIBScrollable scroller, GameObject target) =>
+        scroller != null && target != null
+        && (bool)Call(scroller, "CenterObjectInView", target, 0f, null, Read(scroller, "m_ScrollEaseType"), scroller.m_ScrollTweenTime, false);
 #endif
 #if !SOLOSTONE_RELEASE
     // Test-control press detail while a reveal waits: which input of the pinned readiness holds it (ShopBrowser.IsReady:

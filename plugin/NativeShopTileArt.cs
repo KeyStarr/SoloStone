@@ -105,10 +105,10 @@ internal static class NativeShopTileArt
                 if (cached.TicketRenderer == null)
                 {
                     if (Time.frameCount < cached.RetryAt) continue;
-                    foreach (var item in slot.GetComponentsInChildren<Transform>(false))
+                    foreach (var item in slot.GetComponentsInChildren<Transform>(true))
                     {
                         if (!item.name.StartsWith(TicketPrefix, StringComparison.Ordinal)) continue;
-                        foreach (var node in item.GetComponentsInChildren<Transform>(false))
+                        foreach (var node in item.GetComponentsInChildren<Transform>(true))
                         {
                             if (node.name == "ArenaText" || node.name == "Dust Particle") { node.gameObject.SetActive(false); hidden.Add(node.gameObject); continue; }
                             if (node.name != "ArenaTicket") continue;

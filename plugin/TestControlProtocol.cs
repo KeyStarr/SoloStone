@@ -229,7 +229,7 @@ internal sealed class ControlRequest
         || Command == "craft-token-grant" || Command == "collection-jump" || Command == "gold-grant" || Command == "shop-quantity-type"
         || Command == "clipboard-set" || Command == "collection-paste-check" || Command == "cash-in-rank"
 #if !SOLOSTONE_RELEASE
-        || Command == "sandbox-stage" || Command == "adventure-stage"
+        || Command == "sandbox-stage" || Command == "adventure-stage" || Command == "shop-scroll"
 #endif
         ;
     // Human emotes the native emote menu offers (EmoteType names); test-control plays them through the native option.

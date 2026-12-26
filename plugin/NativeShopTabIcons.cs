@@ -36,6 +36,13 @@ internal static class NativeShopTabIcons
     private static readonly List<CachedTab> cachedTabs = new List<CachedTab>();
     private static int lastScanFrame = -30;
 
+    internal static void ResetCache()
+    {
+        cachedController = null;
+        cachedTabs.Clear();
+        lastScanFrame = -30;
+    }
+
     internal static void Configure(string setting, Action<string> logger)
     {
         log = logger;

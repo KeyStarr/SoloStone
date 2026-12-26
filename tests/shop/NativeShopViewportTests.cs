@@ -12,6 +12,17 @@ static class NativeShopViewportTests
         check(NativeShopViewportMath.ShouldDeferInitialLoad(3, 22), "fourth hero skin section is deferred");
         check(NativeShopViewportMath.ShouldDeferInitialLoad(21, 22), "last hero skin section is deferred");
 
+        // Scroll-aware initial load (preserves visible sections on post-purchase ForceRefresh while scrolled down)
+        check(!NativeShopViewportMath.ShouldDeferInitialLoad(0, 11, 0f) && !NativeShopViewportMath.ShouldDeferInitialLoad(2, 11, 0f), "scroll 0 keeps top 3");
+        check(NativeShopViewportMath.ShouldDeferInitialLoad(3, 11, 0f), "scroll 0 defers section 3");
+        check(!NativeShopViewportMath.ShouldDeferInitialLoad(4, 11, 0.5f) && !NativeShopViewportMath.ShouldDeferInitialLoad(5, 11, 0.5f) && !NativeShopViewportMath.ShouldDeferInitialLoad(6, 11, 0.5f), "scroll 0.5 keeps middle 3");
+        check(NativeShopViewportMath.ShouldDeferInitialLoad(0, 11, 0.5f) && NativeShopViewportMath.ShouldDeferInitialLoad(10, 11, 0.5f), "scroll 0.5 defers top and bottom");
+        check(!NativeShopViewportMath.ShouldDeferInitialLoad(8, 11, 1f) && !NativeShopViewportMath.ShouldDeferInitialLoad(10, 11, 1f), "scroll 1 keeps bottom 3");
+        check(NativeShopViewportMath.ShouldDeferInitialLoad(0, 11, 1f), "scroll 1 defers top");
+        check(!NativeShopViewportMath.ShouldDeferInitialLoad(0, 11, -2f) && NativeShopViewportMath.ShouldDeferInitialLoad(10, 11, -2f), "negative scroll clamps to 0");
+        check(!NativeShopViewportMath.ShouldDeferInitialLoad(10, 11, 2f) && NativeShopViewportMath.ShouldDeferInitialLoad(0, 11, 2f), "scroll > 1 clamps to 1");
+        check(!NativeShopViewportMath.ShouldDeferInitialLoad(0, 11, float.NaN) && NativeShopViewportMath.ShouldDeferInitialLoad(3, 11, float.NaN), "NaN scroll falls back to 0");
+
         // Wake/cull ranges and hysteresis gap (a section right on the wake edge must never be culled immediately)
         float viewMin = 0f, viewMax = 10f;
         check(NativeShopViewportMath.InWakeRange(1f, 5f, viewMin, viewMax), "on-screen section is in wake range");
@@ -52,6 +63,18 @@ static class NativeShopViewportTests
         check(NativeShopViewportMath.TabNeedsRecipePrices("standard", "standard_midrange"), "recipe prices run on standard decks");
         check(NativeShopViewportMath.TabNeedsRecipePrices("wild", "wild_control"), "recipe prices run on wild decks");
         check(NativeShopViewportMath.TabNeedsRecipePrices("classic", "classic_decks"), "recipe prices run on classic decks");
+        foreach (string subTab in NativeShopTabs.SubTabs)
+        {
+            string mainTab = subTab.StartsWith("standard_", StringComparison.Ordinal) ? NativeShopTabs.Standard
+                : subTab.StartsWith("wild_", StringComparison.Ordinal) ? NativeShopTabs.Wild
+                : subTab.StartsWith("classic_", StringComparison.Ordinal) ? NativeShopTabs.Classic
+                : NativeShopTabs.Cosmetics;
+            bool expectArt = subTab == "board_list" || subTab == "theme_list" || subTab == "pet_list";
+            bool expectPrices = mainTab != NativeShopTabs.Cosmetics
+                && subTab != "standard_packs" && subTab != "wild_packs" && subTab != "classic_packs";
+            check(NativeShopViewportMath.TabNeedsTileArt(mainTab, subTab) == expectArt, "tile art gate for " + subTab);
+            check(NativeShopViewportMath.TabNeedsRecipePrices(mainTab, subTab) == expectPrices, "recipe price gate for " + subTab);
+        }
 
         // Frame-time summarization
         var emptyStats = NativeShopViewportMath.SummarizeFrameTimes(new float[4], 0);
@@ -59,7 +82,9 @@ static class NativeShopViewportTests
         var samples = new float[] { 16f, 16f, 16f, 25f, 40f, 100f }; // only first 5 counted
         var stats = NativeShopViewportMath.SummarizeFrameTimes(samples, 5);
         check(Math.Abs(stats.Avg - 22.6f) < 0.01f, "avg ignores unused tail");
-        check(stats.P50 == 16f && stats.Max == 40f, "p50 and max match sorted active prefix");
+        check(stats.P50 == 16f && stats.P95 == 40f && stats.P99 == 40f && stats.Max == 40f, "percentiles and max match sorted active prefix");
         check(stats.Over20 == 2 && stats.Over33 == 1, "hitch counters match thresholds");
+        var clamped = NativeShopViewportMath.SummarizeFrameTimes(samples, 99);
+        check(clamped.Max == 100f && clamped.P99 == 100f && clamped.Over33 == 2, "count clamps to samples.Length");
     }
 }
