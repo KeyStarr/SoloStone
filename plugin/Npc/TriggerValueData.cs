@@ -201,7 +201,7 @@ RLK_824|OwnMinion|NoEffect|0|
 RLK_827|HeroAttack|Priced|0.5|0,0,0,0,0,0,0,0,0,0,-1,-6,-4,0,0,0,0,0,0,0
 RLK_913|SelfAttack|Partial|0.333|1,3,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 RLK_924|OwnMinion|Priced|0.556|0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-RLK_970|OwnMinion|Error|0|
+RLK_970|OwnMinion|Priced|1|0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 SCH_126|OwnMinion|Priced|1|0,1,1.444,1.444,-0.111,0,0.111,0,0,0,0,0,0,0,0,0,0,0,0,0
 SCH_135|SelfAttack|Partial|0.333|0,0,3,0,0,0,0,0,0,0,-1,-6,-4,0,0,0,0,0,0,0
 SCH_276|SelfAttack|NoEffect|0|
@@ -266,6 +266,13 @@ UNG_079|SelfAttack|NoEffect|0|
 UNG_087|SelfDamage|Priced|1|0,0,0,0,0,0,0,0,-3,0,0,0,0,0,0,0,0,0,0,0
 UNG_900|OwnMinion|Partial|0.111|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0
 UNG_963|OwnSpell|Priced|1|0,0,0,0,0,0,1,0,0,0,0.016,0.047,-0.016,0,0,1,0,0,0,0
+WW_043|SelfDamage|Priced|1|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,2,0,0,0,0
+WW_364t|SelfAttack|NoEffect|0|
+WW_402|OwnSpell|NoEffect|0|
+WW_402|OwnCard|NoEffect|0|
+WW_415|OwnCard|NoEffect|0|
+WW_418|SelfAttack|SelfRemoving|1|0,0,-0.125,0,0,0,0,0,0,0.167,-0.042,-0.125,-0.083,0,0,0,0,0,0,0
+WW_420|SelfAttack|Priced|1|0.125,0.625,0.875,0.625,0,0.125,0,0,3.125,0,0,0,0,0,0,0,0,0,0,0
 YOD_006|SelfAttack|NoEffect|0|
 YOD_022|OwnMinion|Priced|1|-0.444,-1.111,-4,-0.889,0,0,0.111,0,0,0,0,0,-2,0,0,0,0,0,0,0
 YOD_022_COPY|OwnMinion|Priced|1|-0.444,-1.111,-4,-0.889,0,0,0.111,0,0,0,0,0,-2,0,0,0,0,0,0,0

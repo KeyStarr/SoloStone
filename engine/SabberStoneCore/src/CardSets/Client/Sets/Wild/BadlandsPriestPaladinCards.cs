@@ -24,6 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             });
             R(102424,"DEEP_024",card=>{
                 Target(card,optional:true);card.PoweredUpWhen(QuickdrawRules.Active);
+                card.SourceTargetingPredicate=(source,target)=>QuickdrawRules.Active(source);
                 QuickdrawRules.Declare(card,new DamageTask(5,EntityType.TARGET));
             });
             R(102425,"DEEP_024t",card=>{Target(card);card.Power.PowerTask=new DamageTask(5,EntityType.TARGET);});

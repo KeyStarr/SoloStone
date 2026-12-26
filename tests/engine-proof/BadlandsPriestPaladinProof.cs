@@ -28,6 +28,11 @@ internal static class BadlandsPriestPaladinProof
     {
         var p=Fixture(out var g,CardClass.PRIEST);var target=Summon(p.Opponent,"CS2_182");
         Play(g,p,"DEEP_024",target);Check(target.Zone==p.Opponent.GraveyardZone,"Gyreworm Quickdraw hits and kills");
+        p=Fixture(out g,CardClass.PRIEST);target=Summon(p.Opponent,"CS2_182");
+        var staleWorm=Add(p,"DEEP_024");End(g);End(g);
+        var wormOptions=p.Options().Where(o=>o.Source?.Id==staleWorm.Id).ToArray();
+        Check(wormOptions.Length>0&&wormOptions.All(o=>o.Target==null),"stale Gyreworm only offers untargeted play");
+        PlayEntity(g,p,staleWorm);Check(target.Damage==0,"stale Gyreworm plays untargeted without dealing damage");
         p=Fixture(out g,CardClass.PRIEST);target=Summon(p.Opponent,"CS2_182");Play(g,p,"DEEP_024t",target);
         Check(target.Zone==p.Opponent.GraveyardZone,"forged Gyreworm unconditional Battlecry");
         p=Fixture(out g,CardClass.PRIEST);target=Summon(p.Opponent,"CS2_182");int deck=p.DeckZone.Count;
@@ -44,12 +49,27 @@ internal static class BadlandsPriestPaladinProof
         Play(g,p,"WW_053");Check(p.HandZone.Any(c=>c.Card.Id=="CS2_182")&&p.HandZone.Any(c=>c.Card.Id=="GAME_005"),"Tram Heist copies previous opponent plays");
         p=Fixture(out g);Play(g,p,"WW_335");var holy=Add(p,"WW_395");g.AuraUpdate();Check(holy.Cost==0,"Holy Cowboy discounts next Holy spell");
         p.Hero.Damage=10;PlayEntity(g,p,holy,p.Hero);holy=Add(p,"WW_395");g.AuraUpdate();Check(holy.Cost==2,"Holy Cowboy consumed");
-        p=Fixture(out g,singleton:true);Check(p.StartedWithoutDuplicates,"actual singleton starting deck");Play(g,p,"WW_337");
+        p=Fixture(out g,singleton:true);Check(p.StartedWithoutDuplicates,"actual singleton starting deck");
+        var onlyDeckMinion=p.DeckZone.OfType<Minion>().First();
+        foreach(var other in p.DeckZone.Where(x=>x.Id!=onlyDeckMinion.Id).ToArray())p.SetasideZone.Add(p.DeckZone.Remove(other));
+        int baseAtk=onlyDeckMinion.AttackDamage,baseHp=onlyDeckMinion.BaseHealth,baseCost=onlyDeckMinion.Cost;
+        Generic.AddEnchantmentBlock(g,Cards.FromId("WW_824e"),p.Hero,onlyDeckMinion);
+        onlyDeckMinion.AttackDamage=baseAtk+3;onlyDeckMinion.BaseHealth=baseHp+3;
+        g.AuraUpdate();
+        Play(g,p,"WW_337");
         Check(p.HandZone.Any(c=>c.Card.Id=="WW_337t"),"Spirit grants Mirage placeholder");
-        End(g);End(g);var mirage=p.AppliedEnchantments.Single(e=>e.Card.Id=="WW_337e");var transformed=g.IdEntityDic[mirage.ScriptTag1];
-        Check(transformed is Minion&&transformed.Zone==p.HandZone,"Mirage transforms on owner turn");
-        g=Game.LoadSnapshot(g.SaveSnapshot());p=g.Player1;mirage=p.AppliedEnchantments.Single(e=>e.Card.Id=="WW_337e");transformed=g.IdEntityDic[mirage.ScriptTag1];
-        PlayEntity(g,p,transformed);Check(p.HandZone.Any(c=>c.Card.Id=="WW_337t"),"Mirage returns after played copy through snapshot");
+        End(g);End(g);var mirage=p.AppliedEnchantments.Single(e=>e.Card.Id=="WW_337e");var transformed=(Minion)g.IdEntityDic[mirage.ScriptTag1];
+        Check(transformed.Zone==p.HandZone&&transformed.Card.Id==onlyDeckMinion.Card.Id
+            &&transformed.AttackDamage==baseAtk+3&&transformed.BaseHealth==baseHp+3
+            &&transformed.Cost==System.Math.Max(0,baseCost-4)
+            &&transformed.AppliedEnchantments.Any(e=>e.Card.Id=="WW_824e"),
+            "Mirage preserves deck minion stats, cost discount, and enchantments");
+        g=Game.LoadSnapshot(g.SaveSnapshot());p=g.Player1;mirage=p.AppliedEnchantments.Single(e=>e.Card.Id=="WW_337e");transformed=(Minion)g.IdEntityDic[mirage.ScriptTag1];
+        Check(transformed.AttackDamage==baseAtk+3&&transformed.BaseHealth==baseHp+3&&transformed.Cost==System.Math.Max(0,baseCost-4),
+            "Mirage deck buffs survive snapshot");
+        PlayEntity(g,p,transformed);
+        Check(transformed.Zone==p.BoardZone&&transformed.AttackDamage==baseAtk+3&&transformed.BaseHealth==baseHp+3
+            &&p.HandZone.Any(c=>c.Card.Id=="WW_337t"),"Mirage keeps buffs on board and returns placeholder after play");
         p=Fixture(out g);var left=Summon(p,"CS2_182");var right=Summon(p,"CS2_182");Play(g,p,"WW_341");
         Check(left.AttackDamage==6&&left.HasLifeSteal&&right.AttackDamage==4,"Deputization Aura left-most");
         Kill(g,left);Check(right.AttackDamage==6&&right.HasLifeSteal,"Deputization follows left-most after death");

@@ -33,7 +33,7 @@ namespace SabberStoneCore.Kettle
         private static bool IsFilteredSnapshotTag(GameTag tag) =>
             Actions.TitansAnomalyRules.IsInternalTag(tag) || Actions.TitanRules.IsInternalTag(tag) || Actions.PlagueRules.IsInternalTag(tag)
             || Actions.CombatRules.IsInternalTag(tag) || Actions.TurnQueueRules.IsInternalTag(tag) || Actions.RepeatRules.IsInternalTag(tag)
-            || tag == Actions.OutcastRules.PlayedFromEdgeTag || tag == Actions.QuickdrawRules.PrimaryTag || tag == Actions.WeaponBorrowRules.BindingState || Actions.ExcavateRules.IsInternalTag(tag) || Actions.LeylineRules.IsInternalTag(tag) || Actions.ShatterRules.IsInternalTag(tag)
+            || tag == Actions.OutcastRules.PlayedFromEdgeTag || tag == Actions.QuickdrawRules.PrimaryTag || tag == Actions.WeaponBorrowRules.BindingState || tag == Actions.StartOfTurnDecisionRules.LastTickTurnTag || Actions.ExcavateRules.IsInternalTag(tag) || Actions.LeylineRules.IsInternalTag(tag) || Actions.ShatterRules.IsInternalTag(tag)
             || Actions.HandProgressRules.IsInternalTag(tag) || Actions.CardClassRules.IsInternalTag(tag) || IsPrivateAdventureTag(tag);
 
         internal static Dictionary<GameTag, int> SnapshotTags(IDictionary<GameTag, int> tags) =>

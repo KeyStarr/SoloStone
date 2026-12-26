@@ -807,6 +807,7 @@ public sealed class FairBotState
             else if (!exact && !offered.Contains(actor.Id) && !knownCrew.Contains(actor.Id)
                 && !displayedPayloads.Contains(actor.Id) && !knownSouls.Contains(actor.Id)
                 && !publicAnachronos
+                && !SabberStoneCore.Actions.WeaponBorrowRules.IsPublicBorrowedWeapon(actor)
                 && (stored || !visibleOffboard.Contains(actor.Id))) privateActors.Add(actor.Id);
         }
         // Retain only the public queue membership, never original links or queue order.
@@ -896,6 +897,7 @@ public sealed class FairBotState
                 foreach (var card in copy.IdEntityDic.Values.Where(c => c.Controller == player && !(c is Enchantment)
                     && (c.Zone?.Type == EngineZone.SETASIDE || c[GameTag.ZONE] == (int)EngineZone.REMOVEDFROMGAME)
                     && !IsPublicAnachronosPayload(copy, c)
+                    && !SabberStoneCore.Actions.WeaponBorrowRules.IsPublicBorrowedWeapon(c)
                     && (SabberStoneCore.Actions.CardStateBoundary.HasPrivateAttachments(c)
                         || c[SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag] == player.PlayerId)).ToArray()) Mask(copy, player, card);
 #endif
@@ -1474,7 +1476,8 @@ public sealed class FairBotState
                     }
                 if (entity is IPlayable playable)
                 {
-                    if (SabberStoneCore.Actions.PayloadRules.ReferencesEntity(playable.Card, GameTag.TAG_SCRIPT_DATA_NUM_1)
+                    if ((SabberStoneCore.Actions.PayloadRules.ReferencesEntity(playable.Card, GameTag.TAG_SCRIPT_DATA_NUM_1)
+                            || playable.Card.Id == "WW_337e")
                         && entity.NativeTags.TryGetValue(GameTag.TAG_SCRIPT_DATA_NUM_1, out int refId))
                     {
                         if (ids.TryGetValue(refId, out int mappedRef)) entity.NativeTags[GameTag.TAG_SCRIPT_DATA_NUM_1] = mappedRef;

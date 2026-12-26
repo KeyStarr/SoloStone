@@ -13,7 +13,9 @@ internal static partial class PoweredUpGlowTests
         Scenario("DEEP_024",(f,card,met)=>{
             if(!met){f.Process(EndTurnTask.Any(f.Player));f.Process(EndTurnTask.Any(f.Game.Player2));}
             f.Summon("CS2_182",f.Game.Player2);
-        },(f,card)=>PlayCardTask.MinionTarget(f.Player,card,f.Game.Player2.BoardZone.First()),
+        },(f,card)=>QuickdrawRules.Active(card)
+            ?PlayCardTask.MinionTarget(f.Player,card,f.Game.Player2.BoardZone.First())
+            :PlayCardTask.Minion(f.Player,card),
             (f,card)=>f.Game.Player2.BoardZone.Count==0);
         foreach(var id in new[]{"WW_337","WW_392"})
             Scenario(id,(f,card,met)=>{if(met)f.Player[Controller.SingletonOverride]=1;},

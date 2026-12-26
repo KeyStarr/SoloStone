@@ -92,6 +92,17 @@ internal static class BadlandsDestructionProof
                 Kill(game, Summon(p, "WW_044"));
                 Core2026Proof.Check(p.HandZone.Count(x => x.Card.Id == "WW_044t") == 2, "Tram Mechanic adds barrel");
             }
+
+            // Steamcleaner must route deck removal through BadlandsDestructionRules so Barrels of Sludge trigger.
+            {
+                var game = HeroDivineShieldProof.NewGame(history); var p = game.Player1;
+                var barrel = Entity.FromCard(p, Cards.FromId("WW_044t"));
+                Generic.ShuffleIntoDeck(p, p.Hero, barrel, revealGenerated: true);
+                var enemy = Summon(p.Opponent, "CS2_182");
+                Play(game, p, "CORE_REV_946");
+                Core2026Proof.Check(barrel.Zone == p.GraveyardZone && enemy.Damage == 4,
+                    "Steamcleaner destroys non-starting Barrel of Sludge and triggers its 4 damage");
+            }
         }
         Console.WriteLine("PASS Badlands destruction wave: original weapon escrow and ownership, zone-safe destruction, discard and automatic Fel Lifesteal");
     }

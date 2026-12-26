@@ -7,11 +7,17 @@ using SabberStoneCore.Model.Entities;
 namespace SabberStoneCore.Actions
 {
     /// <summary>Temporary weapon escrow preserves the original weapon, payloads, wear and attachments.</summary>
-    internal static class WeaponBorrowRules
+    public static class WeaponBorrowRules
     {
-        private const int SkulkerKey = 102250;
+        public const int SkulkerKey = 102250;
         internal const GameTag BindingState = (GameTag)34943;
         private const int AuraFlag = 1, TriggerFlag = 2;
+
+        public static bool IsPublicBorrowedWeapon(IPlayable entity) =>
+            entity != null
+            && PayloadRules.IsStored(entity)
+            && entity[PayloadRules.Key] == SkulkerKey
+            && (entity[PayloadRules.Policy] & (int)PayloadPolicy.ShowAll) != 0;
 
         internal static void SuspendBindings(IPlayable entity)
         {
