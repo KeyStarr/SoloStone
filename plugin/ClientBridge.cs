@@ -229,6 +229,8 @@ internal static partial class ClientBridge
         }
         catch (Exception error) { log.LogWarning("Dormant actor initialization hook unavailable: " + error.Message); }
         NativeCreationPortrait.Install(harmony, log);
+        NativeChoiceHistoryTile.Install(harmony, log);
+        NativeChooseOneLayout.Install(harmony, log);
         NativeNpcPresence.Install(harmony, log, () => staged ? match : null);
         StartupTiming.Mark("bridge-npc-presence");
         try
@@ -776,6 +778,7 @@ internal static partial class ClientBridge
     // The client-side wiring every staged match gets: NPC pacing, choice presentation and trace sinks.
     private static void WireNativeMatch()
     {
+        match.BackgroundNpc = true;
         match.NativeNpcIdle = NpcClientIdle;
         match.NativeNpcTurnSynchronized = NpcTimerSynchronized;
         match.NativeNpcBusyReason = NpcClientBusyReason;

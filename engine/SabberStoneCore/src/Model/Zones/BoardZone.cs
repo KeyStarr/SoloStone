@@ -239,6 +239,7 @@ namespace SabberStoneCore.Model.Zones
 
 			if (!returningFromFuture) entity.OrderOfPlay = Game.NextOop;
             if (!returningFromFuture && Actions.QuestRules.IsRift(entity)) entity.IsExhausted = false;
+            if (!returningFromFuture) Actions.TitanRules.EnteredBoard(entity);
 
 			ActivateAura(entity);
 
@@ -278,6 +279,7 @@ namespace SabberStoneCore.Model.Zones
 		{
 			Actions.DeathContextRules.Removing(entity);
             Game.Facts.BoardLeft(entity);
+            Actions.TitanRules.RetireActors(entity);
             if (Actions.DormantRules.HasState(entity))
             {
                 if (!Actions.DormantRules.IsControlTransfer(entity)) Actions.DormantRules.LeavePlay(entity);
@@ -314,6 +316,7 @@ namespace SabberStoneCore.Model.Zones
 		{
 			int pos = oldEntity.ZonePosition;
             if (Actions.DormantRules.HasState(oldEntity)) Actions.DormantRules.LeavePlay(oldEntity);
+            Actions.TitanRules.RetireActors(oldEntity);
 
 			// Remove old Entity
 			RemoveAura(oldEntity);

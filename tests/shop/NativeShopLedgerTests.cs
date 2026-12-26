@@ -47,7 +47,7 @@ internal static class NativeShopLedgerTests
         check(NativeShopPurchase.MaxDeckNativeId == LocalShop.MaxDeckNativeId, "native PMT deck range matches catalogue NativeId bound");
         // Test control's product allowlist is NativeShopPurchase.IsLocalPmtId: every offered kind must fall inside it.
         check(products.Select(p => p.Kind).Distinct().Count() == 9 && products.All(p => NativeShopPurchase.IsLocalPmtId(NativeShopPurchase.PmtId(p))), "every offer inside the reserved PMT ranges");
-        foreach (long outside in new[] { 1900000000L, 1901000000L, 1910000000L, 1920000000L, 1930000000L, 1930000000L + LocalShop.MaxDeckNativeId + 1, 1940000000L, 1940000000L + LocalShop.MaxDeckNativeId + 1, 1950000000L, 1950001000L, 1960000000L, 1960200000L, 1899999999L })
+        foreach (long outside in new[] { 1900000000L, 1901000000L, 1910000000L, 1920000000L, 1930000000L, 1930000142L, 1940000000L, 1940000142L, 1950000000L, 1950001000L, 1960000000L, 1960200000L, 1899999999L })
             check(!NativeShopPurchase.IsLocalPmtId(outside), "PMT outside reserved ranges " + outside);
         var badHero = products.First(p => p.Kind == "HeroSkin");
         GameUtils.MissingTranslations.Add(badHero.HeroSkin);
@@ -69,7 +69,7 @@ internal static class NativeShopLedgerTests
         var skins = NativeShopPurchase.Products.Where(p => p.Kind == "HeroSkin").ToArray();
         var classes = skins.Select(p => p.Class).ToArray();
         foreach (var skin in skins) skin.Class = "UNKNOWN";
-        check(!NativeBundleHarness.BuildSections().Any(s => s.InternalName == "hero_skins"), "subtab with all child classes empty omitted");
+        check(!NativeBundleHarness.BuildSections().Any(s => s.InternalName == "hero_skins" || s.InternalName.StartsWith("skins_", StringComparison.Ordinal)), "hero skins tab and subtabs omitted when all classes empty");
         for (int i = 0; i < skins.Length; i++) skins[i].Class = classes[i];
         NativeBundleHarness.RunRuntime(check, reject, fresh);
         NativeBundleHarness.RunDeckDetails(check, fresh);
@@ -180,6 +180,16 @@ internal static class NativeShopLedgerTests
     }
     private static void DeckRecords(Action<bool, string> check, Action<Action, string> reject)
     {
+        // Visiting Play first must not add a fourth recipe to any of the nine Classic classes.
+        var installed = Enumerable.Range(1, 27).ToArray();
+        var loaners = Enumerable.Range(NativeUIProjection.FirstStarterTemplateId
+            + NativeUIProjection.PlayerLoanerCapacity, LocalDecks.ClassicHeroes.Count).ToArray();
+        foreach (var shown in new[] { loaners, loaners.Where((_, index) => index % 2 == 0).ToArray() })
+        {
+            var catalog = installed.Concat(shown).Append(NativeShopDecks.FirstId + 1);
+            check(catalog.Where(NativeShopDecks.IsInstalledTemplate).SequenceEqual(installed),
+                "Classic template catalog excludes loaners and synthetic shop rows after Play");
+        }
         var all = new List<NativeShopDecks.Row>();
         foreach (var product in NativeShopPurchase.Products.Where(p => p.Kind == "Recipe" || p.Kind == "Deck")) {
             var recipe = LocalShop.Default.Recipe(product.RecipeId);

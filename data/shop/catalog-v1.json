@@ -29,15 +29,6 @@
       "Description": "Five Wild cards with at least one Rare or better."
     },
     {
-      "Id": "pack-return-of-the-lich-king",
-      "Kind": "Pack",
-      "Price": 100,
-      "MinQuantity": 1,
-      "MaxQuantity": 50,
-      "PackType": "RETURN_OF_THE_LICH_KING",
-      "Description": "Five March of the Lich King cards with at least one Rare or better."
-    },
-    {
       "Id": "pack-black-temple",
       "Kind": "Pack",
       "Price": 100,
@@ -6655,50 +6646,6 @@
       "RecipeId": "wild-drg-embiggen-druid",
       "Format": "Wild",
       "Description": "Recipe plus missing Wild cards: Wild Embiggen Dragon Druid"
-    },
-    {
-      "Id": "recipe-wild-rlk-arcane-mage",
-      "Kind": "Recipe",
-      "NativeId": 142,
-      "Price": 100,
-      "MinQuantity": 1,
-      "MaxQuantity": 1,
-      "RecipeId": "wild-rlk-arcane-mage",
-      "Format": "Wild",
-      "Description": "Arcane Wyrm and Arcsplitter supply Arcane Bolts; apprentice discounts Arcane spells and Vexallus repeats them. Rommath recasts generated spells late."
-    },
-    {
-      "Id": "deck-wild-rlk-arcane-mage",
-      "Kind": "Deck",
-      "NativeId": 142,
-      "Price": 0,
-      "MinQuantity": 1,
-      "MaxQuantity": 1,
-      "RecipeId": "wild-rlk-arcane-mage",
-      "Format": "Wild",
-      "Description": "Recipe plus missing Wild cards: March Arcane Mage"
-    },
-    {
-      "Id": "recipe-wild-rlk-concoction-rogue",
-      "Kind": "Recipe",
-      "NativeId": 143,
-      "Price": 100,
-      "MinQuantity": 1,
-      "MaxQuantity": 1,
-      "RecipeId": "wild-rlk-concoction-rogue",
-      "Format": "Wild",
-      "Description": "Mix Concoctions with Potion Belt and Putricide, reduce their cost with Ghoulish Alchemist, and pressure with cheap cards."
-    },
-    {
-      "Id": "deck-wild-rlk-concoction-rogue",
-      "Kind": "Deck",
-      "NativeId": 143,
-      "Price": 0,
-      "MinQuantity": 1,
-      "MaxQuantity": 1,
-      "RecipeId": "wild-rlk-concoction-rogue",
-      "Format": "Wild",
-      "Description": "Recipe plus missing Wild cards: March Concoction Rogue"
     }
   ],
   "CosmeticsSource": {
@@ -6767,6 +6714,34 @@
       ]
     },
     "ClientHeroSkins": {
+      "DALA_Barkeye": "HERO_05",
+      "DALA_BOSS_60h": "HERO_08",
+      "DALA_Chu": "HERO_01",
+      "DALA_Eudora": "HERO_03",
+      "DALA_George": "HERO_04",
+      "DALA_Kriziki": "HERO_09",
+      "DALA_Rakanishu": "HERO_08",
+      "DALA_Squeamlish": "HERO_06",
+      "DALA_Tekahn": "HERO_07",
+      "DALA_Vessina": "HERO_02",
+      "LOOTA_BOSS_25h": "HERO_09",
+      "LOOTA_BOSS_26h": "HERO_07",
+      "LOOTA_BOSS_34h": "HERO_07",
+      "LOOTA_BOSS_49h": "HERO_09",
+      "TB_EVILBRM_BoomH": "HERO_01",
+      "TB_EVILBRM_LazulH": "HERO_09",
+      "TB_EVILBRM_Nefarian": "HERO_07",
+      "TB_EVILBRM_RafaamH": "HERO_07",
+      "TB_EVILBRM_TogwaggleH": "HERO_03",
+      "ULDA_BOSS_37h": "HERO_09",
+      "ULDA_BOSS_38h": "HERO_03",
+      "ULDA_BOSS_39h": "HERO_02",
+      "ULDA_BOSS_40h": "HERO_01",
+      "ULDA_BOSS_67h": "HERO_07",
+      "ULDA_Brann": "HERO_05",
+      "ULDA_Elise": "HERO_06",
+      "ULDA_Finley": "HERO_04",
+      "ULDA_Reno": "HERO_08",
       "GILA_400h": "HERO_05",
       "GILA_500h3": "HERO_03",
       "GILA_600h": "HERO_01",

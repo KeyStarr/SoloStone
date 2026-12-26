@@ -330,7 +330,7 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         searchInfo.ValidationCompared = validation.HasPassComparison;
         // A verified win ends the own beam before replies; it needs no pass comparison.
         bool accept = validation.HasVerifiedLethal || searchInfo.ValidationCompared;
-        searchInfo.ValidationFallback = !accept;
+        searchInfo.UnvalidatedPrimaryPass = searchInfo.ValidationFallback = !accept;
         if (accept) searchInfo.FallbackWhy = null; // The reserve search decided after all.
         interrupted |= best.Interrupted || searchInfo.ValidationDeadline;
         Complete(accept ? best.Line : originalLine,
@@ -376,7 +376,8 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         else lethal = new LethalJob(view, lethalCap, pilot.ChargeLethal);
         if (parallel != null) pilot.ObserveLethalSearch?.Invoke(parallel);
         if (parallel == null) serialLethal = recheck == null ? (INodeJob)lethal : new LethalSequence(recheck, lethal);
-        if (cap > 0 && !pilot.CanReuse(view)) minimum = new BoundedFallbackJob(view, view.Actions, pilot.Profile.Fixes.On("doomed-minions"));
+        if (cap > 0 && !pilot.CanReuse(view)) minimum = new BoundedFallbackJob(view, view.Actions,
+            pilot.Profile.Fixes.On("doomed-minions"), requireUsableTemporaryAttack: true);
     }
     public void StepNode()
     {
@@ -405,6 +406,7 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
             if (cap <= (minimum?.Nodes ?? 0)) { Greedy(); return; }
             int allowance = Math.Min(GoldenAblation.PlanNodesOverride > 0 ? GoldenAblation.PlanNodesOverride : pilot.Profile.Budget.PlanNodes, cap - (minimum?.Nodes ?? 0));
             int live = livePlanCap?.Invoke() ?? -1;
+            if (live == NpcTurnRunner.DeferPlanCap) { nodes--; return; }
             if (live >= 0) allowance = Math.Max(1, Math.Min(allowance, live));
             PlanningCap = allowance;
             planner = TurnPlanner.Job(view, pilot.Profile, pilot.Plan, pilot.TurnSeed, allowance, inputs.OpponentPlayed, inputs);
@@ -468,7 +470,9 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         if (line.Count == 0) searchInfo.FallbackWhy = "first-legal:" + stop + ":empty-line";
         if (line.Count == 0) line = new[] { FallbackAction(view, new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }) };
         interrupted |= !pilot.PlanReused && (stop == SearchStop.Clock || stop == SearchStop.Nodes) || planner?.Result.Interrupted == true;
-        if (!validated && interrupted && Lethal.Outcome != LethalOutcome.Found && value < 999000 && line[0].Type == PlayerTaskType.END_TURN && view.CanExpand) {
+        // A forced pass has no alternative for validation to compare.
+        if (!validated && interrupted && Lethal.Outcome != LethalOutcome.Found && value < 999000 && line[0].Type == PlayerTaskType.END_TURN
+            && view.CanExpand && view.Actions.Any(a => a.Type != PlayerTaskType.END_TURN)) {
             pilot.MarkReplanned();
             originalLine = line; originalValue = value; originalStop = stop; originalCandidates = candidates;
             searchInfo.ValidationNodeCap = PassValidationNodes;
