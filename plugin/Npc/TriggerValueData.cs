@@ -32,6 +32,7 @@ BT_133|SelfAttack|Priced|1|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0
 BT_188|OwnCard|NoEffect|0|
 BT_254|OwnSpell|NoEffect|0|
 BT_351|HeroAttack|Priced|1|0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+BT_352|HeroAttack|Priced|1|1,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 BT_487|SelfAttack|NoEffect|0|
 BT_715|SelfDamage|Priced|1|0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 BT_716|SelfDamage|Priced|1|0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -214,7 +215,7 @@ TRL_060|OwnSpell|Partial|0.25|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0
 TRL_131|OwnSpell|Priced|1|1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TRL_223|HeroAttack|NoEffect|0|
 TRL_241|HeroAttack|NoEffect|0|
-TRL_309|OwnSpell|Priced|1|1,1.5,1.5,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+TRL_309|OwnSpell|Priced|0.875|1,1.714,1.714,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TRL_405|OwnDraw|Priced|1|0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0
 TRL_327|OwnMinion|NoEffect|0|
 TRL_507|HeroAttack|Priced|1|1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

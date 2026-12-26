@@ -59,6 +59,22 @@ class DriftFileTests(unittest.TestCase):
             self.assertEqual('absent' in fields, fields == ['absent'], entry['id'] + ': absent stands alone')
             self.assertEqual(entry['class'] == 'absent', fields == ['absent'], entry['id'] + ': class absent iff field absent')
 
+    def test_client_rows_not_missing_in_locales(self):
+        collectible_with_text = {
+            row['id']
+            for rows in (self.facts['cards'], self.facts['overlay']['cards'])
+            for row in rows
+            if dict(row.get('tags', [])).get(321) == 1 and row.get('text', '').strip()
+        }
+        client_rows = set(self.drift['clientRows']) & collectible_with_text
+        offenders = {}
+        for path in sorted((ROOT / 'facts').glob(META + '.*.json')):
+            locale = json.loads(path.read_text(encoding='utf-8'))
+            missing = client_rows & set(locale.get('missing', []))
+            if missing:
+                offenders[path.name] = sorted(missing)
+        self.assertFalse(offenders, 'collectible client rows marked missing in locale files: %r' % offenders)
+
 
 if __name__ == '__main__':
     unittest.main()

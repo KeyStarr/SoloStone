@@ -1,4 +1,4 @@
-{"schemaVersion":2,"meta":"violet-hold-2026-09","locale":"koKR","baseSourceBuild":"38377","overlaySourceBuild":"37.0.0.254477","overlayLocaleSource":"hsdata 254477","overlayLocaleSha256":"de717fc210614be2033152cffae6052fb1cd6b85812dc598218ce75263ca9df3","excluded":[],"missing":["AV_128e","AV_146e2","AV_269e","AV_324e2b","AV_324eb","AV_329e2","BAR_705e","BE_008e","BE_221e2","BT_196e","CAP_002e","CAP_101e","CAP_402e","CAP_405t1","CAP_407e","CAP_800e","CAP_802e1","CATA_487e1","DMF_187e","DMF_247e","EDR_979e2","END_036e","GBL_999e","GDB_100e3","GDB_448e","PVPDR_BAR_Passive11e2","PVPDR_YOP_PaladinT3e3","REV_316e","REV_334e","REV_956e","RLK_655e2a","RLK_655e2b","RLK_655ea","RLK_655eb","SCH_354e2a","SCH_354e2b","SCH_354ea","SCH_354eb","SW_039t2e","TID_717e2b","TID_717eb","TIME_063e2","TLC_253e1","TSC_639e2","TTN_042e","TTN_079e1","VAC_511e","VAC_923e","WC_035e2","YOP_018e","AT_063","OG_311","OG_311e","UNG_011"],"tokenMismatch":["DALA_BOSS_45h","TLC_901"],"retailText":["AT_051","DRG_403e","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","LOOT_392","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"],"text":{
+{"schemaVersion":2,"meta":"violet-hold-2026-09","locale":"koKR","baseSourceBuild":"38377","overlaySourceBuild":"37.0.0.254477","overlayLocaleSource":"hsdata 254477","overlayLocaleSha256":"de717fc210614be2033152cffae6052fb1cd6b85812dc598218ce75263ca9df3","excluded":[],"missing":["AV_128e","AV_146e2","AV_269e","AV_324e2b","AV_324eb","AV_329e2","BAR_705e","BE_008e","BE_221e2","BT_196e","CAP_002e","CAP_101e","CAP_402e","CAP_405t1","CAP_407e","CAP_800e","CAP_802e1","CATA_487e1","DMF_187e","DMF_247e","EDR_979e2","END_036e","GBL_999e","GDB_100e3","GDB_448e","PVPDR_BAR_Passive11e2","PVPDR_YOP_PaladinT3e3","REV_316e","REV_334e","REV_956e","RLK_655e2a","RLK_655e2b","RLK_655ea","RLK_655eb","SCH_354e2a","SCH_354e2b","SCH_354ea","SCH_354eb","SW_039t2e","TID_717e2b","TID_717eb","TIME_063e2","TLC_253e1","TSC_639e2","TTN_042e","TTN_079e1","VAC_511e","VAC_923e","WC_035e2","YOP_018e"],"tokenMismatch":["DALA_BOSS_45h","TLC_901"],"retailText":["AT_051","DRG_403e","EX1_155a","EX1_155b","EX1_165","EX1_165a","EX1_165t1","EX1_248","LOOT_392","NEW1_008","NEW1_008a","NEW1_008b","NEW1_027e","OG_044a","UNG_028t","UNG_067t1","UNG_067t1e","UNG_067t1e2","UNG_817","UNG_920t1","UNG_999t5","UNG_999t5e"],"text":{
 "AT_001":["96100494","하수인에게 피해를 $8 줍니다."],
 "AT_002":["c9f5cde4","<b>비밀:</b>\n아군 하수인이 죽으면, 같은 비용의 무작위 하수인을 소환합니다."],
 "AT_003":["50797490","[x]내 영웅 능력의\n피해량이 1 증가합니다."],
@@ -93,6 +93,7 @@
 "AT_060":["c523de64","<b>비밀:</b> 내 영웅이 공격받은 후에, <b>도발</b> 능력이 있는 3/3 곰을 소환합니다."],
 "AT_061":["8aa10ce5","이번 턴에 내가 주문을 시전할 때마다 무작위 사냥꾼 카드를 내 손으로 가져옵니다."],
 "AT_062":["04b2eabd","1/1 그물거미를 3마리 소환합니다."],
+"AT_063":["108e884e","적 하수인이 피해를 받을 때마다 그 하수인을 처치합니다."],
 "AT_063t":["875e605e","내 턴이 끝날 때, 다른 <b>모든</b> 하수인에게 피해를 1 줍니다."],
 "AT_064":["d130be3a","[x]피해를 $3 줍니다.\n방어도를 +3 얻습니다."],
 "AT_065":["c871db90","<b>전투의 함성:</b> 내 전장에 <b>도발</b> 하수인이 있으면, 내구도를 +1 얻습니다."],
@@ -4840,6 +4841,8 @@
 "OG_308":["79e4062f","이 하수인은 공격하여 다른 하수인을 처치할 때마다 다시 공격할 수 있습니다."],
 "OG_309":["1476f4e5","<b>전투의_함성:</b> 아군 하수인의 <b>죽음의_메아리</b> 능력을 발동시킵니다."],
 "OG_310":["f68fcbeb","내가 생명력이 1인 하수인을 소환할 때마다 그 하수인에게 <b>천상의 보호막</b>을 부여합니다."],
+"OG_311":["07793c16","성기사 하수인을 <b>발견</b>합니다.\n그 하수인에게 +2/+2를 부여합니다."],
+"OG_311e":["b28c8372","+2/+2"],
 "OG_312":["5b9ca686","<b>전투의 함성:</b> 1/3 녹슨 갈고리를 장착합니다."],
 "OG_312e":["25f83f14","내구도 증가"],
 "OG_313":["86d02a4c","내가 야수를 소환한 후에, 그 야수에게 +1/+1을 부여합니다."],
@@ -6651,6 +6654,7 @@
 "UNG_004e":["2de78400","10/10으로 바뀜"],
 "UNG_009":["9243f7c4","<b>전투의_함성:</b> 내 전장에 다른 하수인이 둘 이상 있으면, <b>적응</b>합니다."],
 "UNG_010":["bb6b8b7f","<b>죽음의 메아리:</b>\n1/1 멀록을\n3마리 소환합니다."],
+"UNG_011":["ef855ad8","<b>전투의 함성:</b> <b>비밀</b>을 <b>발견</b>하고 시전합니다."],
 "UNG_015":["4b58be8d","<b>도발</b>, <b>전투의 함성:</b>\n다른 <b>모든</b> 하수인의 공격력과 생명력을 3으로 만듭니다."],
 "UNG_015e":["180d6614","3/3으로 바뀜"],
 "UNG_018":["670bbd53","[x]피해를 $2 줍니다.\n1/2 정령을 내 손으로\n가져옵니다."],

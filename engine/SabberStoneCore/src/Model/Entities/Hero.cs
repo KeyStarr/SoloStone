@@ -102,7 +102,7 @@ namespace SabberStoneCore.Model.Entities
 		public int TotalAttackDamage => AttackDamage/* + (Weapon?.AttackDamage ?? 0)*/;
 
 		public override bool CanAttack
-			=> AttackDamage > 0
+			=> !IsDead && AttackDamage > 0
 			   && (!IsExhausted
                    || (_extraAttacksThisTurn > 0 && _extraAttacksThisTurn >= _numAttackThisTurn))
 			   && !IsFrozen
