@@ -13,11 +13,12 @@ internal sealed partial class NativeTestControl
             "round":12,"boss":"plague-lord","bossHealth":500,"tavern":0,"unlockAll":1,"seed":2147483647,
             "passives":"DALA_740,ULDA_011","addCards":"CS2_182,CS2_029","removeSlots":"1,2",
             "enchantSlots":"3:ULDA_504e,4:DALA_740e","nextBossBonusMana":4,"nextBossExtraDraws":2,
-            "tavernId":"tavern-3","vip":1,"matchSeed":987654
+            "tavernId":"tavern-3","vip":1,"matchSeed":987654,"grantFeats":1
             """);
         Check(staged.Integer("seed") == int.MaxValue && staged.Integer("round") == 12
             && staged.Integer("matchSeed") == 987654 && staged.Integer("nextBossBonusMana") == 4
-            && staged.Integer("nextBossExtraDraws") == 2 && staged.Integer("vip") == 1, "adventure-stage wire bounds");
+            && staged.Integer("nextBossExtraDraws") == 2 && staged.Integer("vip") == 1
+            && staged.Integer("grantFeats") == 1, "adventure-stage wire bounds");
         foreach (var action in new[] { "retire", "reset", "unlock-all" })
             Check(Stage($""","action":"{action}" """).Mutation, action + " is a mutation");
         Check(Stage(""","action":"clear-chapter","chapter":"city" """).Mutation, "clear-chapter is a mutation");
@@ -34,7 +35,8 @@ internal sealed partial class NativeTestControl
             ""","enchantSlots":"3:BAD/ID" """, ""","enchantSlots":"3:A:B" """,
             ""","nextBossBonusMana":-1 """, ""","nextBossBonusMana":11 """,
             ""","nextBossExtraDraws":-1 """, ""","nextBossExtraDraws":11 """,
-            ""","tavernId":"bad/id" """, ""","vip":2 """, ""","matchSeed":0 """, ""","matchSeed":-5 """
+            ""","tavernId":"bad/id" """, ""","vip":2 """, ""","matchSeed":0 """, ""","matchSeed":-5 """,
+            ""","grantFeats":2 """, ""","grantFeats":true """
         })
         {
             bool rejected = false;

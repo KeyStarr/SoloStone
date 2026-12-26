@@ -576,6 +576,31 @@ internal static class RunProfileChecks
         }
     }
 
+    private static void StageGrantFeatsChecks(string dir)
+    {
+        var definition = ShippedRuns.Enabled("loot");
+        var engine = new RunEngine(RunAdmission.Evaluate(definition, _ => true, _ => true));
+        string mage = DungeonRunAchievements.ClassFeat("Mage");
+        using (var profile = new LocalProfile(Path.Combine(dir, "stage-grant-feats-off.xml")))
+        {
+            Stage(profile, engine, null, round: 8, options: new LocalProfile.RunStageOptions { GrantFeats = false });
+            Check(profile.RunOf(definition).DebugRun, "GrantFeats=false keeps DebugRun=true");
+            var fight = profile.BeginRunFight(engine);
+            profile.ResolveRunFight(engine, fight.Id, RunFightResult.Won, out _, debugFight: false);
+            Check(!profile.FeatsSnapshot().DungeonRunFeatUnlocks.Any(row => row.Id == mage),
+                "GrantFeats=false earns no Dungeon Run feat on boss 8 win");
+        }
+        using (var profile = new LocalProfile(Path.Combine(dir, "stage-grant-feats-on.xml")))
+        {
+            Stage(profile, engine, null, round: 8, options: new LocalProfile.RunStageOptions { GrantFeats = true });
+            Check(!profile.RunOf(definition).DebugRun, "GrantFeats=true sets DebugRun=false");
+            var fight = profile.BeginRunFight(engine);
+            profile.ResolveRunFight(engine, fight.Id, RunFightResult.Won, out _, debugFight: false);
+            Check(profile.FeatsSnapshot().DungeonRunFeatUnlocks.Any(row => row.Id == mage),
+                "GrantFeats=true grants Dungeon Run feat on boss 8 win");
+        }
+    }
+
     private static void PausedSaveBatch()
     {
         var shipped = RunCatalog.All;
@@ -826,6 +851,7 @@ internal static class RunProfileChecks
         DifficultyTavernAndMigration(dir);
         PausedSaveBatch();
         DungeonRunFeatChecks.Run(dir);
+        StageGrantFeatsChecks(dir);
         MonsterHuntFeatChecks.Run(dir);
         SoloBrawlFeatChecks.Run(dir);
         RunCatalogChecks.Run();

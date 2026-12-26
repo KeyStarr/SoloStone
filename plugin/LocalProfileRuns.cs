@@ -104,14 +104,14 @@ public sealed partial class LocalProfile
     }
 #endif
 
-    private static void ClearChapterForTest(LocalRunSlot slot, RunDefinition definition, RunChapter chapter)
+    private static void ClearChapterForTest(LocalRunSlot slot, RunDefinition definition, RunChapter chapter, bool grantFeats = false)
     {
         var row = ProgressFor(slot, chapter.Id);
         if (row.Cleared) return;
         row.Cleared = true;
         var wins = TestWins(slot, chapter.FixedClass ?? definition.Classes[0].Class);
         wins.Runs++;
-        wins.DebugRuns++;
+        if (!grantFeats) wins.DebugRuns++;
         wins.Bosses += definition.RoundsFor(chapter.Id).Count;
     }
 
@@ -132,6 +132,7 @@ public sealed partial class LocalProfile
         public int? NextBossExtraDraws;
         public string TavernId;
         public bool? Vip;
+        public bool GrantFeats;
     }
 
     internal void StageRunForTest(RunEngine engine, string action, string chapterId, bool unlockAll, int round, string bossId,
@@ -173,7 +174,7 @@ public sealed partial class LocalProfile
             {
                 if (chapter == null || chapter.Mission(engine.Difficulty) <= 0)
                     throw new InvalidOperationException("Choose a chapter for this difficulty.");
-                ClearChapterForTest(slot, definition, chapter);
+                ClearChapterForTest(slot, definition, chapter, options?.GrantFeats == true);
             }
             if (changesRun)
                 slot.ChapterProgress.RemoveAll(row => row.ChapterId == TestBossHealth);
@@ -290,7 +291,7 @@ public sealed partial class LocalProfile
                 state.PendingTavernId = visit.Id;
                 state.TavernFromEscape = visit.OnEscape;
             }
-            state.DebugRun = true;
+            state.DebugRun = !(options?.GrantFeats == true);
             // Validate that the staged encounter can actually be produced before committing.
             engine.NextEncounter(state, Progress);
             slot.Run = ToRecord(state);
