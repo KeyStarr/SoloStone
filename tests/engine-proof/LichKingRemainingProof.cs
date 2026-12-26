@@ -63,6 +63,19 @@ internal static class LichKingRemainingProof
         Add(owner,"RLK_570t5");Add(owner,"RLK_570t5");
         PlayEntity(a,owner,owner.HandZone[0]);
         Check(owner.HandZone.Count==4,"double draw potion draws four cards");
+        var fatigue=Fixture();var fp=fatigue.Player1;
+        while(fp.DeckZone.Count>0)fp.DeckZone.Remove(fp.DeckZone.TopCard);
+        int hpBefore=fp.Hero.Health;
+        Add(fp,"RLK_570t1");Add(fp,"RLK_570t5");
+        Check(fp.HandZone[0].Card.Id=="RLK_570tt1","draw-first summon mixture crafted");
+        PlayEntity(fatigue,fp,fp.HandZone[0]);
+        Check(fp.Hero.Health==hpBefore-3&&fp.BoardZone.Count==1,"RLK_570tt1 draws into fatigue (1+2=3) and summons one 3-Cost minion");
+        var full=Fixture();var fullP=full.Player1;
+        for(int k=0;k<7;k++)Summon(fullP,"CS2_231");
+        int deckBefore=fullP.DeckZone.Count;
+        Add(fullP,"RLK_570t1");Add(fullP,"RLK_570t5");
+        PlayEntity(full,fullP,fullP.HandZone[0]);
+        Check(fullP.DeckZone.Count==deckBefore-2&&fullP.HandZone.Count==2&&fullP.BoardZone.Count==7,"RLK_570tt1 draws before skipping summon on full board");
     }
 
     private static void Silvermoon()
@@ -80,9 +93,17 @@ internal static class LichKingRemainingProof
     {
         var g=Fixture();var p=g.Player1;var opponent=p.Opponent;
         var victim=Summon(opponent,"CS2_200");
-        var deckIds=opponent.DeckZone.Select(x=>x.Id).ToHashSet();
+        opponent.DeckZone.Shuffle();
+        while(opponent.DeckZone.Count>5)opponent.DeckZone.Remove(opponent.DeckZone.TopCard);
+        var beforeOrder=opponent.DeckZone.Select(x=>x.Id).ToArray();
         Play(g,p,"RLK_950",victim);
-        Check(victim.Zone==opponent.DeckZone&&opponent.BoardZone.Any(x=>deckIds.Contains(x.Id)),"Translocation exchanges physical entities");
+        var afterOrder=opponent.DeckZone.Select(x=>x.Id).ToArray();
+        int victimDeckIndex=Array.IndexOf(afterOrder,victim.Id);
+        Check(victim.Zone==opponent.DeckZone&&victimDeckIndex>=0&&opponent.BoardZone.Any(x=>beforeOrder.Contains(x.Id)),
+            "Translocation exchanges physical entities without ZoneException after shuffle and draws");
+        int pulledId=opponent.BoardZone.Single(x=>beforeOrder.Contains(x.Id)).Id;
+        Check(victimDeckIndex==Array.IndexOf(beforeOrder,pulledId),
+            "Translocation places outgoing minion at incoming minion's live deck index");
     }
 
     private static void Stitched()

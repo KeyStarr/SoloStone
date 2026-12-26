@@ -25,7 +25,7 @@ internal static partial class PoweredUpGlowTests
                 Minion target=id=="RLK_951"?f.Summon("EX1_096",f.Game.Player2):null;
                 if(id=="RLK_601"){
                     foreach(var entry in f.Player.DeckZone.ToArray())f.Player.SetasideZone.Add(f.Player.DeckZone.Remove(entry));
-                    Entity.FromCard(f.Player,Cards.FromId("CS2_179"),zone:f.Player.DeckZone);
+                    SabberStoneCore.Model.Entities.Entity.FromCard(f.Player,Cards.FromId("CS2_179"),zone:f.Player.DeckZone);
                 }
                 f.Flush();f.Expected(card,met?1:0,id+" before play");
                 f.Process(id=="RLK_951"?PlayCardTask.MinionTarget(f.Player,card,target):
@@ -71,7 +71,7 @@ internal static partial class PoweredUpGlowTests
         },(f,card)=>PlayCardTask.Spell(f.Player,card),(f,card)=>f.Game.Player2.BoardZone.Any(m=>m.Damage==3));
 
         Scenario("NX2_026",(f,card,met)=>{
-            Entity.FromCard(f.Player,Cards.FromId("CS2_065"),zone:f.Player.DeckZone);
+            SabberStoneCore.Model.Entities.Entity.FromCard(f.Player,Cards.FromId("CS2_065"),zone:f.Player.DeckZone);
             if(met)for(int i=0;i<3;i++)f.Process(PlayCardTask.Spell(f.Player,f.Draw("GAME_005")));
         },(f,card)=>PlayCardTask.Minion(f.Player,card),(f,card)=>f.Player.BoardZone.Any(m=>m.Card.Id=="CS2_065"));
 
@@ -82,7 +82,7 @@ internal static partial class PoweredUpGlowTests
             Scenario(id,(f,card,met)=>{
                 if(met)foreach(var minion in f.Player.DeckZone.OfType<Minion>().ToArray())
                     f.Player.SetasideZone.Add(f.Player.DeckZone.Remove(minion));
-                else Entity.FromCard(f.Player,Cards.FromId("CS2_182"),zone:f.Player.DeckZone);
+                else SabberStoneCore.Model.Entities.Entity.FromCard(f.Player,Cards.FromId("CS2_182"),zone:f.Player.DeckZone);
             },(f,card)=>id=="RLK_208"?PlayCardTask.SpellTarget(f.Player,card,f.Game.Player2.Hero):PlayCardTask.Spell(f.Player,card),
                 (f,card)=>f.Player.BoardZone.Count==4);
 

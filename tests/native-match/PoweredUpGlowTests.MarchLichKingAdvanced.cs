@@ -24,8 +24,8 @@ internal static partial class PoweredUpGlowTests
 
         Scenario("NX2_023",(f,card,met)=>{
             foreach(var entry in f.Player.DeckZone.ToArray())f.Player.SetasideZone.Add(f.Player.DeckZone.Remove(entry));
-            var m=Entity.FromCard(f.Player,Cards.FromId("RLK_916"),zone:f.Player.DeckZone);
-            if(!met)Entity.FromCard(f.Player,Cards.FromId("CS2_182"),zone:f.Player.DeckZone);
+            var m=SabberStoneCore.Model.Entities.Entity.FromCard(f.Player,Cards.FromId("RLK_916"),zone:f.Player.DeckZone);
+            if(!met)SabberStoneCore.Model.Entities.Entity.FromCard(f.Player,Cards.FromId("CS2_182"),zone:f.Player.DeckZone);
         },(f,card)=>PlayCardTask.Minion(f.Player,(Minion)card),(f,card)=>f.Player.HandZone.Any(m=>m.Card.Id=="RLK_916"));
 
         foreach(var id in new[]{"NX2_010","NX2_015","RLK_917"})
@@ -33,7 +33,7 @@ internal static partial class PoweredUpGlowTests
             foreach(bool met in new[]{false,true})
             {
                 var f=new Fixture();var card=f.Draw(id);
-                if(id=="NX2_015")Entity.FromCard(f.Player,Cards.FromId("CS2_237"),zone:f.Player.DeckZone);
+                if(id=="NX2_015")SabberStoneCore.Model.Entities.Entity.FromCard(f.Player,Cards.FromId("CS2_237"),zone:f.Player.DeckZone);
                 int threshold=card.Card[(GameTag)2498];
                 f.Mana(met?threshold:threshold-1);
                 f.Player.TemporaryMana=Math.Max(0,card.Cost-f.Player.RemainingMana);

@@ -62,6 +62,17 @@ internal static partial class MarchLichKingClassProof
             "Anachronos restores original identities and slots: "+g.Turn+" boards "+string.Join(",",p.BoardZone.Select(m=>m.Id))+"/"+string.Join(",",p.Opponent.BoardZone.Select(m=>m.Id))+" expected "+leftId+"/"+enemyId+" marker "+string.Join(",",(p.AppliedEnchantments??new()).Select(e=>e.Card.Id+":"+e.ScriptTag1+":"+e.ScriptTag2)));
         Check(p.BoardZone[0].Damage==1&&p.BoardZone[0][GameTag.NUM_TURNS_IN_PLAY]>=2,"Anachronos retains board age and damage");
         Check(g.HistoryFacts.Query.Summons().Count(f=>f.EntityId==leftId||f.EntityId==enemyId)==summonsBefore,"Anachronos return is not a summon");
+        p=Fixture(out g,CardClass.PALADIN);
+        var loc=(BoardObject)Entity.FromCard(p,Cards.FromId("CORE_REV_990"));p.BoardZone.Add(loc);
+        var permanent=Summon(p,"UNG_065t");
+        var mid=Summon(p,"CS2_182");
+        var locAnach=Add(p,"RLK_919");p.BaseMana=10;p.UsedMana=0;
+        Check(g.Process(new PlayCardTask(p,locAnach,zonePosition:3)),"Anachronos with Location and Untouchable permanent");
+        Check(p.BoardZone.Slots.Contains(loc)&&p.BoardZone.Slots.Contains(permanent)&&!p.BoardZone.Slots.Contains(mid),
+            "Anachronos leaves Location and Untouchable permanent untouched");
+        End(g);End(g);
+        Check(p.BoardZone.Slots.Count==4&&p.BoardZone.Slots[0]==loc&&p.BoardZone.Slots[1]==permanent&&p.BoardZone.Slots[2]==mid&&p.BoardZone.Slots[3]==locAnach,
+            "Anachronos restores minion at physical slot around Location and Untouchable permanent");
     }
     private static void HunterAdvanced()
     {

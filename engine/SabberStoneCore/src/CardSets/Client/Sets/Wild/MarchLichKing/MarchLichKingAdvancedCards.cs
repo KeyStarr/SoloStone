@@ -38,7 +38,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 })})});
             Register(84399,"RLK_919",card=>SetPower(card,(g,c,s,t,k)=>{
                 foreach(var owner in new[]{c,c.Opponent}){
-                    foreach(var minion in owner.BoardZone.Slots.Select((entry,index)=>(m:entry as Minion,ZonePosition:index)).Where(item=>item.m!=null&&item.m!=s&&!item.m.IsDormant).ToArray()){
+                    // untouchable-ok: Anachronos records raw physical Slots indices to restore minions around Locations.
+                    foreach(var minion in owner.BoardZone.Slots.Select((entry,index)=>(m:entry as Minion,ZonePosition:index)).Where(item=>item.m!=null&&item.m!=s&&!item.m.Untouchable&&!item.m.IsDead&&!item.m.ToBeDestroyed).ToArray()){
                         owner.BoardZone.Remove(minion.m);
                         PayloadRules.Retain(owner,s.Id,minion.m);
                         minion.m[PayloadRules.Policy]=(int)PayloadPolicy.ShowAll;

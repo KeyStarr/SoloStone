@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         {
             var a=candidates.ToArray();if(a.Length==0)return null;if(a.Length>1)g.OnRandomHappened(true);return a.Length==1?a[0]:a[g.Random.Next(a.Length)];
         }
-        private static bool Alive(Minion m)=>m!=null&&m.Zone==m.Controller.BoardZone&&!m.IsDead&&!m.IsDormant&&!m.Untouchable;
+        private static bool Alive(Minion m)=>m!=null&&m.Zone==m.Controller.BoardZone&&!m.IsDead&&!m.Untouchable;
         private static IEnumerable<ICharacter> Characters(Controller c)=>c.BoardZone.Interactable.Where(Alive).Cast<ICharacter>().Append(c.Hero);
         private static bool GlowNoMinions(IPlayable p)=>NoMinions(p.Controller);
         private static bool GlowEvoker(IPlayable p)=>p[GameTag.TAG_SCRIPT_DATA_NUM_1]==0;
