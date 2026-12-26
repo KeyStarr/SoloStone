@@ -27,6 +27,15 @@ namespace SoloStone.Mercenaries.Content
         { Level = level; Cost = cost; Speed = speed; Cooldown = cooldown; Amount = amount; Secondary = secondary; }
     }
 
+    internal sealed class MercenariesCatalogLevelStats
+    {
+        internal int Level { get; }
+        internal int Attack { get; }
+        internal int Health { get; }
+        internal MercenariesCatalogLevelStats(int level, int attack, int health)
+        { Level = level; Attack = attack; Health = health; }
+    }
+
     internal sealed class MercenariesCatalogMember
     {
         internal int Unit { get; }
@@ -41,6 +50,7 @@ namespace SoloStone.Mercenaries.Content
         internal MercenariesContentOrigin Origin { get; }
         internal MercenariesFidelity Fidelity { get; }
         internal string ReviewKey { get; }
+        internal string Name { get; }
         internal string Effect { get; }
         internal int Owner { get; }
         internal int UnlockLevel { get; }
@@ -49,9 +59,33 @@ namespace SoloStone.Mercenaries.Content
         internal bool Starter { get; }
         internal bool Boss { get; }
         internal bool Heroic { get; }
+        internal bool Elite { get; }
+        internal int PrerequisiteBounty { get; }
+        internal int Level { get; }
+        internal int CombatRows { get; }
+        internal int AbilityRank { get; }
+        internal int SummonUnit { get; }
         internal int CraftCost { get; }
         internal int Attack { get; }
         internal int Health { get; }
+        internal string Tribe { get; }
+        internal string School { get; }
+        internal string Condition { get; }
+        internal string ConditionTribe { get; }
+        internal string ConditionSchool { get; }
+        internal int Hits { get; }
+        internal int Tier { get; }
+        internal int PreferredLevel { get; }
+        internal int Rating { get; }
+        internal string Archetype { get; }
+        internal int Quota { get; }
+        internal int CoinReward { get; }
+        internal int Amount { get; }
+        internal int Secondary { get; }
+        internal int PrerequisiteTask { get; }
+        internal int Bounty { get; }
+        internal int Actor { get; }
+        internal int Ability { get; }
         internal IReadOnlyList<int> Abilities { get; }
         internal IReadOnlyList<int> Equipment { get; }
         internal IReadOnlyList<int> Units { get; }
@@ -60,6 +94,7 @@ namespace SoloStone.Mercenaries.Content
         internal IReadOnlyList<int> Treasures { get; }
         internal IReadOnlyList<MercenariesCatalogRank> Ranks { get; }
         internal IReadOnlyList<MercenariesCatalogMember> Members { get; }
+        internal IReadOnlyList<MercenariesCatalogLevelStats> LevelStats { get; }
 
         internal MercenariesCatalogRow(MercenariesContentKind kind, int id, MercenariesContentOrigin origin,
             MercenariesFidelity fidelity, string reviewKey, string effect = null, int owner = 0,
@@ -68,15 +103,27 @@ namespace SoloStone.Mercenaries.Content
             int attack = 0, int health = 0, int craftCost = 0, IEnumerable<int> abilities = null, IEnumerable<int> equipment = null,
             IEnumerable<int> units = null, IEnumerable<int> passives = null, IEnumerable<int> encounters = null,
             IEnumerable<int> treasures = null, IEnumerable<MercenariesCatalogRank> ranks = null,
-            IEnumerable<MercenariesCatalogMember> members = null)
+            IEnumerable<MercenariesCatalogMember> members = null,
+            string tribe = null, string school = null, string condition = null, int hits = 1,
+            string conditionTribe = null, string conditionSchool = null,
+            int tier = 0, int preferredLevel = 0, int rating = 0, string archetype = null,
+            int quota = 0, int coinReward = 0, int prerequisiteTask = 0, int bounty = 0, int actor = 0, int ability = 0,
+            int amount = 0, int secondary = 0, bool elite = false, int prerequisiteBounty = 0, int level = 1, int combatRows = 0, int abilityRank = 0, int summonUnit = 0,
+            IEnumerable<MercenariesCatalogLevelStats> levelStats = null, string name = null)
         {
-            Kind = kind; Id = id; Origin = origin; Fidelity = fidelity; ReviewKey = reviewKey;
+            Kind = kind; Id = id; Origin = origin; Fidelity = fidelity; ReviewKey = reviewKey; Name = name;
             Effect = effect; Owner = owner; UnlockLevel = unlockLevel; Role = role;
-            Collectible = collectible; Starter = starter; Boss = boss; Heroic = heroic;
+            Collectible = collectible; Starter = starter; Boss = boss; Heroic = heroic; Elite = elite;
+            PrerequisiteBounty = prerequisiteBounty; Level = level; CombatRows = combatRows; AbilityRank = abilityRank; SummonUnit = summonUnit;
             Attack = attack; Health = health; CraftCost = craftCost;
+            Tribe = tribe; School = school; Condition = condition; Hits = hits;
+            ConditionTribe = conditionTribe; ConditionSchool = conditionSchool;
+            Tier = tier; PreferredLevel = preferredLevel; Rating = rating; Archetype = archetype;
+            Quota = quota; CoinReward = coinReward; Amount = amount; Secondary = secondary;
+            PrerequisiteTask = prerequisiteTask; Bounty = bounty; Actor = actor; Ability = ability;
             Abilities = Freeze(abilities); Equipment = Freeze(equipment);
             Units = Freeze(units); Passives = Freeze(passives); Encounters = Freeze(encounters);
-            Treasures = Freeze(treasures); Ranks = Freeze(ranks); Members = Freeze(members);
+            Treasures = Freeze(treasures); Ranks = Freeze(ranks); Members = Freeze(members); LevelStats = Freeze(levelStats);
         }
 
         private static IReadOnlyList<T> Freeze<T>(IEnumerable<T> items) =>
@@ -117,7 +164,7 @@ namespace SoloStone.Mercenaries.Content
             {
                 var document = XDocument.Load(reader);
                 var root = document.Root;
-                if (root == null || root.Name != "mercenaries" || document.Nodes().Any(n => n != root))
+                if (root == null || root.Name != "mercenaries" || document.Nodes().Any(n => n != root && (!(n is XText outside) || n is XCData || !string.IsNullOrWhiteSpace(outside.Value))))
                     throw new FormatException("Invalid Mercenaries manifest root.");
                 Attributes(root, "schema");
                 ChildrenOnly(root);
@@ -139,56 +186,86 @@ namespace SoloStone.Mercenaries.Content
             var origin = EnumValue<MercenariesContentOrigin>(Required(element, "origin"));
             var fidelity = EnumValue<MercenariesFidelity>(Required(element, "fidelity"));
             var review = Token(element, "review");
+            string displayName = OptionalName(element);
             switch (kind)
             {
                 case MercenariesContentKind.Unit:
-                    RowAttributes(element, "role", "collectible", "starter", "attack", "health", "craftCost");
-                    ChildNames(element, "ability", "equipment");
-                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review,
+                    RowAttributes(element, "role", "collectible", "starter", "attack", "health", "craftCost", "tribe");
+                    ChildNames(element, "ability", "equipment", "stats");
+                    int attack = Int(element, "attack", 0, 100000), health = Int(element, "health", 1, 100000);
+                    var levelStats = ReadLevelStats(element, attack, health);
+                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, name: displayName,
                         role: EnumValue<MercenariesContentRole>(Required(element, "role")),
                         collectible: Bool(element, "collectible"), starter: Bool(element, "starter"),
-                        attack: Int(element, "attack", 0, 100000), health: Int(element, "health", 1, 100000), craftCost: Int(element, "craftCost", 0, 100000),
-                        abilities: Refs(element, "ability", 1, 3), equipment: Refs(element, "equipment", 0, 3));
+                        attack: attack, health: health, craftCost: Int(element, "craftCost", 0, 100000),
+                        abilities: Refs(element, "ability", 1, 3), equipment: Refs(element, "equipment", 0, 3),
+                        tribe: OptionalToken(element, "tribe"), levelStats: levelStats);
                 case MercenariesContentKind.Ability:
-                    RowAttributes(element, "owner", "effect", "unlockLevel");
+                    RowAttributes(element, "owner", "effect", "unlockLevel", "school", "condition", "hits", "conditionTribe", "conditionSchool", "summonUnit");
                     ChildNames(element, "rank");
-                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, effect: Token(element, "effect"),
+                    string effect = Token(element, "effect");
+                    int summonUnit = OptionalInt(element, "summonUnit", 1, int.MaxValue, 0);
+                    if ((effect == "summon") != (summonUnit != 0))
+                        throw new FormatException("Only a summon effect requires an explicit summon unit.");
+                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, name: displayName, effect: effect,
                         owner: Int(element, "owner", 1), unlockLevel: Int(element, "unlockLevel", 1, 30),
-                        ranks: Ranks(element, 5, true));
+                        ranks: Ranks(element, 5, true), school: OptionalToken(element, "school"),
+                        condition: OptionalToken(element, "condition"), hits: OptionalInt(element, "hits", 1, 16, 1),
+                        conditionTribe: OptionalToken(element, "conditionTribe"), conditionSchool: OptionalToken(element, "conditionSchool"), summonUnit: summonUnit);
                 case MercenariesContentKind.Equipment:
                     RowAttributes(element, "owner", "effect", "unlockLevel");
                     ChildNames(element, "rank");
-                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, effect: Token(element, "effect"),
+                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, name: displayName, effect: Token(element, "effect"),
                         owner: Int(element, "owner", 1), unlockLevel: Int(element, "unlockLevel", 1, 30),
                         ranks: Ranks(element, 4, false));
                 case MercenariesContentKind.Passive:
                 case MercenariesContentKind.Treasure:
-                    RowAttributes(element, "effect");
+                    RowAttributes(element, kind == MercenariesContentKind.Passive
+                        ? new[] { "effect", "amount", "secondary", "school", "owner" }
+                        : new[] { "effect", "amount", "secondary", "school" });
                     ChildNames(element);
-                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, effect: Token(element, "effect"));
+                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, name: displayName, effect: Token(element, "effect"),
+                        owner: OptionalInt(element, "owner", 0, int.MaxValue, 0),
+                        amount: OptionalInt(element, "amount", 0, 100000, 0),
+                        secondary: OptionalInt(element, "secondary", 0, 100000, 0), school: OptionalToken(element, "school"));
                 case MercenariesContentKind.Encounter:
-                    RowAttributes(element, "boss");
+                    RowAttributes(element, "boss", "elite", "level", "abilityRank");
                     ChildNames(element, "unit", "passive");
-                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, boss: Bool(element, "boss"),
+                    bool boss = Bool(element, "boss"), elite = OptionalBool(element, "elite", false);
+                    if (boss && elite) throw new FormatException("A Mercenaries boss encounter cannot also be elite.");
+                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, name: displayName, boss: boss, elite: elite,
                         units: Refs(element, "unit", 1, 6, allowDuplicates: true),
-                        passives: Refs(element, "passive", 0, 10));
+                        passives: Refs(element, "passive", 0, 10), level: OptionalInt(element, "level", 1, 30, 0),
+                        abilityRank: OptionalInt(element, "abilityRank", 1, 5, 0));
                 case MercenariesContentKind.Bounty:
-                    RowAttributes(element, "heroic");
+                    RowAttributes(element, "heroic", "prerequisiteBounty", "level", "combatRows");
                     ChildNames(element, "encounter", "treasure");
-                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, heroic: Bool(element, "heroic"),
-                        encounters: Refs(element, "encounter", 1, 100), treasures: Refs(element, "treasure", 0, 300));
+                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, name: displayName, heroic: Bool(element, "heroic"),
+                        encounters: Refs(element, "encounter", 1, 100), treasures: Refs(element, "treasure", 0, 300),
+                        prerequisiteBounty: OptionalInt(element, "prerequisiteBounty", 1, int.MaxValue, 0),
+                        level: OptionalInt(element, "level", 1, 30, 1), combatRows: OptionalInt(element, "combatRows", 2, 30, 0));
                 case MercenariesContentKind.Task:
-                    RowAttributes(element, "owner", "effect");
+                    RowAttributes(element, "owner", "effect", "quota", "coinReward", "prerequisiteTask", "bounty", "actor", "ability");
                     ChildNames(element);
-                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review,
-                        owner: Int(element, "owner", 1), effect: Token(element, "effect"));
+                    int quota = OptionalInt(element, "quota", 1, int.MaxValue, 0);
+                    int coinReward = OptionalInt(element, "coinReward", 0, int.MaxValue, 0);
+                    if (quota == 0 && coinReward != 0)
+                        throw new FormatException("A task coin reward requires an explicit positive quota.");
+                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, name: displayName,
+                        owner: Int(element, "owner", 1), effect: Token(element, "effect"), quota: quota, coinReward: coinReward,
+                        prerequisiteTask: OptionalInt(element, "prerequisiteTask", 1, int.MaxValue, 0),
+                        bounty: OptionalInt(element, "bounty", 1, int.MaxValue, 0),
+                        actor: OptionalInt(element, "actor", 1, int.MaxValue, 0),
+                        ability: OptionalInt(element, "ability", 1, int.MaxValue, 0));
                 case MercenariesContentKind.Team:
-                    RowAttributes(element);
+                    RowAttributes(element, "tier", "preferredLevel", "rating", "archetype");
                     ChildNames(element, "member");
                     var members = element.Elements("member").Select(ParseMember).ToArray();
                     if (members.Length != 6 || members.Select(member => member.Unit).Distinct().Count() != 6)
                         throw new FormatException("A Fighting Pit team requires three distinct starters followed by three distinct reserves.");
-                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, members: members);
+                    return new MercenariesCatalogRow(kind, id, origin, fidelity, review, name: displayName, members: members,
+                        tier: OptionalInt(element, "tier", 0, 5, 0), preferredLevel: OptionalInt(element, "preferredLevel", 0, 30, 0),
+                        rating: OptionalInt(element, "rating", 0, int.MaxValue, 0), archetype: OptionalToken(element, "archetype"));
                 default:
                     throw new FormatException("Unknown Mercenaries row.");
             }
@@ -198,6 +275,19 @@ namespace SoloStone.Mercenaries.Content
         {
             Attributes(element, "unit", "equipment"); ChildNames(element);
             return new MercenariesCatalogMember(Int(element, "unit", 1), Int(element, "equipment", 0));
+        }
+
+        private static MercenariesCatalogLevelStats[] ReadLevelStats(XElement unit, int attack, int health)
+        {
+            var stats = unit.Elements("stats").Select(stat => {
+                Attributes(stat, "level", "attack", "health"); ChildNames(stat);
+                return new MercenariesCatalogLevelStats(Int(stat, "level", 1, 30),
+                    Int(stat, "attack", 0, 100000), Int(stat, "health", 1, 100000));
+            }).ToArray();
+            if (stats.Length != 0 && (stats.Length != 30 || stats.Where((stat, index) => stat.Level != index + 1).Any()
+                || stats[0].Attack != attack || stats[0].Health != health))
+                throw new FormatException("Mercenaries level stats must be contiguous 1–30 and agree with the level-one anchor.");
+            return stats;
         }
 
         private static MercenariesCatalogRank[] Ranks(XElement element, int maximum, bool ability)
@@ -239,16 +329,27 @@ namespace SoloStone.Mercenaries.Content
                     case MercenariesContentKind.Ability:
                         if (!Require(MercenariesContentKind.Unit, row.Owner).Abilities.Contains(row.Id))
                             throw new FormatException("Unlisted owned ability " + row.Id + ".");
+                        if (row.SummonUnit != 0 && Require(MercenariesContentKind.Unit, row.SummonUnit).Collectible)
+                            throw new FormatException("A summoned unit must be noncollectible.");
                         break;
                     case MercenariesContentKind.Equipment:
                         if (!Require(MercenariesContentKind.Unit, row.Owner).Equipment.Contains(row.Id))
                             throw new FormatException("Unlisted owned equipment " + row.Id + ".");
                         break;
+                    case MercenariesContentKind.Passive:
+                        if (row.Owner != 0) Require(MercenariesContentKind.Unit, row.Owner);
+                        break;
                     case MercenariesContentKind.Encounter:
                         foreach (int id in row.Units) Require(MercenariesContentKind.Unit, id);
-                        foreach (int id in row.Passives) Require(MercenariesContentKind.Passive, id);
+                        foreach (int id in row.Passives)
+                        {
+                            int owner = Require(MercenariesContentKind.Passive, id).Owner;
+                            if (owner != 0 && !row.Units.Contains(owner))
+                                throw new FormatException("Passive owner is not in its encounter.");
+                        }
                         break;
                     case MercenariesContentKind.Bounty:
+                        if (row.PrerequisiteBounty != 0) Require(MercenariesContentKind.Bounty, row.PrerequisiteBounty);
                         if (!row.Encounters.Select(id => Require(MercenariesContentKind.Encounter, id)).ToArray().Any(e => e.Boss))
                             throw new FormatException("Bounty " + row.Id + " has no boss.");
                         foreach (int id in row.Treasures) Require(MercenariesContentKind.Treasure, id);
@@ -256,6 +357,13 @@ namespace SoloStone.Mercenaries.Content
                     case MercenariesContentKind.Task:
                         if (!Require(MercenariesContentKind.Unit, row.Owner).Collectible)
                             throw new FormatException("Personal tasks require a collectible owner.");
+                        if (row.PrerequisiteTask != 0 && Require(MercenariesContentKind.Task, row.PrerequisiteTask).Owner != row.Owner)
+                            throw new FormatException("Personal task prerequisite must have the same owner.");
+                        if (row.Bounty != 0) Require(MercenariesContentKind.Bounty, row.Bounty);
+                        if (row.Actor != 0 && !Require(MercenariesContentKind.Unit, row.Actor).Collectible)
+                            throw new FormatException("Personal task actor must be collectible.");
+                        if (row.Ability != 0 && Require(MercenariesContentKind.Ability, row.Ability).Owner != (row.Actor == 0 ? row.Owner : row.Actor))
+                            throw new FormatException("Personal task ability must belong to its actor or owner.");
                         break;
                     case MercenariesContentKind.Team:
                         foreach (var member in row.Members)
@@ -268,10 +376,50 @@ namespace SoloStone.Mercenaries.Content
                         break;
                 }
             }
+            // Admission follows Unit -> Ability -> summon Unit references.
+            // Reject cycles and cap unit-chain depth without recursively walking
+            // attacker-controlled deep graphs or expanding shared summon subtrees.
+            var summonHeights = new Dictionary<int, int>();
+            var activeSummons = new HashSet<int>();
+            int SummonHeight(int id, int depth)
+            {
+                if (depth > 32) throw new FormatException("Mercenaries summon chain is too deep.");
+                if (summonHeights.TryGetValue(id, out int known))
+                {
+                    if (known + depth - 1 > 32) throw new FormatException("Mercenaries summon chain is too deep.");
+                    return known;
+                }
+                if (!activeSummons.Add(id)) throw new FormatException("Cyclic Mercenaries summon units.");
+                int height = 1;
+                foreach (int ability in Require(MercenariesContentKind.Unit, id).Abilities)
+                {
+                    int child = Require(MercenariesContentKind.Ability, ability).SummonUnit;
+                    if (child != 0) height = Math.Max(height, 1 + SummonHeight(child, depth + 1));
+                }
+                activeSummons.Remove(id);
+                summonHeights.Add(id, height);
+                return height;
+            }
+            foreach (var unit in Rows.Where(row => row.Kind == MercenariesContentKind.Unit)) SummonHeight(unit.Id, 1);
+
+            // Bounded dependency traversal prevents cyclic or impractically deep
+            // prerequisite chains from recurring into admission evaluation.
+            foreach (var start in Rows.Where(row => row.Kind == MercenariesContentKind.Task || row.Kind == MercenariesContentKind.Bounty))
+            {
+                var path = new HashSet<int>();
+                var current = start;
+                while (current != null)
+                {
+                    if (!path.Add(current.Id)) throw new FormatException("Cyclic Mercenaries prerequisite.");
+                    if (path.Count > 256) throw new FormatException("Mercenaries prerequisite chain is too deep.");
+                    int next = current.Kind == MercenariesContentKind.Task ? current.PrerequisiteTask : current.PrerequisiteBounty;
+                    current = next == 0 ? null : Require(current.Kind, next);
+                }
+            }
         }
 
         private static void RowAttributes(XElement element, params string[] extra) =>
-            Attributes(element, new[] { "id", "origin", "fidelity", "review" }.Concat(extra).ToArray());
+            Attributes(element, new[] { "id", "origin", "fidelity", "review", "name" }.Concat(extra).ToArray());
 
         private static void Attributes(XElement element, params string[] allowed)
         {
@@ -322,6 +470,35 @@ namespace SoloStone.Mercenaries.Content
             return value;
         }
 
+        private static string OptionalName(XElement element)
+        {
+            string value = (string)element.Attribute("name");
+            if (value == null) return null;
+            if (value.Length == 0 || value.Trim() != value || value.IndexOf('<') >= 0 || value.IndexOf('>') >= 0)
+                throw new FormatException("Invalid Mercenaries display name.");
+            int characters = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (char.IsLowSurrogate(value[i]) || char.IsHighSurrogate(value[i]) &&
+                    (i + 1 == value.Length || !char.IsLowSurrogate(value[i + 1])))
+                    throw new FormatException("Invalid Mercenaries display name Unicode.");
+                var category = CharUnicodeInfo.GetUnicodeCategory(value, i);
+                if (category == UnicodeCategory.Control || category == UnicodeCategory.Format
+                    || category == UnicodeCategory.LineSeparator || category == UnicodeCategory.ParagraphSeparator
+                    || category == UnicodeCategory.OtherNotAssigned || category == UnicodeCategory.PrivateUse)
+                    throw new FormatException("Invalid Mercenaries display name character.");
+                if (char.IsHighSurrogate(value[i])) i++;
+                if (++characters > 80) throw new FormatException("Mercenaries display name is too long.");
+            }
+            return value;
+        }
+
+        private static string OptionalToken(XElement element, string name) =>
+            element.Attribute(name) == null ? null : Token(element, name);
+
+        private static int OptionalInt(XElement element, string name, int min, int max, int fallback) =>
+            element.Attribute(name) == null ? fallback : Int(element, name, min, max);
+
         private static int Int(XElement element, string name, int min, int max = int.MaxValue)
         {
             if (!int.TryParse(Required(element, name), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value)
@@ -329,6 +506,9 @@ namespace SoloStone.Mercenaries.Content
                 throw new FormatException("Invalid integer " + name + ".");
             return value;
         }
+
+        private static bool OptionalBool(XElement element, string name, bool fallback) =>
+            element.Attribute(name) == null ? fallback : Bool(element, name);
 
         private static bool Bool(XElement element, string name)
         {

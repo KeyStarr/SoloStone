@@ -13,16 +13,19 @@ namespace SoloStone.Mercenaries
     public sealed class MercenariesCombat
     {
         private const int MaxParty = 6, MaxMercenaries = 3, MaxBoard = 6, MaxStat = 1000000;
-        private const int MaxDeployments = 2048;
+        private const int MaxDeployments = 2048, MaxReactions = 4096;
         private readonly List<Unit> units = new List<Unit>();
         private readonly List<CombatEvent> events = new List<CombatEvent>();
         private readonly List<Unit> deploymentQueue = new List<Unit>();
+        private readonly List<(Unit Actor, CombatSchool School)> resolvedActions = new List<(Unit, CombatSchool)>();
+        private readonly Queue<(Unit Owner, PassiveTrigger Trigger)> reactions = new Queue<(Unit, PassiveTrigger)>();
+        private int reactionCount;
         private readonly Dictionary<int, Command> commands = new Dictionary<int, Command>();
         private readonly Dictionary<int, bool> playerFirst = new Dictionary<int, bool>();
         private uint randomState;
         private readonly int turnLimit;
         private int nextId, selection;
-        private bool effectLimitReached, resolvingEndTurn;
+        private bool effectLimitReached, resolvingEndTurn, drainingReactions, processingDeaths;
         public int Turn { get; private set; }
         public CombatPhase Phase { get; private set; } = CombatPhase.Nomination;
         public CombatResult Result { get; private set; } = CombatResult.Ongoing;
@@ -44,7 +47,11 @@ namespace SoloStone.Mercenaries
         private sealed class Unit
         {
             public int Id, Position = -1, Attack, Hp, MaxHp, FreezeThrough, RootThrough, TauntThrough, StealthThrough,
-                SpeedDelta, NextSpeedDelta, ActedTurn;
+                SpeedDelta, NextSpeedDelta, ActedTurn, Bleed, PoisonThrough, DamageReduction;
+            public bool DamagedThisTurn;
+            public readonly Dictionary<CombatSchool, int> SchoolPower = new Dictionary<CombatSchool, int>();
+            public readonly Dictionary<CombatSchool, int> SchoolWeakness = new Dictionary<CombatSchool, int>();
+            public readonly Dictionary<CombatSchool, int> SchoolResistance = new Dictionary<CombatSchool, int>();
             public bool Shield;
             public CombatSide Side;
             public CombatZone Zone = CombatZone.Reserve;
@@ -89,10 +96,12 @@ namespace SoloStone.Mercenaries
         private bool Stealth(Unit u) => u.StealthThrough >= Math.Max(1, Turn);
         private bool Frozen(Unit u) => u.FreezeThrough >= Math.Max(1, Turn);
         private bool Rooted(Unit u) => u.RootThrough >= Math.Max(1, Turn);
+        private bool Poisonous(Unit u) => u.PoisonThrough >= Math.Max(1, Turn);
         private static CombatSide Opposite(CombatSide side) => side == CombatSide.Player ? CombatSide.Opponent : CombatSide.Player;
 
         private CombatantView View(Unit u) => new CombatantView(u.Id, u.Def, u.Side, u.Zone, u.Position,
-            u.Attack, u.Hp, u.MaxHp, u.Shield, Taunt(u), Stealth(u), Frozen(u), Rooted(u), u.Cooldowns);
+            u.Attack, u.Hp, u.MaxHp, u.Shield, Taunt(u), Stealth(u), Frozen(u), Rooted(u), u.Cooldowns,
+            u.Bleed, Poisonous(u), u.DamageReduction, u.SchoolPower, u.SchoolWeakness, u.SchoolResistance);
 
         public CombatantView FindUnit(int runtimeId)
         {
@@ -152,6 +161,7 @@ namespace SoloStone.Mercenaries
         public bool ConfirmNomination()
         {
             if (Phase != CombatPhase.Nomination) return false;
+            reactionCount = 0;
             foreach (var side in new[] { CombatSide.Player, CombatSide.Opponent })
                 while (RequiredNomination(side) > 0 && Result == CombatResult.Ongoing)
                     TryDeploy(side, units.First(u => u.Side == side && u.Zone == CombatZone.Reserve && u.Hp > 0).Id);
@@ -162,6 +172,7 @@ namespace SoloStone.Mercenaries
             foreach (var unit in nominated)
             {
                 if (Active(unit)) FirePassives(unit, PassiveTrigger.Deployment);
+                DrainReactions();
                 ProcessDeaths();
             }
             if (CheckResult()) return true;
@@ -173,6 +184,11 @@ namespace SoloStone.Mercenaries
         private void BeginPreparation()
         {
             Turn++;
+            resolvedActions.Clear();
+            // Incoming nomination effects belong to the next preparation, not the preceding turn.
+            if (Phase != CombatPhase.Nomination)
+                foreach (var unit in units) unit.DamagedThisTurn = false;
+            reactionCount = 0;
             commands.Clear();
             playerFirst.Clear();
             selection = 0;
@@ -255,7 +271,7 @@ namespace SoloStone.Mercenaries
                         bool hostileProgress = false;
                         foreach (var effect in ability.Effects)
                         {
-                            utility += ScoreEffect(actor, effect, target, out bool damagesOpponent);
+                            utility += ScoreEffect(actor, effect, target, ability, out bool damagesOpponent);
                             hostileProgress |= damagesOpponent;
                         }
                         // Do not queue an ineffective self-heal or zero-damage ability merely because it is fast.
@@ -275,32 +291,36 @@ namespace SoloStone.Mercenaries
             return chosen;
         }
 
-        private int ScoreEffect(Unit actor, CombatEffect effect, Unit selected, out bool hostileProgress)
+        private int ScoreEffect(Unit actor, CombatEffect effect, Unit selected, CombatAbility ability, out bool hostileProgress)
         {
             hostileProgress = false;
-            if (effect.Kind == CombatEffectKind.Summon) return ActiveUnits(actor.Side).Count < MaxBoard ? 15 : 0;
+            if (effect.Kind == CombatEffectKind.Summon)
+                return ConditionMet(actor, effect, actor, ability) && ActiveUnits(actor.Side).Count < MaxBoard ? 15 : 0;
             int score = 0;
-            foreach (var target in EffectTargets(actor, effect.Recipients, selected))
+            foreach (var target in EffectTargets(actor, effect.Recipients, selected, false))
             {
+                if (!ConditionMet(actor, effect, target, ability)) continue;
                 bool ally = actor.Side == target.Side;
                 int direction = ally ? 1 : -1;
                 switch (effect.Kind)
                 {
                     case CombatEffectKind.Damage:
+                    case CombatEffectKind.MultiHit:
                     case CombatEffectKind.Strike:
-                        int damage = (effect.Kind == CombatEffectKind.Strike ? actor.Attack : effect.Amount) *
-                            (HasRoleAdvantage(actor.Def.Role, target.Def.Role) ? 2 : 1);
-                        int hit = target.Shield ? 0 : Math.Min(target.Hp, damage);
+                        var school = effect.Kind == CombatEffectKind.Strike ? CombatSchool.None : DamageSchool(effect, ability.School);
+                        int raw = effect.Kind == CombatEffectKind.Strike ? actor.Attack : effect.Amount;
+                        int damage = DamageAmount(actor, target, raw, school);
+                        int hit = Math.Min(target.Hp, damage * (effect.Kind == CombatEffectKind.MultiHit ? effect.Hits - (target.Shield ? 1 : 0) : target.Shield ? 0 : 1));
                         // A shield absorbs the hit but is removed by positive damage; value this as an
                         // opening for subsequent attacks, rather than as an ineffective action.
-                        int shieldBreak = target.Shield && damage > 0 ? Math.Max(10, Math.Min(target.Hp, damage) * 5) : 0;
-                        if (!ally && damage > 0) hostileProgress = true;
+                        int shieldBreak = target.Shield && raw > 0 ? Math.Max(10, Math.Min(target.Hp, damage) * 5) : 0;
+                        if (!ally && (damage > 0 || (target.Shield && raw > 0))) hostileProgress = true;
                         score -= direction * (hit * 10 + shieldBreak + (hit >= target.Hp ? 30 : 0));
                         if (effect.Kind == CombatEffectKind.Strike && !actor.Shield)
                             score -= Math.Min(actor.Hp, target.Attack * (HasRoleAdvantage(target.Def.Role, actor.Def.Role) ? 2 : 1)) * 3;
                         break;
                     case CombatEffectKind.Heal:
-                        score += direction * Math.Min(target.MaxHp - target.Hp, effect.Amount) * 9;
+                        score += direction * (Math.Min(target.MaxHp - target.Hp, effect.Amount) * 9 + (effect.Amount > 0 ? target.Bleed * 8 : 0));
                         break;
                     case CombatEffectKind.Buff:
                         score += direction * (Math.Min(MaxStat - target.Attack, effect.Amount) * 4 +
@@ -328,9 +348,19 @@ namespace SoloStone.Mercenaries
                     case CombatEffectKind.Stealth:
                         if (target.StealthThrough < Turn + effect.Amount - 1) score += direction * 7;
                         break;
+                    case CombatEffectKind.AttackDebuff: score -= direction * Math.Min(target.Attack, effect.Amount) * 4; break;
+                    case CombatEffectKind.Bleed: score -= direction * Math.Min(target.Hp, effect.Amount) * 8; break;
+                    case CombatEffectKind.DamageReduction: case CombatEffectKind.SchoolPower:
+                        score += direction * effect.Amount * 4; break;
+                    case CombatEffectKind.SchoolWeakness: score -= direction * effect.Amount * 4; break;
+                    case CombatEffectKind.Poison: if (!Poisonous(target)) score += direction * 20; break;
+                    case CombatEffectKind.Cleanse:
+                        score += direction * (target.Bleed * 8 + (Frozen(target) ? 15 : 0) + (Rooted(target) ? 8 : 0) + target.SchoolWeakness.Values.Sum());
+                        break;
                 }
             }
-            return score;
+            // Random effects are scored as average utility, never by drawing or inspecting future RNG.
+            return effect.Recipients == EffectRecipients.RandomEnemy ? score / Math.Max(1, ActiveUnits(Opposite(actor.Side)).Count) : score;
         }
 
         public static bool HasRoleAdvantage(MercenaryRole source, MercenaryRole target) =>
@@ -373,6 +403,7 @@ namespace SoloStone.Mercenaries
                 var next = remaining[0];
                 remaining.RemoveAt(0);
                 Execute(next);
+                DrainReactions();
                 ProcessDeaths();
                 if (CheckResult()) return true;
             }
@@ -382,7 +413,12 @@ namespace SoloStone.Mercenaries
             {
                 foreach (var unit in units.Where(Active).OrderBy(u => u.Side).ThenBy(u => u.Position).ToArray())
                 {
+                    if (Active(unit) && unit.Bleed > 0) Damage(null, unit, unit.Bleed, null);
+                    DrainReactions();
+                    ProcessDeaths();
+                    if (CheckResult()) return true;
                     if (Active(unit)) FirePassives(unit, PassiveTrigger.EndTurn);
+                    DrainReactions();
                     ProcessDeaths();
                     if (CheckResult()) return true;
                 }
@@ -398,7 +434,11 @@ namespace SoloStone.Mercenaries
 
             if (Turn >= turnLimit) { Finish(CombatResult.Draw); return true; }
             if (RequiredNomination(CombatSide.Player) > 0 || RequiredNomination(CombatSide.Opponent) > 0)
+            {
+                resolvedActions.Clear();
+                foreach (var unit in units) unit.DamagedThisTurn = false;
                 Phase = CombatPhase.Nomination;
+            }
             else BeginPreparation();
             return true;
         }
@@ -425,12 +465,48 @@ namespace SoloStone.Mercenaries
             foreach (var effect in ability.Effects)
             {
                 if (!Active(actor)) break;
-                ApplyEffect(actor, effect, selected, ability.Id);
+                ApplyEffect(actor, effect, selected, ability.Id, ability.School);
+                DrainReactions();
                 ProcessDeaths();
+            }
+            // Mark only a resolving action, never a queued, locked, dead or frozen actor.
+            // Its own effects cannot satisfy their own Combo condition.
+            resolvedActions.Add((actor, ability.School));
+            foreach (var ally in ActiveUnits(actor.Side).Where(u => u != actor))
+                EnqueueReaction(ally, PassiveTrigger.AllyResolved);
+        }
+
+        private bool ConditionMet(Unit actor, CombatEffect effect, Unit target, CombatAbility planningAbility = null)
+        {
+            bool EarlierAlly(Func<Unit, CombatSchool, bool> matches)
+            {
+                if (resolvedActions.Any(a => a.Actor.Side == actor.Side && a.Actor != actor && matches(a.Actor, a.School))) return true;
+                // The planning side knows its own previous choices, never the other side's queue.
+                // Same-speed choices cannot be guaranteed to resolve before the proposed action.
+                if (planningAbility == null) return false;
+                int speed = Math.Max(0, Math.Min(Math.Max(10, planningAbility.Speed), planningAbility.Speed + actor.SpeedDelta));
+                return commands.Values.Any(c => c.Actor.Side == actor.Side && c.Actor != actor && c.Speed < speed &&
+                    matches(c.Actor, c.Ability.School));
+            }
+            switch (effect.Condition)
+            {
+                case CombatEffectCondition.Always: return true;
+                case CombatEffectCondition.PriorAllyAction:
+                    return EarlierAlly((u, s) => true);
+                case CombatEffectCondition.PriorAllySchool:
+                    return EarlierAlly((u, s) => s == effect.ConditionSchool);
+                case CombatEffectCondition.PriorAllyTribe:
+                    return EarlierAlly((u, s) => u.Def.Tribe == effect.Tribe);
+                case CombatEffectCondition.AllyOfTribe:
+                    return ActiveUnits(actor.Side).Any(u => u != actor && u.Def.Tribe == effect.Tribe);
+                case CombatEffectCondition.ActorDamaged: return actor != null && actor.DamagedThisTurn;
+                case CombatEffectCondition.TargetDamaged: return target != null && target.DamagedThisTurn;
+                case CombatEffectCondition.TargetOfTribe: return target != null && target.Def.Tribe == effect.Tribe;
+                default: return false;
             }
         }
 
-        private List<Unit> EffectTargets(Unit actor, EffectRecipients recipients, Unit selected)
+        private List<Unit> EffectTargets(Unit actor, EffectRecipients recipients, Unit selected, bool execute = true)
         {
             switch (recipients)
             {
@@ -438,22 +514,46 @@ namespace SoloStone.Mercenaries
                 case EffectRecipients.Self: return Active(actor) ? new List<Unit> { actor } : new List<Unit>();
                 case EffectRecipients.AllAllies: return ActiveUnits(actor.Side);
                 case EffectRecipients.AllEnemies: return ActiveUnits(Opposite(actor.Side));
+                case EffectRecipients.OtherAllies: return ActiveUnits(actor.Side).Where(u => u != actor).ToList();
+                case EffectRecipients.RandomEnemy:
+                    var foes = ActiveUnits(Opposite(actor.Side));
+                    return execute && foes.Count > 0 ? new List<Unit> { foes[Draw(foes.Count)] } : foes;
+                case EffectRecipients.AdjacentToSelected:
+                case EffectRecipients.SelectedAndAdjacent:
+                    if (!Active(selected)) return new List<Unit>();
+                    var row = ActiveUnits(selected.Side);
+                    int index = row.IndexOf(selected);
+                    return row.Where((u, i) => Math.Abs(i - index) <= 1 &&
+                        (i != index || recipients == EffectRecipients.SelectedAndAdjacent)).ToList();
                 default: return new List<Unit>();
             }
         }
 
-        private void ApplyEffect(Unit actor, CombatEffect effect, Unit selected, string ability)
+        private void ApplyEffect(Unit actor, CombatEffect effect, Unit selected, string ability, CombatSchool abilitySchool = CombatSchool.None)
         {
             if (effect.Kind == CombatEffectKind.Summon)
             {
-                if (ActiveUnits(actor.Side).Count >= MaxBoard) return;
+                if (!ConditionMet(actor, effect, actor) || ActiveUnits(actor.Side).Count >= MaxBoard) return;
                 if (nextId >= MaxDeployments) { effectLimitReached = true; return; }
                 Deploy(NewUnit(effect.Summon, actor.Side), true);
                 return;
             }
+            if (effect.Kind == CombatEffectKind.MultiHit)
+            {
+                bool deathPassive = actor.Zone == CombatZone.Defeated;
+                for (int i = 0; i < effect.Hits && (Active(actor) || deathPassive) && !effectLimitReached; i++)
+                {
+                    foreach (var target in EffectTargets(actor, effect.Recipients, selected))
+                        if (Active(target) && ConditionMet(actor, effect, target))
+                            Damage(actor, target, effect.Amount, ability, DamageSchool(effect, abilitySchool));
+                    DrainReactions();
+                    ProcessDeaths();
+                }
+                return;
+            }
             foreach (var target in EffectTargets(actor, effect.Recipients, selected))
             {
-                if (!Active(target)) continue;
+                if (!Active(target) || !ConditionMet(actor, effect, target)) continue;
                 switch (effect.Kind)
                 {
                     case CombatEffectKind.Strike:
@@ -465,10 +565,11 @@ namespace SoloStone.Mercenaries
                         Damage(actor, target, actor.Attack, ability);
                         Damage(target, actor, retaliation, ability);
                         break;
-                    case CombatEffectKind.Damage: Damage(actor, target, effect.Amount, ability); break;
+                    case CombatEffectKind.Damage: Damage(actor, target, effect.Amount, ability, DamageSchool(effect, abilitySchool)); break;
                     case CombatEffectKind.Heal:
                         int healed = Math.Min(effect.Amount, target.MaxHp - target.Hp);
                         target.Hp += healed;
+                        if (effect.Amount > 0 && target.Bleed > 0) { target.Bleed = 0; Emit(CombatEventKind.Status, actor, target, ability); }
                         Emit(CombatEventKind.Healed, actor, target, ability, healed);
                         break;
                     case CombatEffectKind.Buff:
@@ -500,18 +601,88 @@ namespace SoloStone.Mercenaries
                         else
                             target.SpeedDelta = Math.Max(-100, Math.Min(100, target.SpeedDelta + effect.Amount));
                         Emit(CombatEventKind.Status, actor, target, ability, effect.Amount); break;
+                    case CombatEffectKind.AttackDebuff:
+                        target.Attack = Math.Max(0, target.Attack - effect.Amount);
+                        Emit(CombatEventKind.Buffed, actor, target, ability); break;
+                    case CombatEffectKind.DamageReduction:
+                        if (effect.School == CombatSchool.None) target.DamageReduction = Math.Min(MaxStat, target.DamageReduction + effect.Amount);
+                        else AddSchool(target.SchoolResistance, effect.School, effect.Amount);
+                        Emit(CombatEventKind.Status, actor, target, ability, effect.Amount); break;
+                    case CombatEffectKind.SchoolPower:
+                        AddSchool(target.SchoolPower, effect.School, effect.Amount);
+                        Emit(CombatEventKind.Status, actor, target, ability, effect.Amount); break;
+                    case CombatEffectKind.SchoolWeakness:
+                        AddSchool(target.SchoolWeakness, effect.School, effect.Amount);
+                        Emit(CombatEventKind.Status, actor, target, ability, effect.Amount); break;
+                    case CombatEffectKind.Bleed:
+                        target.Bleed = Math.Min(MaxStat, target.Bleed + effect.Amount);
+                        Emit(CombatEventKind.Status, actor, target, ability, target.Bleed); break;
+                    case CombatEffectKind.Poison:
+                        target.PoisonThrough = Math.Max(target.PoisonThrough, Math.Max(1, Turn + (resolvingEndTurn ? 1 : 0)) + effect.Amount - 1);
+                        Emit(CombatEventKind.Status, actor, target, ability, effect.Amount); break;
+                    case CombatEffectKind.Cleanse:
+                        target.Bleed = target.FreezeThrough = target.RootThrough = 0;
+                        target.SchoolWeakness.Clear();
+                        Emit(CombatEventKind.Status, actor, target, ability); break;
                 }
             }
         }
 
-        private void Damage(Unit source, Unit target, int raw, string ability)
+        private static int SchoolValue(Dictionary<CombatSchool, int> values, CombatSchool school) =>
+            school != CombatSchool.None && values.TryGetValue(school, out int value) ? value : 0;
+        private static void AddSchool(Dictionary<CombatSchool, int> values, CombatSchool school, int amount) =>
+            values[school] = Math.Min(MaxStat, SchoolValue(values, school) + amount);
+        private static CombatSchool DamageSchool(CombatEffect effect, CombatSchool abilitySchool) =>
+            effect.School == CombatSchool.None ? abilitySchool : effect.School;
+
+        private int DamageAmount(Unit source, Unit target, int raw, CombatSchool school)
+        {
+            if (raw <= 0) return 0;
+            int bonus = source == null ? 0 : SchoolValue(source.SchoolPower, school);
+            int weak = SchoolValue(target.SchoolWeakness, school);
+            bool crit = source != null && HasRoleAdvantage(source.Def.Role, target.Def.Role);
+            return Math.Max(0, (raw + bonus + weak) * (crit ? 2 : 1) - target.DamageReduction -
+                SchoolValue(target.SchoolResistance, school));
+        }
+
+        private void Damage(Unit source, Unit target, int raw, string ability, CombatSchool school = CombatSchool.None)
         {
             if (raw <= 0 || !Active(target)) return;
-            bool crit = HasRoleAdvantage(source.Def.Role, target.Def.Role);
-            int amount = Math.Min(target.Hp, raw * (crit ? 2 : 1));
+            bool crit = source != null && HasRoleAdvantage(source.Def.Role, target.Def.Role);
+            int amount = Math.Min(target.Hp, DamageAmount(source, target, raw, school));
             if (target.Shield) { target.Shield = false; amount = 0; }
+            if (amount > 0 && source != null && source.Side != target.Side && Poisonous(source)) amount = target.Hp;
             target.Hp -= amount;
             Emit(CombatEventKind.Damage, source, target, ability, amount, crit);
+            if (amount > 0)
+            {
+                target.DamagedThisTurn = true;
+                EnqueueReaction(target, PassiveTrigger.DamageTaken);
+                if (source != null) EnqueueReaction(source, PassiveTrigger.DamageDealt);
+            }
+        }
+
+        private void EnqueueReaction(Unit unit, PassiveTrigger trigger)
+        {
+            if (unit.Def.Passives.Any(p => p.Trigger == trigger)) reactions.Enqueue((unit, trigger));
+        }
+
+        private void DrainReactions()
+        {
+            if (drainingReactions) return;
+            drainingReactions = true;
+            try
+            {
+                while (reactions.Count != 0 && !effectLimitReached)
+                {
+                    var reaction = reactions.Dequeue();
+                    if (!Active(reaction.Owner)) continue;
+                    if (++reactionCount > MaxReactions) { effectLimitReached = true; break; }
+                    FirePassives(reaction.Owner, reaction.Trigger);
+                }
+                if (effectLimitReached) reactions.Clear();
+            }
+            finally { drainingReactions = false; }
         }
 
         private void FirePassives(Unit unit, PassiveTrigger trigger)
@@ -526,23 +697,30 @@ namespace SoloStone.Mercenaries
 
         private void ProcessDeaths()
         {
-            while (true)
+            if (processingDeaths) return;
+            processingDeaths = true;
+            try
             {
-                var dead = units.Where(u => u.Zone == CombatZone.Active && u.Hp <= 0)
-                    .OrderBy(u => u.Side).ThenBy(u => u.Position).ToArray();
-                if (dead.Length == 0 || effectLimitReached) break;
-                foreach (var u in dead)
+                while (true)
                 {
-                    u.Zone = CombatZone.Defeated; u.Position = -1;
-                    Emit(CombatEventKind.Defeated, u, u);
-                }
-                foreach (var u in dead) FirePassives(u, PassiveTrigger.Death);
-                foreach (var side in new[] { CombatSide.Player, CombatSide.Opponent })
-                {
-                    int slot = 0;
-                    foreach (var u in ActiveUnits(side)) u.Position = slot++;
+                    var dead = units.Where(u => u.Zone == CombatZone.Active && u.Hp <= 0)
+                        .OrderBy(u => u.Side).ThenBy(u => u.Position).ToArray();
+                    if (dead.Length == 0 || effectLimitReached) break;
+                    foreach (var u in dead)
+                    {
+                        u.Zone = CombatZone.Defeated; u.Position = -1;
+                        Emit(CombatEventKind.Defeated, u, u);
+                    }
+                    foreach (var u in dead) FirePassives(u, PassiveTrigger.Death);
+                    DrainReactions();
+                    foreach (var side in new[] { CombatSide.Player, CombatSide.Opponent })
+                    {
+                        int slot = 0;
+                        foreach (var u in ActiveUnits(side)) u.Position = slot++;
+                    }
                 }
             }
+            finally { processingDeaths = false; }
         }
 
         private bool CheckResult()
@@ -572,6 +750,7 @@ namespace SoloStone.Mercenaries
             Phase = CombatPhase.Ended;
             commands.Clear();
             deploymentQueue.Clear();
+            reactions.Clear();
             Emit(CombatEventKind.Finished, amount: (int)result);
         }
     }

@@ -36,6 +36,15 @@ internal static class NativeModesMenu
         entries.Add(entry);
     }
 
+    // A separately gated mode must never replace another mode's entry when a
+    // client uses a conflicting native button state.
+    internal static bool TryAddUnique(Entry entry)
+    {
+        if (entry == null || entries.Any(other => other.ButtonState == entry.ButtonState)) return false;
+        entries.Add(entry);
+        return true;
+    }
+
     internal static IReadOnlyList<Entry> Shown => entries.Where(entry => entry.Available()).ToList();
     internal static bool Enabled => entries.Any(entry => entry.Available());
 
@@ -129,6 +138,12 @@ internal static class NativeModesMenu
     // The client's lock checks (server feature flags, Tavern Brawl season, downloads) do not apply to SoloStone's entries.
     private static bool CanEnter(GameModeDisplay __instance, ref string __0, ref GameModeDisplay.ModeLockedStatus __1, ref bool __result)
     {
+        if (NativeMercenariesOverlay.Active)
+        {
+            __0 = "Close the Mercenaries preview before entering another mode.";
+            __result = false;
+            return false;
+        }
         if (!Enabled || Selected(__instance) == null) return true;
         __0 = "";
         __1 = GameModeDisplay.ModeLockedStatus.Unlocked;
@@ -138,6 +153,7 @@ internal static class NativeModesMenu
 
     private static bool Choose(GameModeDisplay __instance)
     {
+        if (NativeMercenariesOverlay.Active) return false;
         if (!Enabled) return true;
         Entry entry = Selected(__instance);
         if (entry == null) { log?.LogWarning("MODES play pressed with no SoloStone entry selected"); return false; }
@@ -171,6 +187,7 @@ internal static class NativeModesMenu
     // Back (and Escape) go home through SoloStone's navigation, which owns every scene change offline.
     private static bool Home()
     {
+        if (NativeMercenariesOverlay.Active) { NativeMercenariesOverlay.Close(); return false; }
         if (!Enabled) return true;
         NativeUIProbe.Navigate(SceneMgr.Mode.HUB);
         return false;

@@ -732,6 +732,13 @@ static class Program
         Check(Saves.Scan(saves).MaxVersion == 29 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeHuntSkins, saves) == null
             && File.ReadAllText(profile) == huntSkins && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
             "a V28 bundle cannot replace the payload over a V29 Monster Hunt skin save");
+        string mercs = huntSkins.Replace("<Version>29</Version>", "<Version>30</Version>")
+            .Replace("</LocalProfileData>", "<Mercenaries><Schema>1</Schema><Collection><LocalMercenaryProgress><Id>1</Id><Owned>true</Owned><Experience>19</Experience><Coins>37</Coins></LocalMercenaryProgress></Collection></Mercenaries></LocalProfileData>");
+        File.WriteAllText(profile, mercs);
+        string beforeMercs = BundleDir(Path.Combine(temp, "bundle-v29"), "1.3.0", "payload-v29", 29);
+        Check(Saves.Scan(saves).MaxVersion == 30 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeMercs, saves) == null
+            && File.ReadAllText(profile) == mercs && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
+            "a V29 bundle cannot replace the payload over a V30 Mercenaries save");
     }
 
     // #9: a cancelled or space-refused upgrade never costs the existing rollback backup.

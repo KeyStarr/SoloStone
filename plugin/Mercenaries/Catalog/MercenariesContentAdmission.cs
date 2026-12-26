@@ -114,14 +114,23 @@ namespace SoloStone.Mercenaries.Content
                 case MercenariesContentKind.Unit:
                     return Entries(MercenariesContentKind.Ability, row.Abilities)
                         .Concat(Entries(MercenariesContentKind.Equipment, row.Equipment));
+                case MercenariesContentKind.Ability:
+                    return Entries(MercenariesContentKind.Unit, row.SummonUnit == 0 ? Array.Empty<int>() : new[] { row.SummonUnit });
+                case MercenariesContentKind.Passive:
+                    return Entries(MercenariesContentKind.Unit, row.Owner == 0 ? Array.Empty<int>() : new[] { row.Owner });
                 case MercenariesContentKind.Encounter:
                     return Entries(MercenariesContentKind.Unit, row.Units)
                         .Concat(Entries(MercenariesContentKind.Passive, row.Passives));
                 case MercenariesContentKind.Bounty:
                     return Entries(MercenariesContentKind.Encounter, row.Encounters)
-                        .Concat(Entries(MercenariesContentKind.Treasure, row.Treasures));
+                        .Concat(Entries(MercenariesContentKind.Treasure, row.Treasures))
+                        .Concat(Entries(MercenariesContentKind.Bounty, row.PrerequisiteBounty == 0 ? Array.Empty<int>() : new[] { row.PrerequisiteBounty }));
                 case MercenariesContentKind.Task:
-                    return Entries(MercenariesContentKind.Unit, new[] { row.Owner });
+                    return Entries(MercenariesContentKind.Unit, new[] { row.Owner })
+                        .Concat(Entries(MercenariesContentKind.Task, row.PrerequisiteTask == 0 ? Array.Empty<int>() : new[] { row.PrerequisiteTask }))
+                        .Concat(Entries(MercenariesContentKind.Bounty, row.Bounty == 0 ? Array.Empty<int>() : new[] { row.Bounty }))
+                        .Concat(Entries(MercenariesContentKind.Unit, row.Actor == 0 ? Array.Empty<int>() : new[] { row.Actor }))
+                        .Concat(Entries(MercenariesContentKind.Ability, row.Ability == 0 ? Array.Empty<int>() : new[] { row.Ability }));
                 case MercenariesContentKind.Team:
                     return Entries(MercenariesContentKind.Unit, row.Members.Select(member => member.Unit));
                 default:

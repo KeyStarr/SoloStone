@@ -108,7 +108,7 @@ public sealed partial class LocalProfile
     // No card-match receipt/currency, class XP, Arena or adventure counter changes.
     internal MercenariesSettlement ResolveMercenariesFight(MercenariesFightToken token,
         MercenariesFightOutcome outcome, int turns, IReadOnlyList<MercenariesRewardDelta> rewards = null,
-        bool debugFight = false, MercenariesSettlementProgression progression = null, MercenariesTreasureOfferSpec treasure = null) => CommitChange(next =>
+        bool debugFight = false, MercenariesSettlementProgression progression = null, MercenariesTreasureOfferSpec treasure = null, MercenariesVillageCatalog villageRules = null) => CommitChange(next =>
     {
         if (!Enum.IsDefined(typeof(MercenariesFightOutcome), outcome) || turns < 0)
             throw new ArgumentException("Invalid Mercenaries outcome.");
@@ -160,11 +160,13 @@ public sealed partial class LocalProfile
             var clear = mercs.Clears.FirstOrDefault(c => c.BountyId == run.BountyId);
             if (clear == null) mercs.Clears.Add(clear = new LocalMercenariesClear { BountyId = run.BountyId });
             clear.Count = checked(clear.Count + 1);
+            ApplyMercenariesDailyClear(mercs, run, token.FightId);
             foreach (int id in run.Party)
             {
                 var member = mercs.Collection.Single(m => m.Id == id);
                 if (!member.ClearedBountyIds.Contains(run.BountyId)) member.ClearedBountyIds.Add(run.BountyId);
             }
+            ApplyMercenariesVillageBountyReward(mercs, run.BountyId, villageRules);
         }
         ApplyMercenariesSettlementProgression(mercs, run, token.FightId, receipt.BountyCleared, progression);
         return receipt;

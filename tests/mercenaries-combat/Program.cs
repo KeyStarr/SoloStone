@@ -45,6 +45,9 @@ internal static class Program
         StatusAndEffects();
         CooldownAndAi();
         PassiveAndSummon();
+        ComboAndSchool();
+        AdjacentAndRepeatedEffects();
+        DebuffsAndReactions();
         ValidationAndDeterminism();
         Console.WriteLine("PASS: " + assertions + " Mercenaries combat assertions");
     }
@@ -282,6 +285,187 @@ internal static class Program
         openingBattle.ResolveTurn();
         Check(V(openingBattle,"enemy",Side.Opponent).Health==8,"deployment passive is not repeated every turn");
     }
+    private static void ComboAndSchool()
+    {
+        var fire = new CombatAbility("ember", 1, 0, TargetMode.Enemy,
+            new[] { E(Kind.Damage, Recipient.Selected, 1) }, school: CombatSchool.Fire);
+        var combo = new CombatAbility("combo", 4, 0, TargetMode.Enemy, new[]
+        {
+            E(Kind.Damage, Recipient.Selected, 1),
+            new CombatEffect(Kind.Damage, Recipient.Selected, 5, school: CombatSchool.Fire,
+                condition: CombatEffectCondition.PriorAllySchool),
+            new CombatEffect(Kind.Damage, Recipient.Selected, 3, tribe: CombatTribe.Dragon,
+                condition: CombatEffectCondition.PriorAllyTribe),
+            new CombatEffect(Kind.Damage, Recipient.Selected, 2, tribe: CombatTribe.Dragon,
+                condition: CombatEffectCondition.AllyOfTribe)
+        }, school: CombatSchool.Fire);
+        var dragon = new CombatantDefinition("source", Role.Neutral, 0, 20, new[] { fire }, tribe: CombatTribe.Dragon);
+        var comboUnit = U("combo", Role.Neutral, 0, 20, combo);
+        var target = U("target", Role.Neutral, 0, 40);
+        var c = B(new[] { dragon, comboUnit }, new[] { target });
+        c.ConfirmNomination();
+        int foe = Id(c, "target", Side.Opponent);
+        Check(c.TryChooseAction(Side.Player, Id(c, "combo"), 0, foe), "late combo queued first");
+        Check(c.TryChooseAction(Side.Player, Id(c, "source"), 0, foe), "earlier allied school action queued second");
+        c.ResolveTurn();
+        Check(V(c, "target", Side.Opponent).Health == 28,
+            "combo uses resolved allied school/tribe and active tribe, not queue order");
+        c.TryChooseAction(Side.Player, Id(c, "combo"), 0, foe);
+        c.ResolveTurn();
+        Check(V(c, "target", Side.Opponent).Health == 25,
+            "combo history resets between turns; own cast cannot trigger own combo");
+        var enemyFire = B(new[] { comboUnit }, new[] { U("opponent", Role.Neutral, 0, 30, fire) });
+        enemyFire.ConfirmNomination();
+        enemyFire.TryChooseAction(Side.Opponent, Id(enemyFire, "opponent", Side.Opponent), 0, Id(enemyFire, "combo"));
+        enemyFire.TryChooseAction(Side.Player, Id(enemyFire, "combo"), 0, Id(enemyFire, "opponent", Side.Opponent));
+        enemyFire.ResolveTurn();
+        Check(V(enemyFire, "opponent", Side.Opponent).Health == 29, "enemy school cast is not allied combo");
+        var aiCombo = new CombatAbility("only-combo", 5, 0, TargetMode.Enemy, new[]
+        {
+            new CombatEffect(Kind.Damage, Recipient.Selected, 9, school: CombatSchool.Frost,
+                condition: CombatEffectCondition.PriorAllySchool, conditionSchool: CombatSchool.Fire)
+        });
+        var ai = B(new[] { dragon, U("combo", Role.Neutral, 0, 20, aiCombo) }, new[] { target });
+        ai.ConfirmNomination();
+        Check(ai.ChooseAiActions(Side.Player) == 2, "AI plans combo from its own earlier queued school");
+        ai.ResolveTurn();
+        Check(V(ai, "target", Side.Opponent).Health == 30, "AI successfully resolves Frost damage conditioned on a prior Fire combo");
+        Check(aiCombo.Effects[0].School == CombatSchool.Frost && aiCombo.Effects[0].ConditionSchool == CombatSchool.Fire, "condition and effect schools are independent");
+
+        var power = new CombatPassive(PassiveTrigger.Deployment, new[]
+        {
+            new CombatEffect(Kind.SchoolPower, Recipient.Self, 2, school: CombatSchool.Fire),
+            new CombatEffect(Kind.SchoolWeakness, Recipient.AllEnemies, 3, school: CombatSchool.Fire)
+        });
+        var ward = new CombatPassive(PassiveTrigger.Deployment, new[]
+        {
+            E(Kind.DamageReduction, Recipient.Self, 2),
+            new CombatEffect(Kind.DamageReduction, Recipient.Self, 1, school: CombatSchool.Fire)
+        });
+        var blast = new CombatAbility("blast", 1, 0, TargetMode.Enemy, new[] { E(Kind.Damage, Recipient.Selected, 5) },
+            school: CombatSchool.Fire);
+        var magic = new CombatantDefinition("mage", Role.Protector, 0, 30, new[] { blast }, passives: new[] { power });
+        var victim = new CombatantDefinition("victim", Role.Fighter, 0, 40, Array.Empty<CombatAbility>(), passives: new[] { ward });
+        var schools = B(new[] { magic }, new[] { victim });
+        schools.ConfirmNomination();
+        var snapshot = V(schools, "mage");
+        Check(snapshot.SchoolPower[CombatSchool.Fire] == 2 &&
+            V(schools,"victim",Side.Opponent).SchoolWeakness[CombatSchool.Fire] == 3, "school state in immutable snapshot");
+        schools.TryChooseAction(Side.Player, Id(schools, "mage"), 0, Id(schools, "victim", Side.Opponent));
+        schools.ResolveTurn();
+        Check(V(schools, "victim", Side.Opponent).Health == 23, "school power + weakness, critical, resistance and flat reduction order");
+        Reject(() => new CombatEffect(Kind.SchoolPower, Recipient.Self, 1), "school power needs explicit school");
+        Reject(() => new CombatEffect(Kind.Damage, Recipient.Selected, 1, condition: CombatEffectCondition.PriorAllySchool),
+            "school combo needs explicit school");
+        Reject(() => new CombatEffect(Kind.Damage, Recipient.Selected, 1, conditionSchool: CombatSchool.Fire), "unused condition-school metadata rejected");
+        Reject(() => new CombatEffect(Kind.Damage, Recipient.Selected, 1, condition: CombatEffectCondition.PriorAllyTribe),
+            "tribe combo needs explicit tribe");
+    }
+
+    private static void AdjacentAndRepeatedEffects()
+    {
+        var adjacent = new CombatAbility("flanks", 1, 0, TargetMode.Enemy,
+            new[] { E(Kind.Damage, Recipient.AdjacentToSelected, 2) });
+        var cleave = new CombatAbility("cleave", 1, 0, TargetMode.Enemy,
+            new[] { E(Kind.Damage, Recipient.SelectedAndAdjacent, 3) });
+        var multi = new CombatAbility("volley", 1, 0, TargetMode.Enemy,
+            new[] { new CombatEffect(Kind.MultiHit, Recipient.Selected, 2, hits: 3) });
+        var c = B(new[] { U("a", Role.Neutral, 0, 20, adjacent, cleave, multi) },
+            new[] { U("left", Role.Neutral, 0, 20), U("middle", Role.Neutral, 0, 20), U("right", Role.Neutral, 0, 20) });
+        c.ConfirmNomination();
+        c.TryChooseAction(Side.Player, Id(c,"a"), 0, Id(c,"middle",Side.Opponent)); c.ResolveTurn();
+        Check(V(c,"left",Side.Opponent).Health == 18 && V(c,"middle",Side.Opponent).Health == 20 &&
+            V(c,"right",Side.Opponent).Health == 18, "adjacent effect excludes center and orders actual live neighbors");
+        c.TryChooseAction(Side.Player, Id(c,"a"), 1, Id(c,"left",Side.Opponent)); c.ResolveTurn();
+        Check(V(c,"left",Side.Opponent).Health == 15 && V(c,"middle",Side.Opponent).Health == 17 &&
+            V(c,"right",Side.Opponent).Health == 18, "edge cleave hits one neighbor plus selected unit");
+        var shielded = new CombatantDefinition("shield", Role.Neutral, 0, 10, Array.Empty<CombatAbility>(), startsShielded: true);
+        var repeat = B(new[] { U("a", Role.Neutral, 0, 20, multi) }, new[] { shielded });
+        repeat.ConfirmNomination();
+        repeat.TryChooseAction(Side.Player, Id(repeat,"a"), 0, Id(repeat,"shield",Side.Opponent)); repeat.ResolveTurn();
+        Check(V(repeat,"shield",Side.Opponent).Health == 6 && !V(repeat,"shield",Side.Opponent).Shield,
+            "ordered multiple hits strip shield once then deal positive damage");
+        Check(repeat.Events.Where(e => e.Kind == CombatEventKind.Damage).Select(e => e.Amount).SequenceEqual(new[] {0,2,2}),
+            "multiple hit snapshots are independent damage events");
+        var random = new CombatAbility("random", 1, 0, TargetMode.None,
+            new[] { new CombatEffect(Kind.MultiHit, Recipient.RandomEnemy, 4, hits: 3) });
+        string Trace(int seed)
+        {
+            var r = B(new[] { U("a", Role.Neutral, 0, 20, random) },
+                new[] { U("one", Role.Neutral, 0, 3), U("two", Role.Neutral, 0, 3), U("three", Role.Neutral, 0, 3) }, seed);
+            r.ConfirmNomination();
+            Check(r.ChooseAiActions(Side.Player) == 1, "AI scores multi-random attack without drawing");
+            r.ResolveTurn();
+            var hits = r.Events.Where(e => e.Kind == CombatEventKind.Damage).Select(e => e.Target).ToArray();
+            Check(hits.Length == 3 && hits.Distinct().Count() == 3 && r.Result == CombatResult.PlayerWin,
+                "random repeated hit redraws only from surviving units");
+            return string.Join(",", hits);
+        }
+        for (int seed = 0; seed < 10; seed++) Check(Trace(seed) == Trace(seed), "random hits deterministic " + seed);
+        Reject(() => new CombatEffect(Kind.MultiHit, Recipient.Selected, 1, hits: 17), "bounded multi-hit count");
+        Reject(() => new CombatEffect(Kind.Damage, Recipient.Selected, 1, hits: 2), "ordinary damage rejects unused repeated-hit parameter");
+    }
+
+    private static void DebuffsAndReactions()
+    {
+        var bleed = new CombatAbility("bleed",1,0,TargetMode.Enemy,
+            new[] { E(Kind.Bleed, Recipient.Selected, 3), E(Kind.AttackDebuff, Recipient.Selected, 5) });
+        var heal = A("heal",2,Kind.Heal,1,TargetMode.Friendly);
+        var p = U("p",Role.Neutral,0,20,bleed);
+        var e = U("e",Role.Neutral,3,20,heal);
+        var c = B(new[] { p },new[] { e });
+        c.ConfirmNomination();
+        int enemy = Id(c,"e",Side.Opponent);
+        c.TryChooseAction(Side.Player,Id(c,"p"),0,enemy); c.ResolveTurn();
+        Check(V(c,"e",Side.Opponent).Health == 17 && V(c,"e",Side.Opponent).Bleed == 3 &&
+            V(c,"e",Side.Opponent).Attack == 0, "bleed ticks without role crit and attack debuff floors zero");
+        c.TryChooseAction(Side.Opponent,enemy,0,enemy); c.ResolveTurn();
+        Check(V(c,"e",Side.Opponent).Health == 18 && V(c,"e",Side.Opponent).Bleed == 0,
+            "healing clears accumulated bleed");
+        var full = B(new[] { p },new[] { e });
+        full.ConfirmNomination();
+        enemy = Id(full,"e",Side.Opponent);
+        full.TryChooseAction(Side.Player,Id(full,"p"),0,enemy);
+        full.TryChooseAction(Side.Opponent,enemy,0,enemy); full.ResolveTurn();
+        Check(V(full,"e",Side.Opponent).Health == 20 && V(full,"e",Side.Opponent).Bleed == 0,
+            "positive heal clears bleed even when already full health");
+
+        var poison = new CombatAbility("venom",1,0,TargetMode.Enemy,new[]
+        {
+            E(Kind.Poison,Recipient.Self,2), E(Kind.Damage,Recipient.Selected,1)
+        });
+        var shielded = new CombatantDefinition("shield",Role.Neutral,0,30,Array.Empty<CombatAbility>(),startsShielded:true);
+        var venom = B(new[] { U("p",Role.Neutral,0,20,poison) },new[] { shielded });
+        venom.ConfirmNomination();
+        venom.TryChooseAction(Side.Player,Id(venom,"p"),0,Id(venom,"shield",Side.Opponent)); venom.ResolveTurn();
+        Check(V(venom,"shield",Side.Opponent).Health == 30 && V(venom,"p").Poisonous && venom.Result == CombatResult.Ongoing,
+            "shielded zero damage cannot trigger poison");
+        venom.TryChooseAction(Side.Player,Id(venom,"p"),0,Id(venom,"shield",Side.Opponent)); venom.ResolveTurn();
+        Check(venom.Result == CombatResult.PlayerWin, "positive hostile poisoned damage is lethal");
+
+        var dealt = new CombatPassive(PassiveTrigger.DamageDealt,new[]{ E(Kind.Buff,Recipient.Self,1) });
+        var taken = new CombatPassive(PassiveTrigger.DamageTaken,new[]{ E(Kind.Buff,Recipient.Self,2) });
+        var witness = new CombatPassive(PassiveTrigger.AllyResolved,new[]{ E(Kind.Buff,Recipient.Self,3) });
+        var hitter = new CombatantDefinition("hitter",Role.Neutral,0,20,new[]{A("hit",1,Kind.Damage,2)},passives:new[]{dealt});
+        var ally = new CombatantDefinition("ally",Role.Neutral,0,20,Array.Empty<CombatAbility>(),passives:new[]{witness});
+        var reactive = new CombatantDefinition("reactive",Role.Neutral,0,20,Array.Empty<CombatAbility>(),passives:new[]{taken});
+        var battle = B(new[]{hitter,ally},new[]{reactive});
+        battle.ConfirmNomination();
+        battle.TryChooseAction(Side.Player,Id(battle,"hitter"),0,Id(battle,"reactive",Side.Opponent)); battle.ResolveTurn();
+        Check(V(battle,"hitter").Attack == 1 && V(battle,"ally").Attack == 3 &&
+            V(battle,"reactive",Side.Opponent).Attack == 2, "positive damage and completed ally action trigger respective passives");
+        Check(battle.Events.Count(ev=>ev.Kind==CombatEventKind.Passive)==3, "exactly one notification per matching passive");
+
+        var loopPassive = new CombatPassive(PassiveTrigger.DamageTaken,new[]{E(Kind.Damage,Recipient.AllEnemies,1)});
+        var loopPlayer = new CombatantDefinition("p",Role.Neutral,0,100000,new[]{A("start",1,Kind.Damage,1)},passives:new[]{loopPassive});
+        var loopEnemy = new CombatantDefinition("e",Role.Neutral,0,100000,Array.Empty<CombatAbility>(),passives:new[]{loopPassive});
+        var loop = B(new[]{loopPlayer},new[]{loopEnemy});
+        loop.ConfirmNomination();
+        loop.TryChooseAction(Side.Player,Id(loop,"p"),0,Id(loop,"e",Side.Opponent)); loop.ResolveTurn();
+        Check(loop.Result == CombatResult.Draw && loop.Events.Count(ev=>ev.Kind==CombatEventKind.Passive)==4096,
+            "recursive damage reactions terminate at explicit budget");
+    }
+
     private static void ValidationAndDeterminism()
     {
         var unit=U("one",Role.Neutral,0,10);

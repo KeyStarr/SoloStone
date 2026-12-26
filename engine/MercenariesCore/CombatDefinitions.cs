@@ -11,9 +11,13 @@ namespace SoloStone.Mercenaries
     public enum CombatZone { Reserve, Active, Defeated }
     public enum CombatResult { Ongoing, PlayerWin, OpponentWin, Draw }
     public enum TargetMode { None, Enemy, Friendly, OtherFriendly, AnyUnit }
-    public enum EffectRecipients { Selected, Self, AllAllies, AllEnemies }
-    public enum CombatEffectKind { Strike, Damage, Heal, Buff, Freeze, Root, Taunt, Shield, Stealth, Speed, Summon }
-    public enum PassiveTrigger { Deployment, Death, EndTurn }
+    public enum EffectRecipients { Selected, Self, AllAllies, AllEnemies, AdjacentToSelected, SelectedAndAdjacent, OtherAllies, RandomEnemy }
+    // These are semantic names, not client enum values.
+    public enum CombatSchool { None, Arcane, Fire, Frost, Holy, Nature, Shadow, Fel }
+    public enum CombatTribe { None, Beast, Demon, Dragon, Elemental, Human, Mech, Murloc, Naga, Orc, Pirate, Quilboar, Tauren, Troll, Undead, Dwarf, Elf, Gnome, Draenei, Pandaren }
+    public enum CombatEffectCondition { Always, PriorAllyAction, PriorAllySchool, PriorAllyTribe, AllyOfTribe, ActorDamaged, TargetDamaged, TargetOfTribe }
+    public enum CombatEffectKind { Strike, Damage, Heal, Buff, Freeze, Root, Taunt, Shield, Stealth, Speed, Summon, MultiHit, AttackDebuff, DamageReduction, SchoolPower, SchoolWeakness, Bleed, Poison, Cleanse }
+    public enum PassiveTrigger { Deployment, Death, EndTurn, DamageTaken, DamageDealt, AllyResolved }
     public enum CombatEventKind
     {
         Deployed, Preparation, Queued, Resolved, Skipped, Attack, Damage, Healed,
@@ -29,12 +33,35 @@ namespace SoloStone.Mercenaries
         public int Amount { get; }
         public int Secondary { get; }
         public CombatantDefinition Summon { get; }
+        public CombatSchool School { get; }
+        public CombatSchool ConditionSchool { get; }
+        public CombatTribe Tribe { get; }
+        public CombatEffectCondition Condition { get; }
+        public int Hits { get; }
+
+        internal bool UsesSelected => Recipients == EffectRecipients.Selected || Recipients == EffectRecipients.AdjacentToSelected ||
+            Recipients == EffectRecipients.SelectedAndAdjacent;
 
         public CombatEffect(CombatEffectKind kind, EffectRecipients recipients, int amount = 0, int secondary = 0,
-            CombatantDefinition summon = null)
+            CombatantDefinition summon = null, CombatSchool school = CombatSchool.None, CombatTribe tribe = CombatTribe.None,
+            CombatEffectCondition condition = CombatEffectCondition.Always, int hits = 1, CombatSchool? conditionSchool = null)
         {
             if (!Enum.IsDefined(typeof(CombatEffectKind), kind) || !Enum.IsDefined(typeof(EffectRecipients), recipients))
                 throw new ArgumentOutOfRangeException(nameof(kind));
+            if (!Enum.IsDefined(typeof(CombatSchool), school) || (conditionSchool.HasValue && !Enum.IsDefined(typeof(CombatSchool), conditionSchool.Value)) || !Enum.IsDefined(typeof(CombatTribe), tribe) ||
+                !Enum.IsDefined(typeof(CombatEffectCondition), condition) || hits < 1 || hits > 16)
+                throw new ArgumentOutOfRangeException(nameof(condition));
+            if (kind != CombatEffectKind.MultiHit && hits != 1)
+                throw new ArgumentException("Only MultiHit takes an explicit hit count.");
+            if ((kind == CombatEffectKind.SchoolPower || kind == CombatEffectKind.SchoolWeakness) && school == CombatSchool.None)
+                throw new ArgumentException("School-specific effects need a school.");
+            if (condition == CombatEffectCondition.PriorAllySchool && (conditionSchool ?? school) == CombatSchool.None)
+                throw new ArgumentException("School condition needs a school.");
+            if (conditionSchool.HasValue && condition != CombatEffectCondition.PriorAllySchool)
+                throw new ArgumentException("Unused condition school.");
+            if ((condition == CombatEffectCondition.PriorAllyTribe || condition == CombatEffectCondition.AllyOfTribe ||
+                 condition == CombatEffectCondition.TargetOfTribe) && tribe == CombatTribe.None)
+                throw new ArgumentException("Tribe-specific conditions need a tribe.");
             if (amount < (kind == CombatEffectKind.Speed ? -100 : 0) || amount > 100000 ||
                 secondary < 0 || secondary > 100000) throw new ArgumentOutOfRangeException(nameof(amount));
             if (kind == CombatEffectKind.Strike && recipients != EffectRecipients.Selected)
@@ -43,13 +70,13 @@ namespace SoloStone.Mercenaries
                 (summon != null && (recipients != EffectRecipients.Self || !summon.IsSummon)))
                 throw new ArgumentException("Summons must name a summon-only definition and use Self.");
             if ((kind == CombatEffectKind.Freeze || kind == CombatEffectKind.Root || kind == CombatEffectKind.Taunt ||
-                 kind == CombatEffectKind.Stealth) && (amount < 1 || amount > 100))
+                 kind == CombatEffectKind.Stealth || kind == CombatEffectKind.Poison) && (amount < 1 || amount > 100))
                 throw new ArgumentException("A status duration must be 1–100 turns.");
             Kind = kind;
             Recipients = recipients;
             Amount = amount;
             Secondary = secondary;
-            Summon = summon;
+            Summon = summon; School = school; ConditionSchool = conditionSchool ?? school; Tribe = tribe; Condition = condition; Hits = hits;
         }
 
         internal static IReadOnlyList<CombatEffect> CopyEffects(IEnumerable<CombatEffect> effects)
@@ -70,16 +97,17 @@ namespace SoloStone.Mercenaries
         public TargetMode TargetMode { get; }
         public IReadOnlyList<CombatEffect> Effects { get; }
         public bool IsAttack { get; }
+        public CombatSchool School { get; }
 
         public CombatAbility(string id, int speed, int cooldown, TargetMode targetMode,
-            IEnumerable<CombatEffect> effects, bool unlocked = true)
+            IEnumerable<CombatEffect> effects, bool unlocked = true, CombatSchool school = CombatSchool.None)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("An ability needs an identity.");
             if (speed < 0 || speed > 100 || cooldown < 0 || cooldown > 100)
                 throw new ArgumentOutOfRangeException(nameof(speed));
             if (!Enum.IsDefined(typeof(TargetMode), targetMode)) throw new ArgumentOutOfRangeException(nameof(targetMode));
             Effects = CombatEffect.CopyEffects(effects);
-            bool selected = Effects.Any(e => e.Recipients == EffectRecipients.Selected);
+            bool selected = Effects.Any(e => e.UsesSelected);
             if (selected != (targetMode != TargetMode.None)) throw new ArgumentException("Target mode and effect targets disagree.");
             IsAttack = Effects.Any(e => e.Kind == CombatEffectKind.Strike);
             if (IsAttack && targetMode != TargetMode.Enemy) throw new ArgumentException("Strikes require an enemy target.");
@@ -88,6 +116,8 @@ namespace SoloStone.Mercenaries
             Cooldown = cooldown;
             TargetMode = targetMode;
             Unlocked = unlocked;
+            if (!Enum.IsDefined(typeof(CombatSchool), school)) throw new ArgumentOutOfRangeException(nameof(school));
+            School = school;
         }
     }
 
@@ -100,7 +130,7 @@ namespace SoloStone.Mercenaries
         {
             if (!Enum.IsDefined(typeof(PassiveTrigger), trigger)) throw new ArgumentOutOfRangeException(nameof(trigger));
             Effects = CombatEffect.CopyEffects(effects);
-            if (Effects.Any(e => e.Recipients == EffectRecipients.Selected || e.Kind == CombatEffectKind.Strike))
+            if (Effects.Any(e => e.UsesSelected || e.Kind == CombatEffectKind.Strike))
                 throw new ArgumentException("Passives cannot depend on selected targets.");
             Trigger = trigger;
         }
@@ -110,8 +140,10 @@ namespace SoloStone.Mercenaries
     {
         public string Id { get; }
         public MercenaryRole Role { get; }
+        public CombatTribe Tribe { get; }
         public int Attack { get; }
         public int Health { get; }
+        public int EffectiveLevel { get; }
         public bool IsSummon { get; }
         public bool PermanentTaunt { get; }
         public bool StartsShielded { get; }
@@ -120,11 +152,11 @@ namespace SoloStone.Mercenaries
 
         public CombatantDefinition(string id, MercenaryRole role, int attack, int health,
             IEnumerable<CombatAbility> abilities, bool isSummon = false, bool permanentTaunt = false,
-            bool startsShielded = false, IEnumerable<CombatPassive> passives = null)
+            bool startsShielded = false, IEnumerable<CombatPassive> passives = null, CombatTribe tribe = CombatTribe.None, int effectiveLevel = 1)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A combatant needs an identity.");
             if (!Enum.IsDefined(typeof(MercenaryRole), role)) throw new ArgumentOutOfRangeException(nameof(role));
-            if (attack < 0 || attack > 100000 || health < 1 || health > 100000)
+            if (attack < 0 || attack > 100000 || health < 1 || health > 100000 || effectiveLevel < 1 || effectiveLevel > 30)
                 throw new ArgumentOutOfRangeException(nameof(health));
             var values = abilities?.ToArray() ?? throw new ArgumentNullException(nameof(abilities));
             var triggers = passives?.ToArray() ?? Array.Empty<CombatPassive>();
@@ -133,6 +165,9 @@ namespace SoloStone.Mercenaries
                 triggers.Length > 8 || triggers.Any(p => p == null)) throw new ArgumentException("Invalid combatant rules.");
             Id = id;
             Role = role;
+            if (!Enum.IsDefined(typeof(CombatTribe), tribe)) throw new ArgumentOutOfRangeException(nameof(tribe));
+            Tribe = tribe;
+            EffectiveLevel = effectiveLevel;
             Attack = attack;
             Health = health;
             IsSummon = isSummon;
@@ -160,14 +195,26 @@ namespace SoloStone.Mercenaries
         public bool Frozen { get; }
         public bool Rooted { get; }
         public IReadOnlyList<int> Cooldowns { get; }
+        public int Bleed { get; }
+        public bool Poisonous { get; }
+        public int DamageReduction { get; }
+        public IReadOnlyDictionary<CombatSchool, int> SchoolPower { get; }
+        public IReadOnlyDictionary<CombatSchool, int> SchoolWeakness { get; }
+        public IReadOnlyDictionary<CombatSchool, int> SchoolResistance { get; }
         internal CombatantView(int id, CombatantDefinition definition, CombatSide side, CombatZone zone,
             int position, int attack, int health, int maximumHealth, bool shield, bool taunt, bool stealth,
-            bool frozen, bool rooted, IEnumerable<int> cooldowns)
+            bool frozen, bool rooted, IEnumerable<int> cooldowns, int bleed, bool poisonous, int damageReduction,
+            IDictionary<CombatSchool, int> schoolPower, IDictionary<CombatSchool, int> schoolWeakness,
+            IDictionary<CombatSchool, int> schoolResistance)
         {
             RuntimeId = id; Definition = definition; Side = side; Zone = zone; BoardPosition = position;
             Attack = attack; Health = health; MaximumHealth = maximumHealth; Shield = shield;
             HasTaunt = taunt; Stealth = stealth; Frozen = frozen; Rooted = rooted;
             Cooldowns = Array.AsReadOnly(cooldowns.ToArray());
+            Bleed = bleed; Poisonous = poisonous; DamageReduction = damageReduction;
+            SchoolPower = new System.Collections.ObjectModel.ReadOnlyDictionary<CombatSchool, int>(new Dictionary<CombatSchool, int>(schoolPower));
+            SchoolWeakness = new System.Collections.ObjectModel.ReadOnlyDictionary<CombatSchool, int>(new Dictionary<CombatSchool, int>(schoolWeakness));
+            SchoolResistance = new System.Collections.ObjectModel.ReadOnlyDictionary<CombatSchool, int>(new Dictionary<CombatSchool, int>(schoolResistance));
         }
     }
 

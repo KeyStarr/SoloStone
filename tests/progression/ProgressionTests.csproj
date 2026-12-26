@@ -53,9 +53,13 @@
     <Compile Include="../../plugin/Mercenaries/Bounty/BountyRules.cs" Link="Mercenaries/BountyRules.cs" />
     <Compile Include="../../plugin/Mercenaries/Bounty/CampfireTraining.cs" Link="Mercenaries/CampfireTraining.cs" />
     <Compile Include="../../plugin/Mercenaries/Bounty/AdmittedBounty.cs" Link="Mercenaries/AdmittedBounty.cs" />
+    <Compile Include="../../plugin/Mercenaries/Bounty/EnemyProgression.cs" Link="Mercenaries/EnemyProgression.cs" />
     <Compile Include="../../engine/MercenariesCore/*.cs" LinkBase="Mercenaries/Combat" />
     <Compile Include="../../plugin/Mercenaries/Catalog/*.cs" LinkBase="Mercenaries/Catalog" />
     <Compile Include="../../plugin/Mercenaries/MercenariesMode.cs" LinkBase="Mercenaries" />
+    <Compile Include="../../plugin/Mercenaries/Presentation/MercenariesPresentation.cs" />
+    <Compile Include="../../plugin/Mercenaries/Presentation/RuntimeContent.cs" />
+    <Compile Include="../../plugin/Mercenaries/Village/MercenariesVillageRulesReader.cs" />
     <Compile Include="../../plugin/RunCatalog.cs" Link="RunCatalog.cs" />
     <EmbeddedResource Include="../../data/runs/*.json" Exclude="../../data/runs/rewards-v1.json" LogicalName="SoloStone.Runs.%(Filename)%(Extension)" />
     <EmbeddedResource Include="../runs/fixtures/chapter-test-v1.json" LogicalName="SoloStone.Runs.chapter-test-v1.json" />

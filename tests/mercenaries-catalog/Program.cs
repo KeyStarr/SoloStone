@@ -57,6 +57,7 @@ internal static class Program
         string xml = Fixture();
         var catalog = Read(xml);
         Assert(catalog.Rows.Count == 21, "21 fixture rows");
+        Assert(Read("\n" + xml + "\n").Rows.Count == 21, "whitespace around manifest is harmless");
         Assert(catalog.Find(MercenariesContentKind.Encounter, 1).Units.Count == 2, "repeat enemy slots allowed");
         Assert(catalog.Find(MercenariesContentKind.Unit, 1).CraftCost == 100, "explicit craft price");
         Assert(catalog.Find(MercenariesContentKind.Unit, 1).Equipment.Count == 1, "mode-local ID namespaces");
@@ -123,6 +124,176 @@ internal static class Program
         Reject(xml.Replace("<mercenaries schema=\"1\">", "<mercenaries schema=\"1\"><?include file?>"), "processing instruction");
         Reject("<!DOCTYPE mercenaries [<!ENTITY hidden 'text'>]>" + xml, "DTD");
         Assert(Read("<mercenaries schema=\"1\"/>").Rows.Count == 0, "empty catalog is valid but supplies no mode");
+        // Optional extension fields do not require invented values in old manifests.
+        Assert(catalog.Find(MercenariesContentKind.Unit, 1).Tribe == null, "old unit tribe is unspecified");
+        var oldAbility = catalog.Find(MercenariesContentKind.Ability, 1);
+        Assert(oldAbility.School == null && oldAbility.Condition == null && oldAbility.Hits == 1, "old ability defaults");
+        var oldTeam = catalog.Find(MercenariesContentKind.Team, 1);
+        Assert(oldTeam.Tier == 0 && oldTeam.PreferredLevel == 0 && oldTeam.Rating == 0 && oldTeam.Archetype == null, "old team defaults");
+        var oldTask = catalog.Find(MercenariesContentKind.Task, 1);
+        Assert(oldTask.Quota == 0 && oldTask.CoinReward == 0, "old task has no runtime quota");
+        string extended = xml.Replace("role=\"Fighter\"", "role=\"Fighter\" tribe=\"Beast\"")
+            .Replace("effect=\"hit\"", "effect=\"hit\" school=\"Fire\" condition=\"PriorAllyAction\" hits=\"3\"")
+            .Replace("<team id=\"1\"", "<team id=\"1\" tier=\"5\" preferredLevel=\"30\" rating=\"9000\" archetype=\"Mixed-role\"")
+            .Replace("effect=\"count-win\"", "effect=\"count-win\" quota=\"6\" coinReward=\"100\"");
+        var newCatalog = Read(extended);
+        Assert(newCatalog.Find(MercenariesContentKind.Unit, 1).Tribe == "Beast", "explicit tribe");
+        var ability = newCatalog.Find(MercenariesContentKind.Ability, 1);
+        Assert(ability.School == "Fire" && ability.Condition == "PriorAllyAction" && ability.Hits == 3, "explicit ability metadata");
+        var team = newCatalog.Find(MercenariesContentKind.Team, 1);
+        Assert(team.Tier == 5 && team.PreferredLevel == 30 && team.Rating == 9000 && team.Archetype == "Mixed-role", "explicit team metadata");
+        var task = newCatalog.Find(MercenariesContentKind.Task, 1);
+        Assert(task.Quota == 6 && task.CoinReward == 100, "explicit task rules");
+        Reject(extended.Replace("tribe=\"Beast\"", "tribe=\"../path\""), "invalid tribe token");
+        Reject(extended.Replace("school=\"Fire\"", "school=\"\""), "empty school");
+        Reject(extended.Replace("condition=\"PriorAllyAction\"", "condition=\"two words\""), "invalid condition token");
+        Reject(extended.Replace("hits=\"3\"", "hits=\"0\""), "zero hits");
+        Reject(extended.Replace("hits=\"3\"", "hits=\"17\""), "too many hits");
+        Reject(extended.Replace("tier=\"5\"", "tier=\"6\""), "tier range");
+        Reject(extended.Replace("preferredLevel=\"30\"", "preferredLevel=\"31\""), "level range");
+        Reject(extended.Replace("rating=\"9000\"", "rating=\"-1\""), "negative rating");
+        Reject(extended.Replace("archetype=\"Mixed-role\"", "archetype=\"../path\""), "invalid archetype token");
+        Reject(extended.Replace("quota=\"6\"", "quota=\"0\""), "explicit zero quota");
+        Reject(extended.Replace("coinReward=\"100\"", "coinReward=\"-1\""), "negative task reward");
+        Reject(extended.Replace("quota=\"6\" ", ""), "paid task without quota");
+        Reject(xml.Replace("<passive id=\"1\"", "<passive id=\"1\" hits=\"3\""), "kind-specific optional attributes");
+        checks += MercenariesProvenanceProof.Run(xml);
+        checks += MercenariesProvenanceProof.ExtendedFields(extended);
+        string extra = extended.Replace("condition=\"PriorAllyAction\"", "condition=\"PriorAllyAction\" conditionTribe=\"Beast\" conditionSchool=\"Fire\"")
+            .Replace("<task id=\"1\"", "<task id=\"1\" prerequisiteTask=\"2\" bounty=\"1\" actor=\"1\" ability=\"1\"")
+            .Replace("</mercenaries>", "<task id=\"2\"" + Header() + " owner=\"1\" effect=\"count-win\" quota=\"1\"/></mercenaries>")
+            .Replace("<passive id=\"1\"", "<passive id=\"1\" owner=\"7\" school=\"Shadow\" amount=\"4\" secondary=\"3\"")
+            .Replace("<treasure id=\"1\"", "<treasure id=\"1\" school=\"Nature\" amount=\"7\" secondary=\"5\"");
+        var extraCatalog = Read(extra);
+        var extraAbility = extraCatalog.Find(MercenariesContentKind.Ability, 1);
+        Assert(extraAbility.ConditionTribe == "Beast" && extraAbility.ConditionSchool == "Fire", "explicit condition filters");
+        Assert(oldAbility.ConditionTribe == null && oldAbility.ConditionSchool == null, "old condition filters unspecified");
+        var extraTask = extraCatalog.Find(MercenariesContentKind.Task, 1);
+        Assert(extraTask.PrerequisiteTask == 2 && extraTask.Bounty == 1 && extraTask.Actor == 1 && extraTask.Ability == 1, "explicit task filters and prerequisite");
+        Assert(oldTask.PrerequisiteTask == 0 && oldTask.Bounty == 0 && oldTask.Actor == 0 && oldTask.Ability == 0, "old task filters unspecified");
+        var extraPassive = extraCatalog.Find(MercenariesContentKind.Passive, 1);
+        Assert(extraPassive.Owner == 7 && extraPassive.Amount == 4 && extraPassive.Secondary == 3 && extraPassive.School == "Shadow", "explicit owned passive");
+        var extraTreasure = extraCatalog.Find(MercenariesContentKind.Treasure, 1);
+        Assert(extraTreasure.Amount == 7 && extraTreasure.Secondary == 5 && extraTreasure.School == "Nature" && extraTreasure.Owner == 0, "explicit treasure scalars");
+        var originalPassive = catalog.Find(MercenariesContentKind.Passive, 1);
+        Assert(originalPassive.Owner == 0 && originalPassive.Amount == 0 && originalPassive.Secondary == 0 && originalPassive.School == null, "old passive defaults");
+        var blockedPrerequisite = MercenariesContentAdmission.EvaluateSyntheticForTests(extraCatalog,
+            row => row.Kind != MercenariesContentKind.Task || row.Id != 2, (_, _) => true);
+        Assert(!blockedPrerequisite.IsAdmitted(MercenariesContentKind.Task, 1) && blockedPrerequisite.TeamIds.Count == 1, "missing prerequisite review denies task");
+        var blockedBounty = MercenariesContentAdmission.EvaluateSyntheticForTests(extraCatalog,
+            row => row.Kind != MercenariesContentKind.Bounty, (_, _) => true);
+        Assert(!blockedBounty.IsAdmitted(MercenariesContentKind.Task, 1) && blockedBounty.IsAdmitted(MercenariesContentKind.Task, 2), "missing bounty review denies only filtered task");
+        Reject(extra.Replace("conditionTribe=\"Beast\"", "conditionTribe=\"/path\""), "invalid condition tribe");
+        Reject(extra.Replace("conditionSchool=\"Fire\"", "conditionSchool=\"two words\""), "invalid condition school");
+        Reject(extra.Replace("prerequisiteTask=\"2\"", "prerequisiteTask=\"1\""), "self prerequisite");
+        Reject(extra.Replace("<task id=\"2\"", "<task id=\"2\" prerequisiteTask=\"1\""), "cyclic task chain");
+        Reject(extra.Replace("<task id=\"2\"" + Header() + " owner=\"1\"", "<task id=\"2\"" + Header() + " owner=\"2\""), "different prerequisite owner");
+        Reject(extra.Replace("prerequisiteTask=\"2\"", "prerequisiteTask=\"999\""), "missing task prerequisite");
+        Reject(extra.Replace("bounty=\"1\"", "bounty=\"999\""), "missing bounty filter");
+        Reject(extra.Replace("actor=\"1\"", "actor=\"7\""), "enemy actor filter");
+        Reject(extra.Replace("ability=\"1\"", "ability=\"2\""), "ability does not belong to actor");
+        Reject(extra.Replace("actor=\"1\" ability=\"1\"", "ability=\"2\""), "ability does not belong to owner");
+        Reject(extra.Replace("owner=\"7\" school=\"Shadow\"", "owner=\"6\" school=\"Shadow\""), "passive owner absent from encounter");
+        Reject(extra.Replace("owner=\"7\" school=\"Shadow\"", "owner=\"999\" school=\"Shadow\""), "missing passive owner");
+        Reject(extra.Replace("school=\"Shadow\" amount=\"4\"", "school=\"Shadow\" amount=\"-1\""), "negative passive amount");
+        Reject(extra.Replace("secondary=\"5\"", "secondary=\"100001\""), "treasure scalar range");
+        Reject(extra.Replace("<treasure id=\"1\"", "<treasure id=\"1\" owner=\"1\""), "treasure is run-scoped, no passive owner");
+        checks += MercenariesProvenanceProof.MoreFields(extra);
+        string route = xml.Replace("<bounty id=\"1\"", "<bounty id=\"1\" prerequisiteBounty=\"2\" level=\"30\" combatRows=\"4\"")
+            .Replace("<encounter ref=\"1\"/><treasure", "<encounter ref=\"1\"/><encounter ref=\"2\"/><treasure")
+            .Replace("</mercenaries>", "<bounty id=\"2\"" + Header() + " heroic=\"false\"><encounter ref=\"1\"/></bounty>"
+                + "<encounter id=\"2\"" + Header() + " boss=\"false\" elite=\"true\"><unit ref=\"7\"/></encounter></mercenaries>");
+        var routeCatalog = Read(route);
+        var routed = routeCatalog.Find(MercenariesContentKind.Bounty, 1);
+        Assert(routed.PrerequisiteBounty == 2 && routed.Level == 30 && routed.CombatRows == 4, "explicit bounty route and prerequisite");
+        Assert(routeCatalog.Find(MercenariesContentKind.Encounter, 2).Elite, "explicit elite");
+        var legacyBounty = catalog.Find(MercenariesContentKind.Bounty, 1);
+        Assert(legacyBounty.PrerequisiteBounty == 0 && legacyBounty.Level == 1 && legacyBounty.CombatRows == 0, "legacy bounty defaults");
+        Assert(!catalog.Find(MercenariesContentKind.Encounter, 1).Elite, "legacy encounter defaults normal");
+        var missingRoute = MercenariesContentAdmission.EvaluateSyntheticForTests(routeCatalog,
+            row => row.Kind != MercenariesContentKind.Bounty || row.Id != 2, (_, _) => true);
+        Assert(!missingRoute.IsAdmitted(MercenariesContentKind.Bounty, 1) && missingRoute.TeamIds.Count == 1, "bounty dependency admission");
+        Reject(route.Replace("prerequisiteBounty=\"2\"", "prerequisiteBounty=\"1\""), "self prerequisite bounty");
+        Reject(route.Replace("<bounty id=\"2\"", "<bounty id=\"2\" prerequisiteBounty=\"1\""), "cyclic bounty prerequisite");
+        Reject(route.Replace("prerequisiteBounty=\"2\"", "prerequisiteBounty=\"999\""), "missing prerequisite bounty");
+        Reject(route.Replace("level=\"30\" combatRows", "level=\"0\" combatRows"), "bounty level zero");
+        Reject(route.Replace("level=\"30\" combatRows", "level=\"31\" combatRows"), "bounty level upper bound");
+        Reject(route.Replace("combatRows=\"4\"", "combatRows=\"1\""), "too few combat rows");
+        Reject(route.Replace("combatRows=\"4\"", "combatRows=\"31\""), "too many combat rows");
+        Reject(route.Replace("boss=\"false\" elite=\"true\"", "boss=\"true\" elite=\"true\""), "boss cannot be elite");
+        Reject(route.Replace("elite=\"true\"", "elite=\"yes\""), "strict elite boolean");
+        checks += MercenariesProvenanceProof.RouteFields(route);
+        string curve = string.Concat(Enumerable.Range(1, 30).Select(level =>
+            $"<stats level=\"{level}\" attack=\"{level + 3}\" health=\"{level + 19}\"/>"));
+        string scaling = xml.Replace("<ability ref=\"1\"/>", "<ability ref=\"1\"/>" + curve)
+            .Replace("<encounter id=\"1\"", "<encounter id=\"1\" level=\"16\" abilityRank=\"3\"")
+            .Replace("owner=\"1\" effect=\"hit\"", "owner=\"1\" effect=\"summon\" summonUnit=\"7\"")
+            .Replace("</mercenaries>", "<unit id=\"8\"" + Header() + " role=\"Fighter\" collectible=\"false\" starter=\"false\" attack=\"1\" health=\"1\" craftCost=\"0\"><ability ref=\"8\"/></unit>"
+                + "<ability id=\"8\"" + Header() + " owner=\"8\" effect=\"hit\" unlockLevel=\"1\"><rank level=\"1\" cost=\"0\" speed=\"4\" cooldown=\"0\" amount=\"1\" secondary=\"0\"/></ability></mercenaries>");
+        var scalingCatalog = Read(scaling);
+        var scaled = scalingCatalog.Find(MercenariesContentKind.Unit, 1);
+        Assert(scaled.LevelStats.Count == 30 && scaled.LevelStats[29].Level == 30 && scaled.LevelStats[29].Attack == 33 && scaled.LevelStats[29].Health == 49, "complete reviewed curve");
+        Assert(catalog.Find(MercenariesContentKind.Unit, 1).LevelStats.Count == 0, "legacy unit no fabricated curve");
+        var scaledEncounter = scalingCatalog.Find(MercenariesContentKind.Encounter, 1);
+        Assert(scaledEncounter.Level == 16 && scaledEncounter.AbilityRank == 3, "explicit encounter scaling");
+        var legacyEncounter = catalog.Find(MercenariesContentKind.Encounter, 1);
+        Assert(legacyEncounter.Level == 0 && legacyEncounter.AbilityRank == 0, "legacy encounter scaling omitted");
+        Assert(scalingCatalog.Find(MercenariesContentKind.Ability, 1).SummonUnit == 7 && oldAbility.SummonUnit == 0, "explicit summon unit");
+        var missingSummon = MercenariesContentAdmission.EvaluateSyntheticForTests(scalingCatalog,
+            row => row.Kind != MercenariesContentKind.Unit || row.Id != 7, (_, _) => true);
+        Assert(!missingSummon.IsAdmitted(MercenariesContentKind.Ability, 1) && !missingSummon.IsAdmitted(MercenariesContentKind.Unit, 1), "unreviewed summon blocks ability and owning unit");
+        Assert(MercenariesContentAdmission.EvaluateSyntheticForTests(scalingCatalog, _ => true, (_, _) => true).Decisions.All(d => d.Admitted), "valid summon graph");
+        Reject(scaling.Replace("<stats level=\"30\" attack=\"33\" health=\"49\"/>", ""), "partial growth curve");
+        Reject(scaling.Replace("<stats level=\"2\"", "<stats level=\"1\""), "duplicate growth level");
+        Reject(scaling.Replace("<stats level=\"2\"", "<stats level=\"31\""), "growth level bound");
+        Reject(scaling.Replace("<stats level=\"1\" attack=\"4\"", "<stats level=\"1\" attack=\"5\""), "base growth anchor mismatch");
+        Reject(scaling.Replace("<stats level=\"2\" attack=\"5\"", "<stats level=\"2\" attack=\"-1\""), "negative growth attack");
+        Reject(scaling.Replace("<stats level=\"2\" attack=\"5\" health=\"21\"", "<stats level=\"2\" attack=\"5\" health=\"0\""), "zero growth health");
+        Reject(scaling.Replace("level=\"16\" abilityRank", "level=\"0\" abilityRank"), "encounter level zero");
+        Reject(scaling.Replace("level=\"16\" abilityRank", "level=\"31\" abilityRank"), "encounter level upper bound");
+        Reject(scaling.Replace("abilityRank=\"3\"", "abilityRank=\"6\""), "encounter ability rank bound");
+        Reject(scaling.Replace("summonUnit=\"7\" ", ""), "missing summon unit");
+        Reject(scaling.Replace("summonUnit=\"7\"", "summonUnit=\"999\""), "unknown summon unit");
+        Reject(scaling.Replace("summonUnit=\"7\"", "summonUnit=\"2\""), "collectible summon unit denied");
+        Reject(scaling.Replace("effect=\"summon\" summonUnit", "effect=\"hit\" summonUnit"), "summon unit on non-summon effect");
+        Reject(scaling.Replace("owner=\"7\" effect=\"hit\"", "owner=\"7\" effect=\"summon\" summonUnit=\"7\""), "self summon cycle");
+        Reject(scaling.Replace("owner=\"7\" effect=\"hit\"", "owner=\"7\" effect=\"summon\" summonUnit=\"8\"")
+            .Replace("owner=\"8\" effect=\"hit\"", "owner=\"8\" effect=\"summon\" summonUnit=\"7\""), "mutual summon cycle");
+        string longChain = "<mercenaries schema=\"1\">" + string.Concat(Enumerable.Range(1, 33).Select(id =>
+            $"<unit id=\"{id}\"{Header()} role=\"Fighter\" collectible=\"false\" starter=\"false\" attack=\"1\" health=\"1\" craftCost=\"0\"><ability ref=\"{id}\"/></unit>"
+            + $"<ability id=\"{id}\"{Header()} owner=\"{id}\" unlockLevel=\"1\" "
+            + (id < 33 ? $"effect=\"summon\" summonUnit=\"{id + 1}\"" : "effect=\"hit\"")
+            + "><rank level=\"1\" cost=\"0\" speed=\"1\" cooldown=\"0\" amount=\"1\" secondary=\"0\"/></ability>"))
+            + "</mercenaries>";
+        Reject(longChain, "summon graph depth bound");
+        checks += MercenariesProvenanceProof.ScalingFields(scaling);
+        const string reviewedName = "Клинок γ é 𐐷";
+        string named = xml.Replace("review=\"fixture-review\"", "review=\"fixture-review\" name=\"" + reviewedName + "\"");
+        var namedCatalog = Read(named);
+        Assert(namedCatalog.Rows.All(row => row.Name == reviewedName), "printable Unicode name on every kind");
+        Assert(catalog.Rows.All(row => row.Name == null), "missing name remains unspecified");
+        Assert(Read(named.Replace(reviewedName, new string('a', 80))).Rows.All(row => row.Name.Length == 80), "80 character name accepted");
+        Assert(Read(named.Replace(reviewedName, string.Concat(Enumerable.Repeat("𐐷", 80)))).Rows.All(row => row.Name.Length == 160), "supplementary Unicode scalars count once");
+        Reject(named.Replace(reviewedName, ""), "empty name rejected");
+        Reject(named.Replace(reviewedName, " "), "blank name rejected");
+        Reject(named.Replace(reviewedName, " leading"), "leading whitespace rejected");
+        Reject(named.Replace(reviewedName, "trailing "), "trailing whitespace rejected");
+        Reject(named.Replace(reviewedName, new string('a', 81)), "overlong name rejected");
+        Reject(named.Replace(reviewedName, "first&#10;second"), "line break rejected");
+        Reject(named.Replace(reviewedName, "first&#9;second"), "control character rejected");
+        Reject(named.Replace(reviewedName, "first&#x2028;second"), "Unicode line separator rejected");
+        Reject(named.Replace(reviewedName, "first&#x202E;second"), "Unicode bidi format rejected");
+        Reject(named.Replace(reviewedName, "&lt;b&gt;name&lt;/b&gt;"), "markup rejected");
+        Assert(MercenariesProvenanceLedger.Fingerprint(namedCatalog.Find(MercenariesContentKind.Unit, 1)) !=
+            MercenariesProvenanceLedger.Fingerprint(Read(named.Replace(reviewedName, "New name")).Find(MercenariesContentKind.Unit, 1)),
+            "display name is fingerprinted");
+        Assert(MercenariesProvenanceLedger.Fingerprint(namedCatalog.Find(MercenariesContentKind.Unit, 1)) !=
+            MercenariesProvenanceLedger.Fingerprint(catalog.Find(MercenariesContentKind.Unit, 1)),
+            "review distinguishes omitted and present name");
+
+
+
+
         Console.WriteLine("Mercenaries catalog checks: PASS (" + checks + ")");
         return 0;
     }

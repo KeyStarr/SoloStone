@@ -52,11 +52,12 @@ internal sealed class MercenaryPersonalTaskDefinition
     internal readonly int MercenaryId;
     internal readonly CampfireTask Task;
     internal readonly long CoinReward;
-    internal MercenaryPersonalTaskDefinition(int mercenaryId, CampfireTask task, long coinReward)
+    internal readonly int PrerequisiteTaskId;
+    internal MercenaryPersonalTaskDefinition(int mercenaryId, CampfireTask task, long coinReward, int prerequisiteTaskId = 0)
     {
-        if (mercenaryId <= 0 || task == null || task.RequiredPartyMember != mercenaryId || coinReward < 0)
+        if (mercenaryId <= 0 || task == null || task.RequiredPartyMember != mercenaryId || coinReward < 0 || prerequisiteTaskId < 0 || prerequisiteTaskId == task.Id)
             throw new ArgumentException("Invalid personal Mercenaries task.");
-        MercenaryId = mercenaryId; Task = task; CoinReward = coinReward;
+        MercenaryId = mercenaryId; Task = task; CoinReward = coinReward; PrerequisiteTaskId = prerequisiteTaskId;
     }
 }
 
@@ -69,6 +70,15 @@ internal sealed class MercenariesTaskCatalog
         if (rows.Any(r => r == null) || rows.Select(r => r.Task.Id).Distinct().Count() != rows.Length)
             throw new ArgumentException("Invalid personal task catalog.");
         tasks = rows.ToDictionary(r => r.Task.Id);
+        foreach (var row in rows) {
+            var seen = new HashSet<int> { row.Task.Id };
+            var current = row;
+            while (current.PrerequisiteTaskId != 0) {
+                if (!seen.Add(current.PrerequisiteTaskId) || !tasks.TryGetValue(current.PrerequisiteTaskId, out var previous)
+                    || previous.MercenaryId != row.MercenaryId) throw new ArgumentException("Invalid Mercenaries task chain.");
+                current = previous;
+            }
+        }
     }
     internal MercenaryPersonalTaskDefinition Find(int owner, int taskId) =>
         tasks.TryGetValue(taskId, out var def) && def.MercenaryId == owner ? def : null;
@@ -167,8 +177,10 @@ public sealed partial class LocalProfile
     internal void AcceptMercenaryTask(MercenariesTaskCatalog catalog, int mercId, int taskId) => CommitChange(next =>
     {
         RequireMercenariesIdle(next);
-        catalog.Require(mercId, taskId);
+        var def = catalog.Require(mercId, taskId);
         var row = RequireOwnedMercenary(RequireMercenaries(next), mercId);
+        if (def.PrerequisiteTaskId != 0 && !row.Tasks.Any(t => t.TaskId == def.PrerequisiteTaskId && t.Claimed))
+            throw new InvalidOperationException("Previous personal task must be claimed.");
         if (row.Tasks.Any(t => t.TaskId == taskId)) throw new InvalidOperationException("Task is already accepted or claimed.");
         row.Tasks.Add(new LocalMercenaryTaskProgress { TaskId = taskId });
         return 0;
