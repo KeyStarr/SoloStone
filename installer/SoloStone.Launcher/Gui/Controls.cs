@@ -48,6 +48,16 @@ namespace SoloStone
         }
     }
 
+    // Lets plain labels use the same SetText spelling as WrapText for one-shot wording updates.
+    internal static class LabelTextExtensions
+    {
+        public static void SetText(this Label label, string value)
+        {
+            value = value ?? "";
+            if (label != null && label.Text != value) label.Text = value;
+        }
+    }
+
     // Stacks its visible children top to bottom at the full width of the panel. Long content scrolls instead of clipping.
     internal sealed class Stack : Panel
     {
@@ -64,7 +74,7 @@ namespace SoloStone
                 int nextGap = 0;
                 foreach (Control c in Controls) {
                     if (!c.Visible) continue;
-                    if (c is WrapText || c is Row || c is ProgressBar || c is FlowLayoutPanel) c.Width = width;
+                    if (c is WrapText || c is Row || c is SkinRow || c is SkinCheck || c is Ornament || c is SkinProgress || c is ProgressBar || c is FlowLayoutPanel) c.Width = width;
                     else if (c.AutoSize) c.MaximumSize = new Size(width, 0);
                     else c.Width = Math.Min(c.Width, width);
                     c.Left = x; c.Top = y + nextGap; y = c.Bottom;

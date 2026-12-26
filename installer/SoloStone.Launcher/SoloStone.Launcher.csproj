@@ -14,13 +14,24 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="[2.6.2]" />
     <PackageReference Include="System.Reflection.Metadata" Version="[8.0.1]" />
-    <Reference Include="System.Windows.Forms" /><Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" /><Reference Include="System.Drawing" /><Reference Include="System.Xml" /><Reference Include="System.Web.Extensions" />
     <Reference Include="System.Runtime.Serialization" /><Reference Include="Microsoft.CSharp" />
-    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression" /><Reference Include="System.IO.Compression.FileSystem" />
     <Compile Include="../../plugin/ClientBindingRows.cs" Link="ClientBindingRows.cs" />
     <EmbeddedResource Include="../../plugin/client-bindings.txt" LogicalName="client-bindings.txt" />
     <EmbeddedResource Include="../../plugin/classic-bindings.txt" LogicalName="classic-bindings.txt" />
     <EmbeddedResource Include="../../plugin/loaner-bindings.txt" LogicalName="loaner-bindings.txt" />
     <EmbeddedResource Include="$(TestedClientFile)" LogicalName="tested-client.json" />
+    <!-- Grand launcher skin: original artwork, crest and open-licence display fonts (SIL OFL 1.1). -->
+    <EmbeddedResource Include="Resources\launcher_bg.jpg" LogicalName="solostone.launcher.bg.jpg" />
+    <EmbeddedResource Include="Resources\crest.png" LogicalName="solostone.launcher.crest.png" />
+    <EmbeddedResource Include="Resources\Marcellus-Regular.ttf" LogicalName="solostone.launcher.marcellus.ttf" />
+    <EmbeddedResource Include="Resources\CinzelDecorative-Bold.ttf" LogicalName="solostone.launcher.cinzel.ttf" />
+    <EmbeddedResource Include="Resources\bg_anime.jpg" LogicalName="solostone.launcher.bg_anime.jpg" />
+    <EmbeddedResource Include="Resources\bg_frost.jpg" LogicalName="solostone.launcher.bg_frost.jpg" />
+    <EmbeddedResource Include="Resources\bg_ember.jpg" LogicalName="solostone.launcher.bg_ember.jpg" />
+    <EmbeddedResource Include="Resources\crest_anime.png" LogicalName="solostone.launcher.crest_anime.png" />
+    <EmbeddedResource Include="Resources\crest_frost.png" LogicalName="solostone.launcher.crest_frost.png" />
+    <EmbeddedResource Include="Resources\crest_ember.png" LogicalName="solostone.launcher.crest_ember.png" />
   </ItemGroup>
 </Project>
