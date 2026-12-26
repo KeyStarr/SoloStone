@@ -878,6 +878,7 @@ namespace SabberStoneCore.Model
 
 			// Run modes: mana crystals before the first turn, and loadout cards set aside to resolve with Start of Game.
 			ApplyStartingMana(Player1, _gameConfig.Player1StartingMana);
+			ApplyExtraOpeningDraws(_gameConfig.Player1ExtraOpeningDraws);
 			ApplyStartingMana(Player2, _gameConfig.Player2StartingMana);
 			StartOfGameRules.AddLoadout(Player1, _gameConfig.Player1Loadout, passiveSlots, slottedCards);
             if (slotIds != null || passiveSlots != null)
@@ -1036,6 +1037,13 @@ namespace SabberStoneCore.Model
 			}
 		}
 
+		// Opening cards a run mode deals a player after Mulligan resolves (Tea Time's "draw 2 extra cards
+		// for the next boss only"); validated like starting mana so a bad run config fails fast.
+		private static void ApplyExtraOpeningDraws(int draws)
+		{
+			if (draws < 0 || draws > 10) throw new ArgumentOutOfRangeException(nameof(draws), "Extra opening draws must be 0..10.");
+		}
+
 		private bool IsTavernEncounter => _players.Any(p => AdventureTavernRules.IsHost(p.Hero?.Card));
 
 		/// <summary>
@@ -1057,7 +1065,9 @@ namespace SabberStoneCore.Model
 				{
 					// Reserve normal slots before drawing. Questlines can lack QUEST, and a
 					// Sidequest may have IsQuest for effect processing. Preserve deck order within each group.
-					int slots = (p == FirstPlayer ? 3 : 4) + (p == Player1 ? _gameConfig.Player1ExtraOpeningDraws : 0);
+					// Mulligan always deals the normal cardinality; bonus opening draws are delivered after
+					// Mulligan resolves (MainBegin), so the choice never includes them.
+					int slots = p == FirstPlayer ? 3 : 4;
 					var reserved = p.DeckZone.Where(q => q is Spell && q.Card[GameTag.SIDEQUEST] == 0
 						&& (q.Card[GameTag.QUEST] != 0 || q.Card[QuestRules.QuestlineTag] != 0)
                         && !StartOfGameRules.Excluded(q))
@@ -1139,6 +1149,34 @@ namespace SabberStoneCore.Model
 			//Generic.DrawCard(FirstPlayer.Opponent, Cards.FromId("GAME_005"));
 
 			TurnQueueRules.CaptureMulliganHand(this);
+
+			// Run modes deal bonus opening cards (Tea Time's "draw 2 extra cards for the next boss only")
+			// after Mulligan resolves, with the ordinary draw machinery inside its own history block, so
+			// Cast-When-Drawn, hand-full burn, fatigue and native wire packets project cleanly. Respect
+			// Start-of-Game opening exclusions so cards with pending Start-of-Game draw callbacks are never
+			// pulled early, and stop setup immediately if lethal fatigue completes the game.
+			if (!IsTavernEncounter && !BossRules.DrawsNothing(Player1)
+				&& !_gameConfig.Player1SkipOpeningDraws && _gameConfig.Player1ExtraOpeningDraws > 0)
+			{
+				ApplyExtraOpeningDraws(_gameConfig.Player1ExtraOpeningDraws);
+				if (History)
+					PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, Id, "", -1, 0, effectIndex: -1));
+				for (int i = 0; i < _gameConfig.Player1ExtraOpeningDraws && State != State.COMPLETE; i++)
+				{
+					if (Player1.DeckZone.IsEmpty) Generic.Draw(Player1);
+					else if (StartOfGameRules.OpeningBlocked(Player1)) break;
+					else Generic.Draw(Player1, StartOfGameRules.PickForDeal(Player1));
+					if (Player1.Hero.IsDead || Player2.Hero.IsDead) DeathProcessingAndAuraUpdate();
+				}
+				if (History)
+					PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+				if (State == State.COMPLETE)
+				{
+					NextStep = Step.FINAL_GAMEOVER;
+					return;
+				}
+			}
+
 			StartOfGameRules.Resolve(this);
 			AddStartingHand(Player1);
 			AddStartingHand(Player2);

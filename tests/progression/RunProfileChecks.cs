@@ -291,6 +291,13 @@ internal static class RunProfileChecks
             var boss = profile.BeginRunFight(normalEngine);
             var spec = boss.Encounter.ToSpec(book);
             Check(spec.NpcStartingHealth == 96 && spec.PlayerStartingMana == 1 && spec.PlayerExtraDraws == 1, "tavern edits reach next boss setup");
+            var interrupted = profile.ResolveRunFight(normalEngine, boss.Id, RunFightResult.Interrupted);
+            Check(interrupted.NextBossBonusMana == 1 && interrupted.NextBossExtraDraws == 1,
+                "an interrupted fight keeps the boss bonuses for the retry");
+            boss = profile.BeginRunFight(normalEngine);
+            spec = boss.Encounter.ToSpec(book);
+            Check(spec.PlayerExtraDraws == 1 && spec.PlayerStartingMana == 1,
+                "the retry delivers the boss bonuses again (still once per fight)");
             var escaped = profile.ResolveRunFight(normalEngine, boss.Id, RunFightResult.Escaped, out xp, remainingBossHealth: 64);
             Check(escaped.TavernFromEscape && escaped.PendingTavernId == "escaped" && escaped.NextBossBonusMana == 0
                 && escaped.BossesDefeated == 1 && xp.ClassXpAfter == xp.ClassXpBefore && escaped.Offer == null, "escape checkpoints and consumes bonuses with no win, loot or XP");
