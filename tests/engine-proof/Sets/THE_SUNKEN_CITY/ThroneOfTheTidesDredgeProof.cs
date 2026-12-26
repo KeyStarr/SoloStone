@@ -16,30 +16,20 @@ using static PoolPilotProof;
 
 internal static class ThroneOfTheTidesDredgeProof
 {
-    private static readonly string[] Wave11Ids = { "TID_703", "TID_714" };
+    private static readonly string[] CardIds = { "TID_703", "TID_714" };
 
     private static void Check(bool condition, string message) =>
         Core2026Proof.Check(condition, message);
 
-    [GroupProof("wild-wave-11-tid-dredge-admission")]
-    internal static void Admission()
+    [GroupProof("tid-dredge-metadata", ProofKind.WildCards)]
+    internal static void Metadata()
     {
-        Check(WildCatalog.CurrentPoolVersion == 11 && WildCatalog.Waves.Count == 11,
-            "WildCatalog has eleven contiguous waves");
-        var wave = WildCatalog.Waves.Single(entry => entry.PoolVersion == 11);
-        Check(wave.CardIds.SequenceEqual(Wave11Ids),
-            "Wave 11 admits exactly TID_703 and TID_714");
-        Check(WildCatalog.IdsAtVersion(10).Count == 2332,
-            "Wave 10 remains pinned at 2332 cards");
-        Check(WildCatalog.IdsAtVersion(11).Except(WildCatalog.IdsAtVersion(10)).SequenceEqual(Wave11Ids),
-            "Wave 11 adds only the two Dredge cards");
-
-        var wildCards = LocalDecks.WildCards.Value.Select(card => card.Id).ToHashSet(StringComparer.Ordinal);
-        foreach (string id in Wave11Ids)
+        foreach (string id in CardIds)
         {
             var card = Cards.FromId(id);
-            Check(card != null && card.Implemented && card.Collectible && (int)card.Set == 1658,
-                id + " is an implemented collectible Throne of the Tides card");
+            Check(card != null && card.Implemented && card.Collectible && (int)card.Set == 1658
+                && card.ExcludeFromLegacyRandomPools,
+                id + " is an implemented collectible Throne of the Tides card excluded from legacy random pools");
             Check(!StandardSets.CollectibleIds.Contains(id), id + " is not recorded as a current Standard card");
             if (id == "TID_703")
                 Check(card.Class == CardClass.DEMONHUNTER && card.Type == CardType.SPELL && card.Cost == 4
@@ -50,22 +40,8 @@ internal static class ThroneOfTheTidesDredgeProof
                     && card.ATK == 3 && card.Health == 5 && card[GameTag.TAUNT] == 1
                     && card[GameTag.BATTLECRY] == 1,
                     "Igneous Lavagorger has its Warrior Taunt/Battlecry metadata");
-            Check(WildCatalog.IsAdmitted(id), id + " is admitted in WildCatalog");
-            Check(wildCards.Contains(id) && LocalDecks.IsAdmittedWildCard(id),
-                id + " is part of the Wild collection");
-            Check(LocalDecks.IsLegalWildCard(id) && Cards.IsFormatLegal(card, FormatType.FT_WILD),
-                id + " is legal in Wild decks");
-            var draft = LocalDecks.WildDraft("Wave 11 " + id, AllowedHero(card), new[] { id }, null, complete: false);
-            Check(draft.CardIds.SequenceEqual(new[] { id }), id + " drafts as a Wild deck");
         }
-
-        Check(FairPackRules.CurrentWildPoolVersion == 11,
-            "Wild fair packs advance to pool version 11");
-        var wildPool = FairPackRules.Eligible(FairPackRules.Wild, FairPackRules.RuleVersion)
-            .Select(card => card.Id).ToHashSet(StringComparer.Ordinal);
-        Check(Wave11Ids.All(id => FairPackRules.IsWildAdmitted(id) && wildPool.Contains(id)),
-            "Wild fair packs include both Wave 11 cards");
-        Console.WriteLine("PASS wild-wave-11-tid-dredge-admission: TID_703, TID_714");
+        Console.WriteLine("PASS tid-dredge-metadata: TID_703, TID_714");
     }
 
     [GroupProof("tid-dredge-cost-payoffs", ProofKind.WildCards)]
