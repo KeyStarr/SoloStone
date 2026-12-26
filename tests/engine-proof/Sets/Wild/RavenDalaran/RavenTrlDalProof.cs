@@ -53,10 +53,7 @@ public static class RavenTrlDalProof
         {
             var card = Cards.FromId(id);
             var fact = CardLoader.Build(facts[id], overlay: false);
-            string expectedText = id == "DAL_721"
-                ? "[x]At the end of your turn,\nresurrect another friendly\nUndead minion."
-                : fact.Text;
-            Check(card.Implemented && card.AssetId == fact.AssetId && card.Name == fact.Name && card.Text == expectedText
+            Check(card.Implemented && card.AssetId == fact.AssetId && card.Name == fact.Name && card.Text == fact.Text
                 && card.Cost == cost && card.ATK == attack && card.Health == health,
                 $"{id} implementation, Violet Hold text and printed stats");
         }
