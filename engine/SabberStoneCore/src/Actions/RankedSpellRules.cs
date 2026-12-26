@@ -40,18 +40,27 @@ namespace SabberStoneCore.Actions
         public static bool IsRankedSpell(Card card) => card != null && ByCardId.ContainsKey(card.Id);
 
         /// <summary>
+        /// Resolves the rank a Ranked spell card definition should have for the owner's current maximum Mana.
+        /// Non-ranked cards and already-current or higher ranks are returned unchanged.
+        /// </summary>
+        public static Card ResolveForMana(Controller controller, Card card)
+        {
+            if (controller == null || card == null || !ByCardId.TryGetValue(card.Id, out var info)) return card;
+            int target = controller.BaseMana >= Rank3Mana ? 2
+                : controller.BaseMana >= Rank2Mana ? 1 : 0;
+            return target > info.Rank ? Cards.FromId(info.Ranks[target]) : card;
+        }
+
+        /// <summary>
         /// Upgrades a Ranked spell in its owner's hand or deck to the highest rank the owner's maximum Mana has
         /// reached. Non-ranked cards, other zones and already-current ranks are left untouched.
         /// </summary>
         public static IPlayable UpgradeForMana(IPlayable card)
         {
             if (card == null || !(card.Zone is HandZone || card.Zone is DeckZone)) return card;
-            if (!ByCardId.TryGetValue(card.Card.Id, out var info)) return card;
-
-            int target = card.Controller.BaseMana >= Rank3Mana ? 2
-                : card.Controller.BaseMana >= Rank2Mana ? 1 : 0;
-            if (target <= info.Rank) return card;
-            return Generic.ChangeEntity(card.Controller, card, Cards.FromId(info.Ranks[target]), false);
+            var upgraded = ResolveForMana(card.Controller, card.Card);
+            if (upgraded == card.Card) return card;
+            return Generic.ChangeEntity(card.Controller, card, upgraded, false);
         }
 
         public static IPlayable OnZoneEntered(IPlayable card) => UpgradeForMana(card);

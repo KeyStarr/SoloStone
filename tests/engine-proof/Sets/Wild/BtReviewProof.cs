@@ -194,8 +194,8 @@ internal static class BtReviewProof
         var game = NewGame(CardClass.SHAMAN);
         Check(Cards.RandomPool(game, PoolDestination.Hand).ClassOnly(CardClass.DEMONHUNTER)
             .Any(c => c.Id == "BT_922"), "modern Wild still generates Umberwing");
-        Check(Cards.RandomPool(game, PoolDestination.Hand).ClassOnly(CardClass.DEMONHUNTER)
-            .Any(c => c.Id == "BAR_891"), "modern Wild includes Fury without changing legacy replay");
+        Check(!Cards.RandomPool(game, PoolDestination.Hand).ClassOnly(CardClass.DEMONHUNTER)
+            .Any(c => c.Id == "BAR_891"), "modern Wild stays closed to Fury until Wave 12 admission");
         var p = game.Player1;
         var soldier = Entity.FromCard(p, Cards.FromId("CATA_565t"));
         HeraldRules.ConfigureSummon(soldier, 2);

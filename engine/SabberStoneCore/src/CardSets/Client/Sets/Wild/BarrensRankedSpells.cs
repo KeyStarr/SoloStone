@@ -141,7 +141,34 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         }
 
         private static ISimpleTask FreezeRandomEnemies(int amount) =>
-            ComplexTask.Create(new RandomTask(amount, EntityType.OP_MINIONS), ComplexTask.Freeze(EntityType.STACK));
+            new CustomTask((game, controller, source, target, stack) =>
+            {
+                var pool = controller.Opponent.BoardZone.Interactable
+                    .Where(m => !m.IsDead && !m.IsFrozen)
+                    .ToList();
+                if (pool.Count == 0) return;
+
+                int count = Math.Min(amount, pool.Count);
+                bool random = pool.Count > count;
+                var picked = new List<IPlayable>(count);
+                if (!random)
+                {
+                    picked.AddRange(pool);
+                }
+                else
+                {
+                    for (int i = 0; i < count; i++)
+                    {
+                        int index = game.Random.Next(pool.Count);
+                        picked.Add(pool[index]);
+                        pool.RemoveAt(index);
+                    }
+                    game.OnRandomHappened(true);
+                }
+                if (game.History) game.PowerHistory.SelectTargets(picked);
+                ComplexTask.Freeze(EntityType.STACK).Process(game, controller, source, target,
+                    new TaskStack { Playables = picked });
+            });
 
         private static ISimpleTask BuffRandomFriendlyMinions(int amount) =>
             ComplexTask.Create(new RandomTask(amount, EntityType.MINIONS),

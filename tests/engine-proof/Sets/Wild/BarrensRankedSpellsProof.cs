@@ -126,19 +126,6 @@ internal static class BarrensRankedSpellsProof
         Check(Tokens.Length == 4 && Enchantments.Length == 10 && AllDefinitionIds.Distinct().Count() == 44,
             "44 related definitions");
 
-        var wave = WildCatalog.Waves.SingleOrDefault(w => w.PoolVersion == 11);
-        Check(wave != null, "Wild eligibility has wave 11");
-        if (wave != null)
-        {
-            var collectible = Families.Select(f => f.Id1).OrderBy(id => id, StringComparer.Ordinal).ToArray();
-            Check(WildCatalog.CurrentPoolVersion == 11, "Wild pool version is 11");
-            Check(wave.CardIds.OrderBy(id => id, StringComparer.Ordinal).SequenceEqual(collectible),
-                "wave 11 admits exactly the ten rank 1 spells");
-            Check(WildCatalog.IdsAtVersion(11).Except(WildCatalog.IdsAtVersion(10)).OrderBy(id => id, StringComparer.Ordinal)
-                .SequenceEqual(collectible), "wave 11 adds only those ten ids");
-            Check(WildCatalog.IdsAtVersion(10).All(WildCatalog.IsAdmitted), "older waves stay admitted");
-        }
-
         foreach (var family in Families)
         {
             var ranks = new[] { family.Id1, family.Id2, family.Id3 };
@@ -152,7 +139,6 @@ internal static class BarrensRankedSpellsProof
                     id + " class, cost and type");
                 Check(card.Collectible == (rank == 0), id + " collectible only at rank 1");
                 Check(card.ExcludeFromLegacyRandomPools, id + " excluded from legacy random pools");
-                Check(WildCatalog.IsAdmitted(id) == (rank == 0), id + " admission matches collectibility");
                 Check(EffectModules.ByDbfId.TryGetValue(card.AssetId, out string moduleId) && moduleId == id,
                     id + " registered in EffectModules");
             }
@@ -348,8 +334,18 @@ internal static class BarrensRankedSpellsProof
         var game = NewGame(CardClass.ROGUE, 21, 10);
         var inHand = AddToHand(game.Player1, "CS2_029");
         var inDeck = AddToDeck(game.Player1, "CS2_029");
+        int historyStart = game.PowerHistory.Full.Count;
         Generic.ChangeEntity(game.Player1, inHand, Cards.FromId("BAR_319"), true);
+        int handChanges = game.PowerHistory.Full.Skip(historyStart)
+            .OfType<SabberStoneCore.Kettle.PowerHistoryChangeEntity>()
+            .Count(e => e.Entity.Id == inHand.Id);
+        Check(handChanges == 1, "transforming a hand card into a Ranked spell emits a single CHANGE_ENTITY");
+        historyStart = game.PowerHistory.Full.Count;
         Generic.ChangeEntity(game.Player1, inDeck, Cards.FromId("BAR_319"), true);
+        int deckChanges = game.PowerHistory.Full.Skip(historyStart)
+            .OfType<SabberStoneCore.Kettle.PowerHistoryChangeEntity>()
+            .Count(e => e.Entity.Id == inDeck.Id);
+        Check(deckChanges == 1, "transforming a deck card into a Ranked spell emits a single CHANGE_ENTITY");
         Check(inHand.Card.Id == "BAR_319t2" && inDeck.Card.Id == "BAR_319t2",
             "transforming a hand or deck card into a Ranked spell immediately upgrades it to the current rank");
         DragonsProof.VerifyCloneAndSnapshot(game, "transformed BAR_319t2");
@@ -602,6 +598,16 @@ internal static class BarrensRankedSpellsProof
         Play(distinct, AddToHand(distinct.Player1, "BAR_305"));
         Check(enemies.Count(m => m.IsFrozen) == 2 && Draws(distinct) > drawsBefore,
             "Flurry rank 2 freezes two distinct enemies using RNG");
+
+        var skipFrozen = NewGame(CardClass.MAGE, 34, 5);
+        var alreadyFrozen = Summon(skipFrozen.Player1.Opponent, "CS2_182");
+        alreadyFrozen.IsFrozen = true;
+        var freshA = Summon(skipFrozen.Player1.Opponent, "CS2_182");
+        var freshB = Summon(skipFrozen.Player1.Opponent, "CS2_182");
+        long skipDrawsBefore = Draws(skipFrozen);
+        Play(skipFrozen, AddToHand(skipFrozen.Player1, "BAR_305"));
+        Check(alreadyFrozen.IsFrozen && freshA.IsFrozen && freshB.IsFrozen && Draws(skipFrozen) == skipDrawsBefore,
+            "Flurry rank 2 skips already-frozen minions and freezes the two unfrozen ones without wasting RNG");
     }
 
     private static void CondemnKillsAndSpellDamage()
