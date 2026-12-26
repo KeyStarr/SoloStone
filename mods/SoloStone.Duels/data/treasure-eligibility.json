@@ -1,0 +1,38 @@
+{
+  "about": "0.26 treasure eligibility (src\\Core\\TreasureEligibility.cs). Treasures without a rule use gate AUTO: their own condition clauses (TreasureFit) name what they need. Gates: BROAD, DEPENDENT (needs >= minActivators deck cards / sources that USE one of 'needs'), SELF_STARTER (own activators; needs a non-empty 'selfPool' for the run's classes), HERO_POWER (needs the capability 'heroPower', plus 'needs' when given), DISABLED. Need keys: tribe:X, school:X, kw:X, type:X, class:X, cost>=N, legendary_minion, neutral_minion, minion, spell, freeze, or an engine mechanic (kindred, herald, shatter, colossal, prepare, assemble, imbue, darkgift, rewind, fabled, quest, chooseone, discover, discover_minion, corpse_spend, dredge, bribe, secret). A copy in BepInEx\\SoloStone.Duels\\treasure-eligibility.json overrides this file.",
+  "diagnostics": true,
+  "thresholds": { "softUnder": 3, "oneActivatorWeight": 0.35, "perActivator": 0.2, "baseWeight": 0.3, "maxWeight": 1.5, "broadWeight": 0.7, "selfStarterWeight": 0.7 },
+  "alwaysBlocked": ["PVPDR_GUEST_Diablot6s4"],
+  "rules": [
+    { "id": "PVPDR_GUEST_Diablot6s4", "name": "Black Soulstone", "gate": "DISABLED", "notes": "disabled by the user in this installation" },
+
+    { "id": "LOOT_998k", "name": "Golden Kobold", "gate": "BROAD", "notes": "creates its own Legendary minions" },
+    { "id": "PVPDR_SCH_Active19", "name": "Canopic Jars", "gate": "BROAD", "notes": "gives Deathrattles that summon Legendaries itself" },
+    { "id": "PVPDR_SCH_Active56", "name": "Wish", "gate": "BROAD", "notes": "fills the board with Legendaries itself" },
+    { "id": "PVPDR_SCH_Active45", "name": "Butch", "gate": "BROAD", "notes": "a Rush minion; Beast deaths only grow it" },
+    { "id": "PVPDR_SCH_Active48", "name": "Clockwork Assistant", "gate": "BROAD", "notes": "a minion; spells cast only grow it" },
+    { "id": "PVPDR_SCH_Active08", "name": "Party Portal", "gate": "DEPENDENT", "needs": ["spell"], "minActivators": 2, "notes": "triggers on spells cast" },
+
+    { "id": "LOOTA_846", "name": "Battle Totem", "gate": "DEPENDENT", "needs": ["kw:BATTLECRY"], "notes": "Battlecries trigger twice" },
+    { "id": "PVPDR_AV_Passive06", "name": "Expedited Burial", "gate": "DEPENDENT", "needs": ["kw:DEATHRATTLE"], "notes": "changes Deathrattle minions" },
+    { "id": "PVPDR_BAR_Passive04", "name": "Avenging Armaments", "gate": "DEPENDENT", "needs": ["kw:DIVINE_SHIELD"], "notes": "a minion must lose a Divine Shield" },
+    { "id": "PVPDR_BAR_Passive03", "name": "Righteous Reserves", "gate": "DEPENDENT", "needs": ["kw:DIVINE_SHIELD"] },
+    { "id": "PVPDR_RLK_Passive02", "name": "Blood Shields", "gate": "DEPENDENT", "needs": ["corpse_spend"], "notes": "spending Corpses, not just having them" },
+    { "id": "PVPDR_RLK_Passive03", "name": "Ghouls Rush In", "gate": "DEPENDENT", "needs": ["corpse_spend"], "notes": "spending Corpses, not just having them" },
+    { "id": "PVPDR_RLK_Passive01", "name": "Cadaver Collector", "gate": "DEPENDENT", "needs": ["class:DEATHKNIGHT"], "minActivators": 3, "notes": "Corpses are gained by a Death Knight" },
+    { "id": "PVPDR_RLK_Passive04", "name": "Cold Feet Pact", "gate": "DEPENDENT", "needs": ["class:DEATHKNIGHT"], "minActivators": 3, "notes": "Corpse total of a Death Knight" },
+    { "id": "PVPDR_TSC_Passive1", "name": "Edge of Dredge", "gate": "DEPENDENT", "needs": ["dredge"], "notes": "an actual Dredge effect" },
+    { "id": "PVPDR_BAR_Passive07", "name": "Open the Doorways", "gate": "DEPENDENT", "needs": ["discover"] },
+    { "id": "PVPDR_BAR_Passive08", "name": "Orb of Revelation", "gate": "DEPENDENT", "needs": ["discover"] },
+    { "id": "PVPDR_SCH_Passive34", "name": "Staking A Claim", "gate": "DEPENDENT", "needs": ["discover"], "notes": "playing a Discover card" },
+    { "id": "PVPDR_BAR_Passive20", "name": "Freeze Solid", "gate": "DEPENDENT", "needs": ["freeze"], "notes": "an effect that actually Freezes" },
+    { "id": "PVPDR_BAR_Passive21", "name": "Arctic Armor", "gate": "DEPENDENT", "needs": ["freeze"] },
+    { "id": "PVPDR_AV_Passive28", "name": "Ring of Black Ice", "gate": "DEPENDENT", "needs": ["freeze"] },
+    { "id": "PVPDR_TSC_Passive6", "name": "Forgotten Depths", "gate": "SELF_STARTER", "selfPool": "colossal", "notes": "puts 2 Colossal minions of the class into the deck" },
+    { "id": "PVPDR_REV_Passive1", "name": "Location, Location, Location!", "gate": "SELF_STARTER", "selfPool": "location", "notes": "a Location of the class" },
+    { "id": "PVPDR_SCH_Passive06", "name": "Mysterious Tome", "gate": "SELF_STARTER", "selfPool": "secret", "notes": "plays 2 random Secrets" },
+    { "id": "PVPDR_SW_Passive_06", "name": "Legendary Loot", "gate": "SELF_STARTER", "selfPool": "legendary_weapon", "notes": "Discover a Legendary weapon" },
+    { "id": "PVPDR_SCH_Active10", "name": "Archmage Staff", "gate": "BROAD", "notes": "adds Mage spells itself" },
+    { "id": "PVPDR_TSC_Passive3", "name": "Optimized Polarity", "gate": "DEPENDENT", "needs": ["tribe:MECHANICAL"], "notes": "a non-Magnetic Mech; the treasure supplies the Magnetic ones" }
+  ]
+}

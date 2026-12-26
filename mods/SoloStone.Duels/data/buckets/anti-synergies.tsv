@@ -1,0 +1,364 @@
+# Duels 0.24 anti-synergies (exact-text rules). card_b "*MINION*" / "*SPELL*" / "*DUPLICATE*" = a deck rule.
+card_a	card_b	kind
+TIME_443	*MINION*	Conflicting deck requirement
+TIME_446	*MINION*	Conflicting deck requirement
+TIME_448	*MINION*	Conflicting deck requirement
+TIME_449	*MINION*	Conflicting deck requirement
+CATA_490	BE_207	Interferes with combo consistency
+CATA_490	BE_728	Interferes with combo consistency
+CATA_490	CS3_025	Interferes with combo consistency
+CATA_490	EDR_654	Interferes with combo consistency
+CATA_490	TIME_100	Interferes with combo consistency
+CATA_897	BE_207	Interferes with combo consistency
+CATA_897	BE_571	Interferes with combo consistency
+CATA_897	BE_725	Interferes with combo consistency
+CATA_897	BE_728	Interferes with combo consistency
+CATA_897	CATA_820	Interferes with combo consistency
+CATA_897	CORE_CFM_753	Interferes with combo consistency
+CATA_897	CORE_RLK_712	Interferes with combo consistency
+CATA_897	CORE_WW_329	Interferes with combo consistency
+CATA_897	CS3_025	Interferes with combo consistency
+CATA_897	DINO_421	Interferes with combo consistency
+CATA_897	EDR_493	Interferes with combo consistency
+CATA_897	EDR_654	Interferes with combo consistency
+CATA_897	FIR_928	Interferes with combo consistency
+CATA_897	JAIL_387	Interferes with combo consistency
+CATA_897	MEND_305	Interferes with combo consistency
+CATA_897	TIME_037	Interferes with combo consistency
+CATA_897	TIME_100	Interferes with combo consistency
+CATA_897	TIME_447	Interferes with combo consistency
+CATA_897	TLC_828	Interferes with combo consistency
+CORE_EX1_310	BE_207	Interferes with combo consistency
+CORE_EX1_310	BE_728	Interferes with combo consistency
+CORE_EX1_310	CS3_025	Interferes with combo consistency
+CORE_EX1_310	EDR_654	Interferes with combo consistency
+CORE_EX1_310	TIME_100	Interferes with combo consistency
+END_016	BE_207	Interferes with combo consistency
+END_016	BE_728	Interferes with combo consistency
+END_016	CATA_820	Interferes with combo consistency
+END_016	CS3_025	Interferes with combo consistency
+END_016	EDR_654	Interferes with combo consistency
+END_016	MEND_305	Interferes with combo consistency
+END_016	TIME_100	Interferes with combo consistency
+END_016	TLC_828	Interferes with combo consistency
+FIR_906	BE_207	Interferes with combo consistency
+FIR_906	CS3_025	Interferes with combo consistency
+FIR_906	DINO_421	Interferes with combo consistency
+FIR_906	TIME_100	Interferes with combo consistency
+FIR_910	BE_207	Interferes with combo consistency
+FIR_910	CS3_025	Interferes with combo consistency
+FIR_910	TIME_100	Interferes with combo consistency
+FIR_911	BE_207	Interferes with combo consistency
+FIR_911	CS3_025	Interferes with combo consistency
+FIR_911	TIME_100	Interferes with combo consistency
+FIR_914	BE_207	Interferes with combo consistency
+FIR_914	CORE_CFM_753	Interferes with combo consistency
+FIR_914	CS3_025	Interferes with combo consistency
+FIR_914	TIME_100	Interferes with combo consistency
+FIR_916	BE_207	Interferes with combo consistency
+FIR_916	CS3_025	Interferes with combo consistency
+FIR_916	TIME_037	Interferes with combo consistency
+FIR_916	TIME_100	Interferes with combo consistency
+FIR_916	TIME_447	Interferes with combo consistency
+JAIL_303	BE_207	Interferes with combo consistency
+JAIL_303	BE_728	Interferes with combo consistency
+JAIL_303	CS3_025	Interferes with combo consistency
+JAIL_303	EDR_654	Interferes with combo consistency
+JAIL_303	TIME_100	Interferes with combo consistency
+JAIL_887	BE_207	Interferes with combo consistency
+JAIL_887	BE_571	Interferes with combo consistency
+JAIL_887	BE_725	Interferes with combo consistency
+JAIL_887	BE_728	Interferes with combo consistency
+JAIL_887	CATA_820	Interferes with combo consistency
+JAIL_887	CORE_CFM_753	Interferes with combo consistency
+JAIL_887	CORE_RLK_712	Interferes with combo consistency
+JAIL_887	CORE_WW_329	Interferes with combo consistency
+JAIL_887	CS3_025	Interferes with combo consistency
+JAIL_887	DINO_421	Interferes with combo consistency
+JAIL_887	EDR_493	Interferes with combo consistency
+JAIL_887	EDR_654	Interferes with combo consistency
+JAIL_887	FIR_928	Interferes with combo consistency
+JAIL_887	JAIL_387	Interferes with combo consistency
+JAIL_887	MEND_305	Interferes with combo consistency
+JAIL_887	TIME_037	Interferes with combo consistency
+JAIL_887	TIME_100	Interferes with combo consistency
+JAIL_887	TIME_447	Interferes with combo consistency
+JAIL_887	TLC_828	Interferes with combo consistency
+TIME_008	BE_207	Interferes with combo consistency
+TIME_008	BE_728	Interferes with combo consistency
+TIME_008	CS3_025	Interferes with combo consistency
+TIME_008	EDR_654	Interferes with combo consistency
+TIME_008	TIME_100	Interferes with combo consistency
+TIME_042	BE_207	Interferes with combo consistency
+TIME_042	CATA_820	Interferes with combo consistency
+TIME_042	CS3_025	Interferes with combo consistency
+TIME_042	MEND_305	Interferes with combo consistency
+TIME_042	TIME_100	Interferes with combo consistency
+TIME_042	TLC_828	Interferes with combo consistency
+TLC_463	BE_207	Interferes with combo consistency
+TLC_463	BE_728	Interferes with combo consistency
+TLC_463	CS3_025	Interferes with combo consistency
+TLC_463	EDR_654	Interferes with combo consistency
+TLC_463	TIME_100	Interferes with combo consistency
+TLC_466	BE_207	Interferes with combo consistency
+TLC_466	BE_728	Interferes with combo consistency
+TLC_466	CS3_025	Interferes with combo consistency
+TLC_466	EDR_654	Interferes with combo consistency
+TLC_466	TIME_100	Interferes with combo consistency
+TLC_603	BE_207	Interferes with combo consistency
+TLC_603	BE_571	Interferes with combo consistency
+TLC_603	BE_725	Interferes with combo consistency
+TLC_603	BE_728	Interferes with combo consistency
+TLC_603	CATA_820	Interferes with combo consistency
+TLC_603	CORE_CFM_753	Interferes with combo consistency
+TLC_603	CORE_RLK_712	Interferes with combo consistency
+TLC_603	CORE_WW_329	Interferes with combo consistency
+TLC_603	CS3_025	Interferes with combo consistency
+TLC_603	DINO_421	Interferes with combo consistency
+TLC_603	EDR_493	Interferes with combo consistency
+TLC_603	EDR_654	Interferes with combo consistency
+TLC_603	FIR_928	Interferes with combo consistency
+TLC_603	JAIL_387	Interferes with combo consistency
+TLC_603	MEND_305	Interferes with combo consistency
+TLC_603	TIME_037	Interferes with combo consistency
+TLC_603	TIME_100	Interferes with combo consistency
+TLC_603	TIME_447	Interferes with combo consistency
+TLC_603	TLC_828	Interferes with combo consistency
+CATA_526	END_004	Mutually exclusive strategies
+CATA_582	CATA_581	Mutually exclusive strategies
+CATA_582	TIME_715	Mutually exclusive strategies
+CORE_AT_123	CATA_138	Mutually exclusive strategies
+CORE_AT_123	CATA_581	Mutually exclusive strategies
+CORE_AT_123	END_004	Mutually exclusive strategies
+CORE_AT_123	TIME_715	Mutually exclusive strategies
+CORE_NEW1_020	CATA_138	Mutually exclusive strategies
+CORE_NEW1_020	CATA_581	Mutually exclusive strategies
+CORE_NEW1_020	END_004	Mutually exclusive strategies
+CORE_NEW1_020	TIME_715	Mutually exclusive strategies
+CORE_NEW1_021	CATA_138	Mutually exclusive strategies
+CORE_NEW1_021	CATA_581	Mutually exclusive strategies
+CORE_NEW1_021	END_004	Mutually exclusive strategies
+CORE_NEW1_021	TIME_715	Mutually exclusive strategies
+EDR_570	CATA_581	Mutually exclusive strategies
+EDR_570	TIME_715	Mutually exclusive strategies
+EDR_820	END_004	Mutually exclusive strategies
+JAIL_307	CATA_581	Mutually exclusive strategies
+JAIL_307	TIME_715	Mutually exclusive strategies
+TIME_714	CATA_581	Mutually exclusive strategies
+TIME_714	TIME_715	Mutually exclusive strategies
+TLC_478	CATA_581	Mutually exclusive strategies
+TLC_478	TIME_715	Mutually exclusive strategies
+TLC_601	CATA_581	Mutually exclusive strategies
+TLC_601	TIME_715	Mutually exclusive strategies
+BE_283	BE_325	Rune conflict
+BE_283	BE_571	Rune conflict
+BE_283	BE_780	Rune conflict
+BE_283	CATA_465	Rune conflict
+BE_283	CATA_469	Rune conflict
+BE_283	CATA_471	Rune conflict
+BE_283	EDR_812	Rune conflict
+BE_283	EDR_813	Rune conflict
+BE_283	EDR_815	Rune conflict
+BE_283	EDR_818	Rune conflict
+BE_283	FIR_951	Rune conflict
+BE_283	JAIL_450	Rune conflict
+BE_283	JAIL_454	Rune conflict
+BE_283	TIME_610	Rune conflict
+BE_283	TIME_611	Rune conflict
+BE_283	TIME_615	Rune conflict
+BE_283	TIME_617	Rune conflict
+BE_283	TLC_401	Rune conflict
+BE_283	TLC_432	Rune conflict
+BE_283	TLC_433	Rune conflict
+BE_283	TLC_435	Rune conflict
+BE_283	TLC_439	Rune conflict
+BE_283	TLC_440	Rune conflict
+BE_285	BE_780	Rune conflict
+BE_285	CATA_465	Rune conflict
+BE_285	CATA_469	Rune conflict
+BE_285	CATA_471	Rune conflict
+BE_285	EDR_815	Rune conflict
+BE_285	EDR_818	Rune conflict
+BE_285	FIR_951	Rune conflict
+BE_285	JAIL_450	Rune conflict
+BE_285	TIME_610	Rune conflict
+BE_285	TIME_611	Rune conflict
+BE_285	TIME_617	Rune conflict
+BE_285	TLC_401	Rune conflict
+BE_285	TLC_432	Rune conflict
+BE_285	TLC_435	Rune conflict
+BE_285	TLC_439	Rune conflict
+BE_285	TLC_440	Rune conflict
+BE_287	BE_325	Rune conflict
+BE_287	BE_571	Rune conflict
+BE_287	BE_780	Rune conflict
+BE_287	CATA_465	Rune conflict
+BE_287	CATA_469	Rune conflict
+BE_287	CATA_471	Rune conflict
+BE_287	EDR_812	Rune conflict
+BE_287	EDR_813	Rune conflict
+BE_287	EDR_815	Rune conflict
+BE_287	EDR_818	Rune conflict
+BE_287	FIR_951	Rune conflict
+BE_287	JAIL_450	Rune conflict
+BE_287	JAIL_454	Rune conflict
+BE_287	TIME_610	Rune conflict
+BE_287	TIME_611	Rune conflict
+BE_287	TIME_615	Rune conflict
+BE_287	TIME_617	Rune conflict
+BE_287	TLC_401	Rune conflict
+BE_287	TLC_432	Rune conflict
+BE_287	TLC_433	Rune conflict
+BE_287	TLC_435	Rune conflict
+BE_287	TLC_439	Rune conflict
+BE_287	TLC_440	Rune conflict
+BE_325	CATA_465	Rune conflict
+BE_325	CATA_471	Rune conflict
+BE_325	EDR_815	Rune conflict
+BE_325	EDR_818	Rune conflict
+BE_325	FIR_951	Rune conflict
+BE_325	JAIL_450	Rune conflict
+BE_325	TIME_610	Rune conflict
+BE_571	TIME_611	Rune conflict
+BE_571	TLC_401	Rune conflict
+BE_571	TLC_435	Rune conflict
+BE_571	TLC_440	Rune conflict
+BE_780	CATA_155	Rune conflict
+BE_780	CATA_156	Rune conflict
+BE_780	CATA_465	Rune conflict
+BE_780	CATA_471	Rune conflict
+BE_780	CATA_780	Rune conflict
+BE_780	EDR_815	Rune conflict
+BE_780	EDR_817	Rune conflict
+BE_780	EDR_818	Rune conflict
+BE_780	FIR_951	Rune conflict
+BE_780	JAIL_450	Rune conflict
+BE_780	JAIL_451	Rune conflict
+BE_780	TIME_610	Rune conflict
+BE_780	TIME_611	Rune conflict
+BE_780	TLC_401	Rune conflict
+BE_780	TLC_435	Rune conflict
+BE_780	TLC_440	Rune conflict
+CATA_155	CATA_465	Rune conflict
+CATA_155	CATA_469	Rune conflict
+CATA_155	CATA_471	Rune conflict
+CATA_155	EDR_815	Rune conflict
+CATA_155	EDR_818	Rune conflict
+CATA_155	FIR_951	Rune conflict
+CATA_155	JAIL_450	Rune conflict
+CATA_155	TIME_610	Rune conflict
+CATA_155	TIME_611	Rune conflict
+CATA_155	TIME_617	Rune conflict
+CATA_155	TLC_401	Rune conflict
+CATA_155	TLC_432	Rune conflict
+CATA_155	TLC_435	Rune conflict
+CATA_155	TLC_439	Rune conflict
+CATA_155	TLC_440	Rune conflict
+CATA_156	CATA_465	Rune conflict
+CATA_156	CATA_469	Rune conflict
+CATA_156	CATA_471	Rune conflict
+CATA_156	EDR_815	Rune conflict
+CATA_156	EDR_818	Rune conflict
+CATA_156	FIR_951	Rune conflict
+CATA_156	JAIL_450	Rune conflict
+CATA_156	TIME_610	Rune conflict
+CATA_156	TIME_611	Rune conflict
+CATA_156	TIME_617	Rune conflict
+CATA_156	TLC_401	Rune conflict
+CATA_156	TLC_432	Rune conflict
+CATA_156	TLC_435	Rune conflict
+CATA_156	TLC_439	Rune conflict
+CATA_156	TLC_440	Rune conflict
+CATA_465	CATA_780	Rune conflict
+CATA_465	EDR_817	Rune conflict
+CATA_465	JAIL_451	Rune conflict
+CATA_465	TIME_611	Rune conflict
+CATA_465	TLC_401	Rune conflict
+CATA_465	TLC_435	Rune conflict
+CATA_465	TLC_440	Rune conflict
+CATA_469	CATA_780	Rune conflict
+CATA_469	EDR_817	Rune conflict
+CATA_469	JAIL_451	Rune conflict
+CATA_471	CATA_780	Rune conflict
+CATA_471	EDR_817	Rune conflict
+CATA_471	JAIL_451	Rune conflict
+CATA_471	TIME_611	Rune conflict
+CATA_471	TLC_401	Rune conflict
+CATA_471	TLC_435	Rune conflict
+CATA_471	TLC_440	Rune conflict
+CATA_780	EDR_815	Rune conflict
+CATA_780	EDR_818	Rune conflict
+CATA_780	FIR_951	Rune conflict
+CATA_780	JAIL_450	Rune conflict
+CATA_780	TIME_610	Rune conflict
+CATA_780	TIME_611	Rune conflict
+CATA_780	TIME_617	Rune conflict
+CATA_780	TLC_401	Rune conflict
+CATA_780	TLC_432	Rune conflict
+CATA_780	TLC_435	Rune conflict
+CATA_780	TLC_439	Rune conflict
+CATA_780	TLC_440	Rune conflict
+EDR_812	TIME_611	Rune conflict
+EDR_812	TLC_401	Rune conflict
+EDR_812	TLC_435	Rune conflict
+EDR_812	TLC_440	Rune conflict
+EDR_813	TIME_611	Rune conflict
+EDR_813	TLC_401	Rune conflict
+EDR_813	TLC_435	Rune conflict
+EDR_813	TLC_440	Rune conflict
+EDR_815	EDR_817	Rune conflict
+EDR_815	JAIL_451	Rune conflict
+EDR_815	TIME_611	Rune conflict
+EDR_815	TLC_401	Rune conflict
+EDR_815	TLC_435	Rune conflict
+EDR_815	TLC_440	Rune conflict
+EDR_817	EDR_818	Rune conflict
+EDR_817	FIR_951	Rune conflict
+EDR_817	JAIL_450	Rune conflict
+EDR_817	TIME_610	Rune conflict
+EDR_817	TIME_611	Rune conflict
+EDR_817	TIME_617	Rune conflict
+EDR_817	TLC_401	Rune conflict
+EDR_817	TLC_432	Rune conflict
+EDR_817	TLC_435	Rune conflict
+EDR_817	TLC_439	Rune conflict
+EDR_817	TLC_440	Rune conflict
+EDR_818	JAIL_451	Rune conflict
+EDR_818	TIME_611	Rune conflict
+EDR_818	TLC_401	Rune conflict
+EDR_818	TLC_435	Rune conflict
+EDR_818	TLC_440	Rune conflict
+FIR_951	JAIL_451	Rune conflict
+FIR_951	TIME_611	Rune conflict
+FIR_951	TLC_401	Rune conflict
+FIR_951	TLC_435	Rune conflict
+FIR_951	TLC_440	Rune conflict
+JAIL_450	JAIL_451	Rune conflict
+JAIL_450	TIME_611	Rune conflict
+JAIL_450	TLC_401	Rune conflict
+JAIL_450	TLC_435	Rune conflict
+JAIL_450	TLC_440	Rune conflict
+JAIL_451	TIME_610	Rune conflict
+JAIL_451	TIME_611	Rune conflict
+JAIL_451	TIME_617	Rune conflict
+JAIL_451	TLC_401	Rune conflict
+JAIL_451	TLC_432	Rune conflict
+JAIL_451	TLC_435	Rune conflict
+JAIL_451	TLC_439	Rune conflict
+JAIL_451	TLC_440	Rune conflict
+JAIL_454	TIME_611	Rune conflict
+JAIL_454	TLC_401	Rune conflict
+JAIL_454	TLC_435	Rune conflict
+JAIL_454	TLC_440	Rune conflict
+TIME_610	TIME_611	Rune conflict
+TIME_610	TLC_401	Rune conflict
+TIME_610	TLC_435	Rune conflict
+TIME_610	TLC_440	Rune conflict
+TIME_611	TIME_615	Rune conflict
+TIME_611	TLC_433	Rune conflict
+TIME_615	TLC_401	Rune conflict
+TIME_615	TLC_435	Rune conflict
+TIME_615	TLC_440	Rune conflict
+TLC_401	TLC_433	Rune conflict
+TLC_433	TLC_435	Rune conflict
+TLC_433	TLC_440	Rune conflict

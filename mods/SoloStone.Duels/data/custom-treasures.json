@@ -1,0 +1,747 @@
+{
+ "about": "0.26 custom passive treasures (user's English spreadsheet, text verbatim). 'host' = the client card that shows it (an unused adventure/Duels treasure card, renamed and re-texted for this treasure only). A treasure is offered only when status is 'implemented' AND its behaviour test passed (data\\duels-content-status.tsv) AND its eligibility rule allows it. 'ambiguous' = the design question in 'question' must be answered first; 'unsupported' = it cannot activate in this installation.",
+ "enabled": true,
+ "treasures": [
+  {
+   "design": "TLV-DUELS-PASSIVE-00",
+   "name": "Whisper of the Nightmare",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Passive1",
+   "text": "The first time you Discover a minion each turn, give it a random Dark Gift.",
+   "keywords": "Discover; Dark Gift",
+   "qaFlag": "NONE",
+   "host": "PVPDR_GUEST_Diablot3",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "discover_minion"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-01",
+   "name": "World Tree Sprouts",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Passive1",
+   "text": "The first time you Imbue your Hero Power each turn, use your hero power.",
+   "keywords": "Imbue; Hero Power; ",
+   "qaFlag": "CHECK_DESIGN_CHANGE",
+   "host": "PVPDR_GUEST_Diablot4",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "HERO_POWER",
+    "needs": [
+     "imbue"
+    ],
+    "heroPower": "imbue"
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-02",
+   "name": "Wisdom of the Ancients",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Passive1",
+   "text": "The first time you play a Choose One card each turn, draw a card.",
+   "keywords": "Choose One; Draw",
+   "qaFlag": "NONE",
+   "host": "PVPDR_BAR_Passive12",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "chooseone"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-03",
+   "name": "Ysera's Blessing",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Passive2",
+   "text": "The first time you Imbue your Hero Power each turn, Imbue it again.",
+   "keywords": "Imbue; Hero Power",
+   "qaFlag": "NONE",
+   "host": "PVPDR_BAR_Passive13",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "HERO_POWER",
+    "needs": [
+     "imbue"
+    ],
+    "heroPower": "imbue"
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-04",
+   "name": "Contagious Nightmare",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Passive2",
+   "text": "The first time you play a minion with a Dark Gift each turn, summon a 1/1 copy of it with active dark gift.",
+   "keywords": "Dark Gift; Copy; Summon",
+   "qaFlag": "NONE",
+   "host": "PVPDR_AV_Neutralt1",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "darkgift"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-05",
+   "name": "Nature's Unity",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Passive2",
+   "text": "Your Choose One cards have both effects combined.",
+   "keywords": "Choose One",
+   "qaFlag": "NONE",
+   "host": "PVPDR_AV_Passive33",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "chooseone"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-06",
+   "name": "Eternal Emerald Nightmare",
+   "expansion": "Into the Emerald Dream",
+   "pool": "Passive2UltraRare",
+   "text": "At the start of your turn, Discover a minion with Dark Gift. It costs (1) less.",
+   "keywords": "Discover; Dark Gift; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_AV_Neutralt2",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "SELF_STARTER",
+    "selfPool": "darkgift_minion"
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-07",
+   "name": "Primal Instinct",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Passive1",
+   "text": "Your Kindred triggers twice.",
+   "keywords": "Kindred;",
+   "qaFlag": "CHECK_DESIGN_CHANGE",
+   "host": "PVPDR_BAR_Passive09",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "kindred"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-08",
+   "name": "Explorer's Compass",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Passive1",
+   "text": "The first time you Discover a card each turn, it costs (1) less this turn.",
+   "keywords": "Discover; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_REV_Passive3",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "discover"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-09",
+   "name": "Pathfinder's Reward",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Passive1",
+   "text": "When you complete a Quest, draw 2 cards. They cost (1) less.",
+   "keywords": "Quest; Draw; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_AV_Neutralt3",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "quest_def"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-10",
+   "name": "Call of the Ancestors",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Passive2",
+   "text": "Your Kindred effects always activate, even if their requirements aren't met.",
+   "keywords": "Kindred",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SCH_Passive05",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "kindred"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-11",
+   "name": "Two Paths",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Passive2",
+   "text": "The first time you Discover a card each turn, also get a random unchosen option.",
+   "keywords": "Discover; Card Generation",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SCH_Passive10",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "discover"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-12",
+   "name": "Greatest Discovery",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Passive2",
+   "text": "When you complete a Quest, add a copy of its reward to your hand. It costs (2) less.",
+   "keywords": "Quest; Card Generation; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_AV_Neutralt4",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "quest_card"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-13",
+   "name": "Heart of the Lost City",
+   "expansion": "The Lost City of Un'Goro",
+   "pool": "Passive2UltraRare",
+   "text": "At the start of your turn, add a random Map card from The Lost City of Un'Goro to your hand. It costs (1) less this turn.",
+   "keywords": "Map; Card Generation; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_AV_Neutralt5",
+   "status": "implemented",
+   "question": "Resolved: 'Map card' = the Lost City of Un'Goro cards named '... Map' (Crypt, Cultist, Hive, Mountain, Odd, Submerged Map); any class.",
+   "rule": {
+    "gate": "SELF_STARTER",
+    "selfPool": "map"
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-14",
+   "name": "Chromie's Sands",
+   "expansion": "Across the Timeways",
+   "pool": "Passive1",
+   "text": "The first card with Rewind you play each turn costs (2) less.",
+   "keywords": "Rewind; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SCH_Passive15a1",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "rewind"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-15",
+   "name": "Corrected Mistake",
+   "expansion": "Across the Timeways",
+   "pool": "Passive1",
+   "text": "When you play card with Fabled draw a card with Fabled.",
+   "keywords": "Rewind; ",
+   "qaFlag": "TEXT_TAG_CONFLICT",
+   "host": "PVPDR_AV_Neutralt7",
+   "status": "implemented",
+   "question": "Resolved: follows the card text (Fabled), not the Rewind tag. Draws a random Fabled card from your deck; nothing when none is left. Offered only with 2+ Fabled cards.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "fabled"
+    ],
+    "minActivators": 2
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-16",
+   "name": "Legends of the Past",
+   "expansion": "Across the Timeways",
+   "pool": "Passive1",
+   "text": "Your Legendary minions have +1/+1 and cost (1) less.",
+   "keywords": "Legendary; Buff",
+   "qaFlag": "TEXT_SCOPE_MISMATCH",
+   "host": "PVPDR_AV_Neutralt8",
+   "status": "implemented",
+   "question": "Resolved: +1/+1 in hand and on the board (as 'Your X minions have +1/+1' cards); cost (1) less in hand; no floor beyond (0).",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "legendary_minion"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-17",
+   "name": "Endless Retry",
+   "expansion": "Across the Timeways",
+   "pool": "Passive2",
+   "text": "Your Rewinds keep BOTH potential outcomes",
+   "keywords": "Rewind; Copy; Card Generation",
+   "qaFlag": "CHECK_DESIGN_CHANGE",
+   "host": "PVPDR_SCH_Passive30",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "rewind"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-18",
+   "name": "Heroes of Every Era",
+   "expansion": "Across the Timeways",
+   "pool": "Passive2",
+   "text": "Your Fabled cards and the two cards bundled with each of them cost (2) less.",
+   "keywords": "Fabled; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SCH_Passive32",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "fabled"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-19",
+   "name": "Split Timeline",
+   "expansion": "Across the Timeways",
+   "pool": "Passive2",
+   "text": "The first time you play a Legendary minion each turn, summon a 1/1 copy of it.",
+   "keywords": "Legendary; Copy; Summon",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SW_Passive20",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "legendary_minion"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-20",
+   "name": "Murozond's Paradox",
+   "expansion": "Across the Timeways",
+   "pool": "Passive2UltraRare",
+   "text": "At the end of your turn, add a copy of the last non-Fabled card you played this turn to your hand. It costs (2) less, but not less than (1).",
+   "keywords": "Fabled; Copy; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SW_Passive_01",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "BROAD"
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-21",
+   "name": "Omen of Ruin",
+   "expansion": "CATACLYSM",
+   "pool": "Passive1",
+   "text": "The first time you play a card with Herald each turn, give the Soldier it summons +1/+1.",
+   "keywords": "Herald; Soldier; Buff",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SW_Passive_08",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "herald"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-22",
+   "name": "Azeroth's Integrity",
+   "expansion": "CATACLYSM",
+   "pool": "Passive1",
+   "text": "When you draw a card with Shatter, immediately reassemble it.",
+   "keywords": "Shatter; Reassemble",
+   "qaFlag": "NONE",
+   "host": "PVPDR_AV_Neutralt9",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "shatter"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-23",
+   "name": "Scales of the Aspects",
+   "expansion": "CATACLYSM",
+   "pool": "Passive1",
+   "text": "The first Dragon you play each turn gains +2/+2.",
+   "keywords": "Dragon; Buff",
+   "qaFlag": "CHECK_DESIGN_CHANGE",
+   "host": "PVPDR_SW_Passive_18",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "tribe:DRAGON"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-24",
+   "name": "Echo of the Cataclysm",
+   "expansion": "CATACLYSM",
+   "pool": "Passive2",
+   "text": "The first time you play a card with Herald each turn, summon an additional Soldier of your Colossal.",
+   "keywords": "Herald; Soldier; Summon",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SCH_ComingSoon",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "herald"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-25",
+   "name": "World Restoration",
+   "expansion": "CATACLYSM",
+   "pool": "Passive2",
+   "text": "Whenever two Shatter fragments combine in your hand, reduce the resulting card's Cost by (3).You get a copy combined Card",
+   "keywords": "Shatter; Reassemble; Cost Reduction",
+   "qaFlag": "MALFORMED_TEXT",
+   "host": "PVPDR_AV_Neutralt10",
+   "status": "implemented",
+   "question": "Resolved: the combined card costs (3) less, and you also get a copy of the combined card that also costs (3) less (user ruling 2026-11-18).",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "shatter"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-26",
+   "name": "Unstoppable Colossi",
+   "expansion": "CATACLYSM",
+   "pool": "Passive2",
+   "text": "Your Colossal minions and their appendages gain +2/+2 when summoned.",
+   "keywords": "Colossal; Appendage; Buff",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SCH_ComingSoon_Forever",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "colossal"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-27",
+   "name": "Hour of Cataclysm",
+   "expansion": "CATACLYSM",
+   "pool": "Passive2UltraRare",
+   "text": "The first time you play a card that costs (5) or more each turn, summon a random Dragon that costs (5) or less. Give it Rush.",
+   "keywords": "Dragon; Rush; Summon",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SCH_ComingSoont2",
+   "status": "implemented",
+   "question": "'costs (5) or more' is read as the card's printed Cost",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "cost>=5"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-28",
+   "name": "Hidden Stash",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Passive1",
+   "text": "The first time you Prepare a card each turn, draw a card.",
+   "keywords": "Prepare; Draw",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SCH_ComingSoont3",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "prepare"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-29",
+   "name": "Bribed Guard",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Passive1",
+   "text": "The first time you play a Bribe card each turn, add a 2 Coin to your hand.",
+   "keywords": "Bribe; Coin; Card Generation",
+   "qaFlag": "TOKEN_AMBIGUITY",
+   "host": null,
+   "status": "removed",
+   "question": "Removed from all pools by the user (2026-11-18): the installed card pool has no Bribe card. Design ID kept reserved.",
+   "rule": {
+    "gate": "DISABLED"
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-30",
+   "name": "Among the Enemy",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Passive1",
+   "text": "When you play a copy of an opponent's card for the first time in a turn, steal the original.",
+   "keywords": "Disguised; Summon",
+   "qaFlag": "TEXT_TAG_CONFLICT",
+   "host": "PVPDR_AV_Neutralt11",
+   "status": "implemented",
+   "question": "Resolved: a 'copy of an opponent's card' is a card the engine copied from an entity the opponent controls; the original is stolen where it is (board: take control; hand/deck: it leaves the opponent and you get that card in hand); nothing if it is gone. Once per turn.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "copy_opponent"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-31",
+   "name": "Flawless Plan",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Passive2",
+   "text": "Whenever you Prepare a card, reduce its Cost by an additional (3).",
+   "keywords": "Prepare; Cost Reduction",
+   "qaFlag": "CHECK_DESIGN_CHANGE",
+   "host": "PVPDR_SCH_ComingSoont4",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "prepare"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-32",
+   "name": "Double Agent",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Passive2UltraRare",
+   "text": "When you play a copy of an opponent's card, steal the original.",
+   "keywords": "; nemy Board; Copy; Summon",
+   "qaFlag": "TEXT_TAG_CONFLICT",
+   "host": "PVPDR_Toki_T1",
+   "status": "implemented",
+   "question": "Resolved: as Among the Enemy, every time (no once-per-turn limit).",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "copy_opponent"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-33",
+   "name": "Black Market",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Passive2",
+   "text": "The first time you play a Bribe card each turn, add a copy of it to your hand. It costs (1) more.",
+   "keywords": "Bribe; Copy; Cost Increase",
+   "qaFlag": "NONE",
+   "host": null,
+   "status": "removed",
+   "question": "Removed from all pools by the user (2026-11-18): the installed card pool has no Bribe card. Design ID kept reserved.",
+   "rule": {
+    "gate": "DISABLED"
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-34",
+   "name": "Escape of the Century",
+   "expansion": "Escape from Violet Hold",
+   "pool": "Passive2UltraRare",
+   "text": "At the end of your turn, reduce the Cost of the two highest-Cost cards in your hand by your unspent Mana.",
+   "keywords": "Mana; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_SCH_ComingSoont5",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "BROAD"
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-35",
+   "name": "Sculptor's Mark",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Passive1",
+   "text": "The first Assembled minion you play each turn gains Rush.",
+   "keywords": "Assemble; Rush",
+   "qaFlag": "NONE",
+   "host": "PVPDR_Toki_T2",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "assemble"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-36",
+   "name": "Whisper of the Void",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Passive1",
+   "text": "The first time one of your Old Gods uses an ability each turn, summon a 3/3 Tentacle with Taunt.",
+   "keywords": "Old God; Ability; Summon; Taunt",
+   "qaFlag": "NONE",
+   "host": "PVPDR_Toki_T3",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "oldgod"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-37",
+   "name": "Reclaimed Materials",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Passive1",
+   "text": "The first time a friendly Assembled minion dies each turn, draw a card.",
+   "keywords": "Assemble; Deathrattle-like Trigger; Draw",
+   "qaFlag": "NONE",
+   "host": "PVPDR_GUEST_Diablot2",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "assemble"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-38",
+   "name": "Double Incarnation",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Passive2",
+   "text": "The first time you play an Assembled minion each turn, summon a copy of it.",
+   "keywords": "Assemble; Copy; Summon",
+   "qaFlag": "COPY_STATS_AMBIGUITY",
+   "host": "PVPDR_Toki_T6",
+   "status": "implemented",
+   "question": "Resolved: 'summon a copy of it' = a full copy (current stats and enchantments, engine SummonCopyTask), as Disks of Legend.",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "assemble"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-39",
+   "name": "Inevitable Prophecy",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Passive2",
+   "text": "The first Old God ability you use each turn triggers twice.",
+   "keywords": "Old God; Ability; Trigger Twice",
+   "qaFlag": "NONE",
+   "host": "PVPDR_TEST_BuildDesignerB2",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "oldgod"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-40",
+   "name": "Perfect Mutation",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Passive2",
+   "text": "Whenever you Assemble a minion, also give it a random bonus: Rush, Lifesteal, or Divine Shield.",
+   "keywords": "Assemble; Rush; Lifesteal; Divine Shield",
+   "qaFlag": "NONE",
+   "host": "PVPDR_Scarlet_T2",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "DEPENDENT",
+    "needs": [
+     "assemble"
+    ]
+   }
+  },
+  {
+   "design": "TLV-DUELS-PASSIVE-41",
+   "name": "Flesh Architect",
+   "expansion": "Reign of the Black Empire",
+   "pool": "Passive2UltraRare",
+   "text": "At the start of your turn, Assemble a minion. It costs (2) less.",
+   "keywords": "Assemble; Cost Reduction",
+   "qaFlag": "NONE",
+   "host": "PVPDR_Brann_T2",
+   "status": "implemented",
+   "question": "",
+   "rule": {
+    "gate": "SELF_STARTER",
+    "selfPool": "assemble"
+   }
+  }
+ ]
+}

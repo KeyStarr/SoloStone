@@ -1,0 +1,25 @@
+{
+ "about": "Hybrid Buckets 1.0 balance configuration. Copy this file to BepInEx\\SoloStone.Duels\\buckets\\config.json to change it without rebuilding (the copy wins). Category weights are relative per run stage (stage = wins so far). Every category can be switched off with weight 0.",
+ "enabled": true,
+ "stages": [
+  {"name": "early", "minWins": 0, "maxWins": 2, "weights": {"Core": 3.0, "Archetype": 3.0, "Support": 2.0, "Expansion": 1.0, "HeroSynergy": 1.5, "Wildcard": 0.8, "LegendaryBoom": 0.0, "Custom": 0.5}},
+  {"name": "mid-early", "minWins": 3, "maxWins": 5, "weights": {"Core": 1.5, "Archetype": 3.0, "Support": 1.5, "Expansion": 2.0, "HeroSynergy": 2.5, "Wildcard": 1.0, "LegendaryBoom": 0.4, "Custom": 0.8}},
+  {"name": "mid-late", "minWins": 6, "maxWins": 8, "weights": {"Core": 1.0, "Archetype": 2.0, "Support": 1.0, "Expansion": 2.0, "HeroSynergy": 3.0, "Wildcard": 1.2, "LegendaryBoom": 0.8, "Custom": 1.2}},
+  {"name": "late", "minWins": 9, "maxWins": 12, "weights": {"Core": 0.8, "Archetype": 2.5, "Support": 1.0, "Expansion": 1.5, "HeroSynergy": 2.5, "Wildcard": 1.5, "LegendaryBoom": 1.0, "Custom": 1.0}}
+ ],
+ "legendaryBoom": {"maxPerRun": 1, "minWins": 3},
+ "fabledBucket": {"enabled": true, "chance": 0.3, "minRound": 2, "about": "0.25: one bucket of a Fabled package (the Fabled card and its companions), offered at most once per run; chance per bucket screen from minRound."},
+ "emptyBucket": {"enabled": true, "chance": 0.15, "afterRound": 6, "about": "0.25: a bucket with no cards, possible only after afterRound completed rounds (never earlier; values below 6 count as 6), at most one per screen."},
+ "historyWindow": 4,
+ "scoring": {
+  "internalSynergy": 3.0, "deckSynergy": 3.0, "heroSynergy": 2.5, "curve": 1.0, "roleCoverage": 1.0, "novelty": 0.8,
+  "duplicatePenalty": 1.5, "expensivePenalty": 2.0, "orphanPenalty": 4.0, "randomness": 0.6, "repeatArchetypePenalty": 0.5,
+  "exactRepeatPenalty": 6.0, "recentCardPenalty": 0.5, "templateRepeatPenalty": 0.35, "mmrLambda": 3.0, "shuffleSlots": 1, "packagesPerCategory": 3, "contentTitles": 1,
+  "linkEngine": 2.0, "linkText": 1.0, "antiPair": 2.0, "deckLinkWeight": 0.8, "deckLinks": 0.6, "antiSynergy": 2.5, "abcSlots": 1
+ },
+ "candidatesPerCategory": 6,
+ "shortlistQuality": 0.6,
+ "allowQuests": false,
+ "expansions": {"enabled": "*", "disabled": [], "groups": {}},
+ "customExpansions": true
+}

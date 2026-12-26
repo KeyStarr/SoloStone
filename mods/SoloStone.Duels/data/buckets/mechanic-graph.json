@@ -1,0 +1,138 @@
+{
+ "about": "Buckets 2.2 mechanic graph: the package's design priors (not win rates). Conditions are checked on the deck (DeckReport).",
+ "schema_version": "2.2.0",
+ "edges": [
+  {
+   "a": "undead",
+   "b": "deathrattle",
+   "prior": 0.8,
+   "condition": null
+  },
+  {
+   "a": "undead",
+   "b": "corpse_gain",
+   "prior": 0.55,
+   "condition": "DK and friendly minion deaths"
+  },
+  {
+   "a": "corpse_gain",
+   "b": "corpse_spend",
+   "prior": 0.85,
+   "condition": "DK rune legal"
+  },
+  {
+   "a": "deathrattle",
+   "b": "resurrection",
+   "prior": 0.7,
+   "condition": "valuable targets exist"
+  },
+  {
+   "a": "plague",
+   "b": "excavate",
+   "prior": 0.5,
+   "condition": "two complete engines, not same trigger"
+  },
+  {
+   "a": "excavate",
+   "b": "discover",
+   "prior": 0.55,
+   "condition": "actual excavation events"
+  },
+  {
+   "a": "highlander",
+   "b": "battlecry",
+   "prior": 0.55,
+   "condition": "unique card IDs per match"
+  },
+  {
+   "a": "magnetic",
+   "b": "mech",
+   "prior": 0.95,
+   "condition": "valid friendly mech target"
+  },
+  {
+   "a": "forge",
+   "b": "control",
+   "prior": 0.5,
+   "condition": "relevant forge effects"
+  },
+  {
+   "a": "armor_gain",
+   "b": "odyn",
+   "prior": 0.95,
+   "condition": "Odyn Battlecry already played"
+  },
+  {
+   "a": "spell_damage",
+   "b": "rainbow_spells",
+   "prior": 0.8,
+   "condition": "distinct schools available"
+  },
+  {
+   "a": "nature_spells",
+   "b": "overload",
+   "prior": 0.45,
+   "condition": "legal Shaman targeting"
+  },
+  {
+   "a": "elemental_streak",
+   "b": "draw",
+   "prior": 0.55,
+   "condition": "draw finds next playable elemental"
+  },
+  {
+   "a": "dragon",
+   "b": "control",
+   "prior": 0.4,
+   "condition": null
+  },
+  {
+   "a": "quickdraw",
+   "b": "draw",
+   "prior": 0.55,
+   "condition": "draw timing supports immediate play"
+  },
+  {
+   "a": "hand_discard",
+   "b": "sludge",
+   "prior": 0.85,
+   "condition": "correct barrel location and trigger"
+  },
+  {
+   "a": "fel",
+   "b": "sludge",
+   "prior": 0.8,
+   "condition": "Popgar attribution active"
+  },
+  {
+   "a": "beast_attack_quest",
+   "b": "draw",
+   "prior": 0.5,
+   "condition": "exact attack gaps"
+  },
+  {
+   "a": "weapon_attacks",
+   "b": "draw",
+   "prior": 0.4,
+   "condition": "weapon resources"
+  },
+  {
+   "a": "herald",
+   "b": "token_board",
+   "prior": 0.45,
+   "condition": "legal activators"
+  },
+  {
+   "a": "choose_one",
+   "b": "forge",
+   "prior": 0.4,
+   "condition": "specific Choose One+Forge card"
+  },
+  {
+   "a": "imbue",
+   "b": "hero_power",
+   "prior": 0.85,
+   "condition": "power not overwritten"
+  }
+ ]
+}
