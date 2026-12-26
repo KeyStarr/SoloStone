@@ -752,6 +752,7 @@ row F AdventureConfig m_SelectedMission ScenarioDbId # read and cleared on adven
 row M AdventureLocationSelectBook PlayButtonRelease System.Void(UIEvent) # book Play resolves the selected mission
 row M AdventureUtils IsAnomalyModeAvailable System.Boolean(AdventureDbId,AdventureModeDbId,WingDbId) # applies to authored fixed twists
 row M AdventureUtils DisplayFirstChapterFreePopup System.Void(ChapterPageData,AdventureUtils+FirstChapterFreePopupCompleteCallback) # complete the local chapter popup once
+row M PopupDisplayManager ShowAnyOutstandingPopups System.Void(System.Action) # complete offline adventure book completion popup wait
 row M EndGameScreen ShouldMakeUtilRequests System.Boolean() # the offline run end screen completes locally
 
 # Native starter page. If a lookup fails, keep the ordinary Play pages.

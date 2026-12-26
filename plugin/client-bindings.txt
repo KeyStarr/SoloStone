@@ -2908,6 +2908,8 @@ M	Assembly-CSharp	PopupDisplayManager	CanShowRankedIntroForNewPlayer	*
 M	Assembly-CSharp	PopupDisplayManager	Get	PopupDisplayManager()
 M	Assembly-CSharp	PopupDisplayManager	get_IsShowing	System.Boolean()
 M	Assembly-CSharp	PopupDisplayManager	get_RewardPopups	RewardPopups()
+M	Assembly-CSharp	PopupDisplayManager	ShowAnyOutstandingPopups	(System.Action)
+M	Assembly-CSharp	PopupDisplayManager	ShowAnyOutstandingPopups	System.Void(System.Action)
 M	Assembly-CSharp	PowerProcessor	CreateSwapGameStateSpellController	*
 M	Assembly-CSharp	PowerProcessor	DoCurrentTaskList	()
 M	Assembly-CSharp	PowerProcessor	DoTaskListWithSpellController	(GameState,PowerTaskList,Entity)

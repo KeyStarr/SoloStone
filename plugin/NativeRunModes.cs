@@ -132,6 +132,8 @@ internal static class NativeRunModes
         harmony.Patch(AccessTools.Method(typeof(AdventureUtils), "DisplayFirstChapterFreePopup",
                 new[] { typeof(ChapterPageData), typeof(AdventureUtils.FirstChapterFreePopupCompleteCallback) }),
             prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(SuppressFreeChapterPopup)));
+        harmony.Patch(AccessTools.Method(typeof(PopupDisplayManager), "ShowAnyOutstandingPopups", new[] { typeof(Action) }),
+            prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(CompleteBookOutstandingPopups)));
         NativeAdventureShell.Install(harmony, log);
     }
 
@@ -236,6 +238,17 @@ internal static class NativeRunModes
         __1?.Invoke();
         return false;
     }
+
+    // Offline adventure book completion coroutines disable Book input and wait for PopupDisplayManager.ShowAnyOutstandingPopups(Action),
+    // which only processes when Network.IsLoggedIn(). Complete the callback locally so the Book restores interaction at 5/5.
+    private static bool CompleteBookOutstandingPopups(Action __0) =>
+        !AdventureMissionRules.CompleteOfflineBookPopup(
+            Network.IsLoggedIn(),
+            InRunMode,
+            Shown?.Chapters.Count > 0,
+            SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.ADVENTURE,
+            AdventureConfig.Get()?.CurrentSubScene == Assets.AdventureData.Adventuresubscene.LOCATION_SELECT,
+            __0);
 
     private static bool NoUtilRequests(ref bool __result)
     {
@@ -1751,9 +1764,10 @@ internal static class NativeRunModes
 
     private static void UpdateSelection(RunDefinition definition, RunDifficulty difficulty, RunState run, RunAdmission admission, RunWrite write)
     {
-        if (!HasLoadoutSelection(definition)) return;
-        if (run?.OnDisplay == true && write.Value == 0) return;
-        if (Shown != definition || ShownDifficulty != difficulty || run?.OnDisplay == true)
+        // Native loadout pickers can flush selection subkeys while an active or ended run is still on display;
+        // ignore those stale writes cleanly instead of failing the save, since StartRun validates fresh selections.
+        if (AdventureMissionRules.IgnoreSelectionWrite(HasLoadoutSelection(definition), run?.OnDisplay == true)) return;
+        if (Shown != definition || ShownDifficulty != difficulty)
             throw new InvalidOperationException("Run selection belongs to a different adventure or active run.");
         if (write.Kind == RunWriteKind.SelectMission)
         {

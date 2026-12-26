@@ -1473,6 +1473,8 @@ namespace SabberStoneCore.Model
 				OneTurnEffects.Clear();
 			}
 
+			if (HasPendingDeaths()) DeathProcessingAndAuraUpdate();
+
 			// After a player ends their turn (just before the next player's Start of
 			// Turn Phase), un-Freeze all characters they control that are Frozen, 
 			// don't have summoning sickness (or do have Charge) and have not attacked
@@ -1636,12 +1638,14 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public void GraveYard()
 		{
+			MarkMinionsWithNoHealth();
+			CreateDeaths();
+		}
+
+		private void CreateDeaths()
+		{
             using var resolution = Resolution.Enter(ResolutionKind.DeathCreation);
-            // A later trigger can consume/transform a pending victim before death creation.
-            DeadMinions.RemoveAll(minion => minion.Zone != minion.Controller.BoardZone);
-            // Retail: damage alone leaves a minion mortally wounded only until this step; one lifted above 0 Health by a heal,
-            // a Health buff or an aura survives. A Deathrattle heal comes after this step and cannot undo the death.
-            DeadMinions.RemoveAll(minion => { bool rescued = minion.RescuedFromDamageWound; minion.SettleDamageWound(); return rescued; });
+            foreach (Minion minion in DeadMinions) minion.SettleDamageWound();
             Actions.DeathContextRules.CaptureBatch(this);
             Actions.PayloadRules.CaptureDeaths(this);
 			if (ClearWeapons != null)
@@ -1818,12 +1822,22 @@ namespace SabberStoneCore.Model
 		{
             using var resolution = Resolution.Enter(ResolutionKind.Cleanup);
             using var deathContext = Actions.DeathContextRules.EnterDeaths(this);
-			//Inter-Phase steps
-			
-			AuraUpdate();
-			SummonResolutionStep();
-			MarkMinionsWithNoHealth();
+			do
+			{
+				AuraUpdate();
+				SummonResolutionStep();
+				ResolveDeathPhases();
+				if (Actions.LifecycleRules.ContinueDeaths(this)) DeathProcessingAndAuraUpdate();
 
+				AuraUpdate();
+				// Each deferred summon runs its own cleanup. An aura change can also leave new deaths.
+				Actions.Generic.ResolveDeferredSummons(this);
+			} while (!CycleBudgetExhausted && HasPendingDeaths());
+		}
+
+		private void ResolveDeathPhases()
+		{
+			MarkMinionsWithNoHealth();
 			TaskQueue.StartEvent();
 			do
 			{
@@ -1833,7 +1847,7 @@ namespace SabberStoneCore.Model
 					? Auras.Where(aura => aura.Owner.Zone?.Type == Enums.Zone.PLAY
 						|| aura.Owner == Player1.Hero.Weapon || aura.Owner == Player2.Hero.Weapon).ToArray()
 					: Array.Empty<IAura>();
-				GraveYard();	// Death Creation Step
+				CreateDeaths();
 				// Flush only owners that left play; live auras keep their normal update timing.
 				var removedAuras = playAuras.Where(aura => (aura.Owner is Weapon
 					? aura.Owner != aura.Owner.Controller.Hero.Weapon
@@ -1859,25 +1873,34 @@ namespace SabberStoneCore.Model
 				MarkMinionsWithNoHealth();
 			} while (DeadMinions.Count != 0 || DeadBoardObjects.Count != 0);
 			TaskQueue.EndEvent();
-            if (Actions.LifecycleRules.ContinueDeaths(this)) DeathProcessingAndAuraUpdate();
-
-			AuraUpdate();	// Aura Update (Other) step(Not implemented)
-            Actions.Generic.ResolveDeferredSummons(this);
 		}
 
 		private void MarkMinionsWithNoHealth()
 		{
-			// Copies can enter with lethal damage and receive new stats later in the same effect (#595).
-			// Check final Health for damaged minions here so explicit destruction, damage wounds, and synthetic
-			// zero-BaseHealth test fixtures retain their existing handling.
+			// A pending victim may have left play. Clear any stale off-board destruction mark before
+			// rebuilding from both boards so a bounced minion cannot die on replay, while on-board
+			// lethal Health or explicit destruction marks are always reconciled into DeadMinions.
+			foreach (Minion pending in DeadMinions)
+				if (pending.Zone != pending.Controller.BoardZone)
+					pending.ToBeDestroyed = false;
+			DeadMinions.Clear();
 			foreach (Controller player in _players)
-				for (int i = 0; i < player.BoardZone.Count; i++)
+				foreach (Minion minion in player.BoardZone)
 				{
-					Minion minion = player.BoardZone[i];
-					if (minion.Damage > 0 && minion.Health <= 0 && !minion.ToBeDestroyed)
+					if (minion.IsDormant) continue;
+					if (minion.RescuedFromDamageWound)
+						minion.SettleDamageWound();
+					if (minion.ToBeDestroyed)
+						DeadMinions.Add(minion);
+					// Permanent slots ignore stat-based death. Explicitly marked permanents can still be removed.
+					else if (!minion.Untouchable && minion.Health <= 0)
 						minion.ToBeDestroyed = true;
 				}
 		}
+
+		private bool HasPendingDeaths() =>
+			DeadMinions.Count != 0 || DeadBoardObjects.Count != 0 || ClearWeapons != null
+			|| Player1.BoardZone.AnyInteractable(m => m.IsDead) || Player2.BoardZone.AnyInteractable(m => m.IsDead);
 
 		/// <summary>
 		/// Death Phases plus Summon Resolution passes that one outermost cleanup may run, nested cleanups included.
