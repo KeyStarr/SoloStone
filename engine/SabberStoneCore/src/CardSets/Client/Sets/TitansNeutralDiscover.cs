@@ -17,7 +17,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
         internal static OfflinePoolFilter Holy()=>OfflinePoolFilter.Random(type:CardType.SPELL,spellSchool:5);
         internal static OfflinePoolFilter Spell()=>OfflinePoolFilter.Discover(type:CardType.SPELL);
         internal static OfflinePoolFilter AnyWeapon()=>OfflinePoolFilter.Random(type:CardType.WEAPON);
-        internal static OfflinePoolFilter Magnetic()=>OfflinePoolFilter.Random(type:CardType.MINION,race:Race.MECHANICAL,keyword:GameTag.MODULAR);
         internal static OfflinePoolFilter Weapon()=>OfflinePoolFilter.Discover(type:CardType.WEAPON);
         internal static void Apply(Action<int,string,Action<Card>> register)
         {
@@ -39,10 +38,12 @@ namespace SabberStoneCore.CardSets.Client.Sets
             Add(104891,"TTN_076e",card=>card.Power=new Power{Enchant=new Enchant(Effects.ReduceCost(3))});
             Discover(97574,"TTN_714",AnyWeapon());
             Add(97593,"TTN_716",card=>card.Power=new Power{PowerTask=new CustomTask((g,c,s,t,stack)=>{
-                var ctx=new EffectContext(g,c.Id,s.Id,stack:stack);
-                for(int i=0;i<2;i++){
-                    var chosen=ctx.PickRandomCard(Magnetic(),recipeDbfId:97593);
-                    if(chosen==null)continue;
+                var pool=Cards.RandomPool(g,PoolDestination.Hand,s,c).All
+                    .Where(x=>x.Type==CardType.MINION&&x.IsRace(Race.MECHANICAL)&&x.Modular).ToArray();
+                if(pool.Length==0)return;
+                for(int i=0;i<2&&!c.HandZone.IsFull;i++){
+                    if(pool.Length>1)g.OnRandomHappened(true);
+                    var chosen=pool[g.Random.Next(pool.Length)];
                     var entity=Entity.FromCard(c,chosen,new EntityData{[GameTag.CREATOR]=s.Id});
                     Generic.AddEnchantmentBlock(g,Cards.FromId("TTN_716e"),(IPlayable)s,entity);Generic.AddHandPhase(c,entity);
                 }
@@ -76,7 +77,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 var pool=g.HistoryFacts.Query.FriendlyDeaths(c.Id).Where(d=>d.DefinitionKnown).Select(d=>d.Definition.ReadDefinition()).Where(d=>SameClass(d,c)).ToArray();
                 foreach(int attack in new[]{2,3,4}){
                     var picks=pool.Where(d=>d.ATK==attack).ToArray();if(picks.Length==0||c.BoardZone.IsFull)continue;
-                    var chosen=picks[g.Random.Next(picks.Length)];var m=(Minion)Entity.FromCard(c,chosen,new EntityData{[GameTag.CREATOR]=s.Id});Generic.SummonBlock(g,m,c.BoardZone.Count,s);
+                    var chosen=picks[g.Random.Next(picks.Length)];var m=(Minion)Entity.FromCard(c,chosen,new EntityData{[GameTag.CREATOR]=s.Id});Generic.SummonBlock(g,m,c.BoardZone.SlotCount,s);
                 }
             })};});
         }
@@ -89,7 +90,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             {
                 var chosen=pool[g.Random.Next(pool.Count)];pool.RemoveAll(p=>CardIdentity.Comparer.Equals(p,chosen));
                 var body=(Minion)Entity.FromCard(c,chosen,new EntityData{[GameTag.CREATOR]=s.Id});
-                Generic.SummonBlock(g,body,c.BoardZone.Count,s);
+                Generic.SummonBlock(g,body,c.BoardZone.SlotCount,s);
                 if(body.Zone==c.BoardZone&&!body.IsDead)
                     Generic.AddEnchantmentBlock(g,Cards.FromId("TTN_855e1"),(IPlayable)s,body);
             }
@@ -106,7 +107,6 @@ namespace SabberStoneCore.CardSets.Client
         [OfflinePool("TTN_076",96941)] internal static PoolRequirement[] Guide()=>new[]{new PoolRequirement("spell",Sets.TitansNeutralDiscover.Spell(),new[]{"NEUTRAL"})};
         [OfflinePool("TTN_076t",96943)] internal static PoolRequirement[] ForgedGuide()=>Guide();
         [OfflinePool("TTN_714",97574)] internal static PoolRequirement[] Golem()=>new[]{new PoolRequirement("any-weapon",Sets.TitansNeutralDiscover.AnyWeapon(),new[]{"NEUTRAL"})};
-        [OfflinePool("TTN_716",97593)] internal static PoolRequirement[] Behemoth()=>new[]{new PoolRequirement("magnetic-mech",Sets.TitansNeutralDiscover.Magnetic(),new[]{"NEUTRAL"})};
         [OfflinePool("YOG_511",101012)] internal static PoolRequirement[] Runes()=>new[]{new PoolRequirement("weapon",Sets.TitansNeutralDiscover.Weapon(),new[]{"DEATHKNIGHT"})};
     }
 }

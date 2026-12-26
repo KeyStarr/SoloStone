@@ -33,9 +33,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                 source.Power?.PowerTask is MagneticTask magnetic && magnetic._additionalHostRace != Race.INVALID && host.IsRace(magnetic._additionalHostRace);
         }
 
-        // TITANS attachment actors are identified by their reviewed public card facts.
-        internal static bool IsSparkbot(Minion source) => source.Card.Id is "TTN_719t" or "TTN_719t1" or
-            "TTN_719t2" or "TTN_719t3" or "TTN_719t4" or "TTN_719t5" or "TTN_719t6" or "TTN_719t7";
+        private static readonly System.Collections.Generic.Dictionary<string, string> SparkbotAttachments = new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.Ordinal);
+        internal static void RegisterSparkbot(string tokenId, string attachmentId) => SparkbotAttachments[tokenId] = attachmentId;
+
+        internal static bool IsSparkbot(Minion source) => source?.Card?.Id != null && SparkbotAttachments.ContainsKey(source.Card.Id);
 
 		internal static bool CanAttach(Minion source) => source.Card.Modular && source.Power?.PowerTask is MagneticTask
 			&& source.Controller.BoardZone.AnyInteractable(host=>CanHost(source,host));
@@ -66,8 +67,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			return TaskState.COMPLETE;
 		}
 
-        internal static Card AttachmentFor(Minion source) => IsSparkbot(source)
-            ? Cards.FromId(source.Card.Id.Replace("TTN_719t", "TTN_719e"))
+        internal static Card AttachmentFor(Minion source) => SparkbotAttachments.TryGetValue(source.Card.Id, out var id)
+            ? Cards.FromId(id)
             : Cards.FromId((source.Power.PowerTask as MagneticTask)?._attachmentId ?? source.Card.Id + "e");
 
 		internal static void Attach(Game game, Minion s, Minion t)
@@ -101,7 +102,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			// Moves source to Setaside
 			if (s.Zone != null) s.Zone.Remove(s);
 			s.Controller.SetasideZone.Add(s);
-            CardSets.Client.Sets.TitansFinalSeven.OnMagnetized(game,s,t);
+            CombatRules.OnMagnetized(game,s,t);
 		}
 	}
 }

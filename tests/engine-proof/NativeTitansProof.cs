@@ -138,12 +138,20 @@ internal static class NativeTitansProof
         foreach(bool history in new[]{false,true}) {
             var g=New(history);var p=g.Player1;var o=p.Opponent;
             var aman=Summon(g,p,"TTN_429");var enemy=Summon(g,o,"CS2_182");var enemy2=Summon(g,o,"CS2_231");
+            var dormant=Summon(g,o,"CS2_231");DormantRules.Make(dormant,2,"BT_737e",o.Hero);
+            var untouchable=Summon(g,o,"CS2_231");untouchable[GameTag.UNTOUCHABLE]=1;
+            var stealthed=Summon(g,o,"CS2_231");stealthed.HasStealth=true;
+            g.DeathProcessingAndAuraUpdate();
+            var banishIds=p.Options().OfType<ActivateTitanTask>().Where(x=>x.Source==aman&&x.ChooseOne==2&&x.ActionTarget!=null).Select(x=>x.ActionTarget.Id).ToHashSet();
+            Check(banishIds.SetEquals(new[]{enemy.Id,enemy2.Id}),"Aman pick 1 rejects dormant, untouchable and stealth minions");
             Use(g,aman,1,enemy);Check(p.BoardZone.Any(m=>m.Id!=aman.Id&&m.Card.Id==enemy.Card.Id&&m.AttackDamage==6),"Aman copy +2/+2");
             Check(p.Choice.Choices.All(id=>g.IdEntityDic[id].Card.Rarity==Rarity.LEGENDARY),"legendary discover");
             AnswerFirst(g);Turn(g);Use(g,aman,2,enemy);
-            Check(p.Choice.Choices.Contains(enemy2.Id)&&!p.Choice.Choices.Contains(enemy.Id),"Aman distinct second minion");
+            Check(p.Choice.Choices.Contains(enemy2.Id)&&!p.Choice.Choices.Contains(enemy.Id)
+                &&!p.Choice.Choices.Contains(dormant.Id)&&!p.Choice.Choices.Contains(untouchable.Id)&&!p.Choice.Choices.Contains(stealthed.Id),
+                "Aman distinct second minion excludes dormant, untouchable and stealth minions");
             g=Game.LoadSnapshot(g.SaveSnapshot());p=g.Player1;o=p.Opponent;aman=(Minion)g.IdEntityDic[aman.Id];
-            Choose(g,enemy2.Id);Check(o.BoardZone.Count==0,"Aman banishes both");AnswerFirst(g);Turn(g);Use(g,aman,3);
+            Choose(g,enemy2.Id);Check(o.BoardZone.Count==3,"Aman banishes only the two chosen minions");AnswerFirst(g);Turn(g);Use(g,aman,3);
             Check(p.BoardZone.Any(m=>m.Card.Cost==6&&m.HasTaunt&&m.HasLifeSteal),"Aman vision");AnswerFirst(g);
             g=New(history);p=g.Player1;o=p.Opponent;
             var primus=Summon(g,p,"TTN_737");enemy=Summon(g,o,"CS2_182");int hp=primus.BaseHealth;

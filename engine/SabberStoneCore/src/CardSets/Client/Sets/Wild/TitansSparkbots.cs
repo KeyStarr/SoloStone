@@ -17,12 +17,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
             for (int i = 0; i < Tokens.Length; i++)
+            {
+                MagneticTask.RegisterSparkbot(Tokens[i], Tokens[i].Replace("TTN_719t", "TTN_719e"));
                 register(97630 + i, Tokens[i], card =>
                 {
                     card.Implemented = true;
                     card.ExcludeFromLegacyRandomPools = true;
                     card.Power = new Power { PowerTask = new MagneticTask() };
                 });
+            }
 
             register(97638, "TTN_719", card =>
             {

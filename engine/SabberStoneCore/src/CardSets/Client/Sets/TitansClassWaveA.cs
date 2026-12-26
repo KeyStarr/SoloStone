@@ -16,7 +16,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TitansClassWaveA
     {
-        private static OfflinePoolFilter PriestLegend=>new OfflinePoolFilter(PoolScope.Past,PoolClassMode.Exact,CardClass.PRIEST,CardType.MINION,rarity:Rarity.LEGENDARY);
+        private static OfflinePoolFilter PriestLegend=>new OfflinePoolFilter(PoolScope.Wild,PoolClassMode.Exact,CardClass.PRIEST,CardType.MINION,rarity:Rarity.LEGENDARY);
         private static OfflinePoolFilter OtherSpell=>new OfflinePoolFilter(PoolScope.Wild,PoolClassMode.OtherClass,type:CardType.SPELL,maxCost:3);
         private static OfflinePoolFilter OtherMech=>new OfflinePoolFilter(PoolScope.Wild,PoolClassMode.OtherClass,type:CardType.MINION,race:Race.MECHANICAL);
         private static OfflinePoolFilter Overload=>OfflinePoolFilter.Random(keyword:GameTag.OVERLOAD,scope:PoolScope.Wild);
@@ -28,7 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             void Add(int dbf,string id,Action<Card> cfg)=>register(dbf,id,c=>{c.Implemented=true;c.ExcludeFromLegacyRandomPools=true;cfg(c);});
             void Play(int dbf,string id,ISimpleTask task)=>Add(dbf,id,c=>c.Power=new Power{PowerTask=task});
-            Add(96875,"TTN_071",c=>{c.ConsumesHistory=true;c.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,SifDisplay);c.Power=new Power();});
+            Add(96875,"TTN_071",c=>{c.ConsumesHistory=true;c.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,SpellDamageRules.SifDisplay);c.Power=new Power();});
             Add(97697,"TTN_469",c=>{c.ConsumesHistory=true;c.PoweredUpWhen(ArmorChanged);c.Power=new Power{PowerTask=new CustomTask((g,p,s,t,st)=>{if(ArmorChanged((IPlayable)s))new DrawTask(2).Process(g,p,s,t,st);})};});
             Add(98224,"TTN_482",c=>c.Power=new Power{DeathrattleTask=new CustomTask((g,p,s,t,st)=>{
                 int bonus=checked(s[GameTag.TAG_SCRIPT_DATA_NUM_1]+3);Generic.Copy(p,s,(IPlayable)s,Zone.DECK,initialize:copy=>{copy[GameTag.TAG_SCRIPT_DATA_NUM_1]=bonus;Effects.Attack_N(bonus).ApplyTo(copy);Effects.Health_N(bonus).ApplyTo(copy);});
@@ -45,8 +45,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 SingleTask=new CustomTask((g,p,s,t,st)=>{Generic.AddEnchantmentBlock(g,Cards.FromId("TTN_830e2"),(IPlayable)s,p);((Enchantment)s).Remove();})}});
             Add(97357,"TTN_830e2",c=>c.Power=new Power{Aura=new Aura(AuraType.HAND,Effects.ReduceCost(1)){Condition=new SelfCondition(p=>p.Card.Type==CardType.SPELL&&p.Card[GameTag.SPELL_SCHOOL]==4),RemoveTrigger=(TriggerType.TURN_END,SelfCondition.IsMyTurn)}});
         }
-        internal static int SifDisplay(IPlayable p)=>1+Schools((Playable)p);
-        private static int Schools(Playable p)=>p.Game.HistoryFacts.Query.Casts().Where(f=>f.ControllerId==p.Controller.Id&&f.Outcome==HistoryCastOutcome.Completed&&f.SpellSchool>0).Select(f=>f.SpellSchool).Distinct().Count();
         private static bool ArmorChanged(IPlayable p)
         {
             var h=p.Game.HistoryFacts.Query;

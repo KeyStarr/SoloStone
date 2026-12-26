@@ -5,10 +5,11 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Actions
 {
-    internal static class PlagueRules
+    public static class PlagueRules
     {
         internal static readonly string[] Ids={"TTN_450t","TTN_450t2","TTN_450t3"};
         private const GameTag EnemyShuffles=(GameTag)40050;
+        public static bool IsInternalTag(GameTag tag) => tag == EnemyShuffles;
         internal static bool IsPlague(Card card)=>Ids.Contains(card.Id);
         internal static int Count(Controller c)=>c[EnemyShuffles];
         internal static void AfterShuffle(Controller destination,IPlayable shuffled)

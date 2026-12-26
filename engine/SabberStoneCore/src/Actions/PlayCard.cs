@@ -656,7 +656,7 @@ namespace SabberStoneCore.Actions
                     RepeatRules.Clear(spell);
 					game.Log(LogLevel.INFO, BlockType.ACTION, "PlaySpell", !game.Logging ? "" : $"Spell {spell} has been countred.");
 					historyCast.Complete(HistoryCastOutcome.Countered);
-                    if(spell.ChooseOne)CardSets.Client.Sets.TitansFinalSeven.ConsumeDisciple(c);
+                    if (spell.ChooseOne) CombatRules.CounteredChooseOneSpell?.Invoke(c);
                     TitansAnomalyRules.ShuffleFirst(c,spell);
                     HandProgressRules.CompleteCast(c, handProgress, HistoryCastKind.Player, HistoryCastOutcome.Countered);
 					RetireResolvedSpell(c, spell);

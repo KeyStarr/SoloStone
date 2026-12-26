@@ -71,6 +71,7 @@ namespace SabberStoneCore.CardSets.Client
             WildModules.Apply(Register);
             Sets.Wild.TitansSparkbots.Apply(Register);
             Actions.IgnisWeaponRules.Apply(Register);
+            Sets.Wild.TitansRegistration.Apply();
             Sets.Wild.TitansAbilitiesWave1.Apply(Register);
             Sets.Wild.TitansAlgalon.Apply(Register);
             Sets.Wild.TitansAbilitiesWave2.Apply(Register);

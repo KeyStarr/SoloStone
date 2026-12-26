@@ -40,16 +40,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             // The display's private owner marker is present in its first FULL. Never put the
             // real opponent deck entity id or its CardId on the public hero power.
             var display=Entity.FromCard(owner,top.Card,new EntityData{
-                [GameTag.CREATOR]=source.Id,[GameTag.PARENT_CARD]=source.Id,
+                [GameTag.CREATOR]=source.Id,
                 [Generic.PrivateDecisionOfferTag]=owner.PlayerId,[PeekDisplay]=1
             },zone:owner.SetasideZone);
-            if(g.History)g.PowerHistory.Add(PowerHistoryBuilder.ShowEntity(display));
             return new[]{Cards.FromId("TTN_717t2"),Cards.FromId("TTN_717t3")};
         }
         private static void PrepareOffer(IEntity source,IPlayable offer)
         {
             var owner=source.Controller;
-            var display=owner.SetasideZone.Single(e=>e[PeekDisplay]==1&&e[GameTag.PARENT_CARD]==source.Id);
+            var display=owner.SetasideZone.Single(e=>e[PeekDisplay]==1&&e[GameTag.CREATOR]==source.Id);
             offer[Generic.PrivateDecisionOfferTag]=owner.PlayerId;
             // Only private choice actors carry the text reference; public sources do not.
             offer[GameTag.TAG_SCRIPT_DATA_NUM_1]=display.Id;

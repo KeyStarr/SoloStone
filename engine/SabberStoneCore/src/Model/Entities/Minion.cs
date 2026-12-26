@@ -554,7 +554,7 @@ namespace SabberStoneCore.Model.Entities
 			get
 			{
 				int value = _data.TryGetValue(GameTag.SPELLPOWER, out int raw) ? raw : Card.SpellPower;
-                if(Card.Id=="TTN_071"&&!IsSilenced) value += CardSets.Client.Sets.TitansClassWaveA.SifDisplay(this)-Card.SpellPower;
+                if(Card.Id=="TTN_071"&&!IsSilenced) value += Actions.SpellDamageRules.SifDisplay(this)-Card.SpellPower;
                 return value;
 			}
 			set

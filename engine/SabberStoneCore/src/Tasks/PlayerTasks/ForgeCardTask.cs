@@ -34,24 +34,29 @@ namespace SabberStoneCore.Tasks.PlayerTasks
         {
             if (card == null || !card.Implemented || card[GameTag.FORGE] != 1 || card[GameTag.FORGES_INTO] <= 0) return null;
             var target = Cards.FromAssetId(card[GameTag.FORGES_INTO]);
-            return target != null && (target.Id != card.Id || card.Id == "TTN_724t") && target.Implemented && target[GameTag.FORGED] == 1 && target.Type == card.Type ? target : null;
+            return target != null && (!target.IsSameCardAs(card) || card.Id == "TTN_724t") && target.Implemented && target[GameTag.FORGED] == 1 && target.Type == card.Type ? target : null;
         }
+
+        private static int Cost(IPlayable source) =>
+            source.Card.Tags.TryGetValue(GameTag.DECK_ACTION_COST, out int cost) ? cost : 2;
 
         public static bool IsValid(Controller controller, IPlayable source) => controller != null && source != null
             && controller.Game.State == State.RUNNING && controller.Game.Step == Step.MAIN_ACTION
             && controller.Choice == null && controller.Opponent.Choice == null && !controller.Game.Resolution.HasSuspendedEffect
             && controller.Game.CurrentPlayer == controller && source.Game == controller.Game
             && source.Controller == controller && source.Zone == controller.HandZone && controller.HandZone.Contains(source)
-            && !PlayLockRules.BlocksTurnActions(controller) && controller.RemainingMana >= 2 && ForgedForm(source.Card) != null;
+            && !PlayLockRules.BlocksTurnActions(controller) && Cost(source) >= 0 && controller.RemainingMana >= Cost(source)
+            && ForgedForm(source.Card) != null;
 
         public override bool Process()
         {
             if (!ReferenceEquals(Source.Card, expectedCard) || !IsValid(Controller, Source)) return false;
             var previous = Source.Card;
             var target = ForgedForm(previous);
-            if (Game.History) Game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, Source.Id, "", -1, 0));
+            int cost = Cost(Source);
+            if (Game.History) Game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.DECK_ACTION, Source.Id, "", 0, 0));
 
-            Generic.SpendManaResources(Controller, 2, preserveZeroWrites: true);
+            Generic.SpendManaResources(Controller, cost, preserveZeroWrites: true);
 
             // CHANGE_ENTITY preserves existing attachments; rebase the cached printed values without applying the hand aura twice.
             var body = Source as Minion;
@@ -65,7 +70,7 @@ namespace SabberStoneCore.Tasks.PlayerTasks
                 body.AttackDamage = DamageArithmetic.Cap((long)attack + target.ATK - previous.ATK);
                 body.BaseHealth = AttributeArithmetic.Clamp((long)health + target.Health - previous.Health);
             }
-            Game.Facts.Paid(Controller, Source, 2, action: HistoryPaymentKind.Forge);
+            Game.Facts.Paid(Controller, Source, cost, action: HistoryPaymentKind.Forge);
             ForgeRules.AfterForge(Controller,Source);
             Game.DeathProcessingAndAuraUpdate();
             if (Game.History) Game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());

@@ -113,6 +113,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
    });
    R(r,97475,"TTN_840",card=>card.Dormant=new DormantDefinition(null,"TTN_840e1"));
    R(r,101038,"TTN_840e1",card=>Triggered(card,TriggerType.DRAW,TriggerSource.FRIENDLY,new CustomTask((g,c,s,t,k)=>{
+    // untouchable-ok: awakens its own dormant host
     if(s is Enchantment e&&e.Target is Minion statue&&statue.IsDormant){int count=Math.Max(0,s[GameTag.TAG_SCRIPT_DATA_NUM_1]-1);s[GameTag.TAG_SCRIPT_DATA_NUM_1]=count;statue[GameTag.TAG_SCRIPT_DATA_NUM_1]=count;s[(GameTag)451]=count;if(count==0)DormantRules.Awaken(statue);}
    })));
    R(r,97478,"TTN_842",card=>Power(card,new AddEnchantmentTask("TTN_842t1",EntityType.CONTROLLER)));

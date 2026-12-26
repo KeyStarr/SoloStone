@@ -20,7 +20,10 @@ namespace SabberStoneCore.Model.Snapshots
         private static readonly Type[] Extensions = new[] { typeof(Rewind.RewindTransaction), typeof(Rewind.RewindStage),
             typeof(Kettle.PowerHistoryResetGame) }
             // Published Kettle options retain their executable task cache, including abstract list element types.
-            .Concat(typeof(Game).Assembly.GetTypes().Where(t => t.Namespace == "SabberStoneCore.Tasks.PlayerTasks" && t != typeof(Tasks.PlayerTasks.ActivateOldGodTask) && t != typeof(Tasks.PlayerTasks.ActivateTitanTask))
+            .Concat(typeof(Game).Assembly.GetTypes().Where(t => t.Namespace == "SabberStoneCore.Tasks.PlayerTasks"
+                && t != typeof(Tasks.PlayerTasks.ActivateOldGodTask) && t.DeclaringType != typeof(Tasks.PlayerTasks.ActivateOldGodTask)
+                && t != typeof(Tasks.PlayerTasks.ActivateTitanTask) && t.DeclaringType != typeof(Tasks.PlayerTasks.ActivateTitanTask)
+                && t != typeof(Tasks.PlayerTasks.ForgeCardTask) && t.DeclaringType != typeof(Tasks.PlayerTasks.ForgeCardTask))
                 .OrderBy(t => t.FullName, StringComparer.Ordinal))
             .Concat(new[] { typeof(Tasks.SimpleTasks.LeylineRepeatTask) })
             // Card-state extensions also stay outside the historical sorted type IDs.
@@ -73,7 +76,7 @@ namespace SabberStoneCore.Model.Snapshots
             .Concat(new[] { typeof(Actions.SpellburstRules.SpellburstTrigger) })
             .Concat(new[] { typeof(Actions.RunDeckMutation), typeof(Actions.RunDeckMutationKind) })
             .Concat(new[] { typeof(HeistProgressFact), typeof(HeistProgressKind) })
-            .Concat(new[] { typeof(Tasks.PlayerTasks.ActivateTitanTask) }).ToArray();
+            .Concat(new[] { typeof(Tasks.PlayerTasks.ActivateTitanTask), typeof(Tasks.PlayerTasks.ForgeCardTask) }).ToArray();
         private static readonly string[] Namespaces = {
             "SabberStoneCore.Model", "SabberStoneCore.Model.Entities", "SabberStoneCore.Model.Zones",
             "SabberStoneCore.Config", "SabberStoneCore.Enums", "SabberStoneCore.Enchants",

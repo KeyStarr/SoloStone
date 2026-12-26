@@ -164,5 +164,28 @@ namespace SabberStoneCore.Actions
                 return Array.Empty<Minion>();
             return defender.GetAdjacentMinions();
         }
+
+        internal static int TarMultiplier(Game game) =>
+            (game.Player1.AppliedEnchantments?.Count(e => e.Card.Id == "TTN_726e") ?? 0)
+            + (game.Player2.AppliedEnchantments?.Count(e => e.Card.Id == "TTN_726e") ?? 0);
+
+        internal static void OnHeroArmorGained(Hero hero, int amount)
+        {
+            if (amount <= 0) return;
+            var owner = hero.Controller;
+            var enchantments = owner.AppliedEnchantments;
+            if (enchantments == null || enchantments.Count == 0) return;
+            foreach (var e in enchantments.Where(e => e.Card.Id == "TTN_811e").ToArray())
+                Generic.AddEnchantmentBlock(hero.Game, Cards.FromId("TTN_811e1"), e, hero, amount);
+        }
+
+        internal static Action<Controller> CounteredChooseOneSpell;
+
+        internal static void OnMagnetized(Game game, Minion source, Minion host)
+        {
+            foreach (var inventor in source.Controller.BoardZone.Interactable
+                .Where(m => m.Card.Id == "TTN_732" && !m.IsSilenced && !m.IsDead && !m.ToBeDestroyed).ToArray())
+                Generic.AddEnchantmentBlock(game, Cards.FromId("TTN_732e"), inventor, host);
+        }
     }
 }

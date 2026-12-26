@@ -35,7 +35,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             });
             Plague(101924,"TTN_450t",new HealTask(2,EntityType.OP_HERO));
             Plague(101927,"TTN_450t2",new CustomTask((g,c,s,t,stack)=>{
-                if(!c.Opponent.BoardZone.IsFull){var m=(Minion)Entity.FromCard(c.Opponent,Cards.FromId("RLK_070t"));Generic.SummonBlock(g,m,c.Opponent.BoardZone.Count,s);}
+                if(!c.Opponent.BoardZone.IsFull){var m=(Minion)Entity.FromCard(c.Opponent,Cards.FromId("RLK_070t"));Generic.SummonBlock(g,m,c.Opponent.BoardZone.SlotCount,s);}
             }));
             Plague(101928,"TTN_450t3",new CustomTask((g,c,s,t,stack)=>CostRules.GrantFrostTax(c,(IPlayable)s)));
             Add(97359,"TTN_450e",card=>card.Power=new Power{RetainEnchantmentActor=true});

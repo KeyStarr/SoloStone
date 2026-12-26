@@ -19,6 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
     {
         internal static void Apply(Action<int,string,Action<Card>> register)
         {
+            CombatRules.CounteredChooseOneSpell = ConsumeDisciple;
             void Add(int dbf,string id,Action<Card> configure)=>register(dbf,id,card=>
             {
                 card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.Power=new Power();configure(card);
@@ -70,7 +71,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 foreach(var actor in ((Minion)s).AppliedEnchantments?.ToArray()??Array.Empty<Enchantment>())
                 {
                     if(actor.Creator is not Minion original||!original.Card.Modular||!original.Card.IsRace(Race.MECHANICAL)
-                        ||actor.Card.Id!=MagneticTask.AttachmentFor(original).Id)continue;
+                        ||!actor.Card.IsSameCardAs(MagneticTask.AttachmentFor(original)))continue;
                     if(c.HandZone.IsFull)break;
                     if(original.Zone==original.Controller.SetasideZone)
                     {
@@ -133,12 +134,6 @@ namespace SabberStoneCore.CardSets.Client.Sets
             c.UsedMana=c.BaseMana+c.TemporaryMana-c.OverloadLocked;
             if(attack&&spent>0)Generic.AddEnchantmentBlock(c.Game,Cards.FromId("YOG_529e"),source,c.Hero,spent);
             if(armor&&spent>0)new ArmorTask(spent*2).Process(c.Game,c,source,null);
-        }
-
-        internal static void OnMagnetized(Game game,Minion source,Minion host)
-        {
-            foreach(var inventor in source.Controller.BoardZone.Interactable.Where(m=>m.Card.Id=="TTN_732"&&!m.IsSilenced&&!m.IsDead&&!m.ToBeDestroyed).ToArray())
-                Generic.AddEnchantmentBlock(game,Cards.FromId("TTN_732e"),inventor,host);
         }
     }
 }

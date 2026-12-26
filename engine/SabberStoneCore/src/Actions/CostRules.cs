@@ -294,7 +294,7 @@ namespace SabberStoneCore.Actions
                 source.Card[GameTag.NON_KEYWORD_ECHO] == 0)
                 amount = 1;
             if (source.Zone == source.Controller.HandZone && source is not HeroPower &&
-                source.Game.Player1.BoardZone.Concat(source.Game.Player2.BoardZone).Any(m=>m.Card.Id=="TTN_924"&&!m.IsSilenced&&!m.IsDead&&!m.Untouchable))
+                source.Game.Player1.BoardZone.Interactable.Concat(source.Game.Player2.BoardZone.Interactable).Any(m=>m.Card.Id=="TTN_924"&&!m.IsSilenced&&!m.IsDead))
                 amount=Math.Max(2,amount);
             return amount;
         }

@@ -30,6 +30,8 @@ internal static partial class PoweredUpGlowTests
         }
         HiddenDonorIsNeverNamed();
         WildMinionReferencesRespectVisibility();
+        AlgalonPeekReferencePrivacy(opponent: false);
+        AlgalonPeekReferencePrivacy(opponent: true);
         ResetProjectionFollowsSnapshots();
         StoredClassIsCovered();
         Console.WriteLine("PASS entity-reference grants: Ascended, Assembled, Devoured Soul, Pack Mentality (both seats, copies, late reveal, privacy, Rewind) and class inventory");
@@ -303,13 +305,39 @@ internal static partial class PoweredUpGlowTests
         }
     }
 
+    private static void AlgalonPeekReferencePrivacy(bool opponent)
+    {
+        var f = EntityReferenceFixture(opponent, out var owner);
+        var algalon = Generic.DrawCard(owner, Cards.FromId("TTN_717"));
+        Check(f.Game.Process(PlayCardTask.Any(owner, algalon)), "Algalon play");
+        f.Flush();
+        var top = owner.Opponent.DeckZone.TopCard;
+        Check(f.Game.Process(HeroPowerTask.Any(owner)), "Algalon Vision activation");
+        f.Flush();
+        var offers = owner.Choice.Choices.Select(id => f.Game.IdEntityDic[id]).ToArray();
+        Check(offers.Select(o => o.Card.Id).SequenceEqual(new[] { "TTN_717t2", "TTN_717t3" }), "Algalon offers Keep and Bottom");
+        int displayId = offers[0][GameTag.TAG_SCRIPT_DATA_NUM_1];
+        Check(displayId != 0 && displayId != top.Id && offers[1][GameTag.TAG_SCRIPT_DATA_NUM_1] == displayId,
+            "Algalon private choice actors reference the same peek display entity");
+        Check(owner.Hero.HeroPower[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0, "public hero power carries no peek reference");
+        if (opponent)
+            Check(!IsNamedToViewer(f, displayId), "bot Algalon peek display stays hidden from human viewer");
+        else
+        {
+            Check(IsNamedToViewer(f, displayId), "human Algalon peek display is visible to human viewer");
+            AssertNamesCard(f, offers[0], top.Card.Id, "Algalon Keep offer", displayId);
+            AssertNamesCard(f, offers[1], top.Card.Id, "Algalon Bottom offer", displayId);
+        }
+    }
+
     // Class inventory (scenario coverage): a card that names a stored or referenced card must have a scenario above or in the
     // earlier entity-reference tests, and no card still sending "another card" may be reachable in a shipped meta.
     private static void StoredClassIsCovered()
     {
         var covered = new HashSet<string>(StringComparer.Ordinal) {
             "DAL_431t", "MEND_046t", "TIME_704t", "BE_055t", "EDR_454t", "CATA_563e2", "CATA_897e3", "EDR_494e", "EDR_259e1", "TLC_841e", "DALA_BOSS_59t3", // EntityReferenceText
-            "CATA_567e", "EDR_491e", "BE_731e", "BE_044e", "GIL_614e2", "ICC_314t1e", "ULD_163e", "ULD_286t" };
+            "CATA_567e", "EDR_491e", "BE_731e", "BE_044e", "GIL_614e2", "ICC_314t1e", "ULD_163e", "ULD_286t",
+            "TTN_717t2", "TTN_717t3" };
         var declared = PayloadRules.EntityReferenceCardIds.ToArray();
         var missing = declared.Where(id => !covered.Contains(id)).ToArray();
         Check(missing.Length == 0, "declared reference hosts without a native scenario: " + string.Join(" ", missing));

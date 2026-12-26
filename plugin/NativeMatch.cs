@@ -4223,6 +4223,7 @@ public sealed class NativeMatch
                 AddSecretActivationReveal(packet, trigger.Source);
 #if STANDARD_PROOF || ENGINE_SOURCE
             int prepareMana = 0;
+            bool forging = false;
             if (entry is PowerHistoryBlockStart tradeStart && tradeStart.BlockType == BlockType.DECK_ACTION)
             {
                 bool prepare = index + 1 < entries.Count
@@ -4235,14 +4236,18 @@ public sealed class NativeMatch
                     // Composed cards can be Tradeable even when their registry template is not.
                     int tradeable = traded != null && traded.Tags.TryGetValue(GameTag.TRADEABLE, out int captured)
                         ? captured : DefinitionTag(traded?.Name, GameTag.TRADEABLE, 0);
+                    int forge = traded != null && traded.Tags.TryGetValue(GameTag.FORGE, out int capturedForge)
+                        ? capturedForge : DefinitionTag(traded?.Name, GameTag.FORGE, 0);
+                    forging = tradeable != 1 && forge == 1;
+                    if (tradeable != 1 && !forging) throw new InvalidOperationException("Unexpected deck-action source.");
 #else
                     int tradeable = Game.IdEntityDic.TryGetValue(tradeStart.Source, out var traded) ? traded.Card[GameTag.TRADEABLE] : 0;
-#endif
                     if (tradeable != 1) throw new InvalidOperationException("Unexpected deck-action source.");
+#endif
                 }
-                // Prepare retains hidden hand identity; only Trade has a forced reveal.
+                // Prepare and Forge keep the card in hand; only Trade has a forced reveal.
                 if (prepare) prepareMana = PrepareManaSpent(entries, index, tradeStart.Source);
-                tradeSource = prepare ? 0 : tradeStart.Source;
+                tradeSource = prepare || forging ? 0 : tradeStart.Source;
                 tradeHidden = false;
             }
             PowerHistoryData native;
@@ -9018,7 +9023,7 @@ public sealed class NativeMatch
             || SabberStoneCore.Actions.PayloadRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.AuraSpellRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.HealingRules.IsInternalTag(tag) || SabberStoneCore.Actions.ShatterRules.IsInternalTag(tag) || SabberStoneCore.Actions.HandProgressRules.IsInternalTag(tag)
-            || SabberStoneCore.Actions.CthunRules.IsInternalTag(tag) || SabberStoneCore.Actions.OldGodRules.IsInternalTag(tag) || SabberStoneCore.Actions.TitanRules.IsInternalTag(tag) || SabberStoneCore.Actions.TitansAnomalyRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.CthunRules.IsInternalTag(tag) || SabberStoneCore.Actions.OldGodRules.IsInternalTag(tag) || SabberStoneCore.Actions.TitanRules.IsInternalTag(tag) || SabberStoneCore.Actions.TitansAnomalyRules.IsInternalTag(tag) || SabberStoneCore.Actions.PlagueRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.CardClassRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.AutonomousTurnRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag) || tag == SabberStoneCore.Actions.CannonRules.FiresThisGame;

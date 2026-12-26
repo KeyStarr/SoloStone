@@ -85,8 +85,8 @@ namespace SabberStoneCore.Actions
         {
             if (!CardSets.Client.Sets.TheFinsBeyondTime.RequiresOpening(game) &&
                 !game.Player1.DeckCards.Concat(game.Player2.DeckCards).Any(c => c.Id == "TTN_718") &&
-                (game.LegacyPoolReplay || !game.OfflinePools.Standard.Any(c=>c.CardId=="TTN_718") &&
-                    !(game.PoolFormat==SabberStoneCore.Config.GenerationFormat.Wild&&game.OfflinePools.Past.Any(c=>c.CardId=="TTN_718")))) return;
+                (game.OfflinePools == null || (!game.OfflinePools.Standard.Any(c=>c.CardId=="TTN_718") &&
+                    !(game.PoolFormat==SabberStoneCore.Config.GenerationFormat.Wild&&game.OfflinePools.Past.Any(c=>c.CardId=="TTN_718"))))) return;
             foreach (var owner in new[] { game.Player1, game.Player2 })
             {
                 owner[OpeningCount] = owner.HandZone.Count;

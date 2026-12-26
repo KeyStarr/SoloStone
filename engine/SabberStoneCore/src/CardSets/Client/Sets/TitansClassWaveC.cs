@@ -34,12 +34,5 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     if(s is Enchantment e&&e.Target is Minion m) m.HasStealth=false;
                 }),RemoveAfterTriggered=true}});
         }
-        internal static int TarMultiplier(Game g)=>(g.Player1.AppliedEnchantments?.Count(e=>e.Card.Id=="TTN_726e")??0)+(g.Player2.AppliedEnchantments?.Count(e=>e.Card.Id=="TTN_726e")??0);
-        internal static void ArmorGained(Hero hero,int amount)
-        {
-            if(amount<=0)return;var owner=hero.Controller;
-            foreach(var e in ((owner.AppliedEnchantments??new System.Collections.Generic.List<Enchantment>()).Where(e=>e.Card.Id=="TTN_811e")).ToArray())
-                Generic.AddEnchantmentBlock(hero.Game,Cards.FromId("TTN_811e1"),e,hero,amount);
-        }
     }
 }

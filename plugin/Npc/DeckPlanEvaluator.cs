@@ -184,7 +184,8 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     {
         var useful = state.OrderedActions.TakeWhile(a => a.Type != SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.END_TURN).ToList();
 #if ENGINE_SOURCE
-        useful.AddRange(state.Actions.Where(a => a.Type is SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_LOCATION or SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_TITAN));
+        useful.AddRange(state.Actions.Where(a => a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_LOCATION
+            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_TITAN));
 #endif
         if (useful.Count == 0) return 0;
         return state.Facts.Own.Mana + useful.Where(a => a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.HERO_POWER

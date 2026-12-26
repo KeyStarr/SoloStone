@@ -204,7 +204,7 @@ namespace SabberStoneCore.Model.Entities
                         if (!(this is Hero) || ReferenceEquals(Controller.Hero, this))
                         {
                             Game.Facts.ArmorGained(this, Armor - armorBefore);
-                            if (this is Hero activeHero) { activeHero.Weapon?.PublishArmorAttackChange(Math.Max(0, armorBefore)); CardSets.Client.Sets.TitansClassWaveC.ArmorGained(activeHero,Armor-armorBefore); }
+                            if (this is Hero activeHero) { activeHero.Weapon?.PublishArmorAttackChange(Math.Max(0, armorBefore)); Actions.CombatRules.OnHeroArmorGained(activeHero, Armor - armorBefore); }
                         }
                         return;
 					case GameTag.STEALTH:
@@ -384,7 +384,7 @@ namespace SabberStoneCore.Model.Entities
             // non-spell source keep the printed amount.
             if (source is Spell && minion != null)
                 damage = Actions.DamageArithmetic.Double(damage, waveArtificers ?? Actions.SpellDamageRules.CountMoargArtificers(game));
-            if (minion != null) damage = Actions.DamageArithmetic.Double(damage, CardSets.Client.Sets.TitansClassWaveC.TarMultiplier(game));
+            if (minion != null) damage = Actions.DamageArithmetic.Double(damage, Actions.CombatRules.TarMultiplier(game));
             if (Actions.CombatRules.PreventsFire(source.Card.Type, source.Card[GameTag.SPELL_SCHOOL], this)) return 0;
 
 			// Retail (Tyrande/Eternal Firebolt clip): a granted repeat fires at the victim the earlier cast

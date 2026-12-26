@@ -59,7 +59,7 @@ namespace SabberStoneCore.Actions
                 SingleTask=StateTaskList.Suspendable("wild/TTN_002t29/hero-power/v1",
                     new DiscoverThenContinueTask((g,c,s,k)=>
                     {
-                        var options=BasicPowers.Where(id=>id!=c.Hero.HeroPower.Card.Id).Select(Cards.FromId).ToList();
+                        var options=BasicPowers.Select(Cards.FromId).Where(p=>!p.IsSameCardAs(c.Hero.HeroPower.Card)).ToList();
                         var picked=DiscoverRealRules.Take(options,3,g).ToArray();
                         if(picked.Length>1)g.OnRandomHappened(true);
                         return picked;
