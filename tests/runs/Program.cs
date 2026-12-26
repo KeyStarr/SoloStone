@@ -69,6 +69,7 @@ internal static class Program
         BossWeights();
         MonsterHuntFrameworkRules();
         LeagueRevivalRunRules(shipped.Single(d => d.Id == "loe-revival"));
+        BlackrockCrashRunRules(shipped.Single(d => d.Id == "blackrock-crash"));
         ChapterRouting(shipped);
         ChooserRouting(shipped);
         ParserRejects();
@@ -1351,6 +1352,46 @@ internal static class Program
         engine.ResolveFight(run, RunFightResult.Won);
         Check(run.Status == RunStatus.Won && run.Defeated.Count == 5,
             "loe-revival: Round 5 win completes the 5-boss run");
+    }
+
+    private static void BlackrockCrashRunRules(RunDefinition brc)
+    {
+        var admission = RunAdmission.Evaluate(brc, Playable, Labelled);
+        Check(admission.IsReady, "blackrock-crash: full admission passes with zero missing cards (" + string.Join("; ", admission.Problems()) + ")");
+        Check(brc.Rounds.Count == 8 && brc.Classes.Count == 5 && brc.Bosses.Count == 8 && brc.Buckets.Count == 37,
+            "blackrock-crash: 8 rounds, 5 villains, 8 bosses, 37 buckets");
+        Check(!brc.Client.SkipHeroSelect && brc.Client.Adventure == 574 && brc.Client.Scenario == 3447 && brc.Client.Wing == 2305,
+            "blackrock-crash: client shell ids (574/3447/2305) and multi-hero picker enabled");
+
+        var engine = new RunEngine(admission);
+
+        // Hagatha starts with Stargazing (DALA_736) as a starting passive.
+        var hagathaRun = engine.Start("SHAMAN", "TB_EVILBRM_HagathaH", 99);
+        Check(hagathaRun.Hero == "TB_EVILBRM_HagathaH" && hagathaRun.Passives.Contains("DALA_736") && hagathaRun.Deck.Count == 10,
+            "blackrock-crash: Hagatha starts with 10-card deck and DALA_736 Stargazing passive");
+
+        // Dr. Boom full 8-boss fixed route and non-linear player health progression (15 -> 40).
+        var run = engine.Start("WARRIOR", "TB_EVILBRM_BoomH", 77);
+        int[] expectedHealth = { 15, 20, 25, 30, 35, 35, 40, 40 };
+        string[] expectedBosses = { "highlord-omokk", "baron-geddon", "omnotron-defense-system", "garr", "atramedes", "nefarian", "vaelastrasz", "ragnaros" };
+        for (int i = 0; i < 8; i++)
+        {
+            var spec = engine.NextEncounter(run).ToSpec(brc);
+            Check(run.NextBoss == expectedBosses[i] && spec.PlayerStartingHealth == expectedHealth[i] && spec.BoardId == 7,
+                "blackrock-crash: Round " + (i + 1) + " faces " + expectedBosses[i] + " at " + expectedHealth[i] + " player HP on board 7");
+            if (expectedBosses[i] == "garr")
+                Check(spec.NpcBoard.Count == 7 && spec.NpcBoard.All(c => c == "BRMA04_3"), "blackrock-crash: Garr starts with 7 Firesworn");
+            if (expectedBosses[i] == "atramedes")
+                Check(spec.NpcStartingWeapon == "BRMA16_5", "blackrock-crash: Atramedes starts with Dragonteeth");
+            if (expectedBosses[i] == "ragnaros")
+                Check(spec.NpcStartingWeapon == "BRMC_94", "blackrock-crash: Ragnaros starts with Sulfuras");
+
+            engine.ResolveFight(run, RunFightResult.Won);
+            while (run.Offer != null) engine.Choose(run, 0);
+        }
+        Check(run.Status == RunStatus.Won && run.Defeated.Count == 8, "blackrock-crash: Round 8 win completes the 8-boss run");
+        Check(brc.EarnedCardBacks(cls => cls == "WARRIOR" ? 1 : 0).SequenceEqual(new[] { 19 }),
+            "blackrock-crash: firstClear awards Ragnaros card back (19) on single-class clear");
     }
 
     private static void ChapterRouting(List<RunDefinition> shipped)

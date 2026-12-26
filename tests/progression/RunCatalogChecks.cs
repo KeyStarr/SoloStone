@@ -89,7 +89,7 @@ internal static class RunCatalogChecks
         // The catalog this build ships, with the chapter-test book this assembly adds, loads; Monster Hunt's bonus mission
         // sits on one of its own extra wings, which is no conflict.
         var shipped = RunCatalog.CheckDefinitions(Shipped());
-        Check(string.Join(",", shipped.Select(d => d.Id)) == "chapter-test,dalaran-heist,gil,loe-revival,loot,tombs-of-terror", "the shipped catalog and the chapter-test book pass the catalog checks");
+        Check(string.Join(",", shipped.Select(d => d.Id)) == "blackrock-crash,chapter-test,dalaran-heist,gil,loe-revival,loot,tombs-of-terror", "the shipped catalog and the chapter-test book pass the catalog checks");
         RunDefinition gil = shipped.Single(d => d.Id == "gil");
         Check(gil.Client.AllWings().Contains(gil.BonusChallenge.Wing), "a bonus mission may sit on one of its own adventure's wings");
         var saved = RunCatalog.TestOverride;

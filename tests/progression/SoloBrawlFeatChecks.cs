@@ -49,13 +49,14 @@ internal static class SoloBrawlFeatChecks
             Clear(profile);
             Check(!Earned(profile).Contains(SoloBrawlAchievements.ThreeClears), "Debug clears do not count toward three");
             Clear(profile);
-            Check(Earned(profile).SetEquals(SoloBrawlAchievements.Feats().Select(feat => feat.Id)),
+            Check(Earned(profile).SetEquals(new[] { SoloBrawlAchievements.LeagueRevived, SoloBrawlAchievements.AfterTie, SoloBrawlAchievements.ThreeClears }),
                 "Three clean clears grant Back for More");
         }
 
         using (var reopened = new LocalProfile(path))
         {
-            int points = SoloBrawlAchievements.Feats().Sum(feat => feat.Points);
+            int points = new[] { SoloBrawlAchievements.LeagueRevived, SoloBrawlAchievements.AfterTie, SoloBrawlAchievements.ThreeClears }
+                .Sum(id => SoloBrawlAchievements.Feats().Single(feat => feat.Id == id).Points);
             var feats = LocalAchievementFeats.Create(reopened.Achievements, reopened.FeatsSnapshot());
             Check(feats.Stats.Unclaimed == 3 && reopened.ClaimFeat(SoloBrawlAchievements.LeagueRevived) && reopened.UnclaimedFeatCount == 2
                 && reopened.PendingNonMatchAchievementNoticeId == SoloBrawlAchievements.AfterTie,
@@ -137,6 +138,36 @@ internal static class SoloBrawlFeatChecks
             Check(Earned(prior).Count == 0 && File.ReadAllBytes(old).SequenceEqual(before),
                 "A save without the Solo Brawl ledger opens without a rewrite");
 
-        Console.WriteLine("PASS Solo Brawl feats: three awards, debug exclusions, optional ledger, persisted toasts and the V25 to V27 Elise upgrade");
+        // Blackrock Crash feats, timed speedrun objectives, and Ragnaros card back (19) on first clear.
+        const string brcRelative = "data/runs/blackrock-crash-v1.json";
+        var brcDef = RunDefinition.Parse(File.ReadAllText(Path.Combine(RepoRoot.Find(brcRelative), brcRelative)));
+        var brcEngine = new RunEngine(RunAdmission.Evaluate(brcDef, _ => true, _ => true));
+        string brcPath = Path.Combine(root, "blackrock-crash-feats.xml");
+        var savedClock = LocalProfile.RunClock;
+        try
+        {
+            var start = new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero);
+            LocalProfile.RunClock = () => start;
+            using (var brcProfile = new LocalProfile(brcPath))
+            {
+                var state = brcProfile.StartRun(brcEngine, "WARLOCK", "TB_EVILBRM_RafaamH", 55);
+                LocalProfile.RunClock = () => start.AddMinutes(35);
+                while (state.Status == RunStatus.Active)
+                    state = state.Offer != null ? brcProfile.ChooseRunReward(brcEngine, 0)
+                        : brcProfile.ResolveRunFight(brcEngine, brcProfile.BeginRunFight(brcEngine).Id, RunFightResult.Won);
+                Check(state.Status == RunStatus.Won && state.CompletedSeconds == 35 * 60,
+                    "Blackrock Crash records run completion duration");
+                Check(brcProfile.OwnsCardBack(19), "First clear of Blackrock Crash grants Ragnaros card back (19)");
+                Check(Earned(brcProfile).SetEquals(new[] {
+                    SoloBrawlAchievements.BlackrockCrash,
+                    SoloBrawlAchievements.BlackrockRafaam,
+                    SoloBrawlAchievements.BlackrockUnder60,
+                    SoloBrawlAchievements.BlackrockUnder40 }),
+                    "35-minute Rafaam clear grants Blackrock Crash, Rafaam, 60-min, and 40-min feats");
+            }
+        }
+        finally { LocalProfile.RunClock = savedClock; }
+
+        Console.WriteLine("PASS Solo Brawl feats: League Revived, Blackrock Crash, timed runs, card back 19 and V25->V27 Elise upgrade");
     }
 }

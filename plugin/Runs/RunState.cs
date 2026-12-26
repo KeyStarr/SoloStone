@@ -79,6 +79,8 @@ public sealed class RunState
     public RunOffer Offer;
     public bool RunEndSeen;
     public bool DebugRun;
+    public long StartedUnixSeconds;
+    public int CompletedSeconds;
 
     public int Round => BossesDefeated + 1;
     internal bool OnDisplay => Status == RunStatus.Active || (Status != RunStatus.Retired && !RunEndSeen);
@@ -99,5 +101,6 @@ public sealed class RunState
         ChosenBuckets = ChosenBuckets.ToList(),
         BossesDefeated = BossesDefeated, NextBoss = NextBoss, LostTo = LostTo, PendingRewards = PendingRewards.ToList(),
         Offer = Offer?.Clone(), RunEndSeen = RunEndSeen, DebugRun = DebugRun,
+        StartedUnixSeconds = StartedUnixSeconds, CompletedSeconds = CompletedSeconds,
     };
 }

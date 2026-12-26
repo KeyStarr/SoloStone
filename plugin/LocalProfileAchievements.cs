@@ -297,8 +297,7 @@ public sealed partial class LocalProfile
         if (DungeonRunAchievements.IsFeat(id)) return RunModePaused(DungeonRunAchievements.Mode);
         if (MonsterHuntAchievements.IsFeat(id)) return RunModePaused(MonsterHuntAchievements.Mode);
         if (!SoloBrawlAchievements.IsFeat(id)) return false;
-        foreach (var brawl in SoloBrawlAchievements.Brawls)
-            if (string.Equals(brawl.FeatId, id, StringComparison.Ordinal)) return RunModePaused(brawl.Mode);
+        if (SoloBrawlAchievements.ModeForFeat(id) is string brawlMode) return RunModePaused(brawlMode);
         return SoloBrawlAchievements.Brawls.All(brawl => RunModePaused(brawl.Mode));
     }
 
@@ -412,6 +411,12 @@ public sealed partial class LocalProfile
             var run = slot.Run;
             if (run == null || run.DebugRun || run.Status != "Won" || run.DefinitionVersion != 1
                 || run.Defeated.Count != brawl.Rounds || clears == 0) continue;
+            if (brawl.Mode == "blackrock-crash")
+            {
+                if (run.Hero == "TB_EVILBRM_RafaamH" || run.Class == "WARLOCK") Add(SoloBrawlAchievements.BlackrockRafaam);
+                if (run.CompletedSeconds > 0 && run.CompletedSeconds <= 3600) Add(SoloBrawlAchievements.BlackrockUnder60);
+                if (run.CompletedSeconds > 0 && run.CompletedSeconds <= 2400) Add(SoloBrawlAchievements.BlackrockUnder40);
+            }
             int wins = 0;
             foreach (string fought in run.BossesFought)
                 if (wins < run.Defeated.Count && fought == run.Defeated[wins]) wins++;
