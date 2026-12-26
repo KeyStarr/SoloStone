@@ -32,7 +32,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 if(t is not Minion m)return;
                 if(!c.HandZone.IsFull)Generic.Copy(c,s,m,Zone.HAND);
                 if(!c.DeckZone.IsFull)Generic.Copy(c,s,m,Zone.DECK);
-                if(!c.BoardZone.IsFull)Generic.Copy(c,s,m,Zone.PLAY);
+                if(!c.BoardZone.IsFull)Generic.Copy(c,s,m,Zone.PLAY,preserveBoardMinionState:true);
             });});
             R(102426,"DEEP_026",card=>card.Power.PowerTask=new DecisionSpellTask("wild/DEEP_026/v1",
                 new DiscoverThenContinueTask(DiscoverEntitySource.DeckMinions,DiscoverEntityAction.Select,markDiscover:true),

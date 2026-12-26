@@ -46,6 +46,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Add(100016,"WW_326",card=>
             {
                 card.HasOverload=true;card.Overload=2;
+                card.OverloadExemption=LegacyPoweredUpRules.PlayedElementalLastTurn;
                 card.PoweredUpWhen(LegacyPoweredUpRules.PlayedElementalLastTurn);
             });
             Add(100019,"WW_327",card=>card.Power.PowerTask=new CustomTask((g,c,s,t,k)=>

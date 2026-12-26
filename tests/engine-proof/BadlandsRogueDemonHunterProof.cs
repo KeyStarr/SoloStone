@@ -46,6 +46,8 @@ internal static class BadlandsRogueDemonHunterProof
         Core2026Proof.Check(p.HandZone.Select(x=>x.Card.Rarity).OrderBy(x=>x).SequenceEqual(new[]{Rarity.COMMON,Rarity.RARE,Rarity.EPIC}.OrderBy(x=>x)),"Shell Game gives each rarity");
         g=Fixture();p=g.Player1;Summon(p,"WW_415");Play(g,p,"GAME_005");
         Core2026Proof.Check(p.HandZone.Any(x=>x.Cost==1&&x.Card.Rarity==Rarity.LEGENDARY),"Wishing Well creates one-cost legendary");
+        g=Fixture();p=g.Player1;Summon(p,"WW_415");Play(g,p,"JAIL_504t");
+        Core2026Proof.Check(p.HandZone.Any(x=>x.Cost==1&&x.Card.Rarity==Rarity.LEGENDARY),"Wishing Well triggers on Jade Coin (tag 2088)");
         g=Fixture();p=g.Player1;Play(g,p,"WW_411");var options=DiscoverRealProof.Offers(g);
         Core2026Proof.Check(options.Length>0&&options.All(x=>x.Card[QuickdrawRules.Keyword]>0),"Stick Up offers Quickdraw cards");DiscoverRealProof.Answer(g,options[0].Id);
     }

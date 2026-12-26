@@ -868,7 +868,7 @@ namespace SabberStoneCore.Actions
 
 		public static void OverloadBlock(Controller controller, IPlayable source, bool history)
 		{
-			if (!source.Card.HasOverload || source.Card.Id == "WW_326" && LegacyPoweredUpRules.PlayedElementalLastTurn(source))
+			if (!source.Card.HasOverload || source.Card.OverloadExemption?.Invoke(source) == true)
 				return;
 
 			if (source is Spell s && s.IsCountered)

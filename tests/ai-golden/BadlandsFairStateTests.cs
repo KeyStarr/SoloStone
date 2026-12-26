@@ -106,16 +106,56 @@ public static class BadlandsFairStateTests
         Check(view.FingerprintGame.IdEntityDic.ContainsKey(refId)
             && view.FingerprintGame.IdEntityDic[refId].Zone == view.FingerprintGame.Player1.HandZone
             && view.FingerprintGame.IdEntityDic[refId].Card.Id == "WW_337t",
-            "Mirage WW_337e TAG_SCRIPT_DATA_NUM_1 must stay mapped to the Mirage in hand after compaction");
+            "Mirage WW_337e TAG_SCRIPT_DATA_NUM_1 must stay mapped to the Mirage in hand");
 
-        var afterEnd = view.Apply(view.Actions.First(a => a.Type == PlayerTaskType.END_TURN));
-        var sim = afterEnd.FingerprintGame.CloneExact();
+        // Exercise CanonicalizePrivateActors with compactVisible=true on the masked fair-view game
+        // (matching the reply compaction path) and assert the referenced entity ID actually shifted.
+        var sim = view.FingerprintGame.CloneExact();
+        var compact = typeof(FairBotState).GetMethod("CanonicalizePrivateActors",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        compact.Invoke(null, new object[] { sim, new int[0], true });
+        var compactEnch = sim.Player1.AppliedEnchantments.Single(e => e.Card.Id == "WW_337e");
+        int compactRefId = compactEnch[GameTag.TAG_SCRIPT_DATA_NUM_1];
+        Check(compactRefId != origMirage.Id
+            && sim.IdEntityDic.ContainsKey(compactRefId)
+            && sim.IdEntityDic[compactRefId].Zone == sim.Player1.HandZone
+            && sim.IdEntityDic[compactRefId].Card.Id == "WW_337t",
+            "Mirage WW_337e TAG_SCRIPT_DATA_NUM_1 must remap when visible compaction shifts entity IDs");
+
+        Check(sim.Process(EndTurnTask.Any(sim.Player1)), "end P1 turn in compacted simulation");
         // Put a real minion in the projected deck (unmasked simulation decks only contain EngineUnknown placeholders).
         Entity.FromCard(sim.Player1, Cards.FromId("CS2_182"), zone: sim.Player1.DeckZone);
-        Check(sim.Process(EndTurnTask.Any(sim.Player2)), "end P2 turn in fair simulation");
+        Check(sim.Process(EndTurnTask.Any(sim.Player2)), "end P2 turn in compacted simulation");
         Check(sim.Player1.AppliedEnchantments.Any(e => e.Card.Id == "WW_337e"),
             "WW_337e must survive into next own turn instead of removing itself on stale ID");
         Check(sim.Player1.HandZone.Any(c => c.Card.Id == "CS2_182"),
-            "Mirage must transform into a deck minion on next own turn inside fair simulation");
+            "Mirage must transform into a deck minion on next own turn inside compacted simulation");
+    }
+
+    public static void TestCactusCutterReferenceSurvivesCompaction()
+    {
+        var game = SingletonGame(CardClass.SHAMAN, CardClass.MAGE);
+        for (int i = 0; i < 6; i++)
+            Entity.FromCard(game.Player2, Cards.FromId("CS2_182"), zone: game.Player2.SetasideZone);
+        var spell = Entity.FromCard(game.Player1, Cards.FromId("CS2_029"), zone: game.Player1.DeckZone);
+        var cutter = (Minion)Entity.FromCard(game.Player1, Cards.FromId("WW_327"), zone: game.Player1.HandZone);
+        Check(game.Process(PlayCardTask.Minion(game.Player1, cutter)), "play Cactus Cutter");
+        var origEnch = cutter.AppliedEnchantments.Single(e => e.Card.Id == "WW_327e");
+        int origRef = origEnch[GameTag.TAG_SCRIPT_DATA_NUM_1];
+        Check(origRef == spell.Id, "initial Cactus Cutter link valid");
+
+        var view = FairBotState.Create(game, 1, 71, DeckStyle.Tempo, new FairOptions { RemoveOpponentSecrets = true });
+        var sim = view.FingerprintGame.CloneExact();
+        var compact = typeof(FairBotState).GetMethod("CanonicalizePrivateActors",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        compact.Invoke(null, new object[] { sim, new int[0], true });
+        var compactCutter = sim.Player1.BoardZone.Single(m => m.Card.Id == "WW_327");
+        var compactEnch = compactCutter.AppliedEnchantments.Single(e => e.Card.Id == "WW_327e");
+        int compactRef = compactEnch[GameTag.TAG_SCRIPT_DATA_NUM_1];
+        Check(compactRef != origRef
+            && sim.IdEntityDic.ContainsKey(compactRef)
+            && sim.IdEntityDic[compactRef].Zone == sim.Player1.HandZone
+            && sim.IdEntityDic[compactRef].Card.Id == "CS2_029",
+            "Cactus Cutter WW_327e TAG_SCRIPT_DATA_NUM_1 must remap when visible compaction shifts entity IDs");
     }
 }

@@ -830,6 +830,12 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public int Overload { get; internal set; }
 
+		/// <summary>Optional predicate that waives this card's Overload when played.</summary>
+		public Func<IPlayable, bool> OverloadExemption { get; internal set; }
+
+		/// <summary>True if this card is The Coin or another Coin printing (including legacy XML definitions predating tag 2088).</summary>
+		internal bool IsCoinCard => this[(GameTag)2088] == 1 || AssetId == 1746 || AssetId == 58596;
+
 		/// <summary>
 		/// Returns to which multi class group this card belongs.
 		/// <see cref="MultiClassGroup"/>

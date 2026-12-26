@@ -1477,7 +1477,7 @@ public sealed class FairBotState
                 if (entity is IPlayable playable)
                 {
                     if ((SabberStoneCore.Actions.PayloadRules.ReferencesEntity(playable.Card, GameTag.TAG_SCRIPT_DATA_NUM_1)
-                            || playable.Card.Id == "WW_337e")
+                            || playable.Card.Id == "WW_337e" || playable.Card.Id == "WW_327e")
                         && entity.NativeTags.TryGetValue(GameTag.TAG_SCRIPT_DATA_NUM_1, out int refId))
                     {
                         if (ids.TryGetValue(refId, out int mappedRef)) entity.NativeTags[GameTag.TAG_SCRIPT_DATA_NUM_1] = mappedRef;

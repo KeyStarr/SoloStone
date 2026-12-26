@@ -53,6 +53,10 @@ namespace SabberStoneCore.Actions
                 nextChar.AttackDamage=chosen._modifiedATK??chosen.Card.ATK;
                 nextChar.BaseHealth=chosen._modifiedHealth??chosen.Card.Health;
                 nextChar.Damage=chosen.Damage;
+                nextChar.HasStealth=chosen.HasStealth;
+                nextChar.IsImmune=chosen.IsImmune;
+                nextChar.HasTaunt=chosen.HasTaunt;
+                nextChar.CantBeTargetedBySpells=chosen.CantBeTargetedBySpells;
                 nextChar._modifiedStealth=chosen._modifiedStealth;
                 nextChar._modifiedImmune=chosen._modifiedImmune;
                 nextChar._modifiedTaunt=chosen._modifiedTaunt;

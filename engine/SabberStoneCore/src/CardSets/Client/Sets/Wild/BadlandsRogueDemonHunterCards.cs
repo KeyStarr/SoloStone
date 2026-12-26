@@ -130,7 +130,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
        return DiscoverTask.GetChoices(new[]{choices},3,g.Random);
       }),Collect)));
    R(r,100942,"WW_415",card=>card.Power=new Power{Trigger=new Trigger(TriggerType.AFTER_PLAY_CARD){TriggerSource=TriggerSource.FRIENDLY,SingleTask=new CustomTask((g,c,s,t,k)=>{
-    if(t?.Card.Id!="GAME_005")return;var a=Give(c,s,Pick(g,Pool(g,c,s,x=>x.Type==CardType.MINION&&x.Rarity==Rarity.LEGENDARY&&Other(x,c))));if(a!=null)Effects.SetCost(1).ApplyTo(a);
+    if(t?.Card.IsCoinCard!=true)return;var a=Give(c,s,Pick(g,Pool(g,c,s,x=>x.Type==CardType.MINION&&x.Rarity==Rarity.LEGENDARY&&Other(x,c))));if(a!=null)Effects.SetCost(1).ApplyTo(a);
    })}});
    R(r,100943,"WW_416",card=>Power(card,new CustomTask((g,c,s,t,k)=>{
     foreach(var rarity in new[]{Rarity.EPIC,Rarity.RARE,Rarity.COMMON})Give(c,s,Pick(g,Pool(g,c,s,x=>x.Rarity==rarity&&Other(x,c))));

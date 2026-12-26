@@ -37,6 +37,10 @@ internal static class BadlandsPriestPaladinProof
         Check(target.Zone==p.Opponent.GraveyardZone,"forged Gyreworm unconditional Battlecry");
         p=Fixture(out g,CardClass.PRIEST);target=Summon(p.Opponent,"CS2_182");int deck=p.DeckZone.Count;
         Play(g,p,"DEEP_025",target);Check(p.DeckZone.Count==deck+1&&p.HandZone.Count==1&&p.BoardZone.Count==1,"Shattered Reflections produces three destinations");
+        // Battlefield copy preserves live board state (e.g., spent Divine Shield stays spent).
+        p=Fixture(out g,CardClass.PRIEST);var shield=Summon(p.Opponent,"EX1_008");shield.HasDivineShield=false;
+        Play(g,p,"DEEP_025",shield);
+        Check(p.BoardZone.Single().Card.Id=="EX1_008"&&!p.BoardZone.Single().HasDivineShield,"Shattered Reflections preserves spent Divine Shield on board copy");
         p=Fixture(out g,CardClass.PRIEST);p.Hero.Damage=10;Play(g,p,"DEEP_026");Pick(g,p);
         Check(p.Hero.Damage==6&&p.HandZone.Any(c=>c.Card.Id=="CS2_182"),"Pendant actual deck minion draw and heal by Cost");
         p=Fixture(out g);Play(g,p,"WW_051");
@@ -55,15 +59,20 @@ internal static class BadlandsPriestPaladinProof
         int baseAtk=onlyDeckMinion.AttackDamage,baseHp=onlyDeckMinion.BaseHealth,baseCost=onlyDeckMinion.Cost;
         Generic.AddEnchantmentBlock(g,Cards.FromId("WW_824e"),p.Hero,onlyDeckMinion);
         onlyDeckMinion.AttackDamage=baseAtk+3;onlyDeckMinion.BaseHealth=baseHp+3;
+        onlyDeckMinion.HasTaunt=true;
         g.AuraUpdate();
         Play(g,p,"WW_337");
         Check(p.HandZone.Any(c=>c.Card.Id=="WW_337t"),"Spirit grants Mirage placeholder");
         End(g);End(g);var mirage=p.AppliedEnchantments.Single(e=>e.Card.Id=="WW_337e");var transformed=(Minion)g.IdEntityDic[mirage.ScriptTag1];
         Check(transformed.Zone==p.HandZone&&transformed.Card.Id==onlyDeckMinion.Card.Id
             &&transformed.AttackDamage==baseAtk+3&&transformed.BaseHealth==baseHp+3
+            &&transformed.HasTaunt
             &&transformed.Cost==System.Math.Max(0,baseCost-4)
             &&transformed.AppliedEnchantments.Any(e=>e.Card.Id=="WW_824e"),
-            "Mirage preserves deck minion stats, cost discount, and enchantments");
+            "Mirage preserves deck minion stats, keywords, cost discount, and enchantments");
+        Check(g.PowerHistory.Full.OfType<SabberStoneCore.Kettle.PowerHistoryTagChange>()
+            .Any(tc=>tc.EntityId==transformed.Id&&tc.Tag==GameTag.TAUNT&&tc.Value==1),
+            "Mirage emits History=true TagChange for copied granted Taunt");
         g=Game.LoadSnapshot(g.SaveSnapshot());p=g.Player1;mirage=p.AppliedEnchantments.Single(e=>e.Card.Id=="WW_337e");transformed=(Minion)g.IdEntityDic[mirage.ScriptTag1];
         Check(transformed.AttackDamage==baseAtk+3&&transformed.BaseHealth==baseHp+3&&transformed.Cost==System.Math.Max(0,baseCost-4),
             "Mirage deck buffs survive snapshot");
