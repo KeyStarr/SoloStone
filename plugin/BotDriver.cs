@@ -120,9 +120,9 @@ public static class BotDriver
         => BoundedFallback(state, legal, spend, out complete, out _);
     // complete: every one-ply candidate was evaluated (false: the result may be the unevaluated END_TURN default).
     internal static BotAction BoundedFallback(FairBotState state, IEnumerable<BotAction> legal, Func<bool> spend, out bool complete,
-        out IReadOnlyList<KeyValuePair<BotAction, double>> compared)
+        out IReadOnlyList<KeyValuePair<BotAction, double>> compared, bool requireUsableTemporaryAttack = false)
     {
-        var job = new BoundedFallbackJob(state, legal);
+        var job = new BoundedFallbackJob(state, legal, requireUsableTemporaryAttack: requireUsableTemporaryAttack);
         while (!job.IsDone && spend()) job.StepNode();
         complete = job.IsDone; compared = job.Compared;
         return job.Result;
@@ -289,9 +289,11 @@ internal sealed class BoundedFallbackJob : INodeJob
     internal int Nodes => index;
     public bool IsDone => index == actions.Length;
     private readonly bool zeroDoomed;
-    internal BoundedFallbackJob(FairBotState state, IEnumerable<BotAction> legal, bool zeroDoomed = false)
+    private readonly bool requireUsableTemporaryAttack;
+    internal BoundedFallbackJob(FairBotState state, IEnumerable<BotAction> legal, bool zeroDoomed = false, bool requireUsableTemporaryAttack = false)
     {
         this.state = state; this.zeroDoomed = zeroDoomed;
+        this.requireUsableTemporaryAttack = requireUsableTemporaryAttack;
         var allowed = new HashSet<BotAction>(legal);
         var ordered = state.OrderedActions.Where(allowed.Contains).GroupBy(a => a.WithoutPosition).Select(g => g.First()).ToArray();
         Result = ordered.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
@@ -307,6 +309,7 @@ internal sealed class BoundedFallbackJob : INodeJob
         try
         {
             var next = state.Apply(action);
+            if (requireUsableTemporaryAttack && !FastFinish.CanUseTemporaryAttack(state, next, action)) return;
             var card = TurnManaSetup.PlayedCard(state.Facts, action);
             if (TurnManaSetup.IsSetup(card) && !TurnManaSetup.ImmediatePayoff(state.Facts, next.Facts, card)) return;
             double score = next.FallbackValue(zeroDoomed);

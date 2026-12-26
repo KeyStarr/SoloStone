@@ -107,6 +107,114 @@ public static class FastFinishTests
         Check(first == second && first.Length > 0, "same position twice must give the same line: " + first + " vs " + second);
     }
 
+    public static void TestFastFinishRescuesTargetedPlays()
+    {
+        foreach (var fixture in new[] { (Id: "EX1_019", Mana: 3, Friendly: true),  // Shattered Sun Cleric
+            (Id: "CS2_087", Mana: 1, Friendly: true),                              // Blessing of Might
+            (Id: "SW_108t", Mana: 1, Friendly: false) })                          // Second Flame
+        {
+            var g = Fixture(); g.Turn = 9; g.Player1.UsedMana = 10 - fixture.Mana;
+            g.Player1.Hero.HeroPower.IsExhausted = true;
+            var target = fixture.Friendly ? Board(g, true, "CS2_182") : Stats(Board(g, false, "CS2_182"), 4, 2);
+            var card = Entity.FromCard(g.Player1, Cards.FromId(fixture.Id), zone: g.Player1.HandZone);
+            var view = View(g); var legal = Legal(g);
+            foreach (string reason in new[] { "clock-cut", "turn-nodes", FastFinish.Reason })
+            {
+                var action = FastFinish.Fallback(view, legal, reason, () => false, out string kind);
+                Check(kind == FastFinish.Mana && action.Source == card.Id && action.Target == target.Id && legal.Contains(action),
+                    reason + " must rescue legal targeted play " + fixture.Id + ", got " + action);
+                Check(view.Apply(action).FallbackValue() > view.FallbackValue(), "rescued play must strictly improve: " + action);
+                Check(action.Equals(FastFinish.Choose(view, legal.Reverse(), out _)), "targeted choice must be independent of option order");
+            }
+        }
+    }
+
+    public static void TestFastFinishRejectsSacrificeAndWorseRemoval()
+    {
+        var g = Fixture(); g.Turn = 9; g.Player1.UsedMana = 6;
+        g.Player1.Hero.HeroPower.IsExhausted = true;
+        var body = Board(g, true, "CS2_182");
+        for (int i = 0; i < 3; i++) Board(g, false, "CS2_120");
+        var spell = Entity.FromCard(g.Player1, Cards.FromId("EX1_303"), zone: g.Player1.HandZone); // Shadowflame
+        var view = View(g); var legal = Legal(g);
+        var sacrifice = legal.Single(a => a.Source == spell.Id && a.Target == body.Id);
+        var wiped = view.Apply(sacrifice);
+        Check(wiped.FallbackValue() > view.FallbackValue() && !FastFinish.KeepsBoard(view.Facts, wiped.Facts), "profitable sacrifice fixture");
+        Check(FastFinish.Choose(view, legal, out string kind) == null && kind == FastFinish.None, "must preserve friendly minion");
+
+        var h = Fixture(); h.Turn = 9; h.Player1.UsedMana = 6;
+        h.Player1.Hero.HeroPower.IsExhausted = true;
+        var wisp = Board(h, false, "CS2_231");
+        var fireball = Entity.FromCard(h.Player1, Cards.FromId("CS2_029"), zone: h.Player1.HandZone);
+        view = View(h); legal = Legal(h);
+        var removal = legal.Single(a => a.Source == fireball.Id && a.Target == wisp.Id);
+        Check(view.Apply(removal).FallbackValue() < view.FallbackValue(), "strictly worse removal fixture");
+        Check(FastFinish.Choose(view, legal, out kind) == null && kind == FastFinish.None, "must skip worse removal");
+    }
+
+    public static void TestFastFinishSkipsRandomTargetedSpell()
+    {
+        var g = Fixture(); g.Turn = 9; g.Player1.UsedMana = 9;
+        var victim = Stats(Board(g, false, "CS2_182"), 4, 2);
+        Board(g, false, "CS2_120"); Board(g, false, "CS2_120");
+        var spell = Entity.FromCard(g.Player1, Cards.FromId("CATA_485"), zone: g.Player1.HandZone); // Sleet Storm
+        var view = View(g); var legal = Legal(g);
+        var action = legal.Single(a => a.Source == spell.Id && a.Target == victim.Id);
+        var next = view.Apply(action);
+        Check(next.FallbackValue() > view.FallbackValue() && MatchRecorder.RandomState(view.FingerprintGame) != MatchRecorder.RandomState(next.FingerprintGame),
+            "profitable random removal fixture");
+        Check(FastFinish.Choose(view, legal, out string kind) == null && kind == FastFinish.None, "must skip sampled random outcomes");
+    }
+
+    public static void TestFastFinishRejectsDoomingBuff()
+    {
+        var g = Fixture(); g.Turn = 9; g.Player1.UsedMana = 9;
+        var body = Board(g, true, "CS2_182");
+        var spell = Entity.FromCard(g.Player1, Cards.FromId("EX1_316"), zone: g.Player1.HandZone); // Power Overwhelming
+        var view = View(g); var legal = Legal(g);
+        var action = legal.Single(a => a.Source == spell.Id && a.Target == body.Id);
+        var next = view.Apply(action);
+        Check(next.FallbackValue() > view.FallbackValue() && next.Facts.Own.Board.Single().Doomed, "profitable delayed sacrifice fixture");
+        Check(FastFinish.Choose(view, legal, out string kind) == null && kind == FastFinish.None, "must skip delayed friendly destruction");
+    }
+
+    public static void TestFastFinishRejectsRockbiterOnExhaustedMinion()
+    {
+        var g = Fixture(CardClass.SHAMAN); g.Turn = 9; g.Player1.UsedMana = 8;
+        g.Player1.Hero.HeroPower.IsExhausted = true;
+        var yeti = Board(g, true, "CS2_182");
+        var rockbiter = Entity.FromCard(g.Player1, Cards.FromId("CS2_045"), zone: g.Player1.HandZone);
+        var view = View(g); var legal = Legal(g);
+        var action = legal.Single(a => a.Source == rockbiter.Id && a.Target == yeti.Id);
+        var next = view.Apply(action);
+        Check(next.FallbackValue() > view.FallbackValue() && next.ExpiringAttack(yeti.Id) == 3,
+            "Rockbiter must look profitable until its temporary attack expires");
+        Check(FastFinish.Choose(view, legal, out string kind) == null && kind == FastFinish.None,
+            "must skip Rockbiter when the target has no attack left");
+        foreach (string reason in new[] { "clock-cut", "turn-nodes" })
+        {
+            var fallback = FastFinish.Fallback(view, legal, reason, () => true, out _);
+            Check(fallback?.Type == PlayerTaskType.END_TURN, reason + " must skip Rockbiter with nodes available, got " + fallback);
+        }
+    }
+
+    public static void TestFastFinishRejectsRockbiterWhenAttackLoses()
+    {
+        var g = Fixture(CardClass.SHAMAN); g.Turn = 9; g.Player1.UsedMana = 8;
+        g.Player1.Hero.HeroPower.IsExhausted = true;
+        var wisp = Board(g, true, "CS2_231", true);
+        var taunt = Board(g, false, "CS2_179"); // Sen'jin Shieldmasta, 3/5 Taunt
+        var rockbiter = Entity.FromCard(g.Player1, Cards.FromId("CS2_045"), zone: g.Player1.HandZone);
+        var view = View(g); var legal = Legal(g);
+        var action = legal.Single(a => a.Source == rockbiter.Id && a.Target == wisp.Id);
+        var next = view.Apply(action);
+        Check(next.FallbackValue() > view.FallbackValue() && next.ExpiringAttack(wisp.Id) == 3
+            && next.Actions.Any(a => a.Type == PlayerTaskType.MINION_ATTACK && a.Source == wisp.Id && a.Target == taunt.Id),
+            "Rockbiter must look profitable and leave a legal 4/1 attack into 3/5 Taunt");
+        Check(FastFinish.Choose(view, legal, out string kind) == null && kind == FastFinish.None,
+            "must skip Rockbiter when FastFinish would decline the target's attack");
+    }
+
     // Apply fast finish decisions on the authoritative game, a fresh fair view per decision (as live), until none.
     private static List<(string Kind, BotAction Action)> Complete(Game g)
     {
