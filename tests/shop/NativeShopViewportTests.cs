@@ -48,14 +48,14 @@ static class NativeShopViewportTests
         check(NativeShopViewportMath.ClosestSectionIndex(new List<(float, float)>(), 5f) == -1, "empty candidates return -1");
 
         // Tab-scoped helper gates
-        check(!NativeShopViewportMath.TabNeedsTileArt("cosmetics", "hero_skins"), "tile art skips hero_skins");
+        check(!NativeShopViewportMath.TabNeedsTileArt("hero_skins", "skins_mage_priest"), "tile art skips hero_skins");
         check(!NativeShopViewportMath.TabNeedsTileArt("cosmetics", "card_backs"), "tile art skips card_backs");
         check(!NativeShopViewportMath.TabNeedsTileArt("standard", "standard_midrange"), "tile art skips deck tabs");
         check(NativeShopViewportMath.TabNeedsTileArt("cosmetics", "board_list"), "tile art runs on board_list");
         check(NativeShopViewportMath.TabNeedsTileArt("cosmetics", "theme_list"), "tile art runs on theme_list");
         check(NativeShopViewportMath.TabNeedsTileArt("cosmetics", "pet_list"), "tile art runs on pet_list");
 
-        check(!NativeShopViewportMath.TabNeedsRecipePrices("cosmetics", "hero_skins"), "recipe prices skip cosmetics");
+        check(!NativeShopViewportMath.TabNeedsRecipePrices("hero_skins", "skins_mage_priest"), "recipe prices skip hero_skins");
         check(!NativeShopViewportMath.TabNeedsRecipePrices("cosmetics", "board_list"), "recipe prices skip boards");
         check(!NativeShopViewportMath.TabNeedsRecipePrices("standard", "standard_packs"), "recipe prices skip standard packs");
         check(!NativeShopViewportMath.TabNeedsRecipePrices("wild", "wild_packs"), "recipe prices skip wild packs");
@@ -68,9 +68,10 @@ static class NativeShopViewportTests
             string mainTab = subTab.StartsWith("standard_", StringComparison.Ordinal) ? NativeShopTabs.Standard
                 : subTab.StartsWith("wild_", StringComparison.Ordinal) ? NativeShopTabs.Wild
                 : subTab.StartsWith("classic_", StringComparison.Ordinal) ? NativeShopTabs.Classic
+                : subTab.StartsWith("skins_", StringComparison.Ordinal) ? NativeShopTabs.HeroSkins
                 : NativeShopTabs.Cosmetics;
             bool expectArt = subTab == "board_list" || subTab == "theme_list" || subTab == "pet_list";
-            bool expectPrices = mainTab != NativeShopTabs.Cosmetics
+            bool expectPrices = mainTab != NativeShopTabs.Cosmetics && mainTab != NativeShopTabs.HeroSkins
                 && subTab != "standard_packs" && subTab != "wild_packs" && subTab != "classic_packs";
             check(NativeShopViewportMath.TabNeedsTileArt(mainTab, subTab) == expectArt, "tile art gate for " + subTab);
             check(NativeShopViewportMath.TabNeedsRecipePrices(mainTab, subTab) == expectPrices, "recipe price gate for " + subTab);

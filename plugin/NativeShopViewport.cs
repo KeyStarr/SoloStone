@@ -70,7 +70,7 @@ internal static class NativeShopViewportMath
         subTabId == "board_list" || subTabId == "theme_list" || subTabId == "pet_list";
 
     internal static bool TabNeedsRecipePrices(string mainTabId, string subTabId) =>
-        mainTabId != NativeShopTabs.Cosmetics
+        mainTabId != NativeShopTabs.Cosmetics && mainTabId != NativeShopTabs.HeroSkins
         && subTabId != "standard_packs" && subTabId != "wild_packs" && subTabId != "classic_packs";
 
     // Compute p50/p95/p99/max/avg and hitch counts from a ring buffer of frame durations (ms).
