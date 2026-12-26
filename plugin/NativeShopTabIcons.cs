@@ -32,14 +32,25 @@ internal static class NativeShopTabIcons
     {
         internal ShopTab Tab;
         internal SpriteRenderer[] Renderers;
+        internal Sprite[] Applied;
+    }
+    private sealed class LateSync : MonoBehaviour
+    {
+        private void LateUpdate()
+        {
+            var s = Shop.Get();
+            if (s != null && s.IsOpen()) Tick(s);
+        }
     }
     private static ShopTabController cachedController;
+    private static Component lateSyncShop;
     private static readonly List<CachedTab> cachedTabs = new List<CachedTab>();
     private static int lastScanFrame = -30;
 
     internal static void ResetCache()
     {
         cachedController = null;
+        lateSyncShop = null;
         cachedTabs.Clear();
         lastScanFrame = -30;
     }
@@ -48,7 +59,7 @@ internal static class NativeShopTabIcons
     {
         log = logger;
         resolved.Clear(); missing.Clear(); failed = false;
-        cachedController = null; cachedTabs.Clear(); lastScanFrame = -30;
+        cachedController = null; lateSyncShop = null; cachedTabs.Clear(); lastScanFrame = -30;
         wanted = new Dictionary<string, string>(Defaults, StringComparer.Ordinal);
         listing = string.Equals((setting ?? "").Trim(), "list", StringComparison.OrdinalIgnoreCase); listed = false;
         if (listing) return;
@@ -65,11 +76,16 @@ internal static class NativeShopTabIcons
 
     internal static void Tick(Component shop)
     {
-        // Every few frames: a native rebind re-applies the atlas sprite at most a few frames before this swaps it back.
+        // Cached 5-tab swap runs every frame (Update + LateUpdate) so a native SpriteSwitcher rebind never flashes for even one frame.
         if (listing && !listed && shop != null) { listed = true; List(shop); }
-        if (failed || wanted == null || wanted.Count == 0 || shop == null || Time.frameCount % 4 != 0) return;
+        if (failed || wanted == null || wanted.Count == 0 || shop == null) return;
         try
         {
+            if (!ReferenceEquals(shop, lateSyncShop))
+            {
+                lateSyncShop = shop;
+                if (shop.gameObject.GetComponent<LateSync>() == null) shop.gameObject.AddComponent<LateSync>();
+            }
             var controller = shop is Shop s ? NativeShopViewport.GetTabController(s) : null;
             bool needScan = controller != null && (!ReferenceEquals(controller, cachedController) || cachedTabs.Count == 0
                 || (cachedTabs.Count < NativeShopTabs.Ids.Length && Time.frameCount - lastScanFrame >= 30));
@@ -91,11 +107,12 @@ internal static class NativeShopTabIcons
                     var matching = new List<SpriteRenderer>(3);
                     foreach (var renderer in tab.GetComponentsInChildren<SpriteRenderer>(true))
                         if (renderer != null && Array.IndexOf(IconRenderers, renderer.gameObject.name) >= 0) matching.Add(renderer);
-                    if (matching.Count > 0) cachedTabs.Add(new CachedTab { Tab = tab, Renderers = matching.ToArray() });
+                    if (matching.Count > 0) cachedTabs.Add(new CachedTab { Tab = tab, Renderers = matching.ToArray(), Applied = new Sprite[matching.Count] });
                 }
             }
             if (controller == null)
             {
+                if (Time.frameCount % 4 != 0) return;
                 foreach (var tab in shop.GetComponentsInChildren<ShopTab>(true))
                 {
                     string id = tab.CurrentData?.Id;
@@ -115,12 +132,19 @@ internal static class NativeShopTabIcons
                 string id = entry.Tab.CurrentData?.Id;
                 if (id == null || !wanted.TryGetValue(id, out string asset)) continue;
                 var renderers = entry.Renderers;
+                var applied = entry.Applied;
                 for (int j = 0; j < renderers.Length; j++)
                 {
                     var renderer = renderers[j];
                     if (renderer == null || renderer.sprite == null) continue;
-                    var sprite = Resolve(asset, renderer.sprite, renderer.gameObject.name);
-                    if (sprite != null && renderer.sprite != sprite) renderer.sprite = sprite;
+                    var current = renderer.sprite;
+                    if (applied[j] != null && ReferenceEquals(current, applied[j])) continue;
+                    var sprite = Resolve(asset, current, renderer.gameObject.name);
+                    if (sprite != null)
+                    {
+                        applied[j] = sprite;
+                        if (!ReferenceEquals(current, sprite)) renderer.sprite = sprite;
+                    }
                 }
             }
         }

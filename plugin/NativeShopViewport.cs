@@ -279,7 +279,7 @@ internal static class NativeShopViewport
 
     internal static ShopTabController GetTabController(Shop shop)
     {
-        if (shop == null) return null;
+        if (inert || shop == null) return null;
         EnsureShopRefs(shop);
         return cachedTabController;
     }
@@ -287,14 +287,18 @@ internal static class NativeShopViewport
     internal static void CollectVisibleSlots(Shop shop, List<ShopSlot> output)
     {
         if (output == null || shop == null) return;
-        EnsureShopRefs(shop);
-        if (cachedBrowser == null || BrowserSectionsField == null)
+        if (inert || SectionSlotsField == null)
         {
             shop.GetComponentsInChildren(false, output);
             return;
         }
-        var sections = BrowserSectionsField.GetValue(cachedBrowser) as List<ShopSection>;
-        if (sections == null) return;
+        EnsureShopRefs(shop);
+        var sections = cachedBrowser == null ? null : BrowserSectionsField?.GetValue(cachedBrowser) as List<ShopSection>;
+        if (sections == null)
+        {
+            shop.GetComponentsInChildren(false, output);
+            return;
+        }
         for (int i = 0; i < sections.Count; i++)
         {
             var section = sections[i];
