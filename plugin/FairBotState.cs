@@ -774,12 +774,26 @@ public sealed class FairBotState
                 || SabberStoneCore.Actions.PayloadRules.ReferencesEntity(host.Card, GameTag.TAG_SCRIPT_DATA_NUM_1)
                     && host[GameTag.TAG_SCRIPT_DATA_NUM_1] == c.Id))
             .Select(c => c.Id));
+        // Souleater's Scythe reveals the consumed identities only to its owner. Retain this explicit
+        // knowledge for their own Bound Soul search, never the opposing controller's pool.
+        var knownSouls = new HashSet<int>(SabberStoneCore.CardSets.Client.Sets.Wild.SouleatersScythe
+            .Souls(copyChooser).Select(c => c.Id));
+        bool IsPublicAnachronosPayload(EngineGame game, IPlayable entity)
+        {
+            if (!SabberStoneCore.Actions.PayloadRules.IsStored(entity)
+                || (entity[SabberStoneCore.Actions.PayloadRules.Policy] & (int)SabberStoneCore.Actions.PayloadPolicy.ShowAll) == 0)
+                return false;
+            int payloadKey = entity[SabberStoneCore.Actions.PayloadRules.Key];
+            return new[] { game.Player1, game.Player2 }.Any(p => p.AppliedEnchantments?.Any(e => e.Card.Id == "RLK_919e"
+                && e[GameTag.TAG_SCRIPT_DATA_NUM_2] == payloadKey) == true);
+        }
         bool canonicalize = !exact;
         foreach (var actor in copy.IdEntityDic.Values.Where(c => !(c is Enchantment)
             && (c.Zone?.Type == EngineZone.SETASIDE || c[GameTag.ZONE] == (int)EngineZone.REMOVEDFROMGAME)))
         {
             bool stored = SabberStoneCore.Actions.PayloadRules.IsStored(actor);
             int key = actor[SabberStoneCore.Actions.PayloadRules.Key];
+            bool publicAnachronos = IsPublicAnachronosPayload(copy, actor);
             if (stored && (key == TombsPhaseKey || key == TombsPhaseCardKey))
             {
                 // Install binds phases to the boss controller. Recheck ownership when a reply flips the chooser.
@@ -790,7 +804,9 @@ public sealed class FairBotState
                     canonicalize = true; // Drop the hidden payloads and their private branch topology in replies too.
                 }
             }
-            else if (!exact && !offered.Contains(actor.Id) && !knownCrew.Contains(actor.Id) && !displayedPayloads.Contains(actor.Id)
+            else if (!exact && !offered.Contains(actor.Id) && !knownCrew.Contains(actor.Id)
+                && !displayedPayloads.Contains(actor.Id) && !knownSouls.Contains(actor.Id)
+                && !publicAnachronos
                 && (stored || !visibleOffboard.Contains(actor.Id))) privateActors.Add(actor.Id);
         }
         // Retain only the public queue membership, never original links or queue order.
@@ -879,6 +895,7 @@ public sealed class FairBotState
 #if ENGINE_SOURCE
                 foreach (var card in copy.IdEntityDic.Values.Where(c => c.Controller == player && !(c is Enchantment)
                     && (c.Zone?.Type == EngineZone.SETASIDE || c[GameTag.ZONE] == (int)EngineZone.REMOVEDFROMGAME)
+                    && !IsPublicAnachronosPayload(copy, c)
                     && (SabberStoneCore.Actions.CardStateBoundary.HasPrivateAttachments(c)
                         || c[SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag] == player.PlayerId)).ToArray()) Mask(copy, player, card);
 #endif
