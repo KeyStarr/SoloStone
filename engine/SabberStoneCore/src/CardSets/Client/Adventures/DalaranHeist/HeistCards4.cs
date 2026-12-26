@@ -337,7 +337,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				if (g.State == State.COMPLETE || c.Hero.IsDead || c.Opponent.Hero.IsDead
 					|| c.BoardZone.IsFull || c.BoardZone.Interactable.Any(m => m.HasTaunt)) return;
 				if (requireSummonThreat
-					&& (!(t is Minion sm && !sm.IsDormant && !sm.Untouchable && sm.Zone?.Type == Zone.PLAY)
+					&& (!(t is Minion sm && !sm.Untouchable && sm.Zone?.Type == Zone.PLAY)
 						|| (c.Opponent.BoardZone.CountInteractable() < 2 && sm.AttackDamage < 3))) return;
 				if (!WisdomballPolicy.TryActivate(g, c, s)) return;
 				WisdomballPolicy.RunAdvice(() =>
@@ -365,7 +365,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 						OwnerCondition = WisdomOwnerGate(),
 						SingleTask = new CustomTask((g, c, s, t, stack) =>
 						{
-							if (!(t is Minion m) || m.Zone?.Type != Zone.PLAY || m.IsDormant) return;
+							if (!(t is Minion m) || m.Zone?.Type != Zone.PLAY || m.Untouchable) return;
 							if (!WisdomballPolicy.TryActivate(g, c, s)) return;
 							WisdomballPolicy.RunAdvice(() =>
 							{
@@ -448,7 +448,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 							Controller owner = p.Controller.Opponent;
 							return p.Game.State != State.COMPLETE && !owner.Hero.IsDead && !p.Controller.Hero.IsDead
 								&& !owner.BoardZone.IsFull && !owner.BoardZone.Interactable.Any(m => m.HasTaunt)
-								&& p is Minion sm && !sm.IsDormant && !sm.Untouchable
+								&& p is Minion sm && !sm.Untouchable
 								&& (p.Controller.BoardZone.CountInteractable() >= 2 || sm.AttackDamage >= 3);
 						}),
 						OwnerCondition = WisdomOwnerGate(),
