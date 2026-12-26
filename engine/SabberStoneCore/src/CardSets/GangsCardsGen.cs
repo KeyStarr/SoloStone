@@ -1581,11 +1581,14 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("CFM_643", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.HAND),
-					new IncludeTask(EntityType.DECK, null, true),
-					new FilterStackTask(SelfCondition.IsWeapon),
-					new AddEnchantmentTask("CFM_643e", EntityType.STACK))
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					if (c.Hero.Weapon == null) return;
+					foreach (var m in c.HandZone.OfType<Minion>().ToArray())
+						Generic.AddEnchantmentBlock(g, Cards.FromId("WON_117e"), (IPlayable)s, m);
+					foreach (var m in c.DeckZone.OfType<Minion>().ToArray())
+						Generic.AddEnchantmentBlock(g, Cards.FromId("WON_117e"), (IPlayable)s, m);
+				})
 			}));
 
 			// --------------------------------------- MINION - WARRIOR
@@ -1669,7 +1672,14 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("CFM_752", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.BuffRandomMinion(EntityType.HAND, "CFM_752e", SelfCondition.HasTaunt)
+				PowerTask = ComplexTask.Create(
+					ComplexTask.DrawFromDeck(1, SelfCondition.IsMinion, SelfCondition.HasTaunt),
+					new CustomTask((g, c, s, t, stack) =>
+					{
+						foreach (var p in stack.Playables ?? System.Array.Empty<IPlayable>())
+							if (p.Zone == c.HandZone)
+								Generic.AddEnchantmentBlock(g, Cards.FromId("CFM_752e"), (IPlayable)s, p);
+					}))
 			}));
 
 			// ---------------------------------------- SPELL - WARRIOR
@@ -1686,7 +1696,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("CFM_940", new CardDef(new Power
 			{
-				PowerTask = new DiscoverTask(DiscoverType.TAUNT)
+				PowerTask = new DiscoverTask(DiscoverType.TAUNT, afterDiscoverTask: new AddEnchantmentTask("CFM_940e", EntityType.TARGET))
 			}));
 
 			// --------------------------------------- WEAPON - WARRIOR
@@ -1735,6 +1745,17 @@ namespace SabberStoneCore.CardSets
 				// TODO [CFM_643e2] Smuggling && Test: Smuggling_CFM_643e2
 				//PowerTask = null,
 				//Trigger = null,
+			}));
+
+			// ---------------------------------- ENCHANTMENT - NEUTRAL
+			// [WON_117e] Smuggling (*) - COST:0
+			// - Set: wonderlands,
+			// --------------------------------------------------------
+			// Text: +2/+2 from Hobart Grapplehammer.
+			// --------------------------------------------------------
+			cards.Add("WON_117e", new CardDef(new Power
+			{
+				Enchant = new Enchant(Effects.Attack_N(2), Effects.Health_N(2))
 			}));
 
 		}
@@ -2345,8 +2366,8 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("CFM_672", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_IF_AVAILABLE,0},{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_FRIENDLY_TARGET,0}}, new Power
 			{
-				PowerTask = new CustomTask(SwapGoyaMinions)
-			}) { Configure = card => card.TargetingAvailabilityPredicate = (owner, _) => HasGoyaDeckMinion(owner) });
+				PowerTask = new CustomTask(SummonGoyaCopies)
+			}));
 
 			// --------------------------------------- MINION - NEUTRAL
 			// [CFM_685] Don Han'Cho
@@ -3859,22 +3880,18 @@ namespace SabberStoneCore.CardSets
 
 		}
 
-		private static readonly ISimpleTask GoyaSwap = ComplexTask.Create(
-			new IncludeTask(EntityType.DECK),
-			new FilterStackTask(SelfCondition.IsMinion),
-			new RandomTask(1, EntityType.STACK),
+		private static readonly ISimpleTask SummonDeckCopy = ComplexTask.Create(
 			new RemoveFromDeck(EntityType.STACK),
-			new MoveToDeck(EntityType.TARGET),
-			new SummonTask(SummonSide.NUMBER));
+			new SummonTask());
 
-		private static bool HasGoyaDeckMinion(Controller owner) => owner.DeckZone.Any(p => p is Minion);
-
-		private static void SwapGoyaMinions(Game game, Controller owner, IEntity source, IPlayable target, TaskStack stack)
+		private static void SummonGoyaCopies(Game game, Controller owner, IEntity source, IPlayable target, TaskStack stack)
 		{
-			if (target is Minion && target.Zone == owner.BoardZone && HasGoyaDeckMinion(owner))
+			if (!(target is Minion) || target.Zone != owner.BoardZone) return;
+			foreach (var copy in owner.DeckZone.OfType<Minion>().Where(p => p.Card.IsSameCardAs(target.Card)).ToArray())
 			{
-				var swap = new TaskStack { Number = target.ZonePosition + 1 };
-				GoyaSwap.Process(game, owner, source, target, swap);
+				if (owner.BoardZone.IsFull) break;
+				var copyStack = new TaskStack { Playables = new IPlayable[] { copy } };
+				SummonDeckCopy.Process(game, owner, source, target, copyStack);
 			}
 		}
 

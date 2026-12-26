@@ -583,7 +583,7 @@ namespace SabberStoneCore.CardSets
 			// [AT_063t] Dreadscale - COST:3 [ATK:4/HP:2]
 			// - Race: beast, Set: tgt, Rarity: legendary
 			// --------------------------------------------------------
-			// Text: At the end of your turn, deal 1 damage to all other minions.
+			// Text: At the end of your turn, deal 1 damage to all enemies.
 			// --------------------------------------------------------
 			// GameTag:
 			// - ELITE = 1
@@ -592,7 +592,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = TriggerBuilder
 					.Type(TriggerType.TURN_END)
-					.SetTask(new DamageTask(1, EntityType.ALLMINIONS_NOSOURCE))
+					.SetTask(new DamageTask(1, EntityType.ENEMIES))
 					.GetTrigger()
 			}));
 
@@ -752,7 +752,7 @@ namespace SabberStoneCore.CardSets
 			// [AT_007] Spellslinger - COST:3 [ATK:3/HP:4]
 			// - Set: tgt, Rarity: common
 			// --------------------------------------------------------
-			// Text: <b>Battlecry:</b> Add a random spell to each player's hand.
+			// Text: <b>Battlecry:</b> Both players get a random spell. Yours costs (2) less.
 			// --------------------------------------------------------
 			// GameTag:
 			// - BATTLECRY = 1
@@ -762,6 +762,11 @@ namespace SabberStoneCore.CardSets
 				PowerTask = ComplexTask.Create(
 					new RandomCardTask(CardType.SPELL, CardClass.INVALID),
 					new AddStackTo(EntityType.HAND),
+					new CustomTask((g, c, s, t, stack) =>
+					{
+						if (stack.Playables.Count > 0 && stack.Playables[0] is Playable added && added.Zone == c.HandZone)
+							SabberStoneCore.Actions.CostRules.AddModifier(added, EffectOperator.SUB, 2);
+					}),
 					new RandomCardTask(CardType.SPELL, CardClass.INVALID, opposite: true),
 					new AddStackTo(EntityType.OP_HAND))
 			}));
@@ -902,10 +907,10 @@ namespace SabberStoneCore.CardSets
 		private static void Paladin(IDictionary<string, CardDef> cards)
 		{
 			// --------------------------------------- MINION - PALADIN
-			// [AT_075] Warhorse Trainer - COST:3 [ATK:2/HP:4]
+			// [AT_075] Warhorse Trainer - COST:3 [ATK:3/HP:4]
 			// - Set: tgt, Rarity: common
 			// --------------------------------------------------------
-			// Text: Your Silver Hand Recruits have +1 Attack.
+			// Text: Your Silver Hand Recruits have +2 Attack and <b>Taunt</b>.
 			// --------------------------------------------------------
 			// GameTag:
 			// - AURA = 1
@@ -1124,11 +1129,11 @@ namespace SabberStoneCore.CardSets
 			// [AT_075e] Might of the Hostler (*) - COST:0
 			// - Set: tgt,
 			// --------------------------------------------------------
-			// Text: Warhorse Trainer is granting this minion +1 Attack.
+			// Text: Warhorse Trainer is granting this minion +2 Attack and Taunt.
 			// --------------------------------------------------------
 			cards.Add("AT_075e", new CardDef(new Power
 			{
-				Enchant = new OngoingEnchant(Effects.Attack_N(1))
+				Enchant = new OngoingEnchant(Effects.Attack_N(2), Effects.TauntEff)
 			}));
 
 			// ---------------------------------- ENCHANTMENT - PALADIN
@@ -1161,21 +1166,23 @@ namespace SabberStoneCore.CardSets
 			}));
 
 			// ---------------------------------------- MINION - PRIEST
-			// [AT_012] Spawn of Shadows - COST:4 [ATK:5/HP:4]
+			// [AT_012] Spawn of Shadows - COST:5 [ATK:5/HP:5]
 			// - Set: tgt, Rarity: rare
 			// --------------------------------------------------------
-			// Text: <b>Inspire:</b> Deal 4 damage to each hero.
+			// Text: <b>Battlecry and Inspire:</b> Deal 4 damage to each hero.
 			// --------------------------------------------------------
 			// GameTag:
 			// - INSPIRE = 1
 			// --------------------------------------------------------
+			ISimpleTask spawnOfShadowsHeroDamage = ComplexTask.Create(
+				new DamageTask(4, EntityType.OP_HERO),
+				new DamageTask(4, EntityType.HERO));
 			cards.Add("AT_012", new CardDef(new Power
 			{
+				PowerTask = spawnOfShadowsHeroDamage,
 				Trigger = TriggerBuilder
 					.Type(TriggerType.INSPIRE)
-					.SetTask(ComplexTask.Create(
-						new DamageTask(4, EntityType.OP_HERO),
-						new DamageTask(4, EntityType.HERO)))
+					.SetTask(spawnOfShadowsHeroDamage)
 					.GetTrigger()
 			}));
 
@@ -1198,21 +1205,23 @@ namespace SabberStoneCore.CardSets
 			// [AT_018] Confessor Paletress - COST:7 [ATK:5/HP:4]
 			// - Set: tgt, Rarity: legendary
 			// --------------------------------------------------------
-			// Text: <b>Inspire:</b> Summon a random <b>Legendary</b> minion.
+			// Text: <b>Battlecry and Inspire:</b> Summon a random <b>Legendary</b> minion.
 			// --------------------------------------------------------
 			// GameTag:
 			// - ELITE = 1
 			// - INSPIRE = 1
 			// --------------------------------------------------------
+			ISimpleTask summonRandomLegendary = ComplexTask.Create(
+				new ConditionTask(EntityType.SOURCE, SelfCondition.IsNotBoardFull),
+				new FlagTask(true, ComplexTask.Create(
+					new RandomMinionTask(GameTag.RARITY, (int)Rarity.LEGENDARY),
+					new SummonTask())));
 			cards.Add("AT_018", new CardDef(new Power
 			{
+				PowerTask = summonRandomLegendary,
 				Trigger = TriggerBuilder
 					.Type(TriggerType.INSPIRE)
-					.SetTask(ComplexTask.Create(
-						new ConditionTask(EntityType.SOURCE, SelfCondition.IsNotBoardFull),
-						new FlagTask(true, ComplexTask.Create(
-							new RandomMinionTask(GameTag.RARITY, (int)Rarity.LEGENDARY),
-							new SummonTask()))))
+					.SetTask(summonRandomLegendary)
 					.GetTrigger()
 			}));
 
@@ -1255,7 +1264,7 @@ namespace SabberStoneCore.CardSets
 			// [AT_015] Convert - COST:2
 			// - Set: tgt, Rarity: rare
 			// --------------------------------------------------------
-			// Text: Put a copy of an enemy minion into your hand.
+			// Text: Put a copy of an enemy minion into your hand. It costs (1).
 			// --------------------------------------------------------
 			// PlayReq:
 			// - REQ_TARGET_TO_PLAY = 0
@@ -1264,7 +1273,13 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_015", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_ENEMY_TARGET,0}}, new Power
 			{
-				PowerTask = new CopyTask(EntityType.TARGET, Zone.HAND)
+				PowerTask = new CustomTask((g, c, source, target, stack) =>
+				{
+					if (target != null && !c.HandZone.IsFull)
+						SabberStoneCore.Actions.Generic.Copy(c, source, target, Zone.HAND,
+							initialize: copy => SabberStoneCore.Actions.CostRules.AddModifier((Playable)copy,
+								EffectOperator.SET, 1));
+				})
 			}));
 
 			// ----------------------------------------- SPELL - PRIEST
@@ -1436,11 +1451,11 @@ namespace SabberStoneCore.CardSets
 			// [AT_033] Burgle - COST:3
 			// - Set: tgt, Rarity: rare
 			// --------------------------------------------------------
-			// Text: Add 2 random cards to your hand <i>(from your opponent's class)</i>.
+			// Text: Get 3 random cards <i>(from your opponent's class)</i>.
 			// --------------------------------------------------------
 			cards.Add("AT_033", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Repeat(ComplexTask.AddRandomOpClassCardToHand, 2)
+				PowerTask = ComplexTask.Repeat(ComplexTask.AddRandomOpClassCardToHand, 3)
 			}));
 
 			// ------------------------------------------ SPELL - ROGUE
@@ -1587,19 +1602,21 @@ namespace SabberStoneCore.CardSets
 			// [AT_049] Thunder Bluff Valiant - COST:5 [ATK:3/HP:6]
 			// - Set: tgt, Rarity: rare
 			// --------------------------------------------------------
-			// Text: <b>Inspire:</b> Give your Totems +2 Attack.
+			// Text: <b>Battlecry and Inspire:</b> Give your Totems +2 Attack.
 			// --------------------------------------------------------
 			// GameTag:
 			// - INSPIRE = 1
 			// --------------------------------------------------------
+			ISimpleTask buffFriendlyTotems = ComplexTask.Create(
+				new IncludeTask(EntityType.MINIONS),
+				new FilterStackTask(SelfCondition.IsRace(Race.TOTEM)),
+				new AddEnchantmentTask("AT_049e", EntityType.STACK));
 			cards.Add("AT_049", new CardDef(new Power
 			{
+				PowerTask = buffFriendlyTotems,
 				Trigger = TriggerBuilder
 					.Type(TriggerType.INSPIRE)
-					.SetTask(ComplexTask.Create(
-						new IncludeTask(EntityType.MINIONS),
-						new FilterStackTask(SelfCondition.IsRace(Race.TOTEM)),
-						new AddEnchantmentTask("AT_049e", EntityType.STACK)))
+					.SetTask(buffFriendlyTotems)
 					.GetTrigger()
 			}));
 
@@ -1895,7 +1912,7 @@ namespace SabberStoneCore.CardSets
 			// [AT_024] Demonfuse - COST:2
 			// - Set: tgt, Rarity: common
 			// --------------------------------------------------------
-			// Text: Give a Demon +3/+3. Give your opponent a Mana Crystal.
+			// Text: Give a Demon +3/+3.
 			// --------------------------------------------------------
 			// PlayReq:
 			// - REQ_TARGET_TO_PLAY = 0
@@ -1904,9 +1921,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("AT_024", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_TO_PLAY,0},{PlayReq.REQ_MINION_TARGET,0},{PlayReq.REQ_TARGET_WITH_RACE,15}}, new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new AddEnchantmentTask("AT_024e", EntityType.TARGET),
-					new ManaCrystalEmptyTask(1, true))
+				PowerTask = new AddEnchantmentTask("AT_024e", EntityType.TARGET)
 			}));
 
 			// ---------------------------------------- SPELL - WARLOCK

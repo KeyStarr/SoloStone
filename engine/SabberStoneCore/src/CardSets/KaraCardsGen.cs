@@ -696,7 +696,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("KAR_036", new CardDef(new Power
 			{
-				Trigger = new Trigger(TriggerType.CAST_SPELL)
+				Trigger = new Trigger(TriggerType.AFTER_CAST)
 				{
 					TriggerSource = TriggerSource.FRIENDLY,
 					SingleTask = new AddEnchantmentTask("KAR_036e", EntityType.SOURCE)

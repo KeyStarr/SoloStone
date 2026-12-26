@@ -540,16 +540,7 @@ namespace SabberStoneCore.CardSets.Standard
 			// - TAUNT = 1
 			// - CHARGE = 1
 			// --------------------------------------------------------
-			cards.Add("OG_044a", new CardDef() { Configure = card => {
-                card.Text = "<b>Rush</b>\n<b>Taunt</b>";
-                card.RefTags.Clear();
-                card.SetPrintedStats(7, 9);
-                card.SetPrintedCost(6);
-                card.SetPrintedCharge(false);
-                card.Rush = true;
-                card.Tags[(GameTag)791] = 1;
-                card.Tags[(GameTag)1584] = 1;
-            } });
+			cards.Add("OG_044a", new CardDef());
 
 			// ------------------------------------------ SPELL - DRUID
 			// [EX1_154a] Wrath (*) - COST:0
