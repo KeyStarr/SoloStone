@@ -135,11 +135,12 @@ internal static class ClassHeroesProof
         SabberStoneCore.CardSets.Client.Sets.Wild.ScholomanceDemonHunterCards.Apply(
             (_, id, _) => { if (Cards.FromId(id).Collectible) outland.Add(id); });
         Check(outland.Count == 47, "Wave 7 + DH Basic Legacy + Scholomance add 47 Demon Hunter collectibles");
+        var postFreeze = new HashSet<string> { "BAR_891", "TID_703" };
         foreach (var format in new[] { FormatType.FT_WILD, FormatType.FT_STANDARD, FormatType.FT_WILD })
         foreach (int seed in new[] { 7, 123 })
         {
             var expectedClass = Cards.All.Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
-                && c.Class == CardClass.DEMONHUNTER && !outland.Contains(c.Id)
+                && c.Class == CardClass.DEMONHUNTER && !outland.Contains(c.Id) && !postFreeze.Contains(c.Id)
                 && (format != FormatType.FT_STANDARD || Cards.StandardSets.Contains(c.Set))).ToArray();
             string deckCard = expectedClass.FirstOrDefault()?.Id ?? "CS2_179";
             var game = NewGame(CardClass.DEMONHUNTER, format: format, seed: seed, deckCard: deckCard);

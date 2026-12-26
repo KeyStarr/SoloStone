@@ -95,6 +95,7 @@ namespace SabberStoneCore.Actions
 						c.UsedMana += amount;
 				}
 				c.Game.Facts.BaseManaChanged(c,baseMana);
+				if (c.BaseMana > baseMana) RankedSpellRules.OnMaxManaChanged(c);
 
 				return true;
 			};
@@ -494,6 +495,8 @@ namespace SabberStoneCore.Actions
                 if (newCard == null) return p;
                 // Aya also replaces Coins made in place; resolve before publishing CHANGE_ENTITY.
                 if (p.Zone is HandZone) newCard = PayloadRules.CoinDefinition(p.Controller, newCard);
+                if (p.Zone is HandZone || p.Zone is DeckZone)
+                    newCard = RankedSpellRules.ResolveForMana(p.Controller, newCard);
                 if ((p is BoardObject || newCard.Type == CardType.LOCATION) &&
                     !(p.Zone is HandZone || p.Zone is DeckZone || p.Zone is BoardZone)) return p;
                 // Cross-type board transforms need replacement rules; refuse before changing either entity.
