@@ -321,7 +321,33 @@ internal static partial class PoweredUpGlowTests
             "Algalon private choice actors reference the same peek display entity");
         Check(owner.Hero.HeroPower[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0, "public hero power carries no peek reference");
         if (opponent)
+        {
             Check(!IsNamedToViewer(f, displayId), "bot Algalon peek display stays hidden from human viewer");
+            var isHidden = typeof(NativeMatch).GetMethod("IsHiddenFromHuman", BindingFlags.Instance | BindingFlags.NonPublic);
+            for (int pickIndex = 0; pickIndex < 2; pickIndex++)
+            {
+                var rf = EntityReferenceFixture(opponent: true, out var rOwner);
+                var rAlgalon = Generic.DrawCard(rOwner, Cards.FromId("TTN_717"));
+                Check(rf.Game.Process(PlayCardTask.Any(rOwner, rAlgalon)), "Algalon rewind play " + pickIndex);
+                rf.Flush();
+                Check(rf.Game.Process(HeroPowerTask.Any(rOwner)), "Algalon rewind Vision " + pickIndex);
+                rf.Flush();
+                var rOffers = rOwner.Choice.Choices.Select(id => rf.Game.IdEntityDic[id]).ToArray();
+                int rDisplayId = rOffers[0][GameTag.TAG_SCRIPT_DATA_NUM_1];
+                var rDecision = rf.Game.GetPendingDecisions().Single();
+                Check(rf.Game.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(rDecision.Id, rDecision.ControllerId, new[] { rOffers[pickIndex].Id }), out string rErr),
+                    "Algalon rewind pick " + pickIndex + ": " + rErr);
+                rf.Flush();
+                var rDisplay = rf.Game.IdEntityDic[rDisplayId];
+                Check(rDisplay[GameTag.ZONE] == (int)SabberStoneCore.Enums.Zone.REMOVEDFROMGAME,
+                    "Algalon display moves to REMOVEDFROMGAME after pick " + pickIndex);
+                var resetEntities = new Dictionary<int, SabberStoneCore.Kettle.PowerHistoryEntity>();
+                foreach (var entity in rf.Game.IdEntityDic.Values)
+                    resetEntities[entity.Id] = SabberStoneCore.Kettle.PowerHistoryBuilder.FullEntity(entity, reset: true).Entity;
+                Check((bool)isHidden.Invoke(rf.Match, new object[] { rDisplayId, null, resetEntities }),
+                    "bot Algalon peek display stays hidden across Rewind reset after pick " + pickIndex);
+            }
+        }
         else
         {
             Check(IsNamedToViewer(f, displayId), "human Algalon peek display is visible to human viewer");

@@ -419,12 +419,32 @@ internal static partial class Program
         FlushHistory(match);
         var allOptions = SabberStoneCore.Kettle.PowerOptionsBuilder.AllOptions(g, g.Player1.Options());
         var titanOption = allOptions.PowerOptionList.Single(o => o.MainOption?.EntityId == eonar.Id);
+        var actorIds = Enumerable.Range(1, 3).Select(n => TitanRules.Actor(eonar, n).Id).ToArray();
         Check(titanOption.SubOptions.Count == 3
-            && titanOption.SubOptions.Select(s => s.EntityId).SequenceEqual(
-                Enumerable.Range(1, 3).Select(n => TitanRules.Actor(eonar, n).Id)),
+            && titanOption.SubOptions.Select(s => s.EntityId).SequenceEqual(actorIds),
             "Titan exposes three ordered SubOption ability actors");
         Check(NativeHistory(capture).All(row => !row.HasTagChange || !TitanRules.IsInternalTag((GameTag)row.TagChange.Tag)),
             "Titan actor link tags stay hidden from wire history");
+        var reset = SabberStoneCore.Kettle.PowerHistoryBuilder.ResetGame(g);
+        Check(actorIds.All(id => !reset.RetiredChooseOneOptions().Contains(id)),
+            "Rewind reset keeps live Titan ability actors out of RetiredChooseOneIds");
+        var resetBatch = new List<SabberStoneCore.Kettle.IPowerHistoryEntry> { reset };
+        resetBatch.AddRange(actorIds.Select(id => SabberStoneCore.Kettle.PowerHistoryBuilder.FullEntity(g.IdEntityDic[id], reset: true)));
+        capture.Packets.Clear();
+        SendHistoryEntries(match, resetBatch);
+        var restoredActors = NativeHistory(capture).Where(r => r.HasFullEntity && actorIds.Contains(r.FullEntity.Entity))
+            .Select(r => r.FullEntity).ToArray();
+        Check(restoredActors.Length == 3 && restoredActors.All(a => a.Tags.Any(t => t.Name == (int)GameTag.PARENT_CARD && t.Value == eonar.Id)),
+            "Rewind reset preserves PARENT_CARD link on all three Titan ability actors");
+        Check(restoredActors.All(a => a.Tags.All(t => !TitanRules.IsInternalTag((GameTag)t.Name))),
+            "Rewind reset keeps internal Titan tags filtered");
+        typeof(NativeMatch).GetMethod("SendHumanOptions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(match, null);
+        var optionsMsg = capture.Last<AllOptions>(14);
+        int eonarIdx = optionsMsg.Options.FindIndex(o => o.MainOption?.Id == eonar.Id);
+        Check(eonarIdx >= 0 && optionsMsg.Options[eonarIdx].SubOptions.Count == 3,
+            "Restored Titan option still exposes three native SubOptions");
+        match.SendOption(optionsMsg.Id, eonarIdx, 0, 2, 0);
+        Check(TitanRules.UsedAbilities(eonar) == 1, "Titan ability activates through restored native SubOptions");
         capture.SerializeAll();
     }
 

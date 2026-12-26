@@ -33,10 +33,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                 source.Power?.PowerTask is MagneticTask magnetic && magnetic._additionalHostRace != Race.INVALID && host.IsRace(magnetic._additionalHostRace);
         }
 
-        private static readonly System.Collections.Generic.Dictionary<string, string> SparkbotAttachments = new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.Ordinal);
-        internal static void RegisterSparkbot(string tokenId, string attachmentId) => SparkbotAttachments[tokenId] = attachmentId;
+        private static readonly System.Collections.Generic.Dictionary<int, string> SparkbotAttachments = new System.Collections.Generic.Dictionary<int, string>();
+        internal static void RegisterSparkbot(int identity, string attachmentId) => SparkbotAttachments[identity] = attachmentId;
 
-        internal static bool IsSparkbot(Minion source) => source?.Card?.Id != null && SparkbotAttachments.ContainsKey(source.Card.Id);
+        internal static bool IsSparkbot(Minion source) => source?.Card != null && SparkbotAttachments.ContainsKey(source.Card.Identity);
 
 		internal static bool CanAttach(Minion source) => source.Card.Modular && source.Power?.PowerTask is MagneticTask
 			&& source.Controller.BoardZone.AnyInteractable(host=>CanHost(source,host));
@@ -67,7 +67,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			return TaskState.COMPLETE;
 		}
 
-        internal static Card AttachmentFor(Minion source) => SparkbotAttachments.TryGetValue(source.Card.Id, out var id)
+        internal static Card AttachmentFor(Minion source) => SparkbotAttachments.TryGetValue(source.Card.Identity, out var id)
             ? Cards.FromId(id)
             : Cards.FromId((source.Power.PowerTask as MagneticTask)?._attachmentId ?? source.Card.Id + "e");
 

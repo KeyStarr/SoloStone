@@ -34,6 +34,8 @@ namespace SabberStoneCore.Actions
         public static int UsedAbilities(Minion body)=>Enumerable.Range(1,3).Count(i=>body[SpentTag(i)]!=0);
         private static bool Active(Minion body)=>body!=null && IsTitan(body.Card) && !body.IsSilenced && body[GameTag.TITAN]>0;
         public static bool BlocksAttack(Minion body)=>Active(body) && UsedAbilities(body)<3;
+        internal static bool IsActor(Minion body,IPlayable option)=>body!=null && option!=null
+            && (ReferenceEquals(Actor(body,1),option) || ReferenceEquals(Actor(body,2),option) || ReferenceEquals(Actor(body,3),option));
         public static IPlayable Actor(Minion body,int ability)
         {
             if(body==null || ability<1 || ability>3 || !Abilities.TryGetValue(body.Card.Id,out var ids)) return null;

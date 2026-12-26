@@ -8801,12 +8801,12 @@ public sealed class NativeMatch
             : Game.IdEntityDic.TryGetValue(id, out var replaced) ? replaced[SabberStoneCore.Actions.CardStateBoundary.ReplacedHiddenZone] : 0;
         if (zone == EngineZone.SETASIDE && (replacedZone == (int)EngineZone.DECK
             || replacedZone == (int)EngineZone.HAND && controller == BotPlayerId)) return true;
-        if (zone == EngineZone.SETASIDE && controller == BotPlayerId
+        if ((zone == EngineZone.SETASIDE || zone == EngineZone.REMOVEDFROMGAME) && controller == BotPlayerId
             && (privateChoiceOffers.Contains(id)
                 || TagValue(tags, SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag) == BotPlayerId)) return true;
         int privateOffer = resetEntities != null ? TagValue(tags, SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag)
             : Game.IdEntityDic.TryGetValue(id, out var offered) ? offered[SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag] : 0;
-        if (privateOffer == BotPlayerId && zone == EngineZone.SETASIDE) return true;
+        if (privateOffer == BotPlayerId && (zone == EngineZone.SETASIDE || zone == EngineZone.REMOVEDFROMGAME)) return true;
         if (privateOffer == HumanPlayerId && (zone == EngineZone.SETASIDE || zone == EngineZone.INVALID))
             for (var next = HumanSeat.Choice?.NextChoice; next != null; next = next.NextChoice)
                 if (next.Choices.Contains(id)) return true;
