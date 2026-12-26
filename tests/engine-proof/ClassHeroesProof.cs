@@ -132,14 +132,14 @@ internal static class ClassHeroesProof
         var legacyMinions = Offer(legacyMage, legacyMage.Player1, new DiscoverTask(DiscoverType.MINION));
         long legacyMinionRng = legacyMage.Random.NextLong();
         Offer(legacyMage, legacyMage.Player1, new DiscoverTask(DiscoverType.OP_HERO));
-        // The static controller pools hold the legacy roster; Wave 7 + Scholomance live only in the modern match pool.
+        // The static controller pools hold the legacy roster; Wave 7 + DH Basic Legacy + Scholomance live only in the modern match pool.
         var outland = new HashSet<string>();
         SabberStoneCore.CardSets.Client.Sets.Wild.BlackTemple.BtDemonHunterCards.Apply(
             (_, id, _) => { if (Cards.FromId(id).Collectible) outland.Add(id); });
-        Check(outland.Count == 24, "Wave 7 adds 24 Demon Hunter collectibles");
+        Check(outland.Count == 34, "Wave 7 + DH Basic Legacy adds 34 Demon Hunter collectibles");
         SabberStoneCore.CardSets.Client.Sets.Wild.ScholomanceDemonHunterCards.Apply(
             (_, id, _) => { if (Cards.FromId(id).Collectible) outland.Add(id); });
-        Check(outland.Count == 37, "Wave 7 + Scholomance add 37 Demon Hunter collectibles");
+        Check(outland.Count == 47, "Wave 7 + DH Basic Legacy + Scholomance add 47 Demon Hunter collectibles");
         foreach (var format in new[] { FormatType.FT_WILD, FormatType.FT_STANDARD, FormatType.FT_WILD })
         foreach (int seed in new[] { 7, 123 })
         {
