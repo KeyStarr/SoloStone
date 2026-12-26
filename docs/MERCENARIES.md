@@ -9,10 +9,10 @@ production content catalog. It is deliberately disabled by default.
 
 ## Implemented mode systems
 
-- **Native profile:** save schema V30 (V29 saves upgrade with a byte-exact
-  .v29.bak backup). Collection, local economy, Village, daily visitors,
+- **Native profile:** save schema V31 (V30 saves upgrade with a byte-exact
+  .v30.bak backup). Collection, local economy, Village, daily visitors,
   Training Grounds, tasks, Bounties, and Fighting Pit share one profile.
-  V29 and earlier readers must not reopen and save V30; the existing
+  V30 and earlier readers must not reopen and save V31; the existing
   launcher checks the payload's save schema. A fight/result token belongs
   to one open save and one pending fight. Interrupted fights recover without
   minting duplicate rewards; a disposed profile cannot settle a delayed

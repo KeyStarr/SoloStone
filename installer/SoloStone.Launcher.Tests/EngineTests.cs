@@ -986,25 +986,48 @@ static partial class Program
         huntSkins.Engine().RestoreBackup(huntSkinsRollback.BackupId);
         Check(File.ReadAllText(huntSkinsPath)==ProfileXml(28) && huntSkins.Engine().Rollback().Outcome==RollbackOutcome.Done,
             "the original V28 backup allows rollback");
-        // V30 preserves the optional Mercenaries mode slot; an old V29 writer would drop it.
-        var mercs = NewFixture(temp, profile: ProfileXml(29), saveSchema: 29);
-        Check(Update(mercs, "2.0.0", 30).Outcome == UpdateOutcome.Swapped, "swap from V29 to Mercenaries V30");
+
+        // V30 (#721) updates 20 Arena legendary packages; a V29 build's ArenaRun.Validate() rejects those packages on
+        // load, so a V30 save must stop every rollback to V29.
+        var arenaGroups=NewFixture(temp,profile:ProfileXml(29),saveSchema:29);
+        Check(Update(arenaGroups,"2.1.0",30).Outcome==UpdateOutcome.Swapped,"swap from V29 to Arena legendary groups V30");
+        string arenaGroupsCode=arenaGroups.Code, arenaGroupsPath=Path.Combine(arenaGroups.Saves,"profile.xml");
+        string arenaGroupsSave=ProfileXml(30).Replace("</LocalProfileData>",
+            "<ArenaRun><RulesVersion>3</RulesVersion><Hero>HERO_02</Hero><Picks><ArenaPick><Card>CATA_570</Card>"
+            +"<PackageCards><string>CORE_GIL_531</string><string>JAIL_802</string><string>JAIL_806</string></PackageCards>"
+            +"</ArenaPick></Picks></ArenaRun></LocalProfileData>");
+        File.WriteAllText(arenaGroupsPath,arenaGroupsSave);
+        var arenaGroupsTimeout=arenaGroups.Engine().ReportHealth(HealthOutcome.RetryLater,"First start timed out.");
+        Check(!arenaGroupsTimeout.Restored && arenaGroups.Engine().JournalActive && arenaGroups.Code==arenaGroupsCode && File.ReadAllText(arenaGroupsPath)==arenaGroupsSave,
+            "a V30 Arena legendary groups save blocks automatic rollback to V29");
+        var arenaGroupsRollback=arenaGroups.Engine().Rollback();
+        Check(arenaGroupsRollback.Outcome==RollbackOutcome.SaveSchemaTooNew && arenaGroupsRollback.OffersBackup
+            && new Backups(arenaGroups.Root).Verified(arenaGroupsRollback.BackupId).SaveSchema==29
+            && arenaGroups.Code==arenaGroupsCode && File.ReadAllText(arenaGroupsPath)==arenaGroupsSave,
+            "manual rollback offers the V29 backup and leaves the V30 Arena legendary groups save intact");
+        arenaGroups.Engine().RestoreBackup(arenaGroupsRollback.BackupId);
+        Check(File.ReadAllText(arenaGroupsPath)==ProfileXml(29) && arenaGroups.Engine().Rollback().Outcome==RollbackOutcome.Done,
+            "the original V29 backup allows rollback");
+
+        // V31 preserves the optional Mercenaries mode slot; an old V30 writer would drop it.
+        var mercs = NewFixture(temp, profile: ProfileXml(30), saveSchema: 30);
+        Check(Update(mercs, "2.2.0", 31).Outcome == UpdateOutcome.Swapped, "swap from V30 to Mercenaries V31");
         string mercsCode = mercs.Code, mercsPath = Path.Combine(mercs.Saves, "profile.xml");
-        string mercsSave = ProfileXml(30).Replace("</LocalProfileData>",
+        string mercsSave = ProfileXml(31).Replace("</LocalProfileData>",
             "<Mercenaries><Schema>1</Schema><Collection><LocalMercenaryProgress><Id>1</Id><Owned>true</Owned>"
             + "<Experience>19</Experience><Coins>37</Coins></LocalMercenaryProgress></Collection></Mercenaries></LocalProfileData>");
         File.WriteAllText(mercsPath, mercsSave);
         var mercsTimeout = mercs.Engine().ReportHealth(HealthOutcome.RetryLater, "First start timed out.");
         Check(!mercsTimeout.Restored && mercs.Engine().JournalActive && mercs.Code == mercsCode && File.ReadAllText(mercsPath) == mercsSave,
-            "a V30 Mercenaries save blocks automatic rollback to V29");
+            "a V31 Mercenaries save blocks automatic rollback to V30");
         var mercsRollback = mercs.Engine().Rollback();
         Check(mercsRollback.Outcome == RollbackOutcome.SaveSchemaTooNew && mercsRollback.OffersBackup
-            && new Backups(mercs.Root).Verified(mercsRollback.BackupId).SaveSchema == 29
+            && new Backups(mercs.Root).Verified(mercsRollback.BackupId).SaveSchema == 30
             && mercs.Code == mercsCode && File.ReadAllText(mercsPath) == mercsSave,
-            "manual rollback offers V29 backup and preserves V30 Mercenaries save");
+            "manual rollback offers V30 backup and preserves V31 Mercenaries save");
         mercs.Engine().RestoreBackup(mercsRollback.BackupId);
-        Check(File.ReadAllText(mercsPath) == ProfileXml(29) && mercs.Engine().Rollback().Outcome == RollbackOutcome.Done,
-            "original V29 backup allows rollback");
+        Check(File.ReadAllText(mercsPath) == ProfileXml(30) && mercs.Engine().Rollback().Outcome == RollbackOutcome.Done,
+            "original V30 backup allows rollback");
         // The same number on both sides is what lets a rollback through: two releases sharing V21 roll back over each other's save.
         var sameNumber=NewFixture(temp,profile:ProfileXml(21),saveSchema:21);
         Check(Update(sameNumber,"2.0.0",21).Outcome==UpdateOutcome.Swapped,"swap between two V21 releases");

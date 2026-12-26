@@ -28,7 +28,7 @@ internal static class MercenariesDailyChecks
         var rules = new MercenariesDailyRules(3, 35, 8);
         string accepted, claimed, declined;
         int visitor, required, target;
-        byte[] v29;
+        byte[] v30;
         using (var profile = new LocalProfile(path))
         {
             profile.InitializeMercenaries(new[] { 1, 2, 3, 4 });
@@ -89,21 +89,21 @@ internal static class MercenariesDailyChecks
             profile.ResolveMercenariesFight(fight, MercenariesFightOutcome.Won, 1);
             Check(Quest(profile, accepted).CompletionFightId == fight.FightId, "normal clear binds actual fight ID");
         }
-        // V29 already appeared in an earlier private draft. Preserve optional
-        // Mercenaries state and backup exact bytes during the V30 migration.
+        // V30 already appeared in an earlier private draft. Preserve optional
+        // Mercenaries state and backup exact bytes during the V31 migration.
         var xml = XDocument.Load(path);
-        xml.Root.Element("Version").Value = "29";
+        xml.Root.Element("Version").Value = "30";
         xml.Save(path);
-        v29 = File.ReadAllBytes(path);
+        v30 = File.ReadAllBytes(path);
         using (var profile = new LocalProfile(path))
         {
-            Check(LocalProfile.SaveVersion == 30 && !LocalProfile.IsSupportedVersion(31), "V30 schema guarded");
-            Check(XDocument.Load(path).Root.Element("Version").Value == "30" && File.ReadAllBytes(path + ".v29.bak").SequenceEqual(v29),
-                "exact V29 backup and migration");
+            Check(LocalProfile.SaveVersion == 31 && !LocalProfile.IsSupportedVersion(32), "V31 schema guarded");
+            Check(XDocument.Load(path).Root.Element("Version").Value == "31" && File.ReadAllBytes(path + ".v30.bak").SequenceEqual(v30),
+                "exact V30 backup and migration");
             Check(Quest(profile, accepted).Status == MercenariesDailyQuestStatus.Complete, "daily task persisted across migration");
             profile.ClaimMercenariesDaily(accepted);
             Check(Quest(profile, accepted).Status == MercenariesDailyQuestStatus.Claimed, "claim after reopen");
         }
-        Console.WriteLine($"PASS Mercenaries daily visits and V30 migration ({checks} checks)");
+        Console.WriteLine($"PASS Mercenaries daily visits and V31 migration ({checks} checks)");
     }
 }

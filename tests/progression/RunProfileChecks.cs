@@ -357,10 +357,10 @@ internal static class RunProfileChecks
                 counterDeltas: new Dictionary<string, long> { ["damage"] = 65 });
             profile.BeginRunFight(heroicEngine);
         }
-        foreach (int version in new[] { 27, 28, 29 })
+        foreach (int version in new[] { 27, 28, 29, 30 })
         {
             string prior = Path.Combine(dir, "typed-layout-v" + version + ".xml");
-            // V27, V28 and V29 share this layout. No V28 expansion packs or V29 Monster Hunt skins are in this save.
+            // V27-V30 share this layout. No V28 expansion packs, V29 Monster Hunt skins, or V30 Arena packages are in this save.
             var xml = XDocument.Load(path);
             xml.Root.Element("Version").Value = version.ToString();
             xml.Save(prior);
@@ -374,7 +374,7 @@ internal static class RunProfileChecks
                 && upgraded.RunCounter(book, heroic, "HERO_08", "damage") == 65
                 && upgraded.RunFightUnderway(book, heroic)
                 && File.ReadAllBytes(prior + ".v" + version + ".bak").SequenceEqual(original),
-                "V" + version + " typed XML upgrades to the current version with both run slots, the fight marker and the original backup");
+                "V" + version + " typed XML upgrades to V" + LocalProfile.SaveVersion + " with both run slots, the fight marker and the original backup");
             string fight = LocalProfile.ReadFile(prior).Runs.Single(slot => slot.Difficulty == heroic).FightId;
             upgraded.CancelRunFight(book, fight, heroic);
             Check(!upgraded.RunFightUnderway(book, heroic) && Describe(upgraded.RunOf(book, heroic)) == Describe(active)

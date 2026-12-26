@@ -732,13 +732,24 @@ static class Program
         Check(Saves.Scan(saves).MaxVersion == 29 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeHuntSkins, saves) == null
             && File.ReadAllText(profile) == huntSkins && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
             "a V28 bundle cannot replace the payload over a V29 Monster Hunt skin save");
-        string mercs = huntSkins.Replace("<Version>29</Version>", "<Version>30</Version>")
+
+        string arenaGroups = huntSkins.Replace("<Version>29</Version>", "<Version>30</Version>")
+            .Replace("</LocalProfileData>", "<ArenaRun><RulesVersion>3</RulesVersion><Hero>HERO_02</Hero><Picks><ArenaPick><Card>CATA_570</Card>"
+                + "<PackageCards><string>CORE_GIL_531</string><string>JAIL_802</string><string>JAIL_806</string></PackageCards>"
+                + "</ArenaPick></Picks></ArenaRun></LocalProfileData>");
+        File.WriteAllText(profile, arenaGroups);
+        string beforeArenaGroups = BundleDir(Path.Combine(temp, "bundle-v29"), "1.3.0", "payload-v29", 29);
+        Check(Saves.Scan(saves).MaxVersion == 30 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeArenaGroups, saves) == null
+            && File.ReadAllText(profile) == arenaGroups && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
+            "a V29 bundle cannot replace the payload over a V30 Arena legendary groups save");
+
+        string mercs = arenaGroups.Replace("<Version>30</Version>", "<Version>31</Version>")
             .Replace("</LocalProfileData>", "<Mercenaries><Schema>1</Schema><Collection><LocalMercenaryProgress><Id>1</Id><Owned>true</Owned><Experience>19</Experience><Coins>37</Coins></LocalMercenaryProgress></Collection></Mercenaries></LocalProfileData>");
         File.WriteAllText(profile, mercs);
-        string beforeMercs = BundleDir(Path.Combine(temp, "bundle-v29"), "1.3.0", "payload-v29", 29);
-        Check(Saves.Scan(saves).MaxVersion == 30 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeMercs, saves) == null
+        string beforeMercs = BundleDir(Path.Combine(temp, "bundle-v30"), "1.4.0", "payload-v30", 30);
+        Check(Saves.Scan(saves).MaxVersion == 31 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeMercs, saves) == null
             && File.ReadAllText(profile) == mercs && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
-            "a V29 bundle cannot replace the payload over a V30 Mercenaries save");
+            "a V30 bundle cannot replace the payload over a V31 Mercenaries save");
     }
 
     // #9: a cancelled or space-refused upgrade never costs the existing rollback backup.
