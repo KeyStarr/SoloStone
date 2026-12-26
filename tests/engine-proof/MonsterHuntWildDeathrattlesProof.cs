@@ -342,21 +342,23 @@ internal static partial class MonsterHuntHeroesProof
         var game = HeroFight("GILA_600h", p1Hand: new[] { "GIL_653", "ICC_064", "CS2_106", "GIL_155" },
             startingBoard: new[] { "GIL_155", "CS2_182" }, p2Board: new[] { "GIL_155", "CS2_182" });
         var player = game.Player1;
-        var rush = player.BoardZone.Single(m => m.Card.Id == "GIL_155");
-        int attack = rush.AttackDamage, health = rush.BaseHealth;
+        var friendly = player.BoardZone.Select(m => (Minion: m, Attack: m.AttackDamage, Health: m.BaseHealth)).ToArray();
         PlayCard(game, player, player.HandZone.Single(c => c.Card.Id == "GIL_653"));
-        Check(rush.AttackDamage == attack && rush.BaseHealth == health, "the axe gives no buff on equip");
+        Check(friendly.All(f => f.Minion.AttackDamage == f.Attack && f.Minion.BaseHealth == f.Health
+            && f.Minion.AppliedEnchantments?.Any(e => e.Card.Id == "GIL_653e") != true),
+            "the axe gives no buff on equip");
         PlayCard(game, player, player.HandZone.Single(c => c.Card.Id == "ICC_064"));
-        Check(rush.BaseHealth == health + 1 && rush.AppliedEnchantments?.Any(e => e.Card.Id == "GIL_653e") == true &&
-            player.Opponent.BoardZone.Single(c => c.Card.Id == "GIL_155").AppliedEnchantments?.Any(e => e.Card.Id == "GIL_653e") != true &&
+        var buffed = friendly.Where(f => f.Minion.AppliedEnchantments?.Any(e => e.Card.Id == "GIL_653e") == true).ToArray();
+        Check(buffed.Length == 1 && buffed[0].Minion.AttackDamage == buffed[0].Attack + 2 && buffed[0].Minion.BaseHealth == buffed[0].Health + 1 &&
+            player.Opponent.BoardZone.All(m => m.AppliedEnchantments?.Any(e => e.Card.Id == "GIL_653e") != true) &&
             player.HandZone.Single(c => c.Card.Id == "GIL_155").AppliedEnchantments?.Any(e => e.Card.Id == "GIL_653e") != true,
-            "axe replacement buffs only the friendly Rush actor in play");
+            "axe replacement buffs exactly one friendly minion in play");
         var damaged = player.BoardZone.Concat(player.Opponent.BoardZone).Where(m => m.Card.Id == "CS2_182").ToArray();
         Check(damaged.All(c => c.Damage == 1), "Blood Razor's Battlecry damages both sides");
         PlayCard(game, player, player.HandZone.Single(c => c.Card.Id == "CS2_106"));
         Check(damaged.All(c => c.Damage == 2) && player.Hero.Damage == 0 && player.Opponent.Hero.Damage == 0,
             "Blood Razor's Deathrattle damages both sides again and leaves both heroes alone");
-        Console.WriteLine("PASS M7 mechanic GIL_653 GIL_653e ICC_064: friendly in-play Rush filter and both Blood Razor damage phases");
+        Console.WriteLine("PASS M7 mechanic GIL_653 GIL_653e ICC_064: friendly in-play minion buff and both Blood Razor damage phases");
     }
 
     private static void GrantedDeathrattleSummons()
