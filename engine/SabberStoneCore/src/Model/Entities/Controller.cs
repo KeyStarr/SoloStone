@@ -204,7 +204,7 @@ namespace SabberStoneCore.Model.Entities
 				// 1000 plus the few higher ones the client reads. Other controller tags, including all engine-private
 				// state stored here, must not be published. 4806 is the Silver Hand Recruit health bonus (MEND_801)
 				// that the client's card-text builder reads.
-				if (_history && ((int)t < 1000 || t == Actions.HeraldRules.Progress || t == Actions.HeraldRules.Profile || t == GameTag.IMBUE ||
+				if (_history && Game.PowerHistory != null && Game.PowerHistory.Enabled && ((int)t < 1000 || t == Actions.HeraldRules.Progress || t == Actions.HeraldRules.Profile || t == GameTag.IMBUE ||
 					t == GameTag.CORPSES || t == GameTag.CORPSES_SPENT_THIS_GAME || t == (GameTag)4806 || t == Actions.BasicHeroPowerRules.SecondaryEntity ||
 					t == GameTag.PROXY_GALAKROND || t == GameTag.NUM_HERO_POWER_DAMAGE_THIS_GAME))
 					if (value + ControllerAuraEffects[t] != this[t])
@@ -290,7 +290,9 @@ namespace SabberStoneCore.Model.Entities
             PendingQuestRewards = new Queue<(string, int)>(controller.PendingQuestRewards);
 			DiscardedEntities = new List<int>(controller.DiscardedEntities);
 			CardsPlayedThisTurn = new List<Card>(controller.CardsPlayedThisTurn);
-			_cardsPlayedPreviousTurn = (Card[])controller._cardsPlayedPreviousTurn.Clone();
+			_cardsPlayedPreviousTurn = controller._cardsPlayedPreviousTurn.Length == 0
+				? Array.Empty<Card>()
+				: (Card[])controller._cardsPlayedPreviousTurn.Clone();
 
 			// Cloning applied enchantments.
 			{
@@ -458,7 +460,7 @@ namespace SabberStoneCore.Model.Entities
 				else
 				{
 					IPlayable[] playables = handSpan[i].ChooseOnePlayables;
-					int count = Game.LegacyTwoBranchReplay ? 2 : playables.Length;
+					int count = playables.Length;
 					for (int j = 1; j <= count; j++)
 						GetPlayCardTasks(handSpan[i], playables[j - 1], j);
 				}
@@ -507,7 +509,7 @@ namespace SabberStoneCore.Model.Entities
 			for (int j = 0; j < boardSpan.Length; j++)
 			{
 				Minion minion = boardSpan[j];
-                if (Actions.OldGodRules.BlocksAttack(minion)) continue;
+                if (minion.IsDead || Actions.OldGodRules.BlocksAttack(minion)) continue;
 
 				if (minion.IsExhausted && (!minion.HasCharge || minion.NumAttacksThisTurn != 0))
 					continue;
@@ -843,7 +845,7 @@ namespace SabberStoneCore.Model.Entities
 			{
 				if (attackTargets != null) return;
 
-				Minion[] eMinions = GetEnemyMinions();
+				Minion[] eMinions = Opponent.BoardZone.GetAll(m => !m.IsDead && !m.HasStealth && !m.IsImmune);
                 if (Actions.CoopRules.IsCoop(Game)) eMinions = eMinions.Where(Actions.CoopRules.IsBossSide).ToArray();
                 bool ignoreTaunt = Actions.CombatRules.IgnoresTaunt(Hero);
 				//var taunts = new Minion[eMinions.Length];
@@ -870,7 +872,7 @@ namespace SabberStoneCore.Model.Entities
 				attackTargets = eMinions;
 
 				isOpHeroValidAttackTarget =
-					!Opponent.Hero.IsImmune && !Opponent.Hero.HasStealth && !Actions.BossRules.AvoidsEnemyHero(this);
+					!Opponent.Hero.IsDead && !Opponent.Hero.IsImmune && !Opponent.Hero.HasStealth && !Actions.BossRules.AvoidsEnemyHero(this);
 				CoopTargets();
 			}
 

@@ -352,6 +352,7 @@ internal sealed partial class NativeTestControl
         && request.Command != "craft-token-grant" && request.Command != "collection-jump"
         && request.Command != "gold-grant" && request.Command != "shop-quantity-type"
         && request.Command != "clipboard-set" && request.Command != "collection-paste-check"
+        && request.Command != "adventure-stage"
         && !(request.Command == "press" && UiRules.IsMatchEscape(request.Text("element")))) || request.Command == "state"
         || request.Command == "options" || request.Command == "choices" || request.Command == "wait-until-idle";
     private void ResetSampling()
@@ -626,6 +627,7 @@ internal sealed partial class NativeTestControl
             { HandlePresence(envelope, view); return; }
 #if !SOLOSTONE_RELEASE
             if (request.Command == "sandbox-stage") { HandleSandboxStage(envelope, view); return; }
+            if (request.Command == "adventure-stage") { HandleAdventureStage(envelope); return; }
             if (request.Command == "cash-in-rank") { HandleCashInRank(envelope); return; }
 #endif
             // Lookup before busy/stale checks: a retry must return prior status even after the board changed.
@@ -839,6 +841,35 @@ internal sealed partial class NativeTestControl
         OperationReply(envelope.Connection, request, operation);
     }
 #if !SOLOSTONE_RELEASE
+    private void HandleAdventureStage(ControlEnvelope envelope)
+    {
+        AssertMainThread();
+        var request = envelope.Request;
+        var operation = ledger.Accept(request, out bool added);
+        if (!added) { OperationReply(envelope.Connection, request, operation); return; }
+        if (fault != null) Reject(operation, "Mutations frozen: " + fault);
+        else if (ControlBusy().Any()) Reject(operation, "Another mutation unresolved");
+        else if ((DateTime.UtcNow - request.ReceivedUtc).TotalSeconds > 10) Reject(operation, "Expired before execution");
+        else if (!Enabled(out string enabledToken) || token != enabledToken)
+        { Reject(operation, "Control flag changed"); Stop("Control flag changed"); }
+        else
+        {
+            try
+            {
+                if (NativeRunModes.OwnsMatch || SceneMgr.Get()?.GetMode() == SceneMgr.Mode.GAMEPLAY && GameState.Get()?.IsGameOver() != true)
+                    throw new InvalidOperationException("A match is under way.");
+                if (LocalLadder.Profile == null) throw new InvalidOperationException("No save is loaded.");
+                operation.Detail["run"] = NativeRunModes.StageForTest(request);
+                operation.Detail["inputKind"] = "adventure-stage";
+                operation.Phase = "settled";
+                mutations++;
+                ResetSampling();
+            }
+            catch (Exception error) { Reject(operation, error.GetBaseException().Message); }
+        }
+        OperationReply(envelope.Connection, request, operation);
+    }
+
     // The in-match card sandbox (`sandbox-stage`, lab builds only): one ledger-tracked mutation that rebuilds the live match
     // in place around the staged scenario (ClientBridge.SandboxStageForTest -> NativeMatch.SandboxStage). Settles when the
     // fresh game's RESET_GAME snapshot and options are out; the caller follows with `state`/`wait-until-idle` as for any turn.
