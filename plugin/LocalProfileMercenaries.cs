@@ -77,6 +77,7 @@ public sealed partial class LocalProfile
     {
         RequireMercenariesIdle(next);
         var run = CurrentMercenariesRun(next, mapId);
+        if (run.PendingTreasure != null) throw new InvalidOperationException("Resolve the pending treasure first.");
         if (run.Party.Any(id => !next.Mercenaries.Collection.Any(row => row.Id == id && row.Owned)))
             throw new InvalidOperationException("The Mercenaries party is no longer available.");
         var node = run.Nodes.FirstOrDefault(n => n.Id == nodeId);
@@ -97,7 +98,9 @@ public sealed partial class LocalProfile
     internal void RetireMercenariesBounty(string mapId) => CommitChange(next =>
     {
         RequireMercenariesIdle(next);
-        CurrentMercenariesRun(next, mapId).Active = false;
+        var run = CurrentMercenariesRun(next, mapId);
+        run.Active = false;
+        run.PendingTreasure = null;
         return 0;
     });
 
@@ -105,7 +108,7 @@ public sealed partial class LocalProfile
     // No card-match receipt/currency, class XP, Arena or adventure counter changes.
     internal MercenariesSettlement ResolveMercenariesFight(MercenariesFightToken token,
         MercenariesFightOutcome outcome, int turns, IReadOnlyList<MercenariesRewardDelta> rewards = null,
-        bool debugFight = false) => CommitChange(next =>
+        bool debugFight = false, MercenariesSettlementProgression progression = null, MercenariesTreasureOfferSpec treasure = null) => CommitChange(next =>
     {
         if (!Enum.IsDefined(typeof(MercenariesFightOutcome), outcome) || turns < 0)
             throw new ArgumentException("Invalid Mercenaries outcome.");
@@ -123,6 +126,7 @@ public sealed partial class LocalProfile
             sibling.State = MercenariesNodeState.Blocked;
         if (node.Kind == MercenariesNodeKind.Boss)
         {
+            if (treasure != null) throw new ArgumentException("Final boss does not produce a run treasure offer.");
             run.Active = false;
             receipt.BountyCleared = true;
         }
@@ -135,6 +139,7 @@ public sealed partial class LocalProfile
             foreach (var earlier in run.Nodes.Where(n => n.Row < node.Row && n.State == MercenariesNodeState.Unlocked))
                 earlier.State = MercenariesNodeState.Blocked;
         }
+        if (treasure != null) run.OfferTreasure(treasure, node.Kind == MercenariesNodeKind.Elite);
         if (run.DebugTainted) return receipt;
         var ids = new HashSet<int>();
         foreach (var reward in rewards ?? Array.Empty<MercenariesRewardDelta>())
@@ -155,7 +160,13 @@ public sealed partial class LocalProfile
             var clear = mercs.Clears.FirstOrDefault(c => c.BountyId == run.BountyId);
             if (clear == null) mercs.Clears.Add(clear = new LocalMercenariesClear { BountyId = run.BountyId });
             clear.Count = checked(clear.Count + 1);
+            foreach (int id in run.Party)
+            {
+                var member = mercs.Collection.Single(m => m.Id == id);
+                if (!member.ClearedBountyIds.Contains(run.BountyId)) member.ClearedBountyIds.Add(run.BountyId);
+            }
         }
+        ApplyMercenariesSettlementProgression(mercs, run, token.FightId, receipt.BountyCleared, progression);
         return receipt;
     });
 

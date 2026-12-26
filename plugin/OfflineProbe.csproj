@@ -80,6 +80,9 @@
     <Reference Include="Blizzard.T5.JobQueue"><HintPath>$(GameReferences)/Blizzard.T5.JobQueue.dll</HintPath><Private>false</Private></Reference>
     <Reference Condition="'$(EngineSource)' != 'true'" Include="SabberStoneCore"><HintPath>$(SabberStoneCorePath)</HintPath></Reference>
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../engine/MercenariesCore/*.cs" LinkBase="Mercenaries/Combat" />
+  </ItemGroup>
   <ItemGroup Condition="'$(EngineSource)' == 'true'">
     <ProjectReference Include="../engine/SabberStoneCore/SabberStoneCore.csproj" SetTargetFramework="TargetFramework=netstandard2.1" Private="true" />
   </ItemGroup>

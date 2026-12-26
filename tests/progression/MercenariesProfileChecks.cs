@@ -82,6 +82,12 @@ internal static class MercenariesProfileChecks
             reopen.RecoverInterrupted();
             Check(reopen.MercenariesSnapshot().Run.FightId == null && State(reopen, 4) == MercenariesNodeState.Unlocked, "Interrupted recovery clears only marker");
             var boss = reopen.BeginMercenariesFight(mapId, 4);
+            byte[] reopenedBytes = Bytes(path);
+            Reject(() => stale.Owner.ResolveMercenariesFight(stale, MercenariesFightOutcome.Won, 99, new[] { Reward(11, 999) }),
+                "A delayed result on the disposed token owner must fail");
+            stale.Owner.Dispose(); // Repeated disposal after a new owner opens the same path is harmless.
+            Check(Bytes(path).SequenceEqual(reopenedBytes) && reopen.MercenariesSnapshot().Run.FightId == boss.FightId
+                && Row(reopen, 11).Experience == 45, "Disposed profile callback cannot overwrite the new owner's pending save");
             var receipt = reopen.ResolveMercenariesFight(boss, MercenariesFightOutcome.Won, 2, new[] { Reward(11, 55, 10), Reward(14, 0, 30) });
             Check(receipt.BountyCleared && receipt.RewardsGranted && Row(reopen, 11).Experience == 100 && Row(reopen, 14).Coins == 30 && !Row(reopen, 14).Owned,
                 "Boss clear, owned-party XP and unowned-target coins committed together");

@@ -503,18 +503,21 @@ public sealed class LocalProfileData
 // Mercenaries is a separate mode, not a card collection or a ladder ledger. The
 // optional slot has no shipped starter grant or content IDs; the native mode
 // adapter will supply catalog-validated parties, maps and actual combat results.
-public sealed class LocalMercenariesState
+public sealed partial class LocalMercenariesState
 {
     public int Schema = 1;
     public List<LocalMercenaryProgress> Collection = new List<LocalMercenaryProgress>();
     public List<LocalMercenariesClear> Clears = new List<LocalMercenariesClear>();
     public LocalMercenariesRun Run;
     public bool ShouldSerializeRun() => Run != null;
+    public LocalMercenariesFightingPit FightingPit;
+    public bool ShouldSerializeFightingPit() => FightingPit != null;
 
     internal LocalMercenariesState Copy() => new LocalMercenariesState {
         Schema = Schema,
-        Collection = Collection.Select(row => new LocalMercenaryProgress {
-            Id = row.Id, Owned = row.Owned, Experience = row.Experience, Coins = row.Coins }).ToList(),
+        Collection = Collection.Select(row => row.CopyProgression()).ToList(),
+        Teams = Teams.Select(team => team.Copy()).ToList(),
+        FightingPit = FightingPit?.Copy(),
         Clears = Clears.Select(row => new LocalMercenariesClear { BountyId = row.BountyId, Count = row.Count }).ToList(),
         Run = Run?.Copy()
     };
@@ -526,14 +529,17 @@ public sealed class LocalMercenariesState
         Require(Schema == 1, "unsupported slot schema");
         Require(Collection != null && Collection.All(row => row != null && row.Id > 0 && row.Experience >= 0 && row.Coins >= 0), "collection");
         Require(Collection.Select(row => row.Id).Distinct().Count() == Collection.Count, "duplicate mercenary");
+        ValidateProgression();
+        FightingPit?.Validate();
         Require(Clears != null && Clears.All(row => row != null && row.BountyId > 0 && row.Count > 0), "bounty clears");
         Require(Clears.Select(row => row.BountyId).Distinct().Count() == Clears.Count, "duplicate bounty clear");
         if (Run == null) return;
         Require(!string.IsNullOrWhiteSpace(Run.MapId) && Run.MapId.Length <= 64 && Run.BountyId > 0, "map identity");
         Require(Run.Party != null && Run.Party.Count > 0 && Run.Party.Count <= 6 && Run.Party.All(id => id > 0)
             && Run.Party.Distinct().Count() == Run.Party.Count, "party shape");
+        Run.ValidateTreasures();
         Require(Run.Turns >= 0 && Run.Nodes != null && Run.Nodes.Count > 0, "map shape");
-        Require(Run.Nodes.All(n => n != null && n.Id > 0 && n.Row >= 0 && Enum.IsDefined(typeof(MercenariesNodeKind), n.Kind)
+        Require(Run.Nodes.All(n => n != null && n.Id > 0 && n.Row >= 0 && n.EncounterId >= 0 && Enum.IsDefined(typeof(MercenariesNodeKind), n.Kind)
             && Enum.IsDefined(typeof(MercenariesNodeState), n.State) && n.Children != null && n.Children.Distinct().Count() == n.Children.Count), "node shape");
         Require(Run.Nodes.Select(n => n.Id).Distinct().Count() == Run.Nodes.Count, "duplicate node identity");
         var nodes = Run.Nodes.ToDictionary(n => n.Id);
@@ -548,7 +554,7 @@ public sealed class LocalMercenariesState
     }
 }
 
-public sealed class LocalMercenaryProgress
+public sealed partial class LocalMercenaryProgress
 {
     public int Id;
     public bool Owned;
@@ -569,14 +575,16 @@ public sealed class LocalMercenariesNode
 {
     public int Id;
     public int Row;
+    public int EncounterId;
+    public bool ShouldSerializeEncounterId() => EncounterId != 0;
     public MercenariesNodeKind Kind;
     public MercenariesNodeState State;
     public List<int> Children = new List<int>();
     internal LocalMercenariesNode Copy() => new LocalMercenariesNode {
-        Id = Id, Row = Row, Kind = Kind, State = State, Children = Children.ToList() };
+        Id = Id, Row = Row, EncounterId = EncounterId, Kind = Kind, State = State, Children = Children.ToList() };
 }
 
-public sealed class LocalMercenariesRun
+public sealed partial class LocalMercenariesRun
 {
     public string MapId;
     public int BountyId;
@@ -591,7 +599,8 @@ public sealed class LocalMercenariesRun
     public bool ShouldSerializeFightNodeId() => FightNodeId != 0;
     internal LocalMercenariesRun Copy() => new LocalMercenariesRun {
         MapId = MapId, BountyId = BountyId, Active = Active, DebugTainted = DebugTainted, Turns = Turns,
-        Party = Party.ToList(), Nodes = Nodes.Select(n => n.Copy()).ToList(), FightId = FightId, FightNodeId = FightNodeId };
+        Party = Party.ToList(), Nodes = Nodes.Select(n => n.Copy()).ToList(), FightId = FightId, FightNodeId = FightNodeId,
+        PendingTreasure = PendingTreasure?.Copy(), HeldTreasures = HeldTreasures.Select(x => x.Copy()).ToList() };
     internal void ClearFight() { FightId = null; FightNodeId = 0; }
 }
 
@@ -959,6 +968,7 @@ public sealed partial class LocalProfile : IDisposable
     private static readonly XmlSerializer Serializer = new XmlSerializer(typeof(LocalProfileData));
     private readonly string path;
     private readonly FileStream lease;
+    private volatile bool disposed;
     private readonly bool backups;
     private readonly ProfileOptions profileOptions;
     private LocalProfileData data;
@@ -1483,6 +1493,7 @@ public sealed partial class LocalProfile : IDisposable
             var replay = Snapshot();
             foreach (var slot in replay.Runs) { slot.FightId = null; slot.BonusFightId = null; }
             replay.Mercenaries?.Run?.ClearFight();
+            replay.Mercenaries?.FightingPit?.ClearPending();
             Commit(replay);
         }
         if (data.Pending == null) return;
@@ -2608,6 +2619,7 @@ public sealed partial class LocalProfile : IDisposable
 
     internal T CommitChange<T>(Func<LocalProfileData, T> change)
     {
+        if (disposed) throw new ObjectDisposedException(nameof(LocalProfile));
         var next = Snapshot();
         T result = change(next);
         Commit(next);
@@ -2616,6 +2628,8 @@ public sealed partial class LocalProfile : IDisposable
 
     private void Commit(LocalProfileData next)
     {
+        // A delayed callback must not write this old snapshot after its save lease was released.
+        if (disposed) throw new ObjectDisposedException(nameof(LocalProfile));
         if (next.Version != CurrentVersion) throw new InvalidOperationException("Only V" + CurrentVersion + " profiles can be committed.");
         foreach (var deck in next.CustomDecks ?? new List<LocalCustomDeck>()) if (deck != null && deck.Format == null) deck.Format = StandardFormat;
         ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks);
@@ -2767,6 +2781,7 @@ public sealed partial class LocalProfile : IDisposable
     }
 
     private static bool RunFightUnderway(LocalProfileData profile) => profile.Mercenaries?.Run?.FightId != null
+        || profile.Mercenaries?.FightingPit?.Pending != null
         || (profile.Runs != null && profile.Runs.Any(slot => slot?.FightId != null || slot?.BonusFightId != null));
 
     private static readonly string[] RunStatuses = { "Active", "Won", "Lost", "Retired" };
@@ -2815,7 +2830,8 @@ public sealed partial class LocalProfile : IDisposable
         Require(profile.Runs.Select(slot => (slot.Definition, slot.Difficulty)).Distinct().Count() == profile.Runs.Count, "one slot per run mode and difficulty");
         Require(!(profile.Pending != null && RunFightUnderway(profile)), "a ladder match and a run fight at once");
         Require(profile.Runs.Sum(slot => (slot.FightId != null ? 1 : 0) + (slot.BonusFightId != null ? 1 : 0))
-            + (profile.Mercenaries?.Run?.FightId != null ? 1 : 0) <= 1, "two run fights at once");
+            + (profile.Mercenaries?.Run?.FightId != null ? 1 : 0)
+            + (profile.Mercenaries?.FightingPit?.Pending != null ? 1 : 0) <= 1, "two run fights at once");
         foreach (var slot in profile.Runs)
         {
             Require(ValidName(slot.Definition, 64), "run mode id");
@@ -3736,7 +3752,10 @@ public sealed partial class LocalProfile : IDisposable
 
     public void Dispose()
     {
+        if (disposed) return;
         try { FlushSeen(); } catch { } // Best effort: a lost write only brings NEW markers back.
+        // Logical closure is immediate, including when the backup worker still needs the file lease.
+        disposed = true;
         ReleaseLease();
     }
 }
