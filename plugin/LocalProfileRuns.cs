@@ -104,14 +104,14 @@ public sealed partial class LocalProfile
     }
 #endif
 
-    private static void ClearChapterForTest(LocalRunSlot slot, RunDefinition definition, RunChapter chapter)
+    private static void ClearChapterForTest(LocalRunSlot slot, RunDefinition definition, RunChapter chapter, bool grantFeats = false)
     {
         var row = ProgressFor(slot, chapter.Id);
         if (row.Cleared) return;
         row.Cleared = true;
         var wins = TestWins(slot, chapter.FixedClass ?? definition.Classes[0].Class);
         wins.Runs++;
-        wins.DebugRuns++;
+        if (!grantFeats) wins.DebugRuns++;
         wins.Bosses += definition.RoundsFor(chapter.Id).Count;
     }
 
@@ -122,9 +122,22 @@ public sealed partial class LocalProfile
         return wins;
     }
 
+    internal sealed class RunStageOptions
+    {
+        public IReadOnlyList<string> Passives;
+        public IReadOnlyList<string> AddCards;
+        public IReadOnlyList<int> RemoveSlots;
+        public IReadOnlyList<(int SlotId, string CardId)> EnchantSlots;
+        public int? NextBossBonusMana;
+        public int? NextBossExtraDraws;
+        public string TavernId;
+        public bool? Vip;
+        public bool GrantFeats;
+    }
+
     internal void StageRunForTest(RunEngine engine, string action, string chapterId, bool unlockAll, int round, string bossId,
         int? bossHealth, bool tavern, Func<RunChapter, Func<string, string, long>, IReadOnlyList<string>,
-            LocalRunChapterProgress, IReadOnlyCollection<string>, RunState> start)
+            LocalRunChapterProgress, IReadOnlyCollection<string>, RunState> start, RunStageOptions options = null)
     {
         CommitChange(next =>
         {
@@ -161,7 +174,7 @@ public sealed partial class LocalProfile
             {
                 if (chapter == null || chapter.Mission(engine.Difficulty) <= 0)
                     throw new InvalidOperationException("Choose a chapter for this difficulty.");
-                ClearChapterForTest(slot, definition, chapter);
+                ClearChapterForTest(slot, definition, chapter, options?.GrantFeats == true);
             }
             if (changesRun)
                 slot.ChapterProgress.RemoveAll(row => row.ChapterId == TestBossHealth);
@@ -192,7 +205,85 @@ public sealed partial class LocalProfile
                 state.CheckpointBossId = row.CheckpointBossId = state.NextBoss;
                 state.RemainingBossHealth = row.RemainingBossHealth = health;
             }
-            if (tavern)
+            if (options != null)
+            {
+                static bool IsPassiveCard(RunDefinition def, string id) =>
+                    def.PassiveTreasures.Contains(id)
+                    || def.Classes.Any(c => c.StartingPassives.Contains(id))
+                    || id == "ULDA_011";
+                static void ValidatePassive(RunDefinition def, string id)
+                {
+#if ENGINE_SOURCE
+                    if (!SabberStoneCore.Model.Cards.TryFromId(id, out var card))
+                        throw new InvalidOperationException("Unknown passive card ID: " + id);
+                    if (!IsPassiveCard(def, id))
+                        throw new InvalidOperationException("Card is not an admitted passive treasure for this adventure: " + id);
+                    if (card.Type == SabberStoneCore.Enums.CardType.ENCHANTMENT)
+                        throw new InvalidOperationException("Enchantment card cannot be added as a passive: " + id);
+#endif
+                }
+                static void ValidateDeckCard(RunDefinition def, string id)
+                {
+#if ENGINE_SOURCE
+                    if (!SabberStoneCore.Model.Cards.TryFromId(id, out var card))
+                        throw new InvalidOperationException("Unknown card ID: " + id);
+                    if (card.Type is SabberStoneCore.Enums.CardType.ENCHANTMENT
+                        or SabberStoneCore.Enums.CardType.HERO
+                        or SabberStoneCore.Enums.CardType.HERO_POWER)
+                        throw new InvalidOperationException("Card type cannot be added to deck: " + id);
+                    if (IsPassiveCard(def, id))
+                        throw new InvalidOperationException("Passive treasure cannot be added as a deck card: " + id);
+#endif
+                }
+                static void ValidateEnchantment(string id)
+                {
+#if ENGINE_SOURCE
+                    if (!SabberStoneCore.Model.Cards.TryFromId(id, out var card))
+                        throw new InvalidOperationException("Unknown enchantment card ID: " + id);
+                    if (card.Type != SabberStoneCore.Enums.CardType.ENCHANTMENT)
+                        throw new InvalidOperationException("Card is not an enchantment: " + id);
+#endif
+                }
+                if (options.Passives != null)
+                    foreach (string id in options.Passives) ValidatePassive(definition, id);
+                if (options.AddCards != null)
+                    foreach (string id in options.AddCards) ValidateDeckCard(definition, id);
+                if (options.EnchantSlots != null)
+                    foreach (var (_, id) in options.EnchantSlots) ValidateEnchantment(id);
+                if (options.Vip == true) ValidatePassive(definition, "ULDA_011");
+
+                if (options.RemoveSlots != null)
+                    foreach (int slotId in options.RemoveSlots)
+                        if (state.DeckSlots.RemoveAll(entry => entry.SlotId == slotId) == 0)
+                            throw new InvalidOperationException("Unknown deck slot ID: " + slotId);
+                if (options.AddCards != null)
+                    foreach (string id in options.AddCards)
+                        state.AddCard(id, passive: false);
+                if (options.Passives != null)
+                    foreach (string id in options.Passives)
+                        state.AddCard(id, passive: true);
+                if (options.Vip == true && !state.Passives.Contains("ULDA_011"))
+                    state.AddCard("ULDA_011", passive: true);
+                if (options.EnchantSlots != null)
+                    foreach (var (slotId, id) in options.EnchantSlots)
+                    {
+                        var deckSlot = state.DeckSlots.FirstOrDefault(entry => entry.SlotId == slotId)
+                            ?? throw new InvalidOperationException("Unknown deck slot ID: " + slotId);
+                        if (deckSlot.IsPassive)
+                            throw new InvalidOperationException("Cannot enchant passive slot ID: " + slotId);
+                        deckSlot.EnchantmentIds.Add(id);
+                    }
+                if (options.NextBossBonusMana is int mana) state.NextBossBonusMana = mana;
+                if (options.NextBossExtraDraws is int draws) state.NextBossExtraDraws = draws;
+            }
+            if (options?.TavernId != null)
+            {
+                var visit = chapter?.Taverns.FirstOrDefault(entry => entry.Id == options.TavernId && entry.Mission(engine.Difficulty) > 0)
+                    ?? throw new InvalidOperationException("Unknown tavern ID for this chapter and difficulty: " + options.TavernId);
+                state.PendingTavernId = visit.Id;
+                state.TavernFromEscape = visit.OnEscape;
+            }
+            else if (tavern)
             {
                 var visit = chapter?.Taverns.Where(entry => entry.Mission(engine.Difficulty) > 0)
                     .OrderByDescending(entry => !entry.OnEscape && entry.AfterRound == state.BossesDefeated).FirstOrDefault()
@@ -200,7 +291,7 @@ public sealed partial class LocalProfile
                 state.PendingTavernId = visit.Id;
                 state.TavernFromEscape = visit.OnEscape;
             }
-            state.DebugRun = true;
+            state.DebugRun = !(options?.GrantFeats == true);
             // Validate that the staged encounter can actually be produced before committing.
             engine.NextEncounter(state, Progress);
             slot.Run = ToRecord(state);

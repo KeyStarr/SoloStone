@@ -312,12 +312,12 @@ internal sealed class ControlRequest
             // main thread against the live card db, so the wire check only bounds shape and size.
             case "sandbox-stage": extras = "matchId scenario"; Text("matchId"); ScenarioText(); break;
             case "adventure-stage":
-                extras = "mode difficulty action chapter hero heroPower starterDeck signatureTreasure round boss bossHealth tavern unlockAll seed";
+                extras = "mode difficulty action chapter hero heroPower starterDeck signatureTreasure round boss bossHealth tavern unlockAll seed passives addCards removeSlots enchantSlots nextBossBonusMana nextBossExtraDraws tavernId vip matchSeed grantFeats";
                 if (Has("action") && Text("action") is not ("stage" or "retire" or "clear-chapter" or "unlock-all" or "reset"))
                     throw new FormatException("Invalid adventure action");
                 if (Has("difficulty") && Text("difficulty") is not ("normal" or "heroic"))
                     throw new FormatException("Invalid adventure difficulty");
-                foreach (string key in new[] { "mode", "chapter", "hero", "heroPower", "starterDeck", "signatureTreasure", "boss" })
+                foreach (string key in new[] { "mode", "chapter", "hero", "heroPower", "starterDeck", "signatureTreasure", "boss", "tavernId" })
                     if (Has(key) && Text(key, 64).Any(c => !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
                         || c >= '0' && c <= '9' || c == '_' || c == '-')))
                         throw new FormatException("Invalid adventure ID: " + key);
@@ -326,6 +326,15 @@ internal sealed class ControlRequest
                 if (Has("tavern")) Integer("tavern", 0, 1);
                 if (Has("unlockAll")) Integer("unlockAll", 0, 1);
                 if (Has("seed")) Integer("seed");
+                if (Has("nextBossBonusMana")) Integer("nextBossBonusMana", 0, 10);
+                if (Has("nextBossExtraDraws")) Integer("nextBossExtraDraws", 0, 10);
+                if (Has("vip")) Integer("vip", 0, 1);
+                if (Has("matchSeed")) Integer("matchSeed", 1, int.MaxValue);
+                if (Has("grantFeats")) Integer("grantFeats", 0, 1);
+                if (Has("passives")) AdventureCardList("passives");
+                if (Has("addCards")) AdventureCardList("addCards");
+                if (Has("removeSlots")) AdventureSlotList("removeSlots");
+                if (Has("enchantSlots")) AdventureEnchantList("enchantSlots");
                 if (Has("action") && Text("action") == "clear-chapter") Text("chapter", 64);
                 break;
 #endif
@@ -487,6 +496,42 @@ internal sealed class ControlRequest
         }
     }
 
+    private static bool IsAdventureToken(string value) =>
+        value.Length > 0 && value.Length <= 64 && value.All(c =>
+            c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-');
+    private void AdventureCardList(string key)
+    {
+        string raw = Text(key, 512);
+        string[] parts = raw.Split(',');
+        if (parts.Length > 16 || parts.Any(p => !IsAdventureToken(p)))
+            throw new FormatException("Invalid adventure card list: " + key);
+    }
+    private void AdventureSlotList(string key)
+    {
+        string raw = Text(key, 256);
+        string[] parts = raw.Split(',');
+        if (parts.Length > 32) throw new FormatException("Invalid adventure slot list: " + key);
+        foreach (string p in parts)
+            if (!int.TryParse(p, NumberStyles.None, CultureInfo.InvariantCulture, out int slotId) || slotId < 1 || slotId > 999)
+                throw new FormatException("Invalid adventure slot ID: " + key);
+    }
+    private void AdventureEnchantList(string key)
+    {
+        string raw = Text(key, 1024);
+        string[] parts = raw.Split(',');
+        if (parts.Length > 32) throw new FormatException("Invalid adventure enchantment list: " + key);
+        foreach (string p in parts)
+        {
+            int sep = p.IndexOf(':');
+            if (sep <= 0 || sep == p.Length - 1 || p.IndexOf(':', sep + 1) >= 0)
+                throw new FormatException("Invalid adventure enchantment token: " + key);
+            string slotPart = p.Substring(0, sep);
+            string cardPart = p.Substring(sep + 1);
+            if (!int.TryParse(slotPart, NumberStyles.None, CultureInfo.InvariantCulture, out int slotId)
+                || slotId < 1 || slotId > 999 || !IsAdventureToken(cardPart))
+                throw new FormatException("Invalid adventure enchantment token: " + key);
+        }
+    }
     private void ScenarioText()
     {
         string text = Text("scenario", SandboxScenarioLimit);
