@@ -184,6 +184,23 @@ internal sealed class TombsCampaign
         definition.BuildDynamicLoadout = BuildLoadout;
         definition.PopulateClientSaveData = campaign.PopulateSaveData;
         definition.SettleMatch = Settle;
+#if !SOLOSTONE_RELEASE
+        definition.GrantTestUnlocks = (progress, setCounter) =>
+        {
+            foreach (var explorer in Explorers)
+            {
+                for (int i = 0; i < explorer.Counters.Length; i++)
+                    setCounter(explorer.Hero, explorer.Counters[i], explorer.Targets[i]);
+                setCounter(explorer.Hero, BossWins, 100);
+                setCounter(explorer.Hero, Clears, 10);
+                setCounter(explorer.Hero, LordDamage, 50);
+                foreach (var row in progress.Where(row => row.Cleared
+                    && definition.Chapter(row.ChapterId)?.ExcludeFromHeroChapterClears == false))
+                    if (!row.ClearLoadouts.Any(clear => clear.HeroId == explorer.Hero))
+                        row.ClearLoadouts.Add(new LocalRunClearLoadout { HeroId = explorer.Hero });
+            }
+        };
+#endif
         foreach (var chapter in definition.Chapters)
             if (IsFinale(chapter))
             {
@@ -329,7 +346,7 @@ internal sealed class TombsCampaign
         string hero = encounter.Boss.Hero;
         bool heroic = encounter.Difficulty == RunDifficulty.Heroic;
         bool finale = hero == TombsFinale.BossId;
-        if (!encounter.Boss.TavernHost && !IsPhaseBoss(hero))
+        if (!encounter.Boss.TavernHost && !IsPhaseBoss(hero) && state.CheckpointBossId != encounter.Boss.Id)
             encounter.BossHealth = OrdinaryHealth(encounter.Round, encounter.Difficulty);
         if (encounter.Boss.TavernHost) encounter.PlayerHealth = Cards.FromId(state.Hero).Health;
         var random = new Random(StableSeed.Derive(state.Seed, state.Step, 0x544F4D42));

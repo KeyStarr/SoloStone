@@ -1703,7 +1703,30 @@ public sealed class NativeMatch
     }
 
     // Test control only (debug instant win): the NPC concedes now on any turn, recorded as its own concession.
-    internal void ConcedeNpcForTest() => EndForTest(Game?.Player2, npc: true);
+    internal void ConcedeNpcForTest()
+    {
+#if ENGINE_SOURCE
+        if (SabberStoneCore.Actions.CoopRules.IsCoop(Game))
+        {
+            if (Game == null) throw new InvalidOperationException("Match has not started.");
+            if (Game.State == State.COMPLETE) throw new InvalidOperationException("Match is already complete.");
+            int bossId = Game[GameTag.TAG_SCRIPT_DATA_ENT_1];
+            if (!Game.IdEntityDic.TryGetValue(bossId, out var bossEntity) || bossEntity is not Minion boss)
+                throw new InvalidOperationException("Co-op boss minion not found.");
+            StopNpc();
+            CancelHandover();
+            Game.PowerHistory.Last.Clear();
+            boss.ToBeDestroyed = true;
+            Game.DeathProcessingAndAuraUpdate();
+            if (Game[GameTag.NEXT_STEP] == (int)Step.FINAL_WRAPUP) Game.FinalWrapUp();
+            if (Game[GameTag.NEXT_STEP] == (int)Step.FINAL_GAMEOVER) Game.FinalGameOver();
+            NpcConcededForTest = Game.State == State.COMPLETE;
+            SendHistory(Game.PowerHistory.Last);
+            return;
+        }
+#endif
+        EndForTest(Game?.Player2, npc: true);
+    }
 
     // Test control only (debug instant loss): the human loses now as a plain loss. The engine's concede task ends the game,
     // but nothing records a concession (HumanConceded, LocalLadder.MarkConcede), so it settles like a lost game.
