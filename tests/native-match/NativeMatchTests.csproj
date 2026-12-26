@@ -60,6 +60,9 @@
     <Compile Include="../../plugin/LocalCraftingLedger.cs" Link="LocalCraftingLedger.cs" />
     <Compile Include="../../plugin/LocalCrafting.cs" Link="LocalCrafting.cs" />
     <Compile Include="../../plugin/LocalProfile.cs" Link="LocalProfile.cs" />
+    <Compile Include="../../plugin/LocalProfileMercenaries*.cs" LinkBase="Mercenaries" />
+    <Compile Include="../../plugin/Mercenaries/Bounty/BountyRules.cs" Link="Mercenaries/BountyRules.cs" />
+    <Compile Include="../../plugin/Mercenaries/Bounty/CampfireTraining.cs" Link="Mercenaries/CampfireTraining.cs" />
     <Compile Include="../../plugin/Runs/*.cs" LinkBase="Runs" />
     <EmbeddedResource Include="../../data/runs/dalaran-heist-v1.json" LogicalName="SoloStone.Runs.dalaran-heist-v1.json" />
     <Compile Include="../../plugin/CardChips.cs" Link="CardChips.cs" />

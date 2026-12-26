@@ -495,6 +495,119 @@ public sealed class LocalProfileData
     // Run modes (Dungeon Run first). Optional, no version bump: absent on every save that never played a run.
     public List<LocalRunSlot> Runs = new List<LocalRunSlot>();
     public bool ShouldSerializeRuns() => Runs != null && Runs.Count != 0;
+    // Optional and absent until the Mercenaries adapter initializes its own state.
+    public LocalMercenariesState Mercenaries;
+    public bool ShouldSerializeMercenaries() => Mercenaries != null;
+}
+
+// Mercenaries is a separate mode, not a card collection or a ladder ledger. The
+// optional slot has no shipped starter grant or content IDs; the native mode
+// adapter will supply catalog-validated parties, maps and actual combat results.
+public sealed partial class LocalMercenariesState
+{
+    public int Schema = 1;
+    public List<LocalMercenaryProgress> Collection = new List<LocalMercenaryProgress>();
+    public List<LocalMercenariesClear> Clears = new List<LocalMercenariesClear>();
+    public LocalMercenariesRun Run;
+    public bool ShouldSerializeRun() => Run != null;
+    public LocalMercenariesFightingPit FightingPit;
+    public bool ShouldSerializeFightingPit() => FightingPit != null;
+    public LocalMercenariesVillage Village;
+    public bool ShouldSerializeVillage() => Village != null;
+    public LocalMercenariesDaily Daily;
+    public bool ShouldSerializeDaily() => Daily != null;
+
+    internal LocalMercenariesState Copy() => new LocalMercenariesState {
+        Schema = Schema,
+        Collection = Collection.Select(row => row.CopyProgression()).ToList(),
+        Teams = Teams.Select(team => team.Copy()).ToList(),
+        FightingPit = FightingPit?.Copy(),
+        Village = Village?.Copy(), Daily = Daily?.Copy(),
+        Clears = Clears.Select(row => new LocalMercenariesClear { BountyId = row.BountyId, Count = row.Count }).ToList(),
+        Run = Run?.Copy()
+    };
+
+    // Shape checks only: a locally edited roster, XP, or coins are not cheating.
+    internal void Validate()
+    {
+        void Require(bool ok, string what) { if (!ok) throw new InvalidOperationException("Invalid Mercenaries profile: " + what); }
+        Require(Schema == 1, "unsupported slot schema");
+        Require(Collection != null && Collection.All(row => row != null && row.Id > 0 && row.Experience >= 0 && row.Coins >= 0), "collection");
+        Require(Collection.Select(row => row.Id).Distinct().Count() == Collection.Count, "duplicate mercenary");
+        ValidateProgression();
+        FightingPit?.Validate();
+        Village?.Validate(); Daily?.Validate();
+        Require(Clears != null && Clears.All(row => row != null && row.BountyId > 0 && row.Count > 0), "bounty clears");
+        Require(Clears.Select(row => row.BountyId).Distinct().Count() == Clears.Count, "duplicate bounty clear");
+        if (Run == null) return;
+        Require(!string.IsNullOrWhiteSpace(Run.MapId) && Run.MapId.Length <= 64 && Run.BountyId > 0, "map identity");
+        Require(Run.Party != null && Run.Party.Count > 0 && Run.Party.Count <= 6 && Run.Party.All(id => id > 0)
+            && Run.Party.Distinct().Count() == Run.Party.Count, "party shape");
+        Run.ValidateTreasures();
+        Require(Run.Turns >= 0 && Run.Nodes != null && Run.Nodes.Count > 0, "map shape");
+        Require(Run.Nodes.All(n => n != null && n.Id > 0 && n.Row >= 0 && n.EncounterId >= 0 && Enum.IsDefined(typeof(MercenariesNodeKind), n.Kind)
+            && Enum.IsDefined(typeof(MercenariesNodeState), n.State) && n.Children != null && n.Children.Distinct().Count() == n.Children.Count), "node shape");
+        Require(Run.Nodes.Select(n => n.Id).Distinct().Count() == Run.Nodes.Count, "duplicate node identity");
+        var nodes = Run.Nodes.ToDictionary(n => n.Id);
+        Require(Run.Nodes.Count(n => n.Kind == MercenariesNodeKind.Boss) == 1, "final boss count");
+        foreach (var node in Run.Nodes)
+            Require((node.Kind == MercenariesNodeKind.Boss ? node.Children.Count == 0 : node.Children.Count > 0)
+                && node.Children.All(id => nodes.TryGetValue(id, out var child) && child.Row > node.Row), "map edge");
+        Require(!Run.Active || Run.Nodes.Any(n => n.State == MercenariesNodeState.Unlocked), "no active node");
+        Require(Run.FightId == null ? Run.FightNodeId == 0 : Run.Active && !string.IsNullOrWhiteSpace(Run.FightId)
+            && Run.FightId.Length <= 64 && nodes.TryGetValue(Run.FightNodeId, out var fight)
+            && fight.State == MercenariesNodeState.Unlocked, "fight marker");
+    }
+}
+
+public sealed partial class LocalMercenaryProgress
+{
+    public int Id;
+    public bool Owned;
+    public long Experience;
+    public long Coins;
+}
+
+public sealed class LocalMercenariesClear
+{
+    public int BountyId;
+    public int Count;
+}
+
+public enum MercenariesNodeKind { Combat, Elite, Boss }
+public enum MercenariesNodeState { Locked, Unlocked, Completed, Blocked }
+
+public sealed class LocalMercenariesNode
+{
+    public int Id;
+    public int Row;
+    public int EncounterId;
+    public bool ShouldSerializeEncounterId() => EncounterId != 0;
+    public MercenariesNodeKind Kind;
+    public MercenariesNodeState State;
+    public List<int> Children = new List<int>();
+    internal LocalMercenariesNode Copy() => new LocalMercenariesNode {
+        Id = Id, Row = Row, EncounterId = EncounterId, Kind = Kind, State = State, Children = Children.ToList() };
+}
+
+public sealed partial class LocalMercenariesRun
+{
+    public string MapId;
+    public int BountyId;
+    public bool Active;
+    public bool DebugTainted;
+    public long Turns;
+    public List<int> Party = new List<int>();
+    public List<LocalMercenariesNode> Nodes = new List<LocalMercenariesNode>();
+    public string FightId;
+    public int FightNodeId;
+    public bool ShouldSerializeFightId() => FightId != null;
+    public bool ShouldSerializeFightNodeId() => FightNodeId != 0;
+    internal LocalMercenariesRun Copy() => new LocalMercenariesRun {
+        MapId = MapId, BountyId = BountyId, Active = Active, DebugTainted = DebugTainted, Turns = Turns,
+        Party = Party.ToList(), Nodes = Nodes.Select(n => n.Copy()).ToList(), FightId = FightId, FightNodeId = FightNodeId,
+        PendingTreasure = PendingTreasure?.Copy(), HeldTreasures = HeldTreasures.Select(x => x.Copy()).ToList() };
+    internal void ClearFight() { FightId = null; FightNodeId = 0; }
 }
 
 // One run mode on this save (plugin/Runs; operations in LocalProfileRuns.cs): its run, in progress or the last one played,
@@ -731,7 +844,9 @@ public sealed partial class LocalProfile : IDisposable
     // a V28 build rejects during purchase/favourite validation; every V28 save upgrades with a .v28.bak backup.
     // V30 (#721): updates 20 Arena legendary packages which a V29 build's ArenaRun.Validate() rejects on load;
     // every V29 save upgrades with a .v29.bak backup.
-    private const int CurrentVersion = 30;
+    // V31: Mercenaries owns a new optional mode slot; V30 readers would silently discard it on write.
+    // Existing V30 saves upgrade with a byte-exact .v30.bak, including saves that never play Mercenaries.
+    private const int CurrentVersion = 31;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -863,6 +978,7 @@ public sealed partial class LocalProfile : IDisposable
     private static readonly XmlSerializer Serializer = new XmlSerializer(typeof(LocalProfileData));
     private readonly string path;
     private readonly FileStream lease;
+    private volatile bool disposed;
     private readonly bool backups;
     private readonly ProfileOptions profileOptions;
     private LocalProfileData data;
@@ -945,7 +1061,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -1386,6 +1502,8 @@ public sealed partial class LocalProfile : IDisposable
             // A run fight a quit or crash interrupted is fought again: only the marker clears; the run stays as it was.
             var replay = Snapshot();
             foreach (var slot in replay.Runs) { slot.FightId = null; slot.BonusFightId = null; }
+            replay.Mercenaries?.Run?.ClearFight();
+            replay.Mercenaries?.FightingPit?.ClearPending();
             Commit(replay);
         }
         if (data.Pending == null) return;
@@ -2482,6 +2600,7 @@ public sealed partial class LocalProfile : IDisposable
         SeenDeathKnightTips = data.SeenDeathKnightTips,
         SeenRemoveCardTip = data.SeenRemoveCardTip,
         Runs = (data.Runs ?? new List<LocalRunSlot>()).Select(Copy).ToList(),
+        Mercenaries = data.Mercenaries?.Copy(),
         PurchaseSequence = data.PurchaseSequence, Purchases = data.Purchases.Select(Copy).ToList(),
         OwnedCoins = data.OwnedCoins.ToList(), FavoriteCoins = data.FavoriteCoins.ToList(),
         OwnedRecipes = data.OwnedRecipes.ToList(), OwnedCardBacks = data.OwnedCardBacks.ToList(),
@@ -2510,6 +2629,7 @@ public sealed partial class LocalProfile : IDisposable
 
     internal T CommitChange<T>(Func<LocalProfileData, T> change)
     {
+        if (disposed) throw new ObjectDisposedException(nameof(LocalProfile));
         var next = Snapshot();
         T result = change(next);
         Commit(next);
@@ -2518,6 +2638,8 @@ public sealed partial class LocalProfile : IDisposable
 
     private void Commit(LocalProfileData next)
     {
+        // A delayed callback must not write this old snapshot after its save lease was released.
+        if (disposed) throw new ObjectDisposedException(nameof(LocalProfile));
         if (next.Version != CurrentVersion) throw new InvalidOperationException("Only V" + CurrentVersion + " profiles can be committed.");
         foreach (var deck in next.CustomDecks ?? new List<LocalCustomDeck>()) if (deck != null && deck.Format == null) deck.Format = StandardFormat;
         ValidateV14(next, profileOptions.AllCosmetics, profileOptions.LegendRating, profileOptions.AllDecks);
@@ -2661,13 +2783,16 @@ public sealed partial class LocalProfile : IDisposable
         if (!ValidClaim(profile.ClaimedStandardStarter, StarterLoanerPrefix)
             || !ValidClaim(profile.ClaimedClassicStarter, ClassicStarterLoanerPrefix))
             throw new InvalidOperationException("Invalid claimed starter deck.");
+        profile.Mercenaries?.Validate();
         ValidateRuns(profile);
         // A format this build does not know (a later Wild mode) keeps the deck saved and unplayable here (IsDeckComplete).
         if (profile.Version >= 16 && profile.CustomDecks.Any(deck => deck != null && deck.Format != null && !ValidName(deck.Format, 32)))
             throw new InvalidOperationException("Invalid deck format.");
     }
 
-    private static bool RunFightUnderway(LocalProfileData profile) => profile.Runs != null && profile.Runs.Any(slot => slot?.FightId != null || slot?.BonusFightId != null);
+    private static bool RunFightUnderway(LocalProfileData profile) => profile.Mercenaries?.Run?.FightId != null
+        || profile.Mercenaries?.FightingPit?.Pending != null
+        || (profile.Runs != null && profile.Runs.Any(slot => slot?.FightId != null || slot?.BonusFightId != null));
 
     private static readonly string[] RunStatuses = { "Active", "Won", "Lost", "Retired" };
     private static readonly string[] RunTerminalStatuses = { "Won", "Lost", "Retired" };
@@ -2714,7 +2839,9 @@ public sealed partial class LocalProfile : IDisposable
         Require(profile.Runs != null && profile.Runs.All(slot => slot != null), "slots");
         Require(profile.Runs.Select(slot => (slot.Definition, slot.Difficulty)).Distinct().Count() == profile.Runs.Count, "one slot per run mode and difficulty");
         Require(!(profile.Pending != null && RunFightUnderway(profile)), "a ladder match and a run fight at once");
-        Require(profile.Runs.Sum(slot => (slot.FightId != null ? 1 : 0) + (slot.BonusFightId != null ? 1 : 0)) <= 1, "two run fights at once");
+        Require(profile.Runs.Sum(slot => (slot.FightId != null ? 1 : 0) + (slot.BonusFightId != null ? 1 : 0))
+            + (profile.Mercenaries?.Run?.FightId != null ? 1 : 0)
+            + (profile.Mercenaries?.FightingPit?.Pending != null ? 1 : 0) <= 1, "two run fights at once");
         foreach (var slot in profile.Runs)
         {
             Require(ValidName(slot.Definition, 64), "run mode id");
@@ -3635,7 +3762,10 @@ public sealed partial class LocalProfile : IDisposable
 
     public void Dispose()
     {
+        if (disposed) return;
         try { FlushSeen(); } catch { } // Best effort: a lost write only brings NEW markers back.
+        // Logical closure is immediate, including when the backup worker still needs the file lease.
+        disposed = true;
         ReleaseLease();
     }
 }

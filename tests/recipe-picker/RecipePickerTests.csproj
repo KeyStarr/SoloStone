@@ -16,6 +16,9 @@
     <Compile Include="../../plugin/NativeDeckRunes.cs" />
     <Compile Include="../../plugin/RecipeLibrary.cs" />
     <Compile Include="../../plugin/LocalProfile.cs" />
+    <Compile Include="../../plugin/LocalProfileMercenaries*.cs" LinkBase="Mercenaries" />
+    <Compile Include="../../plugin/Mercenaries/Bounty/BountyRules.cs" Link="Mercenaries/BountyRules.cs" />
+    <Compile Include="../../plugin/Mercenaries/Bounty/CampfireTraining.cs" Link="Mercenaries/CampfireTraining.cs" />
     <Compile Include="../../plugin/Runs/RunProgress.cs" />
     <Compile Include="../../plugin/DeckStats.cs" Link="DeckStats.cs" />
     <Compile Include="../../plugin/LocalAchievements.cs" Link="LocalAchievements.cs" />

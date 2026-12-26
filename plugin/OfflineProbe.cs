@@ -270,6 +270,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
             ?? throw new MissingMethodException(nameof(LocalOptions), nameof(LocalOptions.SetByLine)),
             prefix: new HarmonyMethod(typeof(LocalOptionsRecovery), nameof(LocalOptionsRecovery.HasOptionAssignment)));
         Logger.LogInfo("LOCAL_SETTINGS_REGISTERED before native options load");
+        NativeMercenariesOverlay.Configure(Config, Logger);
         IdleThinkEmotes = Config.Bind("Gameplay", "IdleThinkEmotes", false,
             "Native idle 'thinking' voice lines are off by default: SoloStone is play-at-your-own-pace. Enable to restore native behaviour.");
 #if !SOLOSTONE_RELEASE
@@ -500,6 +501,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeProfileSelector.Update();
         stage = DeckExperience.TraceStage("profile-selector", stage);
         ClientBridge.Update();
+        NativeMercenariesOverlay.Tick();
         stage = DeckExperience.TraceStage("client-bridge", stage);
         NativeTestControl.Update();
         stage = DeckExperience.TraceStage("test-control", stage);
@@ -551,7 +553,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         }
     }
 
-    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); }
+    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); NativeMercenariesOverlay.Draw(); }
     private void OnApplicationPause(bool paused)
     {
         if (paused) NativeMatchTracker.EndDrag();
@@ -567,7 +569,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeWeaponDurabilityGate.ApplicationFocus(focused);
         ClientBridge.ChoiceApplicationFocus(focused);
     }
-    private void OnApplicationQuit() { ClientBridge.CloseMatchJournal(); NativeFxTelemetry.CloseDisk(); NativeCollectionStatus.FlushPendingSeen(true, true); }
+    private void OnApplicationQuit() { NativeMercenariesOverlay.Close(); ClientBridge.CloseMatchJournal(); NativeFxTelemetry.CloseDisk(); NativeCollectionStatus.FlushPendingSeen(true, true); }
     private void OnDestroy() { DeckExperience.Shutdown(); NativeCollectionStatus.FlushPendingSeen(true, true); NativeTestControl.Shutdown(); LocalLadder.Shutdown(); }
 }
 
