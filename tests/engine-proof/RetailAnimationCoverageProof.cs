@@ -33,6 +33,7 @@ internal static class RetailAnimationCoverageProof
         TopFrequencyCues();
         Wave2Cues();
         Wave3Cues();
+        Wave4Cues();
         Console.WriteLine("PASS retail animation coverage: every upgraded and added recipe fires from its real block");
     }
 
@@ -750,6 +751,169 @@ internal static class RetailAnimationCoverageProof
         Play(g, p, "CORE_SW_066", silenced);
         Cue(g, "CORE_SW_066", "ReuseFX_Generic_KeywordImpact_Silence_Arcane_Super_WithIdle:45ff6d3a135b275449e2444b91d4e3a4");
         Verify(silenced[GameTag.TAUNT] == 0, "CORE_SW_066 silenced its target");
+    }
+
+    // Dec 23 Wave 4 mid-frequency pass: summon, create, board-buff and destroy cues fire from their real blocks.
+    private static void Wave4Cues()
+    {
+        // Void Soul summons a tiered demon from its play.
+        var g = New("JAIL_732"); var p = g.Player1;
+        int board = p.BoardZone.Count;
+        Play(g, p, "JAIL_732");
+        Cue(g, "JAIL_732", "DALFX_Fel_Purple_RuneCircle_OverrideSpawn_Random:3392954e783e31544a0a2a7b6a02537a");
+        Verify(p.BoardZone.Count > board, "JAIL_732 summoned its tiered demon");
+
+        // Amirdrassil grows a random minion from its location activation.
+        g = New("FIR_907"); p = g.Player1;
+        var amirdrassil = (BoardObject)Play(g, p, "FIR_907");
+        amirdrassil[GameTag.EXHAUSTED] = 0;
+        board = p.BoardZone.Count;
+        Verify(g.Process(p.Options().OfType<ActivateLocationTask>().Single(t => t.Source?.Id == amirdrassil.Id)),
+            "FIR_907 activation accepted");
+        Cue(g, "FIR_907", "FIRFX_Amirdrassil_OverrideSpawn_Super:bd401c6b2028ca54c908541b3329dbe1");
+        Verify(p.BoardZone.Count > board, "FIR_907 grew its random minion");
+
+        // Captain Crowley mans two cannoneers from his play.
+        g = New("CAP_106"); p = g.Player1;
+        board = p.BoardZone.Count;
+        Play(g, p, "CAP_106");
+        Cue(g, "CAP_106", "CAPFX_CaptainCrowley_OverrideSpawn_Super:446a71feee5d0054698edc6e4453a37b");
+        Verify(p.BoardZone.Count == board + 3, "CAP_106 summoned its two cannoneers");
+
+        // Vigilant Sentry only broods its pair from a deck without neutral cards.
+        g = NewWithDeck(CardClass.MAGE, Cards.All.First(c => c.Type == CardType.SPELL && c.Implemented && c.Class == CardClass.MAGE));
+        p = g.Player1;
+        Play(g, p, "JAIL_035");
+        Cue(g, "JAIL_035", "ReuseFX_Generic_OverrideSpawn_Hop_Super:0b5c0fba1e5808f4481267e5a53279bf");
+        Verify(p.BoardZone.Count(m => m.Card.Id == "JAIL_035") == 3, "JAIL_035 brooded its sentry pair");
+
+        // Chronological Aura seeds its drake from the turn-end trigger.
+        g = New("TIME_700"); p = g.Player1;
+        Play(g, p, "TIME_700");
+        End(g);
+        Cue(g, "TIME_700", "ReuseFX_Holy_Gold_OverrideSpawn:94302aa25c6d20f43a96ae47599d1df2", BlockType.TRIGGER);
+
+        // Twilight Influence's summon branch lands its two-cost minion (sub-option 1).
+        g = New("EDR_463"); p = g.Player1;
+        var twilight = Add(p, "EDR_463");
+        var summonTask = p.Options().First(t => t.Source?.Id == twilight.Id && t.ChooseOne == 2 && t.Target == null);
+        board = p.BoardZone.Count;
+        Verify(g.Process(summonTask), "EDR_463 summon branch accepted");
+        Cue(g, "EDR_463", "ReuseFX_Shadow_OverrideSpawn_Hop_Super:03d579b8816edaa43bc7466c3c88911d", subOption: 1);
+        Verify(p.BoardZone.Count > board, "EDR_463 summoned its two-cost minion");
+
+        // Every cracked stage of the Egg of Khelos hatches onward with the retail spawnto-hand.
+        foreach (var stage in new[] { "DINO_410t2", "DINO_410t3", "DINO_410t4" })
+        {
+            g = New(stage); p = g.Player1;
+            Kill(g, Summon(p, stage));
+            Cue(g, stage, "DINOFX_TheEggofKhelos_Deathrattle_SpawntoHand:730f7f3f3bfbfc14b80aa628e8c02cc6",
+                BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
+        }
+
+        // Specter Specialist doubles a friendly minion that is already waiting to be reborn.
+        g = New("CAP_804"); p = g.Player1;
+        var reborn = Summon(p, "CS2_182");
+        reborn[GameTag.REBORN] = 1;
+        board = p.BoardZone.Count;
+        Play(g, p, "CAP_804", reborn);
+        Cue(g, "CAP_804", "ReuseFX_Undead_OverrideSpawn_Burrowing_Mist_Super:1a0963ce8e717bc4fbce965c121a811d");
+        Verify(p.BoardZone.Count == board + 2, "CAP_804 summoned its spectral copy");
+
+        // Eternal Toil pings its fragile target and raises a one-cost minion from the kill.
+        g = New("END_020"); p = g.Player1;
+        var frail = Summon(p.Opponent, "CS2_182");
+        frail.BaseHealth = 1;
+        Play(g, p, "END_020", frail);
+        Cue(g, "END_020", "ReuseFX_Shadow_OverrideSpawn_Hop_Super:03d579b8816edaa43bc7466c3c88911d");
+        Verify(frail.Zone == p.Opponent.GraveyardZone, "END_020 pinged its target down");
+
+        // Flight Maneuvers summons its pair and blesses the board with divine shield, both with cues.
+        g = New("CATA_479"); p = g.Player1;
+        board = p.BoardZone.Count;
+        PlayEntity(g, p, ShatterRules.GiveCombined(p, "CATA_479", p.Hero));
+        Cue(g, "CATA_479", "ReuseFX_Holy_Gold_OverrideSpawn:94302aa25c6d20f43a96ae47599d1df2");
+        Cue(g, "CATA_479", "ReuseFX_Holy_BuffImpact_Heal_Small_Super:98a6ddb5b34da2a419a16dcab9a2ef2c");
+        Verify(p.BoardZone.Count == board + 2 && p.BoardZone.All(m => m[GameTag.DIVINE_SHIELD] == 1),
+            "CATA_479 summoned its pair and blessed the board");
+
+        // Land Ho drops two cannoneers after its draw.
+        g = New("CAP_102"); p = g.Player1;
+        board = p.BoardZone.Count;
+        Play(g, p, "CAP_102");
+        Cue(g, "CAP_102", "CAPFX_CaptainCrowley_OverrideSpawn_Super:446a71feee5d0054698edc6e4453a37b");
+        Verify(p.BoardZone.Count == board + 2, "CAP_102 landed its two cannoneers");
+
+        // Convalescence raises two shielded recruits.
+        g = New("MEND_802"); p = g.Player1;
+        board = p.BoardZone.Count;
+        Play(g, p, "MEND_802");
+        Cue(g, "MEND_802", "ReuseFX_Generic_OverrideSpawn_NobleSacrifice_Super_Random:d271d751dd8df004c998e7538a75198e");
+        Verify(p.BoardZone.Count == board + 2, "MEND_802 raised its two recruits");
+
+        // Battlefield Necromancer spends a corpse on its ghoul from the turn-end trigger.
+        g = New(CardClass.DEATHKNIGHT, corpses: true); p = g.Player1;
+        Kill(g, Summon(p, "CS2_182"));
+        Summon(p, "RLK_061");
+        End(g);
+        Cue(g, "RLK_061", "ReuseFX_Necrotic_DeathKnight_OverrideSpawn_FromCorpse_Super:5f189b59ddd96234ba95040813a40274",
+            BlockType.TRIGGER);
+
+        // Dark Bargain's kill only stocks Void Soul when the target dies.
+        g = New("JAIL_891"); p = g.Player1;
+        var bargained = Summon(p.Opponent, "CS2_182");
+        bargained.BaseHealth = 3;
+        Play(g, p, "JAIL_891", bargained);
+        Cue(g, "JAIL_891", "ReuseFX_Shadow_SpawnToHand_Super:a9d757d1dd2445340b973453f552679a");
+        Verify(bargained.Zone == p.Opponent.GraveyardZone && p.HandZone.Any(c => c.Card.Id == "JAIL_732"),
+            "JAIL_891 bargained its victim for Void Soul");
+
+        // Slime 'Em dissolves the board into ectoplasm spells for both sides: destroy and create cues together.
+        g = New("CAP_805"); p = g.Player1;
+        Summon(p, "CS2_182");
+        Summon(p.Opponent, "CS2_182");
+        Play(g, p, "CAP_805");
+        Cue(g, "CAP_805", "ReuseFX_Shadow_OldGods_AE_Transform_Slime_BothSides_Super:f98ad016bb5a306418406fc28f93899a");
+        Cue(g, "CAP_805", "ReuseFX_Generic_SpawnToHand_NoFX_Super:c61f30a3c08282d43ad7008c180d9e4c");
+        Verify(p.HandZone.Any(c => c.Card.Id == "CAP_805t") && p.Opponent.HandZone.Any(c => c.Card.Id == "CAP_805t"),
+            "CAP_805 stockpiled ectoplasm for both sides");
+
+        // Spearheart Sentry blesses a holy spell into hand from the turn-end trigger.
+        g = New("CATA_474"); p = g.Player1;
+        Summon(p, "CATA_474");
+        End(g);
+        Cue(g, "CATA_474", "ReuseFX_Fire_SpawnToHand_Motes_Super:9380d9f26f72fce4f9f3ff33cd378f31", BlockType.TRIGGER);
+
+        // Stardust Scythe stocks Void Soul on the hero's swing.
+        g = New("JAIL_730"); p = g.Player1;
+        Play(g, p, "JAIL_730");
+        Verify(g.Process(HeroAttackTask.Any(p, p.Opponent.Hero)), "JAIL_730 hero swing accepted");
+        Cue(g, "JAIL_730", "ReuseFX_Shadow_SpawnToHand_Super:a9d757d1dd2445340b973453f552679a", BlockType.TRIGGER);
+        Verify(p.HandZone.Any(c => c.Card.Id == "JAIL_732"), "JAIL_730 stocked Void Soul");
+
+        // Vicious Voidscale and Time Machine stock their entries on death, keyed by the deathrattle keyword.
+        foreach (var (dying, prefab) in new[] {
+            ("JAIL_733", "ReuseFX_Shadow_SpawnToHand_Super:a9d757d1dd2445340b973453f552679a"),
+            ("TIME_035", "ReuseFX_Mech_SpawnToHand_Gears_Super:5614647bfbc09494b86d906dd08c35b4") })
+        {
+            g = New(dying); p = g.Player1;
+            Kill(g, Summon(p, dying));
+            Cue(g, dying, prefab, BlockType.TRIGGER, keyword: (int)GameTag.DEATHRATTLE);
+        }
+    }
+
+    // A proof game whose Player1 deck carries no neutral cards (Vigilant Sentry's condition).
+    private static Game NewWithDeck(CardClass heroClass, Card deckCard)
+    {
+        var game = new Game(new GameConfig { RandomSeed = 7, StartPlayer = 1, Shuffle = false,
+            SkipMulligan = true, History = true, Logging = false,
+            Player1HeroClass = heroClass, Player2HeroClass = CardClass.MAGE,
+            Player1Deck = Enumerable.Repeat(deckCard, 30).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList() });
+        game.StartGame();
+        foreach (var card in game.Player1.HandZone.ToArray()) game.Player1.SetasideZone.Add(game.Player1.HandZone.Remove(card));
+        game.Player1.BaseMana = 10;
+        return game;
     }
 
     private static Game New(CardClass cls, bool corpses = false, CardClass opponent = CardClass.MAGE)

@@ -319,3 +319,27 @@ TLC_600	POWER	Armor	ReuseFX_Physical_BuffImpact_Armor_Super_SourceHero:bf7e3e268
 EDR_457	POWER	EquipWeapon	ReuseFX_Generic_BuffMissile_Throw_Sword_Purple_Super_Simultaneous:2cf9947b1dfe4df4ab191fb3adb1a650	Resolved	0	0	0	-1	Effect	0
 TIME_034	POWER	EquipWeapon	ReuseFX_Generic_BuffMissile_Throw_Sword_Gold_Super_Simultaneous:c1e4d9d232801fe4bbb6b594fecae7be	Resolved	0	0	0	-1	Effect	0
 CORE_SW_066	POWER	Silence	ReuseFX_Generic_KeywordImpact_Silence_Arcane_Super_WithIdle:45ff6d3a135b275449e2444b91d4e3a4	Resolved	0	0	0	-1	Effect	0
+# Dec 23 Wave 4 mid-frequency data pass (#746): builds 253216/254477 summon, create, board-buff and destroy cues.
+JAIL_732	POWER	Summon	DALFX_Fel_Purple_RuneCircle_OverrideSpawn_Random:3392954e783e31544a0a2a7b6a02537a	None	0	0	0	-1	None	0
+FIR_907	POWER	Summon	FIRFX_Amirdrassil_OverrideSpawn_Super:bd401c6b2028ca54c908541b3329dbe1	None	0	0	0	-1	Effect	0
+CAP_106	POWER	Summon	CAPFX_CaptainCrowley_OverrideSpawn_Super:446a71feee5d0054698edc6e4453a37b	None	0	0	0	-1	Effect	0
+JAIL_035	POWER	Summon	ReuseFX_Generic_OverrideSpawn_Hop_Super:0b5c0fba1e5808f4481267e5a53279bf	None	0	0	0	-1	Effect	0
+TIME_700	TRIGGER	Summon	ReuseFX_Holy_Gold_OverrideSpawn:94302aa25c6d20f43a96ae47599d1df2	None	0	0	0	-1	None	0
+EDR_463	POWER	Summon	ReuseFX_Shadow_OverrideSpawn_Hop_Super:03d579b8816edaa43bc7466c3c88911d	None	0	0	0	1	None	0
+DINO_410t2	TRIGGER	Summon	DINOFX_TheEggofKhelos_Deathrattle_SpawntoHand:730f7f3f3bfbfc14b80aa628e8c02cc6	None	0	0	217	-1	Dying	0
+DINO_410t3	TRIGGER	Summon	DINOFX_TheEggofKhelos_Deathrattle_SpawntoHand:730f7f3f3bfbfc14b80aa628e8c02cc6	None	0	0	217	-1	Dying	0
+DINO_410t4	TRIGGER	Summon	DINOFX_TheEggofKhelos_Deathrattle_SpawntoHand:730f7f3f3bfbfc14b80aa628e8c02cc6	None	0	0	217	-1	Dying	0
+CAP_804	POWER	Summon	ReuseFX_Undead_OverrideSpawn_Burrowing_Mist_Super:1a0963ce8e717bc4fbce965c121a811d	None	0	0	0	-1	Effect	0
+END_020	POWER	Summon	ReuseFX_Shadow_OverrideSpawn_Hop_Super:03d579b8816edaa43bc7466c3c88911d	None	0	0	0	-1	None	0
+CATA_479	POWER	Summon	ReuseFX_Holy_Gold_OverrideSpawn:94302aa25c6d20f43a96ae47599d1df2	None	0	0	0	-1	None	0
+CAP_102	POWER	Summon	CAPFX_CaptainCrowley_OverrideSpawn_Super:446a71feee5d0054698edc6e4453a37b	None	0	0	0	-1	None	0
+MEND_802	POWER	Summon	ReuseFX_Generic_OverrideSpawn_NobleSacrifice_Super_Random:d271d751dd8df004c998e7538a75198e	None	0	0	0	-1	None	0
+RLK_061	TRIGGER	Summon	ReuseFX_Necrotic_DeathKnight_OverrideSpawn_FromCorpse_Super:5f189b59ddd96234ba95040813a40274	None	0	0	0	-1	Effect	0
+JAIL_891	POWER	Create	ReuseFX_Shadow_SpawnToHand_Super:a9d757d1dd2445340b973453f552679a	None	0	0	0	-1	Hero	0
+CAP_805	POWER	Create	ReuseFX_Generic_SpawnToHand_NoFX_Super:c61f30a3c08282d43ad7008c180d9e4c	None	0	0	0	-1	Hero	0
+CATA_474	TRIGGER	Create	ReuseFX_Fire_SpawnToHand_Motes_Super:9380d9f26f72fce4f9f3ff33cd378f31	None	0	0	0	-1	Effect	0
+JAIL_730	TRIGGER	Create	ReuseFX_Shadow_SpawnToHand_Super:a9d757d1dd2445340b973453f552679a	None	0	0	0	-1	Effect	0
+JAIL_733	TRIGGER	Create	ReuseFX_Shadow_SpawnToHand_Super:a9d757d1dd2445340b973453f552679a	None	0	0	217	-1	Dying	0
+TIME_035	TRIGGER	Create	ReuseFX_Mech_SpawnToHand_Gears_Super:5614647bfbc09494b86d906dd08c35b4	None	0	0	217	-1	Dying	0
+CAP_805	POWER	Destroy	ReuseFX_Shadow_OldGods_AE_Transform_Slime_BothSides_Super:f98ad016bb5a306418406fc28f93899a	None	0	0	0	-1	Hero	0
+CATA_479	POWER	BoardBuff	ReuseFX_Holy_BuffImpact_Heal_Small_Super:98a6ddb5b34da2a419a16dcab9a2ef2c	Resolved	0	0	0	-1	Hero	0
