@@ -15,9 +15,10 @@ internal static class NativeShopTabIcons
     // The [Shop] TabIcons cfg overrides these; "none" disables all overrides, "list" logs loaded sprites/textures/materials.
     internal static readonly Dictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [NativeShopTabs.Standard] = "res:SoloStone.Shop.Icons.standard.png@0.84",
+        [NativeShopTabs.Standard] = "res:SoloStone.Shop.Icons.standard.png@0.72",
         [NativeShopTabs.Wild] = "res:SoloStone.Shop.Icons.wild.png@0.88",
         [NativeShopTabs.Classic] = "res:SoloStone.Shop.Icons.classic.png@0.78",
+        [NativeShopTabs.HeroSkins] = "res:SoloStone.Shop.Icons.hero_skins.png@0.86",
     };
     private static readonly string[] IconRenderers = { "BaseIcon", "HighlightedIcon", "SelectedIcon" };
     private static Dictionary<string, string> wanted;
@@ -27,10 +28,27 @@ internal static class NativeShopTabIcons
     private static Action<string> log;
     private static bool failed, listing, listed;
 
+    private sealed class CachedTab
+    {
+        internal ShopTab Tab;
+        internal SpriteRenderer[] Renderers;
+    }
+    private static ShopTabController cachedController;
+    private static readonly List<CachedTab> cachedTabs = new List<CachedTab>();
+    private static int lastScanFrame = -30;
+
+    internal static void ResetCache()
+    {
+        cachedController = null;
+        cachedTabs.Clear();
+        lastScanFrame = -30;
+    }
+
     internal static void Configure(string setting, Action<string> logger)
     {
         log = logger;
         resolved.Clear(); missing.Clear(); failed = false;
+        cachedController = null; cachedTabs.Clear(); lastScanFrame = -30;
         wanted = new Dictionary<string, string>(Defaults, StringComparer.Ordinal);
         listing = string.Equals((setting ?? "").Trim(), "list", StringComparison.OrdinalIgnoreCase); listed = false;
         if (listing) return;
@@ -52,13 +70,55 @@ internal static class NativeShopTabIcons
         if (failed || wanted == null || wanted.Count == 0 || shop == null || Time.frameCount % 4 != 0) return;
         try
         {
-            foreach (var tab in shop.GetComponentsInChildren<ShopTab>(true))
+            var controller = shop is Shop s ? NativeShopViewport.GetTabController(s) : null;
+            bool needScan = controller != null && (!ReferenceEquals(controller, cachedController) || cachedTabs.Count == 0
+                || (cachedTabs.Count < NativeShopTabs.Ids.Length && Time.frameCount - lastScanFrame >= 30));
+            if (!needScan && cachedTabs.Count > 0)
             {
-                string id = tab.CurrentData?.Id;
-                if (id == null || !wanted.TryGetValue(id, out string asset)) continue;
-                foreach (var renderer in tab.GetComponentsInChildren<SpriteRenderer>(true))
+                for (int i = 0; i < cachedTabs.Count; i++)
                 {
-                    if (Array.IndexOf(IconRenderers, renderer.gameObject.name) < 0 || renderer.sprite == null) continue;
+                    if (cachedTabs[i].Tab == null) { needScan = true; break; }
+                }
+            }
+            if (needScan)
+            {
+                cachedController = controller;
+                lastScanFrame = Time.frameCount;
+                cachedTabs.Clear();
+                foreach (var tab in controller.GetComponentsInChildren<ShopTab>(true))
+                {
+                    if (tab == null) continue;
+                    var matching = new List<SpriteRenderer>(3);
+                    foreach (var renderer in tab.GetComponentsInChildren<SpriteRenderer>(true))
+                        if (renderer != null && Array.IndexOf(IconRenderers, renderer.gameObject.name) >= 0) matching.Add(renderer);
+                    if (matching.Count > 0) cachedTabs.Add(new CachedTab { Tab = tab, Renderers = matching.ToArray() });
+                }
+            }
+            if (controller == null)
+            {
+                foreach (var tab in shop.GetComponentsInChildren<ShopTab>(true))
+                {
+                    string id = tab.CurrentData?.Id;
+                    if (id == null || !wanted.TryGetValue(id, out string asset)) continue;
+                    foreach (var renderer in tab.GetComponentsInChildren<SpriteRenderer>(true))
+                    {
+                        if (Array.IndexOf(IconRenderers, renderer.gameObject.name) < 0 || renderer.sprite == null) continue;
+                        var sprite = Resolve(asset, renderer.sprite, renderer.gameObject.name);
+                        if (sprite != null && renderer.sprite != sprite) renderer.sprite = sprite;
+                    }
+                }
+                return;
+            }
+            for (int i = 0; i < cachedTabs.Count; i++)
+            {
+                var entry = cachedTabs[i];
+                string id = entry.Tab.CurrentData?.Id;
+                if (id == null || !wanted.TryGetValue(id, out string asset)) continue;
+                var renderers = entry.Renderers;
+                for (int j = 0; j < renderers.Length; j++)
+                {
+                    var renderer = renderers[j];
+                    if (renderer == null || renderer.sprite == null) continue;
                     var sprite = Resolve(asset, renderer.sprite, renderer.gameObject.name);
                     if (sprite != null && renderer.sprite != sprite) renderer.sprite = sprite;
                 }

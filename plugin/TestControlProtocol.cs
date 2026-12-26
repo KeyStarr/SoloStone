@@ -229,7 +229,7 @@ internal sealed class ControlRequest
         || Command == "craft-token-grant" || Command == "collection-jump" || Command == "gold-grant" || Command == "shop-quantity-type"
         || Command == "clipboard-set" || Command == "collection-paste-check" || Command == "cash-in-rank"
 #if !SOLOSTONE_RELEASE
-        || Command == "sandbox-stage" || Command == "adventure-stage"
+        || Command == "sandbox-stage" || Command == "adventure-stage" || Command == "shop-scroll"
 #endif
         ;
     // Human emotes the native emote menu offers (EmoteType names); test-control plays them through the native option.
@@ -248,6 +248,10 @@ internal sealed class ControlRequest
             case "hello": extras = "runId token"; Text("runId"); Text("token"); break;
             case "state": case "export-card-db": case "shop-catalog": case "export-cardbacks": case "export-coins": case "npc-cardbacks": case "cosmetics-state":
             case "achievements-state": case "save-catalog": case "pet-database": case "ladder-season-status": extras = ""; break;
+#if !SOLOSTONE_RELEASE
+            case "shop-perf": extras = "reset"; if (Has("reset")) Integer("reset", 0, 1); break;
+            case "shop-scroll": extras = "percent snap"; Integer("percent", 0, 100); if (Has("snap")) Integer("snap", 0, 1); break;
+#endif
             // Lab builds only: cash in the active format's season (the same atomic transaction the Options plank runs).
             case "cash-in-rank":
                 extras = "format";
@@ -911,11 +915,13 @@ internal static class UiRules
         "home.store", "shop.buy", "shop.ack", "shop.back", "shop.page.close", "shop.quantity.cancel", "dialog.confirm", "dialog.cancel",
         "shop.kit.use", "shop.kit.full", // #57 deck kit question (NativeShopKitText)
         "shop.amount.more", "shop.amount.less", "shop.amount.type", // Pack quantity stepper and its count (NativeShopAmountText)
-        "shop.tab.standard", "shop.tab.wild", "shop.tab.classic", "shop.tab.cosmetics", // Categories (NativeShopTabs.Ids), then their sub-tabs.
+        "shop.tab.standard", "shop.tab.wild", "shop.tab.classic", "shop.tab.cosmetics", "shop.tab.hero_skins", // Categories (NativeShopTabs.Ids), then their sub-tabs.
         "shop.tab.standard_packs", "shop.tab.standard_aggro", "shop.tab.standard_tempo", "shop.tab.standard_midrange", "shop.tab.standard_control", "shop.tab.standard_combo",
         "shop.tab.wild_packs", "shop.tab.wild_aggro", "shop.tab.wild_tempo", "shop.tab.wild_midrange", "shop.tab.wild_control", "shop.tab.wild_combo",
-        "shop.tab.classic_packs", "shop.tab.classic_decks", "shop.tab.hero_skins", "shop.tab.card_backs",
-        "shop.tab.coin_list", "shop.tab.pet_list", "shop.tab.board_list", "shop.tab.theme_list"
+        "shop.tab.classic_packs", "shop.tab.classic_decks", "shop.tab.card_backs",
+        "shop.tab.coin_list", "shop.tab.pet_list", "shop.tab.board_list", "shop.tab.theme_list",
+        "shop.tab.skins_mage_priest", "shop.tab.skins_warlock_shaman", "shop.tab.skins_druid_hunter",
+        "shop.tab.skins_paladin_rogue", "shop.tab.skins_warrior_dk", "shop.tab.skins_demon_hunter"
     };
     // Products: exactly the reserved local PMT ranges (packs, card backs, hero skins, recipes, decks) in canonical form.
     internal static bool IsLocalShopId(string id) => id != null && (LocalShopIds.Contains(id)
