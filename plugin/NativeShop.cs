@@ -541,7 +541,7 @@ internal static class NativeShopTabs
     internal static readonly HashSet<string> KitBadgeTabs = new HashSet<string> { Standard, Wild, Classic }; // #57: category badges only
     // Framed atlas glyphs (live 2026-10-29: loaded non-atlas icons lose the frame). Standard: Hearthstone swirl.
     // Wild: Battlegrounds glyph. Classic: crossed weapons (Modes, overridden by classic.png). Cosmetics: star (Featured).
-    // Hero Skins: crossed weapons (Modes).
+    // Hero Skins: crossed weapons (Modes, overridden by hero_skins.png).
     internal static string Icon(string tab) => tab == Standard ? "hs" : tab == Wild ? "bg" : tab == Classic ? "other" : tab == HeroSkins ? "other" : "featured";
     // The category the shop opens on: the first one with products (BuildSections omits empty ones).
     internal static string OpenTab(bool hasStandard, bool hasWild, bool hasClassic, bool hasCosmetics, bool hasHeroSkins = false) =>

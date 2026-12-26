@@ -240,7 +240,7 @@ static class NativeShopArtTests
             string root = RepoRoot.Find(icons);
             check(root != null, "branding shop-icons directory found from test root");
             string iconDir = Path.Combine(root, icons);
-            foreach (string iconName in new[] { "standard.png", "wild.png", "classic.png" })
+            foreach (string iconName in new[] { "standard.png", "wild.png", "classic.png", "hero_skins.png" })
             {
                 byte[] bytes = File.ReadAllBytes(Path.Combine(iconDir, iconName));
                 byte[] decoded = NativeShopArtMath.DecodePngRgba(bytes, out int dw, out int dh);

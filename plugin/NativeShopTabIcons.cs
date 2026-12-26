@@ -18,6 +18,7 @@ internal static class NativeShopTabIcons
         [NativeShopTabs.Standard] = "res:SoloStone.Shop.Icons.standard.png@0.84",
         [NativeShopTabs.Wild] = "res:SoloStone.Shop.Icons.wild.png@0.88",
         [NativeShopTabs.Classic] = "res:SoloStone.Shop.Icons.classic.png@0.78",
+        [NativeShopTabs.HeroSkins] = "res:SoloStone.Shop.Icons.hero_skins.png@0.86",
     };
     private static readonly string[] IconRenderers = { "BaseIcon", "HighlightedIcon", "SelectedIcon" };
     private static Dictionary<string, string> wanted;
