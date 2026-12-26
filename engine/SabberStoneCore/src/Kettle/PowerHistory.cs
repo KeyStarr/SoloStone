@@ -1152,6 +1152,14 @@ namespace SabberStoneCore.Kettle
                     // A minion created straight into play has no SHOW_ENTITY (PublishCreatedInPlay).
                     || entry is PowerHistoryFullEntity created && created.Entity.Id == _target && _phase == VisualPhase.Summon
                         && created.Entity.Tags.TryGetValue(GameTag.ZONE, out int createdZone) && createdZone == (int)Zone.PLAY
+                    || entry is PowerHistoryTagChange destroy && destroy.EntityId == _target && _phase == VisualPhase.Destroy
+                        && destroy.Tag == GameTag.TO_BE_DESTROYED && destroy.Value == 1
+                    || entry is PowerHistoryTagChange silence && silence.EntityId == _target && _phase == VisualPhase.Silence
+                        && silence.Tag == GameTag.SILENCED && silence.Value == 1
+                    || entry is PowerHistoryTagChange equip && equip.EntityId == _target && _phase == VisualPhase.EquipWeapon
+                        && equip.Tag == GameTag.WEAPON && equip.Value > 0
+                    || entry is PowerHistoryTagChange mana && mana.EntityId == _target && _phase == VisualPhase.Mana
+                        && (mana.Tag == GameTag.RESOURCES || mana.Tag == GameTag.TEMP_RESOURCES || mana.Tag == GameTag.RESOURCES_USED)
                     || entry is PowerHistoryTagChange move && move.EntityId == _target && move.Tag == GameTag.ZONE
                         && ((_phase == VisualPhase.Draw || _phase == VisualPhase.Create) && move.Value == (int)Zone.HAND
                             || _phase == VisualPhase.Summon && move.Value == (int)Zone.PLAY);
