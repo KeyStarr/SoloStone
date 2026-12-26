@@ -78,6 +78,11 @@ internal static class BadlandsRogueDemonHunterProof
         Play(g,p,"WW_407");Core2026Proof.Check(p.Opponent.Hero.Health==before-2,"Blindeye Naga triggers first");
         Play(g,p,"WW_407");Core2026Proof.Check(p.Opponent.Hero.Health==before-2,"second Naga cannot trigger until spell");
         Play(g,p,"GAME_005");Core2026Proof.Check(p.Opponent.Hero.Health==before-4,"spell switches Blindeye back");
+        // Countered spell must NOT trigger Blindeye Sharpshooter or reset TAG_SCRIPT_DATA_NUM_2.
+        Play(g,p,"WW_407");Core2026Proof.Check(p.Opponent.Hero.Health==before-6&&eye[GameTag.TAG_SCRIPT_DATA_NUM_2]==1,"Blindeye primed for spell");
+        End(g);Play(g,p.Opponent,"EX1_287");End(g);
+        Play(g,p,"GAME_005");
+        Core2026Proof.Check(p.Opponent.Hero.Health==before-6&&eye[GameTag.TAG_SCRIPT_DATA_NUM_2]==1&&p.Opponent.SecretZone.Count==0,"countered spell must not trigger or reset Blindeye");
     }
     private static void PocketSand()
     {

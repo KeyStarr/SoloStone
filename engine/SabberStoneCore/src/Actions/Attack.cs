@@ -129,7 +129,7 @@ namespace SabberStoneCore.Actions
 				}
                 source = HeroSwapRules.ResolvePhaseHero(source);
                 target = HeroSwapRules.ResolvePhaseHero(target);
-                if (PastColossalCombat.Replace(source, historyAttack.IsForced) || CardSets.Client.Sets.Wild.BadlandsGangCards.ReplaceAttack(source, historyAttack.IsForced))
+                if (PastColossalCombat.Replace(source, historyAttack.IsForced) || CombatRules.ReplaceAttackHook?.Invoke(source, historyAttack.IsForced) == true)
                 {
                     historyAttack.SetTarget((ICharacter)g.CurrentEventData.EventTarget);
                     historyAttack.Finish(false);

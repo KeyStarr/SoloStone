@@ -18,6 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
     {
         internal static void Apply(Action<int,string,Action<Card>> register)
         {
+            SabberStoneCore.Model.Zones.HandZone.HandChangedHook = FillMurlocs;
             void Add(int dbf,string id,Action<Card> configure)=>register(dbf,id,card=>
             {
                 card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.Power=new Power();configure(card);
@@ -51,10 +52,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         {
             var g=c.Game;
             if(c.HandZone.IsFull)return;
-            var pool=Cards.RandomPool(g,PoolDestination.Hand,source,c).All.Where(x=>x[QuickdrawRules.Keyword]!=0);
-            if(g.PoolFormat==GenerationFormat.Wild)
-                pool=pool.Concat(Cards.All.Where(x=>Cards.IsFormatLegal(x,FormatType.FT_WILD)&&x[QuickdrawRules.Keyword]!=0));
-            var options=pool.Distinct(CardIdentity.Comparer).ToArray();
+            var options=Cards.RandomPool(g,PoolDestination.Hand,source,c).All.Where(x=>x[QuickdrawRules.Keyword]!=0).Distinct(CardIdentity.Comparer).ToArray();
+            // Pre-Wave-12 fallback while Badlands is engine-only (not yet admitted to Wild pool manifest).
+            if(options.Length==0&&g.PoolFormat==GenerationFormat.Wild)
+                options=Cards.All.Where(x=>x.Collectible&&x.Implemented&&!x.Id.StartsWith("CORE_")&&Cards.IsFormatLegal(x,FormatType.FT_WILD)&&x[QuickdrawRules.Keyword]!=0).Distinct(CardIdentity.Comparer).ToArray();
             if(options.Length==0)return;
             if(options.Length>1)g.OnRandomHappened(true);
             var given=Generic.DrawCard(c,options[g.Random.Next(options.Length)]);

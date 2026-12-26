@@ -630,7 +630,7 @@ namespace SabberStoneCore.Model.Entities
 
                     if (BoardZone.IsFull && playable is Minion magnetic)
                     {
-                        if (targets != null && (targets.Length != 0 || card.MustHaveTargetToPlay)) return;
+                        if (targets != null && (targets.Length != 0 || Actions.QuickdrawRules.RequiresTarget(playable, card))) return;
                         for (int i = 0; i < BoardZone.SlotCount; i++)
                             if (MagneticTask.HostAt(magnetic, i) != null)
                                 allOptions.Add(PlayCardTask.Any(this, magnetic, null, i, subOption, skipPrePhase));
@@ -650,7 +650,7 @@ namespace SabberStoneCore.Model.Entities
 					{
 						if (targets.Length == 0)
 						{
-							if (chooseBoth ? !playable.IsValidPlayTarget(null) : card.MustHaveTargetToPlay)
+							if (chooseBoth ? !playable.IsValidPlayTarget(null) : Actions.QuickdrawRules.RequiresTarget(playable, card))
 								return;
 
 							if (playable is Minion || playable is BoardObject)

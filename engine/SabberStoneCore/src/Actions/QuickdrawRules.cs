@@ -20,7 +20,7 @@ namespace SabberStoneCore.Actions
             && (!UntargetedWhenFresh.Contains(definition.AssetId) || !(Active(source) || Played(source)));
 
         // A separate Quickdraw clause is not a Battlecry; a modifier to an existing Battlecry stays in its power.
-        internal static void Declare(Card card, ISimpleTask task) => Standalone.Add(card.AssetId, task);
+        internal static void Declare(Card card, ISimpleTask task) => Standalone[card.AssetId] = task;
         internal static void Enqueue(Minion minion, IPlayable target)
         {
             if (Played(minion) && Standalone.TryGetValue(minion.Card.AssetId, out var task))

@@ -31,6 +31,7 @@ namespace SabberStoneCore.Actions
         private static readonly CardDefinitionSet NoOutgoingAttackDamage = new CardDefinitionSet();
         private static readonly CardDefinitionSet BrawlWinners = new CardDefinitionSet();
 
+        internal static Func<ICharacter, bool, bool> ReplaceAttackHook;
         internal static void PreventOutgoingAttackDamage(Card card) => NoOutgoingAttackDamage.Add(card);
         internal static int OutgoingAttackDamage(ICharacter source) =>
             !NoOutgoingAttackDamage.IsEmpty && source is Minion minion

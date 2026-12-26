@@ -10,7 +10,7 @@ namespace SabberStoneCore.Actions
     internal static class WeaponBorrowRules
     {
         private const int SkulkerKey = 102250;
-        internal const GameTag BindingState = (GameTag)34942;
+        internal const GameTag BindingState = (GameTag)34943;
         private const int AuraFlag = 1, TriggerFlag = 2;
 
         internal static void SuspendBindings(IPlayable entity)

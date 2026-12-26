@@ -14,7 +14,7 @@ namespace SabberStoneCore.Actions
     {
         private const int TickKey=824101;
         private static readonly Dictionary<string,SuspendableTask> Recipes=new(StringComparer.Ordinal);
-        internal static void Register(string id,SuspendableTask recipe)=>Recipes.Add(id,recipe);
+        internal static void Register(string id,SuspendableTask recipe)=>Recipes[id]=recipe;
         internal static bool Run(Controller owner)
         {
             if(Recipes.Count==0)return true;

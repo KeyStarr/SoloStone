@@ -38,6 +38,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     }
                     var hand=Pick(c.HandZone.Where(x=>x.Card.Id!="WW_372t").ToArray());
                     var deck=Pick(c.DeckZone.Where(x=>x.Card.Id!="WW_372t").ToArray());
+                    // untouchable-ok: T.N.T. destroys Locations as well as live non-Untouchable minions
                     var board=Pick(Enumerable.Range(0,c.BoardZone.SlotCount).Select(c.BoardZone.GetSlot)
                         .Where(x=>x!=null && (x is not Minion m || !m.Untouchable&&!m.IsDead)).ToArray());
                     var targets=new[]{hand,deck,board}.Where(x=>x!=null).Select(x=>(Card:x,Zone:x.Zone)).ToArray();

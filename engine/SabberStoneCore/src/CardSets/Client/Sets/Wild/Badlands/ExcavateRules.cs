@@ -51,7 +51,7 @@ namespace SabberStoneCore.Actions
         }
 
         /// <summary>Counts the excavation even if the generated treasure burns in a full hand.</summary>
-        internal static IPlayable Dig(Controller controller, IEntity source)
+        public static IPlayable Dig(Controller controller, IEntity source)
         {
             var game = controller.Game;
             int tier = NextTier(controller);
@@ -70,6 +70,7 @@ namespace SabberStoneCore.Actions
             controller[PendingBonesTag] = 0;
             for (int i = 0; i < bones && !controller.BoardZone.IsFull; i++)
                 new SummonTask("WW_324").Process(game, controller, source ?? controller.Hero, null);
+            // untouchable-ok: awakens Dormant Slagmaw (WW_375)
             foreach (var m in Enumerable.Range(0, controller.BoardZone.SlotCount).Select(controller.BoardZone.GetSlot).OfType<Minion>().Where(x => x.Card.Id == "WW_375" && x.IsDormant).ToArray())
                 DormantRules.Accelerate(m, 2);
             return entered ? treasure : null;

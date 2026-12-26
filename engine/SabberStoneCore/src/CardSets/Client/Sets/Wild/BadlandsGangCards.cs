@@ -18,6 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
     {
         internal static void Apply(Action<int,string,Action<Card>> register)
         {
+            CombatRules.ReplaceAttackHook = ReplaceAttack;
             void Add(int dbf,string id,Action<Card> configure)=>register(dbf,id,card=>
             {
                 card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.Power=new Power();configure(card);
@@ -67,7 +68,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 var gang=new[]{"WW_418","WW_419","WW_420"};
                 foreach(var id in gang)
                 {
-                    var dead=g.HistoryFacts.Query.Deaths().FirstOrDefault(f=>f.ControllerId==c.Id&&f.DefinitionKnown&&f.DbfId==Cards.FromId(id).AssetId);
+                    var dead=g.HistoryFacts.Query.Deaths().FirstOrDefault(f=>f.ControllerId==c.Id&&f.DefinitionKnown&&Cards.FromAssetId(f.DbfId).IsSameCardAs(Cards.FromId(id)));
                     if(dead!=null&&!c.BoardZone.IsFull)
                     {
                         var copy=(Minion)Entity.FromCard(c,Cards.FromId(id));

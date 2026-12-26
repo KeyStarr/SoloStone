@@ -18,6 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
     {
         internal static void Apply(Action<int,string,Action<Card>> register)
         {
+            PlayLockRules.BlocksPlayHook = target => target.Card.Id == "WW_337t";
             void R(int dbf,string id,Action<Card> configure=null)=>register(dbf,id,card=>{
                 card.Implemented=true;card.ExcludeFromLegacyRandomPools=true;card.Power=new Power();configure?.Invoke(card);
             });

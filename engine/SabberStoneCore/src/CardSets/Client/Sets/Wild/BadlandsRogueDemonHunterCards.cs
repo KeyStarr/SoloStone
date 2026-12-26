@@ -91,7 +91,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
      new EffectContext(g,c.Id,s.Id,stack:k).DrawWhere(e=>e.Card.Type==CardType.SPELL);
     })},
     new Trigger(TriggerType.AFTER_CAST){TriggerSource=TriggerSource.FRIENDLY,SingleTask=new CustomTask((g,c,s,t,k)=>{
-     if(s[GameTag.TAG_SCRIPT_DATA_NUM_2]==0||t is not Spell)return;
+     if(s[GameTag.TAG_SCRIPT_DATA_NUM_2]==0||t is not Spell sp||sp.IsCountered)return;
      s[GameTag.TAG_SCRIPT_DATA_NUM_2]=0;var victim=Pick(g,Enemies(c));if(victim!=null)Damage(2,spell:false).Process(g,c,s,victim,k);
      new EffectContext(g,c.Id,s.Id,stack:k).DrawWhere(e=>e.Card.IsRace(Race.NAGA));
     })}
@@ -124,10 +124,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
    R(r,100935,"WW_410",card=>{Target(card,true);Power(card,ComplexTask.Create(Damage(7),new DrawTask(7)));});
    R(r,100936,"WW_411",card=>Power(card,new DecisionSpellTask("client/WW_411/v1",Discover((g,c,s,k)=>{
        var choices=Pool(g,c,s,x=>Other(x,c)&&x[QuickdrawRules.Keyword]!=0);
-       // The explicitly named Quickdraw pool can use implemented Wild printings even while the incomplete expansion
-       // is excluded from broad legacy generation. No unsupported cards or Standard leakage.
-       if(g.PoolFormat==SabberStoneCore.Config.GenerationFormat.Wild)
-          choices=choices.Concat(Cards.All.Where(x=>Cards.IsFormatLegal(x,FormatType.FT_WILD)&&Other(x,c)&&x[QuickdrawRules.Keyword]!=0)).ToArray();
+       // Pre-Wave-12 fallback while Badlands is engine-only (not yet admitted to Wild pool manifest).
+       if(choices.Length==0&&g.PoolFormat==SabberStoneCore.Config.GenerationFormat.Wild)
+          choices=Cards.All.Where(x=>x.Collectible&&x.Implemented&&!x.Id.StartsWith("CORE_")&&Cards.IsFormatLegal(x,FormatType.FT_WILD)&&Other(x,c)&&x[QuickdrawRules.Keyword]!=0).Distinct(SabberStoneCore.Identity.CardIdentity.Comparer).ToArray();
        return DiscoverTask.GetChoices(new[]{choices},3,g.Random);
       }),Collect)));
    R(r,100942,"WW_415",card=>card.Power=new Power{Trigger=new Trigger(TriggerType.AFTER_PLAY_CARD){TriggerSource=TriggerSource.FRIENDLY,SingleTask=new CustomTask((g,c,s,t,k)=>{

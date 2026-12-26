@@ -12,7 +12,7 @@ namespace SabberStoneCore.Actions
     public static class HealingRules
     {
         private static readonly Dictionary<int,SabberStoneCore.Tasks.ISimpleTask> OverhealEffects=new();
-        internal static void DeclareOverheal(Card card,SabberStoneCore.Tasks.ISimpleTask effect)=>OverhealEffects.Add(card.AssetId,effect);
+        internal static void DeclareOverheal(Card card,SabberStoneCore.Tasks.ISimpleTask effect)=>OverhealEffects[card.AssetId]=effect;
         private static void Overheal(ICharacter recipient,int amount)
         {
             if(amount<=0||recipient is not Minion m||m.IsSilenced||m.IsDormant||m.Zone!=m.Controller.BoardZone||!OverhealEffects.TryGetValue(m.Card.AssetId,out var task))return;

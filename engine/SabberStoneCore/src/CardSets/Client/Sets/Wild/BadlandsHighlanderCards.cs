@@ -57,7 +57,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     if(chosen==null)return;
                     new SummonTask(SummonSide.DEFAULT,chosen.Card).Process(g,c,s,t,k);
                     foreach(int id in new[]{k.Number,k.Number1,k.Number2})
-                        if(id!=0 && id!=chosen.Card.AssetId && !c.HandZone.IsFull)
+                        if(id!=0 && !Cards.FromAssetId(id).IsSameCardAs(chosen.Card) && !c.HandZone.IsFull)
                             Generic.DrawCard(c,Cards.FromAssetId(id));
                 })));
         }
