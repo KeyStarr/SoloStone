@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Keep the engine fork on its existing analyzer settings for Release builds. -->
+    <SoloStoneEnableAnalyzers>false</SoloStoneEnableAnalyzers>
+  </PropertyGroup>
+</Project>
