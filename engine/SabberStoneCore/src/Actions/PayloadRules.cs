@@ -94,7 +94,6 @@ namespace SabberStoneCore.Actions
                 if (card.Id == "JAIL_430" || card.Id == "JAIL_432" || card.Id == "JAIL_433" || card.Id == "JAIL_434") tracking |= 2;
                 if (tracking == 3) break;
                 foreach (string id in card.Entourage) pending.Push(Cards.FromId(id));
-                if (game.LegacyPoolReplay) continue;
                 var declaration = OfflinePoolDeclarations.Cards.FirstOrDefault(source => source.CardId == card.Id);
                 if (declaration == null) continue;
                 // Same over-approximating reachability walk as TheFinsBeyondTime.RequiresOpening: conditional ban
