@@ -38,9 +38,11 @@ if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); re
 if (args.Contains("--uldum")) { UldumProof.Run(); return; }
 if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
 if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
+if (args.Contains("--stormwind-low-risk-only")) { StormwindLowRiskProof.Run(); return; }
 if (args.Contains("--black-temple")) { BlackTempleProof.Run(); return; }
 if (args.Contains("--dragons")) { DragonsProof.Run(); return; }
 if (args.Contains("--wild-quick-wins")) { WildQuickWinsProof.Run(); return; }
+if (args.Contains("--barrens-battlecries")) { BarrensBattlecriesProof.Run(); return; }
 if (args.Contains("--wild-nathria-low-risk")) { WildNathriaLowRiskProof.Run(); return; }
 if (args.Contains("--early-wild")) { SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run(); EarlyWildGvgProof.Run(); return; }
 if (args.Contains("--kraken")) { KrakenOgProof.Run(); KrakenKaraGangsProof.Run(); return; }
@@ -699,6 +701,8 @@ WildGreatestHitsProof.Run();
 BlackTempleProof.Run();
 DragonsProof.Run();
 WildQuickWinsProof.Run();
+BarrensBattlecriesProof.Run();
+StormwindLowRiskProof.Run();
 WildNathriaLowRiskProof.Run();
 SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run();
 EarlyWildGvgProof.Run();

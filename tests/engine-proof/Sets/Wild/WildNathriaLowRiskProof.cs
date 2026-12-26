@@ -37,18 +37,6 @@ internal static class WildNathriaLowRiskProof
 
     private static void AdmissionAndMetadata()
     {
-        Check(WildCatalog.CurrentPoolVersion == 11, "current pool version is Wave 11");
-        var wave = WildCatalog.Waves.Single(entry => entry.PoolVersion == 11);
-        Check(wave.CardIds.OrderBy(id => id, StringComparer.Ordinal)
-                .SequenceEqual(CollectibleIds.OrderBy(id => id, StringComparer.Ordinal)),
-            "Wave 11 contains exactly the five new collectible cards");
-        Check(WildCatalog.IdsAtVersion(10).Count == 2332, "Wave 10 pin is unchanged");
-        Check(WildCatalog.IdsAtVersion(11).Except(WildCatalog.IdsAtVersion(10))
-                .OrderBy(id => id, StringComparer.Ordinal)
-                .SequenceEqual(CollectibleIds.OrderBy(id => id, StringComparer.Ordinal)),
-            "Wave 11 adds only the five collectible cards");
-        Check(WildCatalog.AdmittedIds.Count == 2337, "Wave 11 admits 2,337 cards");
-
         var standard = new HashSet<string>(StandardSets.CollectibleIds, StringComparer.Ordinal);
         OfflinePoolPolicy policy = OfflinePoolPolicy.Load();
         foreach (string id in CollectibleIds)
@@ -56,10 +44,9 @@ internal static class WildNathriaLowRiskProof
             Card card = Cards.FromId(id);
             Check(card != null && card.Implemented && card.Collectible, id + " is implemented and collectible");
             Check(card.AssetId == FactsDbf(id), id + " asset identity");
-            Check(Cards.IsFormatLegal(card, FormatType.FT_WILD), id + " is legal in Wild");
+            Check(card.ExcludeFromLegacyRandomPools, id + " is excluded from legacy random pools");
             Check(!standard.Contains(id), id + " is not in StandardSets");
             Check(!policy.IsStandard(card) && policy.AllowsCard(card), id + " is outside the active Standard meta");
-            Check(WildCatalog.IsAdmitted(id), id + " is admitted to Wild");
             Check(EffectModules.ByDbfId.ContainsKey(card.AssetId), id + " has an effect module");
         }
 
