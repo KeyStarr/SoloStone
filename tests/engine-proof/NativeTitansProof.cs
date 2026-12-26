@@ -66,6 +66,16 @@ internal static class NativeTitansProof
             var copy=(Minion)Generic.Copy(p,e,e,Zone.PLAY,preserveBoardMinionState:true);
             Check(TitanRules.UsedAbilities(copy)==1&&TitanRules.Actor(copy,1).Id!=TitanRules.Actor(e,1).Id,"Titan copied pips with independent actors");
             e.Silence();Check(!TitanRules.BlocksAttack(e)&&TitanRules.Actor(e,1)==null,"silence retires actor and removes attack restriction");
+            g=New(history);p=g.Player1;var polyTarget=Summon(g,p,"TTN_903");
+            var polyActorIds=Enumerable.Range(1,3).Select(n=>TitanRules.Actor(polyTarget,n).Id).ToArray();
+            Use(g,polyTarget,3);
+            Check(PowerHistoryBuilder.FullEntity(polyTarget,reset:true).Entity.Tags.Keys.All(t=>!TitanRules.IsInternalTag(t)),
+                "reset FULL snapshot filters internal Titan tags");
+            var poly=Generic.DrawCard(p,Cards.FromId("CS2_022"));
+            Check(g.Process(PlayCardTask.Any(p,poly,polyTarget)),"Polymorph partially spent Titan");
+            Check(polyActorIds.All(id=>g.IdEntityDic[id].Zone!=p.SetasideZone&&g.IdEntityDic[id][GameTag.PARENT_CARD]==0
+                &&g.IdEntityDic[id][GameTag.ZONE]==(int)Zone.REMOVEDFROMGAME)&&Enumerable.Range(1,3).All(n=>TitanRules.Actor(polyTarget,n)==null),
+                "Polymorph retires all Titan ability actors");
             g=New(history);p=g.Player1;var robot=Summon(g,p,"TTN_721");var ally=Summon(g,p,"CS2_231");int hand=p.HandZone.Count;
             int attack=robot.AttackDamage,health=robot.BaseHealth,allyAttack=ally.AttackDamage,allyHealth=ally.BaseHealth;
             Use(g,robot,2);Check(robot.AttackDamage==attack+1&&robot.BaseHealth==health+2&&ally.AttackDamage==allyAttack+1&&ally.BaseHealth==allyHealth+2&&p.HandZone.Count==hand+2,"Prime repeat draw stats");
@@ -138,12 +148,20 @@ internal static class NativeTitansProof
         foreach(bool history in new[]{false,true}) {
             var g=New(history);var p=g.Player1;var o=p.Opponent;
             var aman=Summon(g,p,"TTN_429");var enemy=Summon(g,o,"CS2_182");var enemy2=Summon(g,o,"CS2_231");
+            var dormant=Summon(g,o,"CS2_231");DormantRules.Make(dormant,2,"BT_737e",o.Hero);
+            var untouchable=Summon(g,o,"UNG_065t");
+            var stealthed=Summon(g,o,"CS2_231");stealthed.HasStealth=true;
+            g.DeathProcessingAndAuraUpdate();
+            var banishIds=p.Options().OfType<ActivateTitanTask>().Where(x=>x.Source==aman&&x.ChooseOne==2&&x.ActionTarget!=null).Select(x=>x.ActionTarget.Id).ToHashSet();
+            Check(banishIds.SetEquals(new[]{enemy.Id,enemy2.Id}),"Aman pick 1 rejects dormant, untouchable and stealth minions");
             Use(g,aman,1,enemy);Check(p.BoardZone.Any(m=>m.Id!=aman.Id&&m.Card.Id==enemy.Card.Id&&m.AttackDamage==6),"Aman copy +2/+2");
             Check(p.Choice.Choices.All(id=>g.IdEntityDic[id].Card.Rarity==Rarity.LEGENDARY),"legendary discover");
             AnswerFirst(g);Turn(g);Use(g,aman,2,enemy);
-            Check(p.Choice.Choices.Contains(enemy2.Id)&&!p.Choice.Choices.Contains(enemy.Id),"Aman distinct second minion");
+            Check(p.Choice.Choices.Contains(enemy2.Id)&&!p.Choice.Choices.Contains(enemy.Id)
+                &&!p.Choice.Choices.Contains(dormant.Id)&&!p.Choice.Choices.Contains(untouchable.Id)&&!p.Choice.Choices.Contains(stealthed.Id),
+                "Aman distinct second minion excludes dormant, untouchable and stealth minions");
             g=Game.LoadSnapshot(g.SaveSnapshot());p=g.Player1;o=p.Opponent;aman=(Minion)g.IdEntityDic[aman.Id];
-            Choose(g,enemy2.Id);Check(o.BoardZone.Count==0,"Aman banishes both");AnswerFirst(g);Turn(g);Use(g,aman,3);
+            Choose(g,enemy2.Id);Check(o.BoardZone.Count==3,"Aman banishes only the two chosen minions");AnswerFirst(g);Turn(g);Use(g,aman,3);
             Check(p.BoardZone.Any(m=>m.Card.Cost==6&&m.HasTaunt&&m.HasLifeSteal),"Aman vision");AnswerFirst(g);
             g=New(history);p=g.Player1;o=p.Opponent;
             var primus=Summon(g,p,"TTN_737");enemy=Summon(g,o,"CS2_182");int hp=primus.BaseHealth;

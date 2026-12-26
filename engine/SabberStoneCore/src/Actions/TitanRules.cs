@@ -15,21 +15,16 @@ namespace SabberStoneCore.Actions
     {
         private const int FirstActorTag = 33760;
         private const GameTag AbilityLocked = (GameTag)1020, FourthUnavailable = (GameTag)4790;
-        private static readonly Dictionary<string,string[]> Abilities = new(StringComparer.Ordinal)
+        private static readonly Dictionary<string,string[]> Abilities = new(StringComparer.Ordinal);
+        private static readonly Dictionary<string,Func<Minion,bool>> Gates = new(StringComparer.Ordinal);
+        private static readonly Dictionary<string,Func<Controller,Minion,IEnumerable<IPlayable>>> TargetResolvers = new(StringComparer.Ordinal);
+        internal static void Register(string bodyId,string[] abilityIds,Func<Minion,bool> gate=null)
         {
-            ["TTN_075"]=new[]{"TTN_075t","TTN_075t2","TTN_075t3"},
-            ["TTN_092"]=new[]{"TTN_092t1","TTN_092t2","TTN_092t3"},
-            ["TTN_415"]=new[]{"TTN_415t","TTN_415t2","TTN_415t3"},
-            ["TTN_429"]=new[]{"TTN_429t","TTN_429t2","TTN_429t3"},
-            ["TTN_721"]=new[]{"TTN_721t","TTN_721t1","TTN_721t2"},
-            ["TTN_737"]=new[]{"TTN_737t","TTN_737t1","TTN_737t3"},
-            ["TTN_800"]=new[]{"TTN_800t","TTN_800t2","TTN_800t3"},
-            ["TTN_858"]=new[]{"TTN_858t1","TTN_858t2","TTN_858t3"},
-            ["TTN_862"]=new[]{"TTN_862t1","TTN_862t2","TTN_862t3"},
-            ["TTN_903"]=new[]{"TTN_903t","TTN_903t2","TTN_903t3"},
-            ["TTN_960"]=new[]{"TTN_960t2","TTN_960t3","TTN_960t4"},
-            ["YOG_516"]=new[]{"YOG_516t","YOG_516t2","YOG_516t3"}
-        };
+            Abilities[bodyId]=abilityIds;
+            if(gate!=null)Gates[bodyId]=gate;
+        }
+        internal static void RegisterTargets(string abilityId,Func<Controller,Minion,IEnumerable<IPlayable>> targets)
+            =>TargetResolvers[abilityId]=targets;
         public static string[] Catalog(string id)=>id!=null && Abilities.TryGetValue(id,out var result)?result.ToArray():Array.Empty<string>();
         public static bool IsTitan(Card card)=>card!=null && card.Implemented && card[GameTag.TITAN]>0
             && Abilities.TryGetValue(card.Id,out var ids) && ids.All(id=>Cards.FromId(id)?.Power?.PowerTask!=null);
@@ -39,11 +34,13 @@ namespace SabberStoneCore.Actions
         public static int UsedAbilities(Minion body)=>Enumerable.Range(1,3).Count(i=>body[SpentTag(i)]!=0);
         private static bool Active(Minion body)=>body!=null && IsTitan(body.Card) && !body.IsSilenced && body[GameTag.TITAN]>0;
         public static bool BlocksAttack(Minion body)=>Active(body) && UsedAbilities(body)<3;
+        internal static bool IsActor(Minion body,IPlayable option)=>body!=null && option!=null
+            && (ReferenceEquals(Actor(body,1),option) || ReferenceEquals(Actor(body,2),option) || ReferenceEquals(Actor(body,3),option));
         public static IPlayable Actor(Minion body,int ability)
         {
             if(body==null || ability<1 || ability>3 || !Abilities.TryGetValue(body.Card.Id,out var ids)) return null;
             return body.Game.IdEntityDic.TryGetValue(body[ActorTag(ability)],out var actor)
-                && actor.Card.Id==ids[ability-1] && actor.Controller==body.Controller
+                && actor.Card.IsSameCardAs(Cards.FromId(ids[ability-1])) && actor.Controller==body.Controller
                 && actor.Zone==actor.Controller.SetasideZone && actor[GameTag.PARENT_CARD]==body.Id ? actor:null;
         }
         internal static void RetireActors(Minion body)
@@ -87,7 +84,7 @@ namespace SabberStoneCore.Actions
         }
         internal static void Refresh(Game g)
         {
-            foreach(var body in g.Player1.BoardZone.Concat(g.Player2.BoardZone).Where(Active).ToArray()) EnsureActors(body);
+            foreach(var body in g.Player1.BoardZone.Interactable.Concat(g.Player2.BoardZone.Interactable).Where(Active).ToArray()) EnsureActors(body);
         }
         private static void EnsureActors(Minion body)
         {
@@ -112,27 +109,15 @@ namespace SabberStoneCore.Actions
             && owner.Game.State==State.RUNNING && owner.Game.Step==Step.MAIN_ACTION && owner.Game.CurrentPlayer==owner
             && owner.Choice==null && owner.Opponent.Choice==null && !owner.Game.Resolution.HasSuspendedEffect
             && !body.IsDead && !body.ToBeDestroyed && !body.Untouchable && !body.IsDormant && !body.IsFrozen
-            && (body.Card.Id!="TTN_960" || CardSets.Client.Sets.Wild.TitansAbilitiesWave4.HasPortal(body))
+            && (!Gates.TryGetValue(body.Card.Id,out var gate) || gate(body))
             && !body.CantAttack && body.NumAttacksThisTurn<CombatRules.AttackLimit(body) && UsedAbilities(body)<3;
         public static bool ValidCharacter(Controller owner,ICharacter target)=>target is Character character
             && !character.IsDead && !character.ToBeDestroyed
-            && (target is not Minion m || m.Zone==m.Controller.BoardZone && !m.Untouchable)
+            && (target is not Minion m || m.Zone==m.Controller.BoardZone && !m.Untouchable && !m.IsDormant)
             && (target.Controller==owner || !character.HasStealth && !character.IsImmune && !character.CantBeTargetedByOpponents);
-        private static IEnumerable<Minion> Minions(Controller c)=>c.BoardZone.Interactable.Where(m=>!m.IsDead&&!m.ToBeDestroyed);
+        internal static IEnumerable<Minion> Minions(Controller c)=>c.BoardZone.Interactable.Where(m=>!m.IsDead&&!m.ToBeDestroyed);
         private static IEnumerable<IPlayable> Targets(Controller owner,Minion body,string id)
-        {
-            var friendly=Minions(owner);var enemy=Minions(owner.Opponent);
-            return id switch
-            {
-                "TTN_075t"=>friendly.Cast<ICharacter>().Concat(enemy).Concat(new ICharacter[]{owner.Hero,owner.Opponent.Hero})
-                    .Where(t=>t.Id!=body.Id&&ValidCharacter(owner,t)).Cast<IPlayable>(),
-                "TTN_429t"=>friendly.Concat(enemy).Where(m=>m[GameTag.TITAN]==0&&ValidCharacter(owner,m)),
-                "TTN_429t2" or "TTN_737t"=>enemy.Where(m=>ValidCharacter(owner,m)),
-                "TTN_800t2"=>friendly.Concat(enemy).Where(m=>m.Id!=body.Id&&ValidCharacter(owner,m)),
-                "YOG_516t"=>owner.BoardZone.IsFull?Array.Empty<IPlayable>():enemy.Where(m=>ValidCharacter(owner,m)),
-                _=>new IPlayable[]{null}
-            };
-        }
+            =>TargetResolvers.TryGetValue(id,out var resolver)?resolver(owner,body):new IPlayable[]{null};
         public static IEnumerable<ActivateTitanTask> Options(Controller owner,Minion body)
         {
             if(!MayAct(owner,body))yield break;

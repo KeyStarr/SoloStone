@@ -1,3 +1,4 @@
+using SabberStoneCore.Model.Decisions;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
@@ -35,7 +36,10 @@ internal static class ForgeProof
             // Explicit modifications, the printed body and the cost discount must not be lost on upgrade.
             card.AttackDamage += 2; card.BaseHealth += 1; card.Cost = 2;
             int id = card.Id, hand = p.HandZone.Count, deck = p.DeckZone.Count, plays = p.NumCardsPlayedThisTurn;
-            Check(game.Process(ForgeCardTask.Any(p, card)), "Forge accepted");
+            var decision = game.GetPendingDecisions().Single();
+            var offered = decision.Options.Single(o => o.TaskType == PlayerTaskType.FORGE_CARD && o.EntityId == id);
+            Check(game.TryAnswer(new DecisionAnswer(decision.Id, decision.ControllerId, new[] { offered.OptionId }), out var error),
+                "Forge decision accepted: " + error);
             Check(card.Card.Id == "TTN_042t" && card[GameTag.FORGED] == 1 && card[GameTag.FORGE] == 0 && card.Id == id
                 && card.IsRush && card.AttackDamage == 8 && card.BaseHealth == 6 && card.Cost == 2, "same boosted forged body and cost");
             Check(p.TemporaryMana == 0 && p.UsedMana == 1 && p.TotalManaSpentThisGame == 2, "temporary mana first");

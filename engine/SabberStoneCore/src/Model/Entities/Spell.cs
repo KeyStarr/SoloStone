@@ -71,7 +71,8 @@ namespace SabberStoneCore.Model.Entities
 		public override bool HasLifeSteal
 		{
 			get => base.HasLifeSteal || CardSets.Standard.BoomsdayCardsGen.GrantsSpellLifesteal(Controller)
-                || Actions.BadlandsDestructionRules.HasFelLifesteal(this);
+				|| (Controller?.BoardZone.AnyInteractable(m => m.Card.Id == "OG_209" && !m.IsSilenced) ?? false)
+				|| Actions.BadlandsDestructionRules.HasFelLifesteal(this);
 			set => base.HasLifeSteal = value;
 		}
 

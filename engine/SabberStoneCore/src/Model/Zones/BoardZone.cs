@@ -316,6 +316,7 @@ namespace SabberStoneCore.Model.Zones
 		{
 			int pos = oldEntity.ZonePosition;
             if (Actions.DormantRules.HasState(oldEntity)) Actions.DormantRules.LeavePlay(oldEntity);
+            Actions.TitanRules.RetireActors(oldEntity);
 
 			// Remove old Entity
 			RemoveAura(oldEntity);

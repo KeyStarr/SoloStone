@@ -39,11 +39,12 @@ namespace SabberStoneCore.Actions
 				if (!ImbueRules.CanPlay(c, source.Card)) return false;
                 // Cached options can skip PrePlayPhase. Validate the Magnetic drop before any payment.
                 Minion magneticHost = null;
-                if (source is Minion magnetic && c.BoardZone.IsFull && !EitherSideRules.Supports(source.Card))
+                if (source is Minion magnetic && !EitherSideRules.Supports(source.Card)
+                    && (c.BoardZone.IsFull || MagneticTask.IsSparkbot(magnetic)))
                 {
-                    if (source.Zone != c.HandZone || target != null || !MagneticTask.CanAttach(magnetic)) return false;
-                    magneticHost = MagneticTask.HostAt(magnetic, zonePosition);
-                    if (magneticHost == null) return false;
+                    if (source.Zone == c.HandZone && target == null && MagneticTask.CanAttach(magnetic))
+                        magneticHost = MagneticTask.HostAt(magnetic, zonePosition);
+                    if (c.BoardZone.IsFull && magneticHost == null) return false;
                 }
                 // Options may be retained with skipPrePhase; revalidate the shared area before payment.
                 if (source is Spell zoneSpell && !c.SecretZone.CanPlay(zoneSpell)) return false;
@@ -426,6 +427,7 @@ namespace SabberStoneCore.Actions
                     if (HeraldRules.SoldierFactor(minion) > 1)
                         minion.SetCostValue(HeraldRules.TierCost(minion), persistent: false);
                 }
+                if (playedFromHand) HodirRules.BeforeMinionPlay(c,minion);
                 if (magneticHost != null)
                 {
                     // The client pairs its predicted drop with this transit. The source never occupies an engine slot.
@@ -613,6 +615,7 @@ namespace SabberStoneCore.Actions
 				using var resolution = game.Resolution.Sequence(ResolutionKind.SpellCast, game, spell);
                 CompositeLocationRules.ApplyNextSpell(spell);
                 var handProgress = HandProgressRules.CaptureCast(spell);
+                bool conductivity = ConductivityRules.Consume(c);
 				using var historyCast = game.Facts.Cast(spell, HistoryCastKind.Player);
                 int playIndex = c.PlayHistory.Count - 1;
 				Trigger.ValidateTriggers(game, spell, SequenceType.PlaySpell);
@@ -654,6 +657,8 @@ namespace SabberStoneCore.Actions
                     RepeatRules.Clear(spell);
 					game.Log(LogLevel.INFO, BlockType.ACTION, "PlaySpell", !game.Logging ? "" : $"Spell {spell} has been countred.");
 					historyCast.Complete(HistoryCastOutcome.Countered);
+                    if (spell.ChooseOne) CombatRules.CounteredChooseOneSpell?.Invoke(c);
+                    TitansAnomalyRules.ShuffleFirst(c,spell);
                     HandProgressRules.CompleteCast(c, handProgress, HistoryCastKind.Player, HistoryCastOutcome.Countered);
 					RetireResolvedSpell(c, spell);
 				}
@@ -681,6 +686,7 @@ namespace SabberStoneCore.Actions
 					}
 
                     CaptureFriendlyMinionSpellTarget(spell, target);
+                    if (conductivity) ConductivityRules.Capture(spell,target,chooseOne);
                     // Store the spell after Secrets settle its target and before its body can kill Test Subject.
                     if (target is Minion subject && subject.Card.Id == "BOT_558" && subject.Zone == c.BoardZone
                         && !subject.IsSilenced && !subject.IsDormant && !subject.IsDead)

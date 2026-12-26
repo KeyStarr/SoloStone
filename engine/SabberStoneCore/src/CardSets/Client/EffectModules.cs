@@ -50,8 +50,28 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Legacy.LegacyLootCards.Apply(Register);
 
             Sets.TitansForgeCards.Apply(Register);
+            Sets.TitansHunterWarlockDemonHunterCards.Apply(Register);
+            Sets.TitansCardWaveOne.Apply(Register);
+            Sets.TitansMagneticCards.Apply(Register);
+            Sets.TitansCardWaveTwo.Apply(Register);
+            Sets.TitansCardWaveThree.Apply(Register);
+            Sets.TitansCardWaveFour.Apply(Register);
+            Sets.TitansConductivity.Apply(Register);
+            Sets.TitansDruidPaladin.Apply(Register);
+            Sets.TitansClassWaveA.Apply(Register);
+            Sets.TitansClassWaveB.Apply(Register);
+            Sets.TitansClassWaveC.Apply(Register);
+            Sets.TitansClassWaveD.Apply(Register);
+            Sets.TitansClassWaveE.Apply(Register);
+            Sets.TitansFinalSeven.Apply(Register);
+            Sets.TitansPlagues.Apply(Register);
+            Sets.TitansNeutralDiscover.Apply(Register);
+            Actions.TitansAnomalyRules.Apply(Register);
             Sets.LocationCards.Apply(Register);
             WildModules.Apply(Register);
+            Sets.Wild.TitansSparkbots.Apply(Register);
+            Actions.IgnisWeaponRules.Apply(Register);
+            Sets.Wild.TitansRegistration.Apply();
             Sets.Wild.TitansAbilitiesWave1.Apply(Register);
             Sets.Wild.TitansAlgalon.Apply(Register);
             Sets.Wild.TitansAbilitiesWave2.Apply(Register);
