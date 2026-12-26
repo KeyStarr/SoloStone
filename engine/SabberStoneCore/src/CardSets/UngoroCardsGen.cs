@@ -502,10 +502,7 @@ namespace SabberStoneCore.CardSets
 							var target = (ICharacter)plist[1];
 							if (target.Card.Untouchable)
 								return null;
-							EventMetaData temp = source.Game.CurrentEventData;
-							Generic.AttackBlock.Invoke(source.Controller, source, target, true, false);
-							source.Game.CurrentEventData = temp;
-							source.Controller.NumOptionsPlayedThisTurn--;
+							Generic.ForcedAttack(source.Controller, source, target, skipDeathPhase: false);
 							return null;
 						}))
 				}
