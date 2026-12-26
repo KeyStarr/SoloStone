@@ -18,6 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         private static void ComplexRemaining(Action<int,string,Action<Card>> r)
         {
             R(r,84229,"RLK_912");
+            LichKingGuessRules.Register();
             R(r,87285,"NX2_044",card=>Power(card,new DecisionBattlecryTask("client/NX2_044/v1",
                 new DiscoverThenContinueTask(LichKingGuessRules.Offer,DiscoverRealRules.PrepareDiscover),new CustomTask(LichKingGuessRules.Pick))));
             void Stitched(Card card,bool infused){

@@ -27,6 +27,7 @@ internal static partial class PoweredUpGlowTests
             AssembledNamesItsHalf(opponent);
             PackMentalityNamesItsDonor(opponent);
             DevouredSoulNamesTheDeadMinion(opponent);
+            LichKingReferenceHostsNameTheirEntity(opponent);
         }
         HiddenDonorIsNeverNamed();
         WildMinionReferencesRespectVisibility();
@@ -356,6 +357,25 @@ internal static partial class PoweredUpGlowTests
         }
     }
 
+    private static void LichKingReferenceHostsNameTheirEntity(bool opponent)
+    {
+        var f = EntityReferenceFixture(opponent, out var owner);
+        var devourer = f.Summon("RLK_538", owner);
+        var donor = f.Summon("EX1_029", owner); f.Flush();
+        donor.Destroy(); f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
+        var grant = devourer.AppliedEnchantments.Single(e => e.Card.Id == "RLK_538e");
+        AssertNamesCard(f, grant, donor.Card.Id, "Devourer of Souls", donor.Id);
+
+        var sf = EntityReferenceFixture(opponent, out var sOwner);
+        var undead = Generic.DrawCard(sOwner, Cards.FromId("RLK_123"));
+        var slime = Generic.DrawCard(sOwner, Cards.FromId("RLK_540"));
+        Check(sf.Game.Process(PlayCardTask.Any(sOwner, slime)), "Amorphous Slime play"); sf.Flush();
+        var slimeGrant = slime.AppliedEnchantments.Single(e => e.Card.Id == "RLK_540e");
+        var stored = PayloadRules.Entries(slime, 84357).Single();
+        Check(slimeGrant.ScriptTag1 == stored.Id, "Amorphous Slime references stored Undead payload");
+        AssertNamesCard(sf, slimeGrant, undead.Card.Id, "Amorphous Slime", stored.Id);
+    }
+
     // Class inventory (scenario coverage): a card that names a stored or referenced card must have a scenario above or in the
     // earlier entity-reference tests, and no card still sending "another card" may be reachable in a shipped meta.
     private static void StoredClassIsCovered()
@@ -363,7 +383,7 @@ internal static partial class PoweredUpGlowTests
         var covered = new HashSet<string>(StringComparer.Ordinal) {
             "DAL_431t", "MEND_046t", "TIME_704t", "BE_055t", "EDR_454t", "CATA_563e2", "CATA_897e3", "EDR_494e", "EDR_259e1", "TLC_841e", "DALA_BOSS_59t3", // EntityReferenceText
             "CATA_567e", "EDR_491e", "BE_731e", "BE_044e", "GIL_614e2", "ICC_314t1e", "ULD_163e", "ULD_286t",
-            "TTN_717t2", "TTN_717t3" };
+            "TTN_717t2", "TTN_717t3", "RLK_538e", "RLK_540e" };
         var declared = PayloadRules.EntityReferenceCardIds.ToArray();
         var missing = declared.Where(id => !covered.Contains(id)).ToArray();
         Check(missing.Length == 0, "declared reference hosts without a native scenario: " + string.Join(" ", missing));

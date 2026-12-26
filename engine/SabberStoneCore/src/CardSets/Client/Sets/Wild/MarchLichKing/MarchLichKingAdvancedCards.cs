@@ -41,12 +41,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     // untouchable-ok: Anachronos records raw physical Slots indices to restore minions around Locations.
                     foreach(var minion in owner.BoardZone.Slots.Select((entry,index)=>(m:entry as Minion,ZonePosition:index)).Where(item=>item.m!=null&&item.m!=s&&!item.m.Untouchable&&!item.m.IsDead&&!item.m.ToBeDestroyed).ToArray()){
                         owner.BoardZone.Remove(minion.m);
+                        foreach(var att in minion.m.AppliedEnchantments?.ToArray()??Array.Empty<Enchantment>())
+                            att.SuspendEffects();
                         PayloadRules.Retain(owner,s.Id,minion.m);
                         minion.m[PayloadRules.Policy]=(int)PayloadPolicy.ShowAll;
                         minion.m[PayloadRules.Value]=minion.ZonePosition;
                         owner.SetasideZone.Add(minion.m);
                     }
                 }
+                g.AuraUpdate();
                 Generic.AddEnchantmentBlock(g,Cards.FromId("RLK_919e"),(IPlayable)s,c,g.Turn+2,s.Id);
             }));
             Register(84420,"RLK_919e",card=>card.Power=new Power{Trigger=new Trigger(TriggerType.TURN_START){EitherTurn=true,
@@ -56,10 +59,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                         foreach(var minion in PayloadRules.Entries(owner,actor[GameTag.TAG_SCRIPT_DATA_NUM_2]).OfType<Minion>().OrderBy(m=>m[PayloadRules.Value]).ToArray()){
                             int position=minion[PayloadRules.Value];owner.SetasideZone.Remove(minion);
                             minion[PayloadRules.Stored]=0;minion[PayloadRules.Owner]=0;minion[PayloadRules.Key]=0;minion[PayloadRules.Policy]=0;minion[PayloadRules.Value]=0;
-                            if(!owner.BoardZone.IsFull)owner.BoardZone.Add(minion,Math.Min(position,owner.BoardZone.SlotCount),false,true,true);
+                            if(!owner.BoardZone.IsFull){
+                                owner.BoardZone.Add(minion,Math.Min(position,owner.BoardZone.SlotCount),false,true,true);
+                                minion.NumAttacksThisTurn=0;minion.AttackableByRush=false;
+                                if(!minion.IsFrozen)minion.IsExhausted=false;
+                                if(!minion.IsSilenced)
+                                    foreach(var att in minion.AppliedEnchantments?.ToArray()??Array.Empty<Enchantment>())
+                                        att.ResumeEffects();
+                            }
                             else owner.GraveyardZone.Add(minion);
                         }
                     }
+                    g.AuraUpdate();
                     actor.Remove();
                 })
             }});
@@ -159,8 +170,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(84003,"RLK_803",card=>{
                 card.ConsumesHistory=true;
                 SetPower(card,(g,c,s,t,k)=>{
-                    if(PayloadRules.Entries(c,84003).Length!=0)return;
-                    PayloadRules.StoreCard(c,84003,Cards.FromId("RLK_803"),0);
+                    if(c[RepeatRules.RommathUsed]!=0)return;
+                    c[RepeatRules.RommathUsed]=1;
                     var spells=g.HistoryFacts.Query.Casts().Where(f=>f.ControllerId==c.Id&&f.CasterKind==HistoryCastKind.Player
                         &&f.Outcome==HistoryCastOutcome.Completed&&f.DefinitionKnown&&!g.HistoryFacts.Query.StartedInDeck(f.EntityId,c.Id))
                         .Select(f=>f.Definition.ReadDefinition()).ToArray();

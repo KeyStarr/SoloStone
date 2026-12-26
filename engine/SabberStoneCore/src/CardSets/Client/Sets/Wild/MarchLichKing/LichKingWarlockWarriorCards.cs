@@ -85,7 +85,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
    }));});
    R(r,90849,"RLK_960t");
    R(r,86500,"RLK_960e",card=>Enchant(card,Effects.Attack_N(1),Effects.Health_N(2)));
-   R(r,86691,"NX2_027",card=>{card.PoweredUpWhen(GlowArmor);Power(card,new CustomTask((g,c,s,t,k)=>{if(c.Hero.Armor>=5)Generic.Copy(c,s,(IPlayable)s,Zone.PLAY);}));});
+   R(r,86691,"NX2_027",card=>{card.PoweredUpWhen(GlowArmor);Power(card,new CustomTask((g,c,s,t,k)=>{if(c.Hero.Armor>=5&&!c.BoardZone.IsFull)Generic.Copy(c,s,(IPlayable)s,Zone.PLAY);}));});
    R(r,86692,"NX2_028",card=>Triggered(card,TriggerType.AFTER_ATTACK,TriggerSource.HERO,new CustomTask((g,c,s,t,k)=>{c.Hero.GainArmor((IPlayable)s,4);Generic.Draw(c);})));
   }
  }

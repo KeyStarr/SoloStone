@@ -51,17 +51,45 @@ internal static partial class MarchLichKingClassProof
         Check(!dragon.HasTaunt&&!dragon.HasDivineShield,"Timewarden expires");
         p=Fixture(out g,CardClass.PALADIN);
         var left=Summon(p,"CS2_182");var enemy=Summon(p.Opponent,"CS2_182");left.Damage=1;left[GameTag.NUM_TURNS_IN_PLAY]=2;
+        left.IsExhausted=true;left.NumAttacksThisTurn=1;
         var anach=Add(p,"RLK_919");p.BaseMana=10;p.UsedMana=0;
         Check(g.Process(new PlayCardTask(p,anach,zonePosition:1)),"Anachronos played right of prior minion");
         int leftId=left.Id,enemyId=enemy.Id;
         int summonsBefore=g.HistoryFacts.Query.Summons().Count(f=>f.EntityId==leftId||f.EntityId==enemyId);
         Check(p.BoardZone.Count==1&&p.Opponent.BoardZone.Count==0,"Anachronos removes all other minions");
+#if ENGINE_SOURCE
+        var fairAnach=HistoryFairOriginProof.FairGame(FairBotState.Create(g,p.PlayerId,32,DeckStyle.Control));
+        var fairStored=PayloadRules.Entries(fairAnach.Player1,anach.Id).OfType<Minion>().ToArray();
+        var fairOppStored=PayloadRules.Entries(fairAnach.Player2,anach.Id).OfType<Minion>().ToArray();
+        Check(fairStored.Any(m=>m.Id==leftId&&!m.Card.Id.Equals(string.Empty))&&fairOppStored.Any(m=>m.Id==enemyId),
+            "FairBotState preserves both players' public Anachronos returning minions");
+#endif
         g=Game.LoadSnapshot(g.SaveSnapshot());p=g.Player1;
         End(g);Check(p.BoardZone.Count==1,"Anachronos waits two turns");End(g);
         Check(p.BoardZone.Count==2&&p.Opponent.BoardZone.Count==1&&p.BoardZone[0].Id==leftId&&p.Opponent.BoardZone[0].Id==enemyId,
             "Anachronos restores original identities and slots: "+g.Turn+" boards "+string.Join(",",p.BoardZone.Select(m=>m.Id))+"/"+string.Join(",",p.Opponent.BoardZone.Select(m=>m.Id))+" expected "+leftId+"/"+enemyId+" marker "+string.Join(",",(p.AppliedEnchantments??new()).Select(e=>e.Card.Id+":"+e.ScriptTag1+":"+e.ScriptTag2)));
         Check(p.BoardZone[0].Damage==1&&p.BoardZone[0][GameTag.NUM_TURNS_IN_PLAY]>=2,"Anachronos retains board age and damage");
+        Check(!p.BoardZone[0].IsExhausted&&p.BoardZone[0].NumAttacksThisTurn==0,"Anachronos returns exhausted minion ready to attack");
         Check(g.HistoryFacts.Query.Summons().Count(f=>f.EntityId==leftId||f.EntityId==enemyId)==summonsBefore,"Anachronos return is not a summon");
+        p=Fixture(out g,CardClass.PALADIN);
+        var thaddius=Summon(p,"NX2_033");
+        var polarity=thaddius.AppliedEnchantments.Single(e=>e.Card.Id=="NX2_033e"||e.Card.Id=="NX2_033e2");
+        var matchingCard=Add(p,polarity.Card.Id=="NX2_033e"?"CS2_122":"CS2_200");
+        g.AuraUpdate();
+        int discountedCost=matchingCard.Cost;
+        var thadAnach=Add(p,"RLK_919");p.BaseMana=10;p.UsedMana=0;
+        Check(g.Process(new PlayCardTask(p,thadAnach,zonePosition:1)),"Anachronos removes Thaddius");
+        g.AuraUpdate();
+        Check(matchingCard.Cost==discountedCost+2,"Anachronos suspends Thaddius attachment aura in Setaside");
+        End(g);End(g);g.AuraUpdate();
+        var thadBack=p.BoardZone.Single(m=>m.Id==thaddius.Id);
+        var polarityBack=thadBack.AppliedEnchantments.FirstOrDefault(e=>e.Card.Id=="NX2_033e"||e.Card.Id=="NX2_033e2");
+        Check(polarityBack!=null&&polarityBack.OngoingEffect!=null,$"Anachronos restores Thaddius attachment aura on return: ench=[{string.Join(",",thadBack.AppliedEnchantments?.Select(e=>e.Card.Id+":"+(e.OngoingEffect!=null))??Array.Empty<string>())}]");
+        p=Fixture(out g,CardClass.WARRIOR);
+        for(int i=0;i<6;i++)Summon(p,"CS2_231");
+        p.Hero.Armor=6;p.BaseMana=10;p.UsedMana=0;
+        var flesh=Add(p,"NX2_027");
+        Check(g.Process(PlayCardTask.Minion(p,(Minion)flesh))&&p.BoardZone.Count==7,"Fleshshaper played into 7th slot with 5+ Armor skips copy cleanly");
         p=Fixture(out g,CardClass.PALADIN);
         var loc=(BoardObject)Entity.FromCard(p,Cards.FromId("CORE_REV_990"));p.BoardZone.Add(loc);
         var permanent=Summon(p,"UNG_065t");
@@ -108,6 +136,10 @@ internal static partial class MarchLichKingClassProof
         p=Fixture(out g,CardClass.MAGE);Play(g,p,"RLK_843",p.Opponent.Hero);int damage=p.Opponent.Hero.Damage;
         Play(g,p,"RLK_803");int after=p.Opponent.Hero.Damage+p.Hero.Damage;
         Check(after>=damage+3,"Rommath recasts generated Arcane Bolt");
+#if ENGINE_SOURCE
+        var fairRommath=HistoryFairOriginProof.FairGame(FairBotState.Create(g,p.PlayerId,32,DeckStyle.Control));
+        Check(fairRommath.Player1[RepeatRules.RommathUsed]!=0,"FairBotState retains Rommath once-per-game flag");
+#endif
         Play(g,p,"RLK_803");Check(p.Opponent.Hero.Damage+p.Hero.Damage==after,"Rommath once per game");
     }
     private static void PriestAdvanced()

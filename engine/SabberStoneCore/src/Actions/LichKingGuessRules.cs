@@ -13,6 +13,7 @@ namespace SabberStoneCore.Actions
     internal static class LichKingGuessRules
     {
         private const int Peddler = 647044;
+        internal static void Register() => _ = Guess;
         internal static Card[] Offer(Game g,Controller owner,IEntity source,TaskStack stack)
         {
             var pool=Cards.RandomPool(g,PoolDestination.Hand,source,owner).All
