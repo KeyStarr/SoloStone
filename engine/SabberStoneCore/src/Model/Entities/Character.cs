@@ -233,7 +233,7 @@ namespace SabberStoneCore.Model.Entities
 		/// <summary>
 		/// Character can attack.
 		/// </summary>
-		public virtual bool CanAttack => !IsExhausted && !IsFrozen && HasAnyValidAttackTargets && !CantAttack;
+		public virtual bool CanAttack => !IsDead && !IsExhausted && !IsFrozen && HasAnyValidAttackTargets && !CantAttack;
 
 		/// <summary>
 		/// Indicates if the provided character can be attacked by this character.
@@ -274,7 +274,7 @@ namespace SabberStoneCore.Model.Entities
 				var allTargetsTaunt = new List<ICharacter>(2);
 				foreach (Minion minion in Controller.Opponent.BoardZone.GetAll())
 				{
-					if (!minion.HasStealth && !minion.IsImmune && !minion.Untouchable
+					if (!minion.IsDead && !minion.HasStealth && !minion.IsImmune
                         && (!Actions.CoopRules.IsCoop(Game) || Actions.CoopRules.IsBossSide(minion)))
 					{
 						if (minion.HasTaunt && !ignoreTaunt)
@@ -292,7 +292,7 @@ namespace SabberStoneCore.Model.Entities
 
 				Hero opHero = Controller.Opponent.Hero;
 
-				if (!(this is Minion m && m.AttackableByRush) && !CantAttackHeroes && !opHero.IsImmune && !opHero.HasStealth
+				if (!(this is Minion m && m.AttackableByRush) && !CantAttackHeroes && !opHero.IsDead && !opHero.IsImmune && !opHero.HasStealth
 					&& !Actions.BossRules.AvoidsEnemyHero(Controller))
 					allTargets.Add(opHero);
 
@@ -305,15 +305,11 @@ namespace SabberStoneCore.Model.Entities
 			get
 			{
 				if (Actions.CoopRules.IsCoop(Game)) return ValidAttackTargets.Any();
-				var span = Controller.Opponent.BoardZone.GetSpan();
-				for (int i = 0; i < span.Length; i++)
-				{
-					if (!(span[i].HasStealth || span[i].IsImmune || span[i].Untouchable))
-						return true;
-				}
+				if (Controller.Opponent.BoardZone.AnyInteractable(m => !m.IsDead && !m.HasStealth && !m.IsImmune))
+					return true;
 
 				bool isOpHeroValidPlayTarget =
-					!Controller.Opponent.Hero.HasStealth && !Controller.Opponent.Hero.IsImmune;
+					!Controller.Opponent.Hero.IsDead && !Controller.Opponent.Hero.HasStealth && !Controller.Opponent.Hero.IsImmune;
 
 				if (isOpHeroValidPlayTarget && (!CantAttackHeroes || this is Minion m && m.AttackableByRush))
 					return true; // Op Hero is a valid attack target
@@ -654,7 +650,8 @@ namespace SabberStoneCore.Model.Entities
 		public void GainArmor(IPlayable source, int armor)
 		{
 			Game.Log(LogLevel.INFO, BlockType.ACTION, "Character", !Game.Logging? "":$"{this} gaining armor for {armor}.");
-			Armor += armor;
+			using (Game.History ? Game.PowerHistory.Visual(Game, Presentation.VisualPhase.Armor, source, this) : null)
+				Armor += armor;
 			EventMetaData temp = Game.CurrentEventData;
 			Game.CurrentEventData = new EventMetaData(source, this, armor);
 			Game.TriggerManager.OnArmorTrigger(this);
@@ -917,7 +914,7 @@ namespace SabberStoneCore.Model.Entities
 			set
 			{
                 int historyHealthBefore = this is Hero && ReferenceEquals(Controller.Hero,this) ? Health : 0;
-				if (value == 0)
+				if (value == 0 && (this is not Minion minion || Zone == Controller.BoardZone && !minion.Untouchable))
 				{
 					ToBeDestroyed = true;
 				}

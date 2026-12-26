@@ -53,10 +53,26 @@ namespace SabberStoneCore.Actions
 				}
 			};
 
+		// Forced combat keeps normal attack allowance and events, without letting a swing (whether
+		// executed, rejected, or trigger-canceled) corrupt the controller's turn option counter.
+		internal static bool ForcedAttack(Controller controller, ICharacter attacker, ICharacter defender, bool skipDeathPhase = false)
+		{
+			Game game = controller.Game;
+			EventMetaData context = game.CurrentEventData;
+			int before = controller.NumOptionsPlayedThisTurn;
+			bool accepted = AttackBlock(controller, attacker, defender, true, skipDeathPhase);
+			controller.NumOptionsPlayedThisTurn = before;
+			game.CurrentEventData = context;
+			return accepted;
+		}
+
 		private static bool RunAttackBlock(Controller c, ICharacter source, ICharacter target,
 			bool skipPrePhase, bool skipDeathPhase, bool returnToAction)
 		{
 				Game g = c.Game;
+				if (!IsCombatParticipant(source) || !IsCombatParticipant(target))
+					return false;
+
 				if (skipPrePhase)
 				{
 					if (g.History)
@@ -157,9 +173,13 @@ namespace SabberStoneCore.Actions
 				return true;
 		}
 
-		private static bool HeroLost(Hero hero) =>
-			hero == null || hero.Health <= 0 || hero.ToBeDestroyed
-			|| hero.Zone != null && hero.Zone.Type != Zone.PLAY;
+		private static bool IsCombatParticipant(ICharacter character) =>
+			character != null && !character.IsDead && (character switch
+			{
+				Minion minion => minion.Zone == minion.Controller.BoardZone && !minion.Untouchable,
+				Hero hero => hero == hero.Controller.Hero && (hero.Zone == null || hero.Zone.Type == Zone.PLAY),
+				_ => false
+			});
 
 		private static void EndAttackHistory(Game game)
 		{
@@ -232,13 +252,13 @@ namespace SabberStoneCore.Actions
                     g.ProcessTasks();
                     g.TaskQueue.EndEvent();
 
-                    var actual = g.CurrentEventData.ForgetfulRedirected ? (ICharacter)g.CurrentEventData.EventTarget : defending;
+                    var targetAfterTriggers = g.CurrentEventData.EventTarget as ICharacter;
+                    var actual = g.CurrentEventData.ForgetfulRedirected ? targetAfterTriggers : defending;
                     // A Secret can kill a Hero while it resolves; combat damage must not run into a game whose
                     // attacker or defender seat already lost (or is losing) its Hero.
-                    if (DeathContextRules.ConsumeAttackCancellation(source) || source.ToBeDestroyed || actual.ToBeDestroyed
-                        || source.Zone != null && source.Zone.Type != Zone.PLAY
-                        || actual.Zone != null && actual.Zone.Type != Zone.PLAY
-                        || HeroLost(source.Controller.Hero) || HeroLost(source.Controller.Opponent.Hero))
+                    if (DeathContextRules.ConsumeAttackCancellation(source) || !IsCombatParticipant(source) || !IsCombatParticipant(actual)
+                        || (targetAfterTriggers != actual && !IsCombatParticipant(targetAfterTriggers))
+                        || !IsCombatParticipant(source.Controller.Hero) || !IsCombatParticipant(source.Controller.Opponent.Hero))
                     {
                         source.NativeTags[GameTag.ATTACKING] = 0;
                         defending.NativeTags[GameTag.DEFENDING] = 0;
@@ -284,6 +304,13 @@ namespace SabberStoneCore.Actions
 				//}
 
 				var target = (ICharacter) game.CurrentEventData.EventTarget;
+				if (!IsCombatParticipant(source) || !IsCombatParticipant(target)
+					|| !IsCombatParticipant(source.Controller.Hero) || !IsCombatParticipant(source.Controller.Opponent.Hero))
+				{
+					source.IsAttacking = false;
+					defending.IsDefending = false;
+					return false;
+				}
                 game.Facts.CombatTarget(target);
                 if (game.CurrentEventData.ForgetfulRedirected && defending != target)
                 {
