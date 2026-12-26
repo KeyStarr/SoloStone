@@ -15,7 +15,7 @@ internal static class NativeShopTabIcons
     // The [Shop] TabIcons cfg overrides these; "none" disables all overrides, "list" logs loaded sprites/textures/materials.
     internal static readonly Dictionary<string, string> Defaults = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        [NativeShopTabs.Standard] = "res:SoloStone.Shop.Icons.standard.png@0.84",
+        [NativeShopTabs.Standard] = "res:SoloStone.Shop.Icons.standard.png@0.72",
         [NativeShopTabs.Wild] = "res:SoloStone.Shop.Icons.wild.png@0.88",
         [NativeShopTabs.Classic] = "res:SoloStone.Shop.Icons.classic.png@0.78",
         [NativeShopTabs.HeroSkins] = "res:SoloStone.Shop.Icons.hero_skins.png@0.86",
