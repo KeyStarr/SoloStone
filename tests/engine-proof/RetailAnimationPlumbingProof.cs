@@ -16,7 +16,7 @@ using static Core2026Proof;
 // block context it was taken from.
 internal static class RetailAnimationPlumbingProof
 {
-    private const int RecipeCount = 301; // 275 after Wave 1 (#746), plus 26 Wave 2 high-frequency recipes.
+    private const int RecipeCount = 337; // 314 after Wave 3 (#746), plus 23 Wave 4 mid-frequency retail recipes.
 
     [GroupProof("retail-animation-plumbing")]
     internal static void Run()
