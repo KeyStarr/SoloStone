@@ -299,8 +299,6 @@ namespace SabberStoneCore.EffectSystem
 
         private OfflinePoolFilter ResolvePoolFilter(OfflinePoolFilter template, PoolCostBinding binding, int? recipeDbfId, out PoolDestination destination)
         {
-            if (_game.LegacyPoolReplay)
-                throw new InvalidOperationException("Offline pools are unavailable in schema-2 legacy replay mode.");
             // Copied recipes keep their declaration identity; exclusion and creator still use the runtime source.
             var pool = OfflinePoolDeclarations.Cards.SingleOrDefault(card => card.DbfId == (recipeDbfId ?? Source.Card.AssetId))?
                 .Pools.FirstOrDefault(requirement => requirement.Filter == template && requirement.CostBinding == binding);
@@ -333,7 +331,7 @@ namespace SabberStoneCore.EffectSystem
         public T[] SampleDistinct<T>(IReadOnlyList<T> pool, int count)
         {
             // Two printings of one card are one pick (#225). Pools without a reprint pass through unchanged.
-            if (pool is IReadOnlyList<Card> cards && !Cards.RandomPool(_game).Legacy)
+            if (pool is IReadOnlyList<Card> cards)
             {
                 Card[] distinct = CardIdentity.Distinct(cards as Card[] ?? cards.ToArray());
                 if (distinct.Length != cards.Count) pool = (IReadOnlyList<T>)(object)distinct;

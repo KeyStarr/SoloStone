@@ -386,18 +386,6 @@ internal static class DarkGiftProof
 
     private static void PolicyCompatibility()
     {
-        var legacy = Simulation.Create(new GameRecord { Id = "dark-gift-legacy", Suite = "classic", Player = "mage",
-            Opponent = "warrior", Seed = 7, ReplaySchema = 2 }, replay: true);
-        var ctx = Context(legacy, Source(legacy)); var offered = Minion(legacy, zone: Zone.DECK);
-        foreach (Action action in new Action[] {
-            () => ctx.GiveDarkGift(offered.Id),
-            () => ctx.DiscoverWithDarkGift(new[] { offered.Card }),
-            () => ctx.DiscoverEntitiesWithDarkGift(new[] { offered }) })
-        {
-            var before = legacy.SaveSnapshot(); bool rejected = false;
-            try { action(); } catch (InvalidOperationException e) { rejected = e.Message.Contains("legacy replay"); }
-            Check(rejected && before.SequenceEqual(legacy.SaveSnapshot()), "incompatible legacy replay rejects gift primitive before mutation");
-        }
         var bytes = New().SaveSnapshot();
         using (var stream = new MemoryStream(bytes, writable: true))
         using (var reader = new BinaryReader(stream))
@@ -410,7 +398,7 @@ internal static class DarkGiftProof
         try { PinnedPoolFixture.LoadSnapshot(bytes); }
         catch (System.Runtime.Serialization.SerializationException e) { incompatible = e.Message.Contains("engine schema"); }
         Check(incompatible, "snapshot rejects incompatible gift engine MVID");
-        Console.WriteLine("PASS dark gift PolicyCompatibility: incompatible legacy replay rejected without mutation; changed engine MVID rejected");
+        Console.WriteLine("PASS dark gift PolicyCompatibility: changed engine MVID rejected");
     }
 
     private static void ReplayPolicyMetadata()

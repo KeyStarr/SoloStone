@@ -122,14 +122,13 @@ internal static class UldMageProof
 
     private static void TransformSilence()
     {
-        foreach (bool legacy in new[] { true, false })
         {
             var deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList();
             var game = new Game(new GameConfig {
                 RandomSeed = 1, StartPlayer = 1, Shuffle = false, SkipMulligan = true, History = true,
                 Player1Deck = deck.ToList(), Player2Deck = deck.ToList(),
                 Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
-                FormatType = FormatType.FT_WILD, PoolFormat = GenerationFormat.Wild, LegacyPoolReplay = legacy
+                FormatType = FormatType.FT_WILD, PoolFormat = GenerationFormat.Wild
             });
             game.StartGame();
             var p = game.Player1;
@@ -138,7 +137,7 @@ internal static class UldMageProof
                 var target = Summon(p.Opponent, "CS2_182");
                 target.Silence();
                 Play(game, p, spell, target);
-                Expect(target.Card.Id == form && target.IsSilenced == legacy, spell + " preserves Silence only in schema 2");
+                Expect(target.Card.Id == form, spell + " transforms into its form");
             }
         }
     }

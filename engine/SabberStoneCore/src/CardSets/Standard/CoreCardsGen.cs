@@ -584,18 +584,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("DS1_184", new CardDef(new Power
 			{
 				PowerTask = new CustomTask((g, c, s, t, stack) => {
-					if (!g.LegacyPoolReplay && !g.UnversionedRandomPoolReplay)
-					{
-						Client.Core2026.Tracking.DiscoverFromDeck.Process(g, c, s, t, stack);
-						return;
-					}
-					if (c.DeckZone.IsEmpty) return;
-					var candidates = c.DeckZone.Reverse().Take(3).ToArray();
-					if (g.LegacyPoolReplay)
-						foreach (IPlayable entity in candidates)
-							c.SetasideZone.Add(c.DeckZone.Remove(entity));
-					Actions.Generic.CreateChoice(c, s, ChoiceType.GENERAL, ChoiceAction.HAND,
-						candidates.Select(entity => entity.Id).ToList());
+					Client.Core2026.Tracking.DiscoverFromDeck.Process(g, c, s, t, stack);
 				})
 			}) { Configure = card => card.Tags[GameTag.RARITY] = (int)Rarity.RARE });
 
@@ -873,7 +862,7 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("CS2_032", new CardDef(new Power
 			{
 				PowerTask = new CustomTask((g, c, s, t, stack) =>
-					new DamageTask(g.HistoricalCardReplay ? 4 : 5, EntityType.OP_MINIONS, true).Process(g, c, s, t, stack))
+					new DamageTask(5, EntityType.OP_MINIONS, true).Process(g, c, s, t, stack))
 			}));
 
 			// ------------------------------------------- SPELL - MAGE
