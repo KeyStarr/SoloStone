@@ -140,7 +140,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("OG_293", new CardDef(new Power
 			{
-				PowerTask = new RitualTask(3)
+				PowerTask = new RitualTask(4)
 			}));
 
 			// ----------------------------------------- MINION - DRUID
@@ -2399,7 +2399,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("OG_283", new CardDef(new Power
 			{
-				PowerTask = new RitualTask(2)
+				PowerTask = new RitualTask(3)
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL

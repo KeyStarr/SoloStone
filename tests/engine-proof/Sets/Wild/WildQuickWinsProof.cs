@@ -579,19 +579,19 @@ internal static class WildQuickWinsProof
                 $"{id} not offered in legal PLAY_CARD options");
         }
 
-        // Spell Damage +1 minions: GVG_123 (3/3 Mech), CFM_039 (0/7 Demon)
-        foreach (var (id, atk, hp, race) in new[]
+        // Spell Damage minions: GVG_123 (3/3 Mech, +1), CFM_039 (0/7 Demon, +2 in 37.0)
+        foreach (var (id, atk, hp, race, spellDamage, expectedHealth) in new[]
         {
-            ("GVG_123", 3, 3, Race.MECHANICAL),
-            ("CFM_039", 0, 7, Race.DEMON),
+            ("GVG_123", 3, 3, Race.MECHANICAL, 1, 23),
+            ("CFM_039", 0, 7, Race.DEMON, 2, 22),
         })
         {
             var g = NewGame();
             var m = Summon(g.Player1, id);
-            Check(m.AttackDamage == atk && m.Health == hp && m.Card.IsRace(race) && m.SpellPower == 1,
-                $"{id} stats ({atk}/{hp}), race {race}, Spell Damage +1");
+            Check(m.AttackDamage == atk && m.Health == hp && m.Card.IsRace(race) && m.SpellPower == spellDamage,
+                $"{id} stats ({atk}/{hp}), race {race}, Spell Damage +{spellDamage}");
             Play(g, AddToHand(g.Player1, "CS2_029"), g.Player2.Hero);
-            Check(g.Player2.Hero.Health == 23, $"{id} boosts Fireball from 6 to 7");
+            Check(g.Player2.Hero.Health == expectedHealth, $"{id} boosts Fireball from 6 to {6 + spellDamage}");
         }
 
         // CFM_815 Wickerflame Burnbristle: 3/3 Divine Shield, Taunt, Lifesteal.

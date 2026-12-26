@@ -37,7 +37,7 @@ internal static class DungeonRunRounds6To7Proof
                 $"Volcano spares both heroes (player: {game.Player1.Hero.Damage}, boss: {boss.Hero.Damage})");
             Check(cryomancer.IsDead && cryomancer.Damage == 5, "Volcano stops hitting a minion when it dies");
             Check(!fullBurst || friendly.Damage == 10, "Volcano distributes the rest of its 15 hits to the boss's minion");
-            Check(boss.OverloadOwed == 2, "Volcano still incurs Overload (2)");
+            Check(boss.OverloadOwed == 1, "Volcano incurs Overload (1)");
             SplitMissileHistory.Flat(game, 0, volcano, fullBurst ? 15 : 5);
         }
         Console.WriteLine("PASS Lava-Filled Chamber Volcano: only minions receive damage and history hits");

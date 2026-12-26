@@ -264,17 +264,17 @@ public static class RavenGilBotProof
                 "GIL_663 adds three 2m 2/2 GIL_663t Treants to hand");
         });
 
-        // GIL_667 Rotten Applebaum: 5m 4/5 Taunt, Deathrattle restores 4 Health to your hero.
+        // GIL_667 Rotten Applebaum: 5m 4/6 Taunt, Deathrattle restores 6 Health to your hero.
         Case("GIL_667", CardClass.WARRIOR, (game, p, card) =>
         {
             p.Hero.Damage = 10;
             Play(game, card);
             var apple = (Minion)card;
-            Check(apple.HasTaunt && apple.AttackDamage == 4 && apple.BaseHealth == 5,
-                "GIL_667 is a 4/5 Taunt minion");
+            Check(apple.HasTaunt && apple.AttackDamage == 4 && apple.BaseHealth == 6,
+                "GIL_667 is a 4/6 Taunt minion");
             apple.ToBeDestroyed = true;
             game.DeathProcessingAndAuraUpdate();
-            Check(p.Hero.Damage == 6, "GIL_667 Deathrattle restores 4 Health to your hero");
+            Check(p.Hero.Damage == 4, "GIL_667 Deathrattle restores 6 Health to your hero");
         });
 
         // GIL_687 WANTED!: deals 3 to a minion; if killed, adds a Coin (GAME_005) to hand; if survived, no Coin.
@@ -591,10 +591,10 @@ public static class RavenGilBotProof
         // BOT_508 Necrium Vial: triggers a friendly minion's Deathrattle twice.
         Case("BOT_508", CardClass.ROGUE, (game, p, card) =>
         {
-            var apple = Summon(p, "GIL_667"); // DR: heal 4 to own hero
+            var apple = Summon(p, "GIL_667"); // DR: heal 6 to own hero
             p.Hero.Damage = 10;
             Play(game, card, apple);
-            Check(p.Hero.Damage == 2 && apple.Zone == p.BoardZone,
+            Check(p.Hero.Damage == 0 && apple.Zone == p.BoardZone,
                 "BOT_508 triggers friendly minion's Deathrattle twice without killing it");
         });
 

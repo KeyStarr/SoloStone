@@ -2531,7 +2531,7 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("GVG_011a", new CardDef(new Power
 			{
-				Enchant = new Enchant(ATK.Effect(EffectOperator.SUB, 2))
+				Enchant = new Enchant(ATK.Effect(EffectOperator.SUB, 3))
 				{
 					IsOneTurnEffect = true
 				}

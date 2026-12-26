@@ -51,7 +51,7 @@ internal static partial class MonsterHuntHeroesProof
         var shrinkmeister = player.HandZone.Single(c => c.Card.Id == "GVG_011");
         Check(creeper.AttackDamage == 1, "Tar Creeper starts at one attack on its owner's turn");
         PlayCard(game, player, shrinkmeister, ogre);
-        Check(ogre.AttackDamage == 4 && HasAttachment(ogre, "GVG_011a"), "Shrinkmeister reduces the chosen minion by two");
+        Check(ogre.AttackDamage == 3 && HasAttachment(ogre, "GVG_011a"), "Shrinkmeister reduces the chosen minion by three");
         PlayCard(game, player, commander);
         Check(commander.AttackDamage == 5 && HasAttachment(commander, "GIL_803e") && AttackTargets(commander).SequenceEqual(new[] { ogre.Id }),
             "Militia Commander gains three attack for its Rush and can attack only the opposing Ogre");

@@ -23,9 +23,9 @@ internal static class KrakenKaraGangsProof
         PotionSpellDamage();
         Case("CFM_643", 2, 2, 2, Hobart);
         Case("CFM_672", 6, 4, 3, MadamGoya);
-        Case("CFM_707", 4, 0, 0, JadeLightning);
+        Case("CFM_707", 3, 0, 0, JadeLightning);
         Case("CFM_752", 2, 0, 0, StolenGoods);
-        Case("CFM_816", 5, 4, 5, VirmenSensei);
+        Case("CFM_816", 4, 4, 4, VirmenSensei);
         Case("CFM_940", 1, 0, 0, IKnowAGuy);
         KazakusPrivacy();
         IngredientEdges();
@@ -230,8 +230,8 @@ internal static class KrakenKaraGangsProof
         Add(p, "CS2_171");
         Add(p, "CS2_171");
         Play(g, p, id);
-        Check(p.Hero.HeroPower.Cost == 1 && p.Opponent.Hero.HeroPower.Cost == 2,
-            "Raza sets only its owner's Hero Power cost to one, with duplicates in hand allowed");
+        Check(p.Hero.HeroPower.Cost == 0 && p.Opponent.Hero.HeroPower.Cost == 2,
+            "Raza sets only its owner's Hero Power cost to zero, with duplicates in hand allowed");
         PutInDeck(p, "CS2_182");
         End(g);
         End(g);
@@ -239,7 +239,7 @@ internal static class KrakenKaraGangsProof
         g.AuraUpdate();
         p.UsedMana = 0;
         var option = p.Options().Single(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER && t.Target?.Id == p.Opponent.Hero.Id);
-        Check(p.Hero.HeroPower.Cost == 1 && g.Process(option) && p.UsedMana == 1,
+        Check(p.Hero.HeroPower.Cost == 0 && g.Process(option) && p.UsedMana == 0,
             "Raza persists through a turn, newly added duplicates, and a replacement Hero Power");
     }
 
@@ -250,14 +250,18 @@ internal static class KrakenKaraGangsProof
         var first = Add(p, "EX1_287");
         var second = Add(p, "EX1_289");
         Play(g, p, id);
-        Check(first.Cost == 0 && second.Cost == 0, "Kabal Lackey sets Secret costs to zero");
+        Check(first.Cost == 1 && second.Cost == 1, "Kabal Lackey sets Secret costs to one");
+        var lackey = p.BoardZone.Last();
+        p.BoardZone.Remove(lackey);
+        g.AuraUpdate();
+        Check(first.Cost == 1, "Kabal Lackey discount survives the minion leaving play");
         Play(g, p, "CS2_008", p.Opponent.Hero);
-        Check(first.Cost == 0, "a non-Secret spell does not consume Kabal Lackey");
+        Check(first.Cost == 1, "a non-Secret spell does not consume Kabal Lackey");
         PlayEntity(g, p, first);
         Check(second.Cost == second.Card.Cost && p.SecretZone.Any(s => s.Id == first.Id),
             "playing one Secret consumes the discount");
         Play(g, p, id);
-        Check(second.Cost == 0, "Kabal Lackey can grant another discount");
+        Check(second.Cost == 1, "Kabal Lackey can grant another discount");
         End(g);
         End(g);
         Check(second.Cost == second.Card.Cost, "unused discount expires that turn");
@@ -535,7 +539,7 @@ internal static class KrakenKaraGangsProof
         Play(g, p, id, p.Opponent.Hero);
         var victim = Summon(p.Opponent, "CS2_182");
         Play(g, p, id, victim);
-        Check(p.Opponent.Hero.Damage == 5 && victim.Zone == p.Opponent.GraveyardZone &&
+        Check(p.Opponent.Hero.Damage == 4 && victim.Damage == 4 && victim.Zone == p.Opponent.BoardZone &&
               p.BoardZone.Any(m => m.Card.Id == "CFM_712_t01") && p.BoardZone.Any(m => m.Card.Id == "CFM_712_t02"),
             "Jade Lightning applies spell damage to its target and summons successive Jade Golems");
         for (int size = 1; size <= 30; size++)
@@ -546,7 +550,7 @@ internal static class KrakenKaraGangsProof
         }
         while (!p.BoardZone.IsFull) Summon(p, "CS2_171");
         Play(g, p, id, p.Opponent.Hero);
-        Check(p.Opponent.Hero.Damage == 10 && p.BoardZone.All(m => m.Card.Id != "CFM_712_t03"),
+        Check(p.Opponent.Hero.Damage == 8 && p.BoardZone.All(m => m.Card.Id != "CFM_712_t03"),
             "Jade Lightning still deals damage when a full board prevents the summon");
     }
 
@@ -582,8 +586,8 @@ internal static class KrakenKaraGangsProof
         var targets = p.Options().Where(t => t.Source?.Id == sensei.Id).Select(t => t.Target?.Id).Distinct();
         Check(targets.SequenceEqual(new int?[] { beast.Id }), "Virmen Sensei can only target the friendly Beast");
         PlayEntity(g, p, sensei, beast);
-        Check(beast.AttackDamage == beast.Card.ATK + 2 && beast.Health == beast.Card.Health + 2,
-            "Virmen Sensei gives the Beast +2/+2");
+        Check(beast.AttackDamage == beast.Card.ATK + 3 && beast.Health == beast.Card.Health + 3,
+            "Virmen Sensei gives the Beast +3/+3");
     }
 
     private static void IKnowAGuy(string id)

@@ -151,8 +151,8 @@ public static class MammothUngoroProof
         var p = g.Player1;
         var wisp = Summon(p, "CS2_231");
         Play(g, p, "UNG_004", wisp);
-        Expect(wisp.AttackDamage == 10 && wisp.Health == 10 && wisp.BaseHealth == 10,
-            $"UNG_004 sets 1/1 to 10/10 (got {wisp.AttackDamage}/{wisp.Health})");
+        Expect(wisp.AttackDamage == 7 && wisp.Health == 14 && wisp.BaseHealth == 14,
+            $"UNG_004 sets 1/1 to 7/14 (got {wisp.AttackDamage}/{wisp.Health})");
     }
 
     private static void TestSatedThreshadon()
@@ -247,7 +247,7 @@ public static class MammothUngoroProof
         Play(g, p, "UNG_025");
         Expect(m1.Damage == 15 && p.Hero.Damage == 0 && p.Opponent.Hero.Damage == 0,
             $"UNG_025 deals 15 to minions only (m1={m1.Damage}, p1Hero={p.Hero.Damage}, p2Hero={p.Opponent.Hero.Damage})");
-        Expect(p.OverloadOwed == 2, $"UNG_025 overloads for 2 (got {p.OverloadOwed})");
+        Expect(p.OverloadOwed == 1, $"UNG_025 overloads for 1 (got {p.OverloadOwed})");
     }
 
     private static void TestPyros()
@@ -258,11 +258,11 @@ public static class MammothUngoroProof
         Expect(p1.AttackDamage == 2 && p1.Health == 2 && p1.Cost == 2, "UNG_027 base 2m 2/2");
         Kill(g, p1);
         var p2 = (Minion)p.HandZone.Single(c => c.Card.Id == "UNG_027t2");
-        Expect(p2.Cost == 6 && p2.AttackDamage == 6 && p2.Health == 6, "UNG_027t2 is 6m 6/6");
+        Expect(p2.Cost == 4 && p2.AttackDamage == 6 && p2.Health == 6, "UNG_027t2 is 4m 6/6");
         PlayEntity(g, p, p2);
         Kill(g, p2);
         var p3 = (Minion)p.HandZone.Single(c => c.Card.Id == "UNG_027t4");
-        Expect(p3.Cost == 10 && p3.AttackDamage == 10 && p3.Health == 10, "UNG_027t4 is 10m 10/10");
+        Expect(p3.Cost == 8 && p3.AttackDamage == 10 && p3.Health == 10, "UNG_027t4 is 8m 10/10");
         PlayEntity(g, p, p3);
         Kill(g, p3);
         Expect(p.HandZone.All(c => !c.Card.Id.StartsWith("UNG_027", StringComparison.Ordinal)), "UNG_027t4 is final form");
@@ -289,11 +289,11 @@ public static class MammothUngoroProof
         Expect(p.HandZone.Count == 2 && p.HandZone.All(c => c.Card.Id == "UNG_057t1"), "UNG_057 adds two Razorpetals");
         var petal = p.HandZone[0];
         PlayEntity(g, p, petal, p.Opponent.Hero);
-        Expect(p.Opponent.Hero.Damage == 1, "UNG_057t1 deals 1 damage");
+        Expect(p.Opponent.Hero.Damage == 2, "UNG_057t1 deals 2 damage");
 
         Summon(p, "CS2_142"); // Kobold Geomancer +1 Spell Damage
         PlayEntity(g, p, p.HandZone.Single(), p.Opponent.Hero);
-        Expect(p.Opponent.Hero.Damage == 3, "UNG_057t1 scales with Spell Damage");
+        Expect(p.Opponent.Hero.Damage == 5, "UNG_057t1 scales with Spell Damage");
 
         Play(g, p, "UNG_058");
         Expect(p.HandZone.Count == 1 && p.HandZone[0].Card.Id == "UNG_057t1", "UNG_058 Battlecry adds one Razorpetal");
@@ -330,9 +330,8 @@ public static class MammothUngoroProof
         Expect(quest.QuestProgress == 3, "three Wisps advance progress to 3");
         Play(g, p, "CS2_231");
         Expect(quest.QuestProgress == 4, "fourth Wisp advances progress to 4");
-        Play(g, p, "CS2_231");
         var reward = p.HandZone.Single(c => c.Card.Id == "UNG_067t1");
-        Expect(reward.Cost == 5, "fifth Wisp grants Crystal Core");
+        Expect(reward.Cost == 5, "fourth Wisp grants Crystal Core");
         var wisp = p.BoardZone.First(m => m.Card.Id == "CS2_231");
         PlayEntity(g, p, reward);
         Expect(wisp.AttackDamage == 5 && wisp.Health == 5,
@@ -405,7 +404,7 @@ public static class MammothUngoroProof
         Play(g, p, "CS2_182"); // 4/5 - does not count
         Summon(p.Opponent, "CS2_200"); // opponent 6/7 - does not count
         Expect(quest.QuestProgress == 0, "UNG_116 ignores <5 Attack and opponent summons");
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 4; i++)
         {
             ClearZone(p, p.BoardZone.ToArray(), p.BoardZone);
             Play(g, p, "CS2_200"); // 6/7
@@ -558,8 +557,8 @@ public static class MammothUngoroProof
         var right = Summon(p.Opponent, "CS2_182");
         var far = Summon(p.Opponent, "CS2_182");
         Play(g, p, "UNG_910", mid);
-        Expect(left.Damage == 1 && mid.Damage == 2 && right.Damage == 1 && far.Damage == 0,
-            $"UNG_910 deals 2/1/1 cleave (got {left.Damage}/{mid.Damage}/{right.Damage}/{far.Damage})");
+        Expect(left.Damage == 1 && mid.Damage == 3 && right.Damage == 1 && far.Damage == 0,
+            $"UNG_910 deals 3/1/1 cleave (got {left.Damage}/{mid.Damage}/{right.Damage}/{far.Damage})");
     }
 
     private static void TestRaptorHatchling()
@@ -570,8 +569,8 @@ public static class MammothUngoroProof
         var hatchling = (Minion)Play(g, p, "UNG_914");
         Kill(g, hatchling);
         var patriarch = p.DeckZone.Single(c => c.Card.Id == "UNG_914t1");
-        Expect(p.DeckZone.Count == deckBefore + 1 && patriarch.Cost == 1 && patriarch.Card.ATK == 4 && patriarch.Card.Health == 3 && patriarch.Card.IsRace(Race.BEAST),
-            "UNG_914 shuffles 1m 4/3 Beast Raptor Patriarch into deck");
+        Expect(p.DeckZone.Count == deckBefore + 1 && patriarch.Cost == 1 && patriarch.Card.ATK == 4 && patriarch.Card.Health == 5 && patriarch.Card.IsRace(Race.BEAST),
+            "UNG_914 shuffles 1m 4/5 Beast Raptor Patriarch into deck");
     }
 
     private static void TestDinomancy()
@@ -582,7 +581,7 @@ public static class MammothUngoroProof
         Play(g, p, "UNG_917");
         Expect(p.Hero.HeroPower.Card.Id == "UNG_917t1", "UNG_917 replaces Hero Power with Dinomancy");
         UseHeroPower(g, p, beast);
-        Expect(beast.AttackDamage == 4 && beast.Health == 5, "UNG_917t1 gives Beast +2/+2");
+        Expect(beast.AttackDamage == 5 && beast.Health == 6, "UNG_917t1 gives Beast +3/+3");
     }
 
     private static void CopiedMoltenBlade()
@@ -707,7 +706,7 @@ public static class MammothUngoroProof
         Play(g, p, "CS2_182"); // non-Deathrattle
         Summon(p.Opponent, "EX1_012"); // opponent Deathrattle (Bloodmage Thalnos)
         Expect(quest.QuestProgress == 0, "UNG_940 ignores non-Deathrattle and opponent Deathrattle minions");
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 6; i++)
         {
             ClearZone(p, p.BoardZone.ToArray(), p.BoardZone);
             Play(g, p, "EX1_012"); // 2m Deathrattle
@@ -742,7 +741,7 @@ public static class MammothUngoroProof
         Play(g, p, "CS2_089", p.Hero); // Holy Light on friendly hero -> must NOT count
         Play(g, p, "CS2_004", enemy); // PW:S on enemy minion -> must NOT count
         Expect(quest.QuestProgress == 0, "UNG_954 ignores spells targeting friendly hero or enemy minions");
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 5; i++)
         {
             p.BaseMana = 10;
             Play(g, p, "CS2_004", minion); // PW:S on friendly minion

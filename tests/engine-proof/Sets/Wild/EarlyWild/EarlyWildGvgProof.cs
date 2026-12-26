@@ -109,7 +109,7 @@ internal static class EarlyWildGvgProof
         Check(!shrink.IsValidPlayTarget(p.Opponent.Hero) && shrink.IsValidPlayTarget(enemy),
             "Shrinkmeister targets a minion");
         PlayEntity(g, p, shrink, enemy);
-        Check(enemy.AttackDamage == 2 && enemy.Health == 5, "Shrinkmeister reduces only Attack by two");
+        Check(enemy.AttackDamage == 1 && enemy.Health == 5, "Shrinkmeister reduces only Attack by three");
         End(g);
         Check(enemy.AttackDamage == 4, "Shrinkmeister expires at the end of the turn");
     }
@@ -299,7 +299,7 @@ internal static class EarlyWildGvgProof
         Check(Protected(left) && Protected(right) && Targetable(stopper) && Targetable(far),
             "Wee Spellstopper grants Elusive targeting rules to its immediate neighbors");
         var shrink = Add(p, "GVG_011");
-        Check(g.Process(PlayCardTask.Any(p, shrink, right, zonePosition: p.BoardZone.Count)) && right.AttackDamage == 2,
+        Check(g.Process(PlayCardTask.Any(p, shrink, right, zonePosition: p.BoardZone.Count)) && right.AttackDamage == 1,
             "Wee Spellstopper still allows targeted Battlecries");
         Kill(g, left);
         Check(Protected(far) && Protected(right), "Wee Spellstopper updates as adjacency changes");

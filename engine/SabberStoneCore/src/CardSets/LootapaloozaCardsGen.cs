@@ -2276,7 +2276,7 @@ namespace SabberStoneCore.CardSets
 			{
 				PowerTask = ComplexTask.Create(
 					new DestroyTask(EntityType.TARGET),
-					new HealTask(4, EntityType.HERO))
+					new HealTask(8, EntityType.HERO))
 			}));
 
 			// ---------------------------------------- SPELL - WARLOCK

@@ -32,6 +32,12 @@ namespace SabberStoneCore.CardSets
 {
 	public class GangsCardsGen
 	{
+		private static readonly Aura KabalLackeyAura = new Aura(AuraType.HAND, Effects.SetCost(1))
+		{
+			Condition = SelfCondition.IsSecret,
+			RemoveTrigger = (TriggerType.CAST_SPELL, SelfCondition.IsSecret)
+		};
+
 		private static void Druid(IDictionary<string, CardDef> cards)
 		{
 			// ----------------------------------------- MINION - DRUID
@@ -455,7 +461,15 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("CFM_066", new CardDef(new Power
 			{
-				PowerTask = new AddEnchantmentTask("EX1_612o", EntityType.CONTROLLER)
+				// 37.0: Kabal Lackey's Battlecry sets the next Secret played this turn to (1).
+				// Uses EX1_612o (which carries TAG_ONE_TURN_EFFECT = 1 for end-of-turn expiry)
+				// on the controller with a dedicated SetCost(1) aura so Kirin Tor Mage stays (0),
+				// the effect survives Kabal Lackey dying, and Game.Clone clones the aura instance.
+				PowerTask = new CustomTask((game, controller, source, target, stack) =>
+				{
+					var enchantment = Enchantment.GetInstance(controller, (IPlayable)source, controller, Cards.FromId("EX1_612o"));
+					KabalLackeyAura.Activate(enchantment);
+				})
 			}));
 
 			// ------------------------------------------ MINION - MAGE
@@ -1338,7 +1352,7 @@ namespace SabberStoneCore.CardSets
 			cards.Add("CFM_707", new CardDef(new Dictionary<PlayReq, int>() {{PlayReq.REQ_TARGET_IF_AVAILABLE,0}}, new Power
 			{
 				PowerTask = ComplexTask.Create(
-					new DamageTask(4, EntityType.TARGET, true),
+					new DamageTask(3, EntityType.TARGET, true),
 					ComplexTask.SummonJadeGolem(SummonSide.SPELL))
 			}));
 
@@ -1754,7 +1768,10 @@ namespace SabberStoneCore.CardSets
 			// GameTag:
 			// - SPELLPOWER = 1
 			// --------------------------------------------------------
-			cards.Add("CFM_039", new CardDef());
+			cards.Add("CFM_039", new CardDef() { Configure = card => {
+				// 37.0: Street Trickster has Spell Damage +2 (the card file still carries the old tag).
+				card.SetPrintedSpellPower(2);
+			} });
 
 			// --------------------------------------- MINION - NEUTRAL
 			// [CFM_060] Red Mana Wyrm - COST:5 [ATK:2/HP:6]
@@ -2639,11 +2656,11 @@ namespace SabberStoneCore.CardSets
 			// [CFM_020e] Raza Enchant (*) - COST:0
 			// - Set: gangs,
 			// --------------------------------------------------------
-			// Text: Your <b>Hero Power</b> costs (1).
+			// Text: Your <b>Hero Power</b> costs (0).
 			// --------------------------------------------------------
 			cards.Add("CFM_020e", new CardDef(new Power
 			{
-				Aura = new Aura(AuraType.HEROPOWER, Effects.SetCost(1))
+				Aura = new Aura(AuraType.HEROPOWER, Effects.SetCost(0))
 			}));
 
 			// ---------------------------------- ENCHANTMENT - NEUTRAL
