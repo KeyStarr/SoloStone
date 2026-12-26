@@ -13,10 +13,12 @@ Release builds never get --hooks. After building, the launcher is scanned for an
 stage stops if a release build has one, or if a hook build lacks them.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -201,6 +203,75 @@ def stage_legal(out, version, revision, repo):
     (legal / 'SOURCE.txt').write_bytes(source_text(version, revision, repo).encode('ascii'))
 
 
+def deck_launcher_command(dotnet, work, out, hooks=False):
+    """Self-contained single-file linux-x64 publish args for the bundled Steam Deck launcher."""
+    cmd = [dotnet, 'publish', str(INSTALLER / 'SoloStone.Linux' / 'SoloStone.Linux.csproj'), '-c', 'Release', '-r', 'linux-x64',
+           '--self-contained', '--artifacts-path', str(work), '-p:PublishSingleFile=true',
+           '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=true',
+           '-p:NuGetAudit=false', '-o', str(out), '-nologo', '-v', 'q']
+    if not hooks:
+        cmd += no_machine_paths()
+    return cmd
+
+
+def extract_launcher_icon(target):
+    """Write the largest PNG stored in installer/assets/launcher.ico to target."""
+    data = (INSTALLER / 'assets' / 'launcher.ico').read_bytes()
+    best = None
+    for index in range(struct.unpack_from('<H', data, 4)[0]):
+        width, _, _, _, _, _, size, offset = struct.unpack_from('<BBBBHHII', data, 6 + 16 * index)
+        if data[offset:offset + 8] == b'\x89PNG\r\n\x1a\n' and (best is None or (width or 256) > best[0]):
+            best = (width or 256, data[offset:offset + size])
+    if best is None:
+        fail('launcher.ico holds no PNG image')
+    target.write_bytes(best[1])
+
+
+def file_sha256(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest().upper()
+
+
+STEAM_ART_FILES = ('capsule.jpg', 'wide.jpg', 'hero.jpg', 'logo.png')
+
+
+def build_deck_launcher(dotnet, work, out, hooks=False):
+    """Publish the compressed single-file Linux/Steam Deck launcher into <out>/deck with deck-manifest.json."""
+    deck_out = out / 'deck'
+    if deck_out.exists():
+        shutil.rmtree(deck_out)
+    deck_out.mkdir(parents=True)
+    raw = work / 'raw'
+    run(deck_launcher_command(dotnet, work / 'artifacts', raw, hooks=hooks), cwd=str(PRODUCT))
+    binary = raw / 'solostone'
+    if not binary.is_file():
+        fail('The Linux/Steam Deck launcher publish did not produce solostone')
+    shutil.copy2(binary, deck_out / 'solostone')
+    os.chmod(deck_out / 'solostone', 0o755)
+    if not hooks:
+        traces = has_hook_traces(deck_out / 'solostone')
+        if traces:
+            fail('A RELEASE Deck launcher carries traces of the live-test hooks: %s' % traces)
+    extract_launcher_icon(deck_out / 'solostone.png')
+    art_src = INSTALLER / 'assets' / 'steam'
+    art_dst = deck_out / 'steam-art'
+    art_dst.mkdir(parents=True, exist_ok=True)
+    steam_art_hashes = {}
+    for name in STEAM_ART_FILES:
+        src_file = art_src / name
+        if not src_file.is_file():
+            fail('Missing Steam Deck artwork file: ' + str(src_file))
+        shutil.copy2(src_file, art_dst / name)
+        steam_art_hashes[name] = file_sha256(art_dst / name)
+    manifest = {
+        'schema': 1,
+        'solostoneSha256': file_sha256(deck_out / 'solostone'),
+        'iconSha256': file_sha256(deck_out / 'solostone.png'),
+        'steamArt': steam_art_hashes,
+    }
+    (deck_out / 'deck-manifest.json').write_text(json.dumps(manifest, indent=1) + '\n', encoding='ascii')
+    return manifest
+
+
 def stage_folder(dotnet, out, args, plugin_dir=None):
     out = outside_checkout(out)
     for key in (args.root_key, args.signing_key):
@@ -214,6 +285,8 @@ def stage_folder(dotnet, out, args, plugin_dir=None):
     if launcher_out.exists():
         shutil.rmtree(launcher_out)
     traces = build_launcher(dotnet, work / 'launcher', launcher_out, args)
+    if not getattr(args, 'no_deck', False):
+        build_deck_launcher(dotnet, work / 'deck', out, hooks=args.hooks)
     if plugin_dir:
         shutil.copytree(plugin_dir, out / 'plugin', dirs_exist_ok=True)
     else:
@@ -258,6 +331,7 @@ def main():
     parser.add_argument('--plugin-dir', default='', help='reuse an earlier plugin build instead of building one')
     parser.add_argument('--references', default='', help='folder with game/ and bepinex/ (your client\'s Managed files, BepInEx.dll and 0Harmony.dll); '
                         'default: references/ next to plugin/')
+    parser.add_argument('--no-deck', action='store_true', help='skip publishing the bundled Linux/Steam Deck launcher binary')
     args = parser.parse_args()
     if not Path(args.dotnet).exists():
         fail('dotnet not found at ' + args.dotnet)

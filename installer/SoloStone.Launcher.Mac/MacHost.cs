@@ -37,6 +37,20 @@ namespace SoloStone
             }
         }
 
+        public static string BundleDeckDir
+        {
+            get
+            {
+                string baseDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
+                // Inside SoloStone.app/Contents/MacOS -> look for ../Resources/deck first, else ./deck.
+                string resourcesDeck = Path.GetFullPath(Path.Combine(baseDir, "..", "Resources", "deck"));
+                if (Directory.Exists(resourcesDeck)) return resourcesDeck;
+                string localDeck = Path.Combine(baseDir, "deck");
+                if (Directory.Exists(localDeck)) return localDeck;
+                return BundlePayloadDir;
+            }
+        }
+
         public static string NormalizeClientFolder(string selected)
         {
             if (string.IsNullOrWhiteSpace(selected)) return "";

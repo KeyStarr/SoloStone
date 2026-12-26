@@ -26,6 +26,16 @@ internal static class HandheldPolicy
     // Native start-up (GraphicsManager.UpdateFramerateSettings) may lower a saved rate above 30; the rate to put back, or 0.
     internal static int RateToRestore(int saved, int current) => saved > 30 && current < saved ? saved : 0;
 
+    // UI/power-only Steam Deck detection for public builds that run through -hs-installer-root rather than -hs-native-ui-host deck.
+    // Does not affect isolation/security checks (OfflineGuard stays unchanged).
+    internal static bool IsSteamDeck(bool guardedDeck, Func<string, string> env = null)
+    {
+        if (guardedDeck) return true;
+        Func<string, string> get = env ?? Environment.GetEnvironmentVariable;
+        return string.Equals(get("SOLOSTONE_STEAM_DECK"), "1", StringComparison.Ordinal)
+            || string.Equals(get("SteamDeck"), "1", StringComparison.Ordinal);
+    }
+
     // The saved frame rate is protected on a Deck host (battery spoofed to AC plus the restore) and on any host running
     // a Phone/Tablet layout (restore only: s_screen makes start-up clamp and persist the lower rate). Desktop layout on
     // a regular host keeps the native battery throttle.

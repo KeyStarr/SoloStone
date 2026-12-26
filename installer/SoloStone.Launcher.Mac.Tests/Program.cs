@@ -1362,6 +1362,66 @@ static class Program
             && (string)buttons[backup + 1].Attribute("IsEnabled") == "False", "Restore saves sits beside Back up saves and starts disabled");
     }
 
+    static void SteamDeckMacChecks(string temp) {
+        var window = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "LauncherWindow.axaml")).Root;
+        XNamespace ui = window.Name.Namespace;
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var deckBtn = window.Descendants(ui + "Button").Single(b => (string)b.Attribute(xaml + "Name") == "SteamDeckButton");
+        Check((string)deckBtn.Attribute("Click") == "OnSteamDeck"
+            && (string)deckBtn.Attribute("Content") == "{x:Static local:Texts.SteamDeck}",
+            "macOS LauncherWindow includes SteamDeckButton wired to OnSteamDeck");
+
+        // Build a synthetic Windows/Proton Deck bundle and verify SteamDeckBundle.Load checks Windows payload.json under SOLOSTONE_MACOS.
+        string deckDir = Path.Combine(temp, "mac-deck-bundle");
+        string payloadDir = Path.Combine(deckDir, "payload");
+        var files = new Dictionary<string, string>();
+        void Add(string rel, string content) {
+            Put(payloadDir, rel.Replace('/', Path.DirectorySeparatorChar), content);
+            files[rel] = Hashes.FileHash(Path.Combine(payloadDir, rel.Replace('/', Path.DirectorySeparatorChar)));
+        }
+        Add("winhttp.dll", "doorstop");
+        Add("doorstop_config.ini", "cfg");
+        Add("client.config", "clientcfg");
+        Add("BepInEx/core/BepInEx.dll", "bep");
+        Add("BepInEx/core/BepInEx.Preloader.dll", "pre");
+        Add("BepInEx/core/0Harmony.dll", "harm");
+        Add("BepInEx/unstripped_corlib/mscorlib.dll", "mscorlib");
+        Add(PublicNames.PluginPayloadPath, "plugin");
+        Add("BepInEx/plugins/SabberStoneCore.dll", "engine");
+        Json.Save(Path.Combine(deckDir, "payload.json"), new Payload {
+            Schema = 1, BepInExVersion = "5.4.23.5", DoorstopVersion = "4.5.0", SourceRevision = "rev",
+            EngineSha256 = files["BepInEx/plugins/SabberStoneCore.dll"], PluginSha256 = files[PublicNames.PluginPayloadPath], Files = files
+        });
+        Put(deckDir, "solostone", "elf-bin");
+        Json.Save(Path.Combine(deckDir, "deck-manifest.json"), new DeckManifest {
+            Schema = 1, SolostoneSha256 = Hashes.FileHash(Path.Combine(deckDir, "solostone"))
+        });
+
+        var loaded = SteamDeckBundle.Load(deckDir);
+        Check(loaded.PayloadDir == payloadDir, "SteamDeckBundle verifies Windows payload.json under SOLOSTONE_MACOS");
+
+        var backend = new MacLauncherBackend(Path.Combine(temp, "mac-deck-root"), Path.Combine(temp, "mac-payload"), deckBundleDir: deckDir);
+        var ops = backend.SteamDeckOps();
+        Check(ops.RequiresExternalClient && ops.CheckBundle() == null, "MacSteamDeckOps requires external Windows client and validates Deck bundle");
+
+        string macHs = Path.Combine(temp, "mac-hs-bundle");
+        Put(macHs, "Hearthstone.app/Contents/MacOS/Hearthstone", "macho");
+        string outDir = Path.Combine(temp, "mac-deck-export");
+        Directory.CreateDirectory(outDir);
+        var badMacPlan = ops.PlanExport(outDir, SteamDeckDeployMode.FullInstall, false, macHs);
+        Check(!badMacPlan.Ready && badMacPlan.Problem.Contains("Hearthstone.app"), "macOS Steam Deck FullInstall rejects Hearthstone.app");
+
+        string winHs = Path.Combine(temp, "win-hs-for-mac");
+        Put(winHs, "Hearthstone.exe", "pe-exe");
+        foreach (string idRel in ClientIdentity.WindowsPaths)
+            Put(winHs, idRel.Replace('/', Path.DirectorySeparatorChar), "hdr-" + ClientIdentity.OldName + "-ftr");
+        var goodWinPlan = ops.PlanExport(outDir, SteamDeckDeployMode.FullInstall, false, winHs);
+        Check(goodWinPlan.Ready && goodWinPlan.SourceIsExternal, "macOS Steam Deck FullInstall accepts Windows Hearthstone folder");
+
+        var updatePlan = ops.PlanExport(outDir, SteamDeckDeployMode.UpdateOnly, false);
+        Check(updatePlan.Ready, "macOS Steam Deck UpdateOnly works without Windows Hearthstone folder");
+    }
+
     static int Main(string[] args) {
         string temp = Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath(), "solostone-mac-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temp);
@@ -1390,6 +1450,7 @@ static class Program
             RollbackRefusals(temp); RollbackBundleApply(temp); CompatibilityStrict(temp);
             AbortInvalidCrash(temp); UpgradeBackupMetadataGate(temp); DeletePartialBackup(temp);
             LoadStatusSettingsError(temp);
+            SteamDeckMacChecks(temp);
             Console.WriteLine("PASS " + checks + " macOS launcher checks"); return 0;
         }
         catch (Exception e) { Console.Error.WriteLine(e); return 1; }

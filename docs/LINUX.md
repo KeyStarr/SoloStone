@@ -11,6 +11,8 @@ Hearthstone has no Linux version, so the game itself runs under Wine. SoloStone'
 that sets up the copy, checks it and starts it. Linux support is new, and we tested it on one machine. Read "Known
 issues" before you start.
 
+> **Using a Steam Deck?** You can deploy directly from the Windows, macOS, or Linux launcher (over Wi-Fi/LAN SSH, or via USB drive / LocalSend) — see [STEAMDECK.md](STEAMDECK.md).
+
 ## What SoloStone does to your computer
 
 - It creates its own Wine prefix in `~/.local/share/SoloStone/prefix`, separate from any Wine, Lutris, Bottles or
@@ -100,6 +102,8 @@ the game. Add `--accept-warning` to confirm a client warning.
 | `solostone check-client` | Check whether your installed copy can play. |
 | `solostone restore-backup --id <id>` | Restore a save backup. |
 | `solostone recover` | Finish or remove a copy that an interrupted setup left behind. |
+| `solostone deploy-deck` | Deploy or update SoloStone on a Steam Deck over Wi-Fi/LAN (SSH). See [STEAMDECK.md](STEAMDECK.md). |
+| `solostone export-deck --out <dir>` | Export a `SoloStone-SteamDeck` folder for USB flash drive, microSD, or LocalSend. |
 | `solostone desktop-entry` | Add SoloStone to your applications menu again, for example after moving the launcher folder. |
 | `solostone uninstall` | Remove the copy. Add `--delete-saves` to delete your saves too. |
 

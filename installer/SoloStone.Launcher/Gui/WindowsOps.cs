@@ -119,6 +119,7 @@ namespace SoloStone
         public BackupResult BackupSaves() => Engine().BackupSaves(InstallRecord.Load(root));
         public BackupResult BackupSavesToFile(string path) => Engine().BackupSavesToFile(InstallRecord.Load(root), path);
         public RestoreResult RestoreSavesFromFile(string path) => Engine().RestoreSavesFromFile(path);
+        public ISteamDeckOps SteamDeckOps() => new WindowsSteamDeckOps(root, bundle);
         public SaveBackupInfo[] ListSaveBackups() => Engine().ListSaveBackups();
         public void SaveUpdatesSetting(bool on) => Settings.SaveChecks(root, on);
         public string SkippedVersion() => Settings.Load(root).SkippedVersion;
@@ -154,6 +155,37 @@ namespace SoloStone
             var own = new Options { Command = "uninstall", Root = root, DeleteSaves = deleteSaves };
             if (Program.Execute(own, progress) != 0) throw new InvalidOperationException("SoloStone could not be uninstalled. Nothing was removed.");
             return own.Uninstaller;
+        }
+    }
+
+    internal sealed class WindowsSteamDeckOps : ISteamDeckOps
+    {
+        readonly string root, bundle;
+        internal WindowsSteamDeckOps(string root, string bundle) { this.root = root; this.bundle = bundle; }
+        public bool RequiresExternalClient => false;
+        public bool CanExportSaves => File.Exists(Path.Combine(root, "install.json"));
+        public string CheckBundle() => SteamDeckBundle.CheckProblem(bundle);
+        public SteamDeckSettings LoadSettings() => SteamDeckSettings.Load(root);
+        public void SaveSettings(SteamDeckSettings settings) => settings.Save(root);
+        public string LocalClientVersion() => File.Exists(Path.Combine(root, "install.json")) ? InstallRecord.Load(root).ClientVersion : "";
+        public SteamDeckExportPlan PlanExport(string folder, SteamDeckDeployMode mode, bool includeSaves, string externalWindowsClient = null) {
+            var record = InstallRecord.Load(root);
+            var deckBundle = SteamDeckBundle.Load(bundle);
+            return SteamDeckPackage.Plan(folder, record, deckBundle, WindowsHost.SaveRoot, WindowsHost.RegisteredFolders(), mode, includeSaves, externalWindowsClient: externalWindowsClient);
+        }
+        public SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel) {
+            var record = InstallRecord.Load(root);
+            var deckBundle = SteamDeckBundle.Load(bundle);
+            var engine = new UpdateEngine(root, new WindowsUpdateHost(root));
+            return SteamDeckPackage.Export(plan, record, deckBundle, zip => engine.BackupSavesToFile(record, zip), progress, cancel);
+        }
+        public SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel)
+            => new SteamDeckSshClient(root).Probe(conn, confirmHostKey, cancel);
+        public void DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode mode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null) {
+            var record = InstallRecord.Load(root);
+            var deckBundle = SteamDeckBundle.Load(bundle);
+            var engine = new UpdateEngine(root, new WindowsUpdateHost(root));
+            new SteamDeckSshClient(root).Deploy(conn, record, deckBundle, mode, includeSaves, zip => engine.BackupSavesToFile(record, zip), confirmHostKey, progress, cancel, externalWindowsClient: externalWindowsClient);
         }
     }
 }

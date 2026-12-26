@@ -337,7 +337,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         StartupTiming.Mark("hub-theme");
         DeckExperience.Initialize(harmony, Logger, Config, launch);
         StartupTiming.Mark("deck-experience");
-        NativePowerSource.Initialize(harmony, Logger, launch.Deck, TouchUiMode.IsActive(NativeTouchUiOption.Running));
+        NativePowerSource.Initialize(harmony, Logger, HandheldPolicy.IsSteamDeck(launch.Deck), TouchUiMode.IsActive(NativeTouchUiOption.Running));
         NativeStarterDecks.Initialize(Logger);
         NativeCashInRank.Initialize(harmony, Logger);
         NativeTurnTimerOption.Initialize(harmony, Logger, Config);

@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/KeyStarr/SoloStone/releases/latest"><img alt="Download SoloStone" height="36" src="https://img.shields.io/badge/Download%20SoloStone-F5B942?style=for-the-badge"></a><br>
-  <a href="#just-want-to-play">Windows setup</a> · <a href="docs/LINUX.md">Linux setup</a> · <a href="#how-it-works">How it works</a> · <a href="#contributing">Contributing</a>
+  <a href="#just-want-to-play">Windows setup</a> · <a href="docs/LINUX.md">Linux setup</a> · <a href="docs/STEAMDECK.md">Steam Deck</a> · <a href="#how-it-works">How it works</a> · <a href="#contributing">Contributing</a>
 </p>
 
 > [!WARNING]
@@ -44,6 +44,9 @@ Download **`SoloStone-linux-<version>.tar.gz`** and follow [LINUX.md](docs/LINUX
 (Intel) from the [latest release](https://github.com/KeyStarr/SoloStone/releases/latest), drag `SoloStone.app` to
 Applications, and clear Gatekeeper quarantine for the unsigned build with
 `xattr -dr com.apple.quarantine /Applications/SoloStone.app`. See [BUILDING.md](docs/BUILDING.md#7-build-for-macos-solostoneapp-and-dmg) for details.
+
+**On Steam Deck?** Deploy or update from the Windows, macOS, or Linux launcher over Wi-Fi/LAN (SSH), or export a
+self-contained USB drive / LocalSend package — see [STEAMDECK.md](docs/STEAMDECK.md).
 
 ## What it is
 
@@ -126,7 +129,7 @@ through SoloStone. Always use the launcher.
 
 - **This is an alpha.** It has rough edges and has been tested on few machines.
 - **Windows first**, tested with Hearthstone clients 37.2.0.258741 and 37.0.0.254477. Linux works through Wine. It is new, and we tested
-  it on one machine: see [LINUX.md](docs/LINUX.md). Steam Deck is not supported yet.
+  it on one machine: see [LINUX.md](docs/LINUX.md). Steam Deck deployment is built into the Windows, macOS, and Linux launchers; see [STEAMDECK.md](docs/STEAMDECK.md).
 - **Firewall mode** asks for administrator approval during setup. A copy with unusually
   many programs needs one prompt per batch, each adding its share of the rules.
 - **Hearthstone updates:**

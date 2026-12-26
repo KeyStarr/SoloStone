@@ -41,6 +41,7 @@ namespace SoloStone
         readonly FlowLayoutPanel footer = Ui.Footer("launcher.footer");
         readonly Button play = Ui.Button("launcher.play", Texts.Play), rollback = Ui.Button("launcher.rollback", Texts.RollBack), restore = Ui.Button("launcher.restore-backup", Texts.RestoreBackup),
             backupSaves = Ui.Button("launcher.backup-saves", Texts.BackUpSaves), restoreSaves = Ui.Button("launcher.restore-saves", Texts.RestoreSaves),
+            steamDeck = Ui.Button("launcher.steam-deck", Texts.SteamDeck),
             upgradeClient = Ui.Button("launcher.upgrade-client", Texts.UpgradeClient), deleteClientBackup = Ui.Button("launcher.delete-backup", Texts.DeleteClientBackup),
             firewall = Ui.Button("launcher.firewall", Texts.FixFirewall), uninstall = Ui.Button("launcher.uninstall", Texts.Uninstall);
         readonly System.Windows.Forms.Timer retryTimer = new System.Windows.Forms.Timer { Interval = 2000 };
@@ -88,7 +89,7 @@ namespace SoloStone
             };
             ClientSizeChanged += (s, e) => freeNotice.MaximumSize = new Size(ClientSize.Width, 0);
             stack.Controls.AddRange(new Control[] { headline, tested, yours, release, detail, accept, play, update, bar, updateButtons, notice, protection, changeProtection, upgradeRow, upgradeStatus, upgradeAccept, upgradeButtons, switchBox, uninstall, uninstallText, deleteSaves, uninstallButtons, fanNotice });
-            foreach (var button in new[] { firewall, backupSaves, restoreSaves, restore, deleteClientBackup, upgradeClient, rollback }) footer.Controls.Add(button);
+            foreach (var button in new[] { firewall, steamDeck, backupSaves, restoreSaves, restore, deleteClientBackup, upgradeClient, rollback }) footer.Controls.Add(button);
             stack.Dock = DockStyle.Fill; Controls.Add(stack); Controls.Add(footer); Controls.Add(freeNotice); Controls.Add(header);
             AcceptButton = play;
             retryTimer.Tick += (s, e) => {
@@ -162,6 +163,10 @@ namespace SoloStone
                     model.Busy(Texts.RestoringSaves); Render();
                     Background(() => runner.RestoreSavesFromFile(dialog.FileName));
                 }
+            };
+            steamDeck.Click += (s, e) => {
+                if (!model.CanDeploySteamDeck) return;
+                using (var dialog = new SteamDeckForm(ops.SteamDeckOps())) dialog.ShowDialog(this);
             };
             upgradeClient.Click += (s, e) => {
                 if (!model.CanUpgradeClient) return;
@@ -306,6 +311,7 @@ namespace SoloStone
                 restore.Visible = model.OffersBackup; restore.Enabled = model.CanRestoreBackup && free;
                 backupSaves.Visible = installed && free; backupSaves.Enabled = model.CanBackupSaves && free;
                 restoreSaves.Visible = installed && free; restoreSaves.Enabled = model.CanRestoreSaves && free;
+                steamDeck.Visible = installed && free; steamDeck.Enabled = model.CanDeploySteamDeck && free;
                 protection.Visible = changeProtection.Visible = installed && free;
                 protection.SetText(model.Report?.ProtectionProblem ?? (model.AppContainer
                     ? "Offline protection: AppContainer (Beta). " + Texts.SandboxHelp

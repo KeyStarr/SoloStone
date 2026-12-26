@@ -149,6 +149,11 @@ Check(HandheldPolicy.RateToRestore(90, 144) == 0, "a raised rate is not lowered"
 Check(HandheldPolicy.ProtectFrameRate(true, false) && HandheldPolicy.ProtectFrameRate(true, true), "Deck host protects the saved frame rate in every UI mode");
 Check(HandheldPolicy.ProtectFrameRate(false, true), "Phone/Tablet UI mode protects the saved frame rate on a non-Deck host");
 Check(!HandheldPolicy.ProtectFrameRate(false, false), "Desktop UI mode on a non-Deck host keeps the native battery throttle");
+Check(HandheldPolicy.IsSteamDeck(true, _ => null), "guarded Deck host is Steam Deck");
+Check(HandheldPolicy.IsSteamDeck(false, k => k == "SOLOSTONE_STEAM_DECK" ? "1" : null), "SOLOSTONE_STEAM_DECK=1 enables Steam Deck UI defaults");
+Check(HandheldPolicy.IsSteamDeck(false, k => k == "SteamDeck" ? "1" : null), "SteamDeck=1 enables Steam Deck UI defaults");
+Check(!HandheldPolicy.IsSteamDeck(false, k => k == "SOLOSTONE_STEAM_DECK" ? "0" : null), "non-1 values do not enable Steam Deck UI defaults");
+Check(!HandheldPolicy.IsSteamDeck(false, _ => null), "absent env vars do not enable Steam Deck UI defaults");
 // Game Menu rows: Achievements dropped, save selector relabelled, divider runs collapsed.
 var rows = new List<string> { "SoloStoneHelpButton", "SoloStoneAchievementsButton", "SoloStoneSaveSelection", null, "OptionsButton" };
 var relabelled = new List<string>();

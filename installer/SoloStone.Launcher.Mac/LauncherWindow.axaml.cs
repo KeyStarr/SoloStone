@@ -270,6 +270,7 @@ namespace SoloStone
             RestoreSavesButton.IsEnabled = idle && !modalOpen && currentStatus?.CanRestoreSaves == true;
             RollbackButton.IsEnabled = idle && clientBackup != null && clientBackup.CanRestore;
             DeleteBackupButton.IsEnabled = idle && clientBackup != null;
+            SteamDeckButton.IsEnabled = idle && !modalOpen;
             UpdatesToggle.IsEnabled = idle && record != null;
 
             if (!idle || modalOpen)
@@ -712,6 +713,12 @@ namespace SoloStone
             string reports = Path.Combine(backend.Root, "reports");
             Directory.CreateDirectory(reports);
             MacHost.RevealInFinder(reports);
+        }
+
+        async void OnSteamDeck(object sender, RoutedEventArgs e)
+        {
+            if (!SteamDeckButton.IsEnabled) return;
+            await new SteamDeckWindow(backend.SteamDeckOps()).ShowDialog(this);
         }
 
         void OnUninstall(object sender, RoutedEventArgs e)

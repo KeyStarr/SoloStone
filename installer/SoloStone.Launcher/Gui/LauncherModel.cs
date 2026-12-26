@@ -84,6 +84,7 @@ namespace SoloStone
         public bool CanBackupSaves => Idle && Installed;
         public bool HasSaveBackups => Installed && Report.Backups?.Length > 0;
         public bool CanRestoreSaves => CanBackupSaves;
+        public bool CanDeploySteamDeck => Idle && Installed && !UpdateBusy && !UpgradeOpen;
         public bool CanUpgradeClient => Idle && Installed && !UpdateBusy;
         public bool CanDeleteClientBackup => Idle && HasClientBackup && !UpdateBusy;
         public bool CanRunClientUpgrade => Idle && UpgradeOpen && !UpgradeChecking && UpgradePlan != null && UpgradePlan.Ready
@@ -256,7 +257,7 @@ namespace SoloStone
             TestedVersion = Report?.Verdict?.TestedVersion ?? Report?.TestedVersion, ClientVersion = Report?.Verdict?.FoundVersion ?? Report?.ClientVersion, ReleaseVersion = Report?.ReleaseVersion,
             PreviousVersion = Report?.PreviousVersion, HeldVersion = Report?.HeldVersion, HeldReason = Report?.HeldReason, UpdatesConfigured = Report?.UpdatesConfigured ?? false, CheckForUpdates = Report?.CheckForUpdates ?? false,
             Notice = Notice, NoticeIsProblem = NoticeIsProblem, WarningConfirmed = WarningConfirmed, CanPlay = CanPlay, CanSkip = CanSkip, CanConfirmUpdate = CanConfirmUpdate, CanUpdateNow = CanOffer, CanLater = CanOffer, CanSkipVersion = CanSkipVersion, OfferedVersion = OfferedVersion,
-            CanRollback = CanRollback, CanRestoreBackup = CanRestoreBackup, CanBackupSaves = CanBackupSaves, CanRestoreSaves = CanRestoreSaves, CanSwitch = CanSwitch, CanUninstall = CanUninstall, CanFixFirewall = CanFixFirewall, AppContainer = AppContainer, CanChangeProtection = CanChangeProtection,
+            CanRollback = CanRollback, CanRestoreBackup = CanRestoreBackup, CanBackupSaves = CanBackupSaves, CanRestoreSaves = CanRestoreSaves, CanDeploySteamDeck = CanDeploySteamDeck, CanSwitch = CanSwitch, CanUninstall = CanUninstall, CanFixFirewall = CanFixFirewall, AppContainer = AppContainer, CanChangeProtection = CanChangeProtection,
             CanUpgradeClient = CanUpgradeClient, CanDeleteClientBackup = CanDeleteClientBackup, ClientBackupVersion = ClientBackupVersion, ClientBackupBytes = ClientBackupBytes,
             UpgradeOpen = UpgradeOpen, UpgradeSpace = UpgradePlan?.Space.ToString(), CanRunClientUpgrade = CanRunClientUpgrade,
             Backups = Report?.Backups ?? new string[0], JournalPhase = Report?.JournalPhase };
@@ -292,6 +293,7 @@ namespace SoloStone
         [DataMember(Name = "canRestoreBackup")] public bool CanRestoreBackup;
         [DataMember(Name = "canBackupSaves")] public bool CanBackupSaves;
         [DataMember(Name = "canRestoreSaves")] public bool CanRestoreSaves;
+        [DataMember(Name = "canDeploySteamDeck")] public bool CanDeploySteamDeck;
         [DataMember(Name = "canSwitch")] public bool CanSwitch;
         [DataMember(Name = "canUninstall")] public bool CanUninstall;
         [DataMember(Name = "appContainer")] public bool AppContainer;

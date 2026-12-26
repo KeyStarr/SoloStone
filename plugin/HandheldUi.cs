@@ -27,8 +27,8 @@ internal static class HandheldUi
         log = logger;
         config = file;
         // The default only applies when the key is absent, so a player's own choice survives every restart.
-        enabled = file.Bind("Handheld UI", "Enabled", launch.Deck,
-            "Steam Deck layout: larger mulligan cards and menu text. Default on for the Steam Deck host, off elsewhere. Also in Options > SoloStone Options.");
+        enabled = file.Bind("Handheld UI", "Enabled", HandheldPolicy.IsSteamDeck(launch.Deck),
+            "Steam Deck layout: larger mulligan cards and menu text. Default on for the Steam Deck, off elsewhere. Also in Options > SoloStone Options.");
         DeckLayout.Initialize(harmony, logger);
     }
 

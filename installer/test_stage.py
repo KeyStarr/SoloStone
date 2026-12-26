@@ -153,6 +153,43 @@ class OutputFolder(Folders):
         self.assertIn("os.environ.get('DOTNET') or", source)
         self.assertIn("shutil.which('dotnet')", source)
 
+    def test_deck_launcher_command_uses_release_hygiene_and_compression(self):
+        cmd = stage.deck_launcher_command('dotnet', self.dir / 'art', self.dir / 'out', hooks=False)
+        self.assertIn('linux-x64', cmd)
+        self.assertIn('--artifacts-path', cmd)
+        self.assertIn('-p:PublishSingleFile=true', cmd)
+        self.assertIn('-p:EnableCompressionInSingleFile=true', cmd)
+        self.assertIn('-p:DebugType=none', cmd)
+        self.assertIn('-p:Deterministic=true', cmd)
+        self.assertTrue(any(a.startswith('-p:PathMap=') and a.endswith('=/_/') for a in cmd), cmd)
+
+    def test_build_deck_launcher_writes_manifest_and_rejects_hook_traces(self):
+        out = self.dir / 'stage-out'
+        out.mkdir()
+        def fake_run(cmd, cwd=None):
+            raw = Path(cmd[cmd.index('-o') + 1])
+            raw.mkdir(parents=True, exist_ok=True)
+            (raw / 'solostone').write_bytes(b'clean-elf-bytes')
+            return ''
+        with mock.patch.object(stage, 'run', side_effect=fake_run):
+            manifest = stage.build_deck_launcher('dotnet', self.dir / 'work', out, hooks=False)
+        self.assertEqual(manifest['schema'], 1)
+        self.assertEqual(len(manifest['solostoneSha256']), 64)
+        self.assertEqual(len(manifest['iconSha256']), 64)
+        on_disk = json.loads((out / 'deck' / 'deck-manifest.json').read_text(encoding='ascii'))
+        self.assertEqual(on_disk, manifest)
+        self.assertTrue((out / 'deck' / 'solostone.png').read_bytes().startswith(b'\x89PNG'))
+        for art in stage.STEAM_ART_FILES:
+            self.assertTrue((out / 'deck' / 'steam-art' / art).is_file(), art)
+            self.assertEqual(len(manifest['steamArt'][art]), 64, art)
+        def fake_hook_run(cmd, cwd=None):
+            raw = Path(cmd[cmd.index('-o') + 1])
+            raw.mkdir(parents=True, exist_ok=True)
+            (raw / 'solostone').write_bytes(b'SOLOSTONE_TEST_CONTROL')
+            return ''
+        with mock.patch.object(stage, 'run', side_effect=fake_hook_run):
+            self.failing(stage.build_deck_launcher, 'dotnet', self.dir / 'work2', out, False)
+
 
 class LegalFiles(Folders):
     def layout(self):
@@ -364,9 +401,9 @@ class BuildMacos(unittest.TestCase):
         return write_loader_list(self.dir, entries)
 
     def test_plugin_and_launcher_builds_carry_no_machine_paths(self):
-        """Release builds must pass stage.no_machine_paths() to both dotnet calls (no build-machine paths in the binaries)."""
+        """Release builds must pass stage.no_machine_paths() to every dotnet build/publish call (no build-machine paths in the binaries)."""
         source = (PRODUCT / 'installer' / 'build-macos.py').read_text(encoding='utf-8')
-        self.assertEqual(source.count('*stage.no_machine_paths()'), 2, 'both the plugin build and the launcher publish need it')
+        self.assertEqual(source.count('*stage.no_machine_paths()'), 3, 'mac plugin build, deck plugin build, and launcher publish all need it')
 
     def test_the_normal_build_path_verifies_the_payload_before_signing(self):
         """The normal build path runs verify_staged_payload(payload_dir) after writing the manifest files, before codesign."""
@@ -732,6 +769,71 @@ class BuildMacos(unittest.TestCase):
         self.assertIn(f'-p:SoloStoneSigningKey={sign_key}', launcher_cmd)
         self.assertIn('-p:SoloStoneRepo=KeyStarr/SoloStone', launcher_cmd)
         self.assertIn('-p:SoloStoneSeqFloor=2', launcher_cmd)
+
+    def test_deck_plugin_command_and_assemble_deck_bundle(self):
+        cmd = [str(part) for part in self.build_macos.deck_plugin_build_command('dotnet', self.dir / 'refs', self.dir / '.win-plugin')]
+        self.assertIn('--artifacts-path', cmd)
+        self.assertNotIn('-p:MacClient=true', cmd)
+        self.assertIn('-p:DebugType=none', cmd)
+        self.assertIn('-p:Deterministic=true', cmd)
+
+        prebuilt = self.dir / 'prebuilt-deck'
+        payload = prebuilt / 'payload'
+        files = {}
+        for rel in self.build_macos.DECK_MANDATORY_PAYLOAD_FILES:
+            item = payload / rel
+            item.parent.mkdir(parents=True, exist_ok=True)
+            item.write_bytes(b'clean-' + rel.encode('ascii'))
+            files[rel] = hashlib.sha256(item.read_bytes()).hexdigest().upper()
+        (prebuilt / 'payload.json').write_text(json.dumps({
+            'schema': 1, 'bepInExVersion': '5.4.23.5', 'doorstopVersion': '4.5.0',
+            'sourceRevision': 'abc', 'engineSha256': files['BepInEx/plugins/SabberStoneCore.dll'],
+            'pluginSha256': files['BepInEx/plugins/SoloStone.Plugin.dll'], 'files': files,
+        }), encoding='ascii')
+        (prebuilt / 'solostone').write_bytes(b'clean-linux-elf')
+        (prebuilt / 'deck-manifest.json').write_text(json.dumps({
+            'schema': 1, 'solostoneSha256': hashlib.sha256(b'clean-linux-elf').hexdigest().upper(),
+        }), encoding='ascii')
+
+        dest = self.dir / 'app-deck'
+        self.build_macos.assemble_deck_bundle(
+            'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=prebuilt)
+        self.assertTrue((dest / 'solostone').is_file())
+        self.assertTrue((dest / 'payload.json').is_file())
+
+        # Reject hook traces in solostone binary.
+        bad_hook = self.dir / 'prebuilt-hook'
+        shutil.copytree(prebuilt, bad_hook)
+        hook_bin = b'SOLOSTONE_TEST_CONTROL'
+        (bad_hook / 'solostone').write_bytes(hook_bin)
+        (bad_hook / 'deck-manifest.json').write_text(json.dumps({
+            'schema': 1, 'solostoneSha256': hashlib.sha256(hook_bin).hexdigest().upper(),
+        }), encoding='ascii')
+        with self.assertRaisesRegex(RuntimeError, 'test-hook'):
+            self.build_macos.assemble_deck_bundle(
+                'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_hook)
+
+        # Reject missing mandatory Windows loader file (winhttp.dll).
+        bad_missing = self.dir / 'prebuilt-missing'
+        shutil.copytree(prebuilt, bad_missing)
+        pj = json.loads((bad_missing / 'payload.json').read_text(encoding='ascii'))
+        del pj['files']['winhttp.dll']
+        (bad_missing / 'payload.json').write_text(json.dumps(pj), encoding='ascii')
+        with self.assertRaisesRegex(RuntimeError, 'winhttp.dll'):
+            self.build_macos.assemble_deck_bundle(
+                'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_missing)
+
+        # Reject tampered steam-art listed in deck-manifest.json.
+        bad_art = self.dir / 'prebuilt-bad-art'
+        shutil.copytree(prebuilt, bad_art)
+        (bad_art / 'steam-art').mkdir()
+        (bad_art / 'steam-art' / 'capsule.jpg').write_bytes(b'real-cap')
+        dm = json.loads((bad_art / 'deck-manifest.json').read_text(encoding='ascii'))
+        dm['steamArt'] = {'capsule.jpg': hashlib.sha256(b'other-cap').hexdigest().upper()}
+        (bad_art / 'deck-manifest.json').write_text(json.dumps(dm), encoding='ascii')
+        with self.assertRaisesRegex(RuntimeError, 'Steam artwork hash mismatch'):
+            self.build_macos.assemble_deck_bundle(
+                'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_art)
 
 
 if __name__ == '__main__':

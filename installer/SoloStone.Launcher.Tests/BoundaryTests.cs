@@ -104,7 +104,7 @@ static partial class Program
         Check(!Source("WindowsHost.cs").Contains("TestBaseUrl") && !Source("WindowsHost.cs").Contains("SOLOSTONE_TEST_UPDATE_BASE") && Regex.Matches(Source("WindowsHost.cs"),"#if SOLOSTONE_TEST_HOOKS").Count==2,"WindowsHost.cs has exactly its two hook regions");
         string project=Source("SoloStone.Launcher.csproj");
         Check(Regex.IsMatch(project,@"<PropertyGroup Condition=""'\$\(TestHooks\)' == 'true'""><DefineConstants>\$\(DefineConstants\);SOLOSTONE_TEST_HOOKS</DefineConstants></PropertyGroup>") && Regex.Matches(project,"SOLOSTONE_TEST_HOOKS").Count==1,"hook symbol only with an explicit TestHooks build");
-        foreach(string pin in new[]{"BouncyCastle.Cryptography\" Version=\"[2.6.2]\"","System.Reflection.Metadata\" Version=\"[8.0.1]\""}) Check(project.Contains(pin),"exact package pin: "+pin);
+        foreach(string pin in new[]{"BouncyCastle.Cryptography\" Version=\"[2.7.0]\"","SSH.NET\" Version=\"[2026.0.1]\"","System.Reflection.Metadata\" Version=\"[8.0.1]\""}) Check(project.Contains(pin),"exact package pin: "+pin);
         GuiBoundaryTests();
     }
     // What a release build sees: every hook-only branch removed, anything after #else kept.
@@ -131,10 +131,10 @@ static partial class Program
     static void GuiBoundaryTests() {
         string[] files=LauncherSources();
         string[] gui=files.Where(f=>f.StartsWith("Gui/",StringComparison.Ordinal)).ToArray();
-        foreach(string expected in new[]{"Gui/Texts.cs","Gui/Messages.cs","Gui/WizardModel.cs","Gui/LauncherModel.cs","Gui/WindowsOps.cs","Gui/WizardForm.cs","Gui/LauncherForm.cs","Gui/Controls.cs","Gui/TestHooksCore.cs","Gui/TestControl.cs"})
+        foreach(string expected in new[]{"Gui/Texts.cs","Gui/Messages.cs","Gui/WizardModel.cs","Gui/LauncherModel.cs","Gui/SteamDeckModel.cs","Gui/SteamDeckForm.cs","Gui/WindowsOps.cs","Gui/WizardForm.cs","Gui/LauncherForm.cs","Gui/Controls.cs","Gui/TestHooksCore.cs","Gui/TestControl.cs"})
             Check(gui.Contains(expected),"window source is covered by the boundary tests: "+expected);
         // Pure files: nothing that draws, starts programs or touches the network.
-        foreach(string pure in new[]{"Gui/Texts.cs","Gui/Messages.cs","Gui/WizardModel.cs","Gui/LauncherModel.cs"}) {
+        foreach(string pure in new[]{"Gui/Texts.cs","Gui/Messages.cs","Gui/WizardModel.cs","Gui/LauncherModel.cs","Gui/SteamDeckModel.cs"}) {
             string text=Source(pure);
             foreach(string banned in new[]{"System.Windows.Forms","System.Drawing","Process.Start","System.Net","WebHttp","UpdateClient","UpdateService","new Socket","MessageBox","Application."})
                 Check(!text.Contains(banned),pure+" stays free of "+banned);

@@ -1,23 +1,35 @@
 SoloStone third-party notices
 
-SoloStone's launcher (SoloStone.exe) uses the following libraries, shipped beside it.
+SoloStone's launchers use the following libraries, shipped beside them.
 Each is used under its own licence, and each licence text is available from the project named.
 
-BouncyCastle.Cryptography 2.6.2
+BouncyCastle.Cryptography 2.7.0 (Windows, Linux, and macOS launchers)
   Ed25519 signature checks and BLAKE2b hashing for signed update files.
   Copyright (c) 2000 - 2025 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org)
   Licence: MIT.  https://github.com/bcgit/bc-csharp
+
+SSH.NET 2026.0.1
+  Optional SSH/SFTP deployment and updates to a Steam Deck you own (Windows, Linux, and macOS launchers).
+  Copyright (c) 2010 - 2026 Renci (https://github.com/sshnet/SSH.NET)
+  Licence: MIT.  https://github.com/sshnet/SSH.NET/blob/master/LICENSE
 
 System.Reflection.Metadata 8.0.1
   Reads the Hearthstone version from its program files without running them.
   Licence: MIT.  Copyright (c) .NET Foundation and Contributors.  https://github.com/dotnet/runtime
 
-Its dependencies, from the same .NET libraries and under the same MIT licence:
+Its dependencies, and SSH.NET's dependencies, from the same .NET libraries and under the same MIT licence:
+  Microsoft.Bcl.AsyncInterfaces
+  Microsoft.Bcl.Cryptography
+  Microsoft.Extensions.Logging.Abstractions
+  Microsoft.Extensions.DependencyInjection.Abstractions
+  System.Formats.Asn1
   System.Collections.Immutable
   System.Memory
   System.Buffers
   System.Numerics.Vectors
   System.Runtime.CompilerServices.Unsafe
+  System.Threading.Tasks.Extensions
+  System.ValueTuple
 
 Offline files added to your copy of Hearthstone (the payload folder). Each comes from the release archive named here,
 checked by SHA-256 when SoloStone is built (installer\loader-inputs.json lists every file and its hash).

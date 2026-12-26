@@ -15,7 +15,10 @@ namespace SoloStone
     internal sealed class WinePrefix
     {
         internal readonly string Path, Wine;
-        internal WinePrefix(string path,string wine) { Path=Unix(path); Wine=wine; }
+        internal readonly ProtonSpec Proton;
+        internal WinePrefix(string path,string wine,ProtonSpec proton=null) { Path=Unix(path); Wine=wine; Proton=proton; }
+        internal static WinePrefix ForProton(ProtonSpec proton)
+            => new WinePrefix(System.IO.Path.Combine(proton.CompatDataPath,"pfx"),System.IO.Path.Combine(proton.ProtonDir,"proton"),proton);
         internal string DriveC => System.IO.Path.Combine(Path,"drive_c");
         internal bool Exists => File.Exists(System.IO.Path.Combine(Path,"system.reg"));
         // True only when the prefix exists, has a usable user folder and holds an install record.
@@ -38,7 +41,9 @@ namespace SoloStone
         internal string LocalLow => System.IO.Path.Combine(DriveC,"users",User,"AppData","LocalLow");
         internal string Root => System.IO.Path.Combine(LocalData,"SoloStone");
         internal string SaveRoot => PublicNames.SaveRoot(LocalData);
-        internal string Server => Sibling("wineserver");
+        internal string Server => Proton!=null
+            ? System.IO.Path.Combine(Proton.ProtonDir,"files","bin","wineserver")
+            : Sibling("wineserver");
         string Sibling(string name) {
             string dir=System.IO.Path.GetDirectoryName(Wine);
             string beside=string.IsNullOrEmpty(dir)?null:System.IO.Path.Combine(dir,name);
@@ -75,6 +80,7 @@ namespace SoloStone
         internal static readonly string[] DxvkFiles={"d3d11.dll","dxgi.dll"};
         internal static bool DxvkWanted => Environment.GetEnvironmentVariable("SOLOSTONE_DXVK")!="0";
         internal bool InstallDxvk(string bundle) {
+            if(Proton!=null) return false; // Proton manages its own DXVK in the compat prefix.
             string from=System.IO.Path.Combine(bundle,"dxvk");
             if(!DxvkWanted || !DxvkFiles.All(name=>File.Exists(System.IO.Path.Combine(from,name)))) return false;
             string system32=System.IO.Path.Combine(DriveC,"windows","system32");
@@ -101,6 +107,20 @@ namespace SoloStone
             File.Copy(source,target+".solostone-tmp",true); File.Move(target+".solostone-tmp",target,true);
         }
         internal Dictionary<string,string> Variables(bool game,bool dxvk=false) {
+            if(Proton!=null) {
+                var protonEnv=new Dictionary<string,string> {
+                    ["WINEPREFIX"]=Path,
+                    ["STEAM_COMPAT_CLIENT_INSTALL_PATH"]=Proton.SteamRoot,
+                    ["STEAM_COMPAT_DATA_PATH"]=Proton.CompatDataPath,
+                    ["SteamAppId"]=Environment.GetEnvironmentVariable("SteamAppId")??"0",
+                    ["SteamGameId"]=Environment.GetEnvironmentVariable("SteamGameId")??"0",
+                    // winhttp: Doorstop, which loads BepInEx. Proton manages its own d3d11/dxgi DXVK.
+                    ["WINEDLLOVERRIDES"]="winemenubuilder.exe=d"+(game?";winhttp=n,b":""),
+                };
+                if(Proton.DeckMode) protonEnv["SOLOSTONE_STEAM_DECK"]="1";
+                if(Environment.GetEnvironmentVariable("WINEDEBUG")==null) protonEnv["WINEDEBUG"]="-all";
+                return protonEnv;
+            }
             var env=new Dictionary<string,string> {
                 ["WINEPREFIX"]=Path,
                 // winemenubuilder would add launcher entries that start the game outside the namespace. Mono and Gecko are not needed:
@@ -114,6 +134,20 @@ namespace SoloStone
         // dxvkLog: the game's spelling of the folder for DXVK's log, which also turns DXVK on. Null keeps Wine's own Direct3D.
         // Not params: with both overloads params, Start(path,false,"wineboot","--init") binds here and Wine loses "wineboot".
         internal ProcessStartInfo Start(string workingDirectory,bool game,string dxvkLog,string[] arguments) {
+            if(Proton!=null) {
+                var pcmd=Sandbox.ProtonCommand;
+                var pstart=new ProcessStartInfo(pcmd[0]) { UseShellExecute=false, WorkingDirectory=workingDirectory };
+                foreach(string part in pcmd.Skip(1)) pstart.ArgumentList.Add(part);
+                pstart.ArgumentList.Add(Proton.SniperEntry);
+                pstart.ArgumentList.Add("--verb=waitforexitandrun");
+                pstart.ArgumentList.Add("--");
+                pstart.ArgumentList.Add(Wine);
+                pstart.ArgumentList.Add("waitforexitandrun");
+                foreach(string part in arguments) pstart.ArgumentList.Add(part);
+                foreach(var row in Variables(game,false)) pstart.Environment[row.Key]=row.Value;
+                if(dxvkLog!=null) pstart.Environment["DXVK_LOG_PATH"]=dxvkLog;
+                return pstart;
+            }
             var start=new ProcessStartInfo(Sandbox.Command[0]) { UseShellExecute=false, WorkingDirectory=workingDirectory };
             foreach(string part in Sandbox.Command.Skip(1)) start.ArgumentList.Add(part);
             start.ArgumentList.Add(Wine);
@@ -131,16 +165,28 @@ namespace SoloStone
             foreach(var row in start.Environment) wrapped.Environment[row.Key]=row.Value;
             return wrapped;
         }
-        internal ProcessStartInfo CreateStart() => Start(Path,false,"wineboot","--init");
+        internal ProcessStartInfo CreateStart() => Proton!=null
+            ? Start(Proton.CompatDataPath,false,"cmd.exe","/c","exit","0")
+            : Start(Path,false,"wineboot","--init");
         // A new prefix is made inside the namespace too, so no wineserver for it ever had network.
         internal void Create(Action<string> progress) {
             if(ServerRunning()) throw new InvalidOperationException(ServerRunningMessage);
+            if(Proton!=null) Directory.CreateDirectory(Proton.CompatDataPath);
             Directory.CreateDirectory(Path);
-            progress("Creating SoloStone's Wine prefix in "+Path+"…");
+            progress("Creating SoloStone's "+(Proton!=null?"Proton":"Wine")+" prefix in "+Path+"…");
             int exit;
             using(var boot=Process.Start(CreateStart())) { boot.WaitForExit(); exit=boot.ExitCode; }
             WaitServer(); // The registry files are written when the server exits.
-            if(exit!=0 || !Exists) throw new InvalidOperationException("Wine could not create SoloStone's prefix (exit "+exit+").");
+            if(Proton!=null && Exists) Directory.CreateDirectory(System.IO.Path.Combine(DriveC,"users","steamuser","AppData","Local"));
+            if(exit!=0 || !Exists) throw new InvalidOperationException((Proton!=null?"Proton":"Wine")+" could not create SoloStone's prefix (exit "+exit+").");
+        }
+        // Stops a leftover wineserver for this prefix (e.g. left running outside the network namespace by winecfg/protontricks).
+        // Call only after confirming no Hearthstone process is running.
+        internal void CleanupStaleServer() {
+            if(Proton==null || !ServerRunning()) return;
+            KillServer();
+            for(int i=0;i<20 && ServerRunning();i++) System.Threading.Thread.Sleep(250);
+            if(ServerRunning()) throw new InvalidOperationException(ServerRunningMessage);
         }
         // Waits for the prefix's wineserver to exit, so the next start makes a new one inside a new namespace.
         internal void WaitServer() {
@@ -184,17 +230,25 @@ namespace SoloStone
     // The network namespace. unshare (util-linux) first; bwrap where unshare may not create user namespaces (Ubuntu's AppArmor allows bwrap).
     internal static class Sandbox
     {
+        static readonly string[] BwrapChoice=new[]{"bwrap","--dev-bind","/","/","--unshare-net","--die-with-parent","--"};
         static readonly string[][] Choices={
             new[]{"unshare","--user","--map-current-user","--net","--"},
-            new[]{"bwrap","--dev-bind","/","/","--unshare-net","--die-with-parent","--"},
+            BwrapChoice,
         };
-        static string[] chosen;
+        static string[] chosen, protonChosen;
         // Tests set it, so building a command needs no namespace on the test host; null probes again.
         internal static string[] Command { get {
             if(chosen!=null) return chosen;
             foreach(var choice in Choices) if(Works(choice)) return chosen=choice;
             throw new InvalidOperationException("SoloStone could not create a network namespace, so it can't start the game without network. Install util-linux (unshare) or bubblewrap (bwrap), and allow unprivileged user namespaces.");
         } set => chosen=value; }
+        // SteamLinuxRuntime_sniper uses pressure-vessel, which needs bubblewrap (bwrap) rather than bare unshare.
+        internal static string[] ProtonCommand { get {
+            if(protonChosen!=null) return protonChosen;
+            if(Works(BwrapChoice)) return protonChosen=BwrapChoice;
+            throw new InvalidOperationException("SoloStone needs bubblewrap (bwrap) with user namespaces to run Proton without network.");
+        } set => protonChosen=value; }
+        internal static bool HasBwrap() => Works(BwrapChoice);
         static bool Works(string[] choice) {
             var start=new ProcessStartInfo(choice[0]) { UseShellExecute=false, RedirectStandardError=true, RedirectStandardOutput=true };
             foreach(string part in choice.Skip(1)) start.ArgumentList.Add(part);

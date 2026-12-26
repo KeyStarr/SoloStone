@@ -8,20 +8,47 @@ using System.Threading;
 
 namespace SoloStone
 {
-    // Where this player's prefix is and which Wine runs it. Setup writes it; every other command reads it.
+    // Where this player's prefix is and which Wine or Proton runs it. Setup writes it; every other command reads it.
     [DataContract] internal sealed class LinuxConfig
     {
         [DataMember(Name="schema")] public int Schema=1;
         [DataMember(Name="prefix")] public string Prefix;
         [DataMember(Name="wine")] public string Wine;
+        [DataMember(Name="runtime", EmitDefaultValue=false)] public string Runtime;
+        [DataMember(Name="steam", EmitDefaultValue=false)] public string Steam;
+        [DataMember(Name="proton", EmitDefaultValue=false)] public string Proton;
+        [DataMember(Name="sniper", EmitDefaultValue=false)] public string Sniper;
+        [DataMember(Name="compatData", EmitDefaultValue=false)] public string CompatData;
+        [DataMember(Name="deckMode", EmitDefaultValue=false)] public bool DeckMode;
+        static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         static string ConfigHome => Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is string x && x.StartsWith("/") ? x
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".config");
+            : Path.Combine(Home,".config");
         internal static string DataHome => Environment.GetEnvironmentVariable("XDG_DATA_HOME") is string x && x.StartsWith("/") ? x
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".local","share");
+            : Path.Combine(Home,".local","share");
         internal static string FilePath => Path.Combine(ConfigHome,"solostone","linux.json");
         internal static string DefaultPrefix => Path.Combine(DataHome,"SoloStone","prefix");
+        internal static string DefaultDeckCompatData => Path.Combine(Home,"Games","SoloStone","compat");
+        internal bool IsProton => string.Equals(Runtime,"proton",StringComparison.OrdinalIgnoreCase);
         internal static LinuxConfig Load() => File.Exists(FilePath) ? Json.Read<LinuxConfig>(FilePath) : null;
         internal void Save() { Directory.CreateDirectory(Path.GetDirectoryName(FilePath)); Json.Save(FilePath,this); }
+        internal WinePrefix ToPrefix() {
+            if(!IsProton) return new WinePrefix(Prefix,Wine);
+            string protonDir=Proton;
+            if(string.IsNullOrWhiteSpace(protonDir)) throw new InvalidOperationException("Proton path is missing from linux.json. Run solostone setup --steam-deck again.");
+            string sniper=Sniper;
+            if(string.IsNullOrWhiteSpace(sniper)) throw new InvalidOperationException("SteamLinuxRuntime_sniper path is missing from linux.json. Run solostone setup --steam-deck again.");
+            string steam=Steam??ProtonRuntime.FindSteamRoot(Home);
+            string compat=CompatData??Path.GetDirectoryName(Path.GetFullPath(Prefix).TrimEnd('/'));
+            var spec=new ProtonSpec {
+                SteamRoot=steam,
+                ProtonName=Path.GetFileName(protonDir.TrimEnd('/')),
+                ProtonDir=protonDir,
+                SniperEntry=sniper,
+                CompatDataPath=compat,
+                DeckMode=DeckMode,
+            };
+            return WinePrefix.ForProton(spec);
+        }
         // A command name is looked up on PATH now, so a later PATH change can't swap the Wine that runs the game.
         internal static string FindWine(string wine) {
             if(wine.Contains('/')) { string full=Path.GetFullPath(wine); if(File.Exists(full)) return full; }
@@ -85,7 +112,15 @@ namespace SoloStone
             else if(images.Contains("hearthstone.exe")) failures.Add(ClientPolicy.GameRunning);
             return failures.ToArray();
         }
-        internal static void RequireIdle(WinePrefix prefix) { foreach(string failure in IdleFailures(prefix)) throw new InvalidOperationException(failure); }
+        internal static void RequireIdle(WinePrefix prefix,bool allowStaleProtonServer=false) {
+            if(allowStaleProtonServer && prefix.Proton!=null) {
+                var images=WineImages();
+                foreach(string failure in IdleFailures(images,false,prefix.ServerRunningMessage)) throw new InvalidOperationException(failure);
+                prefix.CleanupStaleServer();
+                return;
+            }
+            foreach(string failure in IdleFailures(prefix)) throw new InvalidOperationException(failure);
+        }
         // The Windows program names of this account's Wine processes, lower case. Wine puts the image path in argv[0].
         static HashSet<string> WineImages() {
             var names=new HashSet<string>(StringComparer.Ordinal);
@@ -104,7 +139,7 @@ namespace SoloStone
         // No network from here on: the game runs in the namespace, and the plugin refuses to start if it can see any interface but loopback.
         // confirm: asks the player about a client warning (the menu entry's dialog); null leaves it to --accept-warning.
         internal static int Launch(WinePrefix prefix,InstallRecord record,string bundle,UpdateEngine engine,bool acceptWarning,Action<string> progress,Func<string,bool> confirm=null) {
-            RequireIdle(prefix); Safety.Destinations(record,Registered);
+            RequireIdle(prefix,allowStaleProtonServer:true); Safety.Destinations(record,Registered);
             engine.RequireReadableJournal();
             string reports=Path.Combine(record.Root,"reports"); Safety.NoLinks(reports); Directory.CreateDirectory(reports);
             // Wine, Unity and DXVK write hundreds of lines to the console; the terminal keeps the launcher's own messages.
@@ -143,6 +178,7 @@ namespace SoloStone
                 var start=WinePrefix.OutputTo(prefix.Start(record.Client,true,prefix.InstallDxvk(bundle)?prefix.ToWine(reports):null,arguments.ToArray()),output);
                 var bootLog=ClientLogProgress.Baseline(Path.Combine(reports,"Unity.log"));
                 DateTime started=DateTime.UtcNow; progress("Starting SoloStone…");
+                using(var raiser=previous!=null && prefix.Proton!=null && prefix.Proton.DeckMode ? SteamDeckIntegration.StartGamescopeRaiser(progress) : null)
                 using(var client=Process.Start(start)) {
                     try {
                         bool timedOut;

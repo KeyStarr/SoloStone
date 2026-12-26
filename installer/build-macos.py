@@ -31,6 +31,23 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 INSTALLER = ROOT / "installer"
 MAC_LOADER_LIST = INSTALLER / "loader-inputs.macos.json"
+WIN_LOADER_LIST = INSTALLER / "loader-inputs.json"
+WIN_DOORSTOP_CONFIG = (
+    "[General]\r\nenabled=true\r\ntarget_assembly=BepInEx\\core\\BepInEx.Preloader.dll\r\n"
+    "redirect_output_log=false\r\nignore_disable_switch=false\r\n\r\n"
+    "[UnityMono]\r\ndll_search_path_override=BepInEx\\unstripped_corlib\r\n"
+)
+DECK_MANDATORY_PAYLOAD_FILES = (
+    "winhttp.dll",
+    "doorstop_config.ini",
+    "client.config",
+    "BepInEx/core/BepInEx.dll",
+    "BepInEx/core/BepInEx.Preloader.dll",
+    "BepInEx/core/0Harmony.dll",
+    "BepInEx/unstripped_corlib/mscorlib.dll",
+    "BepInEx/plugins/SoloStone.Plugin.dll",
+    "BepInEx/plugins/SabberStoneCore.dll",
+)
 
 sys.path.insert(0, str(INSTALLER))
 import stage  # noqa: E402
@@ -114,6 +131,187 @@ def plugin_build_command(dotnet, refs: Path, artifacts_path: Path):
         "--artifacts-path", artifacts_path,
         *stage.no_machine_paths(),
     ]
+
+
+def deck_plugin_build_command(dotnet, refs: Path, artifacts_path: Path):
+    """dotnet build for the Windows/Proton plugin bundled for Steam Deck deployment (no -p:MacClient=true)."""
+    return [
+        dotnet, "build", ROOT / "plugin" / "OfflineProbe.csproj",
+        "-c", "Debug",
+        "-p:EngineSource=true",
+        "-p:Installer=true",
+        f"-p:GameReferences={refs / 'game'}",
+        f"-p:BepInExReferences={refs / 'bepinex'}",
+        "-p:NuGetAudit=false",
+        "--artifacts-path", artifacts_path,
+        *stage.no_machine_paths(),
+    ]
+
+
+def verify_deck_bundle(deck_dir: Path):
+    """Verify the Windows/Proton Steam Deck bundle (solostone + deck-manifest.json + Windows payload.json/payload/)."""
+    solostone = deck_dir / "solostone"
+    if not solostone.is_file() or solostone.is_symlink():
+        raise RuntimeError(f"Deck bundle is missing solostone binary: {solostone}")
+    traces = stage.has_hook_traces(solostone)
+    if traces:
+        raise RuntimeError(f"Bundled Steam Deck launcher contains test-hook traces: {', '.join(traces)}")
+
+    manifest_path = deck_dir / "deck-manifest.json"
+    if not manifest_path.is_file() or manifest_path.is_symlink():
+        raise RuntimeError(f"Deck bundle is missing deck-manifest.json: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("schema") != 1 or not isinstance(manifest.get("solostoneSha256"), str):
+        raise RuntimeError(f"Deck bundle deck-manifest.json is invalid: {manifest_path}")
+    actual_bin = sha256(solostone).upper()
+    if actual_bin != manifest["solostoneSha256"].upper():
+        raise RuntimeError(f"Deck bundle solostone hash mismatch ({actual_bin} != {manifest['solostoneSha256']})")
+    icon = deck_dir / "solostone.png"
+    icon_sha = manifest.get("iconSha256")
+    if icon.is_file() and isinstance(icon_sha, str) and icon_sha:
+        if sha256(icon).upper() != icon_sha.upper():
+            raise RuntimeError("Deck bundle solostone.png hash mismatch")
+    steam_art = manifest.get("steamArt")
+    if isinstance(steam_art, dict):
+        art_dir = deck_dir / "steam-art"
+        for name, expected_sha in steam_art.items():
+            safe = safe_payload_rel(name, manifest_path)
+            art_file = art_dir / safe
+            if art_file.is_symlink() or not art_file.is_file():
+                raise RuntimeError(f"Deck bundle Steam artwork missing or is a symlink: {name}")
+            if not isinstance(expected_sha, str) or not HEX64.fullmatch(expected_sha):
+                raise RuntimeError(f"Deck bundle deck-manifest.json has a non-SHA-256 hash for steamArt/{name}")
+            if sha256(art_file).upper() != expected_sha.upper():
+                raise RuntimeError(f"Deck bundle Steam artwork hash mismatch: {name}")
+
+    payload_path = deck_dir / "payload.json"
+    payload_dir = deck_dir / "payload"
+    if not payload_path.is_file() or not payload_dir.is_dir():
+        raise RuntimeError(f"Deck bundle is missing payload.json or payload/: {deck_dir}")
+    payload = json.loads(payload_path.read_text(encoding="utf-8"))
+    files_map = payload.get("files")
+    if not isinstance(files_map, dict) or not files_map:
+        raise RuntimeError(f"Deck bundle payload.json lists no files: {payload_path}")
+    for rel in DECK_MANDATORY_PAYLOAD_FILES:
+        if not files_map.get(rel):
+            raise RuntimeError(f"Deck bundle payload.json is missing mandatory Windows file: {rel}")
+    resolved_payload = payload_dir.resolve()
+    for rel, expected in files_map.items():
+        safe = safe_payload_rel(rel, payload_path)
+        item = payload_dir / safe
+        if item.is_symlink() or not item.is_file():
+            raise RuntimeError(f"Deck bundle payload file missing or is a symlink: {rel}")
+        try:
+            item.resolve().relative_to(resolved_payload)
+        except ValueError:
+            raise RuntimeError(f"Deck bundle payload.json has an unsafe file path: {rel!r}")
+        if not isinstance(expected, str) or not HEX64.fullmatch(expected):
+            raise RuntimeError(f"Deck bundle payload.json has a non-SHA-256 hash for {rel}: {expected!r}")
+        if sha256(item).upper() != expected.upper():
+            raise RuntimeError(f"Deck bundle payload file hash mismatch: {rel}")
+    check_plugin_no_hooks(payload_dir / "BepInEx" / "plugins" / "SoloStone.Plugin.dll")
+    print(f"deck bundle ok: {len(files_map)} Windows payload files + solostone verified")
+
+
+def assemble_deck_bundle(
+    dotnet,
+    out_dir: Path,
+    deck_dir: Path,
+    version: str,
+    revision: str,
+    repo: str,
+    refs: Path,
+    loader_cache=None,
+    prebuilt_deck_bundle=None,
+):
+    """Assemble Contents/Resources/deck/ for Steam Deck deploy/export from macOS."""
+    if deck_dir.exists():
+        shutil.rmtree(deck_dir)
+    if prebuilt_deck_bundle:
+        src = Path(prebuilt_deck_bundle).resolve()
+        if not src.is_dir():
+            raise RuntimeError(f"--deck-bundle folder not found: {src}")
+        shutil.copytree(src, deck_dir)
+        verify_deck_bundle(deck_dir)
+        return
+
+    deck_work = out_dir / ".deck-build"
+    if deck_work.exists():
+        shutil.rmtree(deck_work)
+    deck_work.mkdir(parents=True)
+    try:
+        deck_dir.mkdir(parents=True, exist_ok=True)
+        # 1. Build Linux/Steam Deck launcher binary + icon + steam-art + deck-manifest.json
+        stage.build_deck_launcher(dotnet, deck_work / "launcher", deck_work / "launcher-stage", hooks=False)
+        for name in ("solostone", "solostone.png", "deck-manifest.json"):
+            src = deck_work / "launcher-stage" / "deck" / name
+            if src.is_file():
+                shutil.copy2(src, deck_dir / name)
+        art_src = deck_work / "launcher-stage" / "deck" / "steam-art"
+        if art_src.is_dir():
+            shutil.copytree(art_src, deck_dir / "steam-art")
+        if os.name != "nt":
+            (deck_dir / "solostone").chmod(0o755)
+
+        # 2. Fetch & verify Windows loader files
+        win_loader_stage = deck_work / "win-loader"
+        fetch_cmd = [sys.executable, INSTALLER / "loader_inputs.py", "fetch", "--list", WIN_LOADER_LIST, "--out", win_loader_stage]
+        if loader_cache:
+            fetch_cmd += ["--cache", loader_cache]
+        run(fetch_cmd)
+        payload_dir = deck_dir / "payload"
+        payload_dir.mkdir(parents=True, exist_ok=True)
+        for item in win_loader_stage.rglob("*"):
+            if item.is_file() and item.name != ".solostone-loader":
+                dst = payload_dir / item.relative_to(win_loader_stage)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(item, dst)
+
+        # 3. Build Windows/Proton plugin (without -p:MacClient=true)
+        plugin_artifacts = deck_work / "win-plugin"
+        run(deck_plugin_build_command(dotnet, refs, plugin_artifacts))
+        plugins = list((plugin_artifacts / "bin" / "OfflineProbe").rglob("SoloStone.Plugin.dll"))
+        if len(plugins) != 1:
+            raise RuntimeError(f"Expected exactly one Windows/Proton Deck plugin build, found {len(plugins)}")
+        plugin_dll = plugins[0]
+        check_plugin_no_hooks(plugin_dll)
+        plugins_dst = payload_dir / "BepInEx" / "plugins"
+        plugins_dst.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(plugin_dll, plugins_dst / "SoloStone.Plugin.dll")
+        shutil.copy2(plugin_dll.parent / "SabberStoneCore.dll", plugins_dst / "SabberStoneCore.dll")
+        shutil.copy2(ROOT / "client.config", payload_dir / "client.config")
+        (payload_dir / "doorstop_config.ini").write_bytes(WIN_DOORSTOP_CONFIG.encode("ascii"))
+
+        # 4. Write Windows payload.json, release.json, and legal texts
+        win_meta = json.loads(WIN_LOADER_LIST.read_text(encoding="utf-8"))
+        files_map = {
+            item.relative_to(payload_dir).as_posix(): sha256(item).upper()
+            for item in sorted(payload_dir.rglob("*"))
+            if item.is_file()
+        }
+        payload_json = {
+            "schema": 1,
+            "bepInExVersion": win_meta["bepInExVersion"],
+            "doorstopVersion": win_meta["doorstopVersion"],
+            "sourceRevision": revision,
+            "engineSha256": files_map["BepInEx/plugins/SabberStoneCore.dll"],
+            "pluginSha256": files_map["BepInEx/plugins/SoloStone.Plugin.dll"],
+            "files": files_map,
+        }
+        (deck_dir / "payload.json").write_text(json.dumps(payload_json, indent=2) + "\n", encoding="ascii")
+        release = {"schema": 1, "version": version, "saveSchema": stage.save_schema(), "sourceRevision": revision}
+        (deck_dir / "release.json").write_text(json.dumps(release, indent=1) + "\n", encoding="ascii")
+        shutil.copy2(INSTALLER / "NOTICE.txt", deck_dir / "NOTICE.txt")
+        for name in ("LICENSE", "LICENSE-ADDITIONAL-PERMISSION.md", "NOTICE"):
+            src = ROOT / name
+            if src.is_file():
+                shutil.copy2(src, deck_dir / name)
+        if (ROOT / "LICENSES").is_dir():
+            shutil.copytree(ROOT / "LICENSES", deck_dir / "LICENSES")
+        write_source_txt(deck_dir, version, repo, revision)
+        verify_deck_bundle(deck_dir)
+    finally:
+        shutil.rmtree(deck_work, ignore_errors=True)
 
 
 def launcher_publish_command(dotnet, rid, out_dir, root_key, signing_key, repo, seq_floor):
@@ -509,6 +707,8 @@ def main():
     parser.add_argument("--skip-launcher-build", action="store_true", help="Reuse already-published launcher dir")
     parser.add_argument("--published-launcher", default=None, help="Path to pre-published launcher directory")
     parser.add_argument("--staged-app", default=None, help="Existing SoloStone.app to verify/sign/package as .dmg on macOS")
+    parser.add_argument("--deck-bundle", default=None, help="Pre-staged Windows/Proton Steam Deck bundle folder to copy into Contents/Resources/deck/")
+    parser.add_argument("--no-deck", action="store_true", help="Skip bundling the Steam Deck launcher and Windows/Proton payload")
     parser.add_argument("--dmg", action="store_true", help="Package SoloStone.app into a compressed .dmg (macOS only)")
     parser.add_argument("--sign-identity", default="-", help="macOS codesign identity (default '-' for ad-hoc)")
     parser.add_argument("--keychain", default=None, help="Optional macOS keychain path containing --sign-identity")
@@ -665,6 +865,20 @@ def main():
         if (ROOT / "LICENSES").is_dir():
             shutil.copytree(ROOT / "LICENSES", legal_dir / "LICENSES")
         write_source_txt(legal_dir, args.version, args.repo, revision)
+
+        # 6. Bundle Steam Deck launcher + Windows/Proton payload into Contents/Resources/deck/
+        if not args.no_deck:
+            assemble_deck_bundle(
+                args.dotnet,
+                out_dir,
+                resources_dir / "deck",
+                args.version,
+                revision,
+                args.repo,
+                refs,
+                loader_cache=args.loader_cache,
+                prebuilt_deck_bundle=args.deck_bundle,
+            )
 
         shutil.rmtree(loader_stage, ignore_errors=True)
         print(f"Built {app_dir} ({args.rid}, {len(files_map)} payload files)")

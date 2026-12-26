@@ -53,6 +53,13 @@ namespace SoloStone
         public const string RollBack = "Roll back";
         public const string BackUpSaves = "Back up saves…";
         public const string RestoreSaves = "Restore saves…";
+        public const string SteamDeck = "Steam Deck…";
+        public const string SteamDeckTitle = "Deploy to Steam Deck";
+        public const string SteamDeckTabSsh = "Over Wi-Fi / LAN (SSH)";
+        public const string SteamDeckTabExport = "Export Package (USB / LocalSend)";
+        public const string SteamDeckIncludeSaves = "Copy my PC saves to Steam Deck (backs up existing Deck saves first)";
+        public const string SteamDeckSshHint = "One-time setup on your Steam Deck:\r\n1. Switch to Desktop Mode and open Konsole.\r\n2. Run: passwd && sudo systemctl enable --now sshd\r\n3. Enter your Deck password below, click Check Steam Deck, then Deploy.";
+        public const string SteamDeckExportHint = "Exports a self-contained SoloStone-SteamDeck folder you can copy to an exFAT USB drive / microSD card or send with LocalSend.\r\nIn Desktop Mode on your Deck, open the folder and double-click \"Install SoloStone on Steam Deck.desktop\".";
         public const string RestoreSavesTitle = "Restore saves";
         public const string RestoreBackup = "Restore backup";
         public const string ChooseSaveBackup = "Choose a save backup to restore.";

@@ -429,8 +429,10 @@ namespace SoloStone
 #else
         internal static bool IsMacOS => Path.DirectorySeparatorChar == '/' && Directory.Exists("/System/Library/CoreServices");
 #endif
-        public void Verify(string folder) {
-            bool loaderOk = IsMacOS ? Files != null && Files.ContainsKey("libdoorstop.dylib")
+        public void Verify(string folder) => Verify(folder, IsMacOS);
+        public void VerifyWindows(string folder) => Verify(folder, macOS: false);
+        void Verify(string folder, bool macOS) {
+            bool loaderOk = macOS ? Files != null && Files.ContainsKey("libdoorstop.dylib")
                 : Files != null && Files.ContainsKey("winhttp.dll") && Files.ContainsKey("doorstop_config.ini");
             if (Schema!=1 || string.IsNullOrEmpty(DoorstopVersion) || string.IsNullOrEmpty(SourceRevision)
                 || !loaderOk

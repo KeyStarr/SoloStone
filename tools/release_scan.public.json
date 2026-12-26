@@ -39,6 +39,30 @@
       "count": 1
     },
     {
+      "path": "installer/assets/steam/capsule.jpg",
+      "rule": "media",
+      "reason": "Original SoloStone Steam Deck library capsule art (600x900) derived from the SoloStone banner and mascot.",
+      "count": 1
+    },
+    {
+      "path": "installer/assets/steam/wide.jpg",
+      "rule": "media",
+      "reason": "Original SoloStone Steam Deck wide tile art (920x430) derived from the SoloStone banner and mascot.",
+      "count": 1
+    },
+    {
+      "path": "installer/assets/steam/hero.jpg",
+      "rule": "media",
+      "reason": "Original SoloStone Steam Deck hero banner art (1920x620) derived from the SoloStone banner and mascot.",
+      "count": 1
+    },
+    {
+      "path": "installer/assets/steam/logo.png",
+      "rule": "media",
+      "reason": "Original SoloStone Steam Deck transparent title logo (960x271) derived from the SoloStone banner.",
+      "count": 1
+    },
+    {
       "path": "plugin/NativeProfileSelector.cs",
       "rule": "phrase-all-cards",
       "text": "\"All\u0020cards owned\"",

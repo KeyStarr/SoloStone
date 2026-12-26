@@ -250,6 +250,16 @@ def icon(app):
     (app / 'solostone.png').write_bytes(best[1])
 
 
+def steam_art(app):
+    """Branded Steam Deck Gaming Mode artwork (capsule, wide tile, hero banner, transparent logo)."""
+    src_dir = INSTALLER / 'assets' / 'steam'
+    dst_dir = app / 'steam-art'
+    dst_dir.mkdir(exist_ok=True)
+    for name in stage.STEAM_ART_FILES:
+        src = regular(src_dir / name)
+        shutil.copyfile(src, dst_dir / name)
+
+
 def output_folder(out, version):
     """<out>/SoloStone-linux-<version>, empty, with the marker in it. Refuses a version that isn't one, and a folder there that
     this script didn't make."""
@@ -304,6 +314,7 @@ def main():
     dxvk(app, args.cache or None)
     imgui_font(app, args.cache or None)
     icon(app)
+    steam_art(app)
     shutil.copyfile(staged / 'release.json', app / 'release.json')
     shutil.copyfile(staged / 'NOTICE.txt', app / 'NOTICE.txt')
     for name in LEGAL:
