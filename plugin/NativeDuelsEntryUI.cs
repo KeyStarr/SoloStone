@@ -23,7 +23,6 @@ internal static class NativeDuelsEntryUI
 
     internal static bool IsOpen => widget != null;
     internal static GameObject RootObject => widget?.gameObject;
-    internal static bool ChoiceHandled { get; private set; }
 
     internal static void Initialize(ManualLogSource logger) => log = logger;
 

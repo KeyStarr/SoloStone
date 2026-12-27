@@ -41,6 +41,8 @@ internal static class NativeDuelsMode
     private static string activeFightId;
     private static NativeMatch activeFightMatch;
     private static bool fightSettled;
+    private static int continuedFrame = -1;
+    private static int endScreenSaveAttempts;
     private static string failedFightId;
 
     internal static bool Enabled
@@ -183,6 +185,9 @@ internal static class NativeDuelsMode
         activeFightMatch = null;
         fightSettled = false;
         FlushFailedStart();
+        UIStatus.Get()?.AddError("Could not start Duels match: " + error?.Message);
+        if (SceneMgr.IsInitialized() && (SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE || SceneMgr.Get().IsTransitionNowOrPending()))
+            Open(showLobby: false);
     }
 
     internal static bool InterruptFight(NativeMatch match, bool leftGameplay, bool disconnected)
@@ -191,11 +196,13 @@ internal static class NativeDuelsMode
             return false;
         if (fightSettled)
         {
+            if (!leftGameplay) return false;
             activeFightId = null;
             activeFightMatch = null;
             fightSettled = false;
             return true;
         }
+        if (match.Game?.State == SabberStoneCore.Enums.State.COMPLETE) return false;
         log?.LogWarning("DUELS fight interrupted id=" + activeFightId + " leftGameplay=" + leftGameplay + " disconnected=" + disconnected);
         failedFightId = activeFightId;
         activeFightId = null;
@@ -222,11 +229,18 @@ internal static class NativeDuelsMode
         if ((int)key == definition.Client.ServerKey)
         {
             RunState run = profile.RunOf(definition);
-            int health = run == null ? definition.BaseHealth : engine.FightStartHealth(run);
+            RunState activeRun = run != null && run.Status == RunStatus.Active ? run : null;
+            int health = activeRun == null ? definition.BaseHealth : engine.FightStartHealth(activeRun);
             var wins = profile.RunWins(definition).Select(w => new RunClassWinCount { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs });
-            var projected = RunSaveData.Project(definition, run, wins, health, Dbf, ClassId, HeroHealth)
+            var projected = RunSaveData.Project(definition, activeRun, wins, health, Dbf, ClassId, HeroHealth)
                 .ToDictionary(kv => kv.Key, kv => kv.Value);
-            if (run == null && !string.IsNullOrEmpty(draftClass) && !string.IsNullOrEmpty(draftHero))
+            if (activeRun != null && !string.IsNullOrEmpty(activeRun.HeroPower))
+            {
+                int powerDbf = Dbf(activeRun.HeroPower);
+                if (powerDbf > 0)
+                    projected[RunSaveData.CurrentHeroPower] = projected[RunSaveData.HeroPowerId] = new long[] { powerDbf };
+            }
+            if (activeRun == null && !string.IsNullOrEmpty(draftClass) && !string.IsNullOrEmpty(draftHero))
             {
                 projected[RunSaveData.DeckClass] = new long[] { ClassId(draftClass) };
                 projected[RunSaveData.HeroCardDbId] = new long[] { Dbf(draftHero) };
@@ -234,8 +248,8 @@ internal static class NativeDuelsMode
                 projected[RunSaveData.ScenarioId] = new long[] { definition.Client.Scenario };
             }
             values = projected;
-            log?.LogInfo("DUELS serve key=" + key + " run=" + (run == null ? "draft:" + (draftClass ?? "none") : run.Status + " " + run.BossesDefeated + "-" + run.Losses
-                + " offer=" + (run.Offer?.Kind.ToString() ?? "-")));
+            log?.LogInfo("DUELS serve key=" + key + " run=" + (activeRun == null ? "draft:" + (draftClass ?? "none") : activeRun.Status + " " + activeRun.BossesDefeated + "-" + activeRun.Losses
+                + " offer=" + (activeRun.Offer?.Kind.ToString() ?? "-")));
         }
         else
         {
@@ -373,6 +387,7 @@ internal static class NativeDuelsMode
             activeFightId = fight.Id;
             activeFightMatch = prepared;
             fightSettled = false;
+            endScreenSaveAttempts = 0;
             ClientBridge.StartRunMatch(prepared, "duels:" + fight.Id, scenario);
         }
         catch
@@ -622,8 +637,19 @@ internal static class NativeDuelsMode
 
         NativeDuelsDeck.Open(draftHero, draftClass, draftHeroPower, draftSignature, definition.StartingDeckSize, legalCards, definition.LegalSets,
             cards => {
-                StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards, heroic: draftHeroic);
-                Open(showLobby: false);
+                try
+                {
+                    StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards, heroic: draftHeroic);
+                }
+                catch (Exception error)
+                {
+                    log?.LogError("DUELS start run failed: " + error);
+                    UIStatus.Get()?.AddError("Could not start Duels run: " + error.Message);
+                }
+                finally
+                {
+                    Open(showLobby: false);
+                }
             },
             () => Open(showLobby: false));
         return false;
@@ -997,16 +1023,24 @@ internal static class NativeDuelsMode
 
     private static bool EndScreenContinue()
     {
+        if (continuedFrame == UnityEngine.Time.frameCount) return false;
         if (!OwnsMatch) return true;
         if (!fightSettled && activeFightMatch != null)
         {
+            endScreenSaveAttempts++;
             Observe(activeFightMatch);
-            if (!fightSettled)
+            if (!fightSettled && endScreenSaveAttempts < 3)
             {
                 UIStatus.Get()?.AddError("Saving Duels match result failed; please try again.");
                 return false;
             }
+            if (!fightSettled)
+            {
+                log?.LogError("DUELS end screen settlement failed after " + endScreenSaveAttempts + " attempts; returning to Duels.");
+                UIStatus.Get()?.AddError("Could not save Duels result after 3 attempts; returning to Duels.");
+            }
         }
+        continuedFrame = UnityEngine.Time.frameCount;
         LocalLadder.RewardPresentationComplete();
         activeFightId = null;
         activeFightMatch = null;
@@ -1088,7 +1122,12 @@ internal static class NativeDuelsMode
                     .Select(c => c.Id);
             };
             RunAdmission admission = RunAdmission.Evaluate(definition, Playable, Labelled, seasonClassCards);
-            engine = new RunEngine(admission, allowIncomplete: true, report: msg => log?.LogWarning(msg),
+#if SOLOSTONE_RELEASE
+            const bool allowIncomplete = false;
+#else
+            const bool allowIncomplete = true;
+#endif
+            engine = new RunEngine(admission, allowIncomplete: allowIncomplete, report: msg => log?.LogWarning(msg),
                 classPoolPicker: PickSmartBucket, bucketWeighter: WeightDuelsBucket);
             matchmaker = new DuelsMatchmaker(engine, opponentCatalog, CardSetOf);
             log?.LogInfo("DUELS loaded: " + definition.Id + " ready=" + admission.IsReady
