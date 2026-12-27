@@ -209,7 +209,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (c.Hero?.HeroPower != s || c.BoardZone.IsFull) return;
-                            var played = g.CurrentEventData?.EventSource;
+                            var played = t ?? g.CurrentEventData?.EventSource;
                             if (played != null && SoulFragmentCreators.Any(id => played.Card.IsSameCardAs(Cards.FromId(id))))
                                 DuelsCards.Summon(c, Cards.FromId("EX1_319"), s);
                         })
@@ -225,7 +225,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.SUMMON) {
                         TriggerSource = TriggerSource.MINIONS,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (g.CurrentEventData?.EventSource is Minion summoned
+                            if ((t ?? g.CurrentEventData?.EventSource) is Minion summoned
                                 && summoned.Id != s.Id && summoned.IsRace(Race.DEMON) && !summoned.IsDead)
                             {
                                 DuelsCards.ApplyEnchant(g, "PVPDR_022e", s, summoned);
@@ -249,7 +249,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                                 if (!c.HandZone.IsFull) DuelsCards.AddToHand(c, Cards.FromId("PVPDR_SCH_Warlockt2"), s);
                             })
                         },
-                        new Trigger(TriggerType.SUMMON) {
+                        new Trigger(TriggerType.AFTER_SUMMON) {
                             TriggerActivation = TriggerActivation.PLAY,
                             TriggerSource = TriggerSource.SELF,
                             SingleTask = new CustomTask((g, c, s, t, stack) => {
@@ -359,7 +359,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             // Fluctuating Totem (2, 0/3 Totem): Stealth for 1 turn. At the end of your turn, evolve adjacent minions.
             register(65083, "PVPDR_SCH_Shamant2", card => {
                 card.Power = new Power {
-                    Trigger = new Trigger(TriggerType.TURN_END) {
+                    Trigger = TriggerLibrary.SpiritTrigger(new Trigger(TriggerType.TURN_END) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (!(s is Minion self) || self.Zone != c.BoardZone || self.IsDead) return;
@@ -369,7 +369,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             foreach (var neighbor in neighbors)
                                 new TransformMinionTask(EntityType.TARGET, 1).Process(g, c, s, neighbor, stack);
                         })
-                    }
+                    })
                 };
                 DuelsCards.Plain(card);
             });
@@ -429,7 +429,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.MINIONS,
                         OwnerCondition = new SelfCondition(p => p == p.Controller.Hero?.Weapon),
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion summoned) || summoned.IsDead) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion summoned) || summoned.IsDead) return;
                             new DamageTask(1, EntityType.TARGET).Process(g, c, s, summoned, stack);
                             if (!summoned.IsDead)
                                 DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Warriort2e1", s, summoned);

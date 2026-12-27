@@ -62,8 +62,8 @@ internal static class NativeDuelsMode
     {
         get
         {
-            if (!Enabled || AdventureConfig.Get() == null) return false;
-            return (int)AdventureConfig.Get().GetSelectedAdventure() == definition.Client.Adventure;
+            if (!Enabled || !SceneMgr.IsInitialized() || SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE) return false;
+            return AdventureConfig.Get() != null && (int)AdventureConfig.Get().GetSelectedAdventure() == definition.Client.Adventure;
         }
     }
 
@@ -144,11 +144,17 @@ internal static class NativeDuelsMode
         if (config != null)
             config.SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
         log?.LogInfo("DUELS open: adventure=" + definition.Client.Adventure + " mode=" + definition.Client.Mode + " lobby=" + lobbyPending);
-        NativeUIProbe.Navigate(SceneMgr.Mode.ADVENTURE);
+        if (SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.ADVENTURE)
+            SceneMgr.Get().SetNextMode(SceneMgr.Mode.ADVENTURE, SceneMgr.TransitionHandlerType.SCENEMGR, null, new SceneMgr.Mode[] { SceneMgr.Mode.ADVENTURE });
+        else
+            NativeUIProbe.Navigate(SceneMgr.Mode.ADVENTURE);
     }
 
     internal static void Update()
     {
+        if (openingDuels && SceneMgr.IsInitialized() && !SceneMgr.Get().IsTransitioning()
+            && SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE && SceneMgr.Get().GetMode() != SceneMgr.Mode.GAMEPLAY)
+            openingDuels = false;
         NativeDuelsDeck.Update();
         NativeDuelsLobbyUI.Update();
         NativeDuelsEntryUI.Update();
@@ -163,6 +169,40 @@ internal static class NativeDuelsMode
 #if !SOLOSTONE_RELEASE
         PollTestTrigger();
 #endif
+    }
+
+    internal static bool IsStarting(NativeMatch match) =>
+        activeFightId != null && match != null && ReferenceEquals(match, activeFightMatch) && !fightSettled;
+
+    internal static void RecoverStartFailure(NativeMatch match, Exception error)
+    {
+        if (!IsStarting(match)) return;
+        log?.LogError("DUELS fight start failed: " + error?.Message);
+        failedFightId = activeFightId;
+        activeFightId = null;
+        activeFightMatch = null;
+        fightSettled = false;
+        FlushFailedStart();
+    }
+
+    internal static bool InterruptFight(NativeMatch match, bool leftGameplay, bool disconnected)
+    {
+        if ((!leftGameplay && !disconnected) || activeFightId == null || match == null || !ReferenceEquals(match, activeFightMatch))
+            return false;
+        if (fightSettled)
+        {
+            activeFightId = null;
+            activeFightMatch = null;
+            fightSettled = false;
+            return true;
+        }
+        log?.LogWarning("DUELS fight interrupted id=" + activeFightId + " leftGameplay=" + leftGameplay + " disconnected=" + disconnected);
+        failedFightId = activeFightId;
+        activeFightId = null;
+        activeFightMatch = null;
+        fightSettled = false;
+        FlushFailedStart();
+        return true;
     }
 
     internal static bool OwnsKey(GameSaveKeyId key)
@@ -256,7 +296,6 @@ internal static class NativeDuelsMode
     {
         if (activeFightId == null || fightSettled || match == null || !ReferenceEquals(match, activeFightMatch)) return;
         if (match.Game?.State != State.COMPLETE) return;
-        fightSettled = true;
         try
         {
             var outcome = MatchOutcome.From(match.Game, match.HumanConceded);
@@ -264,20 +303,19 @@ internal static class NativeDuelsMode
                 : outcome.Result == "Lost" ? RunFightResult.Lost
                 : RunFightResult.Tied;
             LocalProfile profile = LocalLadder.Profile;
-            if (profile != null)
-            {
-                RunState updated = profile.ResolveRunFight(engine, activeFightId, result, out _,
-                    conceded: match.HumanConceded);
-                if (updated != null && updated.Status != RunStatus.Active)
-                    NativeCrafting.RefreshProfileDust(profile);
-                log?.LogInfo("DUELS fight settled id=" + activeFightId + " result=" + result
-                    + " record=" + updated.BossesDefeated + "-" + updated.Losses + " status=" + updated.Status);
-            }
+            if (profile == null) return;
+            RunState updated = profile.ResolveRunFight(engine, activeFightId, result, out _,
+                conceded: match.HumanConceded);
+            fightSettled = true;
+            if (updated != null && updated.Status != RunStatus.Active)
+                NativeCrafting.RefreshProfileDust(profile);
+            log?.LogInfo("DUELS fight settled id=" + activeFightId + " result=" + result
+                + " record=" + updated.BossesDefeated + "-" + updated.Losses + " status=" + updated.Status);
             LocalLadder.RewardPresentationComplete();
         }
         catch (Exception error)
         {
-            log?.LogError("DUELS settle failed: " + error);
+            log?.LogError("DUELS settle failed (will retry): " + error);
         }
     }
 
@@ -357,7 +395,27 @@ internal static class NativeDuelsMode
         RunState run = profile?.RunOf(definition);
         view["active"] = run != null && run.Status == RunStatus.Active;
         view["ownsMatch"] = OwnsMatch;
+        view["activeFightId"] = activeFightId;
+        view["fightSettled"] = fightSettled;
+        view["lobbyOpen"] = NativeDuelsLobbyUI.IsOpen;
+        view["entryOpen"] = NativeDuelsEntryUI.IsOpen;
+        view["heroicFee"] = DraftRules.For(ArenaMode.Underground).EntryGold;
+        view["pendingHeroic"] = profile != null && profile.HasPendingHeroicDuels(definition);
+        view["pendingHeroicHeroes"] = profile == null ? new List<string>() : profile.PendingHeroicDuelsHeroes(definition).ToList();
+        view["casualRating"] = profile?.DuelsCasualRating(definition) ?? 0;
+        view["paidRating"] = profile?.DuelsPaidRating(definition) ?? 0;
+        view["bestRunWins"] = profile?.DuelsBestRunWins(definition) ?? 0;
         view["deckStep"] = NativeDuelsDeck.StepActive;
+        view["deckCount"] = NativeDuelsDeck.CurrentCardCount;
+        view["requiredDeckSize"] = NativeDuelsDeck.RequiredDeckSize;
+        view["lentCount"] = NativeDuelsDeck.LentCount;
+        view["vaultVisible"] = IsDuelsAdventureActive && AdventureDungeonCrawlDisplay.Get() != null
+            && AdventureDungeonCrawlDisplay.Get().gameObject.activeInHierarchy;
+        if (activeFightMatch?.Encounter != null)
+        {
+            view["playerScriptDataNum1"] = activeFightMatch.Encounter.PlayerScriptDataNum1;
+            view["npcScriptDataNum1"] = activeFightMatch.Encounter.NpcScriptDataNum1;
+        }
         if (run != null)
         {
             view["status"] = run.Status.ToString();
@@ -369,7 +427,7 @@ internal static class NativeDuelsMode
             view["losses"] = run.Losses;
             view["heroic"] = run.Heroic;
             view["health"] = engine.FightStartHealth(run);
-            view["deckCount"] = run.Deck.Count;
+            view["deckCount"] = NativeDuelsDeck.StepActive ? NativeDuelsDeck.CurrentCardCount : run.Deck.Count;
             view["passives"] = run.Passives.ToList();
             view["offer"] = run.Offer?.Kind.ToString();
         }
@@ -401,6 +459,12 @@ internal static class NativeDuelsMode
     private static bool ShouldDisplayAdventure(AdventureDbId adventureId, ref bool __result)
     {
         if (!Enabled || (int)adventureId != definition.Client.Adventure) return true;
+        var config = AdventureConfig.Get();
+        if (config != null && config.CurrentSubScene == Assets.AdventureData.Adventuresubscene.CHOOSER)
+        {
+            __result = false;
+            return false;
+        }
         __result = openingDuels || IsDuelsAdventureActive;
         return false;
     }
@@ -712,7 +776,7 @@ internal static class NativeDuelsMode
 
     private static bool FindGameWithHero(int missionId)
     {
-        if (!Enabled || (missionId != definition.Client.Scenario && !IsDuelsAdventureActive)) return true;
+        if (!Enabled || missionId != definition.Client.Scenario) return true;
         try
         {
             StartNextFight();
@@ -934,6 +998,15 @@ internal static class NativeDuelsMode
     private static bool EndScreenContinue()
     {
         if (!OwnsMatch) return true;
+        if (!fightSettled && activeFightMatch != null)
+        {
+            Observe(activeFightMatch);
+            if (!fightSettled)
+            {
+                UIStatus.Get()?.AddError("Saving Duels match result failed; please try again.");
+                return false;
+            }
+        }
         LocalLadder.RewardPresentationComplete();
         activeFightId = null;
         activeFightMatch = null;

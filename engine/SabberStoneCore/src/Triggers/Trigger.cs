@@ -721,7 +721,7 @@ namespace SabberStoneCore.Triggers
 				    break;
 			    case TriggerSource.MINIONS_EXCEPT_SELF:
 				    if (!(source is Minion) || source.Controller != _owner.Controller || source.Id == _sourceId ||
-				        source.Zone.Type != Zone.PLAY) return;
+				        source.Zone?.Type != Zone.PLAY) return;
 					break;
 				case TriggerSource.ALL_MINIONS_EXCEPT_SELF:
 					if (!(source is Minion) || source == _owner) return;

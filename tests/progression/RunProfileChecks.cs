@@ -242,6 +242,10 @@ internal static class RunProfileChecks
             new RunEngine(RunAdmission.Evaluate(definition, Playable, Labelled), difficulty: difficulty);
         var normalEngine = Engine(book);
         var heroicEngine = Engine(book, heroic);
+        AdventureStage(dir, normalEngine, heroicEngine, Engine(off, heroic));
+        AdventureReset(dir, Engine(RunDefinition.Parse(authored.Replace(
+            "\"active\": [\"CS2_023\", \"CS2_025\", \"CS2_028\"]",
+            "\"active\": [\"CS2_023\", \"CS2_025\", \"CS2_028\", \"CS2_029\"], \"locked\": [\"CS2_023\"]"))));
         string path = Path.Combine(dir, "difficulty.xml");
         string receipt;
         int Dbf(string id) => EngineCards.FromId(id).AssetId;
@@ -287,6 +291,13 @@ internal static class RunProfileChecks
             var boss = profile.BeginRunFight(normalEngine);
             var spec = boss.Encounter.ToSpec(book);
             Check(spec.NpcStartingHealth == 96 && spec.PlayerStartingMana == 1 && spec.PlayerExtraDraws == 1, "tavern edits reach next boss setup");
+            var interrupted = profile.ResolveRunFight(normalEngine, boss.Id, RunFightResult.Interrupted);
+            Check(interrupted.NextBossBonusMana == 1 && interrupted.NextBossExtraDraws == 1,
+                "an interrupted fight keeps the boss bonuses for the retry");
+            boss = profile.BeginRunFight(normalEngine);
+            spec = boss.Encounter.ToSpec(book);
+            Check(spec.PlayerExtraDraws == 1 && spec.PlayerStartingMana == 1,
+                "the retry delivers the boss bonuses again (still once per fight)");
             var escaped = profile.ResolveRunFight(normalEngine, boss.Id, RunFightResult.Escaped, out xp, remainingBossHealth: 64);
             Check(escaped.TavernFromEscape && escaped.PendingTavernId == "escaped" && escaped.NextBossBonusMana == 0
                 && escaped.BossesDefeated == 1 && xp.ClassXpAfter == xp.ClassXpBefore && escaped.Offer == null, "escape checkpoints and consumes bonuses with no win, loot or XP");
@@ -357,10 +368,11 @@ internal static class RunProfileChecks
                 counterDeltas: new Dictionary<string, long> { ["damage"] = 65 });
             profile.BeginRunFight(heroicEngine);
         }
-        foreach (int version in new[] { 27, 28 })
+        foreach (int version in new[] { 27, 28, 29, 30 })
         {
             string prior = Path.Combine(dir, "typed-layout-v" + version + ".xml");
-            // V27 and V28 share this layout. No V28 expansion packs or V29 Monster Hunt skins are in this save.
+            // V27-V30 share this layout. No V28 expansion packs, V29 Monster Hunt skins, V30 Arena packages,
+            // or V31 adventure/co-op feats and skins are in this save.
             var xml = XDocument.Load(path);
             xml.Root.Element("Version").Value = version.ToString();
             xml.Save(prior);
@@ -368,13 +380,13 @@ internal static class RunProfileChecks
             using var upgraded = new LocalProfile(prior);
             var active = upgraded.RunOf(book, heroic);
             var saved = XDocument.Load(prior);
-            Check((int)saved.Root.Element("Version") == 29 && XNode.DeepEquals(xml.Root.Element("Runs"), saved.Root.Element("Runs"))
+            Check((int)saved.Root.Element("Version") == LocalProfile.SaveVersion && XNode.DeepEquals(xml.Root.Element("Runs"), saved.Root.Element("Runs"))
                 && active is { Status: RunStatus.Active, Difficulty: RunDifficulty.Heroic, NextDeckSlotId: > 1 }
                 && active.DeckSlots.Count > 0 && upgraded.ChapterCleared(book, "first")
                 && upgraded.RunCounter(book, heroic, "HERO_08", "damage") == 65
                 && upgraded.RunFightUnderway(book, heroic)
                 && File.ReadAllBytes(prior + ".v" + version + ".bak").SequenceEqual(original),
-                "V" + version + " typed XML upgrades to V29 with both run slots, the fight marker and the original backup");
+                "V" + version + " typed XML upgrades to V" + LocalProfile.SaveVersion + " with both run slots, the fight marker and the original backup");
             string fight = LocalProfile.ReadFile(prior).Runs.Single(slot => slot.Difficulty == heroic).FightId;
             upgraded.CancelRunFight(book, fight, heroic);
             Check(!upgraded.RunFightUnderway(book, heroic) && Describe(upgraded.RunOf(book, heroic)) == Describe(active)
@@ -407,6 +419,196 @@ internal static class RunProfileChecks
 
     // A client save batch with a paused adventure's key is refused whole before anything is written (#534 review): the
     // plugin's SavePreferences asks the catalog first. Shipped keys: Dungeon Run 24/42, Monster Hunt 31/43.
+    private static void Stage(LocalProfile profile, RunEngine engine, string chapterId, int round = 1, string boss = null,
+        int? health = null, bool unlockAll = false, bool tavern = false, string action = "stage",
+        LocalProfile.RunStageOptions options = null) =>
+        profile.StageRunForTest(engine, action, chapterId, unlockAll, round, boss, health, tavern,
+            (chapter, progress, treasures, checkpoint, cleared) => engine.Start("MAGE", "HERO_08", 41,
+                treasures, chapter?.Id, progress: checkpoint, cleared: cleared, unlockProgress: progress), options);
+
+    private static void AdventureStage(string dir, RunEngine normal, RunEngine heroic, RunEngine paused)
+    {
+        var book = normal.Definition;
+        var difficulty = heroic.Difficulty;
+        string path = Path.Combine(dir, "adventure-stage.xml");
+        using (var profile = new LocalProfile(path))
+        {
+            var original = profile.StartRun(normal, "MAGE", "HERO_08", 19);
+            byte[] before = File.ReadAllBytes(path);
+            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "one", unlockAll: true),
+                "adventure-stage rejects an admitted boss from another round");
+            var chapter = book.Chapter("first");
+            var boss = book.Boss("two");
+            chapter.BossesByRound = new[] { new[] { "one" }, new[] { "two" } };
+            boss.Rounds = new[] { 1, 2 };
+            Reject(() => Stage(profile, heroic, "first", boss: "two"), "adventure-stage rejects a boss outside the chapter's round roster");
+            chapter.BossesByRound = null;
+            boss.Rounds = new[] { 2 };
+            boss.Classes = new[] { "WARRIOR" };
+            book.Boss("one").Rounds = new[] { 1, 2 };
+            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two"), "adventure-stage rejects a boss restricted to another class");
+            book.Boss("one").Rounds = new[] { 1 };
+            boss.Classes = Array.Empty<string>();
+            Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", health: 101, unlockAll: true),
+                "adventure-stage rejects health over the checkpoint maximum");
+            Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.RunOf(book, difficulty) == null
+                && !profile.ChapterCleared(book, "first"), "failed staging rolls back both difficulties and unlock grants");
+
+            var fight = profile.BeginRunFight(normal);
+            byte[] marked = File.ReadAllBytes(path);
+            Reject(() => Stage(profile, heroic, "first", unlockAll: true), "adventure-stage rejects an in-flight Normal fight");
+            Check(marked.SequenceEqual(File.ReadAllBytes(path)) && profile.RunFightUnderway(book),
+                "failed staging preserves the fight marker");
+            profile.CancelRunFight(book, fight.Id);
+
+            Stage(profile, heroic, "first", round: 2, boss: "two", health: 42, tavern: true);
+            var staged = profile.RunOf(book, difficulty);
+            Check(staged is { DebugRun: true, Round: 2, NextBoss: "two", RemainingBossHealth: 42, Seed: 41 }
+                && staged.Defeated.SequenceEqual(new[] { "one" }) && staged.PendingTavernId == "scheduled",
+                "adventure-stage advances Heroic run and sets boss, checkpoint and tavern");
+            Check(Describe(profile.RunOf(book)) == Describe(original) && !profile.ChapterCleared(book, "first"),
+                "Heroic staging leaves Normal run and clears unchanged");
+
+            // Extended deterministic staging options: passives, VIP, deck edits, next-boss bonuses, explicit tavernId.
+            var origPassives = book.PassiveTreasures;
+            book.PassiveTreasures = new[] { "DALA_740" };
+            try
+            {
+                Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    Passives = new[] { "DALA_740" },
+                    AddCards = new[] { "CS2_182" },
+                    NextBossBonusMana = 4,
+                    NextBossExtraDraws = 2,
+                    TavernId = "scheduled",
+                    Vip = true,
+                });
+                var extended = profile.RunOf(book, difficulty);
+                Check(extended.Passives.Contains("DALA_740") && extended.Passives.Contains("ULDA_011")
+                    && extended.Deck.Contains("CS2_182") && extended.NextBossBonusMana == 4
+                    && extended.NextBossExtraDraws == 2 && extended.PendingTavernId == "scheduled",
+                    "adventure-stage applies passives, VIP, deck additions, next-boss bonuses and tavernId");
+                int starterLastSlot = extended.DeckSlots.Where(s => !s.IsPassive && s.CardId != "CS2_182").Last().SlotId;
+                int starterFirstSlot = extended.DeckSlots.First(s => !s.IsPassive).SlotId;
+                Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    AddCards = new[] { "CS2_029" },
+                    RemoveSlots = new[] { starterLastSlot },
+                    EnchantSlots = new[] { (starterFirstSlot, "DALA_740e") },
+                });
+                var edited = profile.RunOf(book, difficulty);
+                Check(edited.Deck.Contains("CS2_029")
+                    && !edited.DeckSlots.Any(s => s.SlotId == starterLastSlot)
+                    && edited.DeckSlots.Single(s => s.SlotId == starterFirstSlot).EnchantmentIds.Contains("DALA_740e"),
+                    "adventure-stage applies removeSlots and enchantSlots while preserving slot identity");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    AddCards = new[] { "DALA_740" }
+                }), "adventure-stage rejects passive treasure in addCards");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    AddCards = new[] { "ULDA_011" }
+                }), "adventure-stage rejects VIP passive in addCards");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    AddCards = new[] { "HERO_08" }
+                }), "adventure-stage rejects hero card in addCards");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    Passives = new[] { "CS2_182" }
+                }), "adventure-stage rejects non-passive card in passives");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    EnchantSlots = new[] { (starterFirstSlot, "CS2_182") }
+                }), "adventure-stage rejects non-enchantment card in enchantSlots");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    Passives = new[] { "DALA_740" },
+                    EnchantSlots = new[] { (extended.DeckSlots.Count - 1, "DALA_740e") }
+                }), "adventure-stage rejects passive slot in enchantSlots");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    TavernId = "missing-tavern"
+                }), "adventure-stage rejects unknown tavernId");
+                Reject(() => Stage(profile, heroic, "first", round: 2, boss: "two", options: new LocalProfile.RunStageOptions {
+                    RemoveSlots = new[] { 999 }
+                }), "adventure-stage rejects unknown removeSlots ID");
+            }
+            finally { book.PassiveTreasures = origPassives; }
+            // Re-stage baseline Heroic state expected by subsequent reload assertions below.
+            Stage(profile, heroic, "first", round: 2, boss: "two", health: 42, tavern: true);
+        }
+
+        using (var profile = new LocalProfile(path))
+        {
+            var staged = profile.RunOf(book, difficulty);
+            Check(staged is { DebugRun: true, Round: 2, NextBoss: "two", RemainingBossHealth: 42, Difficulty: RunDifficulty.Heroic }
+                && profile.RunOf(book)?.Seed == 19, "adventure-stage saves reload into their own difficulty");
+            byte[] before = File.ReadAllBytes(path);
+            Reject(() => Stage(profile, paused, "first", unlockAll: true), "paused campaign rejects adventure-stage");
+            Check(before.SequenceEqual(File.ReadAllBytes(path)) && profile.RunOf(paused.Definition, difficulty) == null
+                && profile.RunOf(book, difficulty)?.RemainingBossHealth == 42, "campaign toggle preserves staged save");
+            var visit = profile.BeginRunFight(heroic);
+            Check(visit.Encounter is { Kind: RunEncounterKind.Tavern, Mission: 9806 }, "staged Heroic tavern produces the Heroic encounter");
+            profile.CancelRunFight(book, visit.Id, difficulty);
+            Stage(profile, heroic, "first", action: "unlock-all");
+            Check(profile.ChapterCleared(book, "first", difficulty) && profile.ChapterCleared(book, "first")
+                && !profile.ChapterCleared(book, "second") && profile.RunOf(book)?.Seed == 19,
+                "Heroic unlock-all grants only required Normal chapter clears and preserves the Normal run");
+        }
+    }
+
+    private static void AdventureReset(string dir, RunEngine engine)
+    {
+        var book = engine.Definition;
+        using var profile = new LocalProfile(Path.Combine(dir, "adventure-reset.xml"));
+        Stage(profile, engine, "first", action: "unlock-all");
+        foreach (var end in new[] { RunFightResult.Lost, RunFightResult.Won })
+        {
+            var state = profile.StartRun(engine, "MAGE", "HERO_08", 12);
+            while (state.Status == RunStatus.Active)
+            {
+                if (state.Offer != null) state = profile.ChooseRunReward(engine, 0);
+                else
+                {
+                    var fight = profile.BeginRunFight(engine);
+                    var result = state.Round == 2 && fight.Encounter.Kind == RunEncounterKind.Boss ? end : RunFightResult.Won;
+                    state = profile.ResolveRunFight(engine, fight.Id, result, out _,
+                        counterDeltas: new Dictionary<string, long> { ["damage"] = 1 });
+                }
+            }
+            Check(state.Status == (end == RunFightResult.Lost ? RunStatus.Lost : RunStatus.Won)
+                && !state.RunEndSeen && book.Entry(profile.RunOf(book)) == RunTarget.DungeonCrawl,
+                "adventure reset fixture has an unseen " + end + " run");
+
+            var receipts = profile.UnshownRunRewards(book).Select(receipt => receipt.Id).ToArray();
+            long damage = profile.RunCounter(book, RunDifficulty.Normal, "HERO_08", "damage");
+            Stage(profile, engine, null, action: "reset");
+            Check(profile.RunOf(book) == null && book.Entry(profile.RunOf(book)) == RunTarget.ChapterBook
+                && profile.ChapterCleared(book, "first") && profile.ChapterCleared(book, "second")
+                && profile.UnlockedRunTreasures(book).Contains("CS2_023")
+                && damage > 0 && profile.RunCounter(book, RunDifficulty.Normal, "HERO_08", "damage") == damage
+                && receipts.Length > 0 && profile.UnshownRunRewards(book).Select(receipt => receipt.Id).SequenceEqual(receipts),
+                "adventure reset clears unseen " + end + " run and keeps progression");
+        }
+    }
+
+    private static void StageGrantFeatsChecks(string dir)
+    {
+        var definition = ShippedRuns.Enabled("loot");
+        var engine = new RunEngine(RunAdmission.Evaluate(definition, _ => true, _ => true));
+        string mage = DungeonRunAchievements.ClassFeat("Mage");
+        using (var profile = new LocalProfile(Path.Combine(dir, "stage-grant-feats-off.xml")))
+        {
+            Stage(profile, engine, null, round: 8, options: new LocalProfile.RunStageOptions { GrantFeats = false });
+            Check(profile.RunOf(definition).DebugRun, "GrantFeats=false keeps DebugRun=true");
+            var fight = profile.BeginRunFight(engine);
+            profile.ResolveRunFight(engine, fight.Id, RunFightResult.Won, out _, debugFight: false);
+            Check(!profile.FeatsSnapshot().DungeonRunFeatUnlocks.Any(row => row.Id == mage),
+                "GrantFeats=false earns no Dungeon Run feat on boss 8 win");
+        }
+        using (var profile = new LocalProfile(Path.Combine(dir, "stage-grant-feats-on.xml")))
+        {
+            Stage(profile, engine, null, round: 8, options: new LocalProfile.RunStageOptions { GrantFeats = true });
+            Check(!profile.RunOf(definition).DebugRun, "GrantFeats=true sets DebugRun=false");
+            var fight = profile.BeginRunFight(engine);
+            profile.ResolveRunFight(engine, fight.Id, RunFightResult.Won, out _, debugFight: false);
+            Check(profile.FeatsSnapshot().DungeonRunFeatUnlocks.Any(row => row.Id == mage),
+                "GrantFeats=true grants Dungeon Run feat on boss 8 win");
+        }
+    }
+
     private static void PausedSaveBatch()
     {
         var shipped = RunCatalog.All;
@@ -496,6 +698,8 @@ internal static class RunProfileChecks
                 Check(profile.RunOf(definition) == null && definition.Scenarios().All(id => !profile.CanPlayRunScenario(definition, id)),
                     what + ": no chapter can replace the saved run");
                 Reject(() => profile.StartRun(Engine(definition), "MAGE", "HERO_08", 7), what + ": a direct start is refused");
+                Reject(() => Stage(profile, Engine(definition), definition.Chapters.FirstOrDefault()?.Id, unlockAll: true),
+                    what + ": adventure-stage cannot replace protected progress");
             }
             Check(before.SequenceEqual(File.ReadAllBytes(file)), what + ": the save is unchanged");
         }
@@ -649,14 +853,17 @@ internal static class RunProfileChecks
         FightXpChecks(dir, engine);
         DraftMetadataChecks(dir);
         MonsterHuntProfileChecks(dir);
+        DuelsProfileChecks(dir);
         ChooserEntries();
         ChooserRewards(dir);
         ChapterProgress(dir);
         DifficultyTavernAndMigration(dir);
         PausedSaveBatch();
         DungeonRunFeatChecks.Run(dir);
+        StageGrantFeatsChecks(dir);
         MonsterHuntFeatChecks.Run(dir);
         SoloBrawlFeatChecks.Run(dir);
+        AdventureFeatChecks.Run(dir);
         RunCatalogChecks.Run();
         int Packs(LocalProfile profile) => profile.PackInventory.Sum(pack => pack.Count);
         // Drives a run of cls to a chosen end: bosses wins first (its offers drained), then a loss, a retire, or all eight.
@@ -1028,6 +1235,9 @@ internal static class RunProfileChecks
         using (var profile = new LocalProfile(old))
         {
             Check(profile.RunOf(definition) == null, "a run saved by another definition version is not continued");
+            byte[] beforeStage = File.ReadAllBytes(old);
+            Reject(() => Stage(profile, engine, null), "adventure-stage protects a newer chapterless run");
+            Check(beforeStage.SequenceEqual(File.ReadAllBytes(old)), "rejected staging preserves the newer chapterless save");
             Check(profile.StartRun(engine, "MAGE", "HERO_08", 21).Status == RunStatus.Active, "a new run replaces it");
         }
         // A corrupted Active run that already defeated every boss of the mode cannot exist (the engine ends a run as Won on
@@ -1413,5 +1623,195 @@ internal static class RunProfileChecks
             profile.ResolveBonusFight(engine, cleanWin.Id, RunFightResult.Won);
             Check(!ReadSave(path).Runs.Single(r => r.Definition == "mh-prof").BonusDebugWin, "non-debug bonus win clears BonusDebugWin");
         }
+    }
+
+    private static void DuelsProfileChecks(string dir)
+    {
+        // 1. V32 -> V33 upgrade preserves data and rewrites Version to 33 on commit.
+        string v32Path = Path.Combine(dir, "duels-v32.xml");
+        using (var seeded = new LocalProfile(v32Path))
+        {
+            seeded.GrantGoldForTest(123);
+        }
+        var v32Xml = XDocument.Load(v32Path);
+        v32Xml.Root.Element("Version").Value = "32";
+        v32Xml.Save(v32Path);
+        int goldBeforeUpgrade;
+        using (var upgraded = new LocalProfile(v32Path))
+        {
+            goldBeforeUpgrade = upgraded.StoredGoldBalance;
+            upgraded.GrantGoldForTest(10);
+        }
+        var v33Xml = XDocument.Load(v32Path);
+        Check(LocalProfile.SaveVersion == 33 && v33Xml.Root.Element("Version").Value == "33" && goldBeforeUpgrade == 123,
+            "V32 profile upgrades cleanly to V33 without losing gold");
+
+        // 2. 12-boss unclipped payout & XP, plus Heroic Duels RecoverInterrupted() loss settlement and 3-loss payout.
+        const string duelsJson = @"{
+  ""schema"": ""solostone.run/1"",
+  ""id"": ""duels-prof"",
+  ""version"": 1,
+  ""name"": ""Duels Profile Fixture"",
+  ""source"": ""https://hearthstone.wiki.gg/wiki/Duels"",
+  ""client"": { ""adventure"": 9961, ""mode"": 5, ""scenario"": 9962, ""wing"": 9963, ""serverKey"": 9964, ""clientKey"": 9965, ""board"": 1, ""bossCardBack"": 0 },
+  ""playerHealth"": { ""base"": 20, ""perWin"": 5, ""max"": 40, ""scalesWithMatches"": true },
+  ""fight"": { ""playerFirst"": false, ""bossCoin"": true },
+  ""duels"": { ""maxWins"": 12, ""maxLosses"": 3, ""rewardOnLoss"": true, ""simulatedOpponents"": true, ""startingDeckSize"": 3, ""singletonStartingDeck"": true, ""legalSets"": [2, 3], ""denylist"": [] },
+  ""rounds"": [
+    { ""round"": 1, ""rewards"": [""passiveTreasure"", ""loot""] },
+    { ""round"": 2, ""rewards"": [""loot""] },
+    { ""round"": 3, ""rewards"": [""loot""] },
+    { ""round"": 4, ""rewards"": [""loot""] },
+    { ""round"": 5, ""rewards"": [""loot""] },
+    { ""round"": 6, ""rewards"": [""loot""] },
+    { ""round"": 7, ""rewards"": [""loot""] },
+    { ""round"": 8, ""rewards"": [""loot""] },
+    { ""round"": 9, ""rewards"": [""loot""] },
+    { ""round"": 10, ""rewards"": [""loot""] },
+    { ""round"": 11, ""rewards"": [""loot""] },
+    { ""round"": 12, ""rewards"": [] }
+  ],
+  ""classes"": [
+    { ""class"": ""MAGE"", ""hero"": ""HERO_08"", ""heroPowers"": [""CS2_034""], ""signatureTreasures"": [""CS2_023""], ""deck"": [""CS2_024"", ""CS2_025"", ""CS2_029""] }
+  ],
+  ""bosses"": [],
+  ""buckets"": [
+    { ""id"": ""mage-b1"", ""title"": ""CS2_024"", ""class"": ""MAGE"", ""source"": ""fixture"", ""cards"": [""CS2_024"", ""CS2_025"", ""CS2_029""] },
+    { ""id"": ""mage-b2"", ""title"": ""CS2_029"", ""class"": ""MAGE"", ""source"": ""fixture"", ""cards"": [""CS2_029"", ""CS2_032"", ""CS2_033""] },
+    { ""id"": ""mage-b3"", ""title"": ""CS2_025"", ""class"": ""MAGE"", ""source"": ""fixture"", ""cards"": [""CS2_024"", ""CS2_026"", ""CS2_028""] }
+  ],
+  ""treasures"": {
+    ""passive"": [""CS2_120"", ""CS2_121"", ""CS2_122""],
+    ""active"": [""CS2_023"", ""CS2_024"", ""CS2_025"", ""CS2_029""],
+    ""doubleStartingHealth"": []
+  }
+}";
+        const string oppJson = @"{
+  ""schema"": ""solostone.duels-opponents/1"",
+  ""runId"": ""duels-prof"",
+  ""version"": 1,
+  ""personas"": [{ ""id"": ""p1"", ""name"": ""Test Opp"", ""personality"": ""veteran"", ""preferredStyles"": [""MIDRANGE""] }],
+  ""archetypes"": [{ ""id"": ""a1"", ""class"": ""MAGE"", ""name"": ""Frost Mage"", ""style"": ""MIDRANGE"", ""heroPower"": ""CS2_034"", ""signatureTreasure"": ""CS2_023"", ""deck"": [""CS2_024"", ""CS2_025"", ""CS2_029""] }]
+}";
+        RunDefinition def = RunDefinition.Parse(duelsJson);
+        var engine = new RunEngine(RunAdmission.Evaluate(def, Playable, Labelled));
+        var matchmaker = new DuelsMatchmaker(engine, DuelsOpponentCatalog.Parse(oppJson));
+        RunRewardTable rewards = RunRewardTable.Rewards();
+        Check(rewards.MaxBosses == 12, "RunRewardTable covers all 12 wins");
+        rewards.Pay(12, out int row12Gold, out int row12Dust, out int row12Packs);
+        rewards.Pay(8, out int row8Gold, out int row8Dust, out int row8Packs);
+        Check(row12Gold > row8Gold && row12Dust > row8Dust && row12Packs > row8Packs, "12-boss reward row exceeds 8-boss row");
+
+        string path = Path.Combine(dir, "duels-profile.xml");
+        using (var profile = new LocalProfile(path))
+        {
+            RunState run = profile.StartDuelsRun(engine, "MAGE", "CS2_034", "CS2_023", new[] { "CS2_024", "CS2_025", "CS2_029" }, 77, heroic: false);
+            int round8Gain = 0, round12Gain = 0;
+            for (int r = 1; r <= 12; r++)
+            {
+                while (run.Offer != null) run = profile.ChooseRunReward(engine, 0);
+                var fight = profile.BeginDuelsFight(engine, matchmaker);
+                run = profile.ResolveRunFight(engine, fight.Id, RunFightResult.Won, out var xp);
+                int gain = xp.ClassXpAfter - xp.ClassXpBefore;
+                if (r == 8) round8Gain = gain;
+                if (r == 12) round12Gain = gain;
+            }
+            var tier = profile.GrindTier;
+            var receipt = profile.UnshownRunRewards(def).Single();
+            Check(run.Status == RunStatus.Won && run.BossesDefeated == 12 && round12Gain > round8Gain
+                && receipt.Gold == tier.Gold(row12Gold) && receipt.Dust == tier.Dust(row12Dust) && receipt.PackTypes.Count == row12Packs,
+                "12-win Duels run awards unclipped round-12 XP and 12-boss payout receipt");
+            profile.MarkRunRewardsShown(def, new[] { receipt.Id });
+            profile.MarkRunEndSeen(engine);
+            Check(profile.DuelsBestRunWins(def) == 12 && profile.DuelsCasualRating(def) > 0, "12-win Casual run records BestRunWins and CasualRating");
+        }
+
+        // Seed PaidRating = 1200 so a Heroic loss visibly drops it (UpdateDuelsRating decays only >= 1000).
+        var serializer = new XmlSerializer(typeof(LocalProfileData));
+        void Mutate(string file, Action<LocalProfileData> edit)
+        {
+            LocalProfileData data;
+            using (var input = File.OpenRead(file)) data = (LocalProfileData)serializer.Deserialize(input);
+            edit(data);
+            using (var output = File.Create(file)) serializer.Serialize(output, data);
+        }
+        string heroicPath = Path.Combine(dir, "duels-heroic.xml");
+        using (var profile = new LocalProfile(heroicPath))
+        {
+            profile.GrantGoldForTest(1000);
+            profile.StartDuelsRun(engine, "MAGE", "CS2_034", "CS2_023", new[] { "CS2_024", "CS2_025", "CS2_029" }, 88, heroic: true);
+        }
+        Mutate(heroicPath, data => data.Runs.Single(s => s.Definition == "duels-prof").PaidRating = 1200);
+        int prevRating = 1200;
+        for (int loss = 1; loss <= 3; loss++)
+        {
+            using (var profile = new LocalProfile(heroicPath))
+            {
+                profile.BeginDuelsFight(engine, matchmaker);
+            }
+            using (var profile = new LocalProfile(heroicPath))
+            {
+                profile.RecoverInterrupted();
+                int nextRating = profile.DuelsPaidRating(def);
+                var run = profile.RunOf(def);
+                Check(run.Losses == loss && nextRating < prevRating && !profile.RunFightUnderway(def),
+                    "Heroic Duels RecoverInterrupted settles loss " + loss + " and lowers PaidRating");
+                prevRating = nextRating;
+                if (loss < 3)
+                {
+                    Check(run.Status == RunStatus.Active && profile.UnshownRunRewards(def).Count == 0,
+                        "Heroic Duels run stays active before 3 losses");
+                }
+                else
+                {
+                    var receipt = profile.UnshownRunRewards(def).Single();
+                    Check(run.Status == RunStatus.Lost && receipt.BossesDefeated == 0 && receipt.Status == "Lost",
+                        "Heroic Duels 3rd interrupted loss ends run as Lost and pays 0-win Heroic recovery receipt");
+                }
+            }
+        }
+
+        // 3. ValidateRuns rejects negative Duels ratings/wins, inconsistent PendingHeroic*, and non-Duels 0-boss receipts.
+        string Variant(string name, Action<LocalProfileData> edit)
+        {
+            string copy = Path.Combine(dir, name + ".xml");
+            File.Copy(path, copy, overwrite: true);
+            Mutate(copy, edit);
+            return copy;
+        }
+        Reject(() => { using var _ = new LocalProfile(Variant("neg-casual", d => d.Runs.Single(s => s.Definition == "duels-prof").CasualRating = -1)); },
+            "ValidateRuns rejects negative CasualRating");
+        Reject(() => { using var _ = new LocalProfile(Variant("neg-paid", d => d.Runs.Single(s => s.Definition == "duels-prof").PaidRating = -1)); },
+            "ValidateRuns rejects negative PaidRating");
+        Reject(() => { using var _ = new LocalProfile(Variant("neg-best", d => d.Runs.Single(s => s.Definition == "duels-prof").BestRunWins = -1)); },
+            "ValidateRuns rejects negative BestRunWins");
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("pending-false-list", d => {
+                var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+                slot.PendingHeroic = false;
+                slot.PendingHeroicHeroes = new List<string> { "HERO_08" };
+            }));
+        }, "ValidateRuns rejects PendingHeroicHeroes when PendingHeroic is false");
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("pending-true-empty", d => {
+                var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+                slot.PendingHeroic = true;
+                slot.PendingHeroicHeroes = new List<string>();
+            }));
+        }, "ValidateRuns rejects empty PendingHeroicHeroes when PendingHeroic is true");
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("nonduels-zero-receipt", d => {
+                d.Runs.Add(new LocalRunSlot {
+                    Definition = "loot",
+                    RunRewards = new List<LocalRunRewardReceipt> {
+                        new LocalRunRewardReceipt {
+                            Id = Guid.NewGuid().ToString("D"), Definition = "loot", Class = "MAGE", Status = "Lost",
+                            BossesDefeated = 0, TableVersion = 1, GrindTier = d.GrindTier, Gold = 0, Dust = 0,
+                            PackTypes = new List<string>(), Shown = false
+                        }
+                    }
+                });
+            }));
+        }, "ValidateRuns rejects 0-boss reward receipt on non-Duels slot");
     }
 }

@@ -22,6 +22,8 @@ internal static class NativeDuelsEntryUI
     private static Action<bool> onChosen;
 
     internal static bool IsOpen => widget != null;
+    internal static GameObject RootObject => widget?.gameObject;
+    internal static bool ChoiceHandled { get; private set; }
 
     internal static void Initialize(ManualLogSource logger) => log = logger;
 
@@ -87,6 +89,7 @@ internal static class NativeDuelsEntryUI
 
             WireButton(widget.gameObject, "NormalButton", heroic: false);
             WireButton(widget.gameObject, "HeroicButton", heroic: true);
+            WireDismiss(widget.gameObject);
 
             wired = true;
             log?.LogInfo("DUELS native entry picker ready");
@@ -111,27 +114,44 @@ internal static class NativeDuelsEntryUI
     private static void OnWidgetEvent(string eventName)
     {
         if (string.IsNullOrEmpty(eventName)) return;
-        string lower = eventName.ToLowerInvariant();
-        if (lower.Contains("normal") || lower.Contains("casual") || lower.Contains("free"))
-            Choose(heroic: false);
-        else if (lower.Contains("heroic") || lower.Contains("paid"))
-            Choose(heroic: true);
+        string upper = eventName.ToUpperInvariant();
+        if (upper.Contains("CLOSE") || upper.Contains("BACK") || upper.Contains("CANCEL") || upper.Contains("DISMISS") || upper.Contains("HIDE"))
+            Dismiss();
+    }
+
+    private static void WireDismiss(GameObject root)
+    {
+        foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (t == null) continue;
+            string n = t.name;
+            if (n.IndexOf("Close", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("Back", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("Cancel", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("Dismiss", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("Scrim", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("ClickCatcher", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("Dimmed", StringComparison.OrdinalIgnoreCase) < 0)
+                continue;
+            foreach (var clickable in t.GetComponents<Clickable>())
+                clickable.AddEventListener(UIEventType.RELEASE, _ => Dismiss());
+            foreach (var el in t.GetComponents<PegUIElement>())
+                el.AddEventListener(UIEventType.RELEASE, _ => Dismiss());
+        }
     }
 
     private static void WireButton(GameObject root, string buttonName, bool heroic)
     {
         Transform btn = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == buttonName);
         if (btn == null) return;
-        foreach (var clickable in btn.GetComponentsInChildren<Clickable>(true))
+        var clickables = btn.GetComponentsInChildren<Clickable>(true).Where(c => c != null).ToList();
+        if (clickables.Count > 0)
         {
-            if (clickable == null) continue;
-            clickable.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
+            clickables[0].AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
+            return;
         }
-        foreach (var el in btn.GetComponentsInChildren<PegUIElement>(true))
-        {
-            if (el == null || el is Clickable) continue;
-            el.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
-        }
+        var el = btn.GetComponentsInChildren<PegUIElement>(true).FirstOrDefault(e => e != null);
+        if (el != null) el.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
     }
 
     private static void Choose(bool heroic)

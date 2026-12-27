@@ -66,6 +66,7 @@ internal static class Program
         SaveDataProjection();
         PhysicalSlots();
         RunUpgradesSurviveMulligan();
+        TeaTimeOpeningDraws();
         BossWeights();
         MonsterHuntFrameworkRules();
         LeagueRevivalRunRules(shipped.Single(d => d.Id == "loe-revival"));
@@ -554,6 +555,19 @@ internal static class Program
     {
         const string cthun = "OG_280", potion = "LOOTA_800";
         var engine = new RunEngine(RunAdmission.Evaluate(loot, Playable, Labelled, RunClassCards.ClassCards));
+        var staged = engine.Start("MAGE", "HERO_08", 8);
+        engine.AdvanceForTest(staged, 2, null, null);
+        Check(staged.NextBoss == "candlebeard", "seed 8 draws Candlebeard in round 2");
+        bool rejected = false;
+        try { engine.AdvanceForTest(staged.Clone(), 3, "candlebeard", null); }
+        catch (InvalidOperationException error) when (error.Message.Contains("run history")) { rejected = true; }
+        Check(rejected, "staging round 3 rejects Candlebeard after defeating him in round 2");
+        var overrideRun = staged.Clone();
+        engine.AdvanceForTest(staged, 3, null, null);
+        engine.AdvanceForTest(overrideRun, 3, staged.NextBoss, null);
+        Check(overrideRun.NextBoss == staged.NextBoss && overrideRun.BossesFought.SequenceEqual(staged.BossesFought),
+            "staging accepts the eligible boss drawn for round 3");
+
         var cults = loot.Buckets.Where(b => b.GuaranteedCard != null).ToList();
         Check(cults.Select(b => b.Class).SequenceEqual(new[] { "DRUID", "PRIEST", "ROGUE", "WARLOCK" })
             && cults.All(b => b.GuaranteedCard == cthun && b.ChosenWeight == 5 && engine.Admission.Buckets.Contains(b.Id)),
@@ -1019,12 +1033,146 @@ internal static class Program
         Check(RunDeckRules.EditsOf(owner).Count == 0, "redraw adds no new run edits");
     }
 
+    // Tea Time (ULDA_504, "gain 4 Mana Crystals and draw 2 extra cards for the next boss only"): the Mulligan
+    // choice keeps the normal cardinality (3 for the first player), the bonus cards are dealt after Mulligan
+    // resolves with the ordinary draw machinery, and the Tea Time snapshot fields survive a round trip even when
+    // they are the only run-setup fields set.
+    private static void TeaTimeOpeningDraws()
+    {
+        RunGameConfig(out var game, out var config, extraDraws: 2);
+        game.StartGame();
+        Check(game.Step == Step.BEGIN_MULLIGAN, "StartGame stops at the Mulligan");
+        Check(game.Player1.Choice.Choices.Count == 3 && game.Player1.HandZone.Count == 3,
+            "the Mulligan choice is the normal 3 cards (not 3 + Tea Time bonus)");
+        Check(game.Player1.BaseMana == 4, "the 4 Tea Time mana crystals are already set");
+        Check(Generic.ChoiceMulligan(game.Player1, game.Player1.Choice.Choices.ToList())
+            && Generic.ChoiceMulligan(game.Player2, game.Player2.Choice.Choices.ToList()),
+            "both players keep their whole Mulligan hand");
+        game.MainBegin();
+        Check(game.Player1.HandZone.Count == 6 && game.Player1.BaseMana == 5 && game.Player2.HandZone.Count == 4,
+            "after Mulligan and the Turn 1 draw: 3 opening + 2 Tea Time bonus + 1 turn draw, and 4 bonus crystals + 1 Turn 1 crystal");
+
+        // The Tea Time fields serialize through the ordinary GameConfig graph (snapshot stays at format version 6
+        // with no duplicate run-setup extension) even when no other run-setup field is set.
+        RunGameConfig(out var plain, out _, extraDraws: 0, startingMana: 0);
+        plain.StartGame();
+        var restoredPlain = EngineGame.LoadSnapshot(plain.SaveSnapshot());
+        Check(restoredPlain.SnapshotRunSetup.Player1ExtraOpeningDraws == 0
+            && !restoredPlain.SnapshotRunSetup.Player1SkipOpeningDraws && !restoredPlain.SnapshotRunSetup.Player2SkipOpeningDraws,
+            "a run setup without Tea Time fields restores without them");
+        RunGameConfig(out var teaOnly, out var teaOnlyConfig, extraDraws: 2, startingMana: 0);
+        teaOnlyConfig.SkipCoin = false;
+        teaOnly.StartGame();
+        var restoredTeaOnly = EngineGame.LoadSnapshot(teaOnly.SaveSnapshot());
+        Check(restoredTeaOnly.SnapshotRunSetup.Player1ExtraOpeningDraws == 2
+            && !restoredTeaOnly.SnapshotRunSetup.Player1SkipOpeningDraws && !restoredTeaOnly.SnapshotRunSetup.Player2SkipOpeningDraws,
+            "Player1ExtraOpeningDraws round-trips even when it is the only run-setup field set");
+        RunGameConfig(out var tea, out var teaConfig, extraDraws: 2, startingMana: 0);
+        teaConfig.SkipCoin = false;
+        teaConfig.Player1SkipOpeningDraws = true;
+        teaConfig.Player2SkipOpeningDraws = true;
+        tea.StartGame();
+        var restored = EngineGame.LoadSnapshot(tea.SaveSnapshot());
+        Check(restored.SnapshotRunSetup.Player1ExtraOpeningDraws == 2
+            && restored.SnapshotRunSetup.Player1SkipOpeningDraws && restored.SnapshotRunSetup.Player2SkipOpeningDraws,
+            "a Tea Time run setup round-trips its extra draws and skip flags");
+
+        RunGameConfig(out var bad, out _, extraDraws: 11);
+        Throws<ArgumentOutOfRangeException>(() => bad.StartGame(), "extra opening draws outside 0..10 fail fast");
+        RunGameConfig(out var negative, out _, extraDraws: -1);
+        Throws<ArgumentOutOfRangeException>(() => negative.StartGame(), "negative extra opening draws fail fast");
+
+        // Start-of-Game excluded card (Academic Research ULDA_302) on top of deck after Mulligan must NOT be
+        // pulled early by Tea Time (its own Start-of-Game callback draws it cleanly once, zero crash).
+        var academic = new EngineGame(new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 3).Concat(new[] { Find("ULDA_302") }).Concat(Enumerable.Repeat(Find("CS2_182"), 10)).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 15).ToList(),
+            Player1ExtraOpeningDraws = 2, Player1StartingMana = 4,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = false, History = true,
+        });
+        academic.StartGame();
+        Check(academic.Player1.Choice.Choices.Count == 3, "Academic Research fixture keeps 3-card Mulligan");
+        Check(Generic.ChoiceMulligan(academic.Player1, academic.Player1.Choice.Choices.ToList())
+            && Generic.ChoiceMulligan(academic.Player2, academic.Player2.Choice.Choices.ToList()), "keep Mulligan");
+        academic.MainBegin();
+        Check(academic.Player1.HandZone.Any(c => c.Card.Id == "ULDA_302") && academic.Player1.HandZone.Count == 7,
+            "Academic Research resolves cleanly once via Start-of-Game alongside 2 Tea Time bonus draws + Turn 1 draw");
+
+        // Nonlethal fatigue boundary during bonus draws + Turn 1 draw.
+        var tinyDeck = new EngineGame(new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 4).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 15).ToList(),
+            Player1ExtraOpeningDraws = 3, Player1StartingMana = 4,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = true, History = true,
+        });
+        tinyDeck.StartGame();
+        Check(tinyDeck.State != State.COMPLETE && tinyDeck.Player1.Hero.Damage == 6 && tinyDeck.Player1.Hero.Fatigue == 3,
+            $"nonlethal fatigue during bonus draws + Turn 1 draw applies once per missing card (got dmg={tinyDeck.Player1.Hero.Damage}, fat={tinyDeck.Player1.Hero.Fatigue})");
+
+        // Hand-full burn during bonus draws: 3 opening + 9 bonus attempts -> 7 kept (10 max), 2 burned, deck drops by 9.
+        var fullHand = new EngineGame(new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 20).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 15).ToList(),
+            Player1ExtraOpeningDraws = 9, Player1StartingMana = 4,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = true, History = true,
+        });
+        fullHand.StartGame();
+        Check(fullHand.Player1.HandZone.Count == 10 && fullHand.Player1.DeckZone.Count == 7,
+            $"bonus draws burn cleanly past 10-card hand (hand={fullHand.Player1.HandZone.Count}, deck={fullHand.Player1.DeckZone.Count})");
+
+        // Lethal fatigue during bonus draws settles game immediately, stops remaining bonus draws/setup, and balances history.
+        var lethalFatigue = new EngineGame(new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 3).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 15).ToList(),
+            Player1StartingHealth = 1, Player1ExtraOpeningDraws = 2,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = true, History = true,
+        });
+        lethalFatigue.StartGame();
+        int blockStarts = lethalFatigue.PowerHistory.Last.Count(e => e is SabberStoneCore.Kettle.PowerHistoryBlockStart);
+        int blockEnds = lethalFatigue.PowerHistory.Last.Count(e => e is SabberStoneCore.Kettle.PowerHistoryBlockEnd);
+        Check(lethalFatigue.State == State.COMPLETE && lethalFatigue.Player1.Hero.IsDead
+            && lethalFatigue.Player1.Hero.Fatigue == 1 && lethalFatigue.Player1.PlayState == PlayState.LOST
+            && lethalFatigue.Step == Step.MAIN_BEGIN && blockStarts == blockEnds,
+            $"lethal fatigue ends setup on first lethal draw with balanced history (fat={lethalFatigue.Player1.Hero.Fatigue}, step={lethalFatigue.Step}, blocks={blockStarts}/{blockEnds})");
+    }
+
+    private static void RunGameConfig(out EngineGame game, out GameConfig config, int extraDraws, int startingMana = 4)
+    {
+        config = new GameConfig {
+            Player1HeroCard = Find("HERO_08"), Player2HeroCard = Find("HERO_04"),
+            Player1Deck = Enumerable.Repeat(Find("CS2_182"), 20).ToList(),
+            Player2Deck = Enumerable.Repeat(Find("CS2_182"), 20).ToList(),
+            Player1ExtraOpeningDraws = extraDraws, Player1StartingMana = startingMana,
+            StartPlayer = 1, ForceFirstPlayer = true, Shuffle = false, SkipCoin = true, SkipMulligan = false, History = true,
+        };
+        game = new EngineGame(config);
+    }
+
     private static void RewardTable(IReadOnlyList<RunDefinition> shipped)
     {
         Check(AdventureMissionRules.Kept(15, 2, 3, 2, 3) == 15
             && AdventureMissionRules.Kept(15, 2, 3, 2, 4) == 0 && AdventureMissionRules.Kept(15, 2, 3, 5, 3) == 0
             && AdventureMissionRules.ForPlay(15, 16) == 15 && AdventureMissionRules.ForPlay(0, 16) == 16,
             "book Play preserves the selected mission only within the same adventure and difficulty");
+        int popupCallbacks = 0;
+        Check(AdventureMissionRules.CompleteOfflineBookPopup(false, true, true, true, true, () => popupCallbacks++)
+            && popupCallbacks == 1,
+            "offline chapter book completion popup completes callback exactly once");
+        Check(!AdventureMissionRules.CompleteOfflineBookPopup(true, true, true, true, true, () => popupCallbacks++)
+            && !AdventureMissionRules.CompleteOfflineBookPopup(false, false, true, true, true, () => popupCallbacks++)
+            && !AdventureMissionRules.CompleteOfflineBookPopup(false, true, false, true, true, () => popupCallbacks++)
+            && !AdventureMissionRules.CompleteOfflineBookPopup(false, true, true, false, true, () => popupCallbacks++)
+            && !AdventureMissionRules.CompleteOfflineBookPopup(false, true, true, true, false, () => popupCallbacks++)
+            && popupCallbacks == 1,
+            "book popup helper passes through when online or outside chapter book LOCATION_SELECT");
+        Check(AdventureMissionRules.IgnoreSelectionWrite(false, false)
+            && AdventureMissionRules.IgnoreSelectionWrite(true, true)
+            && !AdventureMissionRules.IgnoreSelectionWrite(true, false),
+            "active-run picker writes are ignored while fresh loadout selections are still validated");
         Check(new EncounterSpec { PlayerDeck = new string[0], PlayerHasNoDeck = true }.ReplacesPlayerDeck
             && !new EncounterSpec { PlayerDeck = new string[0] }.ReplacesPlayerDeck, "explicit empty player deck replaces the ordinary deck");
         int[] commands = { 236, 237, 238, 239, 443 };
@@ -1476,6 +1624,18 @@ internal static class Program
             "duels-s0: out-of-season set card rejected");
         Check(engine.ValidateStartingDeck("MAGE", validDeck.Take(14).Concat(new[] { "NONEXISTENT_CARD" }).ToList()).Count > 0,
             "duels-s0: unplayable card rejected");
+        Check(engine.ValidateStartingDeck("MAGE", validDeck.Take(14).Concat(new[] { "CS2_087" }).ToList(), setOf).Count > 0,
+            "duels-s1: cross-class card (Blessing of Might in Mage) rejected");
+        Check(engine.ValidateStartingDeck("MAGE", validDeck.Take(14).Concat(new[] { "PVPDR_SCH_Active26" }).ToList(), setOf).Count > 0,
+            "duels-s1: non-collectible treasure rejected from starting deck");
+
+        // TAG_SCRIPT_DATA_NUM_1 scaling defaults for (Improves during run) signatures and Loyal Sidekick.
+        var m1Data = DuelsOpponent.BuildScriptDataNum1(new[] { "PVPDR_SCH_Warlockt5", "PVPDR_YOP_MageT1", "PVPDR_SCH_Active26", "CS2_029" }, wins: 0, completedMatches: 0);
+        Check(m1Data != null && m1Data["PVPDR_SCH_Warlockt5"] == 1 && m1Data["PVPDR_YOP_MageT1"] == 0 && m1Data["PVPDR_SCH_Active26"] == 0 && !m1Data.ContainsKey("CS2_029"),
+            "duels-s1: Match 1 script data starts at printed base values");
+        var lateData = DuelsOpponent.BuildScriptDataNum1(new[] { "PVPDR_SCH_Warlockt5", "PVPDR_YOP_MageT1", "PVPDR_SCH_Active26" }, wins: 5, completedMatches: 6);
+        Check(lateData != null && lateData["PVPDR_SCH_Warlockt5"] == 4 && lateData["PVPDR_YOP_MageT1"] == 6 && lateData["PVPDR_SCH_Active26"] == 5,
+            "duels-s1: later matches scale count signatures, Yogg-tastic Tasties, and Loyal Sidekick");
 
         Throws<ArgumentException>(() => engine.StartDuels("MAGE", "PVPDR_SCH_Paladinp1", "PVPDR_042", validDeck, 42, setOf),
             "duels-s0: wrong class hero power rejected");

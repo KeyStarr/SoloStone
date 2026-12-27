@@ -404,5 +404,25 @@ internal static class DuelsSeason1Proof
             PlayerDecisionProof.Answer(outcastGame, outcastGame.Player1.Choice.Choices[0]);
         Check(outcastGame.Player1.BoardZone.Count == boardBefore + 2,
             "Mo'arg Outcast replays DecisionBattlecry minion without throwing (board=" + outcastGame.Player1.BoardZone.Count + ")");
+
+        // Invoke the Void (PVPDR_DMF_Shamant2): Overload (4).
+        var invokeGame = BlackTempleProof.NewGame(CardClass.SHAMAN);
+        invokeGame.Player1.BaseMana = 10;
+        BlackTempleProof.Play(invokeGame, BlackTempleProof.AddToHand(invokeGame.Player1, "PVPDR_DMF_Shamant2"));
+        Check(invokeGame.Player1.OverloadOwed == 4,
+            "Invoke the Void Overloads (4) (got " + invokeGame.Player1.OverloadOwed + ")");
+
+        // Su Leadfoot (PVPDR_YOP_WarPalT1): summoned minion gains Divine Shield and usable Rush (not exhausted).
+        var suGame = BlackTempleProof.NewGame(CardClass.WARRIOR);
+        suGame.Player1.BaseMana = 10;
+        BlackTempleProof.Summon(suGame.Player1, "PVPDR_YOP_WarPalT1");
+        var enemyTarget = BlackTempleProof.Summon(suGame.Player2, "CS2_182");
+        var yetiCard = BlackTempleProof.AddToHand(suGame.Player1, "CS2_182");
+        BlackTempleProof.Play(suGame, yetiCard);
+        var yeti = (Minion)yetiCard;
+        Check(yeti.HasDivineShield && yeti.IsRush && !yeti.IsExhausted && yeti.CanAttack,
+            $"Su Leadfoot gives Divine Shield and active Rush (DS={yeti.HasDivineShield}, Rush={yeti.IsRush}, Exh={yeti.IsExhausted}, CanAtk={yeti.CanAttack})");
+        Check(suGame.Process(MinionAttackTask.Any(suGame.Player1, yeti, enemyTarget)),
+            "Su Leadfoot-buffed minion can attack an enemy minion on the turn summoned");
     }
 }

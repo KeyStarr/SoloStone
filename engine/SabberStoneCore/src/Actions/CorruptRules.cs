@@ -33,29 +33,33 @@ namespace SabberStoneCore.Actions
                         effectIndex: 0, triggerKeyword: 1524));
                 var previous = held.Card;
                 var before = held as Minion;
-                int attack = before?.AttackDamage ?? 0;
-                int health = before?.BaseHealth ?? 0;
-                var retained = next.Type == CardType.WEAPON ? held.AppliedEnchantments?.ToList() : null;
+                // Hand auras are detached and reapplied by ChangeEntityBlock.
+                int attack = before?.AuraEffects?.HasSet(GameTag.ATK) == true ? 0 : (before?._modifiedATK ?? previous.ATK) - previous.ATK;
+                int health = before?.AuraEffects?.HasSet(GameTag.HEALTH) == true ? 0 : (before?._modifiedHealth ?? previous.Health) - previous.Health;
                 var result = Generic.ChangeEntityBlock(owner, held, next, false);
                 if (before != null && result is Weapon weapon)
                 {
                     // Felsteel changes CLR type. Keep its buffs on the replacement
                     // actor and carry the Health bonus over as Durability.
-                    if (retained != null)
+                    if (before.AppliedEnchantments != null)
                     {
-                        weapon.AppliedEnchantments = retained;
-                        foreach (var actor in retained) actor.RebindCardStateTarget(weapon);
+                        weapon.AppliedEnchantments ??= new List<Enchantment>();
+                        foreach (var actor in before.AppliedEnchantments)
+                        {
+                            actor.RebindCardStateTarget(weapon);
+                            if (!weapon.AppliedEnchantments.Contains(actor)) weapon.AppliedEnchantments.Add(actor);
+                        }
                     }
                     weapon.NativeTags.Remove(GameTag.HEALTH);
-                    weapon.AttackDamage = attack + next.ATK - previous.ATK;
-                    weapon.Durability = health + next[GameTag.DURABILITY] - previous.Health;
+                    weapon.AttackDamage = attack + next.ATK;
+                    weapon.Durability = health + next[GameTag.DURABILITY];
                 }
                 if (before != null && result is Minion after)
                 {
                     // The repeating form keeps its printing and gains another +1/+1 each time.
                     bool repeat = previous == next;
-                    after.AttackDamage = attack + (repeat ? 1 : next.ATK - previous.ATK);
-                    after.BaseHealth = health + (repeat ? 1 : next.Health - previous.Health);
+                    after._modifiedATK = next.ATK + attack + (repeat ? 1 : 0);
+                    after._modifiedHealth = next.Health + health + (repeat ? 1 : 0);
                 }
                 if (game.History)
                 {

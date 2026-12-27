@@ -81,10 +81,16 @@ internal static class RunBossPilot
         SkillProfile skill = null;
         if (tiers?.Tiers.Count > 0)
         {
+            // Round 8 caps at the highest standard-budget tier ('master'); the 10x 'elite' tier is search-only and stalls
+            // slow devices, so run bosses never use it.
             int denom = maxRounds - 1;
             int tier = (round - 1) * (tiers.Tiers.Count - 1) / denom;
-            int position = (round - 1) * LadderRules.LegendIndex / denom;
-            skill = NpcDifficulties.Find(difficultyId).Apply(tiers.Tiers[tier], tiers.Tiers[0], position);
+            while (tier >= 0 && tiers.Tiers[tier].Id == "elite") tier--;
+            if (tier >= 0)
+            {
+                int position = (round - 1) * LadderRules.LegendIndex / denom;
+                skill = NpcDifficulties.Find(difficultyId).Apply(tiers.Tiers[tier], tiers.Tiers[0], position);
+            }
         }
         // A personality-bearing encounter (Duels) takes its pacing, reply risk, concessions and emote profile from the
         // shared archetype, styled onto the skill budget exactly as NpcEncounterProfiles.Build does for ladder NPCs.

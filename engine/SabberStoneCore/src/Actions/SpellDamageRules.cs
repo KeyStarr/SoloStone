@@ -7,7 +7,7 @@ namespace SabberStoneCore.Actions
     public static class SpellDamageRules
     {
         internal const GameTag DoubleSpellDamageToMinions = (GameTag)31372;
-        private const int SchoolSpellPowerBase = 31374; // 31375..31381 for SpellSchool 1..7 (Arcane..Fel)
+        private const int SchoolSpellPowerBase = 35000; // 35001..35007 for SpellSchool 1..7 (Arcane..Fel)
         private const int MaxSpellSchool = 7;
 
         public static bool IsInternalTag(GameTag tag) =>
@@ -50,5 +50,10 @@ namespace SabberStoneCore.Actions
             : source.Controller.CurrentSpellPower;
         public static int Amount(IPlayable source, int amount) => DamageArithmetic.Double(DamageArithmetic.Add(amount, Bonus(source)),
             source.Controller.ControllerAuraEffects[GameTag.SPELLPOWER_DOUBLE]);
+
+        internal static int SifDisplay(IPlayable p) =>
+            1 + p.Game.HistoryFacts.Query.Casts()
+                .Where(f => f.ControllerId == p.Controller.Id && f.Outcome == HistoryCastOutcome.Completed && f.SpellSchool > 0)
+                .Select(f => f.SpellSchool).Distinct().Count();
     }
 }

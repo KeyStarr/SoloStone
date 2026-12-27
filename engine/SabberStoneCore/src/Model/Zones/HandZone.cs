@@ -86,7 +86,7 @@ namespace SabberStoneCore.Model.Zones
                 DrawReplacementRules.DeliverBacklog(owner.Controller);
             }
         }
-        internal IDisposable BeginCardStateMutation() => new CardStateScope(this, true);
+        public IDisposable BeginCardStateMutation() => new CardStateScope(this, true);
         internal IDisposable DeferCardStateEntry() => new CardStateScope(this, false);
         internal void QueueCardStateEntry(IPlayable card, int space = -1)
         {
@@ -102,6 +102,8 @@ namespace SabberStoneCore.Model.Zones
             _heldZoneEvents.Clear();
             return held;
         }
+        internal static Action<Controller> HandChangedHook;
+
         private void DrainCardState()
         {
             if (CardStateDeferred || _drainingCardState) return;
@@ -119,6 +121,8 @@ namespace SabberStoneCore.Model.Zones
                     }
                     if (this.Any(card => card.Card.Shatter != null)) ShatterRules.StabilizeHand(Controller);
                     QuestRules.CombineHeldRewards(Controller);
+                    HandChangedHook?.Invoke(Controller);
+                    ConcoctionRules.CombineHeld(Controller);
                 } while (_cardStateEntries.Count != 0);
                 CardSets.Client.Sets.GennCursedKing.Refresh(Controller);
             }
@@ -133,6 +137,7 @@ namespace SabberStoneCore.Model.Zones
             LifecycleRules.AdmitRecruit(entity);
             bool restoring = TemporaryRules.IsReturningSavedHand(entity);
             if (!restoring) entity.Power?.HandEntryTask?.Process(Game, Controller, entity, null);
+            RankedSpellRules.OnZoneEntered(entity);
             if (CardStateBoundary.HasPrivateAttachments(entity)) CardStateBoundary.EnrollAttachments(entity);
             if (entity.Card.HandProgress != null) HandProgressRules.OnHandEntry(entity, !restoring);
             if (entity.Card.Shatter != null)

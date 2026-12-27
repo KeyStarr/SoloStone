@@ -70,7 +70,9 @@ namespace SabberStoneCore.Model.Entities
 		// Omega Mind affects damage while Mind Meld is active, including spells already in play.
 		public override bool HasLifeSteal
 		{
-			get => base.HasLifeSteal || CardSets.Standard.BoomsdayCardsGen.GrantsSpellLifesteal(Controller);
+			get => base.HasLifeSteal || CardSets.Standard.BoomsdayCardsGen.GrantsSpellLifesteal(Controller)
+				|| (Controller?.BoardZone.AnyInteractable(m => m.Card.Id == "OG_209" && !m.IsSilenced) ?? false)
+				|| Actions.BadlandsDestructionRules.HasFelLifesteal(this);
 			set => base.HasLifeSteal = value;
 		}
 

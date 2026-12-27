@@ -18,12 +18,32 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
     /// Duels Season 0 (Wizard Duels Early Access) Heroes Batch 1:
     /// Turalyon, Stelina, Mozaki, Illucia, and Omu — heroes, Season 0 Hero Powers, and Season 0 Signature Treasures.
     /// </summary>
-    internal static class DuelsHeroesBatch1
+    public static class DuelsHeroesBatch1
     {
-        private const GameTag DestroyedByInfiniteArcane = (GameTag)32111;
+        internal const GameTag DestroyedByInfiniteArcane = (GameTag)35010;
+        public static bool IsInternalTag(GameTag tag) => tag == DestroyedByInfiniteArcane;
 
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
+            Generic.RegisterHandChoice("PVPDR_SCH_Maget5e", (g, c, source, playable) =>
+            {
+                if (playable.Zone != c.SetasideZone) return false;
+                // Infinite Arcane: Discover a card from your destroyed deck to draw; it costs (2) less.
+                playable[DestroyedByInfiniteArcane] = 0;
+                var drawn = Generic.CompleteDraw(c, c.SetasideZone.Remove(playable));
+                if (drawn != null && drawn.Zone == c.HandZone)
+                    Generic.AddEnchantmentBlock(g, Cards.FromId("PVPDR_SCH_Maget5e2"), source as IPlayable, drawn);
+                return true;
+            });
+            Generic.RegisterHandChoice("PVPDR_SCH_Warlockp2", (g, c, source, playable) =>
+            {
+                // Dark Arts: Look at 3 cards in your hand. Discard one, then draw a card.
+                int boundId = playable[DiscoverRealRules.BoundEntity];
+                if (boundId != 0 && g.IdEntityDic.TryGetValue(boundId, out var realCard) && realCard.Zone == c.HandZone)
+                    Generic.DiscardBlock.Invoke(c, realCard);
+                Generic.Draw(c);
+                return true;
+            });
             ApplyTuralyon(register);
             ApplyStelina(register);
             ApplyMozaki(register);
@@ -348,7 +368,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.FRIENDLY,
                         OwnerCondition = new SelfCondition(p => p == p.Controller.Hero?.Weapon),
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion beast) || !beast.IsRace(Race.BEAST)) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion beast) || !beast.IsRace(Race.BEAST)) return;
                             if (c.BoardZone.IsFull) return;
                             new SummonCopyTask(EntityType.TARGET).Process(g, c, s, beast, stack);
                             if (s is Weapon w && w == c.Hero?.Weapon) w.Damage += 1;

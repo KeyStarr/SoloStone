@@ -247,6 +247,8 @@ internal static partial class ClientBridge
         }
         catch (Exception error) { log.LogWarning("Dormant actor initialization hook unavailable: " + error.Message); }
         NativeCreationPortrait.Install(harmony, log);
+        NativeChoiceHistoryTile.Install(harmony, log);
+        NativeChooseOneLayout.Install(harmony, log);
         NativeNpcPresence.Install(harmony, log, () => staged ? match : null);
         StartupTiming.Mark("bridge-npc-presence");
         try
@@ -565,7 +567,8 @@ internal static partial class ClientBridge
             match?.HumanChoiceId >= 0, matchId, log, opposingChoicePending: match?.OpposingChoiceId >= 0);
         if (staged && gameplay) npcGameplaySeen = true;
         bool leftGameplay = npcGameplaySeen && scene != null && !gameplay && !scene.IsTransitionNowOrPending();
-        if (NativeRunModes.InterruptFight(match, leftGameplay, gameplayDisconnected))
+        if (NativeRunModes.InterruptFight(match, leftGameplay, gameplayDisconnected)
+            || NativeDuelsMode.InterruptFight(match, leftGameplay, gameplayDisconnected))
         {
             match?.CancelHandover();
             ReleaseMatch(match);
@@ -795,6 +798,7 @@ internal static partial class ClientBridge
     // The client-side wiring every staged match gets: NPC pacing, choice presentation and trace sinks.
     private static void WireNativeMatch()
     {
+        match.BackgroundNpc = true;
         match.NativeNpcIdle = NpcClientIdle;
         match.NativeNpcTurnSynchronized = NpcTimerSynchronized;
         match.NativeNpcBusyReason = NpcClientBusyReason;
@@ -894,6 +898,12 @@ internal static partial class ClientBridge
         {
             ReleaseMatch(failed);
             NativeCoopMode.RecoverStartFailure(failed, error);
+            return true;
+        }
+        if (NativeDuelsMode.IsStarting(failed))
+        {
+            ReleaseMatch(failed);
+            NativeDuelsMode.RecoverStartFailure(failed, error);
             return true;
         }
         if (!NativeRunModes.IsStarting(failed)) return false;

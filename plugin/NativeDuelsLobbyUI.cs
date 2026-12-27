@@ -21,6 +21,7 @@ internal static class NativeDuelsLobbyUI
     private static Action onBack;
 
     internal static bool IsOpen => widget != null;
+    internal static GameObject RootObject => widget?.gameObject;
 
     internal static void Initialize(ManualLogSource logger) => log = logger;
 

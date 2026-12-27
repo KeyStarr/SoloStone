@@ -96,7 +96,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone != c.BoardZone) return;
-                            var played = g.CurrentEventData?.EventSource as IPlayable;
+                            var played = (t ?? g.CurrentEventData?.EventSource) as IPlayable;
                             if (played == null || played.Id == s.Id || !OutcastRules.PlayedFromAnyEdge(played)) return;
                             DuelsCards.ReplayCard(g, c, s, played.Card);
                         })
@@ -369,7 +369,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(67447, "PVPDR_YOP_MageT3", card => {
                 card.Power = new Power {
                     Trigger = SpellburstRules.AfterSpell(new CustomTask((g, c, s, t, stack) => {
-                        var cast = g.CurrentEventData?.EventSource;
+                        var cast = t ?? g.CurrentEventData?.EventSource;
                         if (cast == null) return;
                         for (int i = 0; i < 3 && !c.HandZone.IsFull; i++)
                             DuelsCards.AddToHand(c, cast.Card, s);
@@ -511,7 +511,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (c.Hero?.HeroPower != s) return;
-                            if (g.CurrentEventData?.EventSource is Spell)
+                            if ((t ?? g.CurrentEventData?.EventSource) is Spell)
                                 new DamageTask(1, EntityType.TARGET).Process(g, c, s, c.Opponent.Hero, stack);
                         })
                     }
@@ -545,6 +545,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
 
             // Scion of the Deep (2, 2/4): The third spell you cast each turn costs Health instead of Mana.
             register(66741, "PVPDR_DMF_Priestt1", card => {
+                card.ConsumesHistory = true;
                 card.Power = new Power {
                     Aura = new Aura(AuraType.HAND, new Effect(GameTag.CARD_COSTS_HEALTH, EffectOperator.SET, 1)) {
                         Condition = new SelfCondition(p => p.Card.Type == CardType.SPELL
@@ -769,6 +770,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
 
             // Invoke the Void (7): Summon two 7/7 Flamewreathed Faceless. Overload (4).
             register(66771, "PVPDR_DMF_Shamant2", card => {
+                card.HasOverload = true;
+                card.Overload = 4;
+                card.Tags[GameTag.OVERLOAD] = 4;
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         Card faceless = Cards.FromId("OG_024");
@@ -805,7 +809,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = DuelsCards.OneTurnTrigger(new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            var played = g.CurrentEventData?.EventSource;
+                            var played = t ?? g.CurrentEventData?.EventSource;
                             if (played == null || played.Card[GameTag.OVERLOAD] <= 0 || c.HandZone.IsFull) return;
                             var pool = DuelsCards.RandomPool(g, def => def[GameTag.OVERLOAD] > 0);
                             var picked = DuelsCards.PickOne(g, pool);
@@ -992,7 +996,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone != c.BoardZone) return;
-                            if (g.CurrentEventData?.EventSource is Spell spell && spell.Card.Cost >= 4)
+                            if ((t ?? g.CurrentEventData?.EventSource) is Spell spell
+                                && (spell[RepeatRules.PlayedCost] > 0 ? spell[RepeatRules.PlayedCost] : spell.Cost) >= 4)
                                 DuelsCards.ReplayCard(g, c, s, spell.Card);
                         })
                     }
@@ -1034,7 +1039,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone != c.BoardZone || c.BoardZone.IsFull) return;
-                            if (!(g.CurrentEventData?.EventSource is Spell spell)) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Spell spell)) return;
                             int cost = Math.Max(0, spell.Cost);
                             var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == cost);
                             for (int i = 0; i < 2 && !c.BoardZone.IsFull; i++)
@@ -1056,10 +1061,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.MINIONS,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone != c.BoardZone) return;
-                            if (g.CurrentEventData?.EventSource is Minion m && m.Id != s.Id && !m.IsDead)
+                            if ((t ?? g.CurrentEventData?.EventSource) is Minion m && m.Id != s.Id && !m.IsDead)
                             {
                                 m[GameTag.DIVINE_SHIELD] = 1;
-                                m[GameTag.RUSH] = 1;
+                                m.IsRush = true;
                             }
                         })
                     }

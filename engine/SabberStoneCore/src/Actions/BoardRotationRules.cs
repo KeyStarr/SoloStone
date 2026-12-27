@@ -41,8 +41,13 @@ namespace SabberStoneCore.Actions
                         continue;
                     }
                     owner.BoardZone.Add(minion, Math.Min(move.Position, owner.BoardZone.SlotCount), applyEntrySetters: false, preserveAge: true);
-                    minion.IsExhausted = !minion.HasCharge && !minion.IsRush;
-                    minion.AttackableByRush = minion.IsRush && !minion.HasCharge;
+                    bool activeTurn = owner == minion.Game.CurrentPlayer && !minion.IsDormant
+                        && minion.NumAttacksThisTurn < CombatRules.AttackLimit(minion);
+                    bool rushOnly = activeTurn && minion.IsRush && !minion.HasCharge;
+                    minion.IsExhausted = !activeTurn || (!minion.HasCharge && !minion.IsRush);
+                    minion.AttackableByRush = rushOnly;
+                    minion.Game.RushMinions.Remove(minion.Id);
+                    if (rushOnly) minion.Game.RushMinions.Add(minion.Id);
                 }
             }
             finally

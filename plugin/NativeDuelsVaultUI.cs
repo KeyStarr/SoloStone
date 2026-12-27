@@ -283,12 +283,6 @@ internal static class NativeDuelsVaultUI
     private static void CollectHiddenDungeonObjects(AdventureDungeonCrawlPlayMat mat)
     {
         hiddenDungeonObjects.Clear();
-        foreach (string field in new[] { "m_nextBossHealthText", "m_nextBossNameText", "m_paperBanner", "m_nextBossPlayMatTitle" })
-        {
-            var obj = AccessTools.Field(typeof(AdventureDungeonCrawlPlayMat), field)?.GetValue(mat);
-            if (obj is Component comp && comp != null) hiddenDungeonObjects.Add(comp.gameObject);
-            else if (obj is GameObject go && go != null) hiddenDungeonObjects.Add(go);
-        }
         if (activePane != null)
         {
             foreach (Transform child in activePane.GetComponentsInChildren<Transform>(true))

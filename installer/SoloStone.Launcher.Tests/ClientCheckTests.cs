@@ -181,6 +181,11 @@ static partial class Program
             var fields=line.Split(new[]{'\t'},2);
             return fields.Length==2 && new[]{"mode","decoration","recipes"}.Contains(fields[0]) && shippedRows.Contains(fields[1]);
         }),"each optional binding names a shipped target and a recognized Classic feature");
+        var loanerRows=ClientBindings.ReadRows(File.OpenRead(Path.Combine(AppContext.BaseDirectory,"plugin-source","loaner-bindings.txt")));
+        Check(loanerRows.Length>0 && loanerRows.All(line=> {
+            var fields=line.Split(new[]{'\t'},2);
+            return fields.Length==2 && fields[0]=="loaner" && shippedRows.Contains(fields[1]);
+        }),"each optional loaner-view binding names a shipped target");
         const string classicPicker="M\tAssembly-CSharp\tDeckPickerTrayDisplay\tOnFormatTypePickerPopupEvent\t(System.String)";
         const string sharedPicker="M\tAssembly-CSharp\tOptions\tGetFormatType\t()";
         var disabled=new List<string>();
@@ -189,6 +194,13 @@ static partial class Program
         Check(blockers.Count==0 && disabled.SequenceEqual(new[]{"mode"}),"missing Classic picker disables only Classic");
         blockers=ClientBindings.CheckFeatures(new[]{classicPicker,sharedPicker},absent,classicRows,(feature,reason)=>{});
         Check(blockers.Count==1 && blockers[0].Contains("Options.GetFormatType"),"a missing shared format binding still refuses startup");
+        disabled.Clear();
+        blockers=ClientBindings.CheckFeatures(loanerRows.Select(line=>line.Substring(line.IndexOf('\t')+1)),absent,loanerRows,(feature,reason)=>disabled.Add(feature));
+        Check(blockers.Count==0 && disabled.SequenceEqual(new[]{"loaner"}),"missing optional loaner-view bindings disable only the picker feature");
+        disabled.Clear();
+        blockers=ClientBindings.CheckFeatures(loanerRows.Select(line=>line.Substring(line.IndexOf('\t')+1)).Concat(new[]{sharedPicker}),absent,loanerRows,(feature,reason)=>disabled.Add(feature));
+        Check(blockers.Count==1 && blockers[0].Contains("Options.GetFormatType") && disabled.SequenceEqual(new[]{"loaner"}),
+            "loaner fallback does not make a missing shared format binding optional");
         Check(missing.Count==0,"metadata and reflection spell signatures alike: "+string.Join("; ",missing));
         string own=typeof(BindingFixture<>).Assembly.GetName().Name;
         foreach(var planted in new[]{
@@ -351,7 +363,7 @@ static partial class Program
         Check(Regex.IsMatch(checks,@"#if !SOLOSTONE_INSTALLER \|\| SOLOSTONE_TEST_HOOKS\s+string path=?\s*=?\s*Path\.Combine\(reportsFolder, ""client-check-plant\.txt""\)"),"the plant file is compiled out of a release");
         // The manifest comes from the public build, so a lab build's own patches have no row. They must run on the lab owner, or the lab's coverage check fails on them.
         string manifestRows=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"plugin-source","client-bindings.txt"));
-        foreach(string labPatch in new[]{"DeckTrayDeckListContent\tUpdateDragToReorder","DialogManager\tHandleKeyboardInput","AlertPopup\tHandleKeyboardInput","InputManager\tUpdate","InputManager\tSetDragging","InputCollection\tGetMouseButtonDown","UIBScrollable\tm_ScrollBounds","NetCache\tm_cacheRequests","ShopBrowser\tm_sections"}) Check(!manifestRows.Contains("\t"+labPatch+"\t"),"a lab-only patch is not a row, so no player can be blocked over it: "+labPatch);
+        foreach(string labPatch in new[]{"DeckTrayDeckListContent\tUpdateDragToReorder","DialogManager\tHandleKeyboardInput","AlertPopup\tHandleKeyboardInput","InputManager\tUpdate","InputManager\tSetDragging","InputCollection\tGetMouseButtonDown","NetCache\tm_cacheRequests"}) Check(!manifestRows.Contains("\t"+labPatch+"\t"),"a lab-only patch is not a row, so no player can be blocked over it: "+labPatch);
         foreach(Match region in Regex.Matches(probe,@"#if !SOLOSTONE_RELEASE\b.*?#endif",RegexOptions.Singleline)) Check(!Regex.IsMatch(region.Value,@"\bharmony\b"),"lab-only code registers on the lab owner, not the shared one: "+Regex.Match(region.Value,@"[^\n]*\bharmony\b[^\n]*").Value.Trim());
         string installerRuntime=Source("InstallerRuntime.cs");
         Check(!Regex.IsMatch(installerRuntime,@"\b37\.\d") && Regex.IsMatch(installerRuntime,@"CompiledMajor=37;"),"the plugin pins the major only: no minor, patch or build");

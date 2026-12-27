@@ -246,6 +246,19 @@ internal static class DarkmoonFaireProof
         Core2026Proof.End(g);
         Core2026Proof.End(g);
         Check(!c.SecretZone.Any() && c.HandZone.Count == 5, "Rigged Faire Game and draw");
+        var armored = NewGame(CardClass.MAGE);
+        var defender = armored.Player1;
+        defender.Hero.Armor = 3;
+        Play(armored, AddToHand(defender, "DMF_107"));
+        Core2026Proof.End(armored);
+        defender.Hero.TakeDamage(Summon(armored.Player2, "CS2_182"), 2);
+        Core2026Proof.End(armored);
+        Check(defender.Hero.Armor == 1 && defender.SecretZone.Count == 1,
+            "armor-only damage blocks Rigged Faire Game");
+        var stolen = NewGame(CardClass.WARRIOR);
+        Play(stolen, AddToHand(stolen.Player1, "DMF_122"));
+        PlayerDecisionProof.Answer(stolen, stolen.Player1.Choice.Choices[0]);
+        Check(stolen.Player1.HandZone[0].Card.Class == CardClass.HUNTER, "Mystery Winner falls back to Hunter");
         var hunter = NewGame(CardClass.HUNTER);
         Play(hunter, AddToHand(hunter.Player1, "DMF_122"));
         PlayerDecisionProof.Answer(hunter, hunter.Player1.Choice.Choices[0]);
@@ -396,6 +409,7 @@ internal static class DarkmoonFaireProof
             var p = g.Player1;
             if (suppressed) Summon(g.Player2, "YOP_012");
             Summon(p, "DMF_514").Destroy();
+            if (!suppressed) Summon(g.Player2, "YOP_012").Destroy();
             g.DeathProcessingAndAuraUpdate();
             var tickets = p.DeckZone.Where(x => x.Card.Id == "DMF_514t").ToArray();
             Check(tickets.Length == (suppressed ? 0 : 3), "ticket death suppression " + suppressed);

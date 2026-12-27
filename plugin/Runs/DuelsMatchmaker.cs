@@ -24,14 +24,14 @@ public sealed class DuelsOpponent
             PlayerStartingHealth = engine.PlayerHealth(playerState),
             PlayerBossesDefeated = playerState.BossesDefeated,
             PlayerLoadout = playerState.Passives.Count == 0 ? null : playerState.Passives.Select(RunEncounterSpec.CurrentPrinting).ToList(),
-            PlayerScriptDataNum1 = playerScriptData,
+            PlayerScriptDataNum1 = playerScriptData ?? BuildScriptDataNum1(playerState.Deck, playerState.BossesDefeated, playerState.CompletedMatches),
             NpcHero = Hero,
             NpcHeroPower = HeroPower,
             NpcName = Name,
             NpcDeck = Deck.Select(RunEncounterSpec.CurrentPrinting).ToList(),
             NpcStartingHealth = Health,
             NpcLoadout = Passives.Count == 0 ? null : Passives.Select(RunEncounterSpec.CurrentPrinting).ToList(),
-            NpcScriptDataNum1 = npcScriptData,
+            NpcScriptDataNum1 = npcScriptData ?? BuildScriptDataNum1(Deck, Wins, Wins + Losses),
             NpcArchetype = Style,
             NpcPersonalityId = PersonalityId,
             NpcCoin = definition.BossCoin,
@@ -41,6 +41,40 @@ public sealed class DuelsOpponent
             NpcCardBack = definition.Client.BossCardBack,
             MaxWins = definition.MaxWins,
         };
+    }
+
+    // All 10 Season 1 "(Improves during run)" Signature Treasures plus Loyal Sidekick read TAG_SCRIPT_DATA_NUM_1.
+    private static readonly HashSet<string> CountScalingSignatures = new HashSet<string>(StringComparer.Ordinal) {
+        "PVPDR_SCH_Warlockt5",
+        "PVPDR_YOP_DemonHuntert2",
+        "PVPDR_YOP_DruidT1",
+        "PVPDR_YOP_HunterT1",
+        "PVPDR_YOP_PaladinT1",
+        "PVPDR_YOP_PriestT2",
+        "PVPDR_YOP_RogueT1",
+        "PVPDR_YOP_ShamanT1",
+        "PVPDR_YOP_WarriorT1",
+    };
+
+    public static IReadOnlyDictionary<string, int> BuildScriptDataNum1(IEnumerable<string> deck, int wins, int completedMatches)
+    {
+        if (deck == null) return null;
+        int safeWins = Math.Max(0, wins);
+        int safeMatches = Math.Max(0, completedMatches);
+        int countTier = Math.Min(10, 1 + safeMatches / 2);
+        Dictionary<string, int> values = null;
+        foreach (string id in deck)
+        {
+            if (string.IsNullOrEmpty(id)) continue;
+            int value;
+            if (id == "PVPDR_SCH_Active26") value = safeWins;
+            else if (id == "PVPDR_YOP_MageT1") value = Math.Min(10, safeMatches);
+            else if (CountScalingSignatures.Contains(id)) value = countTier;
+            else continue;
+            if (values == null) values = new Dictionary<string, int>(StringComparer.Ordinal);
+            values[id] = value;
+        }
+        return values;
     }
 }
 
