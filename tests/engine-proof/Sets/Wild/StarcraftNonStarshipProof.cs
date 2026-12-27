@@ -140,12 +140,11 @@ internal static class StarcraftNonStarshipProof
         Check(!StarcraftNonStarshipCards.IsZergCard(grunty) && !StarcraftNonStarshipCards.IsTerranCard(grunty) && !StarcraftNonStarshipCards.IsProtossCard(grunty),
             "SC_013 Grunty carries no StarCraft faction tag");
 
-        // Ensure Terran Starship cards are NOT implemented by this batch
+        // Verify Terran Starship cards carry real Terran faction tags (implemented by G02 StarshipsCards).
         foreach (string terranId in new[] { "SC_400", "SC_405", "SC_406", "SC_409" })
         {
             var tc = Cards.FromId(terranId);
             Check(tc != null && StarcraftNonStarshipCards.IsTerranCard(tc), terranId + " carries real Terran tag");
-            Check(!tc.Implemented, terranId + " stays unimplemented outside G02");
         }
 
         // Definition snapshot round-trip for every collectible and related card
