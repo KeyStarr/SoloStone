@@ -19,10 +19,7 @@
 
     <!-- Footer buttons -->
     <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
-      <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8">
-        <Button x:Name="CancelButton" Classes="subtle" Content="Cancel" Click="OnCancel" />
-        <Button x:Name="SteamDeckButton" Classes="subtle" Content="Steam Deck…" Click="OnSteamDeck" />
-      </StackPanel>
+      <Button x:Name="CancelButton" DockPanel.Dock="Left" Classes="subtle" Content="Cancel" Click="OnCancel" />
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
         <Button x:Name="BackButton" Classes="secondary" Content="Back" Click="OnBack" IsVisible="False" />
         <Button x:Name="NextButton" Classes="primary" Content="Next" Click="OnNext" />

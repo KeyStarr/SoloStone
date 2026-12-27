@@ -19,8 +19,7 @@
   <ItemGroup>
     <Content Include="../SoloStone.Launcher.Mac/LauncherWindow.axaml" Link="LauncherWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../SoloStone.Launcher.Mac/LauncherWindow.axaml.cs" Link="window-source/LauncherWindow.axaml.cs" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="BouncyCastle.Cryptography" Version="[2.7.0]" />
-    <PackageReference Include="SSH.NET" Version="[2026.0.1]" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="[2.6.2]" />
     <PackageReference Include="System.Reflection.Metadata" Version="[8.0.1]" />
     <EmbeddedResource Include="../../plugin/client-bindings.txt" LogicalName="client-bindings.txt" />
     <EmbeddedResource Include="../../plugin/classic-bindings.txt" LogicalName="classic-bindings.txt" />
@@ -44,9 +43,6 @@
     <Compile Include="../SoloStone.Launcher/UpdateClient.cs" Link="Shared/UpdateClient.cs" />
     <Compile Include="../SoloStone.Launcher/UpdateEngine.cs" Link="Shared/UpdateEngine.cs" />
     <Compile Include="../SoloStone.Launcher/LaunchGate.cs" Link="Shared/LaunchGate.cs" />
-    <Compile Include="../SoloStone.Launcher/SteamDeckPackage.cs" Link="Shared/SteamDeckPackage.cs" />
-    <Compile Include="../SoloStone.Launcher/SteamDeckSsh.cs" Link="Shared/SteamDeckSsh.cs" />
-    <Compile Include="../SoloStone.Launcher/Gui/SteamDeckModel.cs" Link="Shared/SteamDeckModel.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/Texts.cs" Link="Shared/Texts.cs" />
     <Compile Include="../SoloStone.Launcher/Gui/Messages.cs" Link="Shared/Messages.cs" />
     <Compile Include="../SoloStone.Launcher.Mac/MacHost.cs" />

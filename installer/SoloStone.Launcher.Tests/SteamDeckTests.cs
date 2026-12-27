@@ -682,34 +682,34 @@ static partial class Program
         ops.ExportThrows = false;
         ops.PlanThrows = false;
 
-        // macOS-style RequiresExternalClient = true
-        var macOps = new FakeSteamDeckOps { RequiresExternalClient = true, CanExportSaves = false };
-        var macModel = new SteamDeckModel();
-        var macRunner = new SteamDeckRunner(macModel, macOps, a => a());
-        macModel.SshIncludeSaves = true;
-        macModel.ExportIncludeSaves = true;
-        macRunner.Initialize();
-        macModel.Password = "secret";
-        Check(macModel.RequiresExternalClient && macModel.ExportMode == SteamDeckDeployMode.UpdateOnly && !macModel.SshIncludeSaves && !macModel.ExportIncludeSaves,
+        // External-client RequiresExternalClient = true
+        var extOps = new FakeSteamDeckOps { RequiresExternalClient = true, CanExportSaves = false };
+        var extModel = new SteamDeckModel();
+        var extRunner = new SteamDeckRunner(extModel, extOps, a => a());
+        extModel.SshIncludeSaves = true;
+        extModel.ExportIncludeSaves = true;
+        extRunner.Initialize();
+        extModel.Password = "secret";
+        Check(extModel.RequiresExternalClient && extModel.ExportMode == SteamDeckDeployMode.UpdateOnly && !extModel.SshIncludeSaves && !extModel.ExportIncludeSaves,
             "RequiresExternalClient defaults export to UpdateOnly and clears saves when CanExportSaves is false");
-        macOps.Remote = new SteamDeckRemoteStatus { Reachable = true, Installed = true, ClientVersion = "36.0.0", ProtonFound = true, SniperFound = true, BwrapFound = true };
-        macRunner.ProbeSsh(_ => true, CancellationToken.None);
-        Check(macModel.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly && macModel.CanDeploySsh,
-            "macOS Auto recommends UpdateOnly on installed Deck regardless of client version mismatch");
-        macOps.Remote = new SteamDeckRemoteStatus { Reachable = true, Installed = false, ProtonFound = true, SniperFound = true, BwrapFound = true };
-        macRunner.ProbeSsh(_ => true, CancellationToken.None);
-        Check(macModel.EffectiveSshMode == SteamDeckDeployMode.FullInstall && !macModel.CanDeploySsh,
-            "macOS FullInstall blocks deploy until ExternalClientFolder is chosen");
-        macModel.ExternalClientFolder = "/Volumes/Win/Hearthstone";
-        Check(macModel.CanDeploySsh, "macOS FullInstall enables deploy once ExternalClientFolder is set");
-        macRunner.DeploySsh(_ => true, CancellationToken.None);
-        Check(macOps.LastExternalClient == "/Volumes/Win/Hearthstone", "macOS DeploySsh forwards ExternalClientFolder");
-        macModel.ExportMode = SteamDeckDeployMode.FullInstall;
-        macModel.ExportFolder = "/usb";
-        macModel.ExternalClientFolder = "";
-        Check(!macModel.CanPlanExport, "macOS FullInstall export requires ExternalClientFolder");
-        macModel.ExternalClientFolder = "/Volumes/Win/Hearthstone";
-        macRunner.PlanExport();
-        Check(macOps.LastExternalClient == "/Volumes/Win/Hearthstone" && macModel.CanExport, "macOS PlanExport forwards ExternalClientFolder");
+        extOps.Remote = new SteamDeckRemoteStatus { Reachable = true, Installed = true, ClientVersion = "36.0.0", ProtonFound = true, SniperFound = true, BwrapFound = true };
+        extRunner.ProbeSsh(_ => true, CancellationToken.None);
+        Check(extModel.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly && extModel.CanDeploySsh,
+            "external-client Auto recommends UpdateOnly on installed Deck regardless of client version mismatch");
+        extOps.Remote = new SteamDeckRemoteStatus { Reachable = true, Installed = false, ProtonFound = true, SniperFound = true, BwrapFound = true };
+        extRunner.ProbeSsh(_ => true, CancellationToken.None);
+        Check(extModel.EffectiveSshMode == SteamDeckDeployMode.FullInstall && !extModel.CanDeploySsh,
+            "external-client FullInstall blocks deploy until ExternalClientFolder is chosen");
+        extModel.ExternalClientFolder = "/Volumes/Win/Hearthstone";
+        Check(extModel.CanDeploySsh, "external-client FullInstall enables deploy once ExternalClientFolder is set");
+        extRunner.DeploySsh(_ => true, CancellationToken.None);
+        Check(extOps.LastExternalClient == "/Volumes/Win/Hearthstone", "external-client DeploySsh forwards ExternalClientFolder");
+        extModel.ExportMode = SteamDeckDeployMode.FullInstall;
+        extModel.ExportFolder = "/usb";
+        extModel.ExternalClientFolder = "";
+        Check(!extModel.CanPlanExport, "external-client FullInstall export requires ExternalClientFolder");
+        extModel.ExternalClientFolder = "/Volumes/Win/Hearthstone";
+        extRunner.PlanExport();
+        Check(extOps.LastExternalClient == "/Volumes/Win/Hearthstone" && extModel.CanExport, "external-client PlanExport forwards ExternalClientFolder");
     }
 }

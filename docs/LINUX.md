@@ -11,7 +11,7 @@ Hearthstone has no Linux version, so the game itself runs under Wine. SoloStone'
 that sets up the copy, checks it and starts it. Linux support is new, and we tested it on one machine. Read "Known
 issues" before you start.
 
-> **Using a Steam Deck?** You can deploy directly from the Windows, macOS, or Linux launcher (over Wi-Fi/LAN SSH, or via USB drive / LocalSend) — see [STEAMDECK.md](STEAMDECK.md).
+> **Using a Steam Deck?** You can deploy directly from the Windows or Linux launcher (over Wi-Fi/LAN SSH, or via USB drive / LocalSend) — see [STEAMDECK.md](STEAMDECK.md).
 
 ## What SoloStone does to your computer
 

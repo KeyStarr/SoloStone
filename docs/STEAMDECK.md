@@ -13,12 +13,11 @@ You need:
 - Free space on the Deck's internal storage for the first install:
   - **~14 GB** when installing directly from an exFAT USB drive or microSD card.
   - **~27 GB** during transfer over **Wi-Fi** or **LocalSend** (temporary staging copy + final installed copy coexist until setup finishes; ~14 GB remains afterward).
-- One of the three SoloStone launchers:
+- One of the SoloStone launchers:
   - **Windows launcher:** open **SoloStone** and click **Steam Deck…** in the bottom bar (uses your installed Windows Hearthstone copy).
-  - **macOS launcher:** open **SoloStone** and click **Steam Deck…** in the bottom bar (or run `SoloStone --quiet deploy-deck` / `export-deck`).
   - **Linux launcher (CLI):** run `solostone deploy-deck` or `solostone export-deck --out <folder>`.
 
-> **macOS note:** First installation requires your **Windows** Hearthstone folder (`Hearthstone.exe`), not the macOS `Hearthstone.app` bundle. Copy the entire folder from a Windows PC using an external drive. If SoloStone is already installed on your Deck, **Update Only** works directly from your Mac.
+> **On macOS?** Steam Deck runs the Windows version of Hearthstone under Proton, so Steam Deck deployment is currently included in the Windows and Linux launchers only. If you only have a Mac, you can install Battle.net and Hearthstone directly on the Steam Deck in Desktop Mode and run the Linux launcher (`solostone setup --steam-deck`) on the Deck.
 
 ---
 
@@ -26,7 +25,7 @@ You need:
 
 No SSH password, no remote access, and the lowest free-space requirement when using a USB drive or microSD card (~14 GB).
 
-1. **From Windows or macOS (GUI):**
+1. **From Windows (GUI):**
    - Click **Steam Deck…** → **USB Drive / LocalSend (No Terminal)**.
    - Choose either:
      - an **exFAT** USB flash drive or microSD card (~14 GB; FAT32 cannot store files over 4 GB — use another drive or LocalSend, because formatting erases everything on a drive), or
@@ -39,11 +38,6 @@ No SSH password, no remote access, and the lowest free-space requirement when us
      solostone export-deck --out /path/to/usb-or-folder
      solostone export-deck --out /path/to/usb-or-folder --update-only
      solostone export-deck --out /path/to/usb-or-folder --full --source /path/to/Hearthstone
-     ```
-   - *(macOS CLI — defaults to Update Only; Full Install requires a Windows Hearthstone folder):*
-     ```sh
-     ./SoloStone --quiet export-deck --out /path/to/usb-or-folder --update-only
-     ./SoloStone --quiet export-deck --out /path/to/usb-or-folder --full --source /path/to/Windows/Hearthstone
      ```
 2. **On your Steam Deck (Desktop Mode):**
    - Open the exported `SoloStone-SteamDeck` folder in Dolphin.
@@ -75,7 +69,7 @@ Best for **1-click updates** later (~45 MB, no re-copying the game). Keep both d
      sudo systemctl enable --now sshd
      ```
      *Security note:* `enable --now` keeps SSH turned on across reboots on your local network. If you prefer temporary access only for this session, run `sudo systemctl start sshd` instead. To turn SSH off completely later, run `sudo systemctl disable --now sshd`.
-2. **From Windows or macOS (GUI):**
+2. **From Windows (GUI):**
    - Click **Steam Deck…** → **Over Wi-Fi (Easy Updates)**.
    - Keep **Host / IP** as `steamdeck.local` (or enter the IP from **STEAM → Settings → Internet → your Wi-Fi → IP Address**). Port (`22`), User (`deck`), and SSH key settings are under **Advanced**.
    - Enter your **Deck Desktop Mode password** (never saved to disk).
@@ -94,18 +88,11 @@ Best for **1-click updates** later (~45 MB, no re-copying the game). Keep both d
    # Use an SSH key and replace Deck saves:
    solostone deploy-deck --key ~/.ssh/id_ed25519 --include-saves
    ```
-   **From macOS CLI** *(Full Install requires your Windows Hearthstone folder)*:
-   ```sh
-   # First install:
-   ./SoloStone --quiet deploy-deck --host steamdeck.local --full --source /path/to/Windows/Hearthstone
-   # Update later (keeps client and saves):
-   ./SoloStone --quiet deploy-deck --host steamdeck.local --update-only
-   ```
    You will be prompted for your password (prefer the hidden prompt or `SOLOSTONE_DECK_PASSWORD` over `--password`, which can appear in shell history/process lists; use `SOLOSTONE_DECK_KEY_PASSPHRASE` for encrypted keys). Changed host keys always require interactive confirmation.
 
 If Wi-Fi drops during the 13 GB first copy, reconnect and run deploy again — it resumes using SHA-256 verification.
 
-> **Why not a direct USB-C cable?** Stock SteamOS defaults to USB Host mode with no built-in MTP/mass-storage gadget mode, so your PC/Mac does not see a plugged-in Deck over a plain USB-C cable. Use a USB flash drive / LocalSend or Wi-Fi above.
+> **Why not a direct USB-C cable?** Stock SteamOS defaults to USB Host mode with no built-in MTP/mass-storage gadget mode, so your PC does not see a plugged-in Deck over a plain USB-C cable. Use a USB flash drive / LocalSend or Wi-Fi above.
 
 ---
 

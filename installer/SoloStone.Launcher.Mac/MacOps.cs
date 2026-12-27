@@ -58,20 +58,16 @@ namespace SoloStone
     {
         public string Root { get; }
         public string BundleDir { get; }
-        public string DeckBundleDir { get; }
         public IBindingCheck Bindings { get; }
 
-        public MacLauncherBackend(string root = null, string bundleDir = null, IBindingCheck bindings = null, string deckBundleDir = null)
+        public MacLauncherBackend(string root = null, string bundleDir = null, IBindingCheck bindings = null)
         {
             // One spelling per folder. Safety.Canonical drops a trailing separator, which Path.GetFullPath keeps: the
             // lease is keyed by the root's text, so two spellings used to open two leases on the same folder.
             Root = Safety.Canonical(string.IsNullOrWhiteSpace(root) ? MacHost.DefaultRoot : Path.GetFullPath(root));
             BundleDir = string.IsNullOrWhiteSpace(bundleDir) ? MacHost.BundlePayloadDir : CanonicalFolder(bundleDir);
-            DeckBundleDir = string.IsNullOrWhiteSpace(deckBundleDir) ? MacHost.BundleDeckDir : CanonicalFolder(deckBundleDir);
             Bindings = bindings ?? new ReleaseBindingCheck();
         }
-
-        public ISteamDeckOps SteamDeckOps() => new MacSteamDeckOps(this);
 
         // The payload folder is only ever joined with file names, so a path Safety.Canonical refuses keeps its full spelling.
         static string CanonicalFolder(string path)
@@ -353,65 +349,6 @@ namespace SoloStone
                 MacInstaller.Recover(Root);
                 MacInstaller.Uninstall(Root, deleteSaves);
             }
-        }
-    }
-
-    internal sealed class MacSteamDeckOps : ISteamDeckOps
-    {
-        readonly MacLauncherBackend backend;
-        internal MacSteamDeckOps(MacLauncherBackend backend) { this.backend = backend; }
-        public bool RequiresExternalClient => true;
-        public bool CanExportSaves => backend.IsInstalled;
-        public string CheckBundle() => SteamDeckBundle.CheckProblem(backend.DeckBundleDir);
-        public SteamDeckSettings LoadSettings() => SteamDeckSettings.Load(backend.Root);
-        public void SaveSettings(SteamDeckSettings settings) => settings.Save(backend.Root);
-        public string LocalClientVersion() => "";
-
-        public SteamDeckExportPlan PlanExport(string folder, SteamDeckDeployMode mode, bool includeSaves, string externalWindowsClient = null)
-        {
-            var deckBundle = SteamDeckBundle.Load(backend.DeckBundleDir);
-            string saveRoot = includeSaves && backend.IsInstalled ? backend.SaveRoot : null;
-            return SteamDeckPackage.Plan(
-                folder,
-                record: null,
-                bundle: deckBundle,
-                saveRoot: saveRoot,
-                registered: Array.Empty<string>(),
-                mode: mode,
-                includeSaves: includeSaves && backend.IsInstalled,
-                externalWindowsClient: externalWindowsClient);
-        }
-
-        public SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel)
-        {
-            var deckBundle = SteamDeckBundle.Load(backend.DeckBundleDir);
-            Action<string> exportSaves = plan.IncludeSaves && backend.IsInstalled
-                ? zip => backend.BackupSavesToFile(zip)
-                : null;
-            return SteamDeckPackage.Export(plan, record: null, deckBundle, exportSaves, progress, cancel);
-        }
-
-        public SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel)
-            => new SteamDeckSshClient(backend.Root).Probe(conn, confirmHostKey, cancel);
-
-        public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null, Action onCommitStart = null)
-        {
-            var deckBundle = SteamDeckBundle.Load(backend.DeckBundleDir);
-            Action<string> exportSaves = includeSaves && backend.IsInstalled
-                ? zip => backend.BackupSavesToFile(zip)
-                : null;
-            return new SteamDeckSshClient(backend.Root).Deploy(
-                conn,
-                record: null,
-                deckBundle,
-                requestedMode,
-                includeSaves && backend.IsInstalled,
-                exportSaves,
-                confirmHostKey,
-                progress,
-                cancel,
-                externalWindowsClient: externalWindowsClient,
-                onCommitStart: onCommitStart);
         }
     }
 }

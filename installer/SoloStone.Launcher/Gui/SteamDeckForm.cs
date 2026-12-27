@@ -147,9 +147,9 @@ namespace SoloStone
                 catch { model.StatusText = "Run on your Deck: " + Texts.SteamDeckEnableSshCommand; }
                 Render();
             };
-            hostBox.TextChanged += (s, e) => { if (!updating) { model.Host = hostBox.Text; model.RemoteStatus = null; Render(); } };
-            portBox.TextChanged += (s, e) => { if (!updating) { model.Port = int.TryParse(portBox.Text, out int p) ? p : 0; model.RemoteStatus = null; Render(); } };
-            userBox.TextChanged += (s, e) => { if (!updating) { model.User = userBox.Text; model.RemoteStatus = null; Render(); } };
+            hostBox.TextChanged += (s, e) => { if (!updating) { model.Host = hostBox.Text; model.RemoteStatus = null; model.SuccessText = ""; model.WarningText = ""; Render(); } };
+            portBox.TextChanged += (s, e) => { if (!updating) { model.Port = int.TryParse(portBox.Text, out int p) ? p : 0; model.RemoteStatus = null; model.SuccessText = ""; model.WarningText = ""; Render(); } };
+            userBox.TextChanged += (s, e) => { if (!updating) { model.User = userBox.Text; model.RemoteStatus = null; model.SuccessText = ""; model.WarningText = ""; Render(); } };
             passBox.TextChanged += (s, e) => { if (!updating) { model.Password = passBox.Text; Render(); } };
             advancedToggle.Click += (s, e) => { model.AdvancedExpanded = !model.AdvancedExpanded; Render(); };
             useKeyBox.CheckedChanged += (s, e) => { if (!updating) { model.UseKey = useKeyBox.Checked; Render(); } };

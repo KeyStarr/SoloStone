@@ -421,9 +421,9 @@ class BuildMacos(unittest.TestCase):
         return write_loader_list(self.dir, entries)
 
     def test_plugin_and_launcher_builds_carry_no_machine_paths(self):
-        """Release builds must pass stage.no_machine_paths() to every dotnet build/publish call (no build-machine paths in the binaries)."""
+        """Release builds must pass stage.no_machine_paths() to both dotnet calls (no build-machine paths in the binaries)."""
         source = (PRODUCT / 'installer' / 'build-macos.py').read_text(encoding='utf-8')
-        self.assertEqual(source.count('*stage.no_machine_paths()'), 3, 'mac plugin build, deck plugin build, and launcher publish all need it')
+        self.assertEqual(source.count('*stage.no_machine_paths()'), 2, 'both the plugin build and the launcher publish need it')
 
     def test_the_normal_build_path_verifies_the_payload_before_signing(self):
         """The normal build path runs verify_staged_payload(payload_dir) after writing the manifest files, before codesign."""
@@ -789,121 +789,6 @@ class BuildMacos(unittest.TestCase):
         self.assertIn(f'-p:SoloStoneSigningKey={sign_key}', launcher_cmd)
         self.assertIn('-p:SoloStoneRepo=KeyStarr/SoloStone', launcher_cmd)
         self.assertIn('-p:SoloStoneSeqFloor=2', launcher_cmd)
-
-    def test_deck_plugin_command_and_assemble_deck_bundle(self):
-        cmd = [str(part) for part in self.build_macos.deck_plugin_build_command('dotnet', self.dir / 'refs', self.dir / '.win-plugin')]
-        self.assertIn('--artifacts-path', cmd)
-        self.assertNotIn('-p:MacClient=true', cmd)
-        self.assertIn('-p:DebugType=none', cmd)
-        self.assertIn('-p:Deterministic=true', cmd)
-
-        prebuilt = self.dir / 'prebuilt-deck'
-        payload = prebuilt / 'payload'
-        files = {}
-        for rel in self.build_macos.DECK_MANDATORY_PAYLOAD_FILES:
-            item = payload / rel
-            item.parent.mkdir(parents=True, exist_ok=True)
-            item.write_bytes(b'clean-' + rel.encode('ascii'))
-            files[rel] = hashlib.sha256(item.read_bytes()).hexdigest().upper()
-        (prebuilt / 'payload.json').write_text(json.dumps({
-            'schema': 1, 'bepInExVersion': '5.4.23.5', 'doorstopVersion': '4.5.0',
-            'sourceRevision': 'abc', 'engineSha256': files['BepInEx/plugins/SabberStoneCore.dll'],
-            'pluginSha256': files['BepInEx/plugins/SoloStone.Plugin.dll'], 'files': files,
-        }), encoding='ascii')
-        (prebuilt / 'release.json').write_text(json.dumps({
-            'schema': 1, 'version': '0.9.0', 'saveSchema': 23, 'sourceRevision': 'abc',
-        }), encoding='ascii')
-        (prebuilt / 'solostone').write_bytes(b'clean-linux-elf')
-        (prebuilt / 'deck-manifest.json').write_text(json.dumps({
-            'schema': 1, 'solostoneSha256': hashlib.sha256(b'clean-linux-elf').hexdigest().upper(),
-        }), encoding='ascii')
-
-        loader_list = write_loader_list(self.dir, [
-            {'name': 'winhttp', 'path': 'winhttp.dll', 'sha256': files['winhttp.dll']},
-        ])
-        dest = self.dir / 'app-deck'
-        with mock.patch.object(self.build_macos, 'WIN_LOADER_LIST', loader_list):
-            self.build_macos.assemble_deck_bundle(
-                'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=prebuilt)
-            self.assertTrue((dest / 'solostone').is_file())
-            self.assertTrue((dest / 'payload.json').is_file())
-
-            # Reject hook traces in solostone binary.
-            bad_hook = self.dir / 'prebuilt-hook'
-            shutil.copytree(prebuilt, bad_hook)
-            hook_bin = b'SOLOSTONE_TEST_CONTROL'
-            (bad_hook / 'solostone').write_bytes(hook_bin)
-            (bad_hook / 'deck-manifest.json').write_text(json.dumps({
-                'schema': 1, 'solostoneSha256': hashlib.sha256(hook_bin).hexdigest().upper(),
-            }), encoding='ascii')
-            with self.assertRaisesRegex(RuntimeError, 'test-hook'):
-                self.build_macos.assemble_deck_bundle(
-                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_hook)
-
-            # Reject missing mandatory Windows loader file (winhttp.dll).
-            bad_missing = self.dir / 'prebuilt-missing'
-            shutil.copytree(prebuilt, bad_missing)
-            pj = json.loads((bad_missing / 'payload.json').read_text(encoding='ascii'))
-            del pj['files']['winhttp.dll']
-            (bad_missing / 'payload.json').write_text(json.dumps(pj), encoding='ascii')
-            with self.assertRaisesRegex(RuntimeError, 'winhttp.dll'):
-                self.build_macos.assemble_deck_bundle(
-                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_missing)
-
-            # Reject tampered steam-art listed in deck-manifest.json.
-            bad_art = self.dir / 'prebuilt-bad-art'
-            shutil.copytree(prebuilt, bad_art)
-            (bad_art / 'steam-art').mkdir()
-            (bad_art / 'steam-art' / 'capsule.jpg').write_bytes(b'real-cap')
-            dm = json.loads((bad_art / 'deck-manifest.json').read_text(encoding='ascii'))
-            dm['steamArt'] = {'capsule.jpg': hashlib.sha256(b'other-cap').hexdigest().upper()}
-            (bad_art / 'deck-manifest.json').write_text(json.dumps(dm), encoding='ascii')
-            with self.assertRaisesRegex(RuntimeError, 'Steam artwork hash mismatch'):
-                self.build_macos.assemble_deck_bundle(
-                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_art)
-
-            # Reject mismatched pinned Windows loader hash.
-            bad_loader_dir = self.dir / 'bad-loader-list'
-            bad_loader_dir.mkdir()
-            bad_loader_list = write_loader_list(bad_loader_dir, [
-                {'name': 'winhttp', 'path': 'winhttp.dll', 'sha256': '0' * 64},
-            ])
-            with mock.patch.object(self.build_macos, 'WIN_LOADER_LIST', bad_loader_list):
-                with self.assertRaisesRegex(RuntimeError, 'pinned Windows loader hash mismatch'):
-                    self.build_macos.assemble_deck_bundle(
-                        'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=prebuilt)
-
-            # Reject symlinks inside prebuilt_deck_bundle before copying.
-            bad_link = self.dir / 'prebuilt-link'
-            shutil.copytree(prebuilt, bad_link)
-            outside = self.dir / 'outside.txt'
-            outside.write_text('x', encoding='ascii')
-            (bad_link / 'evil-link').symlink_to(outside)
-            with self.assertRaisesRegex(RuntimeError, 'symlink'):
-                self.build_macos.assemble_deck_bundle(
-                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_link)
-
-            # Reject unlisted extra files in payload/.
-            bad_extra = self.dir / 'prebuilt-extra'
-            shutil.copytree(prebuilt, bad_extra)
-            (bad_extra / 'payload' / 'stray.dll').write_bytes(b'unlisted')
-            with self.assertRaisesRegex(RuntimeError, 'unlisted files'):
-                self.build_macos.assemble_deck_bundle(
-                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_extra)
-
-            # Reject unmanifested steam-art files when steamArt is omitted from deck-manifest.json.
-            bad_unmanifested_art = self.dir / 'prebuilt-unmanifested-art'
-            shutil.copytree(prebuilt, bad_unmanifested_art)
-            (bad_unmanifested_art / 'steam-art').mkdir()
-            (bad_unmanifested_art / 'steam-art' / 'capsule.jpg').write_bytes(b'unlisted-cap')
-            with self.assertRaisesRegex(RuntimeError, 'unmanifested files'):
-                self.build_macos.assemble_deck_bundle(
-                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_unmanifested_art)
-
-            # Reject mismatched release.json version inside deck bundle.
-            with self.assertRaisesRegex(RuntimeError, 'release.json version'):
-                self.build_macos.assemble_deck_bundle(
-                    'dotnet', self.dir, dest, '9.9.9', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=prebuilt)
 
 
 if __name__ == '__main__':
