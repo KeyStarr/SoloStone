@@ -1933,7 +1933,7 @@ namespace SabberStoneCore.CardSets
 				PowerTask = ComplexTask.Create(
 					new RitualTask(),
 					new ConditionTask(EntityType.SOURCE, LegacyPoweredUpRules.CthunAttackTen),
-					new FlagTask(true, new SummonTask("OG_131", SummonSide.RIGHT)))
+					new FlagTask(true, new SummonTask("OG_319", SummonSide.RIGHT)))
 			}));
 
 			// --------------------------------------- MINION - NEUTRAL
