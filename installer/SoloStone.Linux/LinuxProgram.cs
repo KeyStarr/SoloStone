@@ -69,7 +69,7 @@ Options:
   --full             Force Full Install copying the game client (export-deck, deploy-deck).
   --include-saves    Include your local SoloStone saves (replaces Deck saves; backs up Deck saves first).
   --trust-host-key   Accept a first-time Steam Deck SSH host key without prompting (changed keys still prompt).
-  --accept-warning   Continue past a client warning (setup, play).
+  --accept-warning   Continue past a client warning (setup, play, deploy-deck).
   --json             Machine-readable output (status, check-client, deck-probe).
   --desktop          No terminal (play only; the applications-menu entry uses it): a notification when the game
                      starts, dialogs for errors and client warnings, and the messages in ~/.local/state/solostone/launcher.log.
@@ -148,7 +148,7 @@ Steam Deck examples:
                 bool uiDesktop=desktop || steamLaunched;
                 if(uiDesktop) { var log=Desktop.OpenLog(); progress=line=>log(LinuxMessages.Adapt(line)); }
                 if(command=="play" && !uiDesktop && !json) Console.Error.WriteLine(Texts.FreeNoticeWithUrl);
-                var deckOpts=new DeckCliOptions { Host=host, Port=port, User=user, Password=password, KeyPath=keyPath, KeyPassphrase=keyPassphrase, UpdateOnly=updateOnly, FullInstall=fullInstall, IncludeSaves=includeSaves, TrustHostKey=trustHostKey };
+                var deckOpts=new DeckCliOptions { Host=host, Port=port, User=user, Password=password, KeyPath=keyPath, KeyPassphrase=keyPassphrase, UpdateOnly=updateOnly, FullInstall=fullInstall, IncludeSaves=includeSaves, TrustHostKey=trustHostKey, AcceptWarning=acceptWarning };
                 return Run(command,source,prefixPath,wine,backupId,file,outPath,fromDir,savesZip,protonArg,steamDir,steamDeck,json,acceptWarning,deleteSaves,progress,uiDesktop,updateHost,deckOpts);
             } catch(Exception e) {
                 string message=command=="deploy-deck"
@@ -164,7 +164,7 @@ Steam Deck examples:
         {
             public string Host, User, Password, KeyPath, KeyPassphrase;
             public int? Port;
-            public bool UpdateOnly, FullInstall, IncludeSaves, TrustHostKey;
+            public bool UpdateOnly, FullInstall, IncludeSaves, TrustHostKey, AcceptWarning;
         }
 
         static string Icon => Path.Combine(AppContext.BaseDirectory,"solostone.png");
@@ -186,6 +186,12 @@ Steam Deck examples:
             string bundle=AppContext.BaseDirectory.TrimEnd('/');
             var config=LinuxConfig.Load();
             if(command=="deck-probe") { return DeckProbe(config,json,progress); }
+            if(command=="check-client" && source!=null) {
+                string checkRoot=config!=null?config.ToPrefix().Root:Path.Combine(LinuxConfig.DefaultDeckCompatData,"pfx","drive_c","users","steamuser","AppData","Local","SoloStone");
+                string[] idle=config!=null && config.ToPrefix().Exists?LinuxHost.IdleFailures(config.ToPrefix()):new string[0];
+                var verdict=CheckClient.Run(checkRoot,source,TestedClient.Compiled(),UpdateConfig.Compiled(),new NoBindingManifest(),idle);
+                progress(json?verdict.ToJson():verdict.Message); return 0;
+            }
             if(command=="export-deck") { return ExportDeck(bundle,config,source,outPath,deckOpts,updateHost,progress); }
             if(command=="deploy-deck") { return DeployDeck(bundle,config,source,deckOpts,updateHost,progress); }
             if(command=="setup") {
@@ -416,7 +422,7 @@ Steam Deck examples:
                     Console.Error.WriteLine("  Algorithm: "+challenge.Algorithm);
                     Console.Error.WriteLine("  Previous:  "+challenge.PreviousFingerprint);
                     Console.Error.WriteLine("  New:       "+challenge.Fingerprint);
-                    Console.Error.WriteLine("  Verify on Deck (Konsole): ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub");
+                    Console.Error.WriteLine("  Verify on Deck (Konsole): "+SteamDeckSshClient.HostKeyVerifyCommandFor(challenge.Algorithm));
                     if(Console.IsInputRedirected) {
                         Console.Error.WriteLine("Refusing changed host key in non-interactive mode.");
                         return false;
@@ -431,12 +437,27 @@ Steam Deck examples:
                 Console.Error.WriteLine("First-time SSH host key for "+challenge.Host+":"+challenge.Port+":");
                 Console.Error.WriteLine("  Algorithm:   "+challenge.Algorithm);
                 Console.Error.WriteLine("  Fingerprint: "+challenge.Fingerprint);
-                Console.Error.WriteLine("  Verify on Deck (Konsole): ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub");
+                Console.Error.WriteLine("  Verify on Deck (Konsole): "+SteamDeckSshClient.HostKeyVerifyCommandFor(challenge.Algorithm));
                 if(Console.IsInputRedirected) {
                     Console.Error.WriteLine("Pass --trust-host-key to accept this first-time key non-interactively.");
                     return false;
                 }
                 Console.Error.Write("Trust this Steam Deck host key? [y/N]: ");
+                string answer=(Console.ReadLine()??"").Trim();
+                return string.Equals(answer,"y",StringComparison.OrdinalIgnoreCase) || string.Equals(answer,"yes",StringComparison.OrdinalIgnoreCase);
+            }
+
+            bool ConfirmClientWarning(string message) {
+                if(opts.AcceptWarning) {
+                    progress("Accepting client warning (--accept-warning): "+message);
+                    return true;
+                }
+                Console.Error.WriteLine("WARNING: "+message);
+                if(Console.IsInputRedirected) {
+                    Console.Error.WriteLine("Pass --accept-warning to continue with this client non-interactively.");
+                    return false;
+                }
+                Console.Error.Write("Continue with this Hearthstone version anyway? [y/N]: ");
                 string answer=(Console.ReadLine()??"").Trim();
                 return string.Equals(answer,"y",StringComparison.OrdinalIgnoreCase) || string.Equals(answer,"yes",StringComparison.OrdinalIgnoreCase);
             }
@@ -464,7 +485,7 @@ Steam Deck examples:
                         lastMsg=p.Message; lastPct=p.Percent;
                         progress(p.Percent>=0?"["+p.Percent+"%] "+p.Message:p.Message);
                     }
-                },CancellationToken.None,externalWindowsClient:externalClient);
+                },CancellationToken.None,externalWindowsClient:externalClient,confirmClientWarning:ConfirmClientWarning);
                 if(!deployResult.ShortcutAdded) {
                     Console.Error.WriteLine("Installed, but adding the Steam shortcut failed. Add "+deployResult.LauncherPath+" as a Non-Steam Game manually.");
                     return 2;

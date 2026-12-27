@@ -406,6 +406,18 @@ namespace SoloStone
             return mode;
         }
 
+        public static bool ResolveClientVerdict(Verdict verdict, Func<string,bool> confirmClientWarning, out bool acceptedWarning) {
+            acceptedWarning=false;
+            if(verdict==null || verdict.Kind==VerdictKind.Block)
+                throw new InvalidOperationException(verdict?.Message ?? "The Hearthstone client check failed.");
+            if(verdict.Kind==VerdictKind.Allow) return true;
+            if(confirmClientWarning!=null && confirmClientWarning(verdict.Message)) {
+                acceptedWarning=true;
+                return true;
+            }
+            throw new InvalidOperationException(verdict.Message+" Confirm the warning to continue.");
+        }
+
         public SteamDeckDeployResult Deploy(
             SteamDeckConnection conn,
             InstallRecord record,
@@ -417,7 +429,8 @@ namespace SoloStone
             Action<SteamDeckProgress> progress=null,
             CancellationToken cancel=default(CancellationToken),
             string externalWindowsClient=null,
-            Action onCommitStart=null) {
+            Action onCommitStart=null,
+            Func<string,bool> confirmClientWarning=null) {
             void Report(string msg, long done=0, long total=0)
                 => progress?.Invoke(new SteamDeckProgress { Message=msg, DoneBytes=done, TotalBytes=total });
 
@@ -427,6 +440,7 @@ namespace SoloStone
 
             bool isExternal=!string.IsNullOrWhiteSpace(externalWindowsClient);
             string sourceClient=null;
+            bool preAcceptedWarning=false;
             if(mode==SteamDeckDeployMode.FullInstall) {
                 if(isExternal) {
                     Report("Verifying Windows Hearthstone folder…");
@@ -441,6 +455,8 @@ namespace SoloStone
                 } else {
                     throw new InvalidOperationException("Choose a Windows Hearthstone folder (containing Hearthstone.exe) for a Full Install, or select Update Only.");
                 }
+                var localVerdict=ClientGate.Evaluate(ClientFacts.Read(sourceClient),TestedClient.Compiled(),new ManifestStore(root,UpdateConfig.Compiled()).Current(),new NoBindingManifest(),Array.Empty<string>());
+                ResolveClientVerdict(localVerdict,confirmClientWarning,out preAcceptedWarning);
             }
 
             var clientFiles=mode==SteamDeckDeployMode.FullInstall
@@ -608,7 +624,21 @@ namespace SoloStone
 
                         // Last chance to honour cancellation before entering the non-cancellable commit phase.
                         cancel.ThrowIfCancellationRequested();
+                        bool acceptedWarning=false;
+                        if(mode==SteamDeckDeployMode.FullInstall) {
+                            Report("Checking Hearthstone client compatibility on Steam Deck…",doneBytes,totalBytes);
+                            string checkJson=RunChecked(ssh,"chmod 755 "+ShellQuote(incomingBundle+"/solostone")+" && "+ShellQuote(incomingBundle+"/solostone")+" check-client --source "+ShellQuote(incomingClient)+" --json",60);
+                            var remoteVerdict=Verdict.FromJson(checkJson);
+                            if(remoteVerdict.Kind==VerdictKind.Block)
+                                throw new InvalidOperationException(remoteVerdict.Message);
+                            if(remoteVerdict.Kind==VerdictKind.Warning) {
+                                if(preAcceptedWarning) acceptedWarning=true;
+                                else ResolveClientVerdict(remoteVerdict,confirmClientWarning,out acceptedWarning);
+                            }
+                        }
+                        cancel.ThrowIfCancellationRequested();
                         string savesArg=incomingSaves!=null?" --saves "+ShellQuote(incomingSaves):"";
+                        string acceptArg=acceptedWarning?" --accept-warning":"";
                         string installCmd;
                         onCommitStart?.Invoke();
                         if(mode==SteamDeckDeployMode.UpdateOnly) {
@@ -618,7 +648,7 @@ namespace SoloStone
                             Report("Finishing installation on Steam Deck (do not unplug)…",doneBytes,totalBytes);
                             installCmd="cp -r "+ShellQuote(incomingBundle+"/." )+" "+ShellQuote(launcherDir)
                                 +" && chmod 755 "+ShellQuote(launcherDir+"/solostone")
-                                +" && "+ShellQuote(launcherDir+"/solostone")+" setup --steam-deck --source "+ShellQuote(incomingClient)+savesArg;
+                                +" && "+ShellQuote(launcherDir+"/solostone")+" setup --steam-deck --source "+ShellQuote(incomingClient)+acceptArg+savesArg;
                         }
                         bool shortcutAdded=true;
                         bool savesImported=false;

@@ -164,12 +164,23 @@ namespace SoloStone
                 if (!updating) {
                     model.SshModeChoice = sshModeCombo.SelectedIndex == 1 ? SteamDeckModeChoice.FullInstall
                         : sshModeCombo.SelectedIndex == 2 ? SteamDeckModeChoice.UpdateOnly : SteamDeckModeChoice.Auto;
+                    model.ErrorText = "";
+                    model.SuccessText = "";
+                    model.WarningText = "";
                     Render();
                 }
             };
-            sshSavesBox.CheckedChanged += (s, e) => { if (!updating) { model.SshIncludeSaves = sshSavesBox.Checked; Render(); } };
+            sshSavesBox.CheckedChanged += (s, e) => {
+                if (!updating) {
+                    model.SshIncludeSaves = sshSavesBox.Checked;
+                    model.ErrorText = "";
+                    model.SuccessText = "";
+                    model.WarningText = "";
+                    Render();
+                }
+            };
             probeBtn.Click += (s, e) => StartBackground(token => runner.ProbeSsh(ConfirmHostKey, token));
-            deployBtn.Click += (s, e) => StartBackground(token => runner.DeploySsh(ConfirmHostKey, token));
+            deployBtn.Click += (s, e) => StartBackground(token => runner.DeploySsh(ConfirmHostKey, token, ConfirmClientWarning));
             detailsToggle.Click += (s, e) => { detailsExpanded = !detailsExpanded; Render(); };
 
             exportRow.Box.TextChanged += (s, e) => { if (!updating) { model.ExportFolder = exportRow.Box.Text; model.ExportPlan = null; Render(); } };
@@ -239,6 +250,21 @@ namespace SoloStone
             return result;
         }
 
+        bool ConfirmClientWarning(string message) {
+            bool result = false;
+            void Ask() {
+                result = MessageBox.Show(this,
+                    message + "\r\n\r\nContinue installing this Hearthstone version on your Steam Deck anyway?",
+                    "Hearthstone Client Warning",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            }
+            if (InvokeRequired) Invoke((Action)Ask);
+            else Ask();
+            return result;
+        }
+
         void Render() {
             if (IsDisposed) return;
             updating = true;
@@ -257,7 +283,8 @@ namespace SoloStone
                 sshAdvancedFields.Visible = useKeyBox.Visible = isSsh && model.AdvancedExpanded;
                 keyRow.Visible = keyPassLabel.Visible = keyPassBox.Visible = isSsh && model.AdvancedExpanded && model.UseKey;
 
-                remoteSummary.Visible = isSsh && model.RemoteSummaryText.Length != 0 && model.SuccessText != model.RemoteSummaryText;
+                remoteSummary.Visible = isSsh && model.RemoteSummaryText.Length != 0;
+                remoteSummary.ForeColor = model.RemoteReadyForAction ? Color.FromArgb(24, 104, 59) : SystemColors.ControlText;
                 remoteSummary.SetText(model.RemoteSummaryText);
                 detailsToggle.Visible = isSsh && model.HasCheckedDeck;
                 detailsToggle.Text = detailsExpanded ? "Details ▾" : "Details ▸";
@@ -291,8 +318,9 @@ namespace SoloStone
                 statusText.SetText(model.StatusText);
                 warningText.Visible = model.WarningText.Length != 0;
                 warningText.SetText(model.WarningText);
-                errorText.Visible = model.ErrorText.Length != 0;
-                errorText.SetText(model.ErrorText);
+                string err = model.ActiveErrorText;
+                errorText.Visible = err.Length != 0;
+                errorText.SetText(err);
                 successText.Visible = model.SuccessText.Length != 0;
                 successText.SetText(model.SuccessText);
                 cancelBtn.Enabled = model.CanCancel;

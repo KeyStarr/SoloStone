@@ -17,7 +17,7 @@ namespace SoloStone
         SteamDeckExportPlan PlanExport(string folder, SteamDeckDeployMode mode, bool includeSaves, string externalWindowsClient = null);
         SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel);
         SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel);
-        SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null, Action onCommitStart = null);
+        SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null, Action onCommitStart = null, Func<string, bool> confirmClientWarning = null);
     }
 
     // Pure state machine for the Steam Deck deployment dialog (Wi-Fi install/update and USB/LocalSend export).
@@ -99,6 +99,7 @@ namespace SoloStone
         }
 
         public bool RemoteReadyForAction => HasCheckedDeck && string.IsNullOrEmpty(RemoteBlockingProblem);
+        public string ActiveErrorText => !string.IsNullOrEmpty(ErrorText) ? ErrorText : (Transport == SteamDeckTransport.Ssh ? (RemoteBlockingProblem ?? "") : "");
 
         public bool CanDeploySsh => !Busy && BundleReady && HasSshTarget && HasSshAuth
             && RemoteReadyForAction
@@ -125,16 +126,22 @@ namespace SoloStone
                 string free = RemoteStatus.FreeBytes > 0 ? ClientUpgrade.Gb(RemoteStatus.FreeBytes) + " free" : "free space unknown";
                 if (RemoteStatus.Installed) {
                     string baseLine = "Connected — SoloStone " + (RemoteStatus.ReleaseVersion ?? "?") + " is installed (" + free + ").";
-                    if (RemoteStatus.ClientVersionDiffers(LocalClientVersion)) {
+                    bool differs = RemoteStatus.ClientVersionDiffers(LocalClientVersion);
+                    if (differs) {
                         baseLine += " Note: Hearthstone client version on Deck (" + RemoteStatus.ClientVersion + ") differs from this PC (" + LocalClientVersion + "). Update Only keeps the Deck's client; to replace the client, uninstall on the Deck first.";
-                    } else if (CanExportSaves && SshIncludeSaves) {
+                    }
+                    if (CanExportSaves && SshIncludeSaves) {
                         baseLine += " Ready to update SoloStone and REPLACE your Deck saves and settings (current Deck saves will be backed up first).";
-                    } else {
+                    } else if (!differs) {
                         baseLine += " Ready to update SoloStone while keeping your Deck client and saves.";
                     }
                     return baseLine;
                 }
-                return "Connected — SoloStone is not installed on this Deck yet (" + free + "). First install over Wi-Fi needs about 27 GB free during transfer (~14 GB kept afterward).";
+                string fresh = "Connected — SoloStone is not installed on this Deck yet (" + free + "). First install over Wi-Fi needs about 27 GB free during transfer (~14 GB kept afterward).";
+                if (CanExportSaves && SshIncludeSaves) {
+                    fresh += " Will also copy your saves and settings (any existing Deck saves will be backed up first).";
+                }
+                return fresh;
             }
         }
 
@@ -212,6 +219,17 @@ namespace SoloStone
             if (progress == null) return;
             StatusText = progress.Message ?? StatusText;
             ProgressPercent = progress.Percent;
+        }
+
+        public void EndProbe() {
+            Busy = false;
+            Committing = false;
+            CancelRequested = false;
+            ProgressPercent = -1;
+            StatusText = "";
+            ErrorText = "";
+            WarningText = "";
+            SuccessText = "";
         }
 
         public void EndSuccess(string message) {
@@ -295,9 +313,7 @@ namespace SoloStone
                 post(() => {
                     model.RemoteStatus = status;
                     model.LastShortcutMissing = false;
-                    string problem = model.RemoteBlockingProblem;
-                    if (!string.IsNullOrEmpty(problem)) model.EndError(problem);
-                    else model.EndSuccess(model.RemoteSummaryText);
+                    model.EndProbe();
                 });
             } catch (Exception e) {
                 string msg = SteamDeckSshClient.FriendlyError(e, conn.Host);
@@ -308,7 +324,7 @@ namespace SoloStone
             }
         }
 
-        public void DeploySsh(Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel) {
+        public void DeploySsh(Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel, Func<string, bool> confirmClientWarning = null) {
             var conn = model.BuildConnection();
             var settings = model.ToSettings();
             SteamDeckDeployMode? requestedMode = model.SshModeChoice == SteamDeckModeChoice.FullInstall ? SteamDeckDeployMode.FullInstall
@@ -322,7 +338,7 @@ namespace SoloStone
             });
             try {
                 ops.SaveSettings(settings);
-                var result = ops.DeploySsh(conn, requestedMode, includeSaves, confirmHostKey, p => post(() => model.Report(p)), cancel, externalClient, () => post(() => model.Committing = true));
+                var result = ops.DeploySsh(conn, requestedMode, includeSaves, confirmHostKey, p => post(() => model.Report(p)), cancel, externalClient, () => post(() => model.Committing = true), confirmClientWarning);
                 // Refresh Deck status after a successful install/update so the UI never stays stuck on pre-install state.
                 SteamDeckRemoteStatus refreshed = null;
                 try { refreshed = ops.ProbeSsh(conn, confirmHostKey, CancellationToken.None); } catch { }

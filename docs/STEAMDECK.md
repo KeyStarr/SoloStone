@@ -17,7 +17,7 @@ You need:
   - **Windows launcher:** open **SoloStone** and click **Steam Deck…** in the bottom bar (uses your installed Windows Hearthstone copy).
   - **Linux launcher (CLI):** run `solostone deploy-deck` or `solostone export-deck --out <folder>`.
 
-> **On macOS?** Steam Deck runs the Windows version of Hearthstone under Proton, so Steam Deck deployment is currently included in the Windows and Linux launchers only. If you only have a Mac, you can install Battle.net and Hearthstone directly on the Steam Deck in Desktop Mode and run the Linux launcher (`solostone setup --steam-deck`) on the Deck.
+> **On macOS?** Steam Deck runs the Windows version of Hearthstone under Proton, so Steam Deck deployment is currently included in the Windows and Linux launchers only. If you only have a Mac, you can install Battle.net and Hearthstone directly on the Steam Deck in Desktop Mode, extract `SoloStone-linux-<version>.tar.gz` into `~/Games/SoloStone/launcher`, and run `~/Games/SoloStone/launcher/solostone setup --steam-deck` on the Deck (add `--source <path/to/Hearthstone>` if the Hearthstone folder is not auto-detected).
 
 ---
 
@@ -73,7 +73,7 @@ Best for **1-click updates** later (~45 MB, no re-copying the game). Keep both d
    - Click **Steam Deck…** → **Over Wi-Fi (Easy Updates)**.
    - Keep **Host / IP** as `steamdeck.local` (or enter the IP from **STEAM → Settings → Internet → your Wi-Fi → IP Address**). Port (`22`), User (`deck`), and SSH key settings are under **Advanced**.
    - Enter your **Deck Desktop Mode password** (never saved to disk).
-   - Click **Check Steam Deck**. On first connection, confirm your Deck's identity — you can verify the fingerprint in Konsole on your Deck with:
+   - Click **Check Steam Deck**. On first connection, confirm your Deck's identity — the launcher prints the exact command to verify the fingerprint in Konsole on your Deck matching the negotiated key type (`ed25519`, `rsa`, or `ecdsa`), for example:
      ```sh
      ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
      ```

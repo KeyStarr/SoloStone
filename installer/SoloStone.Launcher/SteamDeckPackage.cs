@@ -58,9 +58,9 @@ namespace SoloStone
             catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return e.Message; }
         }
 
-        // Supports all three launcher bundle layouts:
+        // Supports these launcher bundle layouts:
         //   A (Windows app/):     <app>/deck/solostone + <app>/deck/deck-manifest.json + <app>/payload.json + <app>/payload/
-        //   B (macOS/standalone): <dir>/solostone + <dir>/deck-manifest.json + <dir>/payload.json + <dir>/payload/ (or inside <dir>/deck/)
+        //   B (standalone):       <dir>/solostone + <dir>/deck-manifest.json + <dir>/payload.json + <dir>/payload/ (or inside <dir>/deck/)
         //   C (Linux launcher):   <dir>/solostone directly beside <dir>/payload.json + <dir>/payload/ (no deck-manifest.json required)
         public static SteamDeckBundle Load(string appFolder) {
             if(string.IsNullOrWhiteSpace(appFolder) || !Directory.Exists(appFolder))
@@ -128,7 +128,7 @@ namespace SoloStone
                 }
             }
             var payload=Json.Read<Payload>(payloadJson);
-            // Steam Deck always runs Windows Hearthstone under Proton, even when exported from macOS.
+            // Steam Deck always runs Windows Hearthstone under Proton.
             payload.VerifyWindows(payloadDir);
             var release=ReleaseInfo.TryRead(payloadRoot);
             return new SteamDeckBundle {
@@ -289,7 +289,7 @@ namespace SoloStone
             "winhttp.dll", "doorstop_config.ini", "client.config", InstallRecord.Marker
         };
 
-        // Validates a Windows Hearthstone folder (used when deploying from macOS or from a custom --source folder on Linux).
+        // Validates a Windows Hearthstone folder (used with a custom --source folder on Linux).
         public static string ValidateWindowsClientFolder(string folder) {
             if(string.IsNullOrWhiteSpace(folder))
                 return "Choose a Windows Hearthstone folder (containing Hearthstone.exe).";
@@ -770,8 +770,24 @@ namespace SoloStone
             "  mkdir -p \"$LAUNCHER_DIR\"",
             "  cp -r \"$STAGE_BUNDLE/.\" \"$LAUNCHER_DIR/\"",
             "  chmod 755 \"$LAUNCHER_DIR/solostone\"",
+            "  CHECK_JSON=\"$(\"$LAUNCHER_DIR/solostone\" check-client --source \"$CLIENT\" --json || true)\"",
+            "  CHECK_VERDICT=\"$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get(\"verdict\",\"Block\"))' \"$CHECK_JSON\" 2>/dev/null || echo \"Block\")\"",
+            "  CHECK_MSG=\"$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get(\"message\",\"Client check failed.\"))' \"$CHECK_JSON\" 2>/dev/null || echo \"Client check failed.\")\"",
+            "  ACCEPT_ARGS=()",
+            "  if [ \"$CHECK_VERDICT\" = \"Warning\" ]; then",
+            "    echo \"WARNING: $CHECK_MSG\"",
+            "    echo \"\"",
+            "    read -r -p \"Continue with this Hearthstone version anyway? [y/N]: \" ACCEPT_ANS || ACCEPT_ANS=\"\"",
+            "    case \"$ACCEPT_ANS\" in",
+            "      y|Y|yes|YES|Yes) ACCEPT_ARGS=(--accept-warning) ;;",
+            "      *) echo \"Setup cancelled.\"; pause_and_exit 1 ;;",
+            "    esac",
+            "  elif [ \"$CHECK_VERDICT\" != \"Allow\" ]; then",
+            "    echo \"ERROR: $CHECK_MSG\" >&2",
+            "    pause_and_exit 1",
+            "  fi",
             "  echo \"Installing SoloStone for Steam Deck (Proton)...\"",
-            "  \"$LAUNCHER_DIR/solostone\" setup --steam-deck --source \"$CLIENT\" \"${SAVES_ARGS[@]}\" 2>&1 | tee \"$OUT_LOG\"",
+            "  \"$LAUNCHER_DIR/solostone\" setup --steam-deck --source \"$CLIENT\" \"${ACCEPT_ARGS[@]}\" \"${SAVES_ARGS[@]}\" 2>&1 | tee \"$OUT_LOG\"",
             "fi",
             "echo \"\"",
             "if grep -q \"SOLOSTONE_SHORTCUT_MISSING\" \"$OUT_LOG\"; then",

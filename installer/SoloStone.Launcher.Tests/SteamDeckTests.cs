@@ -627,7 +627,7 @@ static partial class Program
             return new SteamDeckExportResult { PackageDir = plan.PackageDir, Manifest = new SteamDeckPackageManifest { Mode = plan.Mode == SteamDeckDeployMode.FullInstall ? "full" : "update" } };
         }
         public SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel) => Remote;
-        public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null, Action onCommitStart = null) {
+        public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null, Action onCommitStart = null, Func<string, bool> confirmClientWarning = null) {
             LastRequestedMode = requestedMode;
             LastAppliedMode = requestedMode ?? (Remote.Installed ? SteamDeckDeployMode.UpdateOnly : SteamDeckDeployMode.FullInstall);
             LastExternalClient = externalWindowsClient;
@@ -648,6 +648,14 @@ static partial class Program
         Check(model.CanProbe && !model.CanDeploySsh, "CanProbe turns true with password, CanDeploySsh waits for check");
         runner.ProbeSsh(_ => true, CancellationToken.None);
         Check(model.HasCheckedDeck && model.RemoteStatus.Installed && model.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly && model.CanDeploySsh, "matching installed client selects UpdateOnly automatically");
+        Check(string.IsNullOrEmpty(model.SuccessText) && model.RemoteSummaryText.Contains("keeping your Deck client and saves"), "probe leaves SuccessText empty and summarizes keeping saves");
+        model.SshIncludeSaves = true;
+        Check(string.IsNullOrEmpty(model.SuccessText) && model.RemoteSummaryText.Contains("REPLACE your Deck saves") && !model.RemoteSummaryText.Contains("keeping your Deck client and saves"), "toggling saves after probe dynamically replaces summary without stale green text");
+        model.SshIncludeSaves = false;
+        model.SshModeChoice = SteamDeckModeChoice.FullInstall;
+        Check(!model.CanDeploySsh && model.ActiveErrorText.Contains("already installed"), "switching to FullInstall on installed Deck surfaces ActiveErrorText dynamically");
+        model.SshModeChoice = SteamDeckModeChoice.Auto;
+        Check(model.CanDeploySsh && string.IsNullOrEmpty(model.ActiveErrorText), "switching back to Auto clears ActiveErrorText dynamically");
         Check(model.PrimarySshActionLabel.Contains("Update Steam Deck"), "primary action becomes Update after check");
         runner.DeploySsh(_ => true, CancellationToken.None);
         Check(ops.LastRequestedMode == null && ops.LastAppliedMode == SteamDeckDeployMode.UpdateOnly && model.SuccessText.Contains("updated") && !model.Busy, "SSH deploy passes Auto (null) and runs UpdateOnly");
@@ -663,7 +671,32 @@ static partial class Program
 
         ops.Remote.Running = true;
         runner.ProbeSsh(_ => true, CancellationToken.None);
-        Check(!model.CanDeploySsh && !string.IsNullOrEmpty(model.ErrorText) && string.IsNullOrEmpty(model.SuccessText), "running Deck blocks deploy with error text (not green success)");
+        Check(!model.CanDeploySsh && !string.IsNullOrEmpty(model.ActiveErrorText) && string.IsNullOrEmpty(model.SuccessText), "running Deck blocks deploy with error text (not green success)");
+
+        // ResolveClientVerdict tests: Allow, Warning accepted/declined/null, Block never bypassed.
+        var allowVerdict = new Verdict { KindName = "Allow", Message = "ok" };
+        Check(SteamDeckSshClient.ResolveClientVerdict(allowVerdict, _ => false, out bool accAllow) && !accAllow, "Allow verdict proceeds without --accept-warning");
+        var warnVerdict = new Verdict { KindName = "Warning", Message = "untested minor" };
+        Check(SteamDeckSshClient.ResolveClientVerdict(warnVerdict, _ => true, out bool accWarn) && accWarn, "Warning verdict proceeds with --accept-warning when confirmed");
+        foreach (Func<string, bool> cb in new Func<string, bool>[] { null, _ => false }) {
+            bool threw = false;
+            try { SteamDeckSshClient.ResolveClientVerdict(warnVerdict, cb, out _); }
+            catch (InvalidOperationException ex) { threw = ex.Message.Contains("Confirm the warning"); }
+            Check(threw, "Warning verdict blocks when unconfirmed or callback missing");
+        }
+        var blockVerdict = new Verdict { KindName = "Block", Message = "unsupported major" };
+        bool blockThrew = false;
+        try { SteamDeckSshClient.ResolveClientVerdict(blockVerdict, _ => true, out _); }
+        catch (InvalidOperationException ex) { blockThrew = ex.Message.Contains("unsupported major"); }
+        Check(blockThrew, "Block verdict is never bypassed even when callback returns true");
+
+        string fullScript = SteamDeckPackage.BuildInstallScript();
+        Check(fullScript.Contains("check-client --source \"$CLIENT\" --json")
+            && fullScript.Contains("Continue with this Hearthstone version anyway?")
+            && fullScript.Contains("ACCEPT_ARGS=(--accept-warning)")
+            && fullScript.Contains("\"${ACCEPT_ARGS[@]}\"")
+            && fullScript.Contains("[ \"$CHECK_VERDICT\" != \"Allow\" ]"),
+            "install-on-deck.sh checks client compatibility, prompts on Warning, blocks non-Allow, and passes --accept-warning conditionally");
 
         model.Transport = SteamDeckTransport.Export;
         model.ExportFolder = "/usb";

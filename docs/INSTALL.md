@@ -366,7 +366,7 @@ or your organization manages the computer, ask the administrator for help.
 - **Antivirus:** a loader file in the copy (`winhttp.dll`) can trigger false alarms in some antivirus programs.
   Do not switch your antivirus off. If it flags the file, check the installer as in "Optional: check your download" and
   report it to your antivirus vendor as a false positive. If you are not comfortable, do not install.
-- Steam Deck is not supported yet. For Linux, see [LINUX.md](LINUX.md). See "Game language" for language support.
+- For Steam Deck, see [STEAMDECK.md](STEAMDECK.md). For desktop Linux, see [LINUX.md](LINUX.md). See "Game language" for language support.
 
 Problems or questions: see [CONTRIBUTING.md](../.github/CONTRIBUTING.md). Logs in `%LOCALAPPDATA%\SoloStone\reports` can include
 your Windows user name and folder paths; remove those before you post a log.

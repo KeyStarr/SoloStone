@@ -3,13 +3,13 @@ SoloStone third-party notices
 SoloStone's launchers use the following libraries, shipped beside them.
 Each is used under its own licence, and each licence text is available from the project named.
 
-BouncyCastle.Cryptography 2.7.0 (Windows, Linux, and macOS launchers)
+BouncyCastle.Cryptography 2.7.0 (Windows and Linux launchers); 2.6.2 (macOS launcher)
   Ed25519 signature checks and BLAKE2b hashing for signed update files.
   Copyright (c) 2000 - 2025 The Legion of the Bouncy Castle Inc. (https://www.bouncycastle.org)
   Licence: MIT.  https://github.com/bcgit/bc-csharp
 
 SSH.NET 2026.0.1
-  Optional SSH/SFTP deployment and updates to a Steam Deck you own (Windows, Linux, and macOS launchers).
+  Optional SSH/SFTP deployment and updates to a Steam Deck you own (Windows and Linux launchers).
   Copyright (c) 2010 - 2026 Renci (https://github.com/sshnet/SSH.NET)
   Licence: MIT.  https://github.com/sshnet/SSH.NET/blob/master/LICENSE
 
