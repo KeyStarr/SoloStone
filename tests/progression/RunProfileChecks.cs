@@ -1726,6 +1726,31 @@ internal static class RunProfileChecks
             Check(profile.DuelsBestRunWins(def) == 12 && profile.DuelsCasualRating(def) > 0, "12-win Casual run records BestRunWins and CasualRating");
         }
 
+        // Per-class Bosses stores the best run for that class (max, not cumulative sum across runs).
+        string bestPath = Path.Combine(dir, "duels-class-best.xml");
+        using (var profile = new LocalProfile(bestPath))
+        {
+            RunState r1 = profile.StartDuelsRun(engine, "MAGE", "CS2_034", "CS2_023", new[] { "CS2_024", "CS2_025", "CS2_029" }, 91, heroic: false);
+            var f1 = profile.BeginDuelsFight(engine, matchmaker);
+            r1 = profile.ResolveRunFight(engine, f1.Id, RunFightResult.Won, out _);
+            profile.RetireRun(engine);
+            profile.MarkRunEndSeen(engine);
+            Check(profile.RunWins(def).Single(w => w.Class == "MAGE").Bosses == 1 && profile.DuelsBestRunWins(def) == 1,
+                "first Mage Duels run sets per-class Bosses to 1");
+
+            RunState r2 = profile.StartDuelsRun(engine, "MAGE", "CS2_034", "CS2_023", new[] { "CS2_024", "CS2_025", "CS2_029" }, 92, heroic: false);
+            for (int w = 0; w < 2; w++)
+            {
+                while (r2.Offer != null) r2 = profile.ChooseRunReward(engine, 0);
+                var fw = profile.BeginDuelsFight(engine, matchmaker);
+                r2 = profile.ResolveRunFight(engine, fw.Id, RunFightResult.Won, out _);
+            }
+            profile.RetireRun(engine);
+            profile.MarkRunEndSeen(engine);
+            Check(profile.RunWins(def).Single(w => w.Class == "MAGE").Bosses == 2 && profile.DuelsBestRunWins(def) == 2,
+                "second Mage Duels run stores max best run (2), not cumulative sum (3)");
+        }
+
         // Seed PaidRating = 1200 so a Heroic loss visibly drops it (UpdateDuelsRating decays only >= 1000).
         var serializer = new XmlSerializer(typeof(LocalProfileData));
         void Mutate(string file, Action<LocalProfileData> edit)

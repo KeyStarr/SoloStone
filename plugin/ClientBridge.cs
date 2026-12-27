@@ -1633,7 +1633,7 @@ internal static partial class ClientBridge
         try { return ClientKnowsCard(cardId) ? DefLoader.Get().GetEntityDef(NativeMatch.TransportCardId(cardId))?.GetClass().ToString() : null; }
         catch (Exception) { return null; }
     }
-    private static bool NativeCardBackKnown(int id)
+    internal static bool NativeCardBackKnown(int id)
     {
         try { return GameDbf.CardBack != null && GameDbf.CardBack.GetRecord(id) != null; } catch (Exception) { return false; }
     }

@@ -391,10 +391,51 @@ internal static class NativeDuelsMode
         LocalDuelsFight fight = profile.BeginDuelsFight(engine, matchmaker);
         try
         {
+            if (fight.Spec.NpcCardBack <= 0 && !string.IsNullOrEmpty(fight.Opponent?.PersonaId))
+            {
+                try
+                {
+                    fight.Spec.NpcCardBack = DuelsNpcCosmetics.CardBack(
+                        fight.Opponent.PersonaId,
+                        DuelsNpcCosmetics.StarIndex(fight.Opponent.Wins, definition.MaxWins),
+                        NpcWorldRuntime.World?.Catalogs?.Cosmetics?.CardBacks,
+                        ClientBridge.NativeCardBackKnown);
+                }
+                catch (Exception error)
+                {
+                    fight.Spec.NpcCardBack = 0;
+                    log?.LogWarning("DUELS NPC card back unavailable: " + error.Message);
+                }
+            }
+            NativeMatch prepared = ClientBridge.PrepareRunMatch(fight.Spec, Environment.TickCount & 0x7fffffff);
+            try
+            {
+                if (!string.IsNullOrEmpty(fight.Opponent?.PersonaId))
+                {
+                    NpcPet pet = DuelsNpcCosmetics.Pet(
+                        fight.Opponent.PersonaId,
+                        fight.Opponent.ArchetypeId,
+                        fight.Opponent.Wins,
+                        definition.MaxWins,
+                        NpcPetSeats.Families(LocalShop.Default));
+                    prepared.OpponentPetCard = NativeOpponentPetsOption.Gate(pet?.CardId);
+                    prepared.OpponentPremiumSeat = DuelsNpcCosmetics.PremiumSeat(
+                        fight.Opponent.PersonaId,
+                        fight.Opponent.ArchetypeId,
+                        fight.Opponent.PersonalityId,
+                        fight.Opponent.Wins,
+                        definition.MaxWins);
+                }
+            }
+            catch (Exception error)
+            {
+                prepared.OpponentPetCard = NativeOpponentPetsOption.Gate(null);
+                log?.LogWarning("DUELS NPC cosmetics unavailable: " + error.Message);
+            }
             log?.LogInfo("DUELS fight " + fight.Id + " opp=" + fight.Opponent.Name + " (" + fight.Opponent.Class + " "
                 + fight.Opponent.Wins + "-" + fight.Opponent.Losses + ") hp=" + fight.Spec.PlayerStartingHealth + "/" + fight.Spec.NpcStartingHealth
-                + " deck=" + fight.Spec.PlayerDeck.Count + "/" + fight.Spec.NpcDeck.Count);
-            NativeMatch prepared = ClientBridge.PrepareRunMatch(fight.Spec, Environment.TickCount & 0x7fffffff);
+                + " deck=" + fight.Spec.PlayerDeck.Count + "/" + fight.Spec.NpcDeck.Count
+                + " cardBack=" + fight.Spec.NpcCardBack + " pet=" + (prepared.OpponentPetCard ?? "-"));
             DebugScenario scenario = null;
 #if !SOLOSTONE_RELEASE
             scenario = DebugScenario.Read(null, message => log?.LogWarning(message), ClientBridge.ClientKnowsCard, DebugScenario.RunId, NativeTestControl.DiagnosticsEnabled);
@@ -909,7 +950,7 @@ internal static class NativeDuelsMode
                     m_headerText = heroic ? "Heroic Duel Rewards" : "Casual Duel Rewards",
                     m_text = body,
                     m_responseDisplay = AlertPopup.ResponseDisplay.OK,
-                    m_confirmText = "Claim",
+                    m_okText = "Claim",
                     m_responseCallback = (_, __) => {
                         rewardPopupOpen = false;
                         try { profile.MarkRunRewardsShown(definition, ids); }

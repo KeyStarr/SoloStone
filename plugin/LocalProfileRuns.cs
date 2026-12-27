@@ -569,7 +569,11 @@ public sealed partial class LocalProfile
                     if (!slot.UnlockedTreasures.Contains(unlocked)) slot.UnlockedTreasures.Add(unlocked);
                 LocalRunClassWins wins = slot.Wins.FirstOrDefault(w => w.Class == state.Class);
                 if (wins == null) slot.Wins.Add(wins = new LocalRunClassWins { Class = state.Class });
-                wins.Bosses++;
+                if (engine.Definition.SimulatedOpponents)
+                {
+                    if (state.BossesDefeated > wins.Bosses) wins.Bosses = state.BossesDefeated;
+                }
+                else wins.Bosses++;
                 if (engine.Definition.SimulatedOpponents && !state.DebugRun && state.BossesDefeated > slot.BestRunWins)
                     slot.BestRunWins = state.BossesDefeated;
                 if (!excludedChapter && engine.Definition.BossWinCounterId != null)

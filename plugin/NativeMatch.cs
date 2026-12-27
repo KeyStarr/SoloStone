@@ -1001,7 +1001,7 @@ public sealed class NativeMatch
         npcPilot = hotSeat ? null : CreateNpcPilot(npcDifficulty, out npcProfile);
 #if ENGINE_SOURCE
         // A boss keeps its client presentation (hover only). A personality-bearing run opponent (Duels) is played
-        // like a ladder NPC, so it gets emotes and hover; its skin/card back stay the encounter's defaults.
+        // like a ladder NPC with emotes, hover, deterministic card backs, pets (when enabled), and premium finishes.
         if (!hotSeat && BossDeck && Encounter != null)
             PresentationSettings = string.IsNullOrEmpty(Encounter.NpcPersonalityId)
                 ? new NpcPresentationSettings { Hover = true }

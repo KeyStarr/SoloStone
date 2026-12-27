@@ -117,6 +117,38 @@ internal static partial class Program
             Check(rankedLow != null && rankedHigh != null && rankedHigh.Form >= rankedLow.Form, "Ranked still follows the NPC's own medal");
             Check(NpcPetSeats.For(Record(casual, 1000, CasualRules.Mode), shop, 105).Family == NpcPetSeats.For(Record(casual, 2800, null), shop, 0).Family,
                 "the shown family is a trait of the NPC and deck in every mode");
+
+            // Duels NPC cosmetics: deterministic card backs, pets (scaled by opponent wins), and premium seats.
+            Check(DuelsNpcCosmetics.StarIndex(0, 12) == 0
+                && DuelsNpcCosmetics.StarIndex(11, 12) == LadderRules.LegendIndex
+                && DuelsNpcCosmetics.StarIndex(5, 12) > DuelsNpcCosmetics.StarIndex(2, 12),
+                "Duels star index scales monotonically from 0 wins to Legend");
+            var sampleBacks = new[] { 0, 1, 2, 3, 4, 5, 10, 20 };
+            var distinctBacks = new HashSet<int>();
+            for (int i = 0; i < 30; i++)
+            {
+                string persona = "duelist-" + i;
+                int b1 = DuelsNpcCosmetics.CardBack(persona, LadderRules.LegendIndex, sampleBacks, id => id != 2);
+                int b2 = DuelsNpcCosmetics.CardBack(persona, LadderRules.LegendIndex, sampleBacks, id => id != 2);
+                Check(b1 == b2 && b1 > 0 && b1 != 2, "Duels Legend card back is deterministic, non-zero, and filtered to client-known backs");
+                distinctBacks.Add(b1);
+            }
+            Check(distinctBacks.Count >= 4, "Duels NPCs receive varied card backs");
+            Check(DuelsNpcCosmetics.CardBack("duelist-0", 10, sampleBacks, _ => false) == 0,
+                "Duels card back falls back to 0 when no catalog back is known");
+
+            var duelsPetOwners = Enumerable.Range(0, 60)
+                .Select(i => new { Persona = "duelist-" + i, Pet = DuelsNpcCosmetics.Pet("duelist-" + i, "arch-mage", 11, 12, families) })
+                .Where(x => x.Pet != null).ToList();
+            Check(duelsPetOwners.Count >= 3, "some Duels personas own cosmetic pets");
+            var sampleOwner = duelsPetOwners[0];
+            var petLow = DuelsNpcCosmetics.Pet(sampleOwner.Persona, "arch-mage", 0, 12, families);
+            var petHigh = DuelsNpcCosmetics.Pet(sampleOwner.Persona, "arch-mage", 11, 12, families);
+            Check(petLow != null && petHigh != null && petLow.Family == petHigh.Family && petHigh.Form >= petLow.Form,
+                "Duels NPC pet family is stable across wins and form never regresses");
+            var seat = DuelsNpcCosmetics.PremiumSeat(sampleOwner.Persona, "arch-mage", "professor", 11, 12);
+            Check(seat != null && seat.NpcId == "duels:" + sampleOwner.Persona && seat.StarIndex == LadderRules.LegendIndex,
+                "Duels NPC premium seat uses stable duels: persona id and win-scaled rank");
         }
         finally { NpcWorldRuntime.Uninstall(); NpcWorldHooks.Reset(); LocalDecks.ExternalDecks = null; PlaytestQueue.WorldProfileResolver = null; }
     }
