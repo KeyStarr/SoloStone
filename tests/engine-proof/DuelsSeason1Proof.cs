@@ -424,5 +424,57 @@ internal static class DuelsSeason1Proof
             $"Su Leadfoot gives Divine Shield and active Rush (DS={yeti.HasDivineShield}, Rush={yeti.IsRush}, Exh={yeti.IsExhausted}, CanAtk={yeti.CanAttack})");
         Check(suGame.Process(MinionAttackTask.Any(suGame.Player1, yeti, enemyTarget)),
             "Su Leadfoot-buffed minion can attack an enemy minion on the turn summoned");
+
+        // Zukara the Wild (PVPDR_YOP_DruShaT1): checks PaidCost (4->2 does NOT replay, 2->4 DOES replay).
+        var zukGame = BlackTempleProof.NewGame(CardClass.MAGE);
+        zukGame.Player1.BaseMana = 10;
+        BlackTempleProof.Summon(zukGame.Player1, "PVPDR_YOP_DruShaT1");
+        int oppHp0 = zukGame.Player2.Hero.Health;
+        var fireballDisc = BlackTempleProof.AddToHand(zukGame.Player1, "CS2_029"); // 4-cost, 6 dmg
+        fireballDisc.Cost = 2;
+        BlackTempleProof.Play(zukGame, fireballDisc, zukGame.Player2.Hero);
+        Check(zukGame.Player2.Hero.Health == oppHp0 - 6,
+            $"Zukara does NOT replay 4-cost spell discounted to 2 (oppHp {oppHp0} -> {zukGame.Player2.Hero.Health})");
+        int oppHp1 = zukGame.Player2.Hero.Health;
+        int p1Hp1 = zukGame.Player1.Hero.Health;
+        var frostboltTax = BlackTempleProof.AddToHand(zukGame.Player1, "CS2_024"); // 2-cost, 3 dmg -> taxed to 4
+        frostboltTax.Cost = 4;
+        BlackTempleProof.Play(zukGame, frostboltTax, zukGame.Player2.Hero);
+        int totalDmg = (oppHp1 - zukGame.Player2.Hero.Health) + (p1Hp1 - zukGame.Player1.Hero.Health);
+        int zPaid = zukGame.HistoryFacts.Query.LatestPlay(frostboltTax.Id)?.PaidCost ?? -1;
+        Check(totalDmg >= 6 || zukGame.Player1.GraveyardZone.Count(x => x.Card.Id == "CS2_024") >= 2,
+            $"Zukara DOES replay 2-cost spell taxed to 4 (paid={zPaid}, oppHp {oppHp1}->{zukGame.Player2.Hero.Health}, p1Hp {p1Hp1}->{zukGame.Player1.Hero.Health}, totalDmg={totalDmg})");
+
+        // Death Games (PVPDR_DMF_Hunterp1): skips Silenced Deathrattle, triggers granted Deathrattle enchantment with picked minion as source.
+        var dgGame = BlackTempleProof.NewGame(CardClass.HUNTER);
+        dgGame.Player1.Hero.HeroPower = (HeroPower)Entity.FromCard(dgGame.Player1, Cards.FromId("PVPDR_DMF_Hunterp1"));
+        dgGame.Player1.BaseMana = 10;
+        var silencedDr = BlackTempleProof.Summon(dgGame.Player1, "EX1_556"); // Harvest Golem (DR)
+        silencedDr.Silence();
+        int handBeforeDg = dgGame.Player1.HandZone.Count;
+        dgGame.Process(HeroPowerTask.Any(dgGame.Player1));
+        Check(dgGame.Player1.BoardZone.Count == 1 && dgGame.Player1.HandZone.Count == handBeforeDg,
+            "Death Games does not fire a Silenced minion's Deathrattle");
+        var plainMinion = BlackTempleProof.Summon(dgGame.Player1, "CS2_182");
+        SabberStoneCore.Actions.Generic.AddEnchantmentBlock(dgGame, Cards.FromId("PVPDR_SCH_Passive22e2"), plainMinion, plainMinion);
+        dgGame.Player1.Hero.HeroPower.IsExhausted = false;
+        int boardBeforeEnchDr = dgGame.Player1.BoardZone.Count;
+        dgGame.Process(HeroPowerTask.Any(dgGame.Player1));
+        Check(dgGame.Player1.BoardZone.Count == boardBeforeEnchDr + 1,
+            "Death Games fires granted Deathrattle enchantment with minion as source (board=" + dgGame.Player1.BoardZone.Count + ")");
+
+        // Joras Thuldoom (PVPDR_YOP_LocPriT1): Armor-only damage does NOT summon a copy; real Health damage DOES.
+        var jorasGame = BlackTempleProof.NewGame(CardClass.WARRIOR);
+        jorasGame.Player1.BaseMana = 10;
+        jorasGame.Player1.Hero.Armor = 10;
+        BlackTempleProof.Summon(jorasGame.Player1, "PVPDR_YOP_LocPriT1");
+        jorasGame.Player1.Hero.TakeDamage(jorasGame.Player1.Hero, 5);
+        jorasGame.DeathProcessingAndAuraUpdate();
+        Check(jorasGame.Player1.BoardZone.Count == 1,
+            "Joras Thuldoom does NOT trigger on Armor-only damage (board=" + jorasGame.Player1.BoardZone.Count + ")");
+        jorasGame.Player1.Hero.TakeDamage(jorasGame.Player1.Hero, 8); // breaks remaining 5 armor + 3 health
+        jorasGame.DeathProcessingAndAuraUpdate();
+        Check(jorasGame.Player1.BoardZone.Count == 2,
+            "Joras Thuldoom DOES trigger when Hero Health decreases (board=" + jorasGame.Player1.BoardZone.Count + ")");
     }
 }

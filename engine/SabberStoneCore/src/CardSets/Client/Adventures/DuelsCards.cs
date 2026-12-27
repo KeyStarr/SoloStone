@@ -129,5 +129,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             int n = source is IPlayable p ? p[GameTag.TAG_SCRIPT_DATA_NUM_1] : 0;
             return n > 0 ? n : fallback;
         }
+
+        internal static int PlayedCost(IPlayable p) =>
+            p == null ? 0 : p.Game.HistoryFacts.Query.LatestPlay(p.Id)?.PaidCost ?? p.Cost;
     }
 }

@@ -346,8 +346,55 @@ internal static class DuelsTreasuresProof
         Check(chaos.Player1.BoardZone.Count > 0 || chaos.Player1.GraveyardZone.Any(c => c.Card.Id == "EX1_160"),
             "Chaos Theory resolves Choose One effect");
 
+        // Cannibalism simultaneous multi-death: [A, B, C, D, E] where B & C die together -> A+1, D+1, E+0.
+        var canniSim = LoadoutGame("PVPDR_SCH_Passive19");
+        var sA = Summon(canniSim.Player1, "CS2_182");
+        var sB = Summon(canniSim.Player1, "CS2_182");
+        var sC = Summon(canniSim.Player1, "CS2_182");
+        var sD = Summon(canniSim.Player1, "CS2_182");
+        var sE = Summon(canniSim.Player1, "CS2_182");
+        sB.Destroy();
+        sC.Destroy();
+        canniSim.DeathProcessingAndAuraUpdate();
+        Check(sA.AttackDamage == 5 && sD.AttackDamage == 5 && sE.AttackDamage == 4,
+            $"Cannibalism simultaneous deaths buff A and D once and skip E (got {sA.AttackDamage},{sD.AttackDamage},{sE.AttackDamage})");
+
+        // Sandy Surprise (PVPDR_SCH_Passive32): uses PaidCost (discounted 4->3 gets Stealth, 4->0 gets Stealth, taxed 3->4 does not).
+        var sandy = LoadoutGame("PVPDR_SCH_Passive32");
+        sandy.Player1.BaseMana = 10;
+        var yetiDisc = AddToHand(sandy.Player1, "CS2_182"); // 4-cost
+        yetiDisc.Cost = 3;
+        Play(sandy, yetiDisc);
+        Check(((Minion)yetiDisc).HasStealth, "Sandy Surprise gives Stealth to 4-cost minion discounted to 3");
+        var yetiZero = AddToHand(sandy.Player1, "CS2_182"); // 4-cost
+        yetiZero.Cost = 0;
+        Play(sandy, yetiZero);
+        Check(((Minion)yetiZero).HasStealth, "Sandy Surprise gives Stealth to 4-cost minion discounted to 0");
+        var crocTax = AddToHand(sandy.Player1, "CS2_120"); // 2-cost
+        crocTax.Cost = 4;
+        Play(sandy, crocTax);
+        Check(!((Minion)crocTax).HasStealth, "Sandy Surprise does NOT give Stealth to 2-cost minion taxed to 4");
+
+        // Dragonbone Ritual (PVPDR_SCH_Passive22): awakened Dragon does NOT keep phantom HasDeathrattle.
+        var dragonGame = LoadoutGame("PVPDR_SCH_Passive22");
+        dragonGame.Player1.BaseMana = 10;
+        var whelp = AddToHand(dragonGame.Player1, "EX1_116t"); // 1/1 Whelp (Dragon, no Deathrattle)
+        Play(dragonGame, whelp);
+        ((Minion)whelp).Destroy();
+        dragonGame.DeathProcessingAndAuraUpdate();
+        // untouchable-ok: inspecting the dormant Dragon revived by Dragonbone Ritual
+        var dormantDragon = dragonGame.Player1.BoardZone.OfType<Minion>().Single(m => m.Card.Id == "EX1_116t");
+        for (int i = 0; i < 2; i++)
+        {
+            dragonGame.Process(EndTurnTask.Any(dragonGame.Player1));
+            dragonGame.Process(EndTurnTask.Any(dragonGame.Player2));
+        }
+        Check(!dormantDragon.IsDormant && !dormantDragon.HasDeathrattle && dormantDragon.AttackDamage == 2,
+            $"Dragonbone Ritual awakens with +1 Atk and no phantom Deathrattle (Dormant={dormantDragon.IsDormant}, DR={dormantDragon.HasDeathrattle}, Atk={dormantDragon.AttackDamage})");
+
         // ConsumesHistory flags on history-reading Duels cards.
-        foreach (string id in new[] { "PVPDR_DMF_Priestt1", "PVPDR_SCH_Passive05", "PVPDR_SCH_Passive05e1", "PVPDR_SCH_Passive20", "PVPDR_SCH_Passive20e" })
+        foreach (string id in new[] { "PVPDR_DMF_Priestt1", "PVPDR_SCH_Passive05", "PVPDR_SCH_Passive05e1", "PVPDR_SCH_Passive20", "PVPDR_SCH_Passive20e",
+            "PVPDR_SCH_Passive32", "PVPDR_SCH_Passive32e", "PVPDR_SCH_Active08", "PVPDR_YOP_DruShaT1", "PVPDR_YOP_RogMagT1" })
             Check(Cards.FromId(id).ConsumesHistory, id + " sets ConsumesHistory = true");
     }
 }
