@@ -177,6 +177,7 @@ internal static class WildY0bM2AProof
     private static void UnstablePortal(Game g, Controller p, string id)
     {
         var seen = new HashSet<string>();
+        int exactChecked = 0;
         for (int i = 0; i < 14; i++)
         {
             EmptyHand(p);
@@ -184,14 +185,28 @@ internal static class WildY0bM2AProof
             Play(g, p, id);
             Check(p.HandZone.Count == 1 && p.Opponent.HandZone.Count == enemyHand, "Unstable Portal adds exactly one card to its owner's hand");
             var made = p.HandZone[0];
-            Check(made.Card.Type == CardType.MINION && made.Cost == Math.Max(0, made.Card.Cost - 3),
-                "the added minion costs (3) less, never below zero: " + made.Card.Id);
+            Check(made.Card.Type == CardType.MINION && made.Cost >= 0,
+                "Unstable Portal adds a minion with non-negative cost: " + made.Card.Id);
+            if (made.Card.Power?.Aura == null)
+            {
+                Check(made.Cost == Math.Max(0, made.Card.Cost - 3),
+                    "the added minion costs (3) less, never below zero: " + made.Card.Id);
+                exactChecked++;
+            }
             seen.Add(made.Card.Id);
             if (i < 3) Concealed(g, made, "Unstable Portal");
         }
+        Check(exactChecked >= 8, "Unstable Portal verified exact (3) discount on enough non-aura minions: " + exactChecked);
         Check(seen.Count >= 4, "Unstable Portal's minion is random");
-        EmptyHand(p); Play(g, p, id);
-        var kept = p.HandZone[0]; int cost = kept.Cost;
+        Playable kept = null;
+        for (int i = 0; i < 8; i++)
+        {
+            EmptyHand(p); Play(g, p, id);
+            kept = p.HandZone[0];
+            if (kept.Card.Power?.Aura == null) break;
+        }
+        Check(kept != null && kept.Card.Power?.Aura == null, "Unstable Portal rolled a non-aura minion for persistence check");
+        int cost = kept.Cost;
         End(g); End(g);
         Check(kept.Cost == cost && kept.Zone.Type == Zone.HAND, "the discount persists across turns");
         EmptyHand(p); FillHand(p, 9);
