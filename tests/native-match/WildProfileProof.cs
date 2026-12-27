@@ -130,7 +130,7 @@ internal static partial class Program
             p.CompleteNativePackReveal(p.PackSequence, p.LastPack.Cards.Select(c => c.Key));
             Check(!p.PackRevealPending, "BLACK_TEMPLE pack reveal completes cleanly");
 
-            // 2c. Wave 12 expansion packs: purchase, BoosterDbId projection, opening, single-set draw, and reveal completion.
+            // 2c. Wave 14 expansion packs: purchase, BoosterDbId projection, opening, single-set draw, and reveal completion.
             foreach (var (packType, productId, setId, boosterId, label) in new[] {
                 ("WILD_WEST", "pack-wild-west", 1892, 922, "Showdown in the Badlands"),
                 ("TITANS", "pack-titans", 1858, 819, "TITANS"),
@@ -140,7 +140,7 @@ internal static partial class Program
             {
                 p.Purchase(productId, 1, 100, Guid.NewGuid().ToString());
                 Check(p.PackInventory.Single(row => row.PackType == packType).Count == 1,
-                    "Wave 12 expansion pack purchase grants one " + packType + " pack");
+                    "Wave 14 expansion pack purchase grants one " + packType + " pack");
                 var stacks12 = NativeUIProjection.ProjectedPackStacks(
                     p.PackInventory.Select(row => (row.PackType, row.Count)).ToArray(), null, 0, false);
                 Check(stacks12.Single(s => s.boosterId == boosterId).count == 1
@@ -158,9 +158,18 @@ internal static partial class Program
             var ledger = new LocalCraftingLedger(p);
             Check(ledger.CommitBatch("GVG_110", CraftDirection.Craft, 1, p.OwnedCount("GVG_110")).Ok
                 && p.OwnedCount("GVG_110") >= 1, "admitted Wild Legendary (Dr. Boom) crafts");
-            foreach (string w12Craft in new[] { "TTN_903", "RLK_919", "WW_372", "BAR_891" })
-                Check(ledger.CommitBatch(w12Craft, CraftDirection.Craft, 1, p.OwnedCount(w12Craft)).Ok
-                    && p.OwnedCount(w12Craft) >= 1, "admitted Wave 12 card crafts: " + w12Craft);
+            // Craft Wave 14 cards on a fresh profile so random pack openings above cannot hit playset caps.
+            string craftPath = Path.Combine(Path.GetDirectoryName(path), "wave14-craft.xml");
+            using (var craftProfile = new LocalProfile(craftPath, options))
+            {
+                var craftLedger = new LocalCraftingLedger(craftProfile);
+                foreach (string w14Craft in new[] { "TTN_903", "RLK_919", "WW_372", "BAR_891" })
+                {
+                    Check(craftProfile.OwnedCount(w14Craft) == 0, "fresh profile owns zero " + w14Craft);
+                    Check(craftLedger.CommitBatch(w14Craft, CraftDirection.Craft, 1, 0).Ok
+                        && craftProfile.OwnedCount(w14Craft) == 1, "admitted Wave 14 card crafts: " + w14Craft);
+                }
+            }
             Check(!ledger.CommitBatch("BOT_914", CraftDirection.Craft, 1, 0).Ok, "unadmitted Wild card is refused by crafting");
             foreach (string id in mechMagePairs.Where(id => !LocalCardCatalog.IsCore(id)))
             {
