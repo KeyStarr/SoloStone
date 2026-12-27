@@ -263,7 +263,7 @@ internal static class LichKingRemainingProof
 
         var aoeGame=Fixture();var aoeP=aoeGame.Player1;var aoeOpp=aoeGame.Player2;
         var aoeEnchanter=Summon(aoeP,"RLK_952");
-        aoeEnchanter.Damage=aoeEnchanter.MaxHealth-1;
+        aoeEnchanter.Damage=aoeEnchanter.Health-1;
         var aoeEnemy=Summon(aoeOpp,"CS2_182");
         Play(aoeGame,aoeP,"EX1_400");
         Check(aoeEnchanter.Zone!=aoeP.BoardZone&&aoeEnemy.Damage==2,
