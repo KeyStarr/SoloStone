@@ -286,6 +286,9 @@ namespace SoloStone
                 remoteSummary.Visible = isSsh && model.RemoteSummaryText.Length != 0;
                 remoteSummary.ForeColor = model.RemoteReadyForAction ? Color.FromArgb(24, 104, 59) : SystemColors.ControlText;
                 remoteSummary.SetText(model.RemoteSummaryText);
+                int modeIdx = model.SshModeChoice == SteamDeckModeChoice.FullInstall ? 1
+                    : model.SshModeChoice == SteamDeckModeChoice.UpdateOnly ? 2 : 0;
+                if (sshModeCombo.SelectedIndex != modeIdx) sshModeCombo.SelectedIndex = modeIdx;
                 detailsToggle.Visible = isSsh && model.HasCheckedDeck;
                 detailsToggle.Text = detailsExpanded ? "Details ▾" : "Details ▸";
                 remoteDetails.Visible = isSsh && model.HasCheckedDeck && detailsExpanded;

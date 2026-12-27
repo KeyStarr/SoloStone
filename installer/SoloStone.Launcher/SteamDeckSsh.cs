@@ -406,6 +406,17 @@ namespace SoloStone
             return mode;
         }
 
+        public static string ManifestRootFor(string settingsRoot, InstallRecord record)
+            => record!=null && !string.IsNullOrEmpty(record.Root) ? record.Root : settingsRoot;
+
+        public static Verdict EvaluateLocalClient(string settingsRoot, InstallRecord record, string sourceClient, TestedClient compiled=null, UpdateConfig config=null)
+            => ClientGate.Evaluate(
+                ClientFacts.Read(sourceClient),
+                compiled??TestedClient.Compiled(),
+                new ManifestStore(ManifestRootFor(settingsRoot,record),config??UpdateConfig.Compiled()).Current(),
+                new NoBindingManifest(),
+                Array.Empty<string>());
+
         public static bool ResolveClientVerdict(Verdict verdict, Func<string,bool> confirmClientWarning, out bool acceptedWarning) {
             acceptedWarning=false;
             if(verdict==null || verdict.Kind==VerdictKind.Block)
@@ -455,7 +466,7 @@ namespace SoloStone
                 } else {
                     throw new InvalidOperationException("Choose a Windows Hearthstone folder (containing Hearthstone.exe) for a Full Install, or select Update Only.");
                 }
-                var localVerdict=ClientGate.Evaluate(ClientFacts.Read(sourceClient),TestedClient.Compiled(),new ManifestStore(root,UpdateConfig.Compiled()).Current(),new NoBindingManifest(),Array.Empty<string>());
+                var localVerdict=EvaluateLocalClient(root,record,sourceClient);
                 ResolveClientVerdict(localVerdict,confirmClientWarning,out preAcceptedWarning);
             }
 

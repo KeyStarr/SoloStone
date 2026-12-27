@@ -87,7 +87,9 @@ namespace SoloStone
                 if (!RemoteStatus.BwrapFound)
                     return "A required SteamOS component (bubblewrap) was not found on this Steam Deck.";
                 if (EffectiveSshMode == SteamDeckDeployMode.FullInstall && RemoteStatus.Installed)
-                    return "SoloStone is already installed on this Steam Deck. Choose Update Only to keep your client and saves, or uninstall SoloStone on the Deck first to replace the game client.";
+                    return CanExportSaves && SshIncludeSaves
+                        ? "SoloStone is already installed on this Steam Deck. Choose Update Only to keep your client (your current Deck saves will be backed up before replacing), or uninstall SoloStone on the Deck first to replace the game client."
+                        : "SoloStone is already installed on this Steam Deck. Choose Update Only to keep your client and saves, or uninstall SoloStone on the Deck first to replace the game client.";
                 if (EffectiveSshMode == SteamDeckDeployMode.UpdateOnly && !RemoteStatus.Installed)
                     return "SoloStone is not installed on this Steam Deck yet. Choose Full Install.";
                 if (EffectiveSshMode == SteamDeckDeployMode.FullInstall && !RemoteStatus.ProtonFound)
@@ -346,6 +348,8 @@ namespace SoloStone
                     if (refreshed != null && refreshed.Reachable) model.RemoteStatus = refreshed;
                     else if (model.RemoteStatus != null && result != null && result.AppliedMode == SteamDeckDeployMode.FullInstall)
                         model.RemoteStatus.Installed = true;
+                    if (result != null && result.AppliedMode == SteamDeckDeployMode.FullInstall)
+                        model.SshModeChoice = SteamDeckModeChoice.Auto;
                     model.LastShortcutMissing = result != null && !result.ShortcutAdded;
                     if (result != null && !result.ShortcutAdded) {
                         model.EndWarning(Texts.SteamDeckShortcutMissing);

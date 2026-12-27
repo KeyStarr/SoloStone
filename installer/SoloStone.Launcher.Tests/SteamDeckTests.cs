@@ -17,7 +17,7 @@ static partial class Program
         PendingSaveAndUpdateInPlaceTests(root);
         SteamDeckPackageTests(root);
         SteamDeckSshPureTests(root);
-        SteamDeckModelTests();
+        SteamDeckModelTests(temp);
     }
 
     static void ProtonRuntimeTests(string temp) {
@@ -637,7 +637,7 @@ static partial class Program
         }
     }
 
-    static void SteamDeckModelTests() {
+    static void SteamDeckModelTests(string temp) {
         var ops = new FakeSteamDeckOps();
         var model = new SteamDeckModel();
         var runner = new SteamDeckRunner(model, ops, a => a());
@@ -653,7 +653,10 @@ static partial class Program
         Check(string.IsNullOrEmpty(model.SuccessText) && model.RemoteSummaryText.Contains("REPLACE your Deck saves") && !model.RemoteSummaryText.Contains("keeping your Deck client and saves"), "toggling saves after probe dynamically replaces summary without stale green text");
         model.SshIncludeSaves = false;
         model.SshModeChoice = SteamDeckModeChoice.FullInstall;
-        Check(!model.CanDeploySsh && model.ActiveErrorText.Contains("already installed"), "switching to FullInstall on installed Deck surfaces ActiveErrorText dynamically");
+        Check(!model.CanDeploySsh && model.ActiveErrorText.Contains("already installed") && model.ActiveErrorText.Contains("keep your client and saves"), "switching to FullInstall on installed Deck surfaces ActiveErrorText dynamically");
+        model.SshIncludeSaves = true;
+        Check(model.ActiveErrorText.Contains("backed up before replacing") && !model.ActiveErrorText.Contains("keep your client and saves"), "FullInstall blocking text updates save wording when Replace Deck saves is checked");
+        model.SshIncludeSaves = false;
         model.SshModeChoice = SteamDeckModeChoice.Auto;
         Check(model.CanDeploySsh && string.IsNullOrEmpty(model.ActiveErrorText), "switching back to Auto clears ActiveErrorText dynamically");
         Check(model.PrimarySshActionLabel.Contains("Update Steam Deck"), "primary action becomes Update after check");
@@ -664,6 +667,15 @@ static partial class Program
         runner.ProbeSsh(_ => true, CancellationToken.None);
         Check(model.EffectiveSshMode == SteamDeckDeployMode.FullInstall && model.PrimarySshActionLabel.Contains("Install on Steam Deck"), "fresh Deck selects FullInstall automatically");
 
+        // Explicit FullInstall resets to Auto after success so ActiveErrorText never shows "already installed" beside success.
+        model.SshModeChoice = SteamDeckModeChoice.FullInstall;
+        ops.ShortcutAdded = true;
+        runner.DeploySsh(_ => true, CancellationToken.None);
+        Check(model.SshModeChoice == SteamDeckModeChoice.Auto && string.IsNullOrEmpty(model.ActiveErrorText) && model.SuccessText.Contains("complete"),
+            "successful explicit FullInstall resets mode to Auto with no conflicting ActiveErrorText");
+
+        ops.Remote = new SteamDeckRemoteStatus { Reachable = true, Installed = false, ProtonFound = true, SniperFound = true, BwrapFound = true };
+        runner.ProbeSsh(_ => true, CancellationToken.None);
         ops.ShortcutAdded = false;
         runner.DeploySsh(_ => true, CancellationToken.None);
         Check(model.LastShortcutMissing && model.WarningText.Contains("shortcut still needed"), "missing shortcut surfaces warning");
@@ -672,6 +684,36 @@ static partial class Program
         ops.Remote.Running = true;
         runner.ProbeSsh(_ => true, CancellationToken.None);
         Check(!model.CanDeploySsh && !string.IsNullOrEmpty(model.ActiveErrorText) && string.IsNullOrEmpty(model.SuccessText), "running Deck blocks deploy with error text (not green success)");
+
+        // Signed manifest cache in record.Root (distinct from Linux configDir) hard-blocks known-bad client instead of warning.
+        string manifestTemp = Path.Combine(temp, "deck-manifest-" + Guid.NewGuid().ToString("N"));
+        try {
+            string configDir = Path.Combine(manifestTemp, "config");
+            string installRoot = Path.Combine(manifestTemp, "install-root");
+            string fakeClient = Path.Combine(manifestTemp, "client");
+            Directory.CreateDirectory(configDir);
+            Directory.CreateDirectory(installRoot);
+            FakeClient(fakeClient, "37.1.0");
+            var clientFacts = ClientFacts.Read(fakeClient);
+            var rootKey = new TestKey();
+            var signingKey = new TestKey();
+            var updateCfg = UpdateConfig.From(rootKey.Public, signingKey.Public, "owner/repo", 1);
+            var knownBadStore = new ManifestStore(installRoot, updateCfg);
+            string kbJson = ManifestJson(2, knownBad: "{\"files\":{" + string.Join(",", clientFacts.Files.Select(r => "\"" + r.Key + "\":\"" + r.Value + "\"")) + "}}");
+            knownBadStore.Accept(Utf8(kbJson), SignManifest(signingKey, kbJson, 2), null);
+            var tested = new TestedClient { Version = "37.0.0" };
+            var withoutCache = SteamDeckSshClient.EvaluateLocalClient(configDir, null, fakeClient, tested, updateCfg);
+            Check(withoutCache.Kind == VerdictKind.Warning, "without manifest cache, untested minor version returns Warning");
+            var recWithRoot = new InstallRecord { Root = installRoot };
+            var evalVerdict = SteamDeckSshClient.EvaluateLocalClient(configDir, recWithRoot, fakeClient, tested, updateCfg);
+            Check(evalVerdict.Kind == VerdictKind.Block, "EvaluateLocalClient reads signed manifest cache from record.Root and hard-blocks known-bad client");
+            bool kbBlocked = false;
+            try { SteamDeckSshClient.ResolveClientVerdict(evalVerdict, _ => true, out _); }
+            catch (InvalidOperationException) { kbBlocked = true; }
+            Check(kbBlocked, "cached known-bad client from record.Root cannot be bypassed by warning confirmation");
+        } finally {
+            try { Directory.Delete(manifestTemp, true); } catch { }
+        }
 
         // ResolveClientVerdict tests: Allow, Warning accepted/declined/null, Block never bypassed.
         var allowVerdict = new Verdict { KindName = "Allow", Message = "ok" };
