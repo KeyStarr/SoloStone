@@ -482,8 +482,8 @@ internal static class TgtCompletionProof
         Play(game, card);
         Check(p.HandZone.Count == 0, "Lock and Load does not count its own cast");
         var listener = p.AppliedEnchantments.Single(e => e.Card.Id == "AT_061e");
-        Play(game, AddToHand(p, "GAME_005"));
         Play(game, AddToHand(p, "CS2_029"), p.Opponent.Hero);
+        Play(game, AddToHand(p, "GAME_005"));
         var pool = Cards.RandomPool(game, PoolDestination.Hand, controller: p).ClassOnly(CardClass.HUNTER);
         Check(pool.Any(c => c.IsSameCardAs(Cards.FromId("AT_061"))),
             "the Hunter hand pool does offer AT_061, so the exclusion below is the engine's doing");
