@@ -1302,8 +1302,15 @@ internal static class NativeRunModes
         LeaveEndScreen();
     }
 
+    internal static void ClearOpenTarget()
+    {
+        openTarget = RunTarget.None;
+        openDefinition = null;
+    }
+
     internal static void Open()
     {
+        NativeDuelsMode.ClearOpening();
         NativeAdventureShell.EnsureRegistered();
         if (UseChooser)
         {
@@ -1320,6 +1327,7 @@ internal static class NativeRunModes
     {
         var target = IsVisible(definition) ? definition.Entry(LocalLadder.Profile?.RunOf(definition, difficulty), bonusChallenge, difficulty) : RunTarget.None;
         if (target == RunTarget.None) { NativeModesMenu.Open(); return; }
+        NativeDuelsMode.ClearOpening();
         NativeAdventureShell.EnsureRegistered();
         AdventureModeDbId mode = bonusChallenge ? AdventureModeDbId.BONUS_CHALLENGE : (AdventureModeDbId)definition.ModeFor(difficulty);
         AdventureConfig.Get().SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, mode);
@@ -1340,7 +1348,7 @@ internal static class NativeRunModes
     // so the chooser remains on the subscene back stack.
     private static void AdventureSceneAwake(AdventureConfig __instance)
     {
-        if (!Enabled || openTarget == RunTarget.None) return;
+        if (!Enabled || openTarget == RunTarget.None || NativeDuelsMode.IsOpening) return;
         if (openTarget == RunTarget.Chooser)
         {
             if (Current is { } initial) __instance.SetSelectedAdventureMode((AdventureDbId)initial.Client.Adventure, (AdventureModeDbId)initial.Client.Mode);

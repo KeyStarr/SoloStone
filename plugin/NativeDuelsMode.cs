@@ -29,6 +29,10 @@ internal static class NativeDuelsMode
 
     // In-progress new-run loadout draft before the 15-card starting deck is confirmed.
     private static bool openingDuels;
+    private static float openingDuelsAt;
+
+    internal static bool IsOpening => openingDuels;
+    internal static void ClearOpening() { openingDuels = false; }
     private static string draftClass;
     private static string draftHero;
     private static string draftHeroPower;
@@ -125,7 +129,9 @@ internal static class NativeDuelsMode
     {
         if (!Enabled) return;
         FlushFailedStart();
+        NativeRunModes.ClearOpenTarget();
         openingDuels = true;
+        openingDuelsAt = UnityEngine.Time.realtimeSinceStartup;
         LocalProfile profile = LocalLadder.Profile;
         RunState run = profile?.RunOf(definition);
         if (run != null && run.Status == RunStatus.Active)
@@ -155,7 +161,8 @@ internal static class NativeDuelsMode
     internal static void Update()
     {
         if (openingDuels && SceneMgr.IsInitialized() && !SceneMgr.Get().IsTransitioning()
-            && SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE && SceneMgr.Get().GetMode() != SceneMgr.Mode.GAMEPLAY)
+            && SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE && SceneMgr.Get().GetMode() != SceneMgr.Mode.GAMEPLAY
+            && UnityEngine.Time.realtimeSinceStartup - openingDuelsAt > 5f)
             openingDuels = false;
         NativeDuelsDeck.Update();
         NativeDuelsLobbyUI.Update();
