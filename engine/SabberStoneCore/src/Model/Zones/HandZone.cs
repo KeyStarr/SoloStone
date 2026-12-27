@@ -158,6 +158,7 @@ namespace SabberStoneCore.Model.Zones
             StarshipRules.OnHandEntered(entity);
             if (CardStateBoundary.HasPrivateAttachments(entity)) CardStateBoundary.EnrollAttachments(entity);
             if (entity.Card.HandProgress != null) HandProgressRules.OnHandEntry(entity, !restoring);
+            if (InfuseRules.HasInfuse(entity.Card)) InfuseRules.OnHandEntry(entity, !restoring);
             if (entity.Card.Shatter != null)
             {
                 CostRules.Manager((Playable)entity);

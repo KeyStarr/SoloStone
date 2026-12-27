@@ -643,6 +643,10 @@ public sealed class LocalRunRecord
     public bool Heroic;
     public bool ShouldSerializeHeroic() => Heroic;
     public bool ShouldSerializeHadTie() => HadTie;
+    public long StartedUnixSeconds;
+    public bool ShouldSerializeStartedUnixSeconds() => StartedUnixSeconds > 0;
+    public int CompletedSeconds;
+    public bool ShouldSerializeCompletedSeconds() => CompletedSeconds > 0;
 }
 
 public sealed class LocalRunOffer
@@ -764,9 +768,10 @@ public sealed partial class LocalProfile : IDisposable
     // V31: Dalaran Heist, Tombs of Terror, Dungeon Run boss, and Co-op feats/skins/card backs and run tie/debug
     // markers; a V30 build rejects those hero skin IDs and ledgers. Every V30 save upgrades with a .v30.bak backup.
     // V32 persists Darkmoon Faire pack types and shop product IDs unknown to V31.
-    // V33: Duels runs persist Heroic/PendingHeroic/ratings/BestRunWins, 0-win Heroic reward receipts, and relaxed
-    // active-run lists that V32 rejects on load; every V32 save upgrades with a .v32.bak backup.
-    private const int CurrentVersion = 33;
+    // V33 adds timed Blackrock runs and four feats that V32 rejects. Every V32 save upgrades with a .v32.bak backup.
+    // V34: Duels runs persist Heroic/PendingHeroic/ratings/BestRunWins, 0-win Heroic reward receipts, and relaxed
+    // active-run lists that V33 rejects on load; every V33 save upgrades with a .v33.bak backup.
+    private const int CurrentVersion = 34;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -983,7 +988,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -2849,7 +2854,7 @@ public sealed partial class LocalProfile : IDisposable
             Require(run.Status != "Won" || run.ChapterId == null || slot.ChapterProgress.Any(row => row.ChapterId == run.ChapterId && row.Cleared),
                 slot.Definition + " won chapter missing from cleared chapters");
             Require(run.DefinitionVersion > 0 && ValidName(run.Class, 32) && ValidName(run.Hero, 64) && RunStatuses.Contains(run.Status)
-                && run.Step >= 0 && run.BossesDefeated >= 0, slot.Definition + " run header");
+                && run.Step >= 0 && run.BossesDefeated >= 0 && run.StartedUnixSeconds >= 0 && run.CompletedSeconds >= 0, slot.Definition + " run header");
             Require(run.NextDeckSlotId >= 1 && run.DeckSlots != null
                 && run.DeckSlots.All(card => card != null && card.SlotId > 0 && card.SlotId < run.NextDeckSlotId
                     && ValidName(card.CardId, 64) && Ids(card.EnchantmentIds))
@@ -3444,7 +3449,8 @@ public sealed partial class LocalProfile : IDisposable
         Offer = run.Offer == null ? null : new LocalRunOffer { Kind = run.Offer.Kind,
             Options = run.Offer.Options?.Select(o => o == null ? null
                 : new LocalRunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards?.ToList() }).ToList() },
-        RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun, HadTie = run.HadTie, Heroic = run.Heroic
+        RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun, HadTie = run.HadTie, Heroic = run.Heroic,
+        StartedUnixSeconds = run.StartedUnixSeconds, CompletedSeconds = run.CompletedSeconds
     };
     private static LocalWelcome Copy(LocalWelcome welcome) => welcome == null ? null : new LocalWelcome {
         Version = welcome.Version, PackType = welcome.PackType, Packs = welcome.Packs, Gold = welcome.Gold, Dust = welcome.Dust,

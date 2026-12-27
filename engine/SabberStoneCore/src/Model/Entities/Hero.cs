@@ -98,7 +98,11 @@ namespace SabberStoneCore.Model.Entities
         internal void RecordHeistAttackGain(int previous)
         {
             if (ReferenceEquals(Controller.Hero, this))
-                Game.Facts.HeistProgress(Controller, HeistProgressKind.HeroAttack, AttackWithoutWeapon - previous);
+            {
+                int delta = AttackWithoutWeapon - previous;
+                Game.Facts.HeistProgress(Controller, HeistProgressKind.HeroAttack, delta);
+                if (delta > 0) Actions.QuestRules.NotifyHeroAttackGained(this, delta);
+            }
         }
 
 		public int TotalAttackDamage => AttackDamage/* + (Weapon?.AttackDamage ?? 0)*/;

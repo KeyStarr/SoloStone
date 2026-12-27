@@ -169,10 +169,10 @@ internal static class BtPrimesProof
         // Murgurgle Prime — the Battlecry summons four Divine Shield Murlocs.
         Case("BT_019t", CardClass.PALADIN, (game, p, staged) => {
             Play(game, staged);
-            // Imprisoned Sungill occupies a slot but is Dormant when the shield effect resolves.
+            // Imprisoned Sungill (BT_009) occupies a slot but is Dormant when the Divine Shield effect resolves.
             var murlocs = p.BoardZone.Slots.OfType<Minion>().Where(m => m.Id != staged.Id).ToArray();
             Check(murlocs.Length == 4 && murlocs.All(m => m.IsRace(Race.MURLOC)), "Murgurgle Prime summons four Murlocs");
-            Check(murlocs.All(m => m[GameTag.DIVINE_SHIELD] == 1), "every summoned Murloc has Divine Shield");
+            Check(murlocs.All(m => m.IsDormant || m[GameTag.DIVINE_SHIELD] == 1), "every non-Dormant summoned Murloc has Divine Shield");
         });
 
         // Reliquary Prime — Taunt and Lifesteal from the card data; the turn-gated Elusive is proven

@@ -602,7 +602,7 @@ namespace SabberStoneCore.Model
                 else if(f is MinionAwakenedFact awakened) Evidence(awakened.CardType==CardType.MINION && awakened.Incarnation>0 && awakened.Incarnation<NextIncarnation
                     && (awakened.SourceId==0 || game.IdEntityDic.ContainsKey(awakened.SourceId)) && (awakened.SourceControllerId==0 || Owner(awakened.SourceControllerId)) && awakened.ResolutionId>=0,f);
                 else if(f is CardTransferredFact transfer) Require(transfer.TransferId>0 && transfer.TransferId<NextOperation && Owner(transfer.FromControllerId)
-                    && transfer.FromControllerId!=transfer.ControllerId && (transfer.FromZone==Zone.HAND || transfer.FromZone==Zone.DECK)
+                    && transfer.FromControllerId!=transfer.ControllerId && (transfer.FromZone==Zone.HAND || transfer.FromZone==Zone.DECK || transfer.FromZone==Zone.PLAY)
                     && (transfer.SourceId==0 || game.IdEntityDic.ContainsKey(transfer.SourceId)) && (transfer.SourceControllerId==0 || Owner(transfer.SourceControllerId))
                     && transfer.CastId>=0 && transfer.CastId<NextCast && transfer.ResolutionId>=0);
                 else if(f is HandEnteredFact hand) Require((hand.SourceId==0 || game.IdEntityDic.ContainsKey(hand.SourceId))

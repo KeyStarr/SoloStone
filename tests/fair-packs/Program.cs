@@ -128,7 +128,8 @@ static class Program
         Check(FairPackRules.NewestSet == policy.NewestSet && FairPackRules.NewestSet == "ESCAPEFROM_VIOLET_HOLD", "Newest reward set comes from real pool");
         Check(!FairPackRules.IsKnown(null) && !FairPackRules.IsKnown("standard"), "Exact type identity");
         Check(FairPackRules.WildExpansionPackTypes.SequenceEqual(new[] {
-            "DARKMOON_FAIRE", "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
+            "WILD_WEST", "TITANS", "RETURN_OF_THE_LICH_KING", "DARKMOON_FAIRE", "SCHOLOMANCE",
+            "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
             "LOOTAPALOOZA", "ICECROWN", "UNGORO", "GANGS", "OG", "TGT", "GVG"
         }), "Wild expansion pack types appear newest to oldest");
         var faire = FairPackRules.Eligible("DARKMOON_FAIRE", FairPackRules.RuleVersion, 16);
@@ -155,6 +156,11 @@ static class Program
         }
         Check(FairPackRules.Eligible("GVG", FairPackRules.RuleVersion, 9).Count < FairPackRules.Eligible("GVG", FairPackRules.RuleVersion, 10).Count,
             "GVG Wave 10 pool strictly grows over Wave 9");
+        Check(FairPackRules.HasWildPoolVersion("SCHOLOMANCE", 11) && !FairPackRules.HasWildPoolVersion("SCHOLOMANCE", 10),
+            "SCHOLOMANCE pack becomes formable in Wave 11");
+        foreach (string exp in new[] { "WILD_WEST", "TITANS", "RETURN_OF_THE_LICH_KING" })
+            Check(FairPackRules.HasWildPoolVersion(exp, 28) && !FairPackRules.HasWildPoolVersion(exp, 27),
+                exp + " pack becomes formable in Wave 28");
         var union = types.Skip(1).SelectMany(t => FairPackRules.Eligible(t, 1)).Select(c => c.Id).Order().ToArray();
         Check(union.SequenceEqual(FairPackRules.Eligible("STANDARD", 1).Select(c => c.Id)), "Standard union");
         foreach (string type in types.Skip(1))

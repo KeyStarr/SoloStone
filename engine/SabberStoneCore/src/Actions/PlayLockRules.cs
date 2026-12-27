@@ -18,10 +18,14 @@ namespace SabberStoneCore.Actions
         private static bool Has(IEntity target, GameTag tag) => target.AppliedEnchantments?.Any(e => e[Restriction] == (int)tag) == true;
         private static readonly Dictionary<int, Func<Controller, int, bool>> HandLocks =
             new Dictionary<int, Func<Controller, int, bool>>();
+        private static readonly Dictionary<int, Func<IPlayable, bool>> CardLocks =
+            new Dictionary<int, Func<IPlayable, bool>>();
 
         // The count argument permits publishing transitions at the commit and turn-reset boundaries.
         internal static void DeclareHandLock(Card playerEnchantment, Func<Controller, int, bool> blocks) =>
             HandLocks.Add(playerEnchantment.AssetId, blocks);
+        internal static void DeclareCardLock(Card playerEnchantment, Func<IPlayable, bool> blocks) =>
+            CardLocks[playerEnchantment.AssetId] = blocks;
         internal static void DeclareCardCap(Card playerEnchantment, int cap) =>
             DeclareHandLock(playerEnchantment, (_, played) => played >= cap);
 
@@ -30,6 +34,15 @@ namespace SabberStoneCore.Actions
             if (HandLocks.Count == 0 || owner.AppliedEnchantments == null) return false;
             foreach (var actor in owner.AppliedEnchantments)
                 if (HandLocks.TryGetValue(actor.Card.AssetId, out var blocks) && blocks(owner, played)) return true;
+            return false;
+        }
+
+        private static bool BlocksCard(IPlayable target)
+        {
+            var owner = target?.Controller;
+            if (CardLocks.Count == 0 || owner?.AppliedEnchantments == null) return false;
+            foreach (var actor in owner.AppliedEnchantments)
+                if (CardLocks.TryGetValue(actor.Card.AssetId, out var blocks) && blocks(target)) return true;
             return false;
         }
 
@@ -42,11 +55,11 @@ namespace SabberStoneCore.Actions
             && (BlocksPlayHook?.Invoke(target) == true || BlocksTurnActions(target.Controller) || Has(target, GameTag.CANT_PLAY)
                 || target[FestivalHandRules.RockDuelUnplayable] != 0 || target.Card[FestivalHandRules.RockDuelUnplayable] != 0
                 || CardSets.Client.Sets.ArrivalRules.BlocksPlay(target) || BossRules.HoldsCards(target)
-                || BlocksHand(target.Controller, target.Controller.NumCardsPlayedThisTurn));
+                || BlocksHand(target.Controller, target.Controller.NumCardsPlayedThisTurn) || BlocksCard(target));
 
         internal static void HandEntry(IPlayable card)
         {
-            if (BlocksTurnActions(card.Controller) || BlocksHand(card.Controller, card.Controller.NumCardsPlayedThisTurn)) Publish(card, GameTag.CANT_PLAY);
+            if (BlocksTurnActions(card.Controller) || BlocksHand(card.Controller, card.Controller.NumCardsPlayedThisTurn) || BlocksCard(card)) Publish(card, GameTag.CANT_PLAY);
         }
 
         internal static void ResetPlayedCount(Controller owner)

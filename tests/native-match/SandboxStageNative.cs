@@ -14,6 +14,7 @@ internal static partial class Program
     private static void SandboxStageNative()
     {
         SandboxStageSuppressesPlayerTimer();
+        SandboxStageOmitsZeroSpellPowerOnReset();
         using var fixture = new LikeMatchFixture(begin: true, PetFamilyWithNative(4));
         var packets = new Capture();
         var recorder = new DecisionKinds();
@@ -297,5 +298,33 @@ internal static partial class Program
                 "sandbox never arms a rope, sends timeout, or ends the player's turn");
         }
         Console.WriteLine("PASS sandbox timer: launch receipt and in-match staging both suppress start and expiry");
+    }
+
+    private static void SandboxStageOmitsZeroSpellPowerOnReset()
+    {
+        var packets = new Capture();
+        var match = new NativeMatch(packets.Send, "mage", "showcase-demon-hunter-outcast", 7) {
+            StartingPlayer = 1, SynchronousNpc = true
+        };
+        match.Start();
+        match.SendChoices(packets.Last<EntityChoices>(17).Id, new List<int>());
+        match.SandboxStage(DebugScenario.Parse("humanHandClear=1\nhumanHand=CS2_182,CS2_142,SW_107\nhumanDeckTop=TTN_923\nhumanMana=10"), () => { });
+        var yeti = match.Game.Player1.HandZone.Single(c => c.Card.Id == "CS2_182");
+        var kobold = match.Game.Player1.HandZone.Single(c => c.Card.Id == "CS2_142");
+        var resetYeti = SabberStoneCore.Kettle.PowerHistoryBuilder.FullEntity(yeti, reset: true).Entity.Tags;
+        var resetKobold = SabberStoneCore.Kettle.PowerHistoryBuilder.FullEntity(kobold, reset: true).Entity.Tags;
+        Check(!resetYeti.ContainsKey(GameTag.SPELLPOWER), "reset omits zero SPELLPOWER on ordinary minion");
+        Check(resetKobold.TryGetValue(GameTag.SPELLPOWER, out int sp) && sp == 1, "reset preserves nonzero SPELLPOWER on Kobold Geomancer");
+        var trade = match.Game.Player1.HandZone.Single(c => c.Card.Id == "SW_107");
+        int optionsId = match.HumanOptionsId;
+        var optionPacket = packets.Last<AllOptions>(14);
+        int tradeIndex = optionPacket.Options.FindIndex(row => row.MainOption?.Id == trade.Id && row.MainOption.PowerKeyword == (int)GameTag.TRADEABLE);
+        Check(tradeIndex >= 0, "SW_107 exposes Tradeable option after sandbox reset");
+        match.SendOption(optionsId, tradeIndex, 0, -1, 0);
+        var drawn = match.Game.Player1.HandZone.FirstOrDefault(c => c.Card.Id == "TTN_923");
+        Check(drawn != null, "trading SW_107 draws staged TTN_923");
+        Check(!match.SnapshotVisibleTransportTags(drawn).ContainsKey((int)GameTag.SPELLPOWER),
+            "post-reset drawn minion omits zero SPELLPOWER in visible transport snapshot");
+        Console.WriteLine("PASS sandbox SPELLPOWER reset: omits zero SPELLPOWER, preserves nonzero, and stays clean after Trade draw");
     }
 }

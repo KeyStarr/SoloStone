@@ -36,7 +36,7 @@ namespace SabberStoneCore.Actions
 		public static Func<IPlayable, ICharacter, int, bool, int> DamageCharFunc
 			=> (source, target, amount, applySpellDmg) => DamageCharacter(source, target, amount, applySpellDmg, null);
 
-        internal static int DamageCharacter(IPlayable source, ICharacter target, int amount, bool applySpellDmg, int? waveArtificers)
+        internal static int DamageCharacter(IPlayable source, ICharacter target, int amount, bool applySpellDmg, int? waveArtificers, int? waveEnchanters = null)
         {
             target = HeroSwapRules.ResolvePhaseHero(target);
             // Hero powers keep their own bonuses even when a legacy task requests spell scaling.
@@ -48,7 +48,7 @@ namespace SabberStoneCore.Actions
                 if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
                     amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
             }
-            return target.TakeDamage(source, amount, waveArtificers: waveArtificers);
+            return target.TakeDamage(source, amount, waveArtificers: waveArtificers, waveEnchanters: waveEnchanters);
         }
 
 		public static Func<Controller, int, bool> AddTempMana
@@ -339,6 +339,25 @@ namespace SabberStoneCore.Actions
 			minion[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
 		}
 
+		/// <summary>
+		/// Takes a card out of a controller's hand for good (Harth Stonebrew): off HandZone, ZONE_POSITION=0,
+		/// HIDE_ENTITY REMOVEDFROMGAME, then ZONE=REMOVEDFROMGAME. The engine keeps it in setaside, where
+		/// nothing can return it, and the client removes it from the hand zone instead of keeping stale slots.
+		/// </summary>
+		public static void RemoveCardFromHandToGame(IPlayable card)
+		{
+			if (card?.Zone?.Type != Zone.HAND) return;
+			var owner = card.Controller;
+			foreach (var enchant in card.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
+				enchant.Remove();
+			owner.HandZone.Remove(card);
+			card[GameTag.ZONE_POSITION] = 0;
+			if (owner.Game.History)
+				owner.Game.PowerHistory.Add(PowerHistoryBuilder.HideEntity(card.Id, Zone.REMOVEDFROMGAME));
+			owner.SetasideZone.AddWithoutZoneTag(card);
+			card[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
+		}
+
 		public static bool ShuffleIntoDeck(Controller c, IEntity sender, IPlayable playable, bool revealGenerated = false, bool alreadyHidden = false, string shufflePrefab = null, int? shuffleSourceId = null)
             => ShuffleIntoDeck(c, sender, playable, animateGenerated: true, revealGenerated: revealGenerated,
                 alreadyHidden: alreadyHidden, shufflePrefab: shufflePrefab, shuffleSourceId: shuffleSourceId);
@@ -575,7 +594,7 @@ namespace SabberStoneCore.Actions
 					// 12.0 Game Mechanics Update: Clear all applied enchantments when shifting
 					if (p.AppliedEnchantments != null)
 						for (int i = p.AppliedEnchantments.Count - 1; i >= 0; i--)
-							if (p.Zone is HandZone && (p.AppliedEnchantments[i].Card.Id == "GBL_999e" || p.AppliedEnchantments[i].Card.Id == "CATA_EVENT_001e")) continue;
+							if (p.Zone is HandZone && (p.AppliedEnchantments[i].Card.Id == "GBL_999e" || p.AppliedEnchantments[i].Card.Id == "CATA_EVENT_001e" || ShiftPreservedHandEnchantments.Includes(p.AppliedEnchantments[i].Card))) continue;
                             else
                             {
                                 // A transform consumes a control lease; the new body stays with its current controller (#520).
@@ -869,6 +888,7 @@ namespace SabberStoneCore.Actions
                 if (hand != null)
                 {
                     if (p.Card.HandProgress != null) HandProgressRules.OnHandEntry(p, p[HandProgressRules.Residence] == 0);
+                    if (InfuseRules.HasInfuse(p.Card)) InfuseRules.OnHandEntry(p, p[InfuseRules.Residence] == 0);
                     if (p.Card.Shatter != null) { p[ShatterRules.Residence]++; ShatterRules.AfterHandEntry(p); }
                     ShatterRules.StabilizeHand(c);
                     QuestRules.CombineHeldRewards(hand.Controller);
@@ -879,12 +899,22 @@ namespace SabberStoneCore.Actions
 				return p;
 			}
 
+        private static readonly CardDefinitionSet ShiftPreservedHandEnchantments = new CardDefinitionSet();
+        public static void DeclareShiftPreservedHandEnchantment(Card card) => ShiftPreservedHandEnchantments.Add(card);
+
+        private static readonly CardDefinitionSet OverloadSuppressorEnchantments = new CardDefinitionSet();
+        public static void DeclareOverloadSuppressorEnchantment(Card card) => OverloadSuppressorEnchantments.Add(card);
+
 		public static void OverloadBlock(Controller controller, IPlayable source, bool history)
 		{
 			if (!source.Card.HasOverload || source.Card.IsOverloadExempt(source))
 				return;
 
 			if (source is Spell s && s.IsCountered)
+				return;
+
+			if (!OverloadSuppressorEnchantments.IsEmpty && controller.AppliedEnchantments != null
+				&& controller.AppliedEnchantments.Any(e => OverloadSuppressorEnchantments.Includes(e.Card)))
 				return;
 
 			if (history)

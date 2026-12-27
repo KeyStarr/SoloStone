@@ -72,8 +72,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                     characters.Add(character);
 
             using var wave = game.History ? game.PowerHistory.DamageWave(characters.Count) : null;
-            // Each simultaneous wave sees the same multiplier even when its first hit kills an Artificer.
+            using var frenzyWave = SabberStoneCore.Actions.FrenzyRules.EnterWave();
+            // Each simultaneous wave sees the same multiplier even when its first hit kills an Artificer or Enchanter.
             int? artificers = source is Spell && characters.Count > 1 ? SpellDamageRules.CountMoargArtificers(game) : null;
+            int? enchanters = characters.Count > 1 ? SpellDamageRules.CountEnchanters(game.CurrentPlayer) : null;
 
 			for (int i = 0; i < characters.Count; i++)
 			{
@@ -89,7 +91,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				game.Log(LogLevel.WARNING, BlockType.ACTION, "DamageTask",
 					!game.Logging ? "" : $"Amount is {amount} damage of {source}.");
 
-				Generic.DamageCharacter(source as IPlayable, characters[i], amount, SpellDmg, artificers);
+				Generic.DamageCharacter(source as IPlayable, characters[i], amount, SpellDmg, artificers, enchanters);
 			}
             }
             finally { if (collectLifesteal) HealingRules.EndDamage(source as IPlayable); }

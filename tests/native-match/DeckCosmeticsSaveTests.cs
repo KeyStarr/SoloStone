@@ -102,6 +102,78 @@ internal static class DeckCosmeticsSaveTests
         }
     }
 
+    private static void PrebuiltDeckOverrideSession(string path)
+    {
+        if (!LocalDecks.IsAdmittedWildCard("BOT_914")) return;
+        var cases = new[] { ("BOT_914", "BOT_914h", 0), ("DAL_800", "DAL_800h", 1), ("TOY_700", "TOY_700h", 1) };
+        var savedIds = new long[cases.Length];
+        using (var profile = new LocalProfile(path, new ProfileOptions { InfiniteDust = true }))
+        {
+            var ledger = new LocalCraftingLedger(profile);
+            for (int i = 0; i < cases.Length; i++)
+            {
+                var (cardId, heroOverride, premium) = cases[i];
+                Check(ledger.CommitBatch(cardId, CraftDirection.Craft, 1, 0).Ok, "craft prebuilt " + cardId);
+                if (premium > 0)
+                    Check(LocalCrafting.CommitUpgrade(profile, cardId, 1, 1, 0).Ok, "golden upgrade " + cardId);
+                var created = profile.CreateDraft("Prebuilt " + cardId, "HERO_08", LocalProfile.WildFormat);
+                savedIds[i] = created.Id;
+                var ledgerDeck = LocalProfile.LedgerDeck(created.Name, created.Hero, created.Cards, created.Sideboards, false, created.Format);
+                var header = NativeUIProbe.ExpectedHeader(created.Id, ledgerDeck, created.Name, i, profile.DeckCosmetics(created.Id), created.CardEntries);
+                var prior = FromHeader(header);
+                var working = FromHeader(header);
+                var slot = new CollectionDeckSlot { CardID = cardId };
+                slot.SetSlotCount(1, (TAG_PREMIUM)premium);
+                working.GetSlots().Add(slot);
+                working.UIHeroOverrideCardID = heroOverride;
+                working.UIHeroOverridePremium = (TAG_PREMIUM)premium;
+                working.SetRuneOrder(NativeDeckRunes.Order("HERO_08", new[] { cardId }));
+                prior.SetRuneOrder(NativeDeckRunes.Order("HERO_08", Array.Empty<string>()));
+
+                var saved = NativeUIProbe.CommitLocalDraft(profile, working, prior);
+                Check(saved.Cards.SequenceEqual(new[] { cardId }) && saved.CardEntries.Single().Premium == premium
+                    && profile.IsDeckComplete(created.Id), cardId + " saves through native editor commit");
+                var projected = new NetCache.DeckHeader();
+                NativeUIProbe.ProjectSavedDraft(saved, working, prior, projected, i);
+                Check(projected.UIHeroOverride == heroOverride && projected.UIHeroOverridePremium == (TAG_PREMIUM)premium
+                    && working.UIHeroOverrideCardID == heroOverride && working.UIHeroOverridePremium == (TAG_PREMIUM)premium,
+                    cardId + " projects UIHeroOverride=" + heroOverride + " and premium=" + premium);
+
+                // Match start expands the 1-card prebuilt deck and propagates Golden status to hero & deck.
+                NativeMatch.CosmeticsProfile = () => profile;
+                var playable = LocalProfile.PlayableDeck(saved.Name, saved.Hero, saved.Cards, saved.Sideboards, saved.Format);
+                var match = new NativeMatch((_, __) => { }, playable, "warrior", 1337 + i, cardEntries: saved.CardEntries)
+                {
+                    CosmeticDeckId = created.Id
+                };
+                match.Start();
+                Check(match.Game.Player1.DeckCards.Count == 30 || match.Game.Player1.DeckCards.Count == 20,
+                    cardId + " expands in NativeMatch");
+                Check(match.EngineStartHero == match.Game.Player1.Hero.Card.Id,
+                    cardId + " EngineStartHero matches rolled hero");
+                int expectedPremium = premium > 0 ? 1 : 0;
+                var handCards = match.Game.Player1.HandZone.Where(c => c.Card.Id != "GAME_005").ToArray();
+                Check(handCards.Length > 0 && handCards.All(c =>
+                    (match.SnapshotVisibleTransportTags(c).TryGetValue((int)SabberStoneCore.Enums.GameTag.PREMIUM, out int p) ? p : 0) == expectedPremium),
+                    cardId + " rolled opening hand matches expected premium=" + expectedPremium);
+            }
+        }
+        using (var reloaded = new LocalProfile(path))
+        {
+            for (int i = 0; i < cases.Length; i++)
+            {
+                var (cardId, heroOverride, premium) = cases[i];
+                var draft = reloaded.GetDraft(savedIds[i]);
+                Check(draft != null && draft.Cards.SequenceEqual(new[] { cardId }) && reloaded.IsDeckComplete(savedIds[i]),
+                    cardId + " survives restart");
+                var ledgerDeck = LocalProfile.LedgerDeck(draft.Name, draft.Hero, draft.Cards, draft.Sideboards, false, draft.Format);
+                var header = NativeUIProbe.ExpectedHeader(draft.Id, ledgerDeck, draft.Name, i, reloaded.DeckCosmetics(draft.Id), draft.CardEntries);
+                Check(header.UIHeroOverride == heroOverride && header.UIHeroOverridePremium == (TAG_PREMIUM)premium,
+                    cardId + " reloads with UIHeroOverride=" + heroOverride);
+            }
+        }
+    }
+
     private static void GlobalPetSession(string path)
     {
         const string family = "PET_10_1";
@@ -292,6 +364,7 @@ internal static class DeckCosmeticsSaveTests
                     "single favourite retains back, opponent presentation and engine replay state");
             }
             NewDeckSession(path);
+            PrebuiltDeckOverrideSession(Path.Combine(dir, "prebuilt-override.xml"));
             GlobalPetSession(Path.Combine(dir, "global-pet.xml"));
             DeckVersionSaveTests.Run();
             Check(NativeUIProjection.DeckWriteFailureMessage("save", 910000010, "Unsupported local deck variant or sideboard.")

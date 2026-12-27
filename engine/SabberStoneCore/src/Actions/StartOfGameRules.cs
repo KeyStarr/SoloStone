@@ -25,9 +25,12 @@ namespace SabberStoneCore.Actions
         private static readonly HashSet<int> NeverOpening = new HashSet<int>();
         private static readonly CardDefinitionSet OpeningExclusions = new CardDefinitionSet();
         private static readonly CardDefinitionSet OpeningUpgrades = new CardDefinitionSet();
+        private static readonly CardDefinitionSet OpeningGuaranteed = new CardDefinitionSet();
 
         internal static void ExcludeFromOpening(Card card) => OpeningExclusions.Add(card);
         internal static void PrioritizeOpeningUpgrade(Card enchantment) => OpeningUpgrades.Add(enchantment);
+        internal static void GuaranteeInOpening(Card card) => OpeningGuaranteed.Add(card);
+        internal static bool IsGuaranteedOpening(IPlayable e) => !OpeningGuaranteed.IsEmpty && OpeningGuaranteed.Includes(e.Card);
 
         /// <param name="neverOpening">Self-removing source: never dealt in an opening hand or mulligan replacement.</param>
         public static void Declare(Card card, Action<IPlayable> effect, Func<Controller,bool> eligible = null, int priority = 0,

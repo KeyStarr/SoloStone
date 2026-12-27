@@ -357,6 +357,9 @@ public sealed partial class LocalProfile
     internal int DuelsPaidRating(RunDefinition definition) => VisibleSlot(definition)?.PaidRating ?? 0;
     internal int DuelsBestRunWins(RunDefinition definition) => VisibleSlot(definition)?.BestRunWins ?? 0;
 
+    // Test seam for deterministic run-duration checks (e.g. Blackrock Crash timed feats).
+    internal static Func<DateTimeOffset> RunClock = () => DateTimeOffset.UtcNow;
+
     // A new run. Refused while a ladder match or a run fight is pending, or while this mode's run is still active.
     internal RunState StartRun(RunEngine engine, string cls, string hero, long seed, int? scenario = null, RunLoadout loadout = null, IReadOnlyList<string> starterDeck = null) => CommitChange(next =>
     {
@@ -378,6 +381,7 @@ public sealed partial class LocalProfile
         Func<string, string, long> unlockProgress = (heroId, key) => RunProgress(definition, slot, heroId, key);
         RunState state = engine.Start(cls, hero, seed, slot.UnlockedTreasures, chapterId, loadout, progress,
             Cleared(slot), unlockProgress, starterDeck);
+        state.StartedUnixSeconds = RunClock().ToUnixTimeSeconds();
         MarkDebugRun(engine, state);
         slot.Run = ToRecord(state);
         return state;
@@ -580,6 +584,8 @@ public sealed partial class LocalProfile
                     AddRunCounter(slot, state.Hero, engine.Definition.BossWinCounterId, 1, debug: state.DebugRun);
                 if (state.Status == RunStatus.Won)
                 {
+                    if (state.StartedUnixSeconds > 0 && state.CompletedSeconds == 0)
+                        state.CompletedSeconds = (int)Math.Max(1, Math.Min(int.MaxValue, RunClock().ToUnixTimeSeconds() - state.StartedUnixSeconds));
                     if (state.ChapterId != null)
                     {
                         var row = ProgressFor(slot, state.ChapterId);
@@ -605,11 +611,11 @@ public sealed partial class LocalProfile
                     if (!excludedChapter && engine.Definition.ChapterClearCounterId != null)
                         AddRunCounter(slot, state.Hero, engine.Definition.ChapterClearCounterId, 1, debug: state.DebugRun);
                     foreach (int back in engine.Definition.EarnedCardBacks(cls => slot.Wins.FirstOrDefault(w => w.Class == cls)?.Runs ?? 0))
-                        if (!slot.CardBacks.Contains(back))
+                        if (!slot.CardBacks.Contains(back) && !next.OwnedCardBacks.Contains(back))
                         {
                             slot.CardBacks.Add(back);
-                            slot.UnshownCardBacks.Add(back);
-                            if (!next.OwnedCardBacks.Contains(back)) next.OwnedCardBacks.Add(back);
+                            if (!slot.UnshownCardBacks.Contains(back)) slot.UnshownCardBacks.Add(back);
+                            next.OwnedCardBacks.Add(back);
                         }
                 }
             }
@@ -719,11 +725,11 @@ public sealed partial class LocalProfile
                 else if (!isDebug)
                     slot.BonusDebugWin = false;
                 foreach (int back in engine.Definition.EarnedBonusCardBacks(true))
-                    if (!slot.CardBacks.Contains(back))
+                    if (!slot.CardBacks.Contains(back) && !next.OwnedCardBacks.Contains(back))
                     {
                         slot.CardBacks.Add(back);
-                        slot.UnshownCardBacks.Add(back);
-                        if (!next.OwnedCardBacks.Contains(back)) next.OwnedCardBacks.Add(back);
+                        if (!slot.UnshownCardBacks.Contains(back)) slot.UnshownCardBacks.Add(back);
+                        next.OwnedCardBacks.Add(back);
                     }
                 if (!isDebug && slot.Definition == MonsterHuntAchievements.Mode)
                     GrantMonsterHuntFeats(next, UnclaimedMonsterHuntFeats(next, slot));
@@ -991,6 +997,7 @@ public sealed partial class LocalProfile
             Kind = (RunRewardKind)Enum.Parse(typeof(RunRewardKind), run.Offer.Kind),
             Options = run.Offer.Options.Select(o => new RunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards.ToList() }).ToList() },
         RunEndSeen = run.RunEndSeen, DebugRun = run.DebugRun, HadTie = run.HadTie, Heroic = run.Heroic,
+        StartedUnixSeconds = run.StartedUnixSeconds, CompletedSeconds = run.CompletedSeconds,
     };
 
     private static LocalRunRecord ToRecord(RunState state) => new LocalRunRecord {
@@ -1012,5 +1019,6 @@ public sealed partial class LocalProfile
         Offer = state.Offer == null ? null : new LocalRunOffer { Kind = state.Offer.Kind.ToString(),
             Options = state.Offer.Options.Select(o => new LocalRunOption { BucketId = o.BucketId, Title = o.Title, Cards = o.Cards.ToList() }).ToList() },
         RunEndSeen = state.RunEndSeen, DebugRun = state.DebugRun, HadTie = state.HadTie, Heroic = state.Heroic,
+        StartedUnixSeconds = state.StartedUnixSeconds, CompletedSeconds = state.CompletedSeconds,
     };
 }

@@ -159,8 +159,9 @@ namespace SabberStoneCore.Enchants
                 case GameTag.CANNOT_ATTACK_HEROES when Type == CardType.HERO: _data[4] += delta; break;
                 case GameTag.HEALTH_MINIMUM:
                 case GameTag.MEGA_WINDFURY: break;
-                // Presentation and freeze-immunity flags live only in the SET list; callers read them via SetValue.
+                // Presentation and freeze flags live only in the SET list; callers read them via SetValue.
                 case GameTag.LUNAHIGHLIGHTHINT:
+                case GameTag.FROZEN:
                 case GameTag.CANT_BE_FROZEN: break;
                 default: this[tag] += delta; break;
             }

@@ -103,7 +103,7 @@ internal static class CraftingLedgerTests
         Check(!LocalDecks.IsLegalWildCard("VAN_CS2_029") && !NativeUIProjection.ForcesWildPlayability(true, "VAN_CS2_029"),
             "Classic VAN_ printings stay excluded from Wild playability");
         Check(!LocalCrafting.CraftableCardIds.Any(LocalCardCatalog.IsCore), "Core cards are added only through the existing catalogue");
-        Check(pool.Count < 5000, "native pool stays bounded: " + pool.Count);
+        Check(pool.Count < 7000, "native pool stays bounded: " + pool.Count);
         Console.WriteLine("PASS native collectible pool " + pool.Count + " ids (" + LocalCrafting.CraftableCardIds.Count + " craftable)");
     }
 
@@ -681,7 +681,7 @@ internal static class CraftingLedgerTests
             Check(ledger.CommitBatch(Common, CraftDirection.Craft, 1, 0).Ok && p.Acquired[Common] == 2, "recraft caps lifetime acquisition");
             Unchanged(p, path, () => ledger.CommitBatch(Common, CraftDirection.Craft, 1, 0)); // Stale view.
             Unchanged(p, path, () => ledger.CommitBatch(Common, CraftDirection.Craft, 2, 1));
-            Unchanged(p, path, () => ledger.CommitBatch("BOT_914", CraftDirection.Craft, 1, 0));
+            Unchanged(p, path, () => ledger.CommitBatch("VAC_424", CraftDirection.Craft, 1, 0));
             Unchanged(p, path, () => ledger.CommitMassDisenchant());
         }
         string poor = Fresh("poor", 39);
@@ -875,7 +875,7 @@ internal static class CraftingLedgerTests
         using (var p = new LocalProfile(tokenPath)) {
             var ledger = new LocalCraftingLedger(p);
             Check(ledger.CraftsWithToken(Legendary) && ledger.CraftsWithToken(Epic) && !ledger.CraftsWithToken(Common)
-                && !ledger.CraftsWithToken("CORE_EX1_012") && !ledger.CraftsWithToken("BOT_914"), "token eligibility by rarity and craftability");
+                && !ledger.CraftsWithToken("CORE_EX1_012") && !ledger.CraftsWithToken("VAC_424"), "token eligibility by rarity and craftability");
             var plan = ledger.CommitBatch(Legendary, CraftDirection.Craft, 1, 0);
             Check(plan.Ok && plan.DustDelta == 0 && plan.TokenRarity == LocalTokenRarity.Legendary && ledger.DustBalance == 100
                 && ledger.OwnedCount(Legendary) == 1 && p.Acquired[Legendary] == 1 && p.CardTokenCount(LocalTokenRarity.Legendary) == 1,

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
@@ -14,7 +15,13 @@ namespace SabberStoneCore.Actions
     /// </summary>
     public static class HonorableKillRules
     {
+        private static readonly CardDefinitionSet TrackedHonorablyKilled = new CardDefinitionSet();
+        internal static void DeclareTracksHonorablyKilled(Card card) => TrackedHonorablyKilled.Add(card);
+
         public const GameTag HonorableKillTag = (GameTag)1920;
+        public const GameTag HonorablyKilledTag = (GameTag)32950;
+
+        public static bool IsInternalTag(GameTag tag) => tag == HonorablyKilledTag;
 
         private static readonly ConcurrentDictionary<string, Action<Game, Controller, IPlayable, ICharacter>> Effects =
             new ConcurrentDictionary<string, Action<Game, Controller, IPlayable, ICharacter>>(StringComparer.Ordinal);
@@ -78,21 +85,44 @@ namespace SabberStoneCore.Actions
             if (fatigue || corpseHit || source == null || target == null) return;
             if (!IsExactLethal(healthBefore, target.Health, healthDamage, healthReplaced, poisonFatal)) return;
 
+            if (!TrackedHonorablyKilled.IsEmpty && (TrackedHonorablyKilled.Includes(target.Card)
+                || target.AppliedEnchantments?.Any(e => TrackedHonorablyKilled.Includes(e.CapturedCard)) == true))
+                target[HonorablyKilledTag] = 1;
+
             var game = target.Game;
             IPlayable keywordSource = combat ? HeroSwapRules.ResolvePhaseHero(source) : source;
             if (combat && keywordSource is Hero hero && hero.Weapon != null && hero.Weapon[HonorableKillTag] == 1)
                 keywordSource = hero.Weapon;
 
             if (keywordSource == null || keywordSource.Controller != game.CurrentPlayer) return;
-            if (keywordSource is Minion m && m.IsSilenced) return;
-            Action<Game, Controller, IPlayable, ICharacter> effect = null;
-            if (keywordSource[HonorableKillTag] == 1)
-                Effects.TryGetValue(keywordSource.Card.Id, out effect);
-            if (effect == null)
-                ExactLethalEffects.TryGetValue(keywordSource.Card.Id, out effect);
-            if (effect == null) return;
+            bool nativeSilenced = keywordSource is Minion m && m.IsSilenced;
 
             var controller = keywordSource.Controller;
+            if (!nativeSilenced)
+            {
+                Action<Game, Controller, IPlayable, ICharacter> effect = null;
+                if (keywordSource[HonorableKillTag] == 1)
+                    Effects.TryGetValue(keywordSource.Card.Id, out effect);
+                if (effect == null)
+                    ExactLethalEffects.TryGetValue(keywordSource.Card.Id, out effect);
+                if (effect != null)
+                    Fire(game, controller, keywordSource, target, effect);
+            }
+
+            var enchants = keywordSource.AppliedEnchantments;
+            if (enchants != null && enchants.Count > 0)
+            {
+                foreach (var ench in enchants.ToArray())
+                {
+                    if (ench.Power?.Enchant != null && Effects.TryGetValue(ench.Card.Id, out var enchEffect))
+                        Fire(game, controller, keywordSource, target, enchEffect);
+                }
+            }
+        }
+
+        private static void Fire(Game game, Controller controller, IPlayable keywordSource, ICharacter target,
+            Action<Game, Controller, IPlayable, ICharacter> effect)
+        {
             bool opened = game.History && game.PowerHistory?.Enabled == true;
             if (opened)
                 game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, keywordSource.Id, "", 0, target.Id));

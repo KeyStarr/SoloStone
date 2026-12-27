@@ -1627,24 +1627,24 @@ internal static class RunProfileChecks
 
     private static void DuelsProfileChecks(string dir)
     {
-        // 1. V32 -> V33 upgrade preserves data and rewrites Version to 33 on commit.
-        string v32Path = Path.Combine(dir, "duels-v32.xml");
-        using (var seeded = new LocalProfile(v32Path))
+        // 1. V33 -> V34 upgrade preserves data and rewrites Version to 34 on commit.
+        string v33Path = Path.Combine(dir, "duels-v33.xml");
+        using (var seeded = new LocalProfile(v33Path))
         {
             seeded.GrantGoldForTest(123);
         }
-        var v32Xml = XDocument.Load(v32Path);
-        v32Xml.Root.Element("Version").Value = "32";
-        v32Xml.Save(v32Path);
+        var v33Xml = XDocument.Load(v33Path);
+        v33Xml.Root.Element("Version").Value = "33";
+        v33Xml.Save(v33Path);
         int goldBeforeUpgrade;
-        using (var upgraded = new LocalProfile(v32Path))
+        using (var upgraded = new LocalProfile(v33Path))
         {
             goldBeforeUpgrade = upgraded.StoredGoldBalance;
             upgraded.GrantGoldForTest(10);
         }
-        var v33Xml = XDocument.Load(v32Path);
-        Check(LocalProfile.SaveVersion == 33 && v33Xml.Root.Element("Version").Value == "33" && goldBeforeUpgrade == 123,
-            "V32 profile upgrades cleanly to V33 without losing gold");
+        var v34Xml = XDocument.Load(v33Path);
+        Check(LocalProfile.SaveVersion == 34 && v34Xml.Root.Element("Version").Value == "34" && goldBeforeUpgrade == 123,
+            "V33 profile upgrades cleanly to V34 without losing gold");
 
         // 2. 12-boss unclipped payout & XP, plus Heroic Duels RecoverInterrupted() loss settlement and 3-loss payout.
         const string duelsJson = @"{

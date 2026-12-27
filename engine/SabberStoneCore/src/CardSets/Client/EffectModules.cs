@@ -30,6 +30,7 @@ namespace SabberStoneCore.CardSets.Client
             Adventures.NefarianRisesCards.Apply(Register);
             Adventures.DuelsCards.Apply(Register);
             Adventures.LeagueRevivalCards.Apply(Register);
+            Adventures.BlackrockCrashCards.Apply(Register);
 
             void RegisterAdventure(string id, Action<Card> configure)
             {
@@ -105,6 +106,8 @@ namespace SabberStoneCore.CardSets.Client
 
             // Components retain their data and legacy dynamic-card composition, not empty replacement powers.
             foreach (var component in BuildABeast.Components) Register(component.Key, component.Value);
+
+            WildModules.ApplyMirrors(cards);
         }
     }
 }

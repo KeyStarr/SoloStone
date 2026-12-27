@@ -43,7 +43,8 @@ public static class FairPackRules
     // Wild expansion pack identities shipped in data/packs/wild-eligibility-v1.json, in manifest order. Static so
     // IsWildPackType answers without the source engine's catalogue, even when Wild itself is unavailable.
     internal static readonly string[] ShippedWildExpansionPackTypes = {
-        "DARKMOON_FAIRE", "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
+        "WILD_WEST", "TITANS", "RETURN_OF_THE_LICH_KING", "DARKMOON_FAIRE", "SCHOLOMANCE",
+        "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
         "LOOTAPALOOZA", "ICECROWN", "UNGORO", "GANGS", "OG", "TGT", "GVG"
     };
     internal static readonly HashSet<string> ShippedWildExpansionPackSet =

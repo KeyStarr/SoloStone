@@ -397,7 +397,7 @@ namespace SabberStoneCore.Triggers
 			if (_removed || _owner is Minion dormant && dormant.IsDormant)
 				return;
 
-            if (_isSecret && Actions.SecretRules.Firing(_owner))
+            if (_isSecret && (Actions.SecretRules.Firing(_owner) || Actions.SecretRules.Suppressed(Game)))
                 return;
 
 			if (_sequenceType == SequenceType.None)
@@ -703,7 +703,7 @@ namespace SabberStoneCore.Triggers
 
 	    private void Validate(IEntity source)
 	    {
-		    if (_isSecret && (_owner.IsExhausted && _triggerType != TriggerType.TURN_START || Actions.SecretRules.Firing(_owner)))
+		    if (_isSecret && (_owner.IsExhausted && _triggerType != TriggerType.TURN_START || Actions.SecretRules.Firing(_owner) || Actions.SecretRules.Suppressed(Game)))
 			    return;
 
 		    switch (TriggerSource)

@@ -28,10 +28,26 @@ namespace SabberStoneCore.Actions
             cardId != null && Bundles.TryGetValue(cardId, out var bundle) ? bundle : Array.Empty<string>();
         public static bool IsCompanion(string cardId) => Bundles.Values.Any(bundle => bundle.Contains(cardId));
         public static bool IsFabled(string cardId) => cardId != null && Bundles.ContainsKey(cardId);
+        public static bool IsPrebuiltDeckCard(string cardId) => WhizbangRules.IsPrebuiltDeckCard(cardId);
+        public static bool IsPrebuiltDeck(IEnumerable<string> ids)
+        {
+            if (ids == null) return false;
+            string single = null;
+            foreach (string id in ids)
+            {
+                if (single != null || !IsPrebuiltDeckCard(id)) return false;
+                single = id;
+            }
+            return single != null;
+        }
+        public static string PrebuiltDeckHeroOverride(string cardId) => WhizbangRules.HeroOverride(cardId);
 
         public static IEnumerable<string> DeckErrors(IEnumerable<string> ids)
         {
             var counts = ids.GroupBy(id => id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+            var prebuilt = counts.Keys.Where(IsPrebuiltDeckCard).ToArray();
+            if (prebuilt.Length > 0 && (prebuilt.Length > 1 || counts.Values.Sum() != 1))
+                yield return "Prebuilt deck cards (" + string.Join(", ", prebuilt) + ") must be the only card in the deck.";
             if (counts.TryGetValue("TIME_005", out int rafaams) && rafaams != 1)
                 yield return "Fabled+ requires exactly one Timethief Rafaam.";
             if (counts.ContainsKey("TIME_005") && counts.Values.Sum() > 40)
@@ -62,7 +78,9 @@ namespace SabberStoneCore.Actions
 
         public static int DeckSize(IEnumerable<string> ids)
         {
-            int size = ids.Select(DeckSizeCard).Where(card => card != null)
+            var list = ids as IReadOnlyCollection<string> ?? ids.ToArray();
+            if (list.Any(IsPrebuiltDeckCard)) return 1;
+            int size = list.Select(DeckSizeCard).Where(card => card != null)
                 .Select(card => card[(GameTag)997]).FirstOrDefault(value => value > 0);
             return size > 0 ? size : 30;
         }

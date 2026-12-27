@@ -1169,6 +1169,16 @@ public sealed class NativeMatch
     private EngineGame CreateOpeningGame(GameConfig config, Dictionary<int, int> premiums, out (int EntityId, string CardId) startingPower)
     {
         var game = new EngineGame(config);
+        bool humanPrebuilt = config.Player1Deck != null && config.Player1Deck.Count == 1
+            && LocalDecks.IsPrebuiltDeckCard(config.Player1Deck[0]?.Id);
+        int prebuiltPremium = 0;
+        if (humanPrebuilt)
+        {
+            cosmeticBaseHero = game.Player1.Hero.Card.Id;
+            cosmeticHero = cosmeticBaseHero;
+            prebuiltPremium = premiumDeckCards?.FirstOrDefault(c => LocalDecks.IsPrebuiltDeckCard(c.Id))?.Premium ?? 0;
+            cosmeticHeroPremium = prebuiltPremium > 0 ? 1 : 0;
+        }
         // Freeze both identifiers before effects can change or replace the starting power.
         startingPower = game.Player1.Hero.Card.Id == cosmeticBaseHero && game.Player1.Hero.HeroPower is { } power
             ? (power.Id, power.Card.Id) : default;
@@ -1178,7 +1188,13 @@ public sealed class NativeMatch
 #endif
 
         premiums?.Clear();
-        if (premiums != null && premiumDeckCards != null)
+        if (premiums != null && humanPrebuilt)
+        {
+            if (prebuiltPremium > 0)
+                foreach (var card in game.Player1.DeckZone.ToArray())
+                    premiums[card.Id] = 1;
+        }
+        else if (premiums != null && premiumDeckCards != null)
         {
             var byCard = premiumDeckCards.GroupBy(card => card.Id, StringComparer.Ordinal)
                 .ToDictionary(group => group.Key, group => new Queue<int>(group.Select(card => card.Premium)), StringComparer.Ordinal);
@@ -6969,11 +6985,22 @@ public sealed class NativeMatch
             return new PowerHistoryData { FullEntity = ToNativeHistoryEntity(full.Entity, currentHealthSnapshot: currentHealth) };
         }
         if (entry is PowerHistoryShowEntity show)
+        {
+            bool revealOvermineBomb = false;
+#if ENGINE_SOURCE
+            if (TagValue(show.Entity.Tags, GameTag.ZONE) == (int)EngineZone.DECK
+                && show.Entity.Name == "BOT_511t"
+                && TagValue(show.Entity.Tags, GameTag.DISPLAYED_CREATOR) is int bombCreatorId && bombCreatorId > 0
+                && Game.IdEntityDic.TryGetValue(bombCreatorId, out var bombCreator)
+                && bombCreator.Card.Id == "TB_EVILBRM_BoomHeroPower"
+                && bombCreator.Controller?.PlayerId == HumanPlayerId)
+                revealOvermineBomb = true;
+#endif
             return new PowerHistoryData
             {
                 // Human draws reveal identity in their destination-zone SHOW; opponent draws stay hidden.
                 ShowEntity = ToNativeHistoryEntity(show.Entity,
-                    ((
+                    revealOvermineBomb || ((
 #if ENGINE_SOURCE
                     TagValue(show.Entity.Tags, SabberStoneCore.Actions.TemporaryRules.DiscardReveal) == 1 ||
 #endif
@@ -6983,6 +7010,7 @@ public sealed class NativeMatch
 #endif
                     ) || TagValue(show.Entity.Tags, GameTag.REVEALED) == 1)
             };
+        }
         if (entry is PowerHistoryHideEntity hide)
             return new PowerHistoryData { HideEntity = new PowerHistoryHide { Entity = hide.EntityID, Zone = HiddenHistoryZone(hide.EntityID, (int)hide.Zone) } };
         if (entry is SabberStoneCore.Kettle.PowerHistoryTagChange tag)
@@ -8092,7 +8120,7 @@ public sealed class NativeMatch
     // and the guess was right when it was chosen. Without that row the spell never ends: the choice stays (clientChoiceId,
     // mustWaitForChoices) and the power queue stays stalled (#115, lane 1 2026-11-15). The row may only exist in the ANSWER's history:
     // earlier it would give the correct card away.
-    private static readonly HashSet<string> GuessChoiceSources = new HashSet<string>(StringComparer.Ordinal) { "TIME_041", "UNG_035", "CORE_UNG_035" };
+    private static readonly HashSet<string> GuessChoiceSources = new HashSet<string>(StringComparer.Ordinal) { "TIME_041", "UNG_035", "CORE_UNG_035", "REV_022" };
     private (int Source, int Target)? guessResult;
 
     // Offers are client ids; toEngine maps one to its engine entity; picks are engine ids. With no correct offer (the enemy hand was

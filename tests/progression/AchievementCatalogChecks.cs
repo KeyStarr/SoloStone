@@ -29,13 +29,13 @@ internal static class AchievementCatalogChecks
         var catalog = LocalAchievementCatalog.All;
         var milestones = catalog.Skip(60).Take(4).ToArray();
         var arena = catalog.Skip(90).Take(9).ToArray();
-        Check(catalog.Count == 139 && arena.Length == 9 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
+        Check(catalog.Count == 143 && arena.Length == 9 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
             && row.Reward.GrantKindCount == 1), "Arena feat rewards");
-        var soloBrawlFeats = catalog.Skip(99).Take(3).ToArray();
-        Check(soloBrawlFeats.Length == 3 && soloBrawlFeats.All(row => SoloBrawlAchievements.IsFeat(row.Id)
+        var soloBrawlFeats = catalog.Skip(99).Take(7).ToArray();
+        Check(soloBrawlFeats.Length == 7 && soloBrawlFeats.All(row => SoloBrawlAchievements.IsFeat(row.Id)
             && row.Reward.HeroSkinId == SoloBrawlAchievements.BrawlHeroSkin(row.Id)
-            && row.Reward.GrantKindCount >= 1),
-            "Solo Brawls catalog must append League Revived hero skin feat and rewarded feats");
+            && row.Reward.GrantKindCount == (SoloBrawlAchievements.ModeForFeat(row.Id) == "blackrock-crash" ? 0 : row.Id == SoloBrawlAchievements.LeagueRevived ? 1 : 2)),
+            "Blackrock Crash feats grant points only and League Revived retains its rewards");
         var dungeonFeats = catalog.Skip(64).Take(18).ToArray();
         Check(dungeonFeats.Length == 18 && dungeonFeats.All(row => DungeonRunAchievements.IsFeat(row.Id)
             && row.Reward.ExpansionPackType == "LOOTAPALOOZA" && row.Reward.ExpansionPacks > 0),
@@ -59,19 +59,19 @@ internal static class AchievementCatalogChecks
         Check(huntPackFeats.All(id => catalog.Any(row => row.Id == id && row.Reward.HeroSkinId == null
                 && row.Reward.ExpansionPackType == "GILNEAS" && row.Reward.ExpansionPacks > 0)),
             "Monster Hunt expansion-pack feats changed");
-        var dalaranFeats = catalog.Skip(102).Take(20).ToArray();
+        var dalaranFeats = catalog.Skip(106).Take(20).ToArray();
         Check(dalaranFeats.Length == 20 && dalaranFeats.All(row => DalaranHeistAchievements.IsFeat(row.Id)
             && row.Reward.GrantKindCount >= 1), "Dalaran Heist catalog must append 20 rewarded feats");
         Check(dalaranFeats.Single(row => row.Id == DalaranHeistAchievements.AllChapters).Reward.CardBackId == 168
             && dalaranFeats.Single(row => row.Id == DalaranHeistAchievements.HeroicAllChapters).Reward.CardBackId == 169,
             "Dalaran Heist card backs must be 168 and 169");
-        var tombsFeats = catalog.Skip(122).Take(16).ToArray();
+        var tombsFeats = catalog.Skip(126).Take(16).ToArray();
         Check(tombsFeats.Length == 16 && tombsFeats.All(row => TombsOfTerrorAchievements.IsFeat(row.Id)
             && row.Reward.GrantKindCount >= 1), "Tombs of Terror catalog must append 16 rewarded feats");
         Check(tombsFeats.Single(row => row.Id == TombsOfTerrorAchievements.AllChapters).Reward.CardBackId == 178
             && tombsFeats.Single(row => row.Id == TombsOfTerrorAchievements.HeroicAllChapters).Reward.CardBackId == 179,
             "Tombs of Terror card backs must be 178 and 179");
-        var coopFeats = catalog.Skip(138).Take(1).ToArray();
+        var coopFeats = catalog.Skip(142).Take(1).ToArray();
         Check(coopFeats.Length == 1 && coopFeats.All(row => CoopAchievements.IsFeat(row.Id)
             && row.Reward.ExpansionPackType == "WILD" && row.Reward.ExpansionPacks == 2)
             && coopFeats[0].Reward.HeroSkinId == CoopAchievements.NefarianHeroSkin,

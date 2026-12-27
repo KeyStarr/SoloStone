@@ -171,7 +171,7 @@ namespace SabberStoneCore.Model.Events
                     var frame = SuspendedEffect;
                     var choice = controller.Choice;
                     bool ordered = EffectFrameRecipes.Resolve(frame.RecipeKey)[frame.NextStep - 1]
-                        is SelectEntityThenContinueTask selector && selector.Spec != null;
+                        is SelectEntityThenContinueTask selector && selector.Spec != null && !selector.Spec.RandomizeAutomatic;
                     ResumeEffect(game, ordered && controller[Actions.AutoPlayRules.Active] == 0
                         ? choice.Choices[0] : choice.Choices.Choose(game.Random));
                 }

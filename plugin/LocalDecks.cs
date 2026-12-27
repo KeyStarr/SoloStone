@@ -102,12 +102,61 @@ public static class LocalDecks
         ["JAIL_430"] = 20, ["REV_018"] = 40, ["TIME_005"] = 40
     };
 
+    public static bool IsPrebuiltDeckCard(string id)
+    {
+#if ENGINE_SOURCE
+        return SabberStoneCore.Actions.FabledRules.IsPrebuiltDeckCard(id);
+#else
+        return id == "BOT_914" || id == "DAL_800" || id == "TOY_700";
+#endif
+    }
+
+    internal static bool IsPrebuiltDeck(IEnumerable<string> ids)
+    {
+#if ENGINE_SOURCE
+        return SabberStoneCore.Actions.FabledRules.IsPrebuiltDeck(ids);
+#else
+        if (ids == null) return false;
+        string single = null;
+        foreach (string id in ids)
+        {
+            if (single != null || !IsPrebuiltDeckCard(id)) return false;
+            single = id;
+        }
+        return single != null;
+#endif
+    }
+
+    internal static string PrebuiltDeckHeroOverride(IEnumerable<string> ids)
+    {
+        if (ids == null) return null;
+        string single = null;
+        foreach (string id in ids)
+        {
+            if (single != null || !IsPrebuiltDeckCard(id)) return null;
+            single = id;
+        }
+#if ENGINE_SOURCE
+        return SabberStoneCore.Actions.FabledRules.PrebuiltDeckHeroOverride(single);
+#else
+        switch (single)
+        {
+            case "BOT_914": return "BOT_914h";
+            case "DAL_800": return "DAL_800h";
+            case "TOY_700": return "TOY_700h";
+            default: return null;
+        }
+#endif
+    }
+
     public static int DeckSize(IEnumerable<string> ids)
     {
 #if ENGINE_SOURCE
         return SabberStoneCore.Actions.FabledRules.DeckSize(ids);
 #else
-        int size = ids.Where(VendorDeckSizes.ContainsKey).Select(id => VendorDeckSizes[id]).FirstOrDefault();
+        var list = ids as IReadOnlyCollection<string> ?? ids.ToArray();
+        if (list.Any(IsPrebuiltDeckCard)) return 1;
+        int size = list.Where(VendorDeckSizes.ContainsKey).Select(id => VendorDeckSizes[id]).FirstOrDefault();
         return size > 0 ? size : 30;
 #endif
     }
@@ -1668,6 +1717,11 @@ public static class LocalDecks
 #if ENGINE_SOURCE
         string error = SabberStoneCore.Actions.FabledRules.DeckErrors(ids).FirstOrDefault();
         if (error != null) throw new InvalidOperationException(error);
+#else
+        var list = ids.ToArray();
+        var prebuilt = list.Where(IsPrebuiltDeckCard).Distinct(StringComparer.Ordinal).ToArray();
+        if (prebuilt.Length > 0 && (prebuilt.Length > 1 || list.Length != 1))
+            throw new InvalidOperationException("Prebuilt deck cards (" + string.Join(", ", prebuilt) + ") must be the only card in the deck.");
 #endif
     }
 

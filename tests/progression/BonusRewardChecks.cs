@@ -27,7 +27,7 @@ internal static class BonusRewardChecks
 
     // Begins unstarted matches until one rolls the wanted category (0/1/2), cancelling the rest; the pending record is
     // left in place for the caller to settle or cancel.
-    private static LocalMatchRecord FindDrop(LocalProfile profile, int wanted, int limit = 30000)
+    internal static LocalMatchRecord FindDrop(LocalProfile profile, int wanted, int limit = 30000)
     {
         for (int seed = 0; seed < limit; seed++)
         {

@@ -108,6 +108,7 @@ namespace SabberStoneCore.Model
 				e.HistoryDeathSourceId,e.HistoryDeathSourceControllerId,e.PendingHistoryDeathCause,e.HistoryDeathCastId,e.HistoryDeathResolutionId,e.HistoryDeathDamageSequence));
 			Store.RemoveBoard(e.Id);e.ClearHistoryDeathCause();
             Actions.HandProgressRules.CaptureFriendlyDeath(e.Controller);
+            Actions.InfuseRules.CaptureFriendlyDeath(e);
 		}
 		internal IDisposable HandEntry(IPlayable e,HistoryHandEntryKind kind,Zone from=Zone.INVALID)
 		{

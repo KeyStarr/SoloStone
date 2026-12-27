@@ -69,6 +69,8 @@ internal static class ReprintIdentitySourceCheck
         ("CardSets/Client/Sets/TIME_TRAVEL/RoyalInformant.cs", "p.Card.Id == offer.Card.Id", "pairs an offer with the stored copy it came from"),
         ("CardSets/Client/Sets/TIME_TRAVEL/TalanjiOfTheGraves.cs", "Boons.Contains(e.Card.Id)", "enchantment ids"),
         ("CardSets/Client/Sets/TIME_TRAVEL/TalanjiOfTheGraves.cs", "e.Card.Id==Boons[i]", "enchantment ids"),
+        ("CardSets/Client/Sets/Wild/WondersCards.cs", "a.Card.Id == recurId", "enchantment id"),
+        ("CardSets/Client/Sets/Wild/SunkenCity/SunkenCityShared.cs", "e.Card.Id != enchantId", "enchantment id"),
         ("CardSets/Client/Sets/EMERALD_DREAM/Shaladrassil.cs", "Ysera.Contains(m.Card.Id)", "a hand-written family that lists every Ysera printing"),
         ("CardSets/Client/Sets/CATACLYSM/GennCursedKing.cs", "power.Card.Id == BasicHeroPowerRules.PowerId", "hero power id"),
         ("Actions/AssembleRules.cs", "c.DbfId == sourceDbfId", "pool declaration lookup by the declaring card's dbf"),

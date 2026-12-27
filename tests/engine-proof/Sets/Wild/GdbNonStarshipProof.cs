@@ -70,6 +70,17 @@ internal static class GdbNonStarshipProof
         foreach (var id in ids) Verified.Add(id);
     }
 
+    private static int PlainHandCost(Game g, Controller c, IPlayable p)
+    {
+        var clone = g.Clone();
+        var owner = clone.Player1.Id == c.Id ? clone.Player1 : clone.Player2;
+        var existing = (IPlayable)clone.IdEntityDic[p.Id];
+        Generic.RemoveFromZone(owner, existing);
+        var plain = Generic.DrawCard(owner, p.Card);
+        clone.DeathProcessingAndAuraUpdate();
+        return plain.Cost;
+    }
+
     private static void Check(bool cond, string message)
     {
         if (!cond) throw new Exception("GdbNonStarshipProof FAILED: " + message);
@@ -1489,7 +1500,7 @@ internal static class GdbNonStarshipProof
             Check(restored.Player1.Choice != null && restored.Player1.Choice.SourceId == hataaru.Id && restored.Player1.Choice.Choices.Count > 0,
                 "P2-1: Restored snapshot kept Hataaru repeat Discover open");
             PickFirstChoice(restored, restored.Player1);
-            Check(restored.Player1.HandZone.OfType<Spell>().Any(p => p.Cost == Math.Max(0, p.Card.Cost - 1)),
+            Check(restored.Player1.HandZone.OfType<Spell>().Any(p => p.Cost == Math.Max(0, PlainHandCost(restored, restored.Player1, p) - 1)),
                 "P2-1: Restored repeat Discover delivered discounted spell");
             Check(restored.Player1.AppliedEnchantments?.Any(e => e.Card.Id == "GDB_136e") == true,
                 "P2-1: Restored repeat Discover re-armed GDB_136e");

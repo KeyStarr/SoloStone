@@ -82,6 +82,8 @@ public sealed class RunState
     public bool DebugRun;
     public bool HadTie;
     public bool Heroic;
+    public long StartedUnixSeconds;
+    public int CompletedSeconds;
 
     public int CompletedMatches => BossesDefeated + Losses;
     public int Round => BossesDefeated + 1;
@@ -105,5 +107,6 @@ public sealed class RunState
         BossesDefeated = BossesDefeated, Losses = Losses, NextBoss = NextBoss, LostTo = LostTo,
         PendingRewards = PendingRewards.ToList(),
         Offer = Offer?.Clone(), RunEndSeen = RunEndSeen, DebugRun = DebugRun, HadTie = HadTie, Heroic = Heroic,
+        StartedUnixSeconds = StartedUnixSeconds, CompletedSeconds = CompletedSeconds,
     };
 }

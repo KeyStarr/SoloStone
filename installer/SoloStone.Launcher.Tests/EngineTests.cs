@@ -1046,6 +1046,22 @@ static partial class Program
             && new Backups(darkmoon.Root).Verified(darkmoonRollback.BackupId).SaveSchema==31
             && darkmoon.Code==darkmoonCode && File.ReadAllText(darkmoonPath)==darkmoonSave,
             "manual rollback offers the V31 backup and leaves the V32 Darkmoon save intact");
+
+        var blackrock=NewFixture(temp,profile:ProfileXml(32),saveSchema:32);
+        Check(Update(blackrock,"2.4.0",33).Outcome==UpdateOutcome.Swapped,"swap from V32 to Blackrock V33");
+        string blackrockCode=blackrock.Code, blackrockPath=Path.Combine(blackrock.Saves,"profile.xml");
+        string blackrockSave=ProfileXml(33).Replace("</LocalProfileData>",
+            "<SoloBrawlFeatUnlocks><LocalSoloBrawlFeatUnlock><Id>solo-brawls-blackrock-crash</Id>"
+            + "<UnlockedUtc>2026-12-27T00:00:00.0000000Z</UnlockedUtc></LocalSoloBrawlFeatUnlock></SoloBrawlFeatUnlocks></LocalProfileData>");
+        File.WriteAllText(blackrockPath,blackrockSave);
+        var blackrockTimeout=blackrock.Engine().ReportHealth(HealthOutcome.RetryLater,"First start timed out.");
+        Check(!blackrockTimeout.Restored && blackrock.Engine().JournalActive && blackrock.Code==blackrockCode && File.ReadAllText(blackrockPath)==blackrockSave,
+            "a V33 Blackrock save blocks automatic rollback to V32");
+        var blackrockRollback=blackrock.Engine().Rollback();
+        Check(blackrockRollback.Outcome==RollbackOutcome.SaveSchemaTooNew && blackrockRollback.OffersBackup
+            && new Backups(blackrock.Root).Verified(blackrockRollback.BackupId).SaveSchema==32
+            && blackrock.Code==blackrockCode && File.ReadAllText(blackrockPath)==blackrockSave,
+            "manual rollback offers the V32 backup and leaves the V33 Blackrock save intact");
         // The same number on both sides is what lets a rollback through: two releases sharing V21 roll back over each other's save.
         var sameNumber=NewFixture(temp,profile:ProfileXml(21),saveSchema:21);
         Check(Update(sameNumber,"2.0.0",21).Outcome==UpdateOutcome.Swapped,"swap between two V21 releases");

@@ -169,10 +169,11 @@ internal static partial class NativeUIProbe
         return false;
     }
 
-    private static bool LocalDeckDisplayHero(CollectionDeck __instance, ref string __result)
+    private static bool LocalDeckDisplayHero(CollectionDeck __instance, bool __0, ref string __result)
     {
         if (!active || Profile == null || __instance == null
             || !(NativeUIProjection.IsPersonalId(__instance.ID) || NativeUIProjection.IsLoanerId(__instance.ID))) return true;
+        if (!__0 && !string.IsNullOrEmpty(__instance.UIHeroOverrideCardID)) return true;
         string hero = NativeBaseHero(__instance);
         if (!Heroes.Contains(hero)) return true;
         // Read the native override so an unsaved editor preview still reflects the player's current edit.
