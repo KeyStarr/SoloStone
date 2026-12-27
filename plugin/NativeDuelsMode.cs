@@ -731,10 +731,16 @@ internal static class NativeDuelsMode
         }
     }
 
+    [HarmonyPriority(Priority.Last)]
     private static bool BeforeEscape(ref bool __result, bool __runOriginal)
     {
-        if (!__runOriginal || !IsDuelsAdventureActive) return true;
-        if (DialogManager.Get()?.ShowingDialog() == true) return true;
+        if (!__runOriginal) return false;
+        if (!IsDuelsAdventureActive) return true;
+        if (DialogManager.Get()?.ShowingDialog() == true
+            || GameMenu.Get()?.GameMenuIsShown() == true
+            || OptionsMenu.Get()?.IsShown() == true
+            || SoundOptionsMenu.Get()?.IsShown() == true)
+            return true;
         if (NativeDuelsEntryUI.IsOpen)
         {
             NativeDuelsEntryUI.Dismiss();

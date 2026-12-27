@@ -20,6 +20,7 @@ internal static class NativeDuelsEntryUI
     private static readonly HashSet<int> wiredIds = new HashSet<int>();
     private static bool normalClickableWired;
     private static bool heroicClickableWired;
+    private static float nextWireAt;
     private static int entryFee;
     private static long availableGold;
     private static bool unlimitedGold;
@@ -43,6 +44,7 @@ internal static class NativeDuelsEntryUI
         wiredIds.Clear();
         normalClickableWired = false;
         heroicClickableWired = false;
+        nextWireAt = 0f;
         lastChooseFrame = -1;
 
         try
@@ -73,8 +75,9 @@ internal static class NativeDuelsEntryUI
             Dismiss();
             return;
         }
-        if (shown && (!normalClickableWired || !heroicClickableWired))
+        if (shown && (!normalClickableWired || !heroicClickableWired) && Time.realtimeSinceStartup >= nextWireAt)
         {
+            nextWireAt = Time.realtimeSinceStartup + 0.25f;
             if (!normalClickableWired) normalClickableWired = WireButton(widget.gameObject, "NormalButton", heroic: false);
             if (!heroicClickableWired) heroicClickableWired = WireButton(widget.gameObject, "HeroicButton", heroic: true);
         }
@@ -120,6 +123,7 @@ internal static class NativeDuelsEntryUI
         wiredIds.Clear();
         normalClickableWired = false;
         heroicClickableWired = false;
+        nextWireAt = 0f;
         onChosen = null;
         lastChooseFrame = -1;
         if (widget == null) return;
@@ -190,7 +194,7 @@ internal static class NativeDuelsEntryUI
             var clickables = btn.GetComponentsInChildren<Clickable>(true)
                 .Where(c => c != null && !UnderOther(c.transform, btn)).ToList();
             totalClickables += clickables.Count;
-            if (btn.gameObject.activeInHierarchy && clickables.Count > 0) activeHasClickable = true;
+            if (btn.gameObject.activeInHierarchy && clickables.Any(c => c.gameObject.activeInHierarchy)) activeHasClickable = true;
             foreach (var clickable in clickables)
             {
                 clickable.Active = true;
