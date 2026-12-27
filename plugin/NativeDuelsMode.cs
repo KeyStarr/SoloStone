@@ -123,6 +123,7 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(NameBanner), "Show", postfix: nameof(RefreshPvpDRBanner));
         TryPatch(harmony, typeof(GameModeIcon), "SetText", prefix: nameof(OverrideGameModeIconText));
         TryPatch(harmony, typeof(GameModeIcon), "ShowXMarks", prefix: nameof(OverrideGameModeIconXMarks));
+        TryPatch(harmony, typeof(BnetBar), "HandleEscapeKey", prefix: nameof(BeforeEscape));
     }
 
     internal static void Open(bool showLobby = true)
@@ -728,6 +729,19 @@ internal static class NativeDuelsMode
                 if (r != null) r.enabled = true;
             hiddenPickerRenderers.Clear();
         }
+    }
+
+    private static bool BeforeEscape(ref bool __result, bool __runOriginal)
+    {
+        if (!__runOriginal || !IsDuelsAdventureActive) return true;
+        if (DialogManager.Get()?.ShowingDialog() == true) return true;
+        if (NativeDuelsEntryUI.IsOpen)
+        {
+            NativeDuelsEntryUI.Dismiss();
+            __result = true;
+            return false;
+        }
+        return true;
     }
 
     private static bool GuestHeroPickerBack(ref bool __result)

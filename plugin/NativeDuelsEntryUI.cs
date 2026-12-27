@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -16,6 +17,9 @@ internal static class NativeDuelsEntryUI
     private static WidgetInstance widget;
     private static bool shown;
     private static bool wired;
+    private static readonly HashSet<int> wiredIds = new HashSet<int>();
+    private static bool normalClickableWired;
+    private static bool heroicClickableWired;
     private static int entryFee;
     private static long availableGold;
     private static bool unlimitedGold;
@@ -36,6 +40,9 @@ internal static class NativeDuelsEntryUI
         onChosen = callback;
         shown = false;
         wired = false;
+        wiredIds.Clear();
+        normalClickableWired = false;
+        heroicClickableWired = false;
         lastChooseFrame = -1;
 
         try
@@ -66,6 +73,11 @@ internal static class NativeDuelsEntryUI
             Dismiss();
             return;
         }
+        if (shown && (!normalClickableWired || !heroicClickableWired))
+        {
+            if (!normalClickableWired) normalClickableWired = WireButton(widget.gameObject, "NormalButton", heroic: false);
+            if (!heroicClickableWired) heroicClickableWired = WireButton(widget.gameObject, "HeroicButton", heroic: true);
+        }
         if (wired || !widget.IsReady || GameUtils.IsAnyTransitionActive()) return;
 
         try
@@ -88,8 +100,8 @@ internal static class NativeDuelsEntryUI
             SetDescription(widget.gameObject, "NormalDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_NORMAL", "Play a free run", "Free");
             SetDescription(widget.gameObject, "HeroiclDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_HEROIC", "Play for Arena rewards", entryFee + " Gold");
 
-            WireButton(widget.gameObject, "NormalButton", heroic: false);
-            WireButton(widget.gameObject, "HeroicButton", heroic: true);
+            normalClickableWired = WireButton(widget.gameObject, "NormalButton", heroic: false);
+            heroicClickableWired = WireButton(widget.gameObject, "HeroicButton", heroic: true);
             WireDismiss(widget.gameObject);
 
             wired = true;
@@ -105,6 +117,9 @@ internal static class NativeDuelsEntryUI
     {
         shown = false;
         wired = false;
+        wiredIds.Clear();
+        normalClickableWired = false;
+        heroicClickableWired = false;
         onChosen = null;
         lastChooseFrame = -1;
         if (widget == null) return;
@@ -116,6 +131,7 @@ internal static class NativeDuelsEntryUI
     private static void OnWidgetEvent(string eventName)
     {
         if (string.IsNullOrEmpty(eventName)) return;
+        log?.LogInfo("DUELS entry event: " + eventName);
         string upper = eventName.ToUpperInvariant();
         if (upper.Contains("CLOSE") || upper.Contains("BACK") || upper.Contains("CANCEL") || upper.Contains("DISMISS") || upper.Contains("HIDE"))
             Dismiss();
@@ -142,20 +158,34 @@ internal static class NativeDuelsEntryUI
         }
     }
 
-    private static void WireButton(GameObject root, string buttonName, bool heroic)
+    private static bool WireButton(GameObject root, string buttonName, bool heroic)
     {
         Transform btn = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == buttonName);
-        if (btn == null) return;
+        if (btn == null) return false;
         var clickables = btn.GetComponentsInChildren<Clickable>(true).Where(c => c != null).ToList();
+        int addedClickables = 0;
         foreach (var clickable in clickables)
         {
             clickable.Active = true;
-            clickable.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
+            if (wiredIds.Add(clickable.GetInstanceID()))
+            {
+                clickable.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
+                addedClickables++;
+            }
         }
         var pegs = btn.GetComponentsInChildren<PegUIElement>(true).Where(e => e != null).ToList();
+        int addedPegs = 0;
         foreach (var el in pegs)
-            el.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
-        log?.LogInfo("DUELS entry wired " + buttonName + ": clickables=" + clickables.Count + " pegs=" + pegs.Count);
+        {
+            if (wiredIds.Add(el.GetInstanceID()))
+            {
+                el.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
+                addedPegs++;
+            }
+        }
+        if (addedClickables > 0 || addedPegs > 0)
+            log?.LogInfo("DUELS entry wired " + buttonName + ": +clickables=" + addedClickables + " (total=" + clickables.Count + ") +pegs=" + addedPegs + " (total=" + pegs.Count + ")");
+        return clickables.Count > 0;
     }
 
     private static void Choose(bool heroic)
