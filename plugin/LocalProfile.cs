@@ -2339,6 +2339,8 @@ public sealed partial class LocalProfile : IDisposable
     private static Dictionary<string, int> XpMap(LocalProfileData profile) => profile.ClassXp
         .ToDictionary(entry => entry.Hero, entry => entry.Xp, StringComparer.Ordinal);
 
+    internal static bool IsFreeLegacyCard(string id) => LocalDecks.IsFreeLegacyCard(id);
+
     internal static Dictionary<string, int> OwnedCollection(LocalProfileData profile, bool availableOnly = true)
     {
         var owned = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -2349,6 +2351,8 @@ public sealed partial class LocalProfile : IDisposable
         foreach (var card in LocalDecks.ClassicCards.Value.Where(c => c.Rarity == SabberStoneCore.Enums.Rarity.FREE))
             foreach (string id in LocalDecks.VisibleCollectionPrintings(card.Id))
                 owned[id] = Math.Max(owned.TryGetValue(id, out int copies) ? copies : 0, card.MaxAllowedInDeck);
+        foreach (string id in LocalDecks.FreeLegacyIds)
+            owned[id] = Math.Max(owned.TryGetValue(id, out int copies) ? copies : 0, 2);
         foreach (var card in profile.CoreGrants)
             if (!availableOnly || LocalCoreProgression.IsAvailable(card.Id))
                 owned[card.Id] = card.Count;

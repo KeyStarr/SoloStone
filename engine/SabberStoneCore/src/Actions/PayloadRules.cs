@@ -148,6 +148,7 @@ namespace SabberStoneCore.Actions
               ["CATA_567e"] = 19, ["EDR_491e"] = 19, ["BE_731e"] = 19, ["BE_044e"] = 23,
               ["GIL_614e2"] = 19, ["ICC_314t1e"] = 19, [MerchantDiscard] = 19, [Shadow] = 19, ["DALA_BOSS_59t3"] = 19,
               ["TTN_717t2"] = 19, ["TTN_717t3"] = 19, [SkulkerWeapon] = 19, [DevourerSoul] = 19, ["RLK_540e"] = 19 };
+        public static void RegisterEntityReferenceCard(string cardId, int builderType) => EntityReferenceCards[cardId] = builderType;
         /// <summary>
         /// Entity an enchantment's tag 2 projects to the client when its engine tag 2 means something else (Feed Me!'s
         /// tag 2 is the meal's Attack, Overcast's a dbfId the engine keeps). Set at creation so first snapshots carry it.

@@ -87,7 +87,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 Trigger = new Trigger(TriggerType.AFTER_SUMMON)
                 {
                     TriggerSource = TriggerSource.MINIONS,
-                    Condition = new SelfCondition(p => p is Minion m && m.IsRush),
+                    Condition = new SelfCondition(p => p is Minion m && !m.Untouchable && m.IsRush),
                     SingleTask = new AddEnchantmentTask("DMF_520e", EntityType.TARGET)
                 }
             });
@@ -104,9 +104,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 if (choices.Length == 0) return;
                 if (choices.Length > 1) g.OnRandomHappened(true);
                 var choice = choices[choices.Length == 1 ? 0 : g.Random.Next(choices.Length)];
-                Generic.Draw(c, choice);
-                if (enchant != null && choice.Zone == c.HandZone)
-                    Generic.AddEnchantmentBlock(g, Cards.FromId(enchant), (IPlayable)s, choice);
+                var drawn = Generic.Draw(c, choice);
+                if (enchant != null && drawn != null && drawn.Zone == c.HandZone && predicate(drawn))
+                    Generic.AddEnchantmentBlock(g, Cards.FromId(enchant), (IPlayable)s, drawn);
             });
 
         private static ISimpleTask BuffHand(string id, Func<IPlayable, bool> predicate)

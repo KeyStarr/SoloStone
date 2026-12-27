@@ -228,7 +228,8 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         var useful = state.OrderedActions.TakeWhile(a => a.Type != SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.END_TURN).ToList();
 #if ENGINE_SOURCE
         useful.AddRange(state.Actions.Where(a => a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_LOCATION
-            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_TITAN));
+            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_TITAN
+            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.LAUNCH_STARSHIP));
 #endif
         // Spending must not look better than keeping a card whose only effect expires unused; 10 exceeds any mana saved.
         int wasted = state.WastesTemporaryAttack ? 10 : 0;
@@ -238,6 +239,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
 #if ENGINE_SOURCE
             || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_LOCATION
             || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_TITAN
+            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.LAUNCH_STARSHIP
 #endif
             ).Select(a => a.Source).Distinct().Count() * 2;
     }

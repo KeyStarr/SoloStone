@@ -95,13 +95,27 @@ namespace SabberStoneCore.Actions
                     finally { game.CurrentEventData = previous; game.TaskQueue.EndEvent(); }
                     if (game.State == State.COMPLETE || target is Hero h && h.ToBeDestroyed
                         || target is Minion m && m.Zone.Type != Zone.PLAY) continue;
-                    if (wasFullHealth) { if(!SpellDamageRules.PreventsHealing(target))Overheal(target,heal); continue; }
+                    if (wasFullHealth)
+                    {
+                        if (!SpellDamageRules.PreventsHealing(target))
+                        {
+                            Overheal(target, heal);
+                            if (heal > 0 && target is Minion fullOverhealed
+                                && fullOverhealed.Zone == fullOverhealed.Controller.BoardZone
+                                && !fullOverhealed.IsDead && !fullOverhealed.ToBeDestroyed)
+                                CardSets.Client.WildEffectHooks.OnMinionOverhealed?.Invoke(fullOverhealed, source, heal);
+                        }
+                        continue;
+                    }
                 }
                 if (SpellDamageRules.PreventsHealing(target)) continue;
-                int excess=Math.Max(0,heal-target.Damage);
-                RecordHealing(source,target,Math.Min(target.Damage,heal));
+                int excess = Math.Max(0, heal - target.Damage);
+                RecordHealing(source, target, Math.Min(target.Damage, heal));
                 ((Character)target).ApplyHeal(source, heal);
-                Overheal(target,excess);
+                Overheal(target, excess);
+                if (excess > 0 && target is Minion overhealed && overhealed.Zone == overhealed.Controller.BoardZone
+                    && !overhealed.IsDead && !overhealed.ToBeDestroyed)
+                    CardSets.Client.WildEffectHooks.OnMinionOverhealed?.Invoke(overhealed, source, excess);
             }
         }
 

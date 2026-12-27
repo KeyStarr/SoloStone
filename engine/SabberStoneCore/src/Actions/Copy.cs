@@ -65,10 +65,13 @@ namespace SabberStoneCore.Actions
                 foreach (GameTag tag in new List<GameTag>(tags.Keys))
                     if (PayloadRules.IsInternalTag(tag) || tag == HealingRules.DamageWound) tags.Remove(tag);
                 if (preserveCapturedState && targetZone == Zone.SETASIDE) tags[PayloadRules.Stored] = 1;
-                // Spellburst is live state on the board, not printed text: a board copy of a spent minion stays spent.
+                // Spellburst and Frenzy are live state on the board, not printed text: a board copy of a spent minion stays spent.
                 // Copies made from elsewhere (fresh resurrection/summon) still start from the printed keyword.
-                if (sourceZone == Zone.PLAY && targetZone == Zone.PLAY && source.Card[GameTag.SPELLBURST] != 0)
-                    tags[GameTag.SPELLBURST] = source[GameTag.SPELLBURST];
+                if (sourceZone == Zone.PLAY && targetZone == Zone.PLAY)
+                {
+                    if (source.Card[GameTag.SPELLBURST] != 0) tags[GameTag.SPELLBURST] = source[GameTag.SPELLBURST];
+                    if (source.Card[FrenzyRules.FrenzyTag] != 0) tags[FrenzyRules.FrenzyTag] = source[FrenzyRules.FrenzyTag];
+                }
                 tags[GameTag.DISPLAYED_CREATOR] = creator.Id;
                 if (source.Card.Id == "EDR_950")
                 {
@@ -214,6 +217,7 @@ namespace SabberStoneCore.Actions
                 OldGodRules.CopyState(source,copiedEntity);
                 TitanRules.CopyState(source as Minion,copiedEntity as Minion);
             }
+            StarshipRules.CopyState(source as Minion, copiedEntity as Minion, copyEnchantments);
             ObjectiveRules.CopyComposition(source, copiedEntity);
             if (copyEnchantments) PayloadRules.CopyState(source, copiedEntity, targetZone == Zone.HAND);
             else if ((sourceZone == Zone.GRAVEYARD || resummonHeraldFactor > 0) && targetZone == Zone.PLAY)

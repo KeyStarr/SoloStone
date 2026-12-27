@@ -106,6 +106,7 @@ internal static class ReprintIdentitySourceCheck
         ("Actions/BossRules.cs", "NoDraws.Contains(controller.Hero.Card.AssetId)", "catalog of boss hero dbfs, a lookup by id"),
         ("Actions/BossRules.cs", "AvoidHeroDamage.Contains(controller.Hero.Card.AssetId)", "only the registered encounter hero dbf uses Reno's targeting policy"),
         ("Actions/PermanentStealthRules.cs", "PlayerEnchantments.Contains(e.Card.AssetId)", "catalog of player enchantment dbfs"),
+        ("Triggers/Trigger.cs", "CounteredPlaySurvivorAssets.Contains(e.Card.AssetId)", "registry of enchantment dbfs that survive countered plays"),
         ("CardSets/IcecrownCardsGen.cs", "m.Card.Id == id", "the four exact Horseman summon tokens"),
         ("CardSets/LootapaloozaCardsGen.cs", "m.Card.Id == id", "the four exact basic Totem summon tokens"),
         ("CardSets/Client/Adventures/DungeonRun/DungeonRunActiveTreasures.cs", "p.Card.Id == Hilt", "literal id of a run token with no reprint"),

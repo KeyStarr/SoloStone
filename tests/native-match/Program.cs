@@ -97,6 +97,7 @@ internal static partial class Program
             return;
         }
         if (args.Contains("--coop-seat-only")) { CoopSeatTransport(); NativeAdmissionControls(); CosmeticsMatchTests.Run(); return; }
+        if (args.Contains("--starships-native-only")) { NativeMatch.ClockFreeBot = true; StarshipsNativeHistory(); return; }
         if (args.Contains("--monster-hunt-macos-only")) { ForefatherGuessCosts(); DogWhistleReadiesNextTurn(); return; }
         if (args.Contains("--outland-fx-only")) { NativeMatch.ClockFreeBot = true; OutlandFxHistory(); return; }
         if (args.Contains("--darkmoon-fx-only")) { NativeMatch.ClockFreeBot = true; DarkmoonFxHistory(); return; }
@@ -124,6 +125,7 @@ internal static partial class Program
         if (args.Contains("--dec20-classic-only")) { Dec20ClassicProfile(); return; }
         if (args.Contains("--classic-profile-only")) { ClassicProfileProof(); return; }
         if (args.Contains("--wild-profile-only")) { WildProfileProof(); return; }
+        if (args.Contains("--wild-sc-consume-native-only")) { NativeMatch.ClockFreeBot = true; StarcraftConsumeNativeOptions(); return; }
         if (args.Contains("--uldum-fx")) { NativeMatch.ClockFreeBot = true; UldumFxHistory(); return; }
         if (args.Contains("--dragons-fx-only")) { NativeMatch.ClockFreeBot = true; DragonsFxHistory(); return; }
         if (args.Length >= 2 && args[0] == "--wild-candidate-sweep")
@@ -276,6 +278,7 @@ internal static partial class Program
         if (args.Contains("--npc-presentation-only")) { NpcPresentationTests.Run(); NpcWorldIntegrationTests.Run(); return; }
         if (args.Contains("--npc-world-only")) { NpcWorldIntegrationTests.Run(); return; }
         CoopSeatTransport();
+        StarshipsNativeHistory();
         DiscoverRealNative();
         if (args.Contains("--discover-real-only")) return;
         if (args.Contains("--cast-twice-only")) { CastTwiceMarkHistory(); return; }

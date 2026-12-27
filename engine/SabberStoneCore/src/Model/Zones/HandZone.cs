@@ -45,6 +45,20 @@ namespace SabberStoneCore.Model.Zones
 			Game.Facts.HandEntered(entity,from);
 		}
 
+        /// <summary>Reorders hand slots in place without exiting or re-entering HandZone.</summary>
+        internal void Reorder(IReadOnlyList<IPlayable> ordered)
+        {
+            if (ordered == null || ordered.Count != _count)
+                throw new ArgumentException("Reordered hand must contain the exact current hand entities.");
+            for (int i = 0; i < _count; i++)
+            {
+                _entities[i] = ordered[i];
+                _entities[i].ZonePosition = i;
+            }
+            CostRules.RefreshHandAuras(Game);
+            DrainCardState();
+        }
+
         public int Capacity => Controller[GameTag.MAXHANDSIZE] > 0 ? Controller[GameTag.MAXHANDSIZE] : Controller.MaxHandSize;
 		public override bool IsFull => _count >= Capacity;
         public override int FreeSpace => Math.Max(0, Capacity - _count);
@@ -123,6 +137,7 @@ namespace SabberStoneCore.Model.Zones
                     QuestRules.CombineHeldRewards(Controller);
                     HandChangedHook?.Invoke(Controller);
                     ConcoctionRules.CombineHeld(Controller);
+                    CardSets.Client.WildEffectHooks.OnHandStabilized?.Invoke(Controller);
                 } while (_cardStateEntries.Count != 0);
                 CardSets.Client.Sets.GennCursedKing.Refresh(Controller);
             }
@@ -137,7 +152,9 @@ namespace SabberStoneCore.Model.Zones
             LifecycleRules.AdmitRecruit(entity);
             bool restoring = TemporaryRules.IsReturningSavedHand(entity);
             if (!restoring) entity.Power?.HandEntryTask?.Process(Game, Controller, entity, null);
+            if (!restoring) CardSets.Client.WildEffectHooks.OnCardEnteredHand?.Invoke(entity);
             RankedSpellRules.OnZoneEntered(entity);
+            StarshipRules.OnHandEntered(entity);
             if (CardStateBoundary.HasPrivateAttachments(entity)) CardStateBoundary.EnrollAttachments(entity);
             if (entity.Card.HandProgress != null) HandProgressRules.OnHandEntry(entity, !restoring);
             if (entity.Card.Shatter != null)

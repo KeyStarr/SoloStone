@@ -21,7 +21,7 @@ namespace SabberStoneCore.Tasks.PlayerTasks
 {
 	public enum PlayerTaskType
 	{
-		CHOOSE, CONCEDE, END_TURN, HERO_ATTACK, HERO_POWER, MINION_ATTACK, PLAY_CARD, TRADE_CARD, PREPARE_CARD, ACTIVATE_LOCATION = 9, ACTIVATE_OLD_GOD = 10, FORGE_CARD = 11, ACTIVATE_TITAN = 12
+		CHOOSE, CONCEDE, END_TURN, HERO_ATTACK, HERO_POWER, MINION_ATTACK, PLAY_CARD, TRADE_CARD, PREPARE_CARD, ACTIVATE_LOCATION = 9, ACTIVATE_OLD_GOD = 10, FORGE_CARD = 11, ACTIVATE_TITAN = 12, LAUNCH_STARSHIP = 13
 	}
 
 	//[DebuggerTypeProxy(typeof(PlayerTaskDebuggerProxy))]
@@ -103,6 +103,9 @@ namespace SabberStoneCore.Tasks.PlayerTasks
                     break;
                 case ActivateTitanTask titan:
                     sb.Append($"[ACTIVATE_TITAN] {titan.Source} ability {titan.ChooseOne} => {titan.ActionTarget}");
+                    break;
+                case LaunchStarshipTask launch:
+                    sb.Append($"[LAUNCH_STARSHIP] {launch.Source}");
                     break;
                 case ForgeCardTask forge:
                     sb.Append($"[FORGE_CARD] {forge.Source}");

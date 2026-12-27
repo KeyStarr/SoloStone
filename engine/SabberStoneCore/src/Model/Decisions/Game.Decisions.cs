@@ -204,6 +204,8 @@ namespace SabberStoneCore.Model
                 if (task is ActivateTitanTask titan)
                     task = new ActivateTitanTask(owner,(Entities.Minion)IdEntityDic[task.Source.Id],titan.ChooseOne,
                         task.ActionTarget == null ? null : IdEntityDic[task.ActionTarget.Id]);
+                if (task is LaunchStarshipTask)
+                    task = LaunchStarshipTask.Any(owner, (Entities.Minion)IdEntityDic[task.Source.Id]);
                 if (task is ActivateOldGodTask)
                     task = new ActivateOldGodTask(owner, (Entities.Minion)IdEntityDic[task.Source.Id]);
                 if (task is ActivateLocationTask)

@@ -171,7 +171,10 @@ internal static class KrakenOgProof
             "Servant of Yogg-Saron is 5m 5/4");
         var before = g.HistoryFacts.Query.Casts()
             .Count(f => f.ControllerId == p.Id && f.CasterKind == HistoryCastKind.Effect && f.Outcome == HistoryCastOutcome.Started);
-        Play(g, p, id);
+        // The random spell can change mana after the Battlecry starts.
+        PlayCard(g, p, servant);
+        Core2026Proof.Check(g.HistoryFacts.Query.LatestPlay(servant.Id).PaidCost == 5,
+            "Servant of Yogg-Saron paid its five mana before casting");
         var casts = g.HistoryFacts.Query.Casts()
             .Where(f => f.ControllerId == p.Id && f.CasterKind == HistoryCastKind.Effect && f.Outcome == HistoryCastOutcome.Started)
             .ToArray();

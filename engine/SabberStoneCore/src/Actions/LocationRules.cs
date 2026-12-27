@@ -138,13 +138,26 @@ namespace SabberStoneCore.Actions
             source.Power?.Aura?.Activate(source);
         }
 
+        public static BoardObject[] FriendlyTargets(Controller c) => c.BoardZone.GetLocations()
+            .Where(e => !e.ToBeDestroyed && e.Durability > 0).ToArray();
+        public static bool ValidFriendlyTarget(Controller c, IPlayable target) => target != null && FriendlyTargets(c).Any(e => ReferenceEquals(e, target));
         public static BoardObject[] ReopenTargets(Controller c) => c.BoardZone.GetLocations().Concat(c.Opponent.BoardZone.GetLocations())
             .Where(e => !e.ToBeDestroyed && e.Durability > 0).ToArray();
         public static bool ValidReopenTarget(Controller c, IPlayable target) => target != null && ReopenTargets(c).Any(e => ReferenceEquals(e, target));
         public static void Reopen(BoardObject source) { source.IsExhausted = false; source[GameTag.EXHAUSTED] = 0; source[GameTag.LOCATION_ACTION_COOLDOWN] = 0; }
-        public static bool TargetsLocations(Card card) => card.Power?.BattlecryLocationTarget is LocationTargetKind.EnemyLocation or LocationTargetKind.Location;
-        public static BoardObject[] PlayTargets(Controller c, Card card) => card.Power?.BattlecryLocationTarget == LocationTargetKind.Location ? ReopenTargets(c) : BattlecryTargets(c);
-        public static bool ValidPlayTarget(Controller c, Card card, IPlayable target) => card.Power?.BattlecryLocationTarget == LocationTargetKind.Location ? ValidReopenTarget(c, target) : IsValidBattlecryTarget(c, target);
+        public static bool TargetsLocations(Card card) => card.Power?.BattlecryLocationTarget is LocationTargetKind.EnemyLocation or LocationTargetKind.Location or LocationTargetKind.FriendlyLocation;
+        public static BoardObject[] PlayTargets(Controller c, Card card) => card.Power?.BattlecryLocationTarget switch
+        {
+            LocationTargetKind.Location => ReopenTargets(c),
+            LocationTargetKind.FriendlyLocation => FriendlyTargets(c),
+            _ => BattlecryTargets(c)
+        };
+        public static bool ValidPlayTarget(Controller c, Card card, IPlayable target) => card.Power?.BattlecryLocationTarget switch
+        {
+            LocationTargetKind.Location => ValidReopenTarget(c, target),
+            LocationTargetKind.FriendlyLocation => ValidFriendlyTarget(c, target),
+            _ => IsValidBattlecryTarget(c, target)
+        };
 
         public static BoardObject[] BattlecryTargets(Controller controller) =>
             controller.Opponent.BoardZone.GetLocations().Where(location => !location.ToBeDestroyed && location.Durability > 0).ToArray();

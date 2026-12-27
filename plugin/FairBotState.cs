@@ -634,6 +634,7 @@ public sealed class FairBotState
         if (chooser.PlayerId != owner) throw new ArgumentOutOfRangeException(nameof(owner));
         var known = new Dictionary<string, int>(StringComparer.Ordinal);
         var originals = new Dictionary<string, int>(StringComparer.Ordinal);
+        var sampledCosts = new Dictionary<string, List<int?>>(StringComparer.Ordinal);
         var retained = new List<string>();
         // Controller.Opponent initializes a serialized cache; do not touch it on the authoritative game.
         var opponent = chooser == source.Player1 ? source.Player2 : source.Player1;
@@ -642,7 +643,7 @@ public sealed class FairBotState
         if (!exact && options != null && (options.TrackOwnDeck || options.MaterializeOwnDeckTriggers))
         {
             options.Observations = OwnDeckLedger.Observe(source, chooser, options.Observations);
-            known = options.Observations.Sample(source, chooser, artificialSeed, retained, originals);
+            known = options.Observations.Sample(source, chooser, artificialSeed, retained, originals, sampledCosts);
         }
         if (chooser.Choice?.ChoiceAction == ChoiceAction.REWIND)
             keep = BotAction.From(ChooseTask.Pick(chooser, source.Rewind.KeepEntityId));
@@ -751,7 +752,12 @@ public sealed class FairBotState
         // C'Thun's set-aside proxy (RitualTask) carries the buffs from rituals both players saw played; masked, the next ritual
         // found no ongoing effect on it and the search copy failed.
         foreach (var player in new[] { copy.Player1, copy.Player2 })
+        {
             if (player.SeenCthun && copy.IdEntityDic.ContainsKey(player.ProxyCthun)) visibleOffboard.Add(player.ProxyCthun);
+            var launchActor = SabberStoneCore.Actions.StarshipRules.LaunchActor(
+                SabberStoneCore.Actions.StarshipRules.BuildingStarship(player));
+            if (launchActor != null) visibleOffboard.Add(launchActor.Id);
+        }
         // Nellie's chooser knows its selected crew; a later controller does not inherit that knowledge.
         var knownCrew = new HashSet<int>();
         var crew = copyChooser.SetasideZone.Where(c => c[SabberStoneCore.Actions.PayloadRules.Key] == 74894).ToArray();
@@ -763,6 +769,16 @@ public sealed class FairBotState
             foreach (var card in crew)
                 if (copy.IdEntityDic.TryGetValue(card[SabberStoneCore.Actions.PayloadRules.Owner], out var ship)
                     && ship.Card.Id == "TSC_660t" && crewSources.Contains(ship[GameTag.CREATOR])) knownCrew.Add(card.Id);
+        }
+        // Keywarden Ivory's chooser knows its discovered dual-class spell until Spellburst fires,
+        // even if the selected spell later returned to the deck before Spellburst triggers.
+        var ivoryPayloads = copyChooser.SetasideZone.Where(c => c[SabberStoneCore.Actions.PayloadRules.Key] == 61956).ToArray();
+        if (ivoryPayloads.Length != 0)
+        {
+            foreach (var card in ivoryPayloads)
+                if (card[SabberStoneCore.Actions.PayloadRules.OriginPlayer] == owner
+                    && copy.IdEntityDic.TryGetValue(card[SabberStoneCore.Actions.PayloadRules.Owner], out var ivory)
+                    && ivory.Card.Id == "YOP_018") knownCrew.Add(card.Id);
         }
         // carried-cards: a stored payload its owner's own hand/board card displays by identity (the card text names it, e.g.
         // a carved Treant's "Battlecry: Cast {0}" = TAG_SCRIPT_DATA_NUM_1 of the stored spell's dbf) is the owner's
@@ -792,6 +808,18 @@ public sealed class FairBotState
             return new[] { game.Player1, game.Player2 }.Any(p => p.AppliedEnchantments?.Any(e => e.Card.Id == "RLK_919e"
                 && e[GameTag.TAG_SCRIPT_DATA_NUM_2] == payloadKey) == true);
         }
+        bool IsKnownStarshipPayload(EngineGame game, IPlayable entity)
+        {
+            if (!SabberStoneCore.Actions.PayloadRules.IsStored(entity)
+                || entity[SabberStoneCore.Actions.PayloadRules.Key] != SabberStoneCore.Actions.StarshipRules.PiecePayloadKey
+                || (entity[SabberStoneCore.Actions.PayloadRules.Policy] & (int)SabberStoneCore.Actions.PayloadPolicy.ShowAll) == 0)
+                return false;
+            if (!game.IdEntityDic.TryGetValue(entity[SabberStoneCore.Actions.PayloadRules.Owner], out var host))
+                return false;
+            var zone = host.Zone?.Type;
+            return zone == EngineZone.PLAY || zone == EngineZone.GRAVEYARD
+                || (zone == EngineZone.HAND && host.Controller.PlayerId == owner);
+        }
         bool canonicalize = !exact;
         foreach (var actor in copy.IdEntityDic.Values.Where(c => !(c is Enchantment)
             && (c.Zone?.Type == EngineZone.SETASIDE || c[GameTag.ZONE] == (int)EngineZone.REMOVEDFROMGAME)))
@@ -799,6 +827,7 @@ public sealed class FairBotState
             bool stored = SabberStoneCore.Actions.PayloadRules.IsStored(actor);
             int key = actor[SabberStoneCore.Actions.PayloadRules.Key];
             bool publicAnachronos = IsPublicAnachronosPayload(copy, actor);
+            bool knownStarshipPiece = IsKnownStarshipPayload(copy, actor);
             if (stored && (key == TombsPhaseKey || key == TombsPhaseCardKey))
             {
                 // Install binds phases to the boss controller. Recheck ownership when a reply flips the chooser.
@@ -811,7 +840,7 @@ public sealed class FairBotState
             }
             else if (!exact && !offered.Contains(actor.Id) && !knownCrew.Contains(actor.Id)
                 && !displayedPayloads.Contains(actor.Id) && !knownSouls.Contains(actor.Id)
-                && !publicAnachronos
+                && !publicAnachronos && !knownStarshipPiece
                 && !SabberStoneCore.Actions.WeaponBorrowRules.IsPublicBorrowedWeapon(actor)
                 && (stored || !visibleOffboard.Contains(actor.Id))) privateActors.Add(actor.Id);
         }
@@ -902,6 +931,7 @@ public sealed class FairBotState
                 foreach (var card in copy.IdEntityDic.Values.Where(c => c.Controller == player && !(c is Enchantment)
                     && (c.Zone?.Type == EngineZone.SETASIDE || c[GameTag.ZONE] == (int)EngineZone.REMOVEDFROMGAME)
                     && !IsPublicAnachronosPayload(copy, c)
+                    && !IsKnownStarshipPayload(copy, c)
                     && !SabberStoneCore.Actions.WeaponBorrowRules.IsPublicBorrowedWeapon(c)
                     && (SabberStoneCore.Actions.CardStateBoundary.HasPrivateAttachments(c)
                         || c[SabberStoneCore.Actions.Generic.PrivateDecisionOfferTag] == player.PlayerId)).ToArray()) Mask(copy, player, card);
@@ -937,6 +967,14 @@ public sealed class FairBotState
         foreach (var actor in copy.IdEntityDic.Values.Where(e => e.Controller.PlayerId != owner))
             foreach (var tag in actor.NativeTags.Keys.Where(tag => SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag) || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag) || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag)).ToArray())
                 actor.NativeTags.Remove(tag);
+        // Redact private draw entity IDs on opponent-owned Acrobatics / Stiltstepper markers.
+        if (!exact)
+            foreach (var marker in copy.IdEntityDic.Values.OfType<Enchantment>()
+                .Where(e => e.Controller.PlayerId != owner && (e.Card.Id == "DMF_249e" || e.Card.Id == "DMF_229e2")))
+            {
+                marker.NativeTags.Remove(SabberStoneCore.Actions.PayloadRules.Link);
+                marker.NativeTags.Remove(SabberStoneCore.Actions.PayloadRules.Value);
+            }
         RedactHiddenTargetEnchantments(copy);
 #endif
 #if !ENGINE_SOURCE
@@ -999,15 +1037,23 @@ public sealed class FairBotState
             // Assign a sampled multiset to canonical slots, never a live card's identity or deck position.
             var remaining = new SortedDictionary<string, int>(known, StringComparer.Ordinal);
             var remainingOriginals = new Dictionary<string, int>(originals, StringComparer.Ordinal);
+            var remainingCosts = sampledCosts.ToDictionary(p => p.Key, p => new List<int?>(p.Value), StringComparer.Ordinal);
             foreach (var visible in bot.DeckZone.Where(c => !(c is EngineUnknown)))
                 if (remaining.ContainsKey(visible.Card.Id))
                 {
                     remaining[visible.Card.Id]--;
+                    bool matchedOrig = false;
 #if ENGINE_SOURCE
                     int left;
                     if (copy.HistoryFacts.Query.KnownOrigin(visible.Id, bot.Id) == true
-                        && remainingOriginals.TryGetValue(visible.Card.Id, out left) && left > 0) remainingOriginals[visible.Card.Id] = left - 1;
+                        && remainingOriginals.TryGetValue(visible.Card.Id, out left) && left > 0)
+                    {
+                        remainingOriginals[visible.Card.Id] = left - 1;
+                        matchedOrig = true;
+                    }
 #endif
+                    if (remainingCosts.TryGetValue(visible.Card.Id, out var costList) && costList.Count > 0)
+                        costList.RemoveAt(matchedOrig ? 0 : costList.Count - 1);
                 }
             var samples = remaining.SelectMany(pair => Enumerable.Repeat(pair.Key, Math.Max(0, pair.Value))).ToList();
             // Equal definitions are interchangeable: the flags never change the sampled definition order.
@@ -1017,17 +1063,28 @@ public sealed class FairBotState
                 original = Math.Max(0, Math.Min(count, original));
                 return Enumerable.Repeat(true, original).Concat(Enumerable.Repeat(false, count - original));
             }).ToList();
+            var sampleCosts = remaining.SelectMany(pair => {
+                int count = Math.Max(0, pair.Value);
+                if (!remainingCosts.TryGetValue(pair.Key, out var costList))
+                    return Enumerable.Repeat((int?)null, count);
+                return costList.Take(count).Concat(Enumerable.Repeat((int?)null, Math.Max(0, count - costList.Count)));
+            }).ToList();
             var slots = bot.DeckZone.OfType<EngineUnknown>().OrderBy(c => c.Id).ToArray();
-            while (samples.Count < slots.Length) { samples.Add(null); flags.Add(false); }
+            while (samples.Count < slots.Length) { samples.Add(null); flags.Add(false); sampleCosts.Add(null); }
             var random = new Random(artificialSeed);
             for (int i = samples.Count - 1; i > 0; i--) {
                 int j = random.Next(i + 1); var card = samples[i]; samples[i] = samples[j]; samples[j] = card;
                 bool flag = flags[i]; flags[i] = flags[j]; flags[j] = flag;
+                int? sc = sampleCosts[i]; sampleCosts[i] = sampleCosts[j]; sampleCosts[j] = sc;
             }
             for (int i = 0; i < slots.Length; i++)
             {
                 if (materialize && samples[i] != null)
+                {
                     ReplaceUnknown(copy, bot, slots[i], samples[i], sampledBranches);
+                    if (sampleCosts[i].HasValue)
+                        ((Playable)copy.IdEntityDic[slots[i].Id]).Cost = sampleCosts[i].Value;
+                }
 #if ENGINE_SOURCE
                 // An unsampled slot is an unobserved addition, so it did not start in this deck.
                 sampledOrigins[slots[i].Id] = samples[i] != null && flags[i];
@@ -1063,23 +1120,85 @@ public sealed class FairBotState
             copy.IdEntityDic[id] = new EngineUnknown(copyChooser.Opponent, new Dictionary<GameTag, int> {
                 [GameTag.CONTROLLER] = copyChooser.Opponent.PlayerId, [GameTag.ZONE] = (int)EngineZone.REMOVEDFROMGAME }, id);
         }
-        AssumeFairOrigins(exact ? sourceHistory : null, copy, sampledOrigins,
-            replyIds?.ToDictionary(p => p.Value, p => p.Key));
-        // The player can see Malevolent Strike's current price. Guessed origins of
-        // unknown deck slots must not turn it into an affordable root action.
-        // Use the quote alone, without inspecting the unmasked deck.
+        // The player can see Malevolent Strike's current price. Derive the root discount
+        // from the visible quote before finalizing unknown deck origins so inferred origins
+        // reconcile with the visible price and removing the last deck card drops the discount to 0.
+        var malevolentStrikes = new List<(Playable Held, int Price, int RootDiscount)>();
         if (!exact)
             for (int i = 0; i < copyChooser.HandZone.Count; i++)
             {
                 var held = copyChooser.HandZone[i];
                 if (held.Card.Id != "DMF_518") continue;
                 var price = chooser.HandZone[i].Cost;
+                int maxDiscount = copyChooser.DeckZone.Count;
                 held.OngoingEffect?.Remove();
-                new SabberStoneCore.Auras.AdaptiveCostEffect(_ => 0).Activate((Playable)held);
-                int discount = Math.Max(0, held.Cost - price);
-                held.OngoingEffect.Remove();
-                new SabberStoneCore.Auras.AdaptiveCostEffect(_ => discount).Activate((Playable)held);
+                int rootDiscount = Math.Min(maxDiscount, Math.Max(0, held.Cost - price));
+                while (rootDiscount < maxDiscount)
+                {
+                    int candidate = rootDiscount;
+                    new SabberStoneCore.Auras.AdaptiveCostEffect(_ => candidate).Activate((Playable)held);
+                    int quoted = held.Cost;
+                    held.OngoingEffect?.Remove();
+                    if (quoted <= price) break;
+                    rootDiscount++;
+                }
+                malevolentStrikes.Add(((Playable)held, price, rootDiscount));
             }
+        if (malevolentStrikes.Count != 0)
+        {
+            int requiredForeign = malevolentStrikes.Max(s => s.RootDiscount);
+            if (observations != null && (options == null || (!options.TrackOwnDeck && !materialize)))
+            {
+                var ledgerOriginals = new Dictionary<string, int>(StringComparer.Ordinal);
+                observations.Sample(source, chooser, artificialSeed, null, ledgerOriginals);
+                int observableForeign = Math.Max(0, copyChooser.DeckZone.Count - ledgerOriginals.Values.Sum());
+                if (observableForeign > requiredForeign && malevolentStrikes.All(s =>
+                {
+                    new SabberStoneCore.Auras.AdaptiveCostEffect(_ => observableForeign).Activate(s.Held);
+                    int quoted = s.Held.Cost;
+                    s.Held.OngoingEffect?.Remove();
+                    return quoted == s.Price;
+                }))
+                    requiredForeign = observableForeign;
+            }
+            int alreadyForeign = copyChooser.DeckZone.Count(x =>
+                copy.HistoryFacts.Query.KnownOrigin(x.Id, copyChooser.Id) == false
+                || sampledOrigins.TryGetValue(x.Id, out bool orig) && !orig);
+            if (alreadyForeign < requiredForeign)
+                foreach (var slot in copyChooser.DeckZone.OfType<EngineUnknown>().OrderBy(x => x.Id))
+                {
+                    if (alreadyForeign >= requiredForeign) break;
+                    if (copy.HistoryFacts.Query.KnownOrigin(slot.Id, copyChooser.Id) != null) continue;
+                    if (sampledOrigins.TryGetValue(slot.Id, out bool orig) && !orig) continue;
+                    sampledOrigins[slot.Id] = false;
+                    alreadyForeign++;
+                }
+        }
+        AssumeFairOrigins(exact ? sourceHistory : null, copy, sampledOrigins,
+            replyIds?.ToDictionary(p => p.Value, p => p.Key));
+        if (malevolentStrikes.Count != 0)
+        {
+            int baselineNonOriginal = copyChooser.DeckZone.Count(x =>
+                !copy.HistoryFacts.Query.StartedInDeck(x.Id, copyChooser.Id));
+            foreach (var (held, price, rootDiscount) in malevolentStrikes)
+            {
+                int anchoredDiscount = rootDiscount;
+                if (baselineNonOriginal > rootDiscount)
+                {
+                    new SabberStoneCore.Auras.AdaptiveCostEffect(_ => baselineNonOriginal).Activate(held);
+                    int quoted = held.Cost;
+                    held.OngoingEffect?.Remove();
+                    if (quoted == price) anchoredDiscount = baselineNonOriginal;
+                }
+                new SabberStoneCore.Auras.AdaptiveCostEffect(p =>
+                {
+                    int currentNonOriginal = p.Controller.DeckZone.Count(x =>
+                        !p.Game.HistoryFacts.Query.StartedInDeck(x.Id, p.Controller.Id));
+                    return Math.Min(p.Controller.DeckZone.Count,
+                        Math.Max(0, anchoredDiscount + (currentNonOriginal - baselineNonOriginal)));
+                }).Activate(held);
+            }
+        }
         // Masking removed the holder's attachments; restore only the public minions, after every id is final.
         if (publicHand != null)
             foreach (var pair in publicHand.Where(p => p.Value.Captured != null)) {
@@ -1493,6 +1612,25 @@ public sealed class FairBotState
         foreach (var frame in assembleFrames)
             foreach (var field in assembleBodyFields)
                 if (ids.TryGetValue((int)field.GetValue(frame), out int mapped)) field.SetValue(frame, mapped);
+        {
+            var remappedKeys = new HashSet<int>(ids.Keys);
+            var droppedIds = new HashSet<int>(privateIds.Where(id => !remappedKeys.Contains(id)));
+            foreach (var marker in game.IdEntityDic.Values.OfType<Enchantment>()
+                .Where(e => e.Card.Id == "DMF_249e" || e.Card.Id == "DMF_229e2"))
+            {
+                if (marker.NativeTags.TryGetValue(SabberStoneCore.Actions.PayloadRules.Link, out int linkId) && linkId > 0)
+                {
+                    if (ids.TryGetValue(linkId, out int mappedLink)) marker.NativeTags[SabberStoneCore.Actions.PayloadRules.Link] = mappedLink;
+                    else if (droppedIds.Contains(linkId)) marker.NativeTags[SabberStoneCore.Actions.PayloadRules.Link] = -1;
+                }
+                if (marker.Card.Id == "DMF_249e"
+                    && marker.NativeTags.TryGetValue(SabberStoneCore.Actions.PayloadRules.Value, out int secondId) && secondId > 0)
+                {
+                    if (ids.TryGetValue(secondId, out int mappedSecond)) marker.NativeTags[SabberStoneCore.Actions.PayloadRules.Value] = mappedSecond;
+                    else if (droppedIds.Contains(secondId)) marker.NativeTags[SabberStoneCore.Actions.PayloadRules.Value] = -1;
+                }
+            }
+        }
         if (compactVisible)
         {
             var remappedIds = new HashSet<int>(ids.Keys);

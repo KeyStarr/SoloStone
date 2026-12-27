@@ -60,6 +60,8 @@ namespace SabberStoneCore.Actions
         {
             if (recipient.Game != deckOwner.Game || selected != null && selected.Zone != deckOwner.DeckZone)
                 throw new ArgumentException("Draw source must be in the specified game's source deck.");
+            if (deckOwner.DeckZone.IsEmpty)
+                CardSets.Client.WildEffectHooks.OnPreDrawEmptyDeck?.Invoke(deckOwner);
             if (deckOwner.DeckZone.IsEmpty) { PreDrawPhase(recipient, true); return null; }
             var playable = deckOwner.DeckZone.Draw(selected);
             using var transfer=recipient.Game.Facts.CardTransfer(playable,deckOwner.Id,Zone.DECK);
@@ -85,6 +87,7 @@ namespace SabberStoneCore.Actions
             game.TriggerManager.OnDrawTrigger(playable);
             game.ProcessTasks();
             game.TaskQueue.EndEvent();
+            if (game.IdEntityDic.TryGetValue(playable.Id, out var current)) playable = current;
             if (!entered) DrawReplacementRules.Overdrawn(playable);
 
             if (entered && playable.Zone == controller.HandZone && playable is Spell granted
@@ -151,6 +154,8 @@ namespace SabberStoneCore.Actions
 
         private static bool PreDrawPhase(Controller controller, bool emptySource = false)
         {
+            if (!emptySource && controller.DeckZone.IsEmpty)
+                CardSets.Client.WildEffectHooks.OnPreDrawEmptyDeck?.Invoke(controller);
             if (!emptySource && !controller.DeckZone.IsEmpty) return true;
             ApplyFatigue(controller.Hero);
             return false;

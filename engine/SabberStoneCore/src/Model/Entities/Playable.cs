@@ -592,7 +592,7 @@ namespace SabberStoneCore.Model.Entities
 				}
 
 				// check if we need a target and there are some
-				if (Actions.QuickdrawRules.RequiresTarget(this, Card) && !HasAnyValidPlayTargets)
+				if (Actions.QuickdrawRules.RequiresTarget(this, Card) && !Actions.PoweredAim.Dropped(this) && !HasAnyValidPlayTargets)
 				{
 					Game.Log(LogLevel.VERBOSE, BlockType.PLAY, "Playable", !Game.Logging ? "" : $"{this} isn't playable, because need valid target and we don't have one.");
 					return false;
@@ -648,7 +648,7 @@ namespace SabberStoneCore.Model.Entities
 
 		public bool Combo => Card.Combo;
 
-		public bool ChooseOne => Card.ChooseOne;
+		public bool ChooseOne => Card.ChooseOne || this[GameTag.CHOOSE_ONE] > 0;
 
 		//public bool JustPlayed
 		//{

@@ -561,6 +561,9 @@ namespace SabberStoneCore.Auras
 						if (Game.History && Array.Exists(effs, e => e.Tag == GameTag.LUNAHIGHLIGHTHINT))
 							Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(entity.Id, GameTag.LUNAHIGHLIGHTHINT,
 								entity[GameTag.LUNAHIGHLIGHTHINT]));
+						if (Game.History && Array.Exists(effs, e => e.Tag == GameTag.CANT_ATTACK))
+							Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(entity.Id, GameTag.CANT_ATTACK,
+								entity[GameTag.CANT_ATTACK]));
 					});
 			}
 
@@ -600,6 +603,11 @@ namespace SabberStoneCore.Auras
 			}
 
 			Remove();
+		}
+
+		internal void ApplyImmediately(IPlayable entity)
+		{
+			if (On) Apply(entity);
 		}
 
 		internal void DeApply(IPlayable entity)

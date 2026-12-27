@@ -34,6 +34,7 @@ namespace SabberStoneCore.Actions
             if (controller.BoardZone.Any(m => m.Card.Id == "CORE_EDR_003" && !m.IsSilenced && !m.Untouchable && !m.ToBeDestroyed))
                 amount = checked(amount * 2);
             controller[GameTag.CORPSES] = checked(controller[GameTag.CORPSES] + amount);
+            HandProgressRules.CaptureCorpsesGained(controller, amount);
         }
 
         public static bool TrySpend(Controller controller, int amount,IEntity source=null)

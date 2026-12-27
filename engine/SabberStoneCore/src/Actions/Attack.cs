@@ -165,6 +165,7 @@ namespace SabberStoneCore.Actions
 					var attacker = HeroSwapRules.ResolvePhaseHero(source);
 					attacker.OnAfterAttackTrigger();
 					g.TriggerManager.OnAfterAttackTrigger(attacker);
+                    if (attacker is Hero attackingHero) HandProgressRules.CaptureHeroAttack(attackingHero.Controller);
 					g.ProcessTasks();
 					g.TaskQueue.EndEvent();
 				}
