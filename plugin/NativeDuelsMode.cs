@@ -130,6 +130,9 @@ internal static class NativeDuelsMode
         if (!Enabled) return;
         FlushFailedStart();
         NativeRunModes.ClearOpenTarget();
+        NativeDuelsEntryUI.Dismiss();
+        NativeDuelsLobbyUI.Dismiss();
+        NativeDuelsVaultUI.Clear();
         openingDuels = true;
         openingDuelsAt = UnityEngine.Time.realtimeSinceStartup;
         LocalProfile profile = LocalLadder.Profile;
@@ -153,7 +156,7 @@ internal static class NativeDuelsMode
             config.SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
         log?.LogInfo("DUELS open: adventure=" + definition.Client.Adventure + " mode=" + definition.Client.Mode + " lobby=" + lobbyPending);
         if (SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.ADVENTURE)
-            SceneMgr.Get().SetNextMode(SceneMgr.Mode.ADVENTURE, SceneMgr.TransitionHandlerType.SCENEMGR, null, new SceneMgr.Mode[] { SceneMgr.Mode.ADVENTURE });
+            SceneMgr.Get().ReloadMode();
         else
             NativeUIProbe.Navigate(SceneMgr.Mode.ADVENTURE);
     }
@@ -859,7 +862,7 @@ internal static class NativeDuelsMode
 
     private static void PollDuelsPopups(LocalProfile profile, RunState run)
     {
-        if (!IsDuelsAdventureActive || GameUtils.IsAnyTransitionActive()) return;
+        if (!IsDuelsAdventureActive || openingDuels || SceneMgr.Get().IsTransitionNowOrPending() || GameUtils.IsAnyTransitionActive()) return;
         var dm = DialogManager.Get();
         if (dm == null || dm.ShowingDialog()) return;
 

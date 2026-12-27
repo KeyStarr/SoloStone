@@ -1368,7 +1368,9 @@ M	Assembly-CSharp	CollectibleCardFilter	GenerateUnOrderedResults	*
 M	Assembly-CSharp	CollectibleDisplay	GetPageManager	CollectiblePageManager()
 M	Assembly-CSharp	CollectibleDisplay	GetViewMode	CollectionUtils+ViewMode()
 M	Assembly-CSharp	CollectibleDisplay	IsReady	System.Boolean()
+M	Assembly-CSharp	CollectibleDisplay	OnCraftingModeButtonReleased	*
 M	Assembly-CSharp	CollectibleDisplay	SetViewMode	System.Void(CollectionUtils+ViewMode,CollectionUtils+ViewModeData)
+M	Assembly-CSharp	CollectibleDisplay	ShowCraftingTray	*
 M	Assembly-CSharp	CollectibleDisplay	UpdateCurrentPageCardLocks	System.Void(System.Boolean)
 M	Assembly-CSharp	CollectiblePageManager	FilterByCardSets	System.Void(System.Collections.Generic.List`1<TAG_CARD_SET>,System.Boolean)
 M	Assembly-CSharp	CollectiblePageManager	RefreshCurrentPageContents	System.Void()
@@ -1538,6 +1540,7 @@ M	Assembly-CSharp	CollectionManagerDisplay	OnDeckCreatedByPlayer	*
 M	Assembly-CSharp	CollectionManagerDisplay	OnDeckCreatedFromClipboard	*
 M	Assembly-CSharp	CollectionManagerDisplay	RejectDeckFromClipboard	*
 M	Assembly-CSharp	CollectionManagerDisplay	SetFilterCallback	*
+M	Assembly-CSharp	CollectionManagerDisplay	ShowCraftingTray	*
 M	Assembly-CSharp	CollectionManagerDisplay	ShowDeck	*
 M	Assembly-CSharp	CollectionManagerDisplay	UpdateSetFilters	(PegasusShared.FormatType,System.Boolean,System.Boolean,System.Boolean)
 M	Assembly-CSharp	CollectionPageManager	GetDeckTemplatePicker	DeckTemplatePicker()

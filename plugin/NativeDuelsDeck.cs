@@ -72,6 +72,9 @@ internal static class NativeDuelsDeck
         TryPatch(harmony, typeof(CollectionDeckTray), "DoneButtonPress", prefix: nameof(DonePressed));
         TryPatch(harmony, typeof(CollectionDeckTray), "OnBackOutOfContainerContents", prefix: nameof(BackOutPressed));
         TryPatch(harmony, typeof(CraftingManager), "EnterCraftMode", prefix: nameof(BlockCraftingInDuels));
+        TryPatch(harmony, typeof(CollectibleDisplay), "OnCraftingModeButtonReleased", prefix: nameof(BlockCraftingInDuels));
+        TryPatch(harmony, typeof(CollectibleDisplay), "ShowCraftingTray", prefix: nameof(BlockCraftingInDuels));
+        TryPatch(harmony, typeof(CollectionManagerDisplay), "ShowCraftingTray", prefix: nameof(BlockCraftingInDuels));
         TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelper", prefix: nameof(NoDeckHelper));
         TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelpButtonIfNeeded", prefix: nameof(NoDeckHelper));
         TryPatch(harmony, typeof(DeckOptionsMenu), "Show", prefix: nameof(NoDeckOptions));
@@ -336,10 +339,16 @@ internal static class NativeDuelsDeck
         return false;
     }
 
+    private static int lastCraftBlockFrame = -1;
+
     private static bool BlockCraftingInDuels()
     {
         if (!StepActive) return true;
-        UIStatus.Get()?.AddError("Finish or exit your Duels deck before crafting cards.");
+        if (lastCraftBlockFrame != UnityEngine.Time.frameCount)
+        {
+            lastCraftBlockFrame = UnityEngine.Time.frameCount;
+            UIStatus.Get()?.AddError("Finish or exit your Duels deck before crafting cards.");
+        }
         return false;
     }
 

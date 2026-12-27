@@ -20,6 +20,7 @@ internal static class NativeDuelsEntryUI
     private static long availableGold;
     private static bool unlimitedGold;
     private static Action<bool> onChosen;
+    private static int lastChooseFrame = -1;
 
     internal static bool IsOpen => widget != null;
     internal static GameObject RootObject => widget?.gameObject;
@@ -35,6 +36,7 @@ internal static class NativeDuelsEntryUI
         onChosen = callback;
         shown = false;
         wired = false;
+        lastChooseFrame = -1;
 
         try
         {
@@ -104,6 +106,7 @@ internal static class NativeDuelsEntryUI
         shown = false;
         wired = false;
         onChosen = null;
+        lastChooseFrame = -1;
         if (widget == null) return;
         try { UIContext.GetRoot()?.DismissPopup(widget.gameObject); } catch { }
         try { widget.gameObject.SetActive(false); UnityEngine.Object.Destroy(widget.gameObject); } catch { }
@@ -144,18 +147,22 @@ internal static class NativeDuelsEntryUI
         Transform btn = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == buttonName);
         if (btn == null) return;
         var clickables = btn.GetComponentsInChildren<Clickable>(true).Where(c => c != null).ToList();
-        if (clickables.Count > 0)
+        foreach (var clickable in clickables)
         {
-            clickables[0].AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
-            return;
+            clickable.Active = true;
+            clickable.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
         }
-        var el = btn.GetComponentsInChildren<PegUIElement>(true).FirstOrDefault(e => e != null);
-        if (el != null) el.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
+        var pegs = btn.GetComponentsInChildren<PegUIElement>(true).Where(e => e != null).ToList();
+        foreach (var el in pegs)
+            el.AddEventListener(UIEventType.RELEASE, _ => Choose(heroic));
+        log?.LogInfo("DUELS entry wired " + buttonName + ": clickables=" + clickables.Count + " pegs=" + pegs.Count);
     }
 
     private static void Choose(bool heroic)
     {
-        if (widget == null) return;
+        if (widget == null || lastChooseFrame == Time.frameCount) return;
+        lastChooseFrame = Time.frameCount;
+        log?.LogInfo("DUELS entry chosen heroic=" + heroic + " gold=" + availableGold + " fee=" + entryFee);
         if (heroic && !unlimitedGold && availableGold < entryFee)
         {
             DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
