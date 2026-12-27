@@ -253,11 +253,17 @@ namespace SoloStone
         readonly SteamDeckModel model;
         readonly ISteamDeckOps ops;
         readonly Action<Action> post;
+        int planGeneration;
 
         public SteamDeckRunner(SteamDeckModel model, ISteamDeckOps ops, Action<Action> post) {
             this.model = model;
             this.ops = ops;
             this.post = post;
+        }
+
+        public void InvalidateExportPlan() {
+            Interlocked.Increment(ref planGeneration);
+            model.ExportPlan = null;
         }
 
         // Synchronous initialization so controls always reflect saved settings immediately on open.
@@ -342,12 +348,24 @@ namespace SoloStone
         }
 
         public void PlanExport() {
+            int gen = Interlocked.Increment(ref planGeneration);
             string folder = model.ExportFolder;
             var mode = model.ExportMode;
             bool includeSaves = model.CanExportSaves && model.ExportIncludeSaves;
             string externalClient = model.NeedsExternalClientForExport ? model.ExternalClientFolder : null;
-            var plan = ops.PlanExport(folder, mode, includeSaves, externalClient);
+            SteamDeckExportPlan plan = null;
+            try { plan = ops.PlanExport(folder, mode, includeSaves, externalClient); }
+            catch (Exception e) {
+                string msg = Messages.Friendly(e);
+                post(() => {
+                    if (Volatile.Read(ref planGeneration) != gen) return;
+                    model.ExportPlan = null;
+                    model.ErrorText = msg;
+                });
+                return;
+            }
             post(() => {
+                if (Volatile.Read(ref planGeneration) != gen) return;
                 model.ExportPlan = plan;
                 model.ErrorText = "";
                 model.SuccessText = "";
@@ -361,6 +379,7 @@ namespace SoloStone
             var mode = model.ExportMode;
             bool includeSaves = model.CanExportSaves && model.ExportIncludeSaves;
             string externalClient = model.NeedsExternalClientForExport ? model.ExternalClientFolder : null;
+            Interlocked.Increment(ref planGeneration);
             post(() => {
                 model.ExportPlan = null;
                 model.BeginBusy("Exporting Steam Deck package…");
@@ -368,18 +387,21 @@ namespace SoloStone
             try {
                 var result = ops.Export(plan, p => post(() => model.Report(p)), cancel);
                 post(() => {
+                    Interlocked.Increment(ref planGeneration);
                     model.ExportPlan = null;
                     model.EndSuccess("Package exported to " + result.PackageDir + ". Copy or LocalSend this folder to your Deck, then double-click \"" + SteamDeckPackage.DesktopFileName + "\".");
                 });
             } catch (OperationCanceledException) {
-                var replan = ops.PlanExport(folder, mode, includeSaves, externalClient);
+                SteamDeckExportPlan replan = null;
+                try { replan = ops.PlanExport(folder, mode, includeSaves, externalClient); } catch { replan = null; }
                 post(() => {
                     model.ExportPlan = replan;
                     model.EndError("Export cancelled.");
                 });
             } catch (Exception e) {
                 string msg = Messages.Friendly(e);
-                var replan = ops.PlanExport(folder, mode, includeSaves, externalClient);
+                SteamDeckExportPlan replan = null;
+                try { replan = ops.PlanExport(folder, mode, includeSaves, externalClient); } catch { replan = null; }
                 post(() => {
                     model.ExportPlan = replan;
                     model.EndError(msg);

@@ -197,6 +197,13 @@ static partial class Program
             "UpdateInPlace refuses deleting player-modified obsolete mod file");
         File.WriteAllText(oldOnlyPath, "stale");
 
+        // Modified existing payload file is preserved (refuses overwrite).
+        string existingPluginPath = Path.Combine(client, "BepInEx", "plugins", PublicNames.PluginFile);
+        File.WriteAllText(existingPluginPath, "player-modified-plugin");
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, null, launcherDir, _ => { }, idle, okCompat),
+            "UpdateInPlace refuses overwriting player-modified existing mod file");
+        File.WriteAllText(existingPluginPath, "plugin-v1");
+
         int exit = LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, null, launcherDir, _ => { }, idle, okCompat);
         Check(exit == 0, "UpdateInPlace succeeds");
         Check(File.ReadAllText(Path.Combine(client, "Hearthstone.exe")) == "game-exe", "UpdateInPlace keeps Hearthstone.exe intact");
@@ -536,16 +543,21 @@ static partial class Program
         Refuses(() => SteamDeckPackage.ValidateRelativePath("/abs"), "ValidateRelativePath rejects leading slash");
         Refuses(() => SteamDeckPackage.ValidateRelativePath("C:evil"), "ValidateRelativePath rejects colon");
 
-        // IsIncompleteExport rejects completed exports even if marker exists alongside package.json.
+        // IsIncompleteExport rejects completed exports even if marker exists alongside package.json,
+        // and RemoveIncompleteExport deletes only recorded files while preserving unrelated user files.
         string incDir = Path.Combine(temp, "incomplete-export-test");
         Directory.CreateDirectory(incDir);
         Json.Save(Path.Combine(incDir, SteamDeckPackage.ExportMarkerName), new SteamDeckExportMarker { Schema = 1, Tool = "SoloStone", State = "in-progress", ExportId = "abc123" });
+        File.WriteAllText(Path.Combine(incDir, SteamDeckPackage.ExportFilesListName), "bundle/solostone\n");
+        WriteRel(incDir, "bundle/solostone", "partial-bin");
+        WriteRel(incDir, "keep-me.txt", "user-note");
         Check(SteamDeckPackage.IsIncompleteExport(incDir), "recognizes valid in-progress export marker");
         File.WriteAllText(Path.Combine(incDir, "package.json"), "{}");
         Check(!SteamDeckPackage.IsIncompleteExport(incDir), "refuses deleting folder containing completed package.json");
         File.Delete(Path.Combine(incDir, "package.json"));
         SteamDeckPackage.RemoveIncompleteExport(incDir);
-        Check(!Directory.Exists(incDir), "removes verified incomplete export");
+        Check(!File.Exists(Path.Combine(incDir, "bundle", "solostone")) && File.Exists(Path.Combine(incDir, "keep-me.txt")),
+            "RemoveIncompleteExport deletes only recorded export files and preserves unrelated user files");
 
         var knownBadRoot = Path.Combine(temp, "known-hosts-bad");
         Directory.CreateDirectory(knownBadRoot);
@@ -599,16 +611,21 @@ static partial class Program
         public SteamDeckDeployMode LastAppliedMode;
         public string LastExternalClient;
         public bool ShortcutAdded = true;
+        public bool PlanThrows;
+        public bool ExportThrows;
         public string CheckBundle() => BundleProblem;
         public SteamDeckSettings LoadSettings() => Settings;
         public void SaveSettings(SteamDeckSettings settings) => Settings = settings;
         public string LocalClientVersion() => RequiresExternalClient ? "" : "37.0.0";
         public SteamDeckExportPlan PlanExport(string folder, SteamDeckDeployMode mode, bool includeSaves, string externalWindowsClient = null) {
+            if (PlanThrows) throw new IOException("disk disappeared");
             LastExternalClient = externalWindowsClient;
             return new SteamDeckExportPlan { TargetFolder = folder, PackageDir = folder + "/SoloStone-SteamDeck", Mode = mode, IncludeSaves = includeSaves, RequiredBytes = 1024, FreeBytes = 4096 };
         }
-        public SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel)
-            => new SteamDeckExportResult { PackageDir = plan.PackageDir, Manifest = new SteamDeckPackageManifest { Mode = plan.Mode == SteamDeckDeployMode.FullInstall ? "full" : "update" } };
+        public SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel) {
+            if (ExportThrows) throw new IOException("export failed");
+            return new SteamDeckExportResult { PackageDir = plan.PackageDir, Manifest = new SteamDeckPackageManifest { Mode = plan.Mode == SteamDeckDeployMode.FullInstall ? "full" : "update" } };
+        }
         public SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel) => Remote;
         public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null, Action onCommitStart = null) {
             LastRequestedMode = requestedMode;
@@ -653,7 +670,17 @@ static partial class Program
         runner.PlanExport();
         Check(model.CanExport, "planned export enables Export button");
         runner.Export(CancellationToken.None);
-        Check(model.SuccessText.Contains("SoloStone-SteamDeck") && !model.Busy, "export completes cleanly");
+        Check(model.SuccessText.Contains("SoloStone-SteamDeck") && !model.Busy && model.ExportPlan == null, "export completes cleanly and invalidates plan");
+
+        // Export error recovery never leaves Busy=true even if replanning throws.
+        runner.PlanExport();
+        ops.ExportThrows = true;
+        ops.PlanThrows = true;
+        runner.Export(CancellationToken.None);
+        Check(!model.Busy && !string.IsNullOrEmpty(model.ErrorText) && model.ExportPlan == null,
+            "export recovers cleanly when replan throws");
+        ops.ExportThrows = false;
+        ops.PlanThrows = false;
 
         // macOS-style RequiresExternalClient = true
         var macOps = new FakeSteamDeckOps { RequiresExternalClient = true, CanExportSaves = false };

@@ -185,9 +185,17 @@ def verify_deck_bundle(deck_dir: Path):
         if sha256(icon).upper() != icon_sha.upper():
             raise RuntimeError("Deck bundle solostone.png hash mismatch")
     steam_art = manifest.get("steamArt")
+    art_dir = deck_dir / "steam-art"
+    if art_dir.exists():
+        assert_no_symlinks(art_dir)
+    actual_art_names = (
+        {item.relative_to(art_dir).as_posix() for item in art_dir.rglob("*") if item.is_file()}
+        if art_dir.is_dir()
+        else set()
+    )
+    if actual_art_names and not isinstance(steam_art, dict):
+        raise RuntimeError(f"Deck bundle steam-art contains unmanifested files: {', '.join(sorted(actual_art_names))}")
     if isinstance(steam_art, dict):
-        art_dir = deck_dir / "steam-art"
-        assert_no_symlinks(art_dir) if art_dir.exists() else None
         expected_art_names = set()
         for name, expected_sha in steam_art.items():
             safe = safe_payload_rel(name, manifest_path)
@@ -199,15 +207,9 @@ def verify_deck_bundle(deck_dir: Path):
                 raise RuntimeError(f"Deck bundle deck-manifest.json has a non-SHA-256 hash for steamArt/{name}")
             if sha256(art_file).upper() != expected_sha.upper():
                 raise RuntimeError(f"Deck bundle Steam artwork hash mismatch: {name}")
-        if art_dir.is_dir():
-            actual_art_names = {
-                item.relative_to(art_dir).as_posix()
-                for item in art_dir.rglob("*")
-                if item.is_file()
-            }
-            extras = sorted(actual_art_names - expected_art_names)
-            if extras:
-                raise RuntimeError(f"Deck bundle steam-art contains unlisted files: {', '.join(extras)}")
+        extras = sorted(actual_art_names - expected_art_names)
+        if extras:
+            raise RuntimeError(f"Deck bundle steam-art contains unlisted files: {', '.join(extras)}")
 
     release_path = deck_dir / "release.json"
     if not release_path.is_file() or release_path.is_symlink():

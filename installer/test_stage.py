@@ -891,6 +891,15 @@ class BuildMacos(unittest.TestCase):
                 self.build_macos.assemble_deck_bundle(
                     'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_extra)
 
+            # Reject unmanifested steam-art files when steamArt is omitted from deck-manifest.json.
+            bad_unmanifested_art = self.dir / 'prebuilt-unmanifested-art'
+            shutil.copytree(prebuilt, bad_unmanifested_art)
+            (bad_unmanifested_art / 'steam-art').mkdir()
+            (bad_unmanifested_art / 'steam-art' / 'capsule.jpg').write_bytes(b'unlisted-cap')
+            with self.assertRaisesRegex(RuntimeError, 'unmanifested files'):
+                self.build_macos.assemble_deck_bundle(
+                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_unmanifested_art)
+
             # Reject mismatched release.json version inside deck bundle.
             with self.assertRaisesRegex(RuntimeError, 'release.json version'):
                 self.build_macos.assemble_deck_bundle(

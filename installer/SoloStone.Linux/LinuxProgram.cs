@@ -552,9 +552,16 @@ Steam Deck examples:
                 throw new InvalidOperationException("Save archive not found: "+savesZip);
 
             // Check compatibility with the installed Hearthstone client before mutating anything.
-            var compatVerdict=checkCompatibility!=null
-                ? checkCompatibility(record.Client)
-                : ClientGate.Evaluate(ClientFacts.Read(record.Client),TestedClient.Compiled(),new ManifestStore(record.Root,UpdateConfig.Compiled()).Current(),new NoBindingManifest(),new string[0]);
+            // When updating from a real staged launcher binary, ask THAT incoming binary's compiled policy.
+            Verdict compatVerdict;
+            if(checkCompatibility!=null) {
+                compatVerdict=checkCompatibility(record.Client);
+            } else {
+                string stagedBin=Safety.Child(fromDir,"solostone");
+                compatVerdict=File.Exists(stagedBin)
+                    ? CheckCompatibilityWithBinary(stagedBin,record.Client)
+                    : ClientGate.Evaluate(ClientFacts.Read(record.Client),TestedClient.Compiled(),new ManifestStore(record.Root,UpdateConfig.Compiled()).Current(),new NoBindingManifest(),new string[0]);
+            }
             if(compatVerdict!=null && compatVerdict.Kind==VerdictKind.Block)
                 throw new InvalidOperationException("This update is incompatible with your installed Hearthstone client: "+compatVerdict.Message);
 
@@ -564,16 +571,20 @@ Steam Deck examples:
                     throw new InvalidOperationException("Existing saves use schema "+existingScan.MaxVersion+", which is newer than this update supports ("+releaseInfo.SaveSchema+").");
             }
 
-            // Validate ALL old and new payload keys for strict containment, link safety, and ownership before mutating.
+            // Validate ALL old and new payload keys for strict containment, link safety, ownership, and unmodified state before mutating.
             var oldPayloadMap=record.Payload?.Files??new Dictionary<string,string>();
             var oldPayloadFiles=oldPayloadMap.Keys.ToArray();
             var validatedNew=new Dictionary<string,string>(StringComparer.Ordinal);
             foreach(string rel in incomingPayload.Files.Keys) {
                 SteamDeckPackage.ValidateRelativePath(rel);
                 string dst=Safety.Child(record.Client,rel);
-                bool ownedByOld=oldPayloadMap.Keys.Any(k=>Safety.Same(k,rel));
-                if(File.Exists(dst) && !ownedByOld)
-                    throw new InvalidOperationException("The update would overwrite a file it does not own ("+rel+"). Nothing was changed.");
+                string oldKey=oldPayloadMap.Keys.FirstOrDefault(k=>Safety.Same(k,rel));
+                if(File.Exists(dst)) {
+                    if(oldKey==null)
+                        throw new InvalidOperationException("The update would overwrite a file it does not own ("+rel+"). Nothing was changed.");
+                    if(!Safety.Same(Hashes.FileHash(dst),oldPayloadMap[oldKey]))
+                        throw new InvalidOperationException("An installed mod file was modified ("+rel+"). Refusing to overwrite it; nothing was changed.");
+                }
                 validatedNew[rel]=dst;
             }
             var newPayloadSet=new HashSet<string>(incomingPayload.Files.Keys,StringComparer.OrdinalIgnoreCase);
@@ -621,9 +632,8 @@ Steam Deck examples:
                     string bak=Safety.Child(rollbackDir,backupGroup+"/"+rel);
                     CopyExclusive(dst,bak);
                     backedUpFiles.Add((dst,bak));
-                    try {
-                        if(Path.DirectorySeparatorChar=='/') launcherModes[dst]=File.GetUnixFileMode(dst);
-                    } catch { }
+                    if(Path.DirectorySeparatorChar=='/')
+                        launcherModes[dst]=File.GetUnixFileMode(dst);
                 } else {
                     newlyCreatedFiles.Add(dst);
                 }
@@ -724,10 +734,10 @@ Steam Deck examples:
                         Directory.CreateDirectory(Path.GetDirectoryName(pair.Original));
                         string tmp=pair.Original+"."+Guid.NewGuid().ToString("N")+".rollback-tmp";
                         CopyExclusive(pair.Backup,tmp);
-                        if(launcherModes.TryGetValue(pair.Original,out UnixFileMode mode)) {
-                            try { File.SetUnixFileMode(tmp,mode); } catch { }
-                        }
                         Atomic.Publish(tmp,pair.Original);
+                        // Restore original Unix permissions AFTER publishing so Atomic.Publish's read/write flush never hits read-only modes.
+                        if(launcherModes.TryGetValue(pair.Original,out UnixFileMode mode))
+                            File.SetUnixFileMode(pair.Original,mode);
                     } catch(Exception re) {
                         rollbackErrors.Add("restore "+pair.Original+": "+re.Message);
                     }
@@ -758,6 +768,30 @@ Steam Deck examples:
                 progress("SoloStone updated to "+record.ReleaseVersion+" (client and saves kept).");
             }
             return 0;
+        }
+
+        static Verdict CheckCompatibilityWithBinary(string stagedBin, string clientDir) {
+            Safety.NoLinks(stagedBin);
+            TryChmod755(stagedBin);
+            var start=new System.Diagnostics.ProcessStartInfo(stagedBin) { UseShellExecute=false, RedirectStandardOutput=true, RedirectStandardError=true };
+            start.ArgumentList.Add("check-client");
+            start.ArgumentList.Add("--source");
+            start.ArgumentList.Add(clientDir);
+            start.ArgumentList.Add("--json");
+            using(var proc=System.Diagnostics.Process.Start(start)) {
+                if(proc==null) throw new InvalidOperationException("Could not run incoming launcher compatibility check.");
+                var stdoutTask=proc.StandardOutput.ReadToEndAsync();
+                var stderrTask=proc.StandardError.ReadToEndAsync();
+                if(!proc.WaitForExit(30000)) {
+                    try { proc.Kill(); } catch { }
+                    throw new InvalidOperationException("Incoming launcher compatibility check timed out.");
+                }
+                string stdout=stdoutTask.Wait(2000)?stdoutTask.Result.Trim():"";
+                string stderr=stderrTask.Wait(2000)?stderrTask.Result.Trim():"";
+                if(string.IsNullOrEmpty(stdout))
+                    throw new InvalidOperationException("Incoming launcher compatibility check returned no result"+(string.IsNullOrEmpty(stderr)?".":": "+stderr));
+                return Verdict.FromJson(stdout);
+            }
         }
 
         static void CopyExclusive(string source,string destination) {

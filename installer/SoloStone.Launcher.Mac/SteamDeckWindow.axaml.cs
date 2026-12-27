@@ -175,7 +175,7 @@ namespace SoloStone
             if (updating) return;
             string value = (sender as TextBox)?.Text ?? "";
             model.ExternalClientFolder = value;
-            model.ExportPlan = null;
+            runner.InvalidateExportPlan();
             updating = true;
             try
             {
@@ -203,7 +203,7 @@ namespace SoloStone
                 }
                 finally { updating = false; }
                 model.ExternalClientFolder = path;
-                model.ExportPlan = null;
+                runner.InvalidateExportPlan();
                 if (model.Transport == SteamDeckTransport.Export) QueuePlanExport();
                 Render();
             }
@@ -213,7 +213,7 @@ namespace SoloStone
         {
             if (updating) return;
             model.ExportFolder = ExportPathBox.Text ?? "";
-            model.ExportPlan = null;
+            runner.InvalidateExportPlan();
             Render();
         }
 
@@ -243,7 +243,7 @@ namespace SoloStone
         {
             if (updating) return;
             model.ExportMode = ExportFullRadio.IsChecked == true ? SteamDeckDeployMode.FullInstall : SteamDeckDeployMode.UpdateOnly;
-            model.ExportPlan = null;
+            runner.InvalidateExportPlan();
             QueuePlanExport();
             Render();
         }

@@ -306,33 +306,23 @@ namespace SoloStone
             string activeAccount = !string.IsNullOrWhiteSpace(steamRoot) ? FindMostRecentNumericAccount(steamRoot) : null;
             string exactLauncher = NormalizeLauncherForMatch(launcherPath);
             bool HasExactShortcut() {
-                if (string.IsNullOrWhiteSpace(steamRoot)) return false;
-                var all = FindShortcutAppIds(steamRoot, launcherPath);
-                if (all.Count == 0) return false;
-                if (activeAccount != null) return all.Any(p => p.AccountId == activeAccount);
-                return all.Count > 0;
+                if (string.IsNullOrWhiteSpace(steamRoot) || activeAccount == null || string.IsNullOrEmpty(exactLauncher))
+                    return false;
+                string vdf = Path.Combine(steamRoot, "userdata", activeAccount, "config", "shortcuts.vdf");
+                if (!File.Exists(vdf)) return false;
+                try {
+                    Safety.NoLinks(vdf);
+                    if (new FileInfo(vdf).Length > MaxShortcutsVdfBytes) return false;
+                    var entries = ParseShortcutsVdf(File.ReadAllBytes(vdf));
+                    return entries.Any(e => e.AppId != 0 && string.Equals(NormalizeExePath(e.Exe), exactLauncher, StringComparison.Ordinal));
+                } catch { return false; }
             }
-            if (!string.IsNullOrWhiteSpace(steamRoot) && !string.IsNullOrEmpty(exactLauncher)) {
-                string userdata = Path.Combine(steamRoot, "userdata");
-                string checkAccount = activeAccount;
-                if (checkAccount != null) {
-                    string vdf = Path.Combine(userdata, checkAccount, "config", "shortcuts.vdf");
-                    if (File.Exists(vdf)) {
-                        try {
-                            Safety.NoLinks(vdf);
-                            if (new FileInfo(vdf).Length <= MaxShortcutsVdfBytes) {
-                                var entries = ParseShortcutsVdf(File.ReadAllBytes(vdf));
-                                if (entries.Any(e => e.AppId != 0 && string.Equals(NormalizeExePath(e.Exe), exactLauncher, StringComparison.Ordinal))) {
-                                    int artUpdated = InstallSteamArt(launcherPath, steamRoot, artDir, progress);
-                                    progress?.Invoke(artUpdated > 0
-                                        ? "SoloStone Steam shortcut already exists; updated Gaming Mode artwork."
-                                        : "SoloStone Steam shortcut already exists.");
-                                    return true;
-                                }
-                            }
-                        } catch { }
-                    }
-                }
+            if (HasExactShortcut()) {
+                int artUpdated = InstallSteamArt(launcherPath, steamRoot, artDir, progress);
+                progress?.Invoke(artUpdated > 0
+                    ? "SoloStone Steam shortcut already exists; updated Gaming Mode artwork."
+                    : "SoloStone Steam shortcut already exists.");
+                return true;
             }
 
             string tool = LinuxConfig.OnPath("steamos-add-to-steam");

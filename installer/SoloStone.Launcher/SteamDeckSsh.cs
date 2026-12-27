@@ -317,73 +317,93 @@ namespace SoloStone
                 AttachHostKeyCheck(ssh,conn,confirmHostKey);
                 ssh.Connect();
                 try {
-                    const string script=
-                        "if [ -x \"$HOME/Games/SoloStone/launcher/solostone\" ]; then " +
-                        "\"$HOME/Games/SoloStone/launcher/solostone\" deck-probe --json; " +
-                        "else " +
-                        "bwrap_ok=0; command -v bwrap >/dev/null 2>&1 && bwrap_ok=1; " +
-                        "hs_run=0; pgrep -x Hearthstone.exe >/dev/null 2>&1 && hs_run=1; " +
-                        "libs=\"$HOME/.local/share/Steam\n$HOME/.steam/steam\"; " +
-                        "if command -v python3 >/dev/null 2>&1; then " +
-                        "  extra=$(python3 - <<'PY'\n" +
-                        "import os, re\n" +
-                        "home = os.path.expanduser('~')\n" +
-                        "roots = [os.path.join(home, '.local/share/Steam'), os.path.join(home, '.steam/steam')]\n" +
-                        "found = []\n" +
-                        "for r in roots:\n" +
-                        "    vdf = os.path.join(r, 'steamapps', 'libraryfolders.vdf')\n" +
-                        "    if os.path.isfile(vdf):\n" +
-                        "        try:\n" +
-                        "            txt = open(vdf, 'r', encoding='utf-8', errors='ignore').read()\n" +
-                        "            for m in re.finditer(r'\"path\"\\s+\"([^\"]+)\"', txt):\n" +
-                        "                found.append(m.group(1).replace('\\\\\\\\', '/'))\n" +
-                        "        except Exception:\n" +
-                        "            pass\n" +
-                        "for p in found:\n" +
-                        "    print(p)\n" +
-                        "PY\n" +
-                        "  ); " +
-                        "  [ -n \"$extra\" ] && libs=\"$libs\n$extra\"; " +
-                        "fi; " +
-                        "sniper=0; proton=''; " +
-                        "while IFS= read -r s; do " +
-                        "  [ -z \"$s\" ] && continue; " +
-                        "  [ -f \"$s/steamapps/common/SteamLinuxRuntime_sniper/_v2-entry-point\" ] && sniper=1; " +
-                        "  for d in \"$s/steamapps/common/\"Proton*; do " +
-                        "    [ -f \"$d/proton\" ] && proton=\"$(basename \"$d\")\"; " +
-                        "  done; " +
-                        "done <<< \"$libs\"; " +
-                        "free_kb=$(df -Pk \"$HOME\" | awk 'NR==2{print $4}'); " +
-                        "printf 'FALLBACK|%s|%s|%s|%s|%s\\n' \"$bwrap_ok\" \"$hs_run\" \"$sniper\" \"$proton\" \"$free_kb\"; " +
-                        "fi";
-                    var cmd=ssh.CreateCommand(script);
-                    cmd.CommandTimeout=TimeSpan.FromSeconds(25);
-                    string stdout=(cmd.Execute()??"").Trim();
-                    string stderr=(cmd.Error??"").Trim();
-                    if(cmd.ExitStatus!=0) throw new InvalidOperationException(string.IsNullOrEmpty(stderr)?"Remote probe failed.":stderr);
-                    if(stdout.StartsWith("{",StringComparison.Ordinal)) {
-                        var status=JsonBytes.Parse<SteamDeckRemoteStatus>(Encoding.UTF8.GetBytes(stdout));
-                        status.Reachable=true;
-                        return status;
-                    }
-                    if(stdout.StartsWith("FALLBACK|",StringComparison.Ordinal)) {
-                        string[] parts=stdout.Split('|');
-                        long freeKb=parts.Length>5 && long.TryParse(parts[5],out long kb)?kb:0;
-                        return new SteamDeckRemoteStatus {
-                            Reachable=true,
-                            Installed=false,
-                            BwrapFound=parts.Length>1 && parts[1]=="1",
-                            Running=parts.Length>2 && parts[2]=="1",
-                            SniperFound=parts.Length>3 && parts[3]=="1",
-                            ProtonFound=parts.Length>4 && !string.IsNullOrEmpty(parts[4]),
-                            ProtonName=parts.Length>4?parts[4]:null,
-                            FreeBytes=freeKb*1024L,
-                            InstallDir="~/Games/SoloStone",
-                        };
-                    }
-                    throw new InvalidOperationException("Unexpected response from Steam Deck: "+stdout);
+                    return ProbeOnConnection(ssh);
                 } finally { ssh.Disconnect(); }
             }
+        }
+
+        static SteamDeckRemoteStatus ProbeOnConnection(SshClient ssh) {
+            const string script=
+                "if [ -x \"$HOME/Games/SoloStone/launcher/solostone\" ]; then " +
+                "\"$HOME/Games/SoloStone/launcher/solostone\" deck-probe --json; " +
+                "else " +
+                "bwrap_ok=0; command -v bwrap >/dev/null 2>&1 && bwrap_ok=1; " +
+                "hs_run=0; pgrep -x Hearthstone.exe >/dev/null 2>&1 && hs_run=1; " +
+                "libs=\"$HOME/.local/share/Steam\n$HOME/.steam/steam\"; " +
+                "if command -v python3 >/dev/null 2>&1; then " +
+                "  extra=$(python3 - <<'PY'\n" +
+                "import os, re\n" +
+                "home = os.path.expanduser('~')\n" +
+                "roots = [os.path.join(home, '.local/share/Steam'), os.path.join(home, '.steam/steam')]\n" +
+                "found = []\n" +
+                "for r in roots:\n" +
+                "    vdf = os.path.join(r, 'steamapps', 'libraryfolders.vdf')\n" +
+                "    if os.path.isfile(vdf):\n" +
+                "        try:\n" +
+                "            txt = open(vdf, 'r', encoding='utf-8', errors='ignore').read()\n" +
+                "            for m in re.finditer(r'\"path\"\\s+\"([^\"]+)\"', txt):\n" +
+                "                found.append(m.group(1).replace('\\\\\\\\', '/'))\n" +
+                "        except Exception:\n" +
+                "            pass\n" +
+                "for p in found:\n" +
+                "    print(p)\n" +
+                "PY\n" +
+                "  ); " +
+                "  [ -n \"$extra\" ] && libs=\"$libs\n$extra\"; " +
+                "fi; " +
+                "sniper=0; proton=''; " +
+                "while IFS= read -r s; do " +
+                "  [ -z \"$s\" ] && continue; " +
+                "  [ -f \"$s/steamapps/common/SteamLinuxRuntime_sniper/_v2-entry-point\" ] && sniper=1; " +
+                "  for d in \"$s/steamapps/common/\"Proton*; do " +
+                "    [ -f \"$d/proton\" ] && proton=\"$(basename \"$d\")\"; " +
+                "  done; " +
+                "done <<< \"$libs\"; " +
+                "free_kb=$(df -Pk \"$HOME\" | awk 'NR==2{print $4}'); " +
+                "printf 'FALLBACK|%s|%s|%s|%s|%s\\n' \"$bwrap_ok\" \"$hs_run\" \"$sniper\" \"$proton\" \"$free_kb\"; " +
+                "fi";
+            var cmd=ssh.CreateCommand(script);
+            cmd.CommandTimeout=TimeSpan.FromSeconds(25);
+            string stdout=(cmd.Execute()??"").Trim();
+            string stderr=(cmd.Error??"").Trim();
+            if(cmd.ExitStatus!=0) throw new InvalidOperationException(string.IsNullOrEmpty(stderr)?"Remote probe failed.":stderr);
+            if(stdout.StartsWith("{",StringComparison.Ordinal)) {
+                var status=JsonBytes.Parse<SteamDeckRemoteStatus>(Encoding.UTF8.GetBytes(stdout));
+                status.Reachable=true;
+                return status;
+            }
+            if(stdout.StartsWith("FALLBACK|",StringComparison.Ordinal)) {
+                string[] parts=stdout.Split('|');
+                long freeKb=parts.Length>5 && long.TryParse(parts[5],out long kb)?kb:0;
+                return new SteamDeckRemoteStatus {
+                    Reachable=true,
+                    Installed=false,
+                    BwrapFound=parts.Length>1 && parts[1]=="1",
+                    Running=parts.Length>2 && parts[2]=="1",
+                    SniperFound=parts.Length>3 && parts[3]=="1",
+                    ProtonFound=parts.Length>4 && !string.IsNullOrEmpty(parts[4]),
+                    ProtonName=parts.Length>4?parts[4]:null,
+                    FreeBytes=freeKb*1024L,
+                    InstallDir="~/Games/SoloStone",
+                };
+            }
+            throw new InvalidOperationException("Unexpected response from Steam Deck: "+stdout);
+        }
+
+        static SteamDeckDeployMode ValidateRemoteAndResolveMode(SteamDeckRemoteStatus remote, SteamDeckDeployMode? requestedMode) {
+            if(remote.Running) throw new InvalidOperationException("SoloStone or Hearthstone is currently running on your Steam Deck. Quit it first, then retry.");
+            if(!string.IsNullOrEmpty(remote.PendingSaveProblem)) throw new InvalidOperationException(remote.PendingSaveProblem);
+            if(!remote.BwrapFound) throw new InvalidOperationException("A required SteamOS component (bubblewrap / bwrap) was not found on this Steam Deck.");
+            SteamDeckDeployMode mode=requestedMode ?? (remote.Installed ? SteamDeckDeployMode.UpdateOnly : SteamDeckDeployMode.FullInstall);
+            if(mode==SteamDeckDeployMode.FullInstall && remote.Installed)
+                throw new InvalidOperationException("SoloStone is already installed on this Steam Deck. Use Update Only to keep your client and saves, or uninstall SoloStone on the Deck first to replace the game client.");
+            if(mode==SteamDeckDeployMode.UpdateOnly && !remote.Installed)
+                throw new InvalidOperationException("SoloStone is not installed on this Steam Deck yet. Choose Full Install.");
+            if(mode==SteamDeckDeployMode.FullInstall && !remote.ProtonFound)
+                throw new InvalidOperationException("Proton is not installed in Steam on your Deck yet. In Steam on the Deck, search for \"Proton 10.0\" (or \"Proton Experimental\") and install it, then try again.");
+            if(mode==SteamDeckDeployMode.FullInstall && !remote.SniperFound)
+                throw new InvalidOperationException("Steam Linux Runtime 3.0 (sniper) is not installed in Steam on your Deck yet. Search for \"Steam Linux Runtime 3.0 (sniper)\" in your Deck's Steam Library and install it, then try again.");
+            return mode;
         }
 
         public SteamDeckDeployResult Deploy(
@@ -403,20 +423,7 @@ namespace SoloStone
 
             Report("Checking Steam Deck…");
             var remote=Probe(conn,confirmHostKey,cancel);
-            if(remote.Running) throw new InvalidOperationException("SoloStone or Hearthstone is currently running on your Steam Deck. Quit it first, then retry.");
-            if(!string.IsNullOrEmpty(remote.PendingSaveProblem)) throw new InvalidOperationException(remote.PendingSaveProblem);
-            if(!remote.BwrapFound) throw new InvalidOperationException("A required SteamOS component (bubblewrap / bwrap) was not found on this Steam Deck.");
-
-            // Resolve Auto mode from the live Deck probe so the operation matches reality.
-            SteamDeckDeployMode mode=requestedMode ?? (remote.Installed ? SteamDeckDeployMode.UpdateOnly : SteamDeckDeployMode.FullInstall);
-            if(mode==SteamDeckDeployMode.FullInstall && remote.Installed)
-                throw new InvalidOperationException("SoloStone is already installed on this Steam Deck. Use Update Only to keep your client and saves, or uninstall SoloStone on the Deck first to replace the game client.");
-            if(mode==SteamDeckDeployMode.UpdateOnly && !remote.Installed)
-                throw new InvalidOperationException("SoloStone is not installed on this Steam Deck yet. Choose Full Install.");
-            if(mode==SteamDeckDeployMode.FullInstall && !remote.ProtonFound)
-                throw new InvalidOperationException("Proton is not installed in Steam on your Deck yet. In Steam on the Deck, search for \"Proton 10.0\" (or \"Proton Experimental\") and install it, then try again.");
-            if(mode==SteamDeckDeployMode.FullInstall && !remote.SniperFound)
-                throw new InvalidOperationException("Steam Linux Runtime 3.0 (sniper) is not installed in Steam on your Deck yet. Search for \"Steam Linux Runtime 3.0 (sniper)\" in your Deck's Steam Library and install it, then try again.");
+            SteamDeckDeployMode mode=ValidateRemoteAndResolveMode(remote,requestedMode);
 
             bool isExternal=!string.IsNullOrWhiteSpace(externalWindowsClient);
             string sourceClient=null;
@@ -478,6 +485,10 @@ namespace SoloStone
                         // Acquire a connection-bound flock on the Steam Deck (automatically released on disconnect).
                         remoteLock=AcquireRemoteLock(ssh,lockFile);
 
+                        // Re-probe and re-validate UNDER the lock so a concurrent deploy finishing earlier cannot make our mode stale.
+                        remote=ProbeOnConnection(ssh);
+                        mode=ValidateRemoteAndResolveMode(remote,mode);
+
                         incomingBundle=RunChecked(ssh,"mktemp -d "+ShellQuote(baseDir+"/.incoming-bundle.XXXXXX"),20).Trim();
                         if(tempSaves!=null)
                             incomingSaves=RunChecked(ssh,"mktemp "+ShellQuote(baseDir+"/.incoming-saves.XXXXXX.zip"),20).Trim();
@@ -488,25 +499,28 @@ namespace SoloStone
                         var clientToUpload=clientFiles;
                         long verifiedStagingBytes=0;
                         string[] staleRemote=new string[0];
-                        const string stagingMarkerName=".solostone-deck-staging";
+                        // Ownership marker sits OUTSIDE .incoming-client so it is never copied into the installed Hearthstone client.
+                        string ownerMarker=baseDir+"/.incoming-client.owner";
+                        string validOwnerCheck="[ -f "+ShellQuote(ownerMarker)+" ] && [ ! -L "+ShellQuote(ownerMarker)+" ] && grep -qx 'solostone-deck-staging' "+ShellQuote(ownerMarker)+" && [ \"$(wc -l < "+ShellQuote(ownerMarker)+")\" -eq 1 ]";
 
                         if(mode==SteamDeckDeployMode.FullInstall) {
                             string stagingCheck=RunChecked(ssh,
-                                "if [ -d "+ShellQuote(incomingClient)+" ]; then " +
-                                "  if [ -f "+ShellQuote(incomingClient+"/"+stagingMarkerName)+" ] && [ ! -L "+ShellQuote(incomingClient+"/"+stagingMarkerName)+" ]; then echo OWNED; " +
+                                "if [ -L "+ShellQuote(ownerMarker)+" ]; then echo UNOWNED; " +
+                                "elif [ -d "+ShellQuote(incomingClient)+" ]; then " +
+                                "  if "+validOwnerCheck+"; then echo OWNED; " +
                                 "  elif [ -z \"$(ls -A "+ShellQuote(incomingClient)+")\" ]; then echo EMPTY; " +
                                 "  else echo UNOWNED; fi; " +
                                 "else echo ABSENT; fi",20).Trim();
                             if(stagingCheck=="UNOWNED")
                                 throw new InvalidOperationException("An unrelated non-empty .incoming-client folder exists on your Steam Deck. Move or remove ~/Games/SoloStone/.incoming-client and retry.");
                             RunChecked(ssh,
-                                "mkdir -p "+ShellQuote(incomingClient)+" && printf 'solostone-deck-staging\\n' > "+ShellQuote(incomingClient+"/"+stagingMarkerName),20);
+                                "mkdir -p "+ShellQuote(incomingClient)+" && printf 'solostone-deck-staging\\n' > "+ShellQuote(ownerMarker),20);
                             Report("Checking previously uploaded files on Steam Deck…");
-                            string existingOut=RunChecked(ssh,"find "+ShellQuote(incomingClient)+" -type f ! -name "+ShellQuote(stagingMarkerName)+" -printf '%P\\t%s\\n'",60);
+                            string existingOut=RunChecked(ssh,"find "+ShellQuote(incomingClient)+" -type f -printf '%P\\t%s\\n'",60);
                             var remoteSizes=ParseRemoteFileSizes(existingOut);
                             var remoteHashes=new Dictionary<string,string>(StringComparer.Ordinal);
                             if(remoteSizes.Count>0) {
-                                string hashOut=RunChecked(ssh,"find "+ShellQuote(incomingClient)+" -type f ! -name "+ShellQuote(stagingMarkerName)+" -exec sha256sum -- {} +",300);
+                                string hashOut=RunChecked(ssh,"find "+ShellQuote(incomingClient)+" -type f -exec sha256sum -- {} +",300);
                                 remoteHashes=ParseRemoteFileHashes(hashOut,incomingClient);
                             }
                             var diff=DiffFilesByHash(clientFiles,remoteSizes,remoteHashes,Hashes.FileHash);
@@ -524,9 +538,12 @@ namespace SoloStone
                             throw new InvalidOperationException("Not enough free space on Steam Deck: about "+ClientUpgrade.Gb(required)+" needed (internal staging + final copy), "+ClientUpgrade.Gb(remote.FreeBytes)+" available.");
 
                         // Remove unexpected stale files from our verified staging directory only.
-                        foreach(string staleRel in staleRemote) {
-                            SteamDeckPackage.ValidateRelativePath(staleRel);
-                            RunChecked(ssh,"rm -f -- "+ShellQuote(incomingClient+"/"+staleRel),20);
+                        if(staleRemote.Length>0) {
+                            RunChecked(ssh,validOwnerCheck,15);
+                            foreach(string staleRel in staleRemote) {
+                                SteamDeckPackage.ValidateRelativePath(staleRel);
+                                RunChecked(ssh,"rm -f -- "+ShellQuote(incomingClient+"/"+staleRel),20);
+                            }
                         }
 
                         long doneBytes=0;
@@ -589,6 +606,8 @@ namespace SoloStone
                             }
                         }
 
+                        // Last chance to honour cancellation before entering the non-cancellable commit phase.
+                        cancel.ThrowIfCancellationRequested();
                         string savesArg=incomingSaves!=null?" --saves "+ShellQuote(incomingSaves):"";
                         string installCmd;
                         onCommitStart?.Invoke();
@@ -610,7 +629,7 @@ namespace SoloStone
                             Report("Installing on Steam Deck: "+line,doneBytes,totalBytes);
                         },CancellationToken.None);
                         if(mode==SteamDeckDeployMode.FullInstall && incomingClient!=null)
-                            RunChecked(ssh,"if [ -f "+ShellQuote(incomingClient+"/.solostone-deck-staging")+" ]; then rm -rf "+ShellQuote(incomingClient)+"; fi",60);
+                            RunChecked(ssh,"if "+validOwnerCheck+"; then rm -rf "+ShellQuote(incomingClient)+" && rm -f "+ShellQuote(ownerMarker)+"; fi",60);
                         string doneMsg=!shortcutAdded
                             ? "Installed — Steam shortcut still needed. See manual shortcut steps."
                             : (mode==SteamDeckDeployMode.UpdateOnly

@@ -201,6 +201,7 @@ namespace SoloStone
         public const string DesktopFileName="Install SoloStone on Steam Deck.desktop";
         public const string ReadmeFileName="README-STEAMDECK.txt";
         public const string ExportMarkerName=".solostone-export-in-progress";
+        public const string ExportFilesListName=".solostone-export-files.txt";
         public const long Fat32MaxFileBytes=4294967295L; // 4 GiB - 1
         public const long ExportHeadroomBytes=256L*1024*1024;
         public const long DeckMinExtraBytes=1024L*1024*1024;
@@ -241,12 +242,13 @@ namespace SoloStone
             try {
                 Safety.NoLinks(packageDir);
                 string marker=Safety.Child(packageDir,ExportMarkerName);
-                if(!File.Exists(marker)) return false;
+                string listPath=Safety.Child(packageDir,ExportFilesListName);
+                if(!File.Exists(marker) || !File.Exists(listPath)) return false;
                 var info=Json.Read<SteamDeckExportMarker>(marker);
                 if(info==null || info.Schema!=1 || !string.Equals(info.Tool,"SoloStone",StringComparison.Ordinal)
                     || !string.Equals(info.State,"in-progress",StringComparison.Ordinal) || string.IsNullOrWhiteSpace(info.ExportId))
                     return false;
-                // Refuse deletion if a completed package manifest already sits in this folder.
+                // Refuse cleanup if a completed package manifest already sits in this folder.
                 if(File.Exists(Safety.Child(packageDir,"package.json"))) return false;
                 // Reject linked entries anywhere inside the candidate directory.
                 foreach(string _ in Safety.Tree(packageDir)) { }
@@ -254,10 +256,30 @@ namespace SoloStone
             } catch { return false; }
         }
 
+        // Removes ONLY the files recorded in ExportFilesListName plus the marker and list itself,
+        // and prunes empty directories. Any unrelated files added by the user are preserved untouched.
         public static void RemoveIncompleteExport(string packageDir) {
             if(!IsIncompleteExport(packageDir))
                 throw new InvalidOperationException("That folder is not a verified incomplete SoloStone export.");
-            FsOps.DeleteTree(packageDir);
+            string pkg=NormalizeFolderPath(packageDir);
+            string listPath=Safety.Child(pkg,ExportFilesListName);
+            string markerPath=Safety.Child(pkg,ExportMarkerName);
+            string[] recorded=File.ReadAllLines(listPath,new UTF8Encoding(false));
+            foreach(string raw in recorded) {
+                string rel=raw.Trim();
+                if(rel.Length==0) continue;
+                ValidateRelativePath(rel);
+                string target=Safety.Child(pkg,rel);
+                if(File.Exists(target)) Atomic.DeleteWritable(target);
+            }
+            if(File.Exists(listPath)) Atomic.DeleteWritable(listPath);
+            if(File.Exists(markerPath)) Atomic.DeleteWritable(markerPath);
+            // Delete only empty subdirectories bottom-up, and pkg itself only if completely empty.
+            foreach(string dir in Directory.GetDirectories(pkg,"*",SearchOption.AllDirectories).OrderByDescending(d=>d.Length)) {
+                Safety.NoLinks(dir);
+                if(Directory.GetFileSystemEntries(dir).Length==0) Directory.Delete(dir,false);
+            }
+            if(Directory.GetFileSystemEntries(pkg).Length==0) Directory.Delete(pkg,false);
         }
 
         static readonly HashSet<string> ExcludedTopDirs=new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
@@ -478,117 +500,154 @@ namespace SoloStone
                     : "The folder "+pkg+" already contains files. Move it away or pick an empty folder.");
             Directory.CreateDirectory(pkg);
             string marker=Safety.Child(pkg,ExportMarkerName);
+            string filesListPath=Safety.Child(pkg,ExportFilesListName);
             using(var fs=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                 byte[] stamp=JsonBytes.ToBytes(new SteamDeckExportMarker { Schema=1, Tool="SoloStone", State="in-progress", ExportId=Guid.NewGuid().ToString("N") });
                 fs.Write(stamp,0,stamp.Length);
             }
-            string bundleOut=Safety.Child(pkg,"bundle");
-            Directory.CreateDirectory(bundleOut);
-
-            var clientFiles=plan.Mode==SteamDeckDeployMode.FullInstall
-                ? EnumerateCleanClientFiles(plan.SourceClientDir,plan.SourceIsExternal?null:record?.Payload?.Files?.Keys)
-                : new (string Relative, string FullPath, long Length)[0];
-            long totalBytes=bundle.BundleBytes()+clientFiles.Sum(f=>f.Length);
-            long doneBytes=0;
-
-            void Report(string msg) => progress?.Invoke(new SteamDeckProgress { Message=msg, DoneBytes=doneBytes, TotalBytes=totalBytes });
-
-            Report("Copying Steam Deck launcher and mod files…");
-            CopyWithProgress(bundle.SolostonePath,Safety.Child(bundleOut,"solostone"),ref doneBytes,totalBytes,Report,"Copying Steam Deck launcher…",cancel);
-            if(bundle.IconPath!=null) CopyWithProgress(bundle.IconPath,Safety.Child(bundleOut,"solostone.png"),ref doneBytes,totalBytes,Report,"Copying icon…",cancel);
-            if(bundle.SteamArtDir!=null && Directory.Exists(bundle.SteamArtDir)) {
-                string artOut=Safety.Child(bundleOut,"steam-art");
-                string artPrefix=NormalizeFolderPath(bundle.SteamArtDir)+Path.DirectorySeparatorChar;
-                foreach(string file in Safety.Tree(bundle.SteamArtDir)) {
-                    cancel.ThrowIfCancellationRequested();
-                    string rel=NormalizeRelativePath(file.Substring(artPrefix.Length));
-                    CopyWithProgress(file,Safety.Child(artOut,rel),ref doneBytes,totalBytes,Report,"Copying Steam Deck artwork…",cancel);
+            using(var listWriter=new StreamWriter(new FileStream(filesListPath,FileMode.CreateNew,FileAccess.Write,FileShare.None),new UTF8Encoding(false)) { NewLine="\n", AutoFlush=true }) {
+                void Track(string relPath) {
+                    ValidateRelativePath(relPath);
+                    listWriter.WriteLine(relPath);
                 }
-            }
-            if(bundle.FontsDir!=null && Directory.Exists(bundle.FontsDir)) {
-                string fontsOut=Safety.Child(bundleOut,"fonts");
-                string fontsPrefix=NormalizeFolderPath(bundle.FontsDir)+Path.DirectorySeparatorChar;
-                foreach(string file in Safety.Tree(bundle.FontsDir)) {
-                    cancel.ThrowIfCancellationRequested();
-                    string rel=NormalizeRelativePath(file.Substring(fontsPrefix.Length));
-                    CopyWithProgress(file,Safety.Child(fontsOut,rel),ref doneBytes,totalBytes,Report,"Copying UI font…",cancel);
-                }
-            }
-            CopyWithProgress(bundle.PayloadJsonPath,Safety.Child(bundleOut,"payload.json"),ref doneBytes,totalBytes,Report,"Copying mod manifest…",cancel);
-            if(bundle.ReleaseJsonPath!=null) CopyWithProgress(bundle.ReleaseJsonPath,Safety.Child(bundleOut,"release.json"),ref doneBytes,totalBytes,Report,"Copying release info…",cancel);
-            string legalBase=bundle.LegalFolder??bundle.AppFolder;
-            foreach(string legal in new[]{"NOTICE.txt","NOTICE","LICENSE","LICENSE-ADDITIONAL-PERMISSION.md","SOURCE.txt"}) {
-                string src=Safety.Child(legalBase,legal);
-                if(File.Exists(src)) { Safety.NoLinks(src); CopyExclusive(src,Safety.Child(bundleOut,legal)); }
-            }
-            string licDir=Path.Combine(legalBase,"LICENSES");
-            if(Directory.Exists(licDir)) CopyTree(licDir,Safety.Child(bundleOut,"LICENSES"),cancel);
-            string payloadOut=Safety.Child(bundleOut,"payload");
-            string payloadPrefix=NormalizeFolderPath(bundle.PayloadDir)+Path.DirectorySeparatorChar;
-            foreach(string file in Safety.Tree(bundle.PayloadDir)) {
-                cancel.ThrowIfCancellationRequested();
-                string rel=NormalizeRelativePath(file.Substring(payloadPrefix.Length));
-                CopyWithProgress(file,Safety.Child(payloadOut,rel),ref doneBytes,totalBytes,Report,"Copying mod files…",cancel);
-            }
+                string bundleOut=Safety.Child(pkg,"bundle");
+                Directory.CreateDirectory(bundleOut);
 
-            if(plan.Mode==SteamDeckDeployMode.FullInstall) {
-                string clientOut=Safety.Child(pkg,"client");
-                int index=0;
-                foreach(var f in clientFiles) {
-                    cancel.ThrowIfCancellationRequested();
-                    index++;
-                    ValidateRelativePath(f.Relative);
-                    string dst=Safety.Child(clientOut,f.Relative);
-                    string msg="Copying game file "+index+" of "+clientFiles.Length+": "+f.Relative;
-                    if(IsIdentityFile(f.Relative)) {
-                        Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                        byte[] unpatched=RestoreOriginalIdentity(f.Relative,File.ReadAllBytes(f.FullPath));
-                        using(var outStream=new FileStream(dst,FileMode.CreateNew,FileAccess.Write,FileShare.None))
-                            outStream.Write(unpatched,0,unpatched.Length);
-                        doneBytes+=unpatched.Length;
-                        Report(msg);
-                    } else {
-                        CopyWithProgress(f.FullPath,dst,ref doneBytes,totalBytes,Report,msg,cancel);
+                var clientFiles=plan.Mode==SteamDeckDeployMode.FullInstall
+                    ? EnumerateCleanClientFiles(plan.SourceClientDir,plan.SourceIsExternal?null:record?.Payload?.Files?.Keys)
+                    : new (string Relative, string FullPath, long Length)[0];
+                long totalBytes=bundle.BundleBytes()+clientFiles.Sum(f=>f.Length);
+                long doneBytes=0;
+
+                void Report(string msg) => progress?.Invoke(new SteamDeckProgress { Message=msg, DoneBytes=doneBytes, TotalBytes=totalBytes });
+
+                Report("Copying Steam Deck launcher and mod files…");
+                Track("bundle/solostone");
+                CopyWithProgress(bundle.SolostonePath,Safety.Child(bundleOut,"solostone"),ref doneBytes,totalBytes,Report,"Copying Steam Deck launcher…",cancel);
+                if(bundle.IconPath!=null) {
+                    Track("bundle/solostone.png");
+                    CopyWithProgress(bundle.IconPath,Safety.Child(bundleOut,"solostone.png"),ref doneBytes,totalBytes,Report,"Copying icon…",cancel);
+                }
+                if(bundle.SteamArtDir!=null && Directory.Exists(bundle.SteamArtDir)) {
+                    string artOut=Safety.Child(bundleOut,"steam-art");
+                    string artPrefix=NormalizeFolderPath(bundle.SteamArtDir)+Path.DirectorySeparatorChar;
+                    foreach(string file in Safety.Tree(bundle.SteamArtDir)) {
+                        cancel.ThrowIfCancellationRequested();
+                        string rel=NormalizeRelativePath(file.Substring(artPrefix.Length));
+                        Track("bundle/steam-art/"+rel);
+                        CopyWithProgress(file,Safety.Child(artOut,rel),ref doneBytes,totalBytes,Report,"Copying Steam Deck artwork…",cancel);
                     }
                 }
-            }
+                if(bundle.FontsDir!=null && Directory.Exists(bundle.FontsDir)) {
+                    string fontsOut=Safety.Child(bundleOut,"fonts");
+                    string fontsPrefix=NormalizeFolderPath(bundle.FontsDir)+Path.DirectorySeparatorChar;
+                    foreach(string file in Safety.Tree(bundle.FontsDir)) {
+                        cancel.ThrowIfCancellationRequested();
+                        string rel=NormalizeRelativePath(file.Substring(fontsPrefix.Length));
+                        Track("bundle/fonts/"+rel);
+                        CopyWithProgress(file,Safety.Child(fontsOut,rel),ref doneBytes,totalBytes,Report,"Copying UI font…",cancel);
+                    }
+                }
+                Track("bundle/payload.json");
+                CopyWithProgress(bundle.PayloadJsonPath,Safety.Child(bundleOut,"payload.json"),ref doneBytes,totalBytes,Report,"Copying mod manifest…",cancel);
+                if(bundle.ReleaseJsonPath!=null) {
+                    Track("bundle/release.json");
+                    CopyWithProgress(bundle.ReleaseJsonPath,Safety.Child(bundleOut,"release.json"),ref doneBytes,totalBytes,Report,"Copying release info…",cancel);
+                }
+                string legalBase=bundle.LegalFolder??bundle.AppFolder;
+                foreach(string legal in new[]{"NOTICE.txt","NOTICE","LICENSE","LICENSE-ADDITIONAL-PERMISSION.md","SOURCE.txt"}) {
+                    string src=Safety.Child(legalBase,legal);
+                    if(File.Exists(src)) { Safety.NoLinks(src); Track("bundle/"+legal); CopyExclusive(src,Safety.Child(bundleOut,legal)); }
+                }
+                string licDir=Path.Combine(legalBase,"LICENSES");
+                if(Directory.Exists(licDir)) {
+                    string licOut=Safety.Child(bundleOut,"LICENSES");
+                    string licPrefix=NormalizeFolderPath(licDir)+Path.DirectorySeparatorChar;
+                    foreach(string file in Safety.Tree(licDir)) {
+                        cancel.ThrowIfCancellationRequested();
+                        string rel=NormalizeRelativePath(file.Substring(licPrefix.Length));
+                        Track("bundle/LICENSES/"+rel);
+                        CopyExclusive(file,Safety.Child(licOut,rel));
+                    }
+                }
+                string payloadOut=Safety.Child(bundleOut,"payload");
+                string payloadPrefix=NormalizeFolderPath(bundle.PayloadDir)+Path.DirectorySeparatorChar;
+                foreach(string file in Safety.Tree(bundle.PayloadDir)) {
+                    cancel.ThrowIfCancellationRequested();
+                    string rel=NormalizeRelativePath(file.Substring(payloadPrefix.Length));
+                    Track("bundle/payload/"+rel);
+                    CopyWithProgress(file,Safety.Child(payloadOut,rel),ref doneBytes,totalBytes,Report,"Copying mod files…",cancel);
+                }
 
-            string savesSha=null;
-            if(plan.IncludeSaves && exportSavesZip!=null) {
-                cancel.ThrowIfCancellationRequested();
-                Report("Exporting saves…");
-                string savesDir=Safety.Child(pkg,"saves");
-                Directory.CreateDirectory(savesDir);
-                string savesZip=Safety.Child(savesDir,"solostone-saves.zip");
-                exportSavesZip(savesZip);
-                Safety.NoLinks(savesZip);
-                savesSha=Hashes.FileHash(savesZip);
-            }
+                if(plan.Mode==SteamDeckDeployMode.FullInstall) {
+                    string clientOut=Safety.Child(pkg,"client");
+                    int index=0;
+                    foreach(var f in clientFiles) {
+                        cancel.ThrowIfCancellationRequested();
+                        index++;
+                        ValidateRelativePath(f.Relative);
+                        Track("client/"+f.Relative);
+                        string dst=Safety.Child(clientOut,f.Relative);
+                        string msg="Copying game file "+index+" of "+clientFiles.Length+": "+f.Relative;
+                        if(IsIdentityFile(f.Relative)) {
+                            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                            byte[] unpatched=RestoreOriginalIdentity(f.Relative,File.ReadAllBytes(f.FullPath));
+                            using(var outStream=new FileStream(dst,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                                outStream.Write(unpatched,0,unpatched.Length);
+                            doneBytes+=unpatched.Length;
+                            Report(msg);
+                        } else {
+                            CopyWithProgress(f.FullPath,dst,ref doneBytes,totalBytes,Report,msg,cancel);
+                        }
+                    }
+                }
 
-            var manifest=new SteamDeckPackageManifest {
-                Schema=1,
-                Mode=plan.Mode==SteamDeckDeployMode.FullInstall?"full":"update",
-                ReleaseVersion=bundle.ReleaseVersion??record?.ReleaseVersion,
-                ClientVersion=plan.SourceIsExternal?null:record?.ClientVersion,
-                HasClient=plan.Mode==SteamDeckDeployMode.FullInstall,
-                HasSaves=savesSha!=null,
-                SolostoneSha256=bundle.SolostoneSha256,
-                PayloadJsonSha256=Hashes.FileHash(Safety.Child(bundleOut,"payload.json")),
-                SavesZipSha256=savesSha,
-            };
-            Json.Save(Safety.Child(pkg,"package.json"),manifest);
-            // LF line endings are required for bash and KDE .desktop execution on SteamOS.
-            WriteUtf8Lf(Safety.Child(pkg,InstallScriptName),BuildInstallScript());
-            WriteUtf8Lf(Safety.Child(pkg,DesktopFileName),BuildDesktopEntry());
-            WriteUtf8Lf(Safety.Child(pkg,ReadmeFileName),BuildReadme(manifest));
-            if(File.Exists(marker)) File.Delete(marker);
-            Report("Steam Deck package ready: "+pkg);
-            return new SteamDeckExportResult {
-                PackageDir=pkg,
-                Manifest=manifest,
-                ClientFilesCopied=clientFiles.Length,
-                SavesIncluded=savesSha!=null,
-            };
+                string savesSha=null;
+                if(plan.IncludeSaves && exportSavesZip!=null) {
+                    cancel.ThrowIfCancellationRequested();
+                    Report("Exporting saves…");
+                    string savesDir=Safety.Child(pkg,"saves");
+                    Directory.CreateDirectory(savesDir);
+                    Track("saves/solostone-saves.zip");
+                    string savesZip=Safety.Child(savesDir,"solostone-saves.zip");
+                    exportSavesZip(savesZip);
+                    Safety.NoLinks(savesZip);
+                    savesSha=Hashes.FileHash(savesZip);
+                }
+
+                var manifest=new SteamDeckPackageManifest {
+                    Schema=1,
+                    Mode=plan.Mode==SteamDeckDeployMode.FullInstall?"full":"update",
+                    ReleaseVersion=bundle.ReleaseVersion??record?.ReleaseVersion,
+                    ClientVersion=plan.SourceIsExternal?null:record?.ClientVersion,
+                    HasClient=plan.Mode==SteamDeckDeployMode.FullInstall,
+                    HasSaves=savesSha!=null,
+                    SolostoneSha256=bundle.SolostoneSha256,
+                    PayloadJsonSha256=Hashes.FileHash(Safety.Child(bundleOut,"payload.json")),
+                    SavesZipSha256=savesSha,
+                };
+                Track("package.json");
+                Json.Save(Safety.Child(pkg,"package.json"),manifest);
+                // LF line endings are required for bash and KDE .desktop execution on SteamOS.
+                Track(InstallScriptName);
+                WriteUtf8Lf(Safety.Child(pkg,InstallScriptName),BuildInstallScript());
+                Track(DesktopFileName);
+                WriteUtf8Lf(Safety.Child(pkg,DesktopFileName),BuildDesktopEntry());
+                Track(ReadmeFileName);
+                WriteUtf8Lf(Safety.Child(pkg,ReadmeFileName),BuildReadme(manifest));
+                listWriter.Flush();
+                Report("Steam Deck package ready: "+pkg);
+                var result=new SteamDeckExportResult {
+                    PackageDir=pkg,
+                    Manifest=manifest,
+                    ClientFilesCopied=clientFiles.Length,
+                    SavesIncluded=savesSha!=null,
+                };
+                listWriter.Dispose();
+                if(File.Exists(filesListPath)) File.Delete(filesListPath);
+                if(File.Exists(marker)) File.Delete(marker);
+                return result;
+            }
         }
 
         public static string BuildInstallScript() => string.Join("\n", new[] {
