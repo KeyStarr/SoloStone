@@ -105,6 +105,15 @@ static partial class Program
         string project=Source("SoloStone.Launcher.csproj");
         Check(Regex.IsMatch(project,@"<PropertyGroup Condition=""'\$\(TestHooks\)' == 'true'""><DefineConstants>\$\(DefineConstants\);SOLOSTONE_TEST_HOOKS</DefineConstants></PropertyGroup>") && Regex.Matches(project,"SOLOSTONE_TEST_HOOKS").Count==1,"hook symbol only with an explicit TestHooks build");
         foreach(string pin in new[]{"BouncyCastle.Cryptography\" Version=\"[2.7.0]\"","SSH.NET\" Version=\"[2026.0.1]\"","System.Reflection.Metadata\" Version=\"[8.0.1]\""}) Check(project.Contains(pin),"exact package pin: "+pin);
+        // SSH.NET is strictly isolated to SteamDeckSsh.cs so launch, plugin, and update paths cannot open SSH/SFTP.
+        Check(!pluginProject.Contains("SSH.NET") && !pluginProject.Contains("Renci.SshNet"),"plugin project does not reference SSH.NET");
+        foreach(string file in LauncherSources().Where(f=>f!="SteamDeckSsh.cs")) {
+            string text=Source(file);
+            Check(!text.Contains("Renci.SshNet"),file+" stays free of Renci.SshNet");
+            Check(!Regex.IsMatch(text,@"\b(SshClient|SftpClient)\b"),file+" stays free of SshClient/SftpClient");
+        }
+        foreach(string file in new[]{"WindowsHost.cs","Program.cs","UpdateClient.cs","UpdateEngine.cs","Install.cs","Core.cs"})
+            Check(!Source(file).Contains("SteamDeckSshClient"),file+" cannot reach SteamDeckSshClient");
         GuiBoundaryTests();
     }
     // What a release build sees: every hook-only branch removed, anything after #else kept.

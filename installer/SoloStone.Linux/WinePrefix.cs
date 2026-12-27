@@ -180,13 +180,40 @@ namespace SoloStone
             if(Proton!=null && Exists) Directory.CreateDirectory(System.IO.Path.Combine(DriveC,"users","steamuser","AppData","Local"));
             if(exit!=0 || !Exists) throw new InvalidOperationException((Proton!=null?"Proton":"Wine")+" could not create SoloStone's prefix (exit "+exit+").");
         }
-        // Stops a leftover wineserver for this prefix (e.g. left running outside the network namespace by winecfg/protontricks).
-        // Call only after confirming no Hearthstone process is running.
+        // Stops a leftover wineserver for this prefix ONLY if it is an owned SoloStone prefix and has no active
+        // .exe processes referencing this WINEPREFIX in /proc/*/environ.
         internal void CleanupStaleServer() {
             if(Proton==null || !ServerRunning()) return;
+            string defaultCompat=System.IO.Path.GetFullPath(LinuxConfig.DefaultDeckCompatData).TrimEnd('/');
+            string thisCompat=System.IO.Path.GetFullPath(Proton.CompatDataPath).TrimEnd('/');
+            bool owned=HasInstall() || string.Equals(thisCompat,defaultCompat,StringComparison.Ordinal);
+            if(!owned) throw new InvalidOperationException(ServerRunningMessage);
+            if(HasPrefixProcesses()) throw new InvalidOperationException(ServerRunningMessage);
             KillServer();
             for(int i=0;i<20 && ServerRunning();i++) System.Threading.Thread.Sleep(250);
             if(ServerRunning()) throw new InvalidOperationException(ServerRunningMessage);
+        }
+        bool HasPrefixProcesses() {
+            string fullPrefix=System.IO.Path.GetFullPath(Path).TrimEnd('/');
+            string needle="WINEPREFIX="+fullPrefix;
+            try {
+                foreach(string dir in Directory.GetDirectories("/proc")) {
+                    string name=System.IO.Path.GetFileName(dir);
+                    if(!name.All(char.IsDigit)) continue;
+                    try {
+                        string cmdline=File.ReadAllText(System.IO.Path.Combine(dir,"cmdline"));
+                        string first=cmdline.Split('\0')[0];
+                        int slash=Math.Max(first.LastIndexOf('\\'),first.LastIndexOf('/'));
+                        string img=first.Substring(slash+1).ToLowerInvariant();
+                        if(!img.EndsWith(".exe",StringComparison.Ordinal)) continue;
+                        string env=File.ReadAllText(System.IO.Path.Combine(dir,"environ"));
+                        foreach(string entry in env.Split('\0')) {
+                            if(string.Equals(entry.TrimEnd('/'),needle,StringComparison.Ordinal)) return true;
+                        }
+                    } catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { }
+                }
+            } catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { }
+            return false;
         }
         // Waits for the prefix's wineserver to exit, so the next start makes a new one inside a new namespace.
         internal void WaitServer() {

@@ -9,7 +9,6 @@ namespace SoloStone
     // Steam Deck deployment dialog: Wi-Fi/LAN (SSH) and Export Package (USB drive / LocalSend). Zero network calls here.
     internal sealed class SteamDeckForm : Form
     {
-        const string EnableSshCommand = "passwd && sudo systemctl enable --now sshd";
         readonly ISteamDeckOps ops;
         readonly SteamDeckModel model = new SteamDeckModel();
         readonly SteamDeckRunner runner;
@@ -21,20 +20,30 @@ namespace SoloStone
 
         // SSH controls
         readonly WrapText sshSetupHint = new WrapText("steamdeck.ssh-hint");
-        readonly Button copySshCmd = Ui.Button("steamdeck.copy-ssh-cmd", "Copy setup command");
-        readonly FlowLayoutPanel sshFields = new FlowLayoutPanel { Name = "steamdeck.ssh-fields", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
-        readonly TextBox hostBox = new TextBox { Name = "steamdeck.host", Width = 190 };
+        readonly Button copySshCmd = Ui.Button("steamdeck.copy-ssh-cmd", "Copy enable command");
+        readonly WrapText hostLabel = new WrapText("steamdeck.host-lbl");
+        readonly TextBox hostBox = new TextBox { Name = "steamdeck.host", Width = 240 };
+        readonly WrapText sshDefaultsNote = new WrapText("steamdeck.ssh-defaults") { ForeColor = SystemColors.GrayText };
+        readonly WrapText passLabel = new WrapText("steamdeck.password-lbl");
+        readonly TextBox passBox = new TextBox { Name = "steamdeck.password", UseSystemPasswordChar = true, Width = 260 };
+        readonly WrapText passNote = new WrapText("steamdeck.password-note") { ForeColor = SystemColors.GrayText };
+        readonly Button advancedToggle = Ui.Button("steamdeck.advanced-toggle", "Advanced (Port, User, SSH key) ▸");
+        readonly FlowLayoutPanel sshAdvancedFields = new FlowLayoutPanel { Name = "steamdeck.ssh-advanced", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
         readonly TextBox portBox = new TextBox { Name = "steamdeck.port", Width = 60, Text = "22" };
         readonly TextBox userBox = new TextBox { Name = "steamdeck.user", Width = 90, Text = "deck" };
         readonly CheckBox useKeyBox = Ui.Check("steamdeck.use-key", "Use SSH key file instead of password");
-        readonly TextBox passBox = new TextBox { Name = "steamdeck.password", UseSystemPasswordChar = true, Width = 260 };
         readonly Row keyRow = new Row("steamdeck.key-path", "steamdeck.key-browse", Texts.FolderBrowse);
-        readonly ComboBox sshModeCombo = new ComboBox { Name = "steamdeck.ssh-mode", DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
+        readonly WrapText keyPassLabel = new WrapText("steamdeck.key-pass-lbl");
+        readonly TextBox keyPassBox = new TextBox { Name = "steamdeck.key-pass", UseSystemPasswordChar = true, Width = 260 };
+        readonly ComboBox sshModeCombo = new ComboBox { Name = "steamdeck.ssh-mode", DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
         readonly CheckBox sshSavesBox = Ui.Check("steamdeck.ssh-saves", Texts.SteamDeckIncludeSaves);
+        readonly WrapText sshSavesNote = new WrapText("steamdeck.ssh-saves-note") { ForeColor = SystemColors.GrayText };
         readonly FlowLayoutPanel sshActionBar = new FlowLayoutPanel { Name = "steamdeck.ssh-actions", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
         readonly Button probeBtn = Ui.Button("steamdeck.probe", "Check Steam Deck");
-        readonly Button deployBtn = Ui.Button("steamdeck.deploy", "Deploy to Steam Deck");
+        readonly Button deployBtn = Ui.Button("steamdeck.deploy", "Install on Steam Deck (~13 GB)");
         readonly WrapText remoteSummary = new WrapText("steamdeck.remote-summary");
+        readonly Button detailsToggle = Ui.Button("steamdeck.details-toggle", "Details ▸");
+        readonly WrapText remoteDetails = new WrapText("steamdeck.remote-details") { ForeColor = SystemColors.GrayText };
 
         // Export controls
         readonly WrapText exportHint = new WrapText("steamdeck.export-hint");
@@ -43,12 +52,16 @@ namespace SoloStone
         readonly RadioButton exportFullRadio = new RadioButton { Name = "steamdeck.export-full", Text = "Full Install (game + mod)", AutoSize = true, Checked = true };
         readonly RadioButton exportUpdateRadio = new RadioButton { Name = "steamdeck.export-update", Text = "Update Only (mod + launcher)", AutoSize = true };
         readonly CheckBox exportSavesBox = Ui.Check("steamdeck.export-saves", Texts.SteamDeckIncludeSaves);
+        readonly WrapText exportSavesNote = new WrapText("steamdeck.export-saves-note") { ForeColor = SystemColors.GrayText };
         readonly WrapText exportSummary = new WrapText("steamdeck.export-summary");
-        readonly Button exportBtn = Ui.Button("steamdeck.export-go", "Export Steam Deck Package");
+        readonly FlowLayoutPanel exportActionBar = new FlowLayoutPanel { Name = "steamdeck.export-actions", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
+        readonly Button exportBtn = Ui.Button("steamdeck.export-go", "Create USB / LocalSend Folder");
+        readonly Button removeIncompleteBtn = Ui.Button("steamdeck.remove-incomplete", "Remove incomplete export");
 
         // Shared progress / footer
         readonly ProgressBar bar = new ProgressBar { Name = "steamdeck.progress", Height = 16 };
         readonly WrapText statusText = new WrapText("steamdeck.status");
+        readonly WrapText warningText = new WrapText("steamdeck.warning") { ForeColor = Color.FromArgb(160, 96, 0) };
         readonly WrapText errorText = new WrapText("steamdeck.error") { ForeColor = Color.Firebrick };
         readonly WrapText successText = new WrapText("steamdeck.success") { ForeColor = Color.FromArgb(24, 104, 59) };
         readonly FlowLayoutPanel footer = Ui.Footer("steamdeck.footer");
@@ -56,38 +69,53 @@ namespace SoloStone
         readonly Button closeBtn = Ui.Button("steamdeck.close", Texts.Close);
 
         CancellationTokenSource cts;
+        Font normalFont;
+        Font boldFont;
         bool updating;
+        bool detailsExpanded;
 
         internal SteamDeckForm(ISteamDeckOps ops) {
             this.ops = ops;
             runner = new SteamDeckRunner(model, ops, a => Ui.Post(this, () => { a(); Render(); }));
             Icon = Ui.AppIcon(); Name = "steamdeck"; Text = Texts.SteamDeckTitle; StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(600, 560); MinimumSize = new Size(520, 460);
+            ClientSize = new Size(620, 620); MinimumSize = new Size(540, 480);
             AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96F, 96F); Font = SystemFonts.MessageBoxFont; MaximizeBox = false;
+            normalFont = Font;
+            boldFont = new Font(Font, FontStyle.Bold);
 
             transportBar.Controls.AddRange(new Control[] { sshRadio, exportRadio });
 
             sshSetupHint.SetText(Texts.SteamDeckSshHint);
-            sshFields.Controls.AddRange(new Control[] {
-                Ui.Line("steamdeck.host-lbl", "Host / IP:"), hostBox,
+            hostLabel.SetText("Steam Deck address (Host / IP):");
+            sshDefaultsNote.SetText(Texts.SteamDeckSshDefaultsNote);
+            passLabel.SetText("Deck Desktop Mode password (never saved):");
+            passNote.SetText(Texts.SteamDeckPasswordNote);
+            keyPassLabel.SetText("SSH key passphrase (optional, never saved):");
+            sshSavesNote.SetText(Texts.SteamDeckSavesNote);
+            sshAdvancedFields.Controls.AddRange(new Control[] {
                 Ui.Line("steamdeck.port-lbl", "Port:"), portBox,
                 Ui.Line("steamdeck.user-lbl", "User:"), userBox,
             });
             sshModeCombo.Items.AddRange(new object[] { "Auto (recommended)", "Full Install (game + mod)", "Update Only (mod + launcher)" });
             sshModeCombo.SelectedIndex = 0;
             sshActionBar.Controls.AddRange(new Control[] { probeBtn, deployBtn });
-            deployBtn.Font = new Font(Font, FontStyle.Bold);
 
             exportHint.SetText(Texts.SteamDeckExportHint);
             exportModeBar.Controls.AddRange(new Control[] { exportFullRadio, exportUpdateRadio });
-            exportBtn.Font = new Font(Font, FontStyle.Bold);
+            exportSavesNote.SetText(Texts.SteamDeckSavesNote);
+            exportActionBar.Controls.AddRange(new Control[] { exportBtn, removeIncompleteBtn });
+            exportBtn.Font = boldFont;
 
             stack.Controls.AddRange(new Control[] {
                 bundleNotice,
                 transportBar,
-                sshSetupHint, copySshCmd, sshFields, useKeyBox, passBox, keyRow, sshModeCombo, sshSavesBox, sshActionBar, remoteSummary,
-                exportHint, exportRow, exportModeBar, exportSavesBox, exportSummary, exportBtn,
-                bar, statusText, errorText, successText
+                sshSetupHint, copySshCmd, hostLabel, hostBox, sshDefaultsNote,
+                passLabel, passBox, passNote,
+                advancedToggle, sshAdvancedFields, useKeyBox, keyRow, keyPassLabel, keyPassBox,
+                sshModeCombo, sshSavesBox, sshSavesNote, sshActionBar,
+                remoteSummary, detailsToggle, remoteDetails,
+                exportHint, exportRow, exportModeBar, exportSavesBox, exportSavesNote, exportSummary, exportActionBar,
+                bar, statusText, warningText, errorText, successText
             });
             footer.Controls.AddRange(new Control[] { closeBtn, cancelBtn });
             stack.Dock = DockStyle.Fill;
@@ -115,16 +143,18 @@ namespace SoloStone
             exportRadio.CheckedChanged += (s, e) => { if (!updating && exportRadio.Checked) { model.Transport = SteamDeckTransport.Export; Render(); } };
 
             copySshCmd.Click += (s, e) => {
-                try { Clipboard.SetText(EnableSshCommand); model.StatusText = "Copied setup command to clipboard."; }
-                catch { model.StatusText = "Run on your Deck: " + EnableSshCommand; }
+                try { Clipboard.SetText(Texts.SteamDeckEnableSshCommand); model.StatusText = "Copied: " + Texts.SteamDeckEnableSshCommand; }
+                catch { model.StatusText = "Run on your Deck: " + Texts.SteamDeckEnableSshCommand; }
                 Render();
             };
             hostBox.TextChanged += (s, e) => { if (!updating) { model.Host = hostBox.Text; model.RemoteStatus = null; Render(); } };
             portBox.TextChanged += (s, e) => { if (!updating) { model.Port = int.TryParse(portBox.Text, out int p) ? p : 0; model.RemoteStatus = null; Render(); } };
             userBox.TextChanged += (s, e) => { if (!updating) { model.User = userBox.Text; model.RemoteStatus = null; Render(); } };
             passBox.TextChanged += (s, e) => { if (!updating) { model.Password = passBox.Text; Render(); } };
+            advancedToggle.Click += (s, e) => { model.AdvancedExpanded = !model.AdvancedExpanded; Render(); };
             useKeyBox.CheckedChanged += (s, e) => { if (!updating) { model.UseKey = useKeyBox.Checked; Render(); } };
             keyRow.Box.TextChanged += (s, e) => { if (!updating) { model.KeyPath = keyRow.Box.Text; Render(); } };
+            keyPassBox.TextChanged += (s, e) => { if (!updating) { model.KeyPassphrase = keyPassBox.Text; Render(); } };
             keyRow.Action.Click += (s, e) => {
                 using (var dlg = new OpenFileDialog { Title = "Select SSH Private Key", CheckFileExists = true, Filter = "All files (*.*)|*.*" }) {
                     if (dlg.ShowDialog(this) == DialogResult.OK) { keyRow.Box.Text = dlg.FileName; }
@@ -140,6 +170,7 @@ namespace SoloStone
             sshSavesBox.CheckedChanged += (s, e) => { if (!updating) { model.SshIncludeSaves = sshSavesBox.Checked; Render(); } };
             probeBtn.Click += (s, e) => StartBackground(token => runner.ProbeSsh(ConfirmHostKey, token));
             deployBtn.Click += (s, e) => StartBackground(token => runner.DeploySsh(ConfirmHostKey, token));
+            detailsToggle.Click += (s, e) => { detailsExpanded = !detailsExpanded; Render(); };
 
             exportRow.Box.TextChanged += (s, e) => { if (!updating) { model.ExportFolder = exportRow.Box.Text; model.ExportPlan = null; Render(); } };
             exportRow.Box.Leave += (s, e) => { if (!updating && model.CanPlanExport) { runner.PlanExport(); Render(); } };
@@ -156,6 +187,19 @@ namespace SoloStone
             exportUpdateRadio.CheckedChanged += (s, e) => { if (!updating && exportUpdateRadio.Checked) { model.ExportMode = SteamDeckDeployMode.UpdateOnly; if (model.CanPlanExport) runner.PlanExport(); Render(); } };
             exportSavesBox.CheckedChanged += (s, e) => { if (!updating) { model.ExportIncludeSaves = exportSavesBox.Checked; if (model.CanPlanExport) runner.PlanExport(); Render(); } };
             exportBtn.Click += (s, e) => StartBackground(token => runner.Export(token));
+            removeIncompleteBtn.Click += (s, e) => {
+                string pkg = model.ExportPlan?.PackageDir;
+                if (string.IsNullOrEmpty(pkg) || !SteamDeckPackage.IsIncompleteExport(pkg)) return;
+                if (MessageBox.Show(this, "Remove incomplete SoloStone export folder?\r\n\r\n" + pkg, "Remove incomplete export", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                try {
+                    SteamDeckPackage.RemoveIncompleteExport(pkg);
+                    if (model.CanPlanExport) runner.PlanExport();
+                    else model.ExportPlan = null;
+                } catch (Exception ex) {
+                    model.EndError(Messages.Friendly(ex));
+                }
+                Render();
+            };
 
             cancelBtn.Click += (s, e) => {
                 if (model.CanCancel && cts != null) { model.CancelRequested = true; cts.Cancel(); Render(); }
@@ -173,17 +217,21 @@ namespace SoloStone
         bool ConfirmHostKey(HostKeyChallenge challenge) {
             bool result = false;
             void Ask() {
+                string verifyHelp = Texts.SteamDeckHostKeyHelp + "\r\nTo verify on your Deck, open Konsole and run:\r\n  " + SteamDeckSshClient.HostKeyVerifyCommand;
                 string text = challenge.Changed
-                    ? "WARNING: The SSH host key for " + challenge.Host + ":" + challenge.Port + " has CHANGED!\r\n\r\n"
+                    ? "WARNING: The identity key for " + challenge.Host + ":" + challenge.Port + " has CHANGED!\r\n\r\n"
                       + "Algorithm: " + challenge.Algorithm + "\r\n"
                       + "Previous:  " + challenge.PreviousFingerprint + "\r\n"
                       + "New:       " + challenge.Fingerprint + "\r\n\r\n"
-                      + "Only continue if you reinstalled SteamOS or replaced this device."
-                    : "Trust this Steam Deck SSH host key?\r\n\r\n"
+                      + verifyHelp + "\r\n\r\n"
+                      + "Only continue if you reinstalled SteamOS or replaced this Deck."
+                    : "Verify your Steam Deck before connecting:\r\n\r\n"
+                      + verifyHelp + "\r\n\r\n"
                       + "Host: " + challenge.Host + ":" + challenge.Port + "\r\n"
                       + "Algorithm: " + challenge.Algorithm + "\r\n"
-                      + "Fingerprint: " + challenge.Fingerprint;
-                result = MessageBox.Show(this, text, "Verify Steam Deck Host Key", MessageBoxButtons.YesNo,
+                      + "Fingerprint: " + challenge.Fingerprint + "\r\n\r\n"
+                      + "Click Yes only if this matches your Deck.";
+                result = MessageBox.Show(this, text, challenge.Changed ? "Steam Deck Identity Changed" : "Verify Steam Deck Host Key", MessageBoxButtons.YesNo,
                     challenge.Changed ? MessageBoxIcon.Warning : MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
             }
             if (InvokeRequired) Invoke((Action)Ask);
@@ -201,24 +249,38 @@ namespace SoloStone
                 bundleNotice.SetText(model.BundleProblem ?? "");
                 sshRadio.Enabled = exportRadio.Enabled = free;
 
-                sshSetupHint.Visible = copySshCmd.Visible = sshFields.Visible = useKeyBox.Visible
-                    = sshModeCombo.Visible = sshSavesBox.Visible = sshActionBar.Visible = isSsh;
-                passBox.Visible = isSsh && !model.UseKey;
-                keyRow.Visible = isSsh && model.UseKey;
+                sshSetupHint.Visible = copySshCmd.Visible = hostLabel.Visible = hostBox.Visible = sshDefaultsNote.Visible
+                    = advancedToggle.Visible = sshModeCombo.Visible = sshSavesBox.Visible = sshActionBar.Visible = isSsh;
+                sshSavesNote.Visible = isSsh && model.SshIncludeSaves;
+                passLabel.Visible = passBox.Visible = passNote.Visible = isSsh && !model.UseKey;
+                advancedToggle.Text = model.AdvancedExpanded ? "Advanced (Port, User, SSH key) ▾" : "Advanced (Port, User, SSH key) ▸";
+                sshAdvancedFields.Visible = useKeyBox.Visible = isSsh && model.AdvancedExpanded;
+                keyRow.Visible = keyPassLabel.Visible = keyPassBox.Visible = isSsh && model.AdvancedExpanded && model.UseKey;
+
                 remoteSummary.Visible = isSsh && model.RemoteSummaryText.Length != 0 && model.SuccessText != model.RemoteSummaryText;
                 remoteSummary.SetText(model.RemoteSummaryText);
-                copySshCmd.Enabled = free;
-                hostBox.Enabled = portBox.Enabled = userBox.Enabled = useKeyBox.Enabled = passBox.Enabled = keyRow.Box.Enabled = keyRow.Action.Enabled = sshModeCombo.Enabled = sshSavesBox.Enabled = free;
+                detailsToggle.Visible = isSsh && model.HasCheckedDeck;
+                detailsToggle.Text = detailsExpanded ? "Details ▾" : "Details ▸";
+                remoteDetails.Visible = isSsh && model.HasCheckedDeck && detailsExpanded;
+                remoteDetails.SetText(model.RemoteDetailsText);
+
+                copySshCmd.Enabled = advancedToggle.Enabled = free;
+                hostBox.Enabled = portBox.Enabled = userBox.Enabled = useKeyBox.Enabled = passBox.Enabled = keyRow.Box.Enabled = keyRow.Action.Enabled = keyPassBox.Enabled = sshModeCombo.Enabled = sshSavesBox.Enabled = free;
                 probeBtn.Enabled = model.CanProbe;
+                deployBtn.Visible = model.HasCheckedDeck;
                 deployBtn.Enabled = model.CanDeploySsh;
-                deployBtn.Text = model.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly ? "Update Steam Deck" : "Deploy to Steam Deck";
+                deployBtn.Text = model.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly ? "Update Steam Deck (~45 MB)" : "Install on Steam Deck (~13 GB)";
+                probeBtn.Font = model.HasCheckedDeck ? normalFont : boldFont;
+                deployBtn.Font = model.HasCheckedDeck ? boldFont : normalFont;
 
                 exportHint.Visible = exportRow.Visible = exportModeBar.Visible = exportSavesBox.Visible
-                    = exportSummary.Visible = exportBtn.Visible = !isSsh;
+                    = exportSummary.Visible = exportActionBar.Visible = !isSsh;
+                exportSavesNote.Visible = !isSsh && model.ExportIncludeSaves;
                 exportRow.Box.Enabled = exportRow.Action.Enabled = exportFullRadio.Enabled = exportUpdateRadio.Enabled = exportSavesBox.Enabled = free;
                 exportSummary.SetText(model.ExportSummaryText);
                 exportSummary.ForeColor = model.ExportPlan != null && !model.ExportPlan.Ready ? Color.Firebrick : SystemColors.ControlText;
                 exportBtn.Enabled = model.CanExport;
+                removeIncompleteBtn.Visible = !isSsh && free && model.ExportPlan != null && !model.ExportPlan.Ready && SteamDeckPackage.IsIncompleteExport(model.ExportPlan.PackageDir);
 
                 bar.Visible = model.Busy;
                 if (model.Busy) {
@@ -227,6 +289,8 @@ namespace SoloStone
                 }
                 statusText.Visible = model.StatusText.Length != 0;
                 statusText.SetText(model.StatusText);
+                warningText.Visible = model.WarningText.Length != 0;
+                warningText.SetText(model.WarningText);
                 errorText.Visible = model.ErrorText.Length != 0;
                 errorText.SetText(model.ErrorText);
                 successText.Visible = model.SuccessText.Length != 0;
@@ -239,7 +303,10 @@ namespace SoloStone
         }
 
         protected override void Dispose(bool disposing) {
-            if (disposing) cts?.Dispose();
+            if (disposing) {
+                cts?.Dispose();
+                boldFont?.Dispose();
+            }
             base.Dispose(disposing);
         }
     }

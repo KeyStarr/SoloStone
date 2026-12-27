@@ -23,6 +23,7 @@ namespace SoloStone
             string user = ArgValue(args, "--user");
             string password = ArgValue(args, "--password");
             string keyPath = ArgValue(args, "--key");
+            string keyPassphrase = ArgValue(args, "--key-passphrase");
             bool quiet = args.Contains("--quiet");
             bool acceptWarning = args.Contains("--accept-warning");
             bool allowNoRollback = args.Contains("--no-rollback");
@@ -160,15 +161,25 @@ namespace SoloStone
                         if (!string.IsNullOrWhiteSpace(keyPath)) settings.KeyPath = Path.GetFullPath(keyPath);
                         ops.SaveSettings(settings);
 
-                        bool useKey = !string.IsNullOrWhiteSpace(keyPath) || (password == null && !string.IsNullOrWhiteSpace(settings.KeyPath));
-                        string resolvedPassword = password;
-                        if (!useKey && resolvedPassword == null)
+                        string envPassword = Environment.GetEnvironmentVariable("SOLOSTONE_DECK_PASSWORD");
+                        string envKeyPassphrase = Environment.GetEnvironmentVariable("SOLOSTONE_DECK_KEY_PASSPHRASE");
+                        if (password != null)
+                            Console.Error.WriteLine("Warning: --password can be visible to other users/history. Prefer SOLOSTONE_DECK_PASSWORD or the hidden prompt.");
+                        if (keyPassphrase != null)
+                            Console.Error.WriteLine("Warning: --key-passphrase can be visible to other users/history. Prefer SOLOSTONE_DECK_KEY_PASSPHRASE.");
+
+                        // Auth precedence: explicit --key > explicit --password/env password > saved keyPath > hidden prompt.
+                        bool useKey = !string.IsNullOrWhiteSpace(keyPath)
+                            || (password == null && envPassword == null && !string.IsNullOrWhiteSpace(settings.KeyPath));
+                        string resolvedPassword = null;
+                        string resolvedPassphrase = keyPassphrase ?? envKeyPassphrase;
+                        if (!useKey)
                         {
-                            resolvedPassword = Environment.GetEnvironmentVariable("SOLOSTONE_DECK_PASSWORD");
+                            resolvedPassword = password ?? envPassword;
                             if (resolvedPassword == null)
                             {
                                 if (Console.IsInputRedirected)
-                                    throw new InvalidOperationException("No SSH password provided. Pass --password, set SOLOSTONE_DECK_PASSWORD, or pass --key <private key>.");
+                                    throw new InvalidOperationException("No SSH password provided. Set SOLOSTONE_DECK_PASSWORD, pass --key <private key>, or run interactively.");
                                 resolvedPassword = ReadHiddenPassword("SSH password for " + settings.User + "@" + settings.Host + ": ");
                             }
                         }
@@ -179,6 +190,7 @@ namespace SoloStone
                             User = settings.User,
                             Password = resolvedPassword,
                             KeyPath = useKey ? settings.KeyPath : null,
+                            KeyPassphrase = useKey ? resolvedPassphrase : null,
                             UseKey = useKey,
                         };
                         bool ConfirmHostKey(HostKeyChallenge challenge)
@@ -189,6 +201,7 @@ namespace SoloStone
                                 Console.Error.WriteLine("  Algorithm: " + challenge.Algorithm);
                                 Console.Error.WriteLine("  Previous:  " + challenge.PreviousFingerprint);
                                 Console.Error.WriteLine("  New:       " + challenge.Fingerprint);
+                                Console.Error.WriteLine("  Verify on Deck (Konsole): ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub");
                                 if (Console.IsInputRedirected)
                                 {
                                     Console.Error.WriteLine("Refusing changed host key in non-interactive mode.");
@@ -205,6 +218,7 @@ namespace SoloStone
                             Console.Error.WriteLine("First-time SSH host key for " + challenge.Host + ":" + challenge.Port + ":");
                             Console.Error.WriteLine("  Algorithm:   " + challenge.Algorithm);
                             Console.Error.WriteLine("  Fingerprint: " + challenge.Fingerprint);
+                            Console.Error.WriteLine("  Verify on Deck (Konsole): ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub");
                             if (Console.IsInputRedirected)
                             {
                                 Console.Error.WriteLine("Pass --trust-host-key to accept this first-time key non-interactively.");
@@ -215,22 +229,15 @@ namespace SoloStone
                             return string.Equals(answer, "y", StringComparison.OrdinalIgnoreCase) || string.Equals(answer, "yes", StringComparison.OrdinalIgnoreCase);
                         }
 
-                        SteamDeckDeployMode mode;
-                        if (updateOnly) mode = SteamDeckDeployMode.UpdateOnly;
-                        else if (fullInstall) mode = SteamDeckDeployMode.FullInstall;
-                        else
-                        {
-                            Console.WriteLine("Checking " + conn.Host + "…");
-                            var remote = ops.ProbeSsh(conn, ConfirmHostKey, CancellationToken.None);
-                            mode = remote.Installed ? SteamDeckDeployMode.UpdateOnly : SteamDeckDeployMode.FullInstall;
-                            Console.WriteLine("Selected mode: " + (mode == SteamDeckDeployMode.UpdateOnly ? "Update Only" : "Full Install") + ".");
-                        }
-                        if (mode == SteamDeckDeployMode.FullInstall && string.IsNullOrWhiteSpace(source))
+                        SteamDeckDeployMode? requestedMode = null;
+                        if (updateOnly) requestedMode = SteamDeckDeployMode.UpdateOnly;
+                        else if (fullInstall) requestedMode = SteamDeckDeployMode.FullInstall;
+                        string ext = !string.IsNullOrWhiteSpace(source) ? Path.GetFullPath(source) : null;
+                        if (requestedMode == SteamDeckDeployMode.FullInstall && string.IsNullOrWhiteSpace(ext))
                             throw new InvalidOperationException("Full Install for Steam Deck on macOS requires --source <Windows Hearthstone folder> (containing Hearthstone.exe).");
-                        string ext = mode == SteamDeckDeployMode.FullInstall ? Path.GetFullPath(source) : null;
                         string lastMsg = null;
                         int lastPct = -1;
-                        ops.DeploySsh(conn, mode, includeSaves, ConfirmHostKey, p =>
+                        var deployResult = ops.DeploySsh(conn, requestedMode, includeSaves, ConfirmHostKey, p =>
                         {
                             if (p == null) return;
                             if (p.Message != lastMsg || (p.Percent >= 0 && p.Percent != lastPct && p.Percent % 5 == 0))
@@ -240,6 +247,11 @@ namespace SoloStone
                                 Console.WriteLine(p.Percent >= 0 ? "[" + p.Percent + "%] " + p.Message : p.Message);
                             }
                         }, CancellationToken.None, ext);
+                        if (!deployResult.ShortcutAdded)
+                        {
+                            Console.Error.WriteLine("Installed, but adding the Steam shortcut failed. Add " + deployResult.LauncherPath + " as a Non-Steam Game manually.");
+                            return 2;
+                        }
                         return 0;
                     }
                     Console.Error.WriteLine("Unknown command: " + command);
@@ -247,7 +259,10 @@ namespace SoloStone
                 }
                 catch (Exception ex)
                 {
-                    Console.Error.WriteLine(ex.Message);
+                    string message = command == "deploy-deck"
+                        ? SteamDeckSshClient.FriendlyError(ex, host ?? "steamdeck.local")
+                        : ex.Message;
+                    Console.Error.WriteLine(message);
                     return 1;
                 }
             }

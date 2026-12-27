@@ -190,6 +190,26 @@ class OutputFolder(Folders):
         with mock.patch.object(stage, 'run', side_effect=fake_hook_run):
             self.failing(stage.build_deck_launcher, 'dotnet', self.dir / 'work2', out, False)
 
+    def test_deck_stage_ownership_marker_and_no_deck_cleanup(self):
+        out = self.dir / 'stage-own'
+        out.mkdir()
+        def fake_run(cmd, cwd=None):
+            raw = Path(cmd[cmd.index('-o') + 1])
+            raw.mkdir(parents=True, exist_ok=True)
+            (raw / 'solostone').write_bytes(b'clean-elf-bytes')
+            return ''
+        with mock.patch.object(stage, 'run', side_effect=fake_run):
+            stage.build_deck_launcher('dotnet', self.dir / 'w1', out, hooks=False)
+        self.assertTrue((out / 'deck' / stage.DECK_STAGE_MARKER).is_file())
+        stage._remove_owned_deck_dir(out / 'deck')
+        self.assertFalse((out / 'deck').exists())
+
+        unowned = out / 'deck'
+        unowned.mkdir()
+        (unowned / 'keep.txt').write_text('user data', encoding='utf-8')
+        self.failing(stage._remove_owned_deck_dir, unowned)
+        self.assertTrue((unowned / 'keep.txt').is_file())
+
 
 class LegalFiles(Folders):
     def layout(self):
@@ -790,50 +810,76 @@ class BuildMacos(unittest.TestCase):
             'sourceRevision': 'abc', 'engineSha256': files['BepInEx/plugins/SabberStoneCore.dll'],
             'pluginSha256': files['BepInEx/plugins/SoloStone.Plugin.dll'], 'files': files,
         }), encoding='ascii')
+        (prebuilt / 'release.json').write_text(json.dumps({
+            'schema': 1, 'version': '0.9.0', 'saveSchema': 23, 'sourceRevision': 'abc',
+        }), encoding='ascii')
         (prebuilt / 'solostone').write_bytes(b'clean-linux-elf')
         (prebuilt / 'deck-manifest.json').write_text(json.dumps({
             'schema': 1, 'solostoneSha256': hashlib.sha256(b'clean-linux-elf').hexdigest().upper(),
         }), encoding='ascii')
 
+        loader_list = write_loader_list(self.dir, [
+            {'name': 'winhttp', 'path': 'winhttp.dll', 'sha256': files['winhttp.dll']},
+        ])
         dest = self.dir / 'app-deck'
-        self.build_macos.assemble_deck_bundle(
-            'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=prebuilt)
-        self.assertTrue((dest / 'solostone').is_file())
-        self.assertTrue((dest / 'payload.json').is_file())
-
-        # Reject hook traces in solostone binary.
-        bad_hook = self.dir / 'prebuilt-hook'
-        shutil.copytree(prebuilt, bad_hook)
-        hook_bin = b'SOLOSTONE_TEST_CONTROL'
-        (bad_hook / 'solostone').write_bytes(hook_bin)
-        (bad_hook / 'deck-manifest.json').write_text(json.dumps({
-            'schema': 1, 'solostoneSha256': hashlib.sha256(hook_bin).hexdigest().upper(),
-        }), encoding='ascii')
-        with self.assertRaisesRegex(RuntimeError, 'test-hook'):
+        with mock.patch.object(self.build_macos, 'WIN_LOADER_LIST', loader_list):
             self.build_macos.assemble_deck_bundle(
-                'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_hook)
+                'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=prebuilt)
+            self.assertTrue((dest / 'solostone').is_file())
+            self.assertTrue((dest / 'payload.json').is_file())
 
-        # Reject missing mandatory Windows loader file (winhttp.dll).
-        bad_missing = self.dir / 'prebuilt-missing'
-        shutil.copytree(prebuilt, bad_missing)
-        pj = json.loads((bad_missing / 'payload.json').read_text(encoding='ascii'))
-        del pj['files']['winhttp.dll']
-        (bad_missing / 'payload.json').write_text(json.dumps(pj), encoding='ascii')
-        with self.assertRaisesRegex(RuntimeError, 'winhttp.dll'):
-            self.build_macos.assemble_deck_bundle(
-                'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_missing)
+            # Reject hook traces in solostone binary.
+            bad_hook = self.dir / 'prebuilt-hook'
+            shutil.copytree(prebuilt, bad_hook)
+            hook_bin = b'SOLOSTONE_TEST_CONTROL'
+            (bad_hook / 'solostone').write_bytes(hook_bin)
+            (bad_hook / 'deck-manifest.json').write_text(json.dumps({
+                'schema': 1, 'solostoneSha256': hashlib.sha256(hook_bin).hexdigest().upper(),
+            }), encoding='ascii')
+            with self.assertRaisesRegex(RuntimeError, 'test-hook'):
+                self.build_macos.assemble_deck_bundle(
+                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_hook)
 
-        # Reject tampered steam-art listed in deck-manifest.json.
-        bad_art = self.dir / 'prebuilt-bad-art'
-        shutil.copytree(prebuilt, bad_art)
-        (bad_art / 'steam-art').mkdir()
-        (bad_art / 'steam-art' / 'capsule.jpg').write_bytes(b'real-cap')
-        dm = json.loads((bad_art / 'deck-manifest.json').read_text(encoding='ascii'))
-        dm['steamArt'] = {'capsule.jpg': hashlib.sha256(b'other-cap').hexdigest().upper()}
-        (bad_art / 'deck-manifest.json').write_text(json.dumps(dm), encoding='ascii')
-        with self.assertRaisesRegex(RuntimeError, 'Steam artwork hash mismatch'):
-            self.build_macos.assemble_deck_bundle(
-                'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_art)
+            # Reject missing mandatory Windows loader file (winhttp.dll).
+            bad_missing = self.dir / 'prebuilt-missing'
+            shutil.copytree(prebuilt, bad_missing)
+            pj = json.loads((bad_missing / 'payload.json').read_text(encoding='ascii'))
+            del pj['files']['winhttp.dll']
+            (bad_missing / 'payload.json').write_text(json.dumps(pj), encoding='ascii')
+            with self.assertRaisesRegex(RuntimeError, 'winhttp.dll'):
+                self.build_macos.assemble_deck_bundle(
+                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_missing)
+
+            # Reject tampered steam-art listed in deck-manifest.json.
+            bad_art = self.dir / 'prebuilt-bad-art'
+            shutil.copytree(prebuilt, bad_art)
+            (bad_art / 'steam-art').mkdir()
+            (bad_art / 'steam-art' / 'capsule.jpg').write_bytes(b'real-cap')
+            dm = json.loads((bad_art / 'deck-manifest.json').read_text(encoding='ascii'))
+            dm['steamArt'] = {'capsule.jpg': hashlib.sha256(b'other-cap').hexdigest().upper()}
+            (bad_art / 'deck-manifest.json').write_text(json.dumps(dm), encoding='ascii')
+            with self.assertRaisesRegex(RuntimeError, 'Steam artwork hash mismatch'):
+                self.build_macos.assemble_deck_bundle(
+                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_art)
+
+            # Reject mismatched pinned Windows loader hash.
+            bad_loader_list = write_loader_list(self.dir, [
+                {'name': 'winhttp', 'path': 'winhttp.dll', 'sha256': '0' * 64},
+            ])
+            with mock.patch.object(self.build_macos, 'WIN_LOADER_LIST', bad_loader_list):
+                with self.assertRaisesRegex(RuntimeError, 'pinned Windows loader hash mismatch'):
+                    self.build_macos.assemble_deck_bundle(
+                        'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=prebuilt)
+
+            # Reject symlinks inside prebuilt_deck_bundle before copying.
+            bad_link = self.dir / 'prebuilt-link'
+            shutil.copytree(prebuilt, bad_link)
+            outside = self.dir / 'outside.txt'
+            outside.write_text('x', encoding='ascii')
+            (bad_link / 'evil-link').symlink_to(outside)
+            with self.assertRaisesRegex(RuntimeError, 'symlink'):
+                self.build_macos.assemble_deck_bundle(
+                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_link)
 
 
 if __name__ == '__main__':

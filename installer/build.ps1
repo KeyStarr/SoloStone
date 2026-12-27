@@ -91,9 +91,41 @@ if ($Staged) {
         Assert-Regular $deck
         $deckOut=Join-Path $app 'deck'
         New-Item -ItemType Directory -Path $deckOut -Force | Out-Null
-        foreach($file in Get-ChildItem -LiteralPath $deck -File) {
-            Assert-Regular $file.FullName
-            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $deckOut $file.Name)
+        foreach($item in Get-ChildItem -LiteralPath $deck -Recurse) {
+            Assert-Regular $item.FullName
+            $rel=$item.FullName.Substring($deck.Length).TrimStart('\','/')
+            $dst=Join-Path $deckOut $rel
+            if ($item.PSIsContainer) {
+                New-Item -ItemType Directory -Path $dst -Force | Out-Null
+            } else {
+                New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force | Out-Null
+                Copy-Item -LiteralPath $item.FullName -Destination $dst
+            }
+        }
+        $deckManifestPath=Join-Path $deckOut 'deck-manifest.json'
+        if (-not (Test-Path -LiteralPath $deckManifestPath)) { throw 'Staged deck folder is missing deck-manifest.json' }
+        $deckManifest=Get-Content -LiteralPath $deckManifestPath -Raw | ConvertFrom-Json
+        if ($deckManifest.schema -ne 1 -or -not $deckManifest.solostoneSha256) { throw 'deck-manifest.json is invalid' }
+        $actualBinHash=(Get-FileHash -LiteralPath (Join-Path $deckOut 'solostone') -Algorithm SHA256).Hash
+        if ($actualBinHash -ine $deckManifest.solostoneSha256) { throw 'deck\solostone failed SHA-256 verification' }
+        $deckIcon=Join-Path $deckOut 'solostone.png'
+        if ((Test-Path -LiteralPath $deckIcon) -and $deckManifest.iconSha256) {
+            $actualIconHash=(Get-FileHash -LiteralPath $deckIcon -Algorithm SHA256).Hash
+            if ($actualIconHash -ine $deckManifest.iconSha256) { throw 'deck\solostone.png failed SHA-256 verification' }
+        }
+        if ($deckManifest.steamArt) {
+            foreach($prop in $deckManifest.steamArt.PSObject.Properties) {
+                $artName=$prop.Name
+                $expectedHash=[string]$prop.Value
+                if ($artName -match '[:\\]' -or $artName -match '(^|/)\.\.(/|$)' -or $artName.StartsWith('/')) {
+                    throw "deck-manifest.json has unsafe steamArt path: $artName"
+                }
+                $artPath=Join-Path (Join-Path $deckOut 'steam-art') ($artName -replace '/','\')
+                if (-not (Test-Path -LiteralPath $artPath)) { throw "Staged deck folder is missing steam-art\$artName" }
+                Assert-Regular $artPath
+                $actualArtHash=(Get-FileHash -LiteralPath $artPath -Algorithm SHA256).Hash
+                if ($actualArtHash -ine $expectedHash) { throw "deck\steam-art\$artName failed SHA-256 verification" }
+            }
         }
     } elseif (-not $HookBuild) { throw 'Staged folder is missing deck\solostone (the bundled Steam Deck launcher)' }
     Copy-Item -LiteralPath (Join-Path $Staged 'release.json') -Destination (Join-Path $app 'release.json')

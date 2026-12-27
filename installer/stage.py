@@ -232,14 +232,26 @@ def file_sha256(path):
 
 
 STEAM_ART_FILES = ('capsule.jpg', 'wide.jpg', 'hero.jpg', 'logo.png')
+DECK_STAGE_MARKER = '.solostone-deck-stage'
+
+
+def _remove_owned_deck_dir(deck_out):
+    if not deck_out.exists():
+        return
+    if deck_out.is_symlink():
+        fail('Refusing to remove linked deck folder: ' + str(deck_out))
+    marker = deck_out / DECK_STAGE_MARKER
+    if not marker.is_file() or marker.is_symlink():
+        fail('Existing deck folder lacks ownership marker (' + DECK_STAGE_MARKER + '): ' + str(deck_out))
+    shutil.rmtree(deck_out)
 
 
 def build_deck_launcher(dotnet, work, out, hooks=False):
     """Publish the compressed single-file Linux/Steam Deck launcher into <out>/deck with deck-manifest.json."""
     deck_out = out / 'deck'
-    if deck_out.exists():
-        shutil.rmtree(deck_out)
+    _remove_owned_deck_dir(deck_out)
     deck_out.mkdir(parents=True)
+    (deck_out / DECK_STAGE_MARKER).write_text('solostone-deck-stage\n', encoding='ascii')
     raw = work / 'raw'
     run(deck_launcher_command(dotnet, work / 'artifacts', raw, hooks=hooks), cwd=str(PRODUCT))
     binary = raw / 'solostone'
@@ -285,7 +297,9 @@ def stage_folder(dotnet, out, args, plugin_dir=None):
     if launcher_out.exists():
         shutil.rmtree(launcher_out)
     traces = build_launcher(dotnet, work / 'launcher', launcher_out, args)
-    if not getattr(args, 'no_deck', False):
+    if getattr(args, 'no_deck', False):
+        _remove_owned_deck_dir(out / 'deck')
+    else:
         build_deck_launcher(dotnet, work / 'deck', out, hooks=args.hooks)
     if plugin_dir:
         shutil.copytree(plugin_dir, out / 'plugin', dirs_exist_ok=True)

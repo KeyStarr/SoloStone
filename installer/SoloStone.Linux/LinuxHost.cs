@@ -116,7 +116,7 @@ namespace SoloStone
             if(allowStaleProtonServer && prefix.Proton!=null) {
                 var images=WineImages();
                 foreach(string failure in IdleFailures(images,false,prefix.ServerRunningMessage)) throw new InvalidOperationException(failure);
-                prefix.CleanupStaleServer();
+                if(prefix.ServerRunning()) prefix.CleanupStaleServer();
                 return;
             }
             foreach(string failure in IdleFailures(prefix)) throw new InvalidOperationException(failure);

@@ -43,9 +43,13 @@ namespace SoloStone
         }
 
         // Read-only parser for Steam's binary userdata/<id>/config/shortcuts.vdf. Never throws on malformed/truncated files.
+        internal const int MaxShortcutsVdfBytes = 4 * 1024 * 1024;
+        internal const int MaxShortcutsVdfDepth = 16;
+        internal const int MaxShortcutsVdfEntries = 10000;
+
         internal static List<(string AppName, string Exe, uint AppId)> ParseShortcutsVdf(byte[] data) {
             var results = new List<(string AppName, string Exe, uint AppId)>();
-            if (data == null || data.Length == 0) return results;
+            if (data == null || data.Length == 0 || data.Length > MaxShortcutsVdfBytes) return results;
             int at = 0;
 
             bool ReadCString(out string value) {
@@ -58,16 +62,17 @@ namespace SoloStone
             }
 
             bool ReadMap(int depth, Action<string, string, uint, bool> onEntry, out bool ok) {
-                ok = true;
+                ok = false;
+                if (depth > MaxShortcutsVdfDepth) return false;
                 while (at < data.Length) {
                     byte type = data[at++];
-                    if (type == 0x08) return true;
-                    if (!ReadCString(out string key)) { ok = false; return false; }
+                    if (type == 0x08) { ok = true; return true; }
+                    if (!ReadCString(out string key)) return false;
                     if (type == 0x00) {
                         if (depth == 1) {
+                            if (results.Count >= MaxShortcutsVdfEntries) return false;
                             string appName = "", exe = "";
                             uint appId = 0;
-                            bool subOk;
                             if (!ReadMap(depth + 1, (k, s, u, isStr) => {
                                 if (isStr) {
                                     if (string.Equals(k, "appname", StringComparison.OrdinalIgnoreCase)) appName = s;
@@ -75,34 +80,35 @@ namespace SoloStone
                                 } else {
                                     if (string.Equals(k, "appid", StringComparison.OrdinalIgnoreCase)) appId = u;
                                 }
-                            }, out subOk) || !subOk) { ok = false; return false; }
+                            }, out bool subOk) || !subOk) return false;
                             if (appId == 0 && (!string.IsNullOrEmpty(exe) || !string.IsNullOrEmpty(appName)))
                                 appId = ComputeShortcutAppId(exe, appName);
                             results.Add((appName, exe, appId));
                         } else {
-                            if (!ReadMap(depth + 1, null, out bool subOk) || !subOk) { ok = false; return false; }
+                            if (!ReadMap(depth + 1, null, out bool subOk) || !subOk) return false;
                         }
                     } else if (type == 0x01) {
-                        if (!ReadCString(out string s)) { ok = false; return false; }
+                        if (!ReadCString(out string s)) return false;
                         onEntry?.Invoke(key, s, 0, true);
                     } else if (type == 0x02) {
-                        if (at + 4 > data.Length) { ok = false; return false; }
+                        if (at + 4 > data.Length) return false;
                         uint u = BitConverter.ToUInt32(data, at);
                         at += 4;
                         onEntry?.Invoke(key, null, u, false);
                     } else if (type == 0x07) {
-                        if (at + 8 > data.Length) { ok = false; return false; }
+                        if (at + 8 > data.Length) return false;
                         at += 8;
                     } else {
-                        ok = false;
                         return false;
                     }
                 }
-                return true;
+                // Reached EOF without closing 0x08 map terminator: incomplete map.
+                return false;
             }
 
-            try { ReadMap(0, null, out _); }
-            catch { }
+            try {
+                if (!ReadMap(0, null, out bool rootOk) || !rootOk) return new List<(string AppName, string Exe, uint AppId)>();
+            } catch { return new List<(string AppName, string Exe, uint AppId)>(); }
             return results;
         }
 
@@ -144,8 +150,11 @@ namespace SoloStone
                 string vdf = Path.Combine(accountDir, "config", "shortcuts.vdf");
                 if (!File.Exists(vdf)) continue;
                 byte[] bytes;
-                try { bytes = File.ReadAllBytes(vdf); }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { continue; }
+                try {
+                    Safety.NoLinks(vdf);
+                    if (new FileInfo(vdf).Length > MaxShortcutsVdfBytes) continue;
+                    bytes = File.ReadAllBytes(vdf);
+                } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { continue; }
                 foreach (var entry in ParseShortcutsVdf(bytes)) {
                     if (entry.AppId != 0 && MatchesLauncher(entry.AppName, entry.Exe, target)) {
                         var pair = (accountId, entry.AppId);
@@ -163,8 +172,62 @@ namespace SoloStone
             catch { return normalized; }
         }
 
+        [System.Runtime.Serialization.DataContract]
+        internal sealed class SteamArtState
+        {
+            [System.Runtime.Serialization.DataMember(Name="schema")] public int Schema = 1;
+            [System.Runtime.Serialization.DataMember(Name="files")] public Dictionary<string,string> Files = new Dictionary<string,string>(StringComparer.Ordinal);
+        }
+
+        internal const string SteamArtStateFileName = ".steam-art-state.json";
+
+        static SteamArtState LoadArtState(string launcherDir) {
+            string path = Path.Combine(launcherDir, SteamArtStateFileName);
+            try {
+                Safety.NoLinks(path);
+                if (!File.Exists(path)) return new SteamArtState();
+                var state = Json.Read<SteamArtState>(path);
+                if (state == null || state.Schema != 1 || state.Files == null) return new SteamArtState();
+                return state;
+            } catch { return new SteamArtState(); }
+        }
+
+        static void SaveArtState(string launcherDir, SteamArtState state) {
+            try {
+                string path = Path.Combine(launcherDir, SteamArtStateFileName);
+                Safety.NoLinks(path);
+                Atomic.Save(path, state);
+            } catch { }
+        }
+
+        static string FindMostRecentNumericAccount(string steamRoot) {
+            string userdata = Path.Combine(steamRoot, "userdata");
+            if (!Directory.Exists(userdata)) return null;
+            string[] accounts;
+            try { accounts = Directory.GetDirectories(userdata); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return null; }
+            string best = null;
+            DateTime bestTime = DateTime.MinValue;
+            foreach (string accountDir in accounts) {
+                string accountId = Path.GetFileName(accountDir);
+                if (!IsNumericAccountId(accountId)) continue;
+                DateTime mtime = DateTime.MinValue;
+                try {
+                    string vdf = Path.Combine(accountDir, "config", "shortcuts.vdf");
+                    string cfg = Path.Combine(accountDir, "config");
+                    mtime = File.Exists(vdf) ? File.GetLastWriteTimeUtc(vdf)
+                        : (Directory.Exists(cfg) ? Directory.GetLastWriteTimeUtc(cfg) : Directory.GetLastWriteTimeUtc(accountDir));
+                } catch { }
+                if (best == null || mtime > bestTime || (mtime == bestTime && string.CompareOrdinal(accountId, best) < 0)) {
+                    best = accountId;
+                    bestTime = mtime;
+                }
+            }
+            return best;
+        }
+
         // Copies SoloStone's branded Gaming Mode artwork into Steam's userdata/<id>/config/grid/ folders.
-        // Never modifies shortcuts.vdf. Idempotent: skips files whose SHA-256 already matches.
+        // Never modifies shortcuts.vdf. Never overwrites artwork customized by the player (tracks SoloStone-installed hashes).
         internal static int InstallSteamArt(string launcherPath, string steamRoot, string launcherDir, Action<string> progress = null) {
             if (string.IsNullOrWhiteSpace(steamRoot) || !Directory.Exists(steamRoot) || string.IsNullOrWhiteSpace(launcherDir))
                 return 0;
@@ -182,25 +245,17 @@ namespace SoloStone
 
             var targets = FindShortcutAppIds(steamRoot, launcherPath);
             if (targets.Count == 0) {
-                // Fallback before Steam has flushed shortcuts.vdf: install under deterministic CRC32 AppIDs
-                // for both quoted and unquoted launcher paths across existing numeric userdata accounts.
-                string userdata = Path.Combine(steamRoot, "userdata");
-                if (!Directory.Exists(userdata)) return 0;
-                string[] accounts;
-                try { accounts = Directory.GetDirectories(userdata); }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return 0; }
-                Array.Sort(accounts, StringComparer.Ordinal);
+                // Fallback before Steam has flushed shortcuts.vdf: target only the most recently active numeric account.
+                string accountId = FindMostRecentNumericAccount(steamRoot);
+                if (accountId == null) return 0;
                 uint quotedId = ComputeShortcutAppId("\"" + launcherPath + "\"", "SoloStone");
                 uint plainId = ComputeShortcutAppId(launcherPath, "SoloStone");
-                foreach (string accountDir in accounts) {
-                    string accountId = Path.GetFileName(accountDir);
-                    if (!IsNumericAccountId(accountId)) continue;
-                    targets.Add((accountId, quotedId));
-                    if (plainId != quotedId) targets.Add((accountId, plainId));
-                }
+                targets.Add((accountId, quotedId));
+                if (plainId != quotedId) targets.Add((accountId, plainId));
             }
-            if (targets.Count == 0) return 0;
 
+            var state = LoadArtState(launcherDir);
+            bool stateDirty = false;
             int copied = 0;
             foreach (var target in targets) {
                 string gridDir = Path.Combine(steamRoot, "userdata", target.AccountId, "config", "grid");
@@ -208,18 +263,41 @@ namespace SoloStone
                     Safety.NoLinks(gridDir);
                     Directory.CreateDirectory(gridDir);
                     foreach (var src in sources) {
-                        string dst = Path.Combine(gridDir, target.AppId.ToString(System.Globalization.CultureInfo.InvariantCulture) + src.GridSuffix);
-                        Safety.NoLinks(dst);
-                        if (File.Exists(dst) && Safety.Same(Hashes.FileHash(dst), src.Sha256)) continue;
-                        string tmp = dst + ".solostone-tmp";
-                        File.Copy(src.FullPath, tmp, true);
-                        File.Move(tmp, dst, true);
+                        string fileName = target.AppId.ToString(System.Globalization.CultureInfo.InvariantCulture) + src.GridSuffix;
+                        string dst = Safety.Child(gridDir, fileName);
+                        string key = target.AccountId + "/" + fileName;
+                        if (File.Exists(dst)) {
+                            string existingHash = Hashes.FileHash(dst);
+                            if (Safety.Same(existingHash, src.Sha256)) {
+                                if (!state.Files.TryGetValue(key, out string rec) || !Safety.Same(rec, src.Sha256)) {
+                                    state.Files[key] = src.Sha256;
+                                    stateDirty = true;
+                                }
+                                continue;
+                            }
+                            // Preserve player-customized artwork if it does not match a hash previously written by SoloStone.
+                            if (!state.Files.TryGetValue(key, out string installedHash) || !Safety.Same(existingHash, installedHash))
+                                continue;
+                        }
+                        string tmp = Safety.Child(gridDir, fileName + "." + Guid.NewGuid().ToString("N") + ".solostone-tmp");
+                        try {
+                            using (var input = new FileStream(src.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                            using (var output = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                                input.CopyTo(output);
+                            Atomic.Publish(tmp, dst);
+                        } catch {
+                            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                            throw;
+                        }
+                        state.Files[key] = src.Sha256;
+                        stateDirty = true;
                         copied++;
                     }
                 } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) {
                     progress?.Invoke("Could not copy Steam artwork into " + gridDir + ": " + e.Message);
                 }
             }
+            if (stateDirty) SaveArtState(launcherDir, state);
             return copied;
         }
 
@@ -238,7 +316,7 @@ namespace SoloStone
 
             string tool = LinuxConfig.OnPath("steamos-add-to-steam");
             if (tool == null) {
-                progress?.Invoke("steamos-add-to-steam was not found; add " + launcherPath + " as a Non-Steam Game in Steam manually.");
+                progress?.Invoke("SOLOSTONE_SHORTCUT_MISSING: steamos-add-to-steam was not found; add " + launcherPath + " as a Non-Steam Game in Steam manually.");
                 return false;
             }
             string target = !string.IsNullOrEmpty(desktopPath) && File.Exists(desktopPath) ? desktopPath : launcherPath;
@@ -246,12 +324,21 @@ namespace SoloStone
                 var start = new ProcessStartInfo(tool) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
                 start.ArgumentList.Add(target);
                 using (var proc = Process.Start(start)) {
-                    if (proc == null) return false;
-                    string err = proc.StandardError.ReadToEnd();
-                    proc.StandardOutput.ReadToEnd();
-                    if (!proc.WaitForExit(15000)) { try { proc.Kill(); } catch { } progress?.Invoke("steamos-add-to-steam timed out; add " + launcherPath + " in Steam manually."); return false; }
+                    if (proc == null) {
+                        progress?.Invoke("SOLOSTONE_SHORTCUT_MISSING: Could not start steamos-add-to-steam; add " + launcherPath + " in Steam manually.");
+                        return false;
+                    }
+                    var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+                    var stderrTask = proc.StandardError.ReadToEndAsync();
+                    if (!proc.WaitForExit(15000)) {
+                        try { proc.Kill(); } catch { }
+                        progress?.Invoke("SOLOSTONE_SHORTCUT_MISSING: steamos-add-to-steam timed out; add " + launcherPath + " in Steam manually.");
+                        return false;
+                    }
+                    string err = stderrTask.Wait(2000) ? stderrTask.Result : "";
+                    stdoutTask.Wait(2000);
                     if (proc.ExitCode != 0) {
-                        progress?.Invoke("Could not add Steam shortcut automatically" + (string.IsNullOrWhiteSpace(err) ? "." : ": " + err.Trim()));
+                        progress?.Invoke("SOLOSTONE_SHORTCUT_MISSING: Could not add Steam shortcut automatically" + (string.IsNullOrWhiteSpace(err) ? "." : ": " + err.Trim()));
                         return false;
                     }
                     if (!string.IsNullOrWhiteSpace(steamRoot)) {
@@ -265,39 +352,55 @@ namespace SoloStone
                     return true;
                 }
             } catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is IOException) {
-                progress?.Invoke("Could not run steamos-add-to-steam: " + e.Message);
+                progress?.Invoke("SOLOSTONE_SHORTCUT_MISSING: Could not run steamos-add-to-steam: " + e.Message);
                 return false;
             }
         }
 
-        // Mirrors deck-remote.sh: refuse updates while a match, pack reveal, or profile write is in progress.
+        // Reuses Saves.Scan() XML-aware checks (including pack flags, pending rewards, and held save leases),
+        // then checks for temp sidecars even when profile.xml is absent and active <Pending> matches.
         internal static string PendingSaveProblem(string saveRoot) {
             if (string.IsNullOrWhiteSpace(saveRoot) || !Directory.Exists(saveRoot)) return null;
-            var profiles = new List<string>();
-            string legacy = Path.Combine(saveRoot, "profile.xml");
-            if (File.Exists(legacy)) profiles.Add(legacy);
+            try { Safety.NoLinks(saveRoot); }
+            catch (InvalidOperationException e) { return e.Message; }
+
+            var scan = Saves.Scan(saveRoot);
+            if (!string.IsNullOrEmpty(scan.RestoreBlock)) return scan.RestoreBlock;
+
+            var folders = new List<string> { saveRoot };
             string profilesDir = Path.Combine(saveRoot, "profiles");
             if (Directory.Exists(profilesDir)) {
-                string[] dirs;
-                try { dirs = Directory.GetDirectories(profilesDir); }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return "Could not inspect the save folder: " + e.Message; }
-                foreach (string dir in dirs) {
-                    string p = Path.Combine(dir, "profile.xml");
-                    if (File.Exists(p)) profiles.Add(p);
+                try {
+                    Safety.NoLinks(profilesDir);
+                    foreach (string dir in Directory.GetDirectories(profilesDir)) {
+                        if (!Path.GetFileName(dir).StartsWith(".", StringComparison.Ordinal))
+                            folders.Add(dir);
+                    }
+                } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) {
+                    return "Could not inspect the save folder: " + e.Message;
                 }
             }
-            foreach (string profile in profiles) {
+            foreach (string folder in folders) {
+                try { Safety.NoLinks(folder); }
+                catch (InvalidOperationException e) { return e.Message; }
+                string profile = Path.Combine(folder, "profile.xml");
                 foreach (string suffix in new[] { ".tmp", ".restore-tmp", ".restore.tmp" }) {
-                    if (File.Exists(profile + suffix))
-                        return "A save write is in progress (" + Path.GetFileName(profile + suffix) + "). Start SoloStone once to finish it, then try again.";
+                    string sidecar = profile + suffix;
+                    try { Safety.NoLinks(sidecar); }
+                    catch (InvalidOperationException e) { return e.Message; }
+                    if (File.Exists(sidecar))
+                        return "A save write is in progress (" + Path.GetFileName(sidecar) + "). Start SoloStone once to finish it, then try again.";
                 }
-                string text;
-                try { text = File.ReadAllText(profile); }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return "Could not read save file: " + e.Message; }
-                if (Regex.IsMatch(text, @"<Pending[ />]"))
-                    return "A match is currently in progress. Launch SoloStone, finish or concede the match, then try again.";
-                if (text.Contains("<PackRevealPending>true", StringComparison.Ordinal))
-                    return "A pack opening is currently pending. Launch SoloStone and finish opening it, then try again.";
+                if (File.Exists(profile)) {
+                    try {
+                        Safety.NoLinks(profile);
+                        string text = File.ReadAllText(profile);
+                        if (Regex.IsMatch(text, @"<Pending[ />]"))
+                            return "A match is currently in progress. Launch SoloStone, finish or concede the match, then try again.";
+                    } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) {
+                        return "Could not read save file: " + e.Message;
+                    }
+                }
             }
             return null;
         }
@@ -316,7 +419,7 @@ namespace SoloStone
         static void RunGamescopeRaiser(string xprop, CancellationToken cancel, Action<string> log) {
             string display = Environment.GetEnvironmentVariable("DISPLAY");
             if (string.IsNullOrEmpty(display)) display = ":0";
-            int[] ReadInts(string propName) {
+            uint[] ReadUints(string propName) {
                 try {
                     var start = new ProcessStartInfo(xprop) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
                     start.Environment["DISPLAY"] = display;
@@ -324,16 +427,18 @@ namespace SoloStone
                     start.ArgumentList.Add(propName);
                     using (var p = Process.Start(start)) {
                         if (p == null) return null;
-                        string stdout = p.StandardOutput.ReadToEnd();
-                        p.StandardError.ReadToEnd();
+                        var stdoutTask = p.StandardOutput.ReadToEndAsync();
+                        var stderrTask = p.StandardError.ReadToEndAsync();
                         if (!p.WaitForExit(3000)) { try { p.Kill(); } catch { } return null; }
+                        string stdout = stdoutTask.Wait(1000) ? stdoutTask.Result : "";
+                        stderrTask.Wait(1000);
                         int eq = stdout.IndexOf('=');
                         if (eq < 0) return null;
-                        return Regex.Matches(stdout.Substring(eq + 1), @"\d+").Cast<Match>().Select(m => int.Parse(m.Value)).ToArray();
+                        return Regex.Matches(stdout.Substring(eq + 1), @"\d+").Cast<Match>().Select(m => uint.TryParse(m.Value, out uint v) ? v : 0u).ToArray();
                     }
                 } catch { return null; }
             }
-            void SetLayer(int[] layer) {
+            void SetLayer(uint[] layer) {
                 try {
                     var start = new ProcessStartInfo(xprop) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
                     start.Environment["DISPLAY"] = display;
@@ -342,12 +447,12 @@ namespace SoloStone
                     using (var p = Process.Start(start)) { p?.WaitForExit(3000); }
                 } catch { }
             }
-            HashSet<int> GamePids() {
-                var pids = new HashSet<int>();
+            HashSet<uint> GamePids() {
+                var pids = new HashSet<uint>();
                 try {
                     foreach (string dir in Directory.GetDirectories("/proc")) {
                         string name = Path.GetFileName(dir);
-                        if (!int.TryParse(name, out int pid)) continue;
+                        if (!uint.TryParse(name, out uint pid)) continue;
                         try {
                             string comm = File.ReadAllText(Path.Combine(dir, "comm")).Trim();
                             if (string.Equals(comm, "Hearthstone.exe", StringComparison.OrdinalIgnoreCase)) pids.Add(pid);
@@ -356,15 +461,15 @@ namespace SoloStone
                 } catch { }
                 return pids;
             }
-            int? app = null;
+            uint? app = null;
             int raised = 0;
             var clock = Stopwatch.StartNew();
             long deadlineMs = 180_000, nextRaiseMs = 0;
             while (!cancel.IsCancellationRequested && clock.ElapsedMilliseconds < deadlineMs) {
                 if (cancel.WaitHandle.WaitOne(500)) break;
-                int[] windows = ReadInts("GAMESCOPE_FOCUSABLE_WINDOWS");
+                uint[] windows = ReadUints("GAMESCOPE_FOCUSABLE_WINDOWS");
                 if (windows == null) break; // Not running under gamescope (e.g. Desktop Mode).
-                var triples = new List<(int Window, int App, int Pid)>();
+                var triples = new List<(uint Window, uint App, uint Pid)>();
                 for (int i = 0; i + 2 < windows.Length; i += 3) triples.Add((windows[i], windows[i + 1], windows[i + 2]));
                 if (app == null) {
                     var pids = GamePids();
@@ -375,10 +480,10 @@ namespace SoloStone
                 }
                 if (!triples.Any(t => t.App == app.Value)) break;
                 if (raised >= 3 || clock.ElapsedMilliseconds < nextRaiseMs) continue;
-                int[] focused = ReadInts("GAMESCOPE_FOCUSED_APP");
+                uint[] focused = ReadUints("GAMESCOPE_FOCUSED_APP");
                 if (focused != null && focused.Length > 0 && focused[0] == app.Value) continue;
-                int[] existing = ReadInts("GAMESCOPECTRL_BASELAYER_APPID") ?? new int[0];
-                var next = new List<int> { app.Value };
+                uint[] existing = ReadUints("GAMESCOPECTRL_BASELAYER_APPID") ?? new uint[0];
+                var next = new List<uint> { app.Value };
                 next.AddRange(existing.Where(v => v != app.Value));
                 SetLayer(next.ToArray());
                 raised++;

@@ -56,7 +56,7 @@ namespace SoloStone
         public static SteamDeckBundle Load(string appFolder) {
             if(string.IsNullOrWhiteSpace(appFolder) || !Directory.Exists(appFolder))
                 throw new InvalidOperationException("SoloStone Steam Deck bundle files are missing.");
-            string app=Path.GetFullPath(appFolder).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+            string app=SteamDeckPackage.NormalizeFolderPath(appFolder);
             string deckSub=Path.Combine(app,"deck");
             string solostone, icon, manifestPath, payloadRoot;
             bool requireManifest;
@@ -91,6 +91,7 @@ namespace SoloStone
             Safety.NoLinks(solostone);
             string actualBin=Hashes.FileHash(solostone);
             string steamArtDir=Path.Combine(Path.GetDirectoryName(solostone),"steam-art");
+            if(Directory.Exists(steamArtDir)) Safety.NoLinks(steamArtDir);
             if(File.Exists(manifestPath)) {
                 Safety.NoLinks(manifestPath);
                 var manifest=Json.Read<DeckManifest>(manifestPath);
@@ -98,14 +99,17 @@ namespace SoloStone
                     throw new InvalidOperationException("deck-manifest.json is invalid or unreadable.");
                 if(!Safety.Same(actualBin,manifest.SolostoneSha256))
                     throw new InvalidOperationException("The bundled Steam Deck launcher (solostone) failed its integrity check.");
-                if(File.Exists(icon) && !string.IsNullOrEmpty(manifest.IconSha256) && !Safety.Same(Hashes.FileHash(icon),manifest.IconSha256))
-                    throw new InvalidOperationException("The bundled Steam Deck icon (solostone.png) failed its integrity check.");
+                if(File.Exists(icon)) {
+                    Safety.NoLinks(icon);
+                    if(!string.IsNullOrEmpty(manifest.IconSha256) && !Safety.Same(Hashes.FileHash(icon),manifest.IconSha256))
+                        throw new InvalidOperationException("The bundled Steam Deck icon (solostone.png) failed its integrity check.");
+                }
                 if(manifest.SteamArt!=null) {
                     foreach(var kv in manifest.SteamArt) {
-                        string artPath=Path.Combine(steamArtDir,kv.Key.Replace('/',Path.DirectorySeparatorChar));
+                        SteamDeckPackage.ValidateRelativePath(kv.Key);
+                        string artPath=Safety.Child(steamArtDir,kv.Key);
                         if(!File.Exists(artPath))
                             throw new InvalidOperationException("The bundled Steam Deck artwork ("+kv.Key+") is missing.");
-                        Safety.NoLinks(artPath);
                         if(!Safety.Same(Hashes.FileHash(artPath),kv.Value))
                             throw new InvalidOperationException("The bundled Steam Deck artwork ("+kv.Key+") failed its integrity check.");
                     }
@@ -133,10 +137,10 @@ namespace SoloStone
             long total=new FileInfo(SolostonePath).Length+new FileInfo(PayloadJsonPath).Length;
             if(IconPath!=null && File.Exists(IconPath)) total+=new FileInfo(IconPath).Length;
             if(SteamArtDir!=null && Directory.Exists(SteamArtDir)) {
-                foreach(string file in Directory.GetFiles(SteamArtDir,"*",SearchOption.AllDirectories)) total+=new FileInfo(file).Length;
+                foreach(string file in Safety.Tree(SteamArtDir)) total+=new FileInfo(file).Length;
             }
             if(ReleaseJsonPath!=null && File.Exists(ReleaseJsonPath)) total+=new FileInfo(ReleaseJsonPath).Length;
-            foreach(string file in Directory.GetFiles(PayloadDir,"*",SearchOption.AllDirectories)) total+=new FileInfo(file).Length;
+            foreach(string file in Safety.Tree(PayloadDir)) total+=new FileInfo(file).Length;
             return total;
         }
     }
@@ -180,9 +184,56 @@ namespace SoloStone
         public const string InstallScriptName="install-on-deck.sh";
         public const string DesktopFileName="Install SoloStone on Steam Deck.desktop";
         public const string ReadmeFileName="README-STEAMDECK.txt";
+        public const string ExportMarkerName=".solostone-export-in-progress";
         public const long Fat32MaxFileBytes=4294967295L; // 4 GiB - 1
         public const long ExportHeadroomBytes=256L*1024*1024;
-        public const long DeckMinExtraBytes=512L*1024*1024;
+        public const long DeckMinExtraBytes=1024L*1024*1024;
+
+        // Preserves filesystem roots (e.g. "E:\" on Windows and "/" on Unix) so drive roots do not turn drive-relative.
+        public static string NormalizeFolderPath(string path) {
+            string full=Path.GetFullPath(path);
+            string root=Path.GetPathRoot(full);
+            if(!string.IsNullOrEmpty(root) && string.Equals(full,root,StringComparison.OrdinalIgnoreCase))
+                return root;
+            string trimmed=full.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+            if(!string.IsNullOrEmpty(root) && trimmed.Length<root.Length) return root;
+            return trimmed;
+        }
+
+        // Validates a forward-slash relative path against absolute paths, drive letters, backslashes, and traversal segments.
+        public static void ValidateRelativePath(string relative) {
+            if(string.IsNullOrEmpty(relative) || relative.IndexOf(':')>=0 || relative.IndexOf('\\')>=0
+                || relative.StartsWith("/",StringComparison.Ordinal) || Path.IsPathRooted(relative))
+                throw new InvalidOperationException("Package contains an unsafe relative path: "+relative);
+            foreach(string part in relative.Split('/')) {
+                if(part.Length==0 || part=="." || part=="..")
+                    throw new InvalidOperationException("Package contains an unsafe relative path: "+relative);
+            }
+        }
+
+        // Normalizes a raw filesystem relative path before validating. On Unix, literal backslashes are rejected rather than converted.
+        public static string NormalizeRelativePath(string rawRelative) {
+            if(string.IsNullOrEmpty(rawRelative))
+                throw new InvalidOperationException("Package contains an empty relative path.");
+            string rel=Path.DirectorySeparatorChar=='\\' ? rawRelative.Replace('\\','/') : rawRelative;
+            ValidateRelativePath(rel);
+            return rel;
+        }
+
+        public static bool IsIncompleteExport(string packageDir) {
+            if(string.IsNullOrWhiteSpace(packageDir) || !Directory.Exists(packageDir)) return false;
+            try {
+                Safety.NoLinks(packageDir);
+                string marker=Safety.Child(packageDir,ExportMarkerName);
+                return File.Exists(marker);
+            } catch { return false; }
+        }
+
+        public static void RemoveIncompleteExport(string packageDir) {
+            if(!IsIncompleteExport(packageDir))
+                throw new InvalidOperationException("That folder is not a verified incomplete SoloStone export.");
+            FsOps.DeleteTree(packageDir);
+        }
 
         static readonly HashSet<string> ExcludedTopDirs=new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
             "bepinex", "reports", "logs"
@@ -195,7 +246,7 @@ namespace SoloStone
         public static string ValidateWindowsClientFolder(string folder) {
             if(string.IsNullOrWhiteSpace(folder))
                 return "Choose a Windows Hearthstone folder (containing Hearthstone.exe).";
-            string full=Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+            string full=NormalizeFolderPath(folder);
             if(Directory.Exists(Path.Combine(full,"Hearthstone.app")) || string.Equals(Path.GetFileName(full),"Hearthstone.app",StringComparison.OrdinalIgnoreCase))
                 return "Steam Deck runs the Windows version of Hearthstone (Hearthstone.exe) under Proton, not the macOS Hearthstone.app bundle. Choose a Windows Hearthstone folder, or select Update Only to update an existing Deck install.";
             if(!Directory.Exists(full))
@@ -205,7 +256,7 @@ namespace SoloStone
             try { Safety.NoLinks(full); }
             catch(InvalidOperationException e) { return e.Message; }
             foreach(string rel in ClientIdentity.WindowsPaths) {
-                string file=Path.Combine(full,rel.Replace('/',Path.DirectorySeparatorChar));
+                string file=Safety.Child(full,rel);
                 if(!File.Exists(file))
                     return "That Windows Hearthstone folder is missing "+rel+".";
                 try {
@@ -223,11 +274,13 @@ namespace SoloStone
 
         // Enumerates the clean Hearthstone client files from a copy, omitting mod/loader/runtime files.
         public static (string Relative, string FullPath, long Length)[] EnumerateCleanClientFiles(string clientDir, IEnumerable<string> payloadKeys=null) {
-            string full=Path.GetFullPath(clientDir).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+            string full=NormalizeFolderPath(clientDir);
+            string prefix=full.EndsWith(Path.DirectorySeparatorChar.ToString(),StringComparison.Ordinal)?full:full+Path.DirectorySeparatorChar;
             var payloadSet=new HashSet<string>(payloadKeys??Enumerable.Empty<string>(),StringComparer.OrdinalIgnoreCase);
             var files=new List<(string Relative, string FullPath, long Length)>();
             foreach(string path in Safety.Tree(full)) {
-                string rel=path.Substring(full.Length+1).Replace('\\','/');
+                string rawRel=path.Substring(prefix.Length);
+                string rel=NormalizeRelativePath(rawRel);
                 string first=rel.IndexOf('/')>=0?rel.Substring(0,rel.IndexOf('/')):rel;
                 if(rel.IndexOf('/')>=0 && ExcludedTopDirs.Contains(first)) continue;
                 if(rel.IndexOf('/')<0 && ExcludedTopFiles.Contains(first)) continue;
@@ -240,7 +293,7 @@ namespace SoloStone
         }
 
         public static string ResolvePackageDir(string chosenFolder) {
-            string full=Path.GetFullPath(chosenFolder).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+            string full=NormalizeFolderPath(chosenFolder);
             string leaf=Path.GetFileName(full);
             if(string.Equals(leaf,PackageFolderName,StringComparison.OrdinalIgnoreCase)) return full;
             return Path.Combine(full,PackageFolderName);
@@ -283,7 +336,7 @@ namespace SoloStone
                     if(isExternal) {
                         string err=ValidateWindowsClientFolder(externalWindowsClient);
                         if(err!=null) { plan.Problem=err; return plan; }
-                        sourceClient=Path.GetFullPath(externalWindowsClient).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+                        sourceClient=NormalizeFolderPath(externalWindowsClient);
                     } else if(record!=null && !string.IsNullOrEmpty(record.Client)) {
                         sourceClient=record.Client;
                     } else {
@@ -294,7 +347,7 @@ namespace SoloStone
                 plan.SourceClientDir=sourceClient;
                 plan.SourceIsExternal=isExternal;
 
-                string full=Path.GetFullPath(targetFolder).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
+                string full=NormalizeFolderPath(targetFolder);
                 string packageDir=ResolvePackageDir(full);
                 plan.TargetFolder=full;
                 plan.PackageDir=packageDir;
@@ -327,7 +380,9 @@ namespace SoloStone
                 }
                 if(File.Exists(packageDir)) { plan.Problem="A file named "+PackageFolderName+" already exists there."; return plan; }
                 if(Directory.Exists(packageDir) && Directory.GetFileSystemEntries(packageDir).Length!=0) {
-                    plan.Problem="The folder "+packageDir+" already contains files. Move it away or pick an empty folder.";
+                    plan.Problem=IsIncompleteExport(packageDir)
+                        ? "An incomplete SoloStone export was found in "+packageDir+". Remove that incomplete export or pick a different folder."
+                        : "The folder "+packageDir+" already contains files. Move it away or pick an empty folder.";
                     return plan;
                 }
 
@@ -342,7 +397,7 @@ namespace SoloStone
                     }
                 }
                 if(includeSaves && !string.IsNullOrEmpty(saveRoot) && Directory.Exists(saveRoot)) {
-                    foreach(string f in Directory.GetFiles(saveRoot,"*",SearchOption.AllDirectories))
+                    foreach(string f in Safety.Tree(saveRoot))
                         required+=new FileInfo(f).Length;
                 }
                 plan.RequiredBytes=required;
@@ -356,7 +411,7 @@ namespace SoloStone
                     return plan;
                 }
                 if(string.Equals(plan.DriveFormat,"FAT32",StringComparison.OrdinalIgnoreCase) && largestFile>Fat32MaxFileBytes) {
-                    plan.Problem="That drive uses FAT32, which cannot store files larger than 4 GB. Reformat it as exFAT, or use Wi-Fi/LAN (SSH) or LocalSend instead.";
+                    plan.Problem="That drive uses FAT32, which cannot store files larger than 4 GB. Use a different exFAT drive, Wi-Fi, or LocalSend instead. (Warning: formatting a drive erases everything on it — back up your files first.)";
                     return plan;
                 }
                 if(plan.FreeBytes>0 && plan.FreeBytes<plan.RequiredBytes) {
@@ -389,8 +444,14 @@ namespace SoloStone
                 }
             }
             string pkg=plan.PackageDir;
+            Safety.NoLinks(pkg);
             Directory.CreateDirectory(pkg);
-            string bundleOut=Path.Combine(pkg,"bundle");
+            string marker=Safety.Child(pkg,ExportMarkerName);
+            using(var fs=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                byte[] stamp=Encoding.UTF8.GetBytes("{\"schema\":1,\"tool\":\"SoloStone\"}\n");
+                fs.Write(stamp,0,stamp.Length);
+            }
+            string bundleOut=Safety.Child(pkg,"bundle");
             Directory.CreateDirectory(bundleOut);
 
             var clientFiles=plan.Mode==SteamDeckDeployMode.FullInstall
@@ -402,44 +463,48 @@ namespace SoloStone
             void Report(string msg) => progress?.Invoke(new SteamDeckProgress { Message=msg, DoneBytes=doneBytes, TotalBytes=totalBytes });
 
             Report("Copying Steam Deck launcher and mod files…");
-            CopyWithProgress(bundle.SolostonePath,Path.Combine(bundleOut,"solostone"),ref doneBytes,totalBytes,Report,"Copying Steam Deck launcher…",cancel);
-            if(bundle.IconPath!=null) CopyWithProgress(bundle.IconPath,Path.Combine(bundleOut,"solostone.png"),ref doneBytes,totalBytes,Report,"Copying icon…",cancel);
+            CopyWithProgress(bundle.SolostonePath,Safety.Child(bundleOut,"solostone"),ref doneBytes,totalBytes,Report,"Copying Steam Deck launcher…",cancel);
+            if(bundle.IconPath!=null) CopyWithProgress(bundle.IconPath,Safety.Child(bundleOut,"solostone.png"),ref doneBytes,totalBytes,Report,"Copying icon…",cancel);
             if(bundle.SteamArtDir!=null && Directory.Exists(bundle.SteamArtDir)) {
-                string artOut=Path.Combine(bundleOut,"steam-art");
-                foreach(string file in Directory.GetFiles(bundle.SteamArtDir,"*",SearchOption.AllDirectories)) {
+                string artOut=Safety.Child(bundleOut,"steam-art");
+                string artPrefix=NormalizeFolderPath(bundle.SteamArtDir)+Path.DirectorySeparatorChar;
+                foreach(string file in Safety.Tree(bundle.SteamArtDir)) {
                     cancel.ThrowIfCancellationRequested();
-                    string rel=file.Substring(bundle.SteamArtDir.Length+1);
-                    CopyWithProgress(file,Path.Combine(artOut,rel),ref doneBytes,totalBytes,Report,"Copying Steam Deck artwork…",cancel);
+                    string rel=NormalizeRelativePath(file.Substring(artPrefix.Length));
+                    CopyWithProgress(file,Safety.Child(artOut,rel),ref doneBytes,totalBytes,Report,"Copying Steam Deck artwork…",cancel);
                 }
             }
-            CopyWithProgress(bundle.PayloadJsonPath,Path.Combine(bundleOut,"payload.json"),ref doneBytes,totalBytes,Report,"Copying mod manifest…",cancel);
-            if(bundle.ReleaseJsonPath!=null) CopyWithProgress(bundle.ReleaseJsonPath,Path.Combine(bundleOut,"release.json"),ref doneBytes,totalBytes,Report,"Copying release info…",cancel);
+            CopyWithProgress(bundle.PayloadJsonPath,Safety.Child(bundleOut,"payload.json"),ref doneBytes,totalBytes,Report,"Copying mod manifest…",cancel);
+            if(bundle.ReleaseJsonPath!=null) CopyWithProgress(bundle.ReleaseJsonPath,Safety.Child(bundleOut,"release.json"),ref doneBytes,totalBytes,Report,"Copying release info…",cancel);
             string legalBase=bundle.LegalFolder??bundle.AppFolder;
             foreach(string legal in new[]{"NOTICE.txt","NOTICE","LICENSE","LICENSE-ADDITIONAL-PERMISSION.md","SOURCE.txt"}) {
-                string src=Path.Combine(legalBase,legal);
-                if(File.Exists(src)) File.Copy(src,Path.Combine(bundleOut,legal),true);
+                string src=Safety.Child(legalBase,legal);
+                if(File.Exists(src)) { Safety.NoLinks(src); CopyExclusive(src,Safety.Child(bundleOut,legal)); }
             }
             string licDir=Path.Combine(legalBase,"LICENSES");
-            if(Directory.Exists(licDir)) CopyTree(licDir,Path.Combine(bundleOut,"LICENSES"),cancel);
-            string payloadOut=Path.Combine(bundleOut,"payload");
-            foreach(string file in Directory.GetFiles(bundle.PayloadDir,"*",SearchOption.AllDirectories)) {
+            if(Directory.Exists(licDir)) CopyTree(licDir,Safety.Child(bundleOut,"LICENSES"),cancel);
+            string payloadOut=Safety.Child(bundleOut,"payload");
+            string payloadPrefix=NormalizeFolderPath(bundle.PayloadDir)+Path.DirectorySeparatorChar;
+            foreach(string file in Safety.Tree(bundle.PayloadDir)) {
                 cancel.ThrowIfCancellationRequested();
-                string rel=file.Substring(bundle.PayloadDir.Length+1);
-                CopyWithProgress(file,Path.Combine(payloadOut,rel),ref doneBytes,totalBytes,Report,"Copying mod files…",cancel);
+                string rel=NormalizeRelativePath(file.Substring(payloadPrefix.Length));
+                CopyWithProgress(file,Safety.Child(payloadOut,rel),ref doneBytes,totalBytes,Report,"Copying mod files…",cancel);
             }
 
             if(plan.Mode==SteamDeckDeployMode.FullInstall) {
-                string clientOut=Path.Combine(pkg,"client");
+                string clientOut=Safety.Child(pkg,"client");
                 int index=0;
                 foreach(var f in clientFiles) {
                     cancel.ThrowIfCancellationRequested();
                     index++;
-                    string dst=Path.Combine(clientOut,f.Relative.Replace('/',Path.DirectorySeparatorChar));
+                    ValidateRelativePath(f.Relative);
+                    string dst=Safety.Child(clientOut,f.Relative);
                     string msg="Copying game file "+index+" of "+clientFiles.Length+": "+f.Relative;
                     if(IsIdentityFile(f.Relative)) {
                         Directory.CreateDirectory(Path.GetDirectoryName(dst));
                         byte[] unpatched=RestoreOriginalIdentity(f.Relative,File.ReadAllBytes(f.FullPath));
-                        File.WriteAllBytes(dst,unpatched);
+                        using(var outStream=new FileStream(dst,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                            outStream.Write(unpatched,0,unpatched.Length);
                         doneBytes+=unpatched.Length;
                         Report(msg);
                     } else {
@@ -452,10 +517,11 @@ namespace SoloStone
             if(plan.IncludeSaves && exportSavesZip!=null) {
                 cancel.ThrowIfCancellationRequested();
                 Report("Exporting saves…");
-                string savesDir=Path.Combine(pkg,"saves");
+                string savesDir=Safety.Child(pkg,"saves");
                 Directory.CreateDirectory(savesDir);
-                string savesZip=Path.Combine(savesDir,"solostone-saves.zip");
+                string savesZip=Safety.Child(savesDir,"solostone-saves.zip");
                 exportSavesZip(savesZip);
+                Safety.NoLinks(savesZip);
                 savesSha=Hashes.FileHash(savesZip);
             }
 
@@ -467,14 +533,15 @@ namespace SoloStone
                 HasClient=plan.Mode==SteamDeckDeployMode.FullInstall,
                 HasSaves=savesSha!=null,
                 SolostoneSha256=bundle.SolostoneSha256,
-                PayloadJsonSha256=Hashes.FileHash(Path.Combine(bundleOut,"payload.json")),
+                PayloadJsonSha256=Hashes.FileHash(Safety.Child(bundleOut,"payload.json")),
                 SavesZipSha256=savesSha,
             };
-            Json.Save(Path.Combine(pkg,"package.json"),manifest);
+            Json.Save(Safety.Child(pkg,"package.json"),manifest);
             // LF line endings are required for bash and KDE .desktop execution on SteamOS.
-            WriteUtf8Lf(Path.Combine(pkg,InstallScriptName),BuildInstallScript());
-            WriteUtf8Lf(Path.Combine(pkg,DesktopFileName),BuildDesktopEntry());
-            WriteUtf8Lf(Path.Combine(pkg,ReadmeFileName),BuildReadme(manifest));
+            WriteUtf8Lf(Safety.Child(pkg,InstallScriptName),BuildInstallScript());
+            WriteUtf8Lf(Safety.Child(pkg,DesktopFileName),BuildDesktopEntry());
+            WriteUtf8Lf(Safety.Child(pkg,ReadmeFileName),BuildReadme(manifest));
+            if(File.Exists(marker)) File.Delete(marker);
             Report("Steam Deck package ready: "+pkg);
             return new SteamDeckExportResult {
                 PackageDir=pkg,
@@ -487,32 +554,109 @@ namespace SoloStone
         public static string BuildInstallScript() => string.Join("\n", new[] {
             "#!/bin/bash",
             "set -euo pipefail",
+            "pause_and_exit() {",
+            "  local code=\"${1:-1}\"",
+            "  echo \"\"",
+            "  read -r -p \"Press Enter to close...\" _ || true",
+            "  exit \"$code\"",
+            "}",
+            "on_err() {",
+            "  local code=$?",
+            "  echo \"\" >&2",
+            "  echo \"ERROR: Setup did not finish (step exited with code $code). Nothing else was run.\" >&2",
+            "  pause_and_exit \"$code\"",
+            "}",
+            "trap on_err ERR",
             "HERE=\"$(cd \"$(dirname \"$0\")\" && pwd)\"",
             "LAUNCHER_DIR=\"$HOME/Games/SoloStone/launcher\"",
             "BUNDLE=\"$HERE/bundle\"",
+            "MANIFEST=\"$HERE/package.json\"",
             "SAVES=\"$HERE/saves/solostone-saves.zip\"",
             "CLIENT=\"$HERE/client\"",
-            "CONFIG=\"${XDG_CONFIG_HOME:-$HOME/.config}/solostone/linux.json\"",
             "echo \"=== SoloStone Steam Deck Installer ===\"",
             "echo \"\"",
-            "if [ ! -f \"$BUNDLE/solostone\" ]; then",
-            "  echo \"ERROR: Missing bundle/solostone next to this script.\" >&2",
-            "  read -r -p \"Press Enter to close...\" _",
-            "  exit 1",
+            "if [ ! -f \"$MANIFEST\" ] || [ ! -f \"$BUNDLE/solostone\" ] || [ ! -f \"$BUNDLE/payload.json\" ]; then",
+            "  echo \"ERROR: This SoloStone package is incomplete (missing package.json, bundle/solostone, or bundle/payload.json).\" >&2",
+            "  pause_and_exit 1",
             "fi",
+            "if ! command -v python3 >/dev/null 2>&1; then",
+            "  echo \"ERROR: python3 is required to verify this package before installing.\" >&2",
+            "  pause_and_exit 1",
+            "fi",
+            "PKG_INFO=\"$(python3 - \"$HERE\" <<'PY'",
+            "import hashlib, json, os, sys",
+            "here = sys.argv[1]",
+            "def sha256(path):",
+            "    h = hashlib.sha256()",
+            "    with open(path, 'rb') as f:",
+            "        for chunk in iter(lambda: f.read(1024 * 1024), b''):",
+            "            h.update(chunk)",
+            "    return h.hexdigest().upper()",
+            "with open(os.path.join(here, 'package.json'), 'r', encoding='utf-8') as f:",
+            "    m = json.load(f)",
+            "if m.get('schema') != 1:",
+            "    raise SystemExit('ERROR: Unsupported package.json schema.')",
+            "mode = m.get('mode')",
+            "has_client = bool(m.get('hasClient'))",
+            "has_saves = bool(m.get('hasSaves'))",
+            "if mode not in ('full', 'update') or has_client != (mode == 'full'):",
+            "    raise SystemExit('ERROR: package.json mode and hasClient flags do not match.')",
+            "bin_path = os.path.join(here, 'bundle', 'solostone')",
+            "pay_path = os.path.join(here, 'bundle', 'payload.json')",
+            "sav_path = os.path.join(here, 'saves', 'solostone-saves.zip')",
+            "for p in (bin_path, pay_path):",
+            "    if os.path.islink(p) or not os.path.isfile(p):",
+            "        raise SystemExit('ERROR: Missing or linked bundle file: ' + p)",
+            "if sha256(bin_path) != str(m.get('solostoneSha256', '')).upper():",
+            "    raise SystemExit('ERROR: bundle/solostone failed integrity verification.')",
+            "if sha256(pay_path) != str(m.get('payloadJsonSha256', '')).upper():",
+            "    raise SystemExit('ERROR: bundle/payload.json failed integrity verification.')",
+            "if has_saves:",
+            "    if os.path.islink(sav_path) or not os.path.isfile(sav_path):",
+            "        raise SystemExit('ERROR: Expected saves/solostone-saves.zip is missing or linked.')",
+            "    if sha256(sav_path) != str(m.get('savesZipSha256', '')).upper():",
+            "        raise SystemExit('ERROR: saves/solostone-saves.zip failed integrity verification.')",
+            "elif os.path.exists(sav_path):",
+            "    raise SystemExit('ERROR: Found an unexpected saves/solostone-saves.zip even though hasSaves is false.')",
+            "client_dir = os.path.join(here, 'client')",
+            "if has_client and (os.path.islink(client_dir) or not os.path.isdir(client_dir)):",
+            "    raise SystemExit('ERROR: Full Install package is missing its client/ folder.')",
+            "print(f'{mode}|{1 if has_saves else 0}')",
+            "PY",
+            ")\"",
+            "MODE=\"${PKG_INFO%%|*}\" ",
+            "HAS_SAVES=\"${PKG_INFO##*|}\" ",
+            "MODE=\"${MODE// /}\"",
+            "HAS_SAVES=\"${HAS_SAVES// /}\"",
+            "chmod 755 \"$BUNDLE/solostone\"",
+            "PROBE_JSON=\"$(\"$BUNDLE/solostone\" deck-probe --json)\"",
+            "IS_INSTALLED=\"$(python3 -c 'import json,sys; print(\"1\" if json.loads(sys.argv[1]).get(\"installed\") else \"0\")' \"$PROBE_JSON\")\"",
             "SAVES_ARGS=()",
-            "if [ -f \"$SAVES\" ]; then",
+            "if [ \"$HAS_SAVES\" = \"1\" ]; then",
+            "  echo \"Note: This package will REPLACE your Deck saves and settings with the included backup (your current Deck saves are backed up first).\"",
+            "  echo \"\"",
             "  SAVES_ARGS=(--saves \"$SAVES\")",
             "fi",
-            "if [ -f \"$CONFIG\" ] && [ -x \"$LAUNCHER_DIR/solostone\" ]; then",
-            "  echo \"Existing SoloStone installation detected — updating in place (your client and saves are kept)...\"",
+            "if [ \"$IS_INSTALLED\" = \"1\" ]; then",
+            "  if [ \"$MODE\" = \"full\" ]; then",
+            "    echo \"ERROR: SoloStone is already installed on this Steam Deck.\" >&2",
+            "    echo \"This Full Install package will not overwrite your existing game client.\" >&2",
+            "    echo \"To update SoloStone while keeping your client and saves, export an Update Only package.\" >&2",
+            "    echo \"To replace the game client completely, run: $LAUNCHER_DIR/solostone uninstall\" >&2",
+            "    pause_and_exit 1",
+            "  fi",
+            "  if [ ! -x \"$LAUNCHER_DIR/solostone\" ]; then",
+            "    mkdir -p \"$LAUNCHER_DIR\"",
+            "    cp -a \"$BUNDLE/.\" \"$LAUNCHER_DIR/\"",
+            "    chmod 755 \"$LAUNCHER_DIR/solostone\"",
+            "  fi",
+            "  echo \"Updating SoloStone in place (keeping your Hearthstone client)...\"",
             "  \"$LAUNCHER_DIR/solostone\" update --from \"$BUNDLE\" \"${SAVES_ARGS[@]}\"",
             "else",
-            "  if [ ! -d \"$CLIENT\" ]; then",
+            "  if [ \"$MODE\" != \"full\" ] || [ ! -d \"$CLIENT\" ]; then",
             "    echo \"ERROR: No existing SoloStone install was found and this package is update-only (no client/ folder).\" >&2",
             "    echo \"Export a Full Install package first (with a Windows Hearthstone folder).\" >&2",
-            "    read -r -p \"Press Enter to close...\" _",
-            "    exit 1",
+            "    pause_and_exit 1",
             "  fi",
             "  mkdir -p \"$LAUNCHER_DIR\"",
             "  cp -a \"$BUNDLE/.\" \"$LAUNCHER_DIR/\"",
@@ -521,10 +665,10 @@ namespace SoloStone
             "  \"$LAUNCHER_DIR/solostone\" setup --steam-deck --source \"$CLIENT\" \"${SAVES_ARGS[@]}\"",
             "fi",
             "echo \"\"",
-            "echo \"Done! Switch back to Gaming Mode, open SoloStone under Non-Steam Games,\"",
-            "echo \"and set its Controller Layout to Valve's \\\"Mouse Only\\\" template.\"",
-            "echo \"\"",
-            "read -r -p \"Press Enter to close...\" _",
+            "echo \"Done! Return to Gaming Mode, open SoloStone under Non-Steam Games,\"",
+            "echo \"tap the Controller icon -> Current Layout -> Templates -> Mouse Only.\"",
+            "echo \"(Right trackpad moves the mouse, R2 clicks, L2 right-clicks. Leave Steam compatibility settings unchanged.)\"",
+            "pause_and_exit 0",
             ""
         });
 
@@ -544,47 +688,68 @@ namespace SoloStone
                 "SoloStone for Steam Deck ("+(manifest.HasClient?"Full Install":"Update Only")+")",
                 "SoloStone version: "+(manifest.ReleaseVersion??"unknown"),
                 "Hearthstone client version: "+(manifest.ClientVersion??"Windows"),
-                manifest.HasSaves?"Includes your saves (backed up before import).":"Does not include saves.",
+                manifest.HasSaves?"Includes saves: installing REPLACES Deck saves and settings (current Deck saves are backed up first).":"Does not include saves.",
                 "",
                 "How to install on your Steam Deck:",
                 "1. Move this entire "+PackageFolderName+" folder to your Steam Deck:",
-                "   - USB drive / microSD card: plug it into your Deck in Desktop Mode.",
-                "   - LocalSend: send this folder to your Deck in Desktop Mode (saves to Downloads).",
+                "   - USB drive / microSD card: plug it into your Deck in Desktop Mode (uses ~14 GB total).",
+                "   - LocalSend: send this folder to your Deck in Desktop Mode (saves to Downloads; needs ~27 GB free during first install).",
                 "2. Open the "+PackageFolderName+" folder in Dolphin (file manager) and double-click:",
                 "   \"Install SoloStone on Steam Deck.desktop\"",
-                "   (If it asks, allow running it. Or right-click inside the folder -> Open Terminal Here, and run:",
-                "    bash install-on-deck.sh)",
-                "3. Return to Gaming Mode, open SoloStone under Non-Steam Games,",
-                "   and set its Controller Layout to Valve's \"Mouse Only\" template.",
+                "   - If KDE asks whether to run it, click \"Execute\" or \"Allow Executing\".",
+                "   - If it opens as a text file instead, right-click empty space in the folder -> Open Terminal Here, and run:",
+                "     bash install-on-deck.sh",
+                "3. Return to Gaming Mode and configure the controller once:",
+                "   - Open SoloStone under Library -> Non-Steam Games.",
+                "   - Tap the Controller icon -> Current Layout -> Templates -> \"Mouse Only\".",
+                "   - Right trackpad moves the mouse, R2 clicks, L2 right-clicks.",
+                "   - Leave Steam's Compatibility / Force Proton setting unchanged.",
                 "",
-                "Tip: To update later, plug the Deck into the same Wi-Fi and use SSH in the SoloStone launcher",
-                "for 1-click updates, or export an Update Only package.",
+                "Tip: To update later, connect your Deck to the same Wi-Fi and use SoloStone's launcher",
+                "for 1-click Wi-Fi updates, or export an Update Only package.",
                 ""
             };
             return string.Join("\n",lines);
         }
 
-        static void WriteUtf8Lf(string path, string content) => File.WriteAllText(path,content.Replace("\r\n","\n"),new UTF8Encoding(false));
+        static void WriteUtf8Lf(string path, string content) {
+            Safety.NoLinks(path);
+            string tmp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            File.WriteAllText(tmp,content.Replace("\r\n","\n"),new UTF8Encoding(false));
+            if(File.Exists(path)) File.Delete(path);
+            File.Move(tmp,path);
+        }
+
+        static void CopyExclusive(string source, string destination) {
+            Safety.NoLinks(source);
+            Safety.NoLinks(destination);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination));
+            using(var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                input.CopyTo(output);
+        }
 
         static void CopyTree(string source, string destination, CancellationToken cancel) {
+            Safety.NoLinks(source);
+            Safety.NoLinks(destination);
             Directory.CreateDirectory(destination);
-            foreach(string dir in Directory.GetDirectories(source,"*",SearchOption.AllDirectories))
-                Directory.CreateDirectory(Path.Combine(destination,dir.Substring(source.Length+1)));
-            foreach(string file in Directory.GetFiles(source,"*",SearchOption.AllDirectories)) {
+            string prefix=NormalizeFolderPath(source)+Path.DirectorySeparatorChar;
+            foreach(string file in Safety.Tree(source)) {
                 cancel.ThrowIfCancellationRequested();
-                string rel=file.Substring(source.Length+1);
-                string dst=Path.Combine(destination,rel);
-                Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                File.Copy(file,dst,true);
+                string rel=NormalizeRelativePath(file.Substring(prefix.Length));
+                string dst=Safety.Child(destination,rel);
+                CopyExclusive(file,dst);
             }
         }
 
         static void CopyWithProgress(string source, string destination, ref long doneBytes, long totalBytes, Action<string> report, string message, CancellationToken cancel) {
+            Safety.NoLinks(source);
+            Safety.NoLinks(destination);
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
             var buffer=new byte[1024*1024];
             long lastReport=0;
             using(var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read))
-            using(var output=new FileStream(destination,FileMode.Create,FileAccess.Write,FileShare.None)) {
+            using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                 int read;
                 while((read=input.Read(buffer,0,buffer.Length))>0) {
                     cancel.ThrowIfCancellationRequested();

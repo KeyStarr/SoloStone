@@ -61,22 +61,29 @@ Options:
   --host <host>      Steam Deck hostname or IP (deploy-deck; default: steamdeck.local).
   --port <port>      Steam Deck SSH port (deploy-deck; default: 22).
   --user <user>      Steam Deck SSH user (deploy-deck; default: deck).
-  --password <pass>  SSH password (deploy-deck; or set SOLOSTONE_DECK_PASSWORD, or enter interactively).
+  --password <pass>  SSH password (avoid on shared systems; prefer SOLOSTONE_DECK_PASSWORD or hidden prompt).
   --key <path>       SSH private key file (deploy-deck).
+  --key-passphrase <p>
+                     Passphrase for an encrypted SSH private key (or set SOLOSTONE_DECK_KEY_PASSPHRASE).
   --update-only      Update mod and launcher only, keeping Deck client and saves (export-deck, deploy-deck).
   --full             Force Full Install copying the game client (export-deck, deploy-deck).
-  --include-saves    Include your local SoloStone saves in export-deck or deploy-deck.
+  --include-saves    Include your local SoloStone saves (replaces Deck saves; backs up Deck saves first).
   --trust-host-key   Accept a first-time Steam Deck SSH host key without prompting (changed keys still prompt).
   --accept-warning   Continue past a client warning (setup, play).
   --json             Machine-readable output (status, check-client, deck-probe).
   --desktop          No terminal (play only; the applications-menu entry uses it): a notification when the game
-                     starts, dialogs for errors and client warnings, and the messages in ~/.local/state/solostone/launcher.log.";
+                     starts, dialogs for errors and client warnings, and the messages in ~/.local/state/solostone/launcher.log.
+
+Steam Deck examples:
+  First install (USB drive):   solostone export-deck --out /run/media/deck/USB
+  First install (over Wi-Fi):  solostone deploy-deck --host steamdeck.local --full
+  Update later (over Wi-Fi):   solostone deploy-deck --host steamdeck.local --update-only";
 
         internal static int Main(string[] args) => RunCli(args,prefix=>new LinuxUpdateHost(prefix));
 
         internal static int RunCli(string[] args,Func<WinePrefix,IUpdateHost> updateHost) {
             string command="play", source=null, prefixPath=null, wine=null, backupId=null, file=null, outPath=null, fromDir=null, savesZip=null, protonArg=null, steamDir=null;
-            string host=null, user=null, password=null, keyPath=null;
+            string host=null, user=null, password=null, keyPath=null, keyPassphrase=null;
             int? port=null;
             bool json=false, acceptWarning=false, deleteSaves=false, desktop=false, steamDeck=false;
             bool updateOnly=false, fullInstall=false, includeSaves=false, trustHostKey=false;
@@ -103,6 +110,7 @@ Options:
                     case "--user": user=value("--user"); break;
                     case "--password": password=value("--password"); break;
                     case "--key": keyPath=value("--key"); break;
+                    case "--key-passphrase": keyPassphrase=value("--key-passphrase"); break;
                     case "--id": backupId=value("--id"); break;
                     case "--file": file=value("--file"); break;
                     case "--out": outPath=value("--out"); break;
@@ -133,17 +141,19 @@ Options:
                 if(command=="export-deck" && string.IsNullOrWhiteSpace(outPath)) throw new InvalidOperationException("Use export-deck --out <folder>.");
                 if(updateOnly && fullInstall) throw new InvalidOperationException("Use either --update-only or --full, not both.");
                 if((updateOnly || fullInstall || includeSaves) && command!="export-deck" && command!="deploy-deck") throw new InvalidOperationException("--update-only, --full and --include-saves are only valid with export-deck or deploy-deck.");
-                if((host!=null || port!=null || user!=null || password!=null || keyPath!=null || trustHostKey) && command!="deploy-deck") throw new InvalidOperationException("--host, --port, --user, --password, --key and --trust-host-key are only valid with deploy-deck.");
+                if((host!=null || port!=null || user!=null || password!=null || keyPath!=null || keyPassphrase!=null || trustHostKey) && command!="deploy-deck") throw new InvalidOperationException("--host, --port, --user, --password, --key, --key-passphrase and --trust-host-key are only valid with deploy-deck.");
                 if(command=="restore-saves" && (file==null)==(backupId==null)) throw new InvalidOperationException("Use restore-saves --file <file> or --id <backup id>, not both.");
                 if(desktop && command!="play") throw new InvalidOperationException("--desktop is only valid with play.");
                 bool steamLaunched=command=="play" && !desktop && !json && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SteamGameId"));
                 bool uiDesktop=desktop || steamLaunched;
                 if(uiDesktop) { var log=Desktop.OpenLog(); progress=line=>log(LinuxMessages.Adapt(line)); }
                 if(command=="play" && !uiDesktop && !json) Console.Error.WriteLine(Texts.FreeNoticeWithUrl);
-                var deckOpts=new DeckCliOptions { Host=host, Port=port, User=user, Password=password, KeyPath=keyPath, UpdateOnly=updateOnly, FullInstall=fullInstall, IncludeSaves=includeSaves, TrustHostKey=trustHostKey };
+                var deckOpts=new DeckCliOptions { Host=host, Port=port, User=user, Password=password, KeyPath=keyPath, KeyPassphrase=keyPassphrase, UpdateOnly=updateOnly, FullInstall=fullInstall, IncludeSaves=includeSaves, TrustHostKey=trustHostKey };
                 return Run(command,source,prefixPath,wine,backupId,file,outPath,fromDir,savesZip,protonArg,steamDir,steamDeck,json,acceptWarning,deleteSaves,progress,uiDesktop,updateHost,deckOpts);
             } catch(Exception e) {
-                string message=LinuxMessages.Adapt(Messages.Friendly(e));
+                string message=command=="deploy-deck"
+                    ? LinuxMessages.Adapt(SteamDeckSshClient.FriendlyError(e,host??"steamdeck.local"))
+                    : LinuxMessages.Adapt(Messages.Friendly(e));
                 if(desktop || (command=="play" && !json && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SteamGameId")))) { progress(message); Desktop.Error(message,Icon); }
                 else Console.Error.WriteLine(message);
                 return e is IOException || e is UnauthorizedAccessException ? 5 : 1;
@@ -152,7 +162,7 @@ Options:
 
         internal sealed class DeckCliOptions
         {
-            public string Host, User, Password, KeyPath;
+            public string Host, User, Password, KeyPath, KeyPassphrase;
             public int? Port;
             public bool UpdateOnly, FullInstall, IncludeSaves, TrustHostKey;
         }
@@ -255,14 +265,20 @@ Options:
                     if(prefix.InstallDxvk(bundle)) progress("Installed DXVK in SoloStone's Wine prefix.");
                     prefix.InstallImguiFont(bundle);
                     if(savesZip!=null) {
-                        progress("Importing saves…");
+                        string pendingSave=SteamDeckIntegration.PendingSaveProblem(prefix.SaveRoot);
+                        if(pendingSave!=null) throw new InvalidOperationException(pendingSave);
+                        progress("Importing saves (replacing any existing saves; previous saves are backed up first)…");
                         progress(engine.RestoreSavesFromFile(Path.GetFullPath(savesZip)).Message);
+                        progress("SOLOSTONE_SAVES_REPLACED");
                     }
                     try { DesktopEntry.Write(Environment.ProcessPath,Icon); progress("Added SoloStone to your applications menu."); }
                     catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { progress("SoloStone could not add itself to your applications menu: "+e.Message); }
                     if(prefix.Proton!=null && prefix.Proton.DeckMode) {
-                        SteamDeckIntegration.AddToSteam(Environment.ProcessPath,progress,DesktopEntry.FilePath,prefix.Proton.SteamRoot,bundle);
-                        progress("Setup complete. In Steam Game Mode, open SoloStone and set Controller Layout to \"Mouse Only\".");
+                        bool shortcutOk=SteamDeckIntegration.AddToSteam(Environment.ProcessPath,progress,DesktopEntry.FilePath,prefix.Proton.SteamRoot,bundle);
+                        if(shortcutOk)
+                            progress("Setup complete. In Steam Game Mode, open SoloStone -> Controller icon -> Current Layout -> Templates -> \"Mouse Only\".");
+                        else
+                            progress("Setup complete, but the Steam shortcut was not added automatically. Add "+Environment.ProcessPath+" as a Non-Steam Game in Steam.");
                     } else {
                         progress("Setup complete. Start SoloStone from your applications menu, or with: solostone play");
                     }
@@ -365,13 +381,23 @@ Options:
             if(!string.IsNullOrWhiteSpace(opts.KeyPath)) settings.KeyPath=Path.GetFullPath(opts.KeyPath);
             settings.Save(configDir);
 
-            bool useKey=!string.IsNullOrWhiteSpace(opts.KeyPath) || (opts.Password==null && !string.IsNullOrWhiteSpace(settings.KeyPath));
-            string password=opts.Password;
-            if(!useKey && password==null) {
-                password=Environment.GetEnvironmentVariable("SOLOSTONE_DECK_PASSWORD");
+            string envPassword=Environment.GetEnvironmentVariable("SOLOSTONE_DECK_PASSWORD");
+            string envKeyPassphrase=Environment.GetEnvironmentVariable("SOLOSTONE_DECK_KEY_PASSPHRASE");
+            if(opts.Password!=null)
+                Console.Error.WriteLine("Warning: --password can be visible to other users/history. Prefer SOLOSTONE_DECK_PASSWORD or the hidden prompt.");
+            if(opts.KeyPassphrase!=null)
+                Console.Error.WriteLine("Warning: --key-passphrase can be visible to other users/history. Prefer SOLOSTONE_DECK_KEY_PASSPHRASE.");
+
+            // Auth precedence: explicit --key > explicit --password/env password > saved settings.KeyPath > hidden prompt.
+            bool useKey=!string.IsNullOrWhiteSpace(opts.KeyPath)
+                || (opts.Password==null && envPassword==null && !string.IsNullOrWhiteSpace(settings.KeyPath));
+            string password=null;
+            string keyPassphrase=opts.KeyPassphrase??envKeyPassphrase;
+            if(!useKey) {
+                password=opts.Password??envPassword;
                 if(password==null) {
                     if(Console.IsInputRedirected)
-                        throw new InvalidOperationException("No SSH password provided. Pass --password, set SOLOSTONE_DECK_PASSWORD, or pass --key <private key>.");
+                        throw new InvalidOperationException("No SSH password provided. Set SOLOSTONE_DECK_PASSWORD, pass --key <private key>, or run interactively.");
                     password=ReadHiddenPassword("SSH password for "+settings.User+"@"+settings.Host+": ");
                 }
             }
@@ -381,6 +407,7 @@ Options:
                 User=settings.User,
                 Password=password,
                 KeyPath=useKey?settings.KeyPath:null,
+                KeyPassphrase=useKey?keyPassphrase:null,
                 UseKey=useKey,
             };
             bool ConfirmHostKey(HostKeyChallenge challenge) {
@@ -389,6 +416,7 @@ Options:
                     Console.Error.WriteLine("  Algorithm: "+challenge.Algorithm);
                     Console.Error.WriteLine("  Previous:  "+challenge.PreviousFingerprint);
                     Console.Error.WriteLine("  New:       "+challenge.Fingerprint);
+                    Console.Error.WriteLine("  Verify on Deck (Konsole): ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub");
                     if(Console.IsInputRedirected) {
                         Console.Error.WriteLine("Refusing changed host key in non-interactive mode.");
                         return false;
@@ -403,6 +431,7 @@ Options:
                 Console.Error.WriteLine("First-time SSH host key for "+challenge.Host+":"+challenge.Port+":");
                 Console.Error.WriteLine("  Algorithm:   "+challenge.Algorithm);
                 Console.Error.WriteLine("  Fingerprint: "+challenge.Fingerprint);
+                Console.Error.WriteLine("  Verify on Deck (Konsole): ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub");
                 if(Console.IsInputRedirected) {
                     Console.Error.WriteLine("Pass --trust-host-key to accept this first-time key non-interactively.");
                     return false;
@@ -419,17 +448,9 @@ Options:
                 if(opts.IncludeSaves && local.Record==null)
                     throw new InvalidOperationException("No local SoloStone installation was found to export saves from. Omit --include-saves or set up SoloStone first.");
                 var sshClient=new SteamDeckSshClient(configDir);
-                SteamDeckDeployMode mode;
-                if(opts.UpdateOnly) mode=SteamDeckDeployMode.UpdateOnly;
-                else if(opts.FullInstall) mode=SteamDeckDeployMode.FullInstall;
-                else {
-                    progress("Checking "+conn.Host+"…");
-                    var remote=sshClient.Probe(conn,ConfirmHostKey,CancellationToken.None);
-                    mode=local.Record!=null
-                        ? remote.RecommendedMode(local.Record.ClientVersion)
-                        : (remote.Installed?SteamDeckDeployMode.UpdateOnly:SteamDeckDeployMode.FullInstall);
-                    progress("Selected mode: "+(mode==SteamDeckDeployMode.UpdateOnly?"Update Only":"Full Install")+".");
-                }
+                SteamDeckDeployMode? requestedMode=null;
+                if(opts.UpdateOnly) requestedMode=SteamDeckDeployMode.UpdateOnly;
+                else if(opts.FullInstall) requestedMode=SteamDeckDeployMode.FullInstall;
                 Action<string> exportSaves=null;
                 if(opts.IncludeSaves) {
                     var engine=new UpdateEngine(local.Prefix.Root,updateHost(local.Prefix),progress) { MaxSaveSchema=ReleaseInfo.TryRead(bundle)?.SaveSchema };
@@ -437,13 +458,17 @@ Options:
                 }
                 string lastMsg=null;
                 int lastPct=-1;
-                sshClient.Deploy(conn,local.Record,deckBundle,mode,opts.IncludeSaves,exportSaves,ConfirmHostKey,p=>{
+                var deployResult=sshClient.Deploy(conn,local.Record,deckBundle,requestedMode,opts.IncludeSaves,exportSaves,ConfirmHostKey,p=>{
                     if(p==null) return;
                     if(p.Message!=lastMsg || (p.Percent>=0 && p.Percent!=lastPct && p.Percent%5==0)) {
                         lastMsg=p.Message; lastPct=p.Percent;
                         progress(p.Percent>=0?"["+p.Percent+"%] "+p.Message:p.Message);
                     }
                 },CancellationToken.None,externalWindowsClient:externalClient);
+                if(!deployResult.ShortcutAdded) {
+                    Console.Error.WriteLine("Installed, but adding the Steam shortcut failed. Add "+deployResult.LauncherPath+" as a Non-Steam Game manually.");
+                    return 2;
+                }
                 return 0;
             }
         }
@@ -500,6 +525,7 @@ Options:
         }
 
         // Updates SoloStone's mod payload and launcher binary in place while leaving the copied Hearthstone client intact.
+        // Uses a transactional rollback folder so failed writes, launcher sync, or save import restore the prior state.
         internal static int UpdateInPlace(WinePrefix prefix,InstallRecord record,UpdateEngine engine,string fromDir,string savesZip,string launcherDir,Action<string> progress,Action requireIdle=null) {
             (requireIdle??(()=>LinuxHost.RequireIdle(prefix,allowStaleProtonServer:true)))();
             string pending=SteamDeckIntegration.PendingSaveProblem(prefix.SaveRoot);
@@ -508,6 +534,15 @@ Options:
             string payloadDir=Path.Combine(fromDir,"payload");
             if(!File.Exists(payloadJsonPath) || !Directory.Exists(payloadDir))
                 throw new InvalidOperationException("Update bundle is incomplete (missing payload.json or payload folder): "+fromDir);
+
+            // Require valid incoming release metadata and block downgrades / incompatible save schemas before mutating.
+            var releaseInfo=ReleaseInfo.TryRead(fromDir);
+            if(releaseInfo==null)
+                throw new InvalidOperationException("Update bundle is missing a valid release.json (schema 1, SemVer version, saveSchema > 0).");
+            if(!string.IsNullOrEmpty(record.ReleaseVersion) && SemVer.Valid(record.ReleaseVersion)
+                && SemVer.Compare(releaseInfo.Version,record.ReleaseVersion)<0)
+                throw new InvalidOperationException("Refusing to downgrade SoloStone from "+record.ReleaseVersion+" to "+releaseInfo.Version+".");
+
             var incomingPayload=Json.Read<Payload>(payloadJsonPath);
             incomingPayload.Verify(payloadDir);
             string payloadProblem=PayloadRules.Problem(incomingPayload.Files.Keys,record.Files?.Keys);
@@ -515,91 +550,196 @@ Options:
             if(savesZip!=null && !File.Exists(Path.GetFullPath(savesZip)))
                 throw new InvalidOperationException("Save archive not found: "+savesZip);
 
-            // Always back up existing saves before changing the mod payload.
-            if(Directory.Exists(prefix.SaveRoot) && Directory.GetFiles(prefix.SaveRoot,"*",SearchOption.AllDirectories).Length>0) {
-                progress("Backing up existing saves…");
-                progress(engine.BackupNow(record).Message);
+            if(Directory.Exists(prefix.SaveRoot)) {
+                var existingScan=Saves.Scan(prefix.SaveRoot);
+                if(existingScan.Count>0 && existingScan.MaxVersion>releaseInfo.SaveSchema)
+                    throw new InvalidOperationException("Existing saves use schema "+existingScan.MaxVersion+", which is newer than this update supports ("+releaseInfo.SaveSchema+").");
             }
 
-            progress("Updating mod payload…");
-            var oldPayloadFiles=record.Payload?.Files?.Keys??Enumerable.Empty<string>();
-            var newPayloadSet=new HashSet<string>(incomingPayload.Files.Keys,StringComparer.OrdinalIgnoreCase);
-            foreach(var kv in incomingPayload.Files.OrderBy(k=>k.Key,StringComparer.Ordinal)) {
-                string src=Path.Combine(payloadDir,kv.Key.Replace('/',Path.DirectorySeparatorChar));
-                string dst=Path.Combine(record.Client,kv.Key.Replace('/',Path.DirectorySeparatorChar));
-                Safety.NoLinks(dst);
-                Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                string tmp=dst+".solostone-tmp";
-                File.Copy(src,tmp,true);
-                if(!Safety.Same(Hashes.FileHash(tmp),kv.Value)) {
-                    try { File.Delete(tmp); } catch { }
-                    throw new InvalidOperationException("Copied mod file failed hash verification: "+kv.Key);
-                }
-                File.Move(tmp,dst,true);
+            // Validate ALL old and new payload keys for strict containment and link safety before mutating anything.
+            var oldPayloadFiles=(record.Payload?.Files?.Keys??Enumerable.Empty<string>()).ToArray();
+            var validatedNew=new Dictionary<string,string>(StringComparer.Ordinal);
+            foreach(string rel in incomingPayload.Files.Keys) {
+                SteamDeckPackage.ValidateRelativePath(rel);
+                validatedNew[rel]=Safety.Child(record.Client,rel);
             }
-            // Remove obsolete mod files from the previous payload without touching any client file.
+            var newPayloadSet=new HashSet<string>(incomingPayload.Files.Keys,StringComparer.OrdinalIgnoreCase);
+            var obsoleteTargets=new List<(string Rel, string FullPath)>();
             foreach(string oldRel in oldPayloadFiles) {
+                SteamDeckPackage.ValidateRelativePath(oldRel);
+                string oldFull=Safety.Child(record.Client,oldRel);
                 if(newPayloadSet.Contains(oldRel)) continue;
                 if(record.Files!=null && record.Files.ContainsKey(oldRel)) continue;
                 if(PayloadRules.IsClientFile(oldRel)) continue;
-                string stale=Path.Combine(record.Client,oldRel.Replace('/',Path.DirectorySeparatorChar));
-                Safety.NoLinks(stale);
-                if(File.Exists(stale)) File.Delete(stale);
+                obsoleteTargets.Add((oldRel,oldFull));
             }
 
-            var releaseInfo=ReleaseInfo.TryRead(fromDir);
-            record.Payload=incomingPayload;
-            if(releaseInfo!=null && !string.IsNullOrEmpty(releaseInfo.Version)) record.ReleaseVersion=releaseInfo.Version;
-            Json.Save(Path.Combine(record.Root,"install.json"),record);
-
-            // Sync launcher directory files when updating from a separate staging folder.
-            string targetLauncher=Path.GetFullPath(launcherDir).TrimEnd('/');
-            string sourceBundle=Path.GetFullPath(fromDir).TrimEnd('/');
-            if(!string.Equals(targetLauncher,sourceBundle,StringComparison.Ordinal)) {
-                Directory.CreateDirectory(targetLauncher);
-                foreach(string file in new[]{"payload.json","release.json","NOTICE.txt","NOTICE","LICENSE","LICENSE-ADDITIONAL-PERMISSION.md","SOURCE.txt","solostone.png"}) {
-                    string src=Path.Combine(sourceBundle,file);
-                    if(!File.Exists(src)) continue;
-                    string dst=Path.Combine(targetLauncher,file);
-                    File.Copy(src,dst+".solostone-tmp",true);
-                    File.Move(dst+".solostone-tmp",dst,true);
-                }
-                string srcLic=Path.Combine(sourceBundle,"LICENSES");
-                if(Directory.Exists(srcLic)) CopyDirectory(srcLic,Path.Combine(targetLauncher,"LICENSES"));
-                string srcArt=Path.Combine(sourceBundle,"steam-art");
-                if(Directory.Exists(srcArt)) CopyDirectory(srcArt,Path.Combine(targetLauncher,"steam-art"));
-                CopyDirectory(payloadDir,Path.Combine(targetLauncher,"payload"));
-                string srcBin=Path.Combine(sourceBundle,"solostone");
-                string dstBin=Path.Combine(targetLauncher,"solostone");
-                if(File.Exists(srcBin) && (!File.Exists(dstBin) || !Safety.Same(Hashes.FileHash(srcBin),Hashes.FileHash(dstBin)))) {
-                    string tmpBin=dstBin+".solostone-new";
-                    File.Copy(srcBin,tmpBin,true);
-                    TryChmod755(tmpBin);
-                    File.Move(tmpBin,dstBin,true);
-                }
+            // Always back up existing saves before changing the mod payload.
+            string backupLocation=null;
+            if(Directory.Exists(prefix.SaveRoot) && Safety.Tree(prefix.SaveRoot).Any()) {
+                progress("Backing up existing saves…");
+                var backupResult=engine.BackupNow(record);
+                backupLocation=backupResult.BackupDirectory;
+                progress(backupResult.Message);
             }
-            if(prefix.Proton!=null && prefix.Proton.DeckMode) {
-                try { SteamDeckIntegration.InstallSteamArt(Path.Combine(targetLauncher,"solostone"),prefix.Proton.SteamRoot,targetLauncher,progress); } catch { }
+
+            // Snapshot replaced/deleted payload files and install.json for automatic rollback on any error.
+            string rollbackDir=Path.Combine(record.Root,".deck-update-rollback-"+Guid.NewGuid().ToString("N"));
+            Safety.NoLinks(rollbackDir);
+            Directory.CreateDirectory(rollbackDir);
+            string installJsonPath=Path.Combine(record.Root,"install.json");
+            Safety.NoLinks(installJsonPath);
+            string installJsonBackup=Path.Combine(rollbackDir,"install.json.bak");
+            CopyExclusive(installJsonPath,installJsonBackup);
+
+            var backedUpFiles=new List<(string Original, string Backup)>();
+            var newlyCreatedFiles=new List<string>();
+            int? previousMaxSaveSchema=engine.MaxSaveSchema;
+            string previousReleaseVersion=record.ReleaseVersion;
+            Payload previousPayload=record.Payload;
+            bool committed=false;
+
+            try {
+                foreach(var kv in incomingPayload.Files.OrderBy(k=>k.Key,StringComparer.Ordinal)) {
+                    string dst=validatedNew[kv.Key];
+                    if(File.Exists(dst)) {
+                        string bak=Safety.Child(rollbackDir,"payload/"+kv.Key);
+                        CopyExclusive(dst,bak);
+                        backedUpFiles.Add((dst,bak));
+                    } else {
+                        newlyCreatedFiles.Add(dst);
+                    }
+                }
+                foreach(var obs in obsoleteTargets) {
+                    if(File.Exists(obs.FullPath)) {
+                        string bak=Safety.Child(rollbackDir,"obsolete/"+obs.Rel);
+                        CopyExclusive(obs.FullPath,bak);
+                        backedUpFiles.Add((obs.FullPath,bak));
+                    }
+                }
+
+                progress("Updating mod payload…");
+                foreach(var kv in incomingPayload.Files.OrderBy(k=>k.Key,StringComparer.Ordinal)) {
+                    string src=Safety.Child(payloadDir,kv.Key);
+                    string dst=validatedNew[kv.Key];
+                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                    string tmp=dst+"."+Guid.NewGuid().ToString("N")+".solostone-tmp";
+                    Safety.NoLinks(tmp);
+                    CopyExclusive(src,tmp);
+                    if(!Safety.Same(Hashes.FileHash(tmp),kv.Value)) {
+                        try { File.Delete(tmp); } catch { }
+                        throw new InvalidOperationException("Copied mod file failed hash verification: "+kv.Key);
+                    }
+                    Atomic.Publish(tmp,dst);
+                }
+                foreach(var obs in obsoleteTargets) {
+                    if(File.Exists(obs.FullPath)) File.Delete(obs.FullPath);
+                }
+
+                record.Payload=incomingPayload;
+                record.ReleaseVersion=releaseInfo.Version;
+                Json.Save(installJsonPath,record);
+
+                // Sync launcher directory files when updating from a separate staging folder.
+                string targetLauncher=Path.GetFullPath(launcherDir).TrimEnd('/');
+                string sourceBundle=Path.GetFullPath(fromDir).TrimEnd('/');
+                if(!string.Equals(targetLauncher,sourceBundle,StringComparison.Ordinal)) {
+                    Safety.NoLinks(targetLauncher);
+                    Directory.CreateDirectory(targetLauncher);
+                    foreach(string file in new[]{"payload.json","release.json","NOTICE.txt","NOTICE","LICENSE","LICENSE-ADDITIONAL-PERMISSION.md","SOURCE.txt","solostone.png"}) {
+                        string src=Safety.Child(sourceBundle,file);
+                        if(!File.Exists(src)) continue;
+                        string dst=Safety.Child(targetLauncher,file);
+                        string tmp=dst+"."+Guid.NewGuid().ToString("N")+".solostone-tmp";
+                        CopyExclusive(src,tmp);
+                        Atomic.Publish(tmp,dst);
+                    }
+                    string srcLic=Path.Combine(sourceBundle,"LICENSES");
+                    if(Directory.Exists(srcLic)) CopyDirectory(srcLic,Safety.Child(targetLauncher,"LICENSES"));
+                    string srcArt=Path.Combine(sourceBundle,"steam-art");
+                    if(Directory.Exists(srcArt)) CopyDirectory(srcArt,Safety.Child(targetLauncher,"steam-art"));
+                    CopyDirectory(payloadDir,Safety.Child(targetLauncher,"payload"));
+                    string srcBin=Safety.Child(sourceBundle,"solostone");
+                    string dstBin=Safety.Child(targetLauncher,"solostone");
+                    if(File.Exists(srcBin) && (!File.Exists(dstBin) || !Safety.Same(Hashes.FileHash(srcBin),Hashes.FileHash(dstBin)))) {
+                        string tmpBin=dstBin+"."+Guid.NewGuid().ToString("N")+".solostone-new";
+                        CopyExclusive(srcBin,tmpBin);
+                        TryChmod755(tmpBin);
+                        Atomic.Publish(tmpBin,dstBin);
+                    }
+                }
+                if(prefix.Proton!=null && prefix.Proton.DeckMode) {
+                    try { SteamDeckIntegration.InstallSteamArt(Path.Combine(targetLauncher,"solostone"),prefix.Proton.SteamRoot,targetLauncher,progress); } catch { }
+                }
+
+                // Validate incoming save archive against the incoming release's save schema.
+                engine.MaxSaveSchema=releaseInfo.SaveSchema;
+                if(savesZip!=null) {
+                    progress("Importing saves (replacing Deck saves; previous saves are backed up first)…");
+                    progress(engine.RestoreSavesFromFile(Path.GetFullPath(savesZip)).Message);
+                    progress("SOLOSTONE_SAVES_REPLACED");
+                }
+                committed=true;
+            } catch {
+                // Roll back payload files and install.json to leave the installation intact.
+                engine.MaxSaveSchema=previousMaxSaveSchema;
+                record.ReleaseVersion=previousReleaseVersion;
+                record.Payload=previousPayload;
+                foreach(string created in newlyCreatedFiles) {
+                    try { if(File.Exists(created)) File.Delete(created); } catch { }
+                }
+                foreach(var pair in backedUpFiles) {
+                    try {
+                        Directory.CreateDirectory(Path.GetDirectoryName(pair.Original));
+                        string tmp=pair.Original+"."+Guid.NewGuid().ToString("N")+".rollback-tmp";
+                        CopyExclusive(pair.Backup,tmp);
+                        Atomic.Publish(tmp,pair.Original);
+                    } catch { }
+                }
+                try {
+                    string tmp=installJsonPath+"."+Guid.NewGuid().ToString("N")+".rollback-tmp";
+                    CopyExclusive(installJsonBackup,tmp);
+                    Atomic.Publish(tmp,installJsonPath);
+                } catch { }
+                throw;
+            } finally {
+                if(committed) {
+                    try { FsOps.DeleteTree(rollbackDir); } catch { }
+                } else {
+                    try { FsOps.DeleteTree(rollbackDir); } catch { }
+                }
             }
 
             if(savesZip!=null) {
-                progress("Importing saves…");
-                progress(engine.RestoreSavesFromFile(Path.GetFullPath(savesZip)).Message);
+                progress("SoloStone updated to "+record.ReleaseVersion+" (replaced Deck saves; previous saves backed up"+(backupLocation!=null?" at "+backupLocation:"")+").");
+            } else {
+                progress("SoloStone updated to "+record.ReleaseVersion+" (client and saves kept).");
             }
-            progress("SoloStone updated to "+(record.ReleaseVersion??"latest")+" (client and saves kept).");
             return 0;
         }
 
+        static void CopyExclusive(string source,string destination) {
+            Safety.NoLinks(source);
+            Safety.NoLinks(destination);
+            Directory.CreateDirectory(Path.GetDirectoryName(destination));
+            using(var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                input.CopyTo(output);
+        }
+
         static void CopyDirectory(string source,string destination) {
+            Safety.NoLinks(source);
+            Safety.NoLinks(destination);
             Directory.CreateDirectory(destination);
-            foreach(string dir in Directory.GetDirectories(source,"*",SearchOption.AllDirectories))
-                Directory.CreateDirectory(Path.Combine(destination,dir.Substring(source.Length+1)));
-            foreach(string file in Directory.GetFiles(source,"*",SearchOption.AllDirectories)) {
-                string rel=file.Substring(source.Length+1);
-                string dst=Path.Combine(destination,rel);
+            string prefix=source.TrimEnd('/')+"/";
+            foreach(string file in Safety.Tree(source)) {
+                string rawRel=file.Substring(prefix.Length);
+                string rel=SteamDeckPackage.NormalizeRelativePath(rawRel);
+                string dst=Safety.Child(destination,rel);
                 Directory.CreateDirectory(Path.GetDirectoryName(dst));
-                File.Copy(file,dst+".solostone-tmp",true);
-                File.Move(dst+".solostone-tmp",dst,true);
+                string tmp=dst+"."+Guid.NewGuid().ToString("N")+".solostone-tmp";
+                CopyExclusive(file,tmp);
+                Atomic.Publish(tmp,dst);
             }
         }
 

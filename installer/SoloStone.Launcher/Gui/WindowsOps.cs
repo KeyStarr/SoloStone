@@ -169,23 +169,29 @@ namespace SoloStone
         public void SaveSettings(SteamDeckSettings settings) => settings.Save(root);
         public string LocalClientVersion() => File.Exists(Path.Combine(root, "install.json")) ? InstallRecord.Load(root).ClientVersion : "";
         public SteamDeckExportPlan PlanExport(string folder, SteamDeckDeployMode mode, bool includeSaves, string externalWindowsClient = null) {
-            var record = InstallRecord.Load(root);
-            var deckBundle = SteamDeckBundle.Load(bundle);
-            return SteamDeckPackage.Plan(folder, record, deckBundle, WindowsHost.SaveRoot, WindowsHost.RegisteredFolders(), mode, includeSaves, externalWindowsClient: externalWindowsClient);
+            using (Program.OpenLease(root)) {
+                var record = InstallRecord.Load(root);
+                var deckBundle = SteamDeckBundle.Load(bundle);
+                return SteamDeckPackage.Plan(folder, record, deckBundle, WindowsHost.SaveRoot, WindowsHost.RegisteredFolders(), mode, includeSaves, externalWindowsClient: externalWindowsClient);
+            }
         }
         public SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel) {
-            var record = InstallRecord.Load(root);
-            var deckBundle = SteamDeckBundle.Load(bundle);
-            var engine = new UpdateEngine(root, new WindowsUpdateHost(root));
-            return SteamDeckPackage.Export(plan, record, deckBundle, zip => engine.BackupSavesToFile(record, zip), progress, cancel);
+            using (Program.OpenLease(root)) {
+                var record = InstallRecord.Load(root);
+                var deckBundle = SteamDeckBundle.Load(bundle);
+                var engine = new UpdateEngine(root, new WindowsUpdateHost(root));
+                return SteamDeckPackage.Export(plan, record, deckBundle, zip => engine.BackupSavesToFile(record, zip), progress, cancel);
+            }
         }
         public SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel)
             => new SteamDeckSshClient(root).Probe(conn, confirmHostKey, cancel);
-        public void DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode mode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null) {
-            var record = InstallRecord.Load(root);
-            var deckBundle = SteamDeckBundle.Load(bundle);
-            var engine = new UpdateEngine(root, new WindowsUpdateHost(root));
-            new SteamDeckSshClient(root).Deploy(conn, record, deckBundle, mode, includeSaves, zip => engine.BackupSavesToFile(record, zip), confirmHostKey, progress, cancel, externalWindowsClient: externalWindowsClient);
+        public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null) {
+            using (Program.OpenLease(root)) {
+                var record = InstallRecord.Load(root);
+                var deckBundle = SteamDeckBundle.Load(bundle);
+                var engine = new UpdateEngine(root, new WindowsUpdateHost(root));
+                return new SteamDeckSshClient(root).Deploy(conn, record, deckBundle, requestedMode, includeSaves, zip => engine.BackupSavesToFile(record, zip), confirmHostKey, progress, cancel, externalWindowsClient: externalWindowsClient);
+            }
         }
     }
 }

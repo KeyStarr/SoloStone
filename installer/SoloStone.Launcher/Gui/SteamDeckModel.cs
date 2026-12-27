@@ -17,10 +17,10 @@ namespace SoloStone
         SteamDeckExportPlan PlanExport(string folder, SteamDeckDeployMode mode, bool includeSaves, string externalWindowsClient = null);
         SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel);
         SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel);
-        void DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode mode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null);
+        SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null);
     }
 
-    // Pure state machine for the Steam Deck deployment dialog (SSH deploy/update and USB/LocalSend export).
+    // Pure state machine for the Steam Deck deployment dialog (Wi-Fi install/update and USB/LocalSend export).
     public sealed class SteamDeckModel
     {
         public bool RequiresExternalClient { get; set; }
@@ -33,10 +33,13 @@ namespace SoloStone
         public string User { get; set; } = "deck";
         public string Password { get; set; } = "";
         public string KeyPath { get; set; } = "";
+        public string KeyPassphrase { get; set; } = "";
         public bool UseKey { get; set; }
+        public bool AdvancedExpanded { get; set; }
         public SteamDeckModeChoice SshModeChoice { get; set; } = SteamDeckModeChoice.Auto;
         public bool SshIncludeSaves { get; set; }
         public SteamDeckRemoteStatus RemoteStatus { get; set; }
+        public bool LastShortcutMissing { get; set; }
 
         public string ExportFolder { get; set; } = "";
         public SteamDeckDeployMode ExportMode { get; set; } = SteamDeckDeployMode.FullInstall;
@@ -51,19 +54,16 @@ namespace SoloStone
         public string StatusText { get; set; } = "";
         public string ErrorText { get; set; } = "";
         public string SuccessText { get; set; } = "";
+        public string WarningText { get; set; } = "";
+
+        public bool HasCheckedDeck => RemoteStatus != null && RemoteStatus.Reachable;
 
         public SteamDeckDeployMode EffectiveSshMode {
             get {
                 if (SshModeChoice == SteamDeckModeChoice.FullInstall) return SteamDeckDeployMode.FullInstall;
                 if (SshModeChoice == SteamDeckModeChoice.UpdateOnly) return SteamDeckDeployMode.UpdateOnly;
-                if (RequiresExternalClient) {
-                    return RemoteStatus != null && RemoteStatus.Reachable
-                        ? (RemoteStatus.Installed ? SteamDeckDeployMode.UpdateOnly : SteamDeckDeployMode.FullInstall)
-                        : SteamDeckDeployMode.UpdateOnly;
-                }
-                return RemoteStatus != null && RemoteStatus.Reachable
-                    ? RemoteStatus.RecommendedMode(LocalClientVersion)
-                    : SteamDeckDeployMode.FullInstall;
+                if (HasCheckedDeck) return RemoteStatus.RecommendedMode(LocalClientVersion);
+                return RequiresExternalClient ? SteamDeckDeployMode.UpdateOnly : SteamDeckDeployMode.FullInstall;
             }
         }
 
@@ -73,45 +73,76 @@ namespace SoloStone
 
         public bool BundleReady => string.IsNullOrEmpty(BundleProblem);
         public bool HasSshTarget => !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(User) && Port > 0 && Port <= 65535;
-        public bool HasSshAuth => UseKey ? !string.IsNullOrWhiteSpace(KeyPath) : true;
+        public bool HasSshAuth => UseKey ? !string.IsNullOrWhiteSpace(KeyPath) : !string.IsNullOrEmpty(Password);
         public bool CanProbe => !Busy && HasSshTarget && HasSshAuth;
+
+        public string RemoteBlockingProblem {
+            get {
+                if (!HasCheckedDeck) return null;
+                if (RemoteStatus.Running)
+                    return "SoloStone or Hearthstone is currently running on your Steam Deck. Quit it first, then check again.";
+                if (!string.IsNullOrEmpty(RemoteStatus.PendingSaveProblem))
+                    return RemoteStatus.PendingSaveProblem;
+                if (!RemoteStatus.BwrapFound)
+                    return "A required SteamOS component (bubblewrap) was not found on this Steam Deck.";
+                if (EffectiveSshMode == SteamDeckDeployMode.FullInstall && RemoteStatus.Installed)
+                    return "SoloStone is already installed on this Steam Deck. Choose Update Only to keep your client and saves, or uninstall SoloStone on the Deck first to replace the game client.";
+                if (EffectiveSshMode == SteamDeckDeployMode.UpdateOnly && !RemoteStatus.Installed)
+                    return "SoloStone is not installed on this Steam Deck yet. Choose Full Install.";
+                if (EffectiveSshMode == SteamDeckDeployMode.FullInstall && !RemoteStatus.ProtonFound)
+                    return "Proton is missing on your Steam Deck. Open Steam on the Deck, search for \"Proton 10.0\" (or \"Proton Experimental\"), install it, and check again.";
+                if (EffectiveSshMode == SteamDeckDeployMode.FullInstall && !RemoteStatus.SniperFound)
+                    return "Steam Linux Runtime 3.0 (sniper) is missing on your Steam Deck. Search for it in your Deck's Steam Library, install it, and check again.";
+                return null;
+            }
+        }
+
+        public bool RemoteReadyForAction => HasCheckedDeck && string.IsNullOrEmpty(RemoteBlockingProblem);
+
         public bool CanDeploySsh => !Busy && BundleReady && HasSshTarget && HasSshAuth
-            && (RemoteStatus == null || !RemoteStatus.Running)
-            && (RemoteStatus == null || string.IsNullOrEmpty(RemoteStatus.PendingSaveProblem))
-            && (EffectiveSshMode != SteamDeckDeployMode.UpdateOnly || RemoteStatus == null || RemoteStatus.Installed)
+            && RemoteReadyForAction
             && (!NeedsExternalClientForSsh || HasExternalClient);
+
         public bool CanPlanExport => !Busy && BundleReady && !string.IsNullOrWhiteSpace(ExportFolder)
             && (!NeedsExternalClientForExport || HasExternalClient);
         public bool CanExport => !Busy && BundleReady && ExportPlan != null && ExportPlan.Ready;
         public bool CanCancel => Busy && !CancelRequested;
         public bool CanClose => !Busy;
 
+        public string PrimarySshActionLabel {
+            get {
+                if (!HasCheckedDeck) return "Check Steam Deck";
+                return EffectiveSshMode == SteamDeckDeployMode.UpdateOnly
+                    ? "Update Steam Deck (~45 MB)"
+                    : "Install on Steam Deck (~13 GB)";
+            }
+        }
+
         public string RemoteSummaryText {
             get {
-                if (RemoteStatus == null || !RemoteStatus.Reachable) return "";
-                if (RemoteStatus.Running) return "SoloStone or Hearthstone is currently running on the Deck. Quit it before deploying.";
-                if (!string.IsNullOrEmpty(RemoteStatus.PendingSaveProblem)) return RemoteStatus.PendingSaveProblem;
+                if (!HasCheckedDeck) return "";
                 string free = RemoteStatus.FreeBytes > 0 ? ClientUpgrade.Gb(RemoteStatus.FreeBytes) + " free" : "free space unknown";
-                string proton = RemoteStatus.ProtonFound ? (RemoteStatus.ProtonName ?? "Proton found") : "Proton missing";
-                string sniper = RemoteStatus.SniperFound ? "sniper OK" : "sniper missing";
-                string bwrap = RemoteStatus.BwrapFound ? "bwrap OK" : "bwrap missing";
                 if (RemoteStatus.Installed) {
-                    string rec;
-                    if (RequiresExternalClient) {
-                        rec = "Recommended: Update SoloStone only (keeps client and saves).";
+                    string baseLine = "Connected — SoloStone " + (RemoteStatus.ReleaseVersion ?? "?") + " is installed (" + free + ").";
+                    if (RemoteStatus.ClientVersionDiffers(LocalClientVersion)) {
+                        baseLine += " Note: Hearthstone client version on Deck (" + RemoteStatus.ClientVersion + ") differs from this PC (" + LocalClientVersion + "). Update Only keeps the Deck's client; to replace the client, uninstall on the Deck first.";
                     } else {
-                        rec = RemoteStatus.RecommendedMode(LocalClientVersion) == SteamDeckDeployMode.UpdateOnly
-                            ? "Recommended: Update SoloStone only (keeps client and saves)."
-                            : "Client version differs from this PC (" + (RemoteStatus.ClientVersion ?? "unknown") + " vs " + (LocalClientVersion ?? "unknown") + "); Full Install recommended.";
+                        baseLine += " Ready to update SoloStone while keeping your Deck client and saves.";
                     }
-                    return "Connected. Installed: SoloStone " + (RemoteStatus.ReleaseVersion ?? "?") + " (client " + (RemoteStatus.ClientVersion ?? "?") + "). "
-                        + proton + ", " + sniper + ", " + bwrap + ", " + free + ". " + rec;
+                    return baseLine;
                 }
-                string freshNote = RequiresExternalClient
-                    ? "Recommended: Full Install (choose a Windows Hearthstone folder containing Hearthstone.exe)."
-                    : "Recommended: Full Install.";
-                return "Connected. SoloStone is not installed on this Deck yet. "
-                    + proton + ", " + sniper + ", " + bwrap + ", " + free + ". " + freshNote;
+                return "Connected — SoloStone is not installed on this Deck yet (" + free + "). First install over Wi-Fi needs about 27 GB free during transfer (~14 GB kept afterward).";
+            }
+        }
+
+        public string RemoteDetailsText {
+            get {
+                if (!HasCheckedDeck) return "";
+                string proton = RemoteStatus.ProtonFound ? (RemoteStatus.ProtonName ?? "found") : "missing";
+                string sniper = RemoteStatus.SniperFound ? "OK" : "missing";
+                string bwrap = RemoteStatus.BwrapFound ? "OK" : "missing";
+                string client = string.IsNullOrEmpty(RemoteStatus.ClientVersion) ? "none" : RemoteStatus.ClientVersion;
+                return "Client: " + client + " | Proton: " + proton + " | Runtime (sniper): " + sniper + " | Sandbox (bwrap): " + bwrap;
             }
         }
 
@@ -130,7 +161,8 @@ namespace SoloStone
                 string space = ExportPlan.FreeBytes > 0
                     ? "About " + ClientUpgrade.Gb(ExportPlan.RequiredBytes) + " needed, " + ClientUpgrade.Gb(ExportPlan.FreeBytes) + " free."
                     : "About " + ClientUpgrade.Gb(ExportPlan.RequiredBytes) + " needed.";
-                return "Ready to export " + kind + (ExportPlan.IncludeSaves ? " with PC saves" : "") + " to " + ExportPlan.PackageDir + ". " + space;
+                string savesNote = ExportPlan.IncludeSaves ? " (replaces Deck saves; current Deck saves backed up first)" : "";
+                return "Ready to export " + kind + savesNote + " to " + ExportPlan.PackageDir + ". " + space;
             }
         }
 
@@ -138,8 +170,9 @@ namespace SoloStone
             Host = (Host ?? "").Trim(),
             Port = Port,
             User = (User ?? "").Trim(),
-            Password = Password,
+            Password = UseKey ? null : Password,
             KeyPath = UseKey ? (KeyPath ?? "").Trim() : null,
+            KeyPassphrase = UseKey && !string.IsNullOrEmpty(KeyPassphrase) ? KeyPassphrase : null,
             UseKey = UseKey,
         };
 
@@ -150,6 +183,7 @@ namespace SoloStone
             User = string.IsNullOrWhiteSpace(settings.User) ? "deck" : settings.User;
             KeyPath = settings.KeyPath ?? "";
             UseKey = !string.IsNullOrWhiteSpace(KeyPath);
+            AdvancedExpanded = Port != 22 || !string.Equals(User, "deck", StringComparison.Ordinal) || UseKey;
         }
 
         public SteamDeckSettings ToSettings() => new SteamDeckSettings {
@@ -167,6 +201,7 @@ namespace SoloStone
             StatusText = message ?? "";
             ErrorText = "";
             SuccessText = "";
+            WarningText = "";
         }
 
         public void Report(SteamDeckProgress progress) {
@@ -181,7 +216,18 @@ namespace SoloStone
             ProgressPercent = 100;
             StatusText = "";
             ErrorText = "";
+            WarningText = "";
             SuccessText = message ?? "";
+        }
+
+        public void EndWarning(string message) {
+            Busy = false;
+            CancelRequested = false;
+            ProgressPercent = -1;
+            StatusText = "";
+            ErrorText = "";
+            SuccessText = "";
+            WarningText = message ?? "";
         }
 
         public void EndError(string message) {
@@ -189,6 +235,7 @@ namespace SoloStone
             CancelRequested = false;
             ProgressPercent = -1;
             StatusText = "";
+            WarningText = "";
             ErrorText = message ?? "";
             SuccessText = "";
         }
@@ -206,24 +253,23 @@ namespace SoloStone
             this.post = post;
         }
 
+        // Synchronous initialization so controls always reflect saved settings immediately on open.
         public void Initialize() {
             string bundleProblem = ops.CheckBundle();
             string clientVersion = ops.LocalClientVersion();
             bool requiresExternal = ops.RequiresExternalClient;
             bool canSaves = ops.CanExportSaves;
             SteamDeckSettings settings = ops.LoadSettings();
-            post(() => {
-                model.BundleProblem = bundleProblem;
-                model.LocalClientVersion = clientVersion;
-                model.RequiresExternalClient = requiresExternal;
-                model.CanExportSaves = canSaves;
-                if (requiresExternal) model.ExportMode = SteamDeckDeployMode.UpdateOnly;
-                if (!canSaves) {
-                    model.SshIncludeSaves = false;
-                    model.ExportIncludeSaves = false;
-                }
-                model.LoadSettings(settings);
-            });
+            model.BundleProblem = bundleProblem;
+            model.LocalClientVersion = clientVersion;
+            model.RequiresExternalClient = requiresExternal;
+            model.CanExportSaves = canSaves;
+            if (requiresExternal) model.ExportMode = SteamDeckDeployMode.UpdateOnly;
+            if (!canSaves) {
+                model.SshIncludeSaves = false;
+                model.ExportIncludeSaves = false;
+            }
+            model.LoadSettings(settings);
         }
 
         public void ProbeSsh(Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel) {
@@ -235,7 +281,10 @@ namespace SoloStone
                 var status = ops.ProbeSsh(conn, confirmHostKey, cancel);
                 post(() => {
                     model.RemoteStatus = status;
-                    model.EndSuccess(model.RemoteSummaryText);
+                    model.LastShortcutMissing = false;
+                    string problem = model.RemoteBlockingProblem;
+                    if (!string.IsNullOrEmpty(problem)) model.EndError(problem);
+                    else model.EndSuccess(model.RemoteSummaryText);
                 });
             } catch (Exception e) {
                 string msg = SteamDeckSshClient.FriendlyError(e, conn.Host);
@@ -249,16 +298,30 @@ namespace SoloStone
         public void DeploySsh(Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel) {
             var conn = model.BuildConnection();
             var settings = model.ToSettings();
-            var mode = model.EffectiveSshMode;
+            SteamDeckDeployMode? requestedMode = model.SshModeChoice == SteamDeckModeChoice.FullInstall ? SteamDeckDeployMode.FullInstall
+                : model.SshModeChoice == SteamDeckModeChoice.UpdateOnly ? SteamDeckDeployMode.UpdateOnly
+                : (SteamDeckDeployMode?)null;
             bool includeSaves = model.CanExportSaves && model.SshIncludeSaves;
             string externalClient = model.NeedsExternalClientForSsh ? model.ExternalClientFolder : null;
-            post(() => model.BeginBusy(mode == SteamDeckDeployMode.UpdateOnly ? "Updating SoloStone on Steam Deck…" : "Deploying SoloStone to Steam Deck…"));
+            post(() => {
+                model.LastShortcutMissing = false;
+                model.BeginBusy(requestedMode == SteamDeckDeployMode.UpdateOnly ? "Updating SoloStone on Steam Deck…" : "Connecting and preparing Steam Deck…");
+            });
             try {
                 ops.SaveSettings(settings);
-                ops.DeploySsh(conn, mode, includeSaves, confirmHostKey, p => post(() => model.Report(p)), cancel, externalClient);
-                post(() => model.EndSuccess(mode == SteamDeckDeployMode.UpdateOnly
-                    ? "Steam Deck updated! Open SoloStone in Gaming Mode."
-                    : "Steam Deck setup complete! Open SoloStone in Gaming Mode and set Controller Layout to \"Mouse Only\"."));
+                var result = ops.DeploySsh(conn, requestedMode, includeSaves, confirmHostKey, p => post(() => model.Report(p)), cancel, externalClient);
+                post(() => {
+                    model.LastShortcutMissing = result != null && !result.ShortcutAdded;
+                    if (result != null && !result.ShortcutAdded) {
+                        model.EndWarning(Texts.SteamDeckShortcutMissing);
+                    } else if (result != null && result.AppliedMode == SteamDeckDeployMode.UpdateOnly) {
+                        model.EndSuccess(result.SavesImported
+                            ? "Steam Deck updated! Your Deck saves and settings were replaced (previous saves were backed up first)."
+                            : "Steam Deck updated! Open SoloStone in Gaming Mode (your client and saves were kept).");
+                    } else {
+                        model.EndSuccess("Steam Deck setup complete! " + Texts.SteamDeckControllerTip);
+                    }
+                });
             } catch (Exception e) {
                 string msg = SteamDeckSshClient.FriendlyError(e, conn.Host);
                 post(() => model.EndError(msg));
@@ -275,6 +338,7 @@ namespace SoloStone
                 model.ExportPlan = plan;
                 model.ErrorText = "";
                 model.SuccessText = "";
+                model.WarningText = "";
             });
         }
 

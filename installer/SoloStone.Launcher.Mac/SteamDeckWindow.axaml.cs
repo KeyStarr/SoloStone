@@ -13,18 +13,17 @@ namespace SoloStone
 {
     public partial class SteamDeckWindow : Window
     {
-        const string EnableSshCommand = "passwd && sudo systemctl enable --now sshd";
         readonly SteamDeckModel model = new SteamDeckModel();
         readonly SteamDeckRunner runner;
         CancellationTokenSource cts;
         bool updating = true;
+        bool detailsExpanded;
 
         public SteamDeckWindow() : this(new MacLauncherBackend().SteamDeckOps()) { }
 
         public SteamDeckWindow(ISteamDeckOps ops)
         {
             InitializeComponent();
-            updating = false;
             runner = new SteamDeckRunner(model, ops, a => Dispatcher.UIThread.Post(() => { a(); Render(); }));
             Closing += (_, e) => { if (!model.CanClose) e.Cancel = true; };
             Opened += (_, _) =>
@@ -44,6 +43,7 @@ namespace SoloStone
                 finally { updating = false; }
                 Render();
             };
+            updating = false;
         }
 
         void OnTransportChanged(object sender, RoutedEventArgs e)
@@ -60,17 +60,17 @@ namespace SoloStone
                 var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
                 if (clipboard != null)
                 {
-                    await clipboard.SetTextAsync(EnableSshCommand);
-                    model.StatusText = "Copied setup command to clipboard.";
+                    await clipboard.SetTextAsync(Texts.SteamDeckEnableSshCommand);
+                    model.StatusText = "Copied: " + Texts.SteamDeckEnableSshCommand;
                 }
                 else
                 {
-                    model.StatusText = "Run on your Deck: " + EnableSshCommand;
+                    model.StatusText = "Run on your Deck: " + Texts.SteamDeckEnableSshCommand;
                 }
             }
             catch
             {
-                model.StatusText = "Run on your Deck: " + EnableSshCommand;
+                model.StatusText = "Run on your Deck: " + Texts.SteamDeckEnableSshCommand;
             }
             Render();
         }
@@ -92,6 +92,20 @@ namespace SoloStone
             Render();
         }
 
+        void OnToggleAdvanced(object sender, RoutedEventArgs e)
+        {
+            if (updating) return;
+            model.AdvancedExpanded = !model.AdvancedExpanded;
+            Render();
+        }
+
+        void OnToggleDetails(object sender, RoutedEventArgs e)
+        {
+            if (updating) return;
+            detailsExpanded = !detailsExpanded;
+            Render();
+        }
+
         void OnUseKeyChanged(object sender, RoutedEventArgs e)
         {
             if (updating) return;
@@ -103,6 +117,13 @@ namespace SoloStone
         {
             if (updating) return;
             model.KeyPath = KeyPathBox.Text ?? "";
+            Render();
+        }
+
+        void OnKeyPassphraseChanged(object sender, TextChangedEventArgs e)
+        {
+            if (updating) return;
+            model.KeyPassphrase = KeyPassphraseBox.Text ?? "";
             Render();
         }
 
@@ -223,6 +244,55 @@ namespace SoloStone
         void OnDeploy(object sender, RoutedEventArgs e) => StartBackground(token => runner.DeploySsh(ConfirmHostKey, token));
         void OnExport(object sender, RoutedEventArgs e) => StartBackground(token => runner.Export(token));
 
+        async void OnRemoveIncomplete(object sender, RoutedEventArgs e)
+        {
+            string pkg = model.ExportPlan?.PackageDir;
+            if (string.IsNullOrEmpty(pkg) || !SteamDeckPackage.IsIncompleteExport(pkg)) return;
+
+            var yesBtn = new Button { Content = "Remove folder" };
+            yesBtn.Classes.Add("primary");
+            var noBtn = new Button { Content = Texts.Cancel, IsCancel = true };
+            noBtn.Classes.Add("secondary");
+            var confirm = new Window
+            {
+                Title = "Remove incomplete export",
+                Width = 440,
+                SizeToContent = SizeToContent.Height,
+                CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Content = new StackPanel
+                {
+                    Margin = new Thickness(24),
+                    Spacing = 12,
+                    Children =
+                    {
+                        new TextBlock { Text = "Remove this incomplete SoloStone export folder?\n\n" + pkg, TextWrapping = TextWrapping.Wrap, FontSize = 12 },
+                        new StackPanel
+                        {
+                            Orientation = Orientation.Horizontal,
+                            HorizontalAlignment = HorizontalAlignment.Right,
+                            Spacing = 8,
+                            Children = { noBtn, yesBtn },
+                        },
+                    },
+                },
+            };
+            yesBtn.Click += (_, _) => confirm.Close(true);
+            noBtn.Click += (_, _) => confirm.Close(false);
+            if (!await confirm.ShowDialog<bool>(this)) return;
+            try
+            {
+                SteamDeckPackage.RemoveIncompleteExport(pkg);
+                if (model.CanPlanExport) runner.PlanExport();
+                else model.ExportPlan = null;
+            }
+            catch (Exception ex)
+            {
+                model.EndError(Messages.Friendly(ex));
+            }
+            Render();
+        }
+
         void OnCancel(object sender, RoutedEventArgs e)
         {
             if (model.CanCancel && cts != null)
@@ -247,26 +317,29 @@ namespace SoloStone
         {
             return Dispatcher.UIThread.InvokeAsync(async () =>
             {
+                string verifyHelp = Texts.SteamDeckHostKeyHelp + "\nTo verify on your Deck, open Konsole and run:\n  " + SteamDeckSshClient.HostKeyVerifyCommand;
                 string body = challenge.Changed
-                    ? "WARNING: The SSH host key for " + challenge.Host + ":" + challenge.Port + " has CHANGED!\n\n"
+                    ? "WARNING: The identity key for " + challenge.Host + ":" + challenge.Port + " has CHANGED!\n\n"
                       + "Algorithm: " + challenge.Algorithm + "\n"
                       + "Previous:  " + challenge.PreviousFingerprint + "\n"
                       + "New:       " + challenge.Fingerprint + "\n\n"
-                      + "Only continue if you reinstalled SteamOS or replaced this device."
-                    : "Trust this Steam Deck SSH host key?\n\n"
+                      + verifyHelp + "\n\n"
+                      + "Only continue if you reinstalled SteamOS or replaced this Deck."
+                    : "Verify your Steam Deck before connecting:\n\n"
+                      + verifyHelp + "\n\n"
                       + "Host: " + challenge.Host + ":" + challenge.Port + "\n"
                       + "Algorithm: " + challenge.Algorithm + "\n"
                       + "Fingerprint: " + challenge.Fingerprint;
 
-                var trustBtn = new Button { Content = "Trust key" };
+                var trustBtn = new Button { Content = "I verified this Deck" };
                 trustBtn.Classes.Add("primary");
                 var cancelBtn = new Button { Content = Texts.Cancel, IsCancel = true };
                 cancelBtn.Classes.Add("secondary");
 
                 var dialog = new Window
                 {
-                    Title = "Verify Steam Deck Host Key",
-                    Width = 460,
+                    Title = challenge.Changed ? "Steam Deck Identity Changed" : "Verify Steam Deck Host Key",
+                    Width = 480,
                     SizeToContent = SizeToContent.Height,
                     CanResize = false,
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -278,7 +351,7 @@ namespace SoloStone
                         {
                             new TextBlock
                             {
-                                Text = challenge.Changed ? "Host key changed" : "Verify host key",
+                                Text = challenge.Changed ? "Steam Deck identity changed" : "Verify your Steam Deck",
                                 FontSize = 15,
                                 FontWeight = FontWeight.SemiBold,
                                 Foreground = challenge.Changed ? SolidColorBrush.Parse("#FF453A") : Brushes.White,
@@ -317,21 +390,45 @@ namespace SoloStone
                 ExportPanel.IsVisible = !isSsh;
 
                 CopySshCommandButton.IsEnabled = free;
-                HostBox.IsEnabled = PortBox.IsEnabled = UserBox.IsEnabled = UseKeyBox.IsEnabled = free;
+                HostBox.IsEnabled = PortBox.IsEnabled = UserBox.IsEnabled = UseKeyBox.IsEnabled = AdvancedToggleButton.IsEnabled = free;
+                AdvancedToggleButton.Content = model.AdvancedExpanded ? "Advanced (Port, User, SSH key) ▾" : "Advanced (Port, User, SSH key) ▸";
+                AdvancedPanel.IsVisible = model.AdvancedExpanded;
                 PasswordRow.IsVisible = !model.UseKey;
                 PasswordBox.IsEnabled = free;
                 KeyRow.IsVisible = model.UseKey;
-                KeyPathBox.IsEnabled = BrowseKeyButton.IsEnabled = free;
+                KeyPathBox.IsEnabled = BrowseKeyButton.IsEnabled = KeyPassphraseBox.IsEnabled = free;
                 SshModeCombo.IsEnabled = free;
                 SshExternalClientPanel.IsVisible = model.NeedsExternalClientForSsh;
                 SshExternalClientBox.IsEnabled = SshBrowseClientButton.IsEnabled = free;
                 SshSavesBox.IsEnabled = free && model.CanExportSaves;
                 SshSavesBox.IsChecked = model.CanExportSaves && model.SshIncludeSaves;
+                SshSavesNoteText.IsVisible = model.CanExportSaves && model.SshIncludeSaves;
                 ProbeButton.IsEnabled = model.CanProbe;
+                DeployButton.IsVisible = model.HasCheckedDeck;
                 DeployButton.IsEnabled = model.CanDeploySsh;
-                DeployButton.Content = model.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly ? "Update Steam Deck" : "Deploy to Steam Deck";
+                DeployButton.Content = model.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly ? "Update Steam Deck (~45 MB)" : "Install on Steam Deck (~13 GB)";
+
+                if (model.HasCheckedDeck)
+                {
+                    ProbeButton.Classes.Remove("primary");
+                    if (!ProbeButton.Classes.Contains("secondary")) ProbeButton.Classes.Add("secondary");
+                    DeployButton.Classes.Remove("secondary");
+                    if (!DeployButton.Classes.Contains("primary")) DeployButton.Classes.Add("primary");
+                }
+                else
+                {
+                    ProbeButton.Classes.Remove("secondary");
+                    if (!ProbeButton.Classes.Contains("primary")) ProbeButton.Classes.Add("primary");
+                    DeployButton.Classes.Remove("primary");
+                    if (!DeployButton.Classes.Contains("secondary")) DeployButton.Classes.Add("secondary");
+                }
+
                 RemoteSummaryText.IsVisible = !string.IsNullOrEmpty(model.RemoteSummaryText) && model.SuccessText != model.RemoteSummaryText;
                 RemoteSummaryText.Text = model.RemoteSummaryText;
+                DetailsToggleButton.IsVisible = model.HasCheckedDeck;
+                DetailsToggleButton.Content = detailsExpanded ? "Details ▾" : "Details ▸";
+                RemoteDetailsText.IsVisible = model.HasCheckedDeck && detailsExpanded;
+                RemoteDetailsText.Text = model.RemoteDetailsText;
 
                 ExportPathBox.IsEnabled = BrowseExportButton.IsEnabled = free;
                 ExportUpdateRadio.IsEnabled = ExportFullRadio.IsEnabled = free;
@@ -339,11 +436,13 @@ namespace SoloStone
                 ExportExternalClientBox.IsEnabled = ExportBrowseClientButton.IsEnabled = free;
                 ExportSavesBox.IsEnabled = free && model.CanExportSaves;
                 ExportSavesBox.IsChecked = model.CanExportSaves && model.ExportIncludeSaves;
+                ExportSavesNoteText.IsVisible = model.CanExportSaves && model.ExportIncludeSaves;
                 ExportSummaryText.Text = model.ExportSummaryText;
                 ExportSummaryText.Foreground = model.ExportPlan != null && !model.ExportPlan.Ready
                     ? SolidColorBrush.Parse("#FF453A")
                     : SolidColorBrush.Parse("#C8C8CC");
                 ExportGoButton.IsEnabled = model.CanExport;
+                RemoveIncompleteButton.IsVisible = free && model.ExportPlan != null && !model.ExportPlan.Ready && SteamDeckPackage.IsIncompleteExport(model.ExportPlan.PackageDir);
 
                 ProgressBar.IsVisible = model.Busy;
                 if (model.Busy)
@@ -359,6 +458,8 @@ namespace SoloStone
                     }
                 }
                 StatusText.Text = model.StatusText ?? "";
+                WarningText.IsVisible = !string.IsNullOrEmpty(model.WarningText);
+                WarningText.Text = model.WarningText ?? "";
                 ErrorText.IsVisible = !string.IsNullOrEmpty(model.ErrorText);
                 ErrorText.Text = model.ErrorText ?? "";
                 SuccessText.IsVisible = !string.IsNullOrEmpty(model.SuccessText);

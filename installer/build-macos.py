@@ -148,8 +148,21 @@ def deck_plugin_build_command(dotnet, refs: Path, artifacts_path: Path):
     ]
 
 
+def assert_no_symlinks(root: Path):
+    """Reject any symlink at root or anywhere inside its directory tree before copying."""
+    if root.is_symlink():
+        raise RuntimeError(f"Refusing symlink path: {root}")
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        base = Path(dirpath)
+        for name in dirnames + filenames:
+            entry = base / name
+            if entry.is_symlink():
+                raise RuntimeError(f"Refusing symlink inside bundle: {entry}")
+
+
 def verify_deck_bundle(deck_dir: Path):
-    """Verify the Windows/Proton Steam Deck bundle (solostone + deck-manifest.json + Windows payload.json/payload/)."""
+    """Verify the Windows/Proton Steam Deck bundle (solostone + deck-manifest.json + release.json + Windows payload + pinned loaders)."""
+    assert_no_symlinks(deck_dir)
     solostone = deck_dir / "solostone"
     if not solostone.is_file() or solostone.is_symlink():
         raise RuntimeError(f"Deck bundle is missing solostone binary: {solostone}")
@@ -184,6 +197,13 @@ def verify_deck_bundle(deck_dir: Path):
             if sha256(art_file).upper() != expected_sha.upper():
                 raise RuntimeError(f"Deck bundle Steam artwork hash mismatch: {name}")
 
+    release_path = deck_dir / "release.json"
+    if not release_path.is_file() or release_path.is_symlink():
+        raise RuntimeError(f"Deck bundle is missing release.json: {release_path}")
+    release = json.loads(release_path.read_text(encoding="utf-8"))
+    if release.get("schema") != 1 or not isinstance(release.get("version"), str) or not release.get("version") or not isinstance(release.get("saveSchema"), int) or release["saveSchema"] <= 0:
+        raise RuntimeError(f"Deck bundle release.json is invalid: {release_path}")
+
     payload_path = deck_dir / "payload.json"
     payload_dir = deck_dir / "payload"
     if not payload_path.is_file() or not payload_dir.is_dir():
@@ -195,6 +215,20 @@ def verify_deck_bundle(deck_dir: Path):
     for rel in DECK_MANDATORY_PAYLOAD_FILES:
         if not files_map.get(rel):
             raise RuntimeError(f"Deck bundle payload.json is missing mandatory Windows file: {rel}")
+
+    # Verify pinned Windows loader files against loader-inputs.json so tampered/stale loaders cannot ship.
+    if WIN_LOADER_LIST.is_file():
+        loader_spec = json.loads(WIN_LOADER_LIST.read_text(encoding="utf-8"))
+        for entry in loader_spec.get("files", []):
+            rel = entry.get("path")
+            expected_sha = entry.get("sha256")
+            if not rel or not expected_sha:
+                continue
+            if rel not in files_map:
+                raise RuntimeError(f"Deck bundle payload.json is missing pinned Windows loader file: {rel}")
+            if str(files_map[rel]).upper() != str(expected_sha).upper():
+                raise RuntimeError(f"Deck bundle pinned Windows loader hash mismatch: {rel}")
+
     resolved_payload = payload_dir.resolve()
     for rel, expected in files_map.items():
         safe = safe_payload_rel(rel, payload_path)
@@ -228,10 +262,14 @@ def assemble_deck_bundle(
     if deck_dir.exists():
         shutil.rmtree(deck_dir)
     if prebuilt_deck_bundle:
-        src = Path(prebuilt_deck_bundle).resolve()
+        src = Path(prebuilt_deck_bundle)
+        if not src.exists():
+            raise RuntimeError(f"--deck-bundle folder not found: {src}")
+        assert_no_symlinks(src)
+        src = src.resolve()
         if not src.is_dir():
             raise RuntimeError(f"--deck-bundle folder not found: {src}")
-        shutil.copytree(src, deck_dir)
+        shutil.copytree(src, deck_dir, symlinks=False)
         verify_deck_bundle(deck_dir)
         return
 
@@ -737,6 +775,16 @@ def main():
             )
         if args.client_reference:
             check_no_client_files(payload_dir, Path(args.client_reference))
+        staged_deck_dir = app_dir / "Contents" / "Resources" / "deck"
+        if staged_deck_dir.exists():
+            verify_deck_bundle(staged_deck_dir)
+            staged_deck_release = json.loads((staged_deck_dir / "release.json").read_text(encoding="ascii"))
+            if staged_deck_release.get("version") != args.version:
+                raise RuntimeError(
+                    f"Staged deck release.json version {staged_deck_release.get('version')!r} does not match --version {args.version!r}"
+                )
+            if args.client_reference:
+                check_no_client_files(staged_deck_dir / "payload", Path(args.client_reference))
     else:
         macos_dir = app_dir / "Contents" / "MacOS"
         resources_dir = app_dir / "Contents" / "Resources"
@@ -879,6 +927,8 @@ def main():
                 loader_cache=args.loader_cache,
                 prebuilt_deck_bundle=args.deck_bundle,
             )
+            if args.client_reference:
+                check_no_client_files(resources_dir / "deck" / "payload", Path(args.client_reference))
 
         shutil.rmtree(loader_stage, ignore_errors=True)
         print(f"Built {app_dir} ({args.rid}, {len(files_map)} payload files)")

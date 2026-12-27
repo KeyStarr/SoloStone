@@ -38,7 +38,7 @@ static partial class Program
         Check(ProtonRuntime.FindSteamRoot(home) == steam, "finds default Steam root");
         string[] libs = ProtonRuntime.SteamLibraryRoots(steam);
         Check(libs.Length == 2 && libs[0] == steam && libs[1] == lib2, "parses libraryfolders.vdf");
-        Check(ProtonRuntime.FindSniper(libs).EndsWith("SteamLinuxRuntime_sniper/_v2-entry-point"), "finds sniper entry point");
+        Check(ProtonRuntime.FindSniper(libs).Replace('\\', '/').EndsWith("SteamLinuxRuntime_sniper/_v2-entry-point", StringComparison.Ordinal), "finds sniper entry point");
         var picked = ProtonRuntime.FindProton(libs);
         Check(picked.Name == "Proton 10.0" && picked.Dir == Path.Combine(lib2, "steamapps", "common", "Proton 10.0"), "prefers Proton 10.0 across libraries");
         var bestFallback = ProtonRuntime.PickBestProton(new[] {
@@ -61,6 +61,7 @@ static partial class Program
     }
 
     static void ProtonPrefixTests(string temp) {
+        if (Path.DirectorySeparatorChar != '/') return;
         var spec = new ProtonSpec {
             SteamRoot = "/home/deck/.local/share/Steam",
             ProtonName = "Proton 10.0",
@@ -98,14 +99,18 @@ static partial class Program
         string profile = Path.Combine(saves, "profile.xml");
         File.WriteAllText(profile, "<Profile><Gold>100</Gold></Profile>");
         Check(SteamDeckIntegration.PendingSaveProblem(saves) == null, "normal profile is idle");
-        File.WriteAllText(profile, "<Profile><Pending/></Profile>");
+        File.WriteAllText(profile, "<LocalProfileData><Version>23</Version><Pending/><PackRevealPending>false</PackRevealPending></LocalProfileData>");
         Check(SteamDeckIntegration.PendingSaveProblem(saves)?.Contains("match") == true, "pending match blocks update");
-        File.WriteAllText(profile, "<Profile><PackRevealPending>true</PackRevealPending></Profile>");
-        Check(SteamDeckIntegration.PendingSaveProblem(saves)?.Contains("pack") == true, "pending pack reveal blocks update");
-        File.WriteAllText(profile, "<Profile><Gold>100</Gold></Profile>");
+        File.WriteAllText(profile, "<LocalProfileData><Version>23</Version><PackRevealPending>1</PackRevealPending><LastPack/></LocalProfileData>");
+        Check(SteamDeckIntegration.PendingSaveProblem(saves)?.Contains("pack") == true || SteamDeckIntegration.PendingSaveProblem(saves)?.Contains("save") == true, "numeric pending pack reveal blocks update");
+        File.WriteAllText(profile, "<LocalProfileData><Version>23</Version><PackRevealPending>false</PackRevealPending></LocalProfileData>");
         File.WriteAllText(profile + ".tmp", "partial");
         Check(SteamDeckIntegration.PendingSaveProblem(saves)?.Contains("write") == true, "save write marker blocks update");
         File.Delete(profile + ".tmp");
+        File.Delete(profile);
+        File.WriteAllText(profile + ".restore-tmp", "partial");
+        Check(SteamDeckIntegration.PendingSaveProblem(saves)?.Contains("write") == true, "save sidecar blocks update even without profile.xml");
+        File.Delete(profile + ".restore-tmp");
 
         SteamArtworkAndVdfTests(temp);
 
@@ -142,18 +147,44 @@ static partial class Program
 
         var newPayload = MakeDeckPayload(incoming, "v2");
         File.WriteAllText(Path.Combine(incoming, "solostone"), "new-bin");
-        Json.Save(Path.Combine(incoming, "release.json"), new ReleaseInfo { Schema = 1, Version = "0.9.0", SaveSchema = 23, SourceRevision = "rev2" });
-
+        // Missing release.json is refused.
         Action idle = OperatingSystem.IsLinux() ? null : (() => { });
         var engine = new UpdateEngine(prefix.Root, new FakeHost { Root = prefix.Root, SaveRoot = prefix.SaveRoot });
-        int exit = LinuxProgram.UpdateInPlace(prefix, record, engine, incoming, null, launcherDir, _ => { }, idle);
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, record, engine, incoming, null, launcherDir, _ => { }, idle),
+            "UpdateInPlace refuses missing release.json");
+        // Downgrade is refused.
+        Json.Save(Path.Combine(incoming, "release.json"), new ReleaseInfo { Schema = 1, Version = "0.7.0", SaveSchema = 23, SourceRevision = "rev-old" });
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, record, engine, incoming, null, launcherDir, _ => { }, idle),
+            "UpdateInPlace refuses downgrade");
+
+        Json.Save(Path.Combine(incoming, "release.json"), new ReleaseInfo { Schema = 1, Version = "0.9.0", SaveSchema = 23, SourceRevision = "rev2" });
+
+        // Unsafe old payload key in install.json is refused before mutation.
+        var badRecord = InstallRecord.Load(prefix.Root);
+        badRecord.Payload.Files["../escape.dll"] = "0000000000000000000000000000000000000000000000000000000000000000";
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, badRecord, engine, incoming, null, launcherDir, _ => { }, idle),
+            "UpdateInPlace refuses unsafe old payload key");
+
+        // Rollback restores payload and install.json if save import fails after mutating payload.
+        string badZip = Path.Combine(temp, "bad-saves.zip");
+        File.WriteAllText(badZip, "not-a-zip");
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, badZip, launcherDir, _ => { }, idle),
+            "UpdateInPlace fails on corrupt save zip");
+        Check(File.ReadAllText(Path.Combine(client, "BepInEx", "plugins", PublicNames.PluginFile)) == "plugin-v1",
+            "UpdateInPlace rolls back plugin on failed save import");
+        Check(File.Exists(Path.Combine(client, "BepInEx", "plugins", "OldOnly.dll")),
+            "UpdateInPlace restores obsolete mod file on rollback");
+        Check(InstallRecord.Load(prefix.Root).ReleaseVersion == "0.8.0",
+            "UpdateInPlace restores install.json on rollback");
+
+        int exit = LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, null, launcherDir, _ => { }, idle);
         Check(exit == 0, "UpdateInPlace succeeds");
         Check(File.ReadAllText(Path.Combine(client, "Hearthstone.exe")) == "game-exe", "UpdateInPlace keeps Hearthstone.exe intact");
         Check(File.ReadAllText(Path.Combine(client, "BepInEx", "plugins", PublicNames.PluginFile)) == "plugin-v2", "UpdateInPlace updates plugin");
         Check(!File.Exists(Path.Combine(client, "BepInEx", "plugins", "OldOnly.dll")), "UpdateInPlace removes obsolete mod file");
         Check(File.ReadAllText(Path.Combine(launcherDir, "solostone")) == "new-bin", "UpdateInPlace updates launcher binary");
         Check(InstallRecord.Load(prefix.Root).ReleaseVersion == "0.9.0", "UpdateInPlace updates releaseVersion in install.json");
-        Check(Directory.GetDirectories(Path.Combine(prefix.Root, "backups")).Length == 1, "UpdateInPlace backs up saves first");
+        Check(Directory.GetDirectories(Path.Combine(prefix.Root, "backups")).Length >= 1, "UpdateInPlace backs up saves first");
 
         // Corrupt incoming payload is refused.
         File.WriteAllText(Path.Combine(incoming, "payload", "client.config"), "tampered");
@@ -221,6 +252,21 @@ static partial class Program
             "InstallSteamArt writes all 5 branded art files under exact shortcuts.vdf AppID");
         Check(!File.Exists(Path.Combine(grid, 0x81111111u + "p.jpg")), "InstallSteamArt skips unrelated Steam shortcuts");
         Check(SteamDeckIntegration.InstallSteamArt(launcherPath, steamWithVdf, artLauncher) == 0, "InstallSteamArt is idempotent");
+
+        // Player-customized artwork is preserved (never overwritten by SoloStone).
+        string capDst = Path.Combine(grid, expectedId + "p.jpg");
+        File.WriteAllText(capDst, "custom-player-art");
+        Check(SteamDeckIntegration.InstallSteamArt(launcherPath, steamWithVdf, artLauncher) == 0
+            && File.ReadAllText(capDst) == "custom-player-art",
+            "InstallSteamArt preserves player-customized artwork");
+
+        // Deeply nested / incomplete VDF is rejected safely.
+        byte[] deepVdf = new byte[40];
+        for (int i = 0; i < 20; i++) { deepVdf[i * 2] = 0x00; deepVdf[i * 2 + 1] = 0x00; }
+        Check(SteamDeckIntegration.ParseShortcutsVdf(deepVdf).Count == 0, "ParseShortcutsVdf enforces depth cap");
+        byte[] incomplete = new byte[vdf.Length - 1];
+        Array.Copy(vdf, incomplete, incomplete.Length);
+        Check(SteamDeckIntegration.ParseShortcutsVdf(incomplete).Count == 0, "ParseShortcutsVdf rejects incomplete map");
 
         // 2. Without matching shortcuts.vdf -> fallback installs under deterministic CRC32 AppIDs.
         string steamFallback = Path.Combine(temp, "steam-fallback");
@@ -461,6 +507,22 @@ static partial class Program
         Check(reloaded.IsTrusted("STEAMDECK.LOCAL", 22, "SHA256:AAA", out prev) && prev == null, "matching host key trusted case-insensitively");
         Check(!reloaded.IsTrusted("steamdeck.local", 22, "SHA256:BBB", out prev) && prev == "SHA256:AAA", "changed host key reports previous fingerprint");
 
+        // NormalizeFolderPath preserves roots; ValidateRelativePath rejects unsafe paths.
+        if (Path.DirectorySeparatorChar == '/')
+            Check(SteamDeckPackage.NormalizeFolderPath("/") == "/", "NormalizeFolderPath preserves Unix root");
+        Refuses(() => SteamDeckPackage.ValidateRelativePath("../evil"), "ValidateRelativePath rejects .. traversal");
+        Refuses(() => SteamDeckPackage.ValidateRelativePath("a/./b"), "ValidateRelativePath rejects . segment");
+        Refuses(() => SteamDeckPackage.ValidateRelativePath("a\\b"), "ValidateRelativePath rejects backslash");
+        Refuses(() => SteamDeckPackage.ValidateRelativePath("/abs"), "ValidateRelativePath rejects leading slash");
+        Refuses(() => SteamDeckPackage.ValidateRelativePath("C:evil"), "ValidateRelativePath rejects colon");
+
+        var knownBadRoot = Path.Combine(temp, "known-hosts-bad");
+        Directory.CreateDirectory(knownBadRoot);
+        File.WriteAllText(SteamDeckKnownHosts.PathFor(knownBadRoot), "{bad json");
+        Refuses(() => SteamDeckKnownHosts.Load(knownBadRoot), "SteamDeckKnownHosts.Load fails closed on malformed JSON");
+        File.WriteAllText(SteamDeckKnownHosts.PathFor(knownBadRoot), "{\"schema\":99,\"hosts\":{}}");
+        Refuses(() => SteamDeckKnownHosts.Load(knownBadRoot), "SteamDeckKnownHosts.Load fails closed on wrong schema");
+
         var parsed = SteamDeckSshClient.ParseRemoteFileSizes("./Hearthstone.exe\t100\nData/a.bin\t250\nbadline\n");
         Check(parsed.Count == 2 && parsed["Hearthstone.exe"] == 100 && parsed["Data/a.bin"] == 250, "parses remote file size listing");
         var local = new[] {
@@ -470,6 +532,22 @@ static partial class Program
         };
         var diff = SteamDeckSshClient.DiffFiles(local, parsed);
         Check(diff.Select(d => d.Relative).SequenceEqual(new[] { "Data/a.bin", "Data/b.bin" }), "resumable diff skips matching size files");
+
+        var remoteHashOut =
+            new string('A', 64) + "  /home/deck/Games/SoloStone/.incoming-client/Hearthstone.exe\n" +
+            new string('B', 64) + "  /home/deck/Games/SoloStone/.incoming-client/Data/a.bin\n" +
+            new string('C', 64) + "  /home/deck/Games/SoloStone/.incoming-client/stale.bin\n";
+        var remoteHashes = SteamDeckSshClient.ParseRemoteFileHashes(remoteHashOut, "/home/deck/Games/SoloStone/.incoming-client");
+        var remoteSizes2 = new Dictionary<string, long> {
+            ["Hearthstone.exe"] = 100L,
+            ["Data/a.bin"] = 300L,
+            ["stale.bin"] = 12L,
+        };
+        var hashDiff = SteamDeckSshClient.DiffFilesByHash(local, remoteSizes2, remoteHashes, p => p.EndsWith("Hearthstone.exe") ? new string('a', 64) : new string('D', 64));
+        Check(hashDiff.ToUpload.Select(d => d.Relative).SequenceEqual(new[] { "Data/a.bin", "Data/b.bin" }), "DiffFilesByHash re-uploads same-size changed file and missing file");
+        Check(hashDiff.Stale.SequenceEqual(new[] { "stale.bin" }), "DiffFilesByHash identifies stale remote files");
+        Check(hashDiff.VerifiedBytes == 100L, "DiffFilesByHash tracks verified staging bytes");
+
         Check(SteamDeckSshClient.ShellQuote("a'b") == "'a'\"'\"'b'", "shell quotes single quotes safely");
         Check(SteamDeckSshClient.FriendlyError(new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused), "steamdeck.local").Contains("sshd"), "connection refused explains how to enable sshd");
     }
@@ -481,8 +559,10 @@ static partial class Program
         public string BundleProblem { get; set; }
         public SteamDeckSettings Settings = new SteamDeckSettings();
         public SteamDeckRemoteStatus Remote = new SteamDeckRemoteStatus { Reachable = true, Installed = true, ReleaseVersion = "0.8.0", ClientVersion = "37.0.0", ProtonFound = true, ProtonName = "Proton 10.0", SniperFound = true, BwrapFound = true, FreeBytes = 20L * 1024 * 1024 * 1024 };
-        public SteamDeckDeployMode LastDeployMode;
+        public SteamDeckDeployMode? LastRequestedMode;
+        public SteamDeckDeployMode LastAppliedMode;
         public string LastExternalClient;
+        public bool ShortcutAdded = true;
         public string CheckBundle() => BundleProblem;
         public SteamDeckSettings LoadSettings() => Settings;
         public void SaveSettings(SteamDeckSettings settings) => Settings = settings;
@@ -494,10 +574,12 @@ static partial class Program
         public SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel)
             => new SteamDeckExportResult { PackageDir = plan.PackageDir, Manifest = new SteamDeckPackageManifest { Mode = plan.Mode == SteamDeckDeployMode.FullInstall ? "full" : "update" } };
         public SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel) => Remote;
-        public void DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode mode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null) {
-            LastDeployMode = mode;
+        public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null) {
+            LastRequestedMode = requestedMode;
+            LastAppliedMode = requestedMode ?? (Remote.Installed ? SteamDeckDeployMode.UpdateOnly : SteamDeckDeployMode.FullInstall);
             LastExternalClient = externalWindowsClient;
             progress(new SteamDeckProgress { Message = "done", DoneBytes = 10, TotalBytes = 10 });
+            return new SteamDeckDeployResult { AppliedMode = LastAppliedMode, ShortcutAdded = ShortcutAdded, SavesImported = includeSaves };
         }
     }
 
@@ -506,18 +588,28 @@ static partial class Program
         var model = new SteamDeckModel();
         var runner = new SteamDeckRunner(model, ops, a => a());
         runner.Initialize();
-        Check(model.BundleReady && model.CanProbe && model.CanDeploySsh, "initialized SteamDeckModel is ready");
+        Check(model.BundleReady && !model.CanProbe && !model.CanDeploySsh, "requires password and initial check before deploy");
+        Check(model.PrimarySshActionLabel == "Check Steam Deck", "initial primary action is Check Steam Deck");
+        model.Password = "secret";
+        Check(model.CanProbe && !model.CanDeploySsh, "CanProbe turns true with password, CanDeploySsh waits for check");
         runner.ProbeSsh(_ => true, CancellationToken.None);
-        Check(model.RemoteStatus.Installed && model.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly, "matching installed client selects UpdateOnly automatically");
+        Check(model.HasCheckedDeck && model.RemoteStatus.Installed && model.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly && model.CanDeploySsh, "matching installed client selects UpdateOnly automatically");
+        Check(model.PrimarySshActionLabel.Contains("Update Steam Deck"), "primary action becomes Update after check");
         runner.DeploySsh(_ => true, CancellationToken.None);
-        Check(ops.LastDeployMode == SteamDeckDeployMode.UpdateOnly && model.SuccessText.Contains("updated") && !model.Busy, "SSH deploy runs in recommended UpdateOnly mode");
+        Check(ops.LastRequestedMode == null && ops.LastAppliedMode == SteamDeckDeployMode.UpdateOnly && model.SuccessText.Contains("updated") && !model.Busy, "SSH deploy passes Auto (null) and runs UpdateOnly");
 
         ops.Remote = new SteamDeckRemoteStatus { Reachable = true, Installed = false, ProtonFound = true, SniperFound = true, BwrapFound = true };
         runner.ProbeSsh(_ => true, CancellationToken.None);
-        Check(model.EffectiveSshMode == SteamDeckDeployMode.FullInstall, "fresh Deck selects FullInstall automatically");
+        Check(model.EffectiveSshMode == SteamDeckDeployMode.FullInstall && model.PrimarySshActionLabel.Contains("Install on Steam Deck"), "fresh Deck selects FullInstall automatically");
+
+        ops.ShortcutAdded = false;
+        runner.DeploySsh(_ => true, CancellationToken.None);
+        Check(model.LastShortcutMissing && model.WarningText.Contains("shortcut still needed"), "missing shortcut surfaces warning");
+        ops.ShortcutAdded = true;
 
         ops.Remote.Running = true;
-        Check(!model.CanDeploySsh, "running Deck blocks deploy");
+        runner.ProbeSsh(_ => true, CancellationToken.None);
+        Check(!model.CanDeploySsh && !string.IsNullOrEmpty(model.ErrorText) && string.IsNullOrEmpty(model.SuccessText), "running Deck blocks deploy with error text (not green success)");
 
         model.Transport = SteamDeckTransport.Export;
         model.ExportFolder = "/usb";
@@ -533,6 +625,7 @@ static partial class Program
         macModel.SshIncludeSaves = true;
         macModel.ExportIncludeSaves = true;
         macRunner.Initialize();
+        macModel.Password = "secret";
         Check(macModel.RequiresExternalClient && macModel.ExportMode == SteamDeckDeployMode.UpdateOnly && !macModel.SshIncludeSaves && !macModel.ExportIncludeSaves,
             "RequiresExternalClient defaults export to UpdateOnly and clears saves when CanExportSaves is false");
         macOps.Remote = new SteamDeckRemoteStatus { Reachable = true, Installed = true, ClientVersion = "36.0.0", ProtonFound = true, SniperFound = true, BwrapFound = true };

@@ -25,6 +25,10 @@
 
     <!-- Main body -->
     <StackPanel Spacing="10">
+      <Border x:Name="MacNoticePanel" Classes="card" BorderBrush="#60FF9F0A">
+        <TextBlock FontSize="11" Foreground="#FFD60A" TextWrapping="Wrap" Text="{x:Static local:Texts.SteamDeckMacNotice}" />
+      </Border>
+
       <Border x:Name="BundleNoticePanel" Classes="card" IsVisible="False" BorderBrush="#60FF453A">
         <TextBlock x:Name="BundleNoticeText" FontSize="12" Foreground="#FF453A" TextWrapping="Wrap" />
       </Border>
@@ -36,40 +40,54 @@
 
       <!-- SSH panel -->
       <Border x:Name="SshPanel" Classes="card">
-        <StackPanel Spacing="10">
+        <StackPanel Spacing="9">
           <TextBlock FontSize="12" Opacity="0.78" TextWrapping="Wrap" Text="{x:Static local:Texts.SteamDeckSshHint}" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="CopySshCommandButton" Classes="secondary" Content="Copy setup command" Click="OnCopySshCommand" />
+            <Button x:Name="CopySshCommandButton" Classes="secondary" Content="Copy enable command" Click="OnCopySshCommand" />
           </StackPanel>
 
-          <Grid ColumnDefinitions="*,10,80,10,110">
-            <StackPanel Grid.Column="0" Spacing="3">
-              <TextBlock Text="Host / IP" FontSize="11" Opacity="0.7" />
-              <TextBox x:Name="HostBox" Watermark="steamdeck.local" TextChanged="OnSshFieldChanged" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="3">
-              <TextBlock Text="Port" FontSize="11" Opacity="0.7" />
-              <TextBox x:Name="PortBox" Text="22" TextChanged="OnSshFieldChanged" />
-            </StackPanel>
-            <StackPanel Grid.Column="4" Spacing="3">
-              <TextBlock Text="User" FontSize="11" Opacity="0.7" />
-              <TextBox x:Name="UserBox" Text="deck" TextChanged="OnSshFieldChanged" />
-            </StackPanel>
-          </Grid>
+          <StackPanel Spacing="3">
+            <TextBlock Text="Steam Deck address (Host / IP)" FontSize="11" Opacity="0.7" />
+            <TextBox x:Name="HostBox" Watermark="steamdeck.local" TextChanged="OnSshFieldChanged" />
+          </StackPanel>
 
-          <CheckBox x:Name="UseKeyBox" Content="Use SSH key file instead of password" IsCheckedChanged="OnUseKeyChanged" />
+          <TextBlock FontSize="11" Opacity="0.62" TextWrapping="Wrap" Text="{x:Static local:Texts.SteamDeckSshDefaultsNote}" />
 
           <StackPanel x:Name="PasswordRow" Spacing="3">
-            <TextBlock Text="Deck password (never saved)" FontSize="11" Opacity="0.7" />
-            <TextBox x:Name="PasswordBox" PasswordChar="•" Watermark="Enter Steam Deck password" TextChanged="OnPasswordChanged" />
+            <TextBlock Text="Deck Desktop Mode password (never saved)" FontSize="11" Opacity="0.7" />
+            <TextBox x:Name="PasswordBox" PasswordChar="•" Watermark="Enter Steam Deck Desktop Mode password" TextChanged="OnPasswordChanged" />
+            <TextBlock FontSize="10" Opacity="0.58" TextWrapping="Wrap" Text="{x:Static local:Texts.SteamDeckPasswordNote}" />
           </StackPanel>
 
-          <StackPanel x:Name="KeyRow" Spacing="3" IsVisible="False">
-            <TextBlock Text="SSH private key file" FontSize="11" Opacity="0.7" />
-            <Grid ColumnDefinitions="*,Auto">
-              <TextBox x:Name="KeyPathBox" Grid.Column="0" Watermark="~/.ssh/id_ed25519" TextChanged="OnKeyPathChanged" />
-              <Button x:Name="BrowseKeyButton" Grid.Column="1" Classes="secondary" Content="{x:Static local:Texts.FolderBrowse}" Margin="8,0,0,0" Click="OnBrowseKey" />
+          <Button x:Name="AdvancedToggleButton" Classes="secondary" HorizontalAlignment="Left" Content="Advanced (Port, User, SSH key) ▸" Click="OnToggleAdvanced" />
+
+          <StackPanel x:Name="AdvancedPanel" Spacing="8" IsVisible="False">
+            <Grid ColumnDefinitions="80,10,*">
+              <StackPanel Grid.Column="0" Spacing="3">
+                <TextBlock Text="Port" FontSize="11" Opacity="0.7" />
+                <TextBox x:Name="PortBox" Text="22" TextChanged="OnSshFieldChanged" />
+              </StackPanel>
+              <StackPanel Grid.Column="2" Spacing="3">
+                <TextBlock Text="User" FontSize="11" Opacity="0.7" />
+                <TextBox x:Name="UserBox" Text="deck" TextChanged="OnSshFieldChanged" />
+              </StackPanel>
             </Grid>
+
+            <CheckBox x:Name="UseKeyBox" Content="Use SSH key file instead of password" IsCheckedChanged="OnUseKeyChanged" />
+
+            <StackPanel x:Name="KeyRow" Spacing="6" IsVisible="False">
+              <StackPanel Spacing="3">
+                <TextBlock Text="SSH private key file" FontSize="11" Opacity="0.7" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox x:Name="KeyPathBox" Grid.Column="0" Watermark="~/.ssh/id_ed25519" TextChanged="OnKeyPathChanged" />
+                  <Button x:Name="BrowseKeyButton" Grid.Column="1" Classes="secondary" Content="{x:Static local:Texts.FolderBrowse}" Margin="8,0,0,0" Click="OnBrowseKey" />
+                </Grid>
+              </StackPanel>
+              <StackPanel Spacing="3">
+                <TextBlock Text="SSH key passphrase (optional, never saved)" FontSize="11" Opacity="0.7" />
+                <TextBox x:Name="KeyPassphraseBox" PasswordChar="•" Watermark="Leave blank if key has no passphrase" TextChanged="OnKeyPassphraseChanged" />
+              </StackPanel>
+            </StackPanel>
           </StackPanel>
 
           <StackPanel Spacing="3">
@@ -83,21 +101,26 @@
 
           <StackPanel x:Name="SshExternalClientPanel" Spacing="4" IsVisible="False">
             <TextBlock FontSize="11" Opacity="0.75" TextWrapping="Wrap"
-                       Text="Windows Hearthstone folder (Steam Deck runs Hearthstone.exe under Proton, not the macOS Hearthstone.app bundle):" />
+                       Text="Windows Hearthstone folder (containing Hearthstone.exe):" />
             <Grid ColumnDefinitions="*,Auto">
               <TextBox x:Name="SshExternalClientBox" Grid.Column="0" Watermark="/Volumes/.../Hearthstone" TextChanged="OnExternalClientChanged" />
               <Button x:Name="SshBrowseClientButton" Grid.Column="1" Classes="secondary" Content="{x:Static local:Texts.FolderBrowse}" Margin="8,0,0,0" Click="OnBrowseExternalClient" />
             </Grid>
           </StackPanel>
 
-          <CheckBox x:Name="SshSavesBox" Content="Copy my Mac saves to Steam Deck (backs up existing Deck saves first)" IsCheckedChanged="OnSshSavesChanged" />
+          <StackPanel Spacing="2">
+            <CheckBox x:Name="SshSavesBox" Content="{x:Static local:Texts.SteamDeckIncludeSaves}" IsCheckedChanged="OnSshSavesChanged" />
+            <TextBlock x:Name="SshSavesNoteText" FontSize="10" Opacity="0.62" TextWrapping="Wrap" Margin="24,0,0,0" IsVisible="False" Text="{x:Static local:Texts.SteamDeckSavesNote}" />
+          </StackPanel>
 
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="ProbeButton" Classes="secondary" Content="Check Steam Deck" Click="OnProbe" />
-            <Button x:Name="DeployButton" Classes="primary" Content="Update Steam Deck" Click="OnDeploy" />
+            <Button x:Name="ProbeButton" Classes="primary" Content="Check Steam Deck" Click="OnProbe" />
+            <Button x:Name="DeployButton" Classes="secondary" Content="Update Steam Deck (~45 MB)" Click="OnDeploy" IsVisible="False" />
           </StackPanel>
 
           <TextBlock x:Name="RemoteSummaryText" FontSize="12" Opacity="0.82" TextWrapping="Wrap" IsVisible="False" />
+          <Button x:Name="DetailsToggleButton" Classes="secondary" HorizontalAlignment="Left" Content="Details ▸" IsVisible="False" Click="OnToggleDetails" />
+          <TextBlock x:Name="RemoteDetailsText" FontSize="11" Opacity="0.62" TextWrapping="Wrap" IsVisible="False" />
         </StackPanel>
       </Border>
 
@@ -121,22 +144,29 @@
 
           <StackPanel x:Name="ExportExternalClientPanel" Spacing="4" IsVisible="False">
             <TextBlock FontSize="11" Opacity="0.75" TextWrapping="Wrap"
-                       Text="Windows Hearthstone folder (Steam Deck runs Hearthstone.exe under Proton, not the macOS Hearthstone.app bundle):" />
+                       Text="Windows Hearthstone folder (containing Hearthstone.exe):" />
             <Grid ColumnDefinitions="*,Auto">
               <TextBox x:Name="ExportExternalClientBox" Grid.Column="0" Watermark="/Volumes/.../Hearthstone" TextChanged="OnExternalClientChanged" />
               <Button x:Name="ExportBrowseClientButton" Grid.Column="1" Classes="secondary" Content="{x:Static local:Texts.FolderBrowse}" Margin="8,0,0,0" Click="OnBrowseExternalClient" />
             </Grid>
           </StackPanel>
 
-          <CheckBox x:Name="ExportSavesBox" Content="Copy my Mac saves to Steam Deck (backs up existing Deck saves first)" IsCheckedChanged="OnExportSavesChanged" />
+          <StackPanel Spacing="2">
+            <CheckBox x:Name="ExportSavesBox" Content="{x:Static local:Texts.SteamDeckIncludeSaves}" IsCheckedChanged="OnExportSavesChanged" />
+            <TextBlock x:Name="ExportSavesNoteText" FontSize="10" Opacity="0.62" TextWrapping="Wrap" Margin="24,0,0,0" IsVisible="False" Text="{x:Static local:Texts.SteamDeckSavesNote}" />
+          </StackPanel>
 
           <TextBlock x:Name="ExportSummaryText" FontSize="12" Opacity="0.82" TextWrapping="Wrap" />
 
-          <Button x:Name="ExportGoButton" Classes="primary" HorizontalAlignment="Left" Content="Export Steam Deck Package" Click="OnExport" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="ExportGoButton" Classes="primary" Content="Create USB / LocalSend Folder" Click="OnExport" />
+            <Button x:Name="RemoveIncompleteButton" Classes="secondary" Content="Remove incomplete export" Click="OnRemoveIncomplete" IsVisible="False" />
+          </StackPanel>
         </StackPanel>
       </Border>
 
       <ProgressBar x:Name="ProgressBar" Height="8" Minimum="0" Maximum="100" IsVisible="False" />
+      <TextBlock x:Name="WarningText" FontSize="12" Foreground="#FF9F0A" TextWrapping="Wrap" IsVisible="False" />
       <TextBlock x:Name="ErrorText" FontSize="12" Foreground="#FF453A" TextWrapping="Wrap" IsVisible="False" />
       <TextBlock x:Name="SuccessText" FontSize="12" Foreground="#34C759" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
