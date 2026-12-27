@@ -303,15 +303,36 @@ namespace SoloStone
 
         internal static bool AddToSteam(string launcherPath, Action<string> progress, string desktopPath = null, string steamRoot = null, string launcherDir = null) {
             string artDir = launcherDir ?? Path.GetDirectoryName(launcherPath);
-            var existing = !string.IsNullOrWhiteSpace(steamRoot)
-                ? FindShortcutAppIds(steamRoot, launcherPath)
-                : new List<(string AccountId, uint AppId)>();
-            if (existing.Count > 0) {
-                int artUpdated = InstallSteamArt(launcherPath, steamRoot, artDir, progress);
-                progress?.Invoke(artUpdated > 0
-                    ? "SoloStone Steam shortcut already exists; updated Gaming Mode artwork."
-                    : "SoloStone Steam shortcut already exists.");
-                return true;
+            string activeAccount = !string.IsNullOrWhiteSpace(steamRoot) ? FindMostRecentNumericAccount(steamRoot) : null;
+            string exactLauncher = NormalizeLauncherForMatch(launcherPath);
+            bool HasExactShortcut() {
+                if (string.IsNullOrWhiteSpace(steamRoot)) return false;
+                var all = FindShortcutAppIds(steamRoot, launcherPath);
+                if (all.Count == 0) return false;
+                if (activeAccount != null) return all.Any(p => p.AccountId == activeAccount);
+                return all.Count > 0;
+            }
+            if (!string.IsNullOrWhiteSpace(steamRoot) && !string.IsNullOrEmpty(exactLauncher)) {
+                string userdata = Path.Combine(steamRoot, "userdata");
+                string checkAccount = activeAccount;
+                if (checkAccount != null) {
+                    string vdf = Path.Combine(userdata, checkAccount, "config", "shortcuts.vdf");
+                    if (File.Exists(vdf)) {
+                        try {
+                            Safety.NoLinks(vdf);
+                            if (new FileInfo(vdf).Length <= MaxShortcutsVdfBytes) {
+                                var entries = ParseShortcutsVdf(File.ReadAllBytes(vdf));
+                                if (entries.Any(e => e.AppId != 0 && string.Equals(NormalizeExePath(e.Exe), exactLauncher, StringComparison.Ordinal))) {
+                                    int artUpdated = InstallSteamArt(launcherPath, steamRoot, artDir, progress);
+                                    progress?.Invoke(artUpdated > 0
+                                        ? "SoloStone Steam shortcut already exists; updated Gaming Mode artwork."
+                                        : "SoloStone Steam shortcut already exists.");
+                                    return true;
+                                }
+                            }
+                        } catch { }
+                    }
+                }
             }
 
             string tool = LinuxConfig.OnPath("steamos-add-to-steam");
@@ -342,9 +363,14 @@ namespace SoloStone
                         return false;
                     }
                     if (!string.IsNullOrWhiteSpace(steamRoot)) {
+                        bool found = false;
                         for (int attempt = 0; attempt < 16; attempt++) {
-                            if (FindShortcutAppIds(steamRoot, launcherPath).Count > 0) break;
+                            if (HasExactShortcut()) { found = true; break; }
                             Thread.Sleep(250);
+                        }
+                        if (!found) {
+                            progress?.Invoke("SOLOSTONE_SHORTCUT_MISSING: Steam did not confirm the new shortcut yet; add " + launcherPath + " as a Non-Steam Game in Steam if it does not appear.");
+                            return false;
                         }
                         InstallSteamArt(launcherPath, steamRoot, artDir, progress);
                     }

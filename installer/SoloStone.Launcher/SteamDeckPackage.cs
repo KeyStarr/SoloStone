@@ -31,12 +31,21 @@ namespace SoloStone
         [DataMember(Name="savesZipSha256", EmitDefaultValue=false)] public string SavesZipSha256;
     }
 
+    [DataContract] public sealed class SteamDeckExportMarker
+    {
+        [DataMember(Name="schema")] public int Schema=1;
+        [DataMember(Name="tool")] public string Tool="SoloStone";
+        [DataMember(Name="state")] public string State="in-progress";
+        [DataMember(Name="exportId")] public string ExportId;
+    }
+
     public sealed class SteamDeckBundle
     {
         public string AppFolder;
         public string SolostonePath;
         public string IconPath;
         public string SteamArtDir;
+        public string FontsDir;
         public string PayloadJsonPath;
         public string PayloadDir;
         public string ReleaseJsonPath;
@@ -92,6 +101,9 @@ namespace SoloStone
             string actualBin=Hashes.FileHash(solostone);
             string steamArtDir=Path.Combine(Path.GetDirectoryName(solostone),"steam-art");
             if(Directory.Exists(steamArtDir)) Safety.NoLinks(steamArtDir);
+            string fontsDir=Path.Combine(payloadRoot,"fonts");
+            if(!Directory.Exists(fontsDir)) fontsDir=Path.Combine(Path.GetDirectoryName(solostone),"fonts");
+            if(Directory.Exists(fontsDir)) Safety.NoLinks(fontsDir);
             if(File.Exists(manifestPath)) {
                 Safety.NoLinks(manifestPath);
                 var manifest=Json.Read<DeckManifest>(manifestPath);
@@ -124,6 +136,7 @@ namespace SoloStone
                 SolostonePath=solostone,
                 IconPath=File.Exists(icon)?icon:null,
                 SteamArtDir=Directory.Exists(steamArtDir)?steamArtDir:null,
+                FontsDir=Directory.Exists(fontsDir)?fontsDir:null,
                 PayloadJsonPath=payloadJson,
                 PayloadDir=payloadDir,
                 ReleaseJsonPath=File.Exists(releaseJson)?releaseJson:null,
@@ -138,6 +151,9 @@ namespace SoloStone
             if(IconPath!=null && File.Exists(IconPath)) total+=new FileInfo(IconPath).Length;
             if(SteamArtDir!=null && Directory.Exists(SteamArtDir)) {
                 foreach(string file in Safety.Tree(SteamArtDir)) total+=new FileInfo(file).Length;
+            }
+            if(FontsDir!=null && Directory.Exists(FontsDir)) {
+                foreach(string file in Safety.Tree(FontsDir)) total+=new FileInfo(file).Length;
             }
             if(ReleaseJsonPath!=null && File.Exists(ReleaseJsonPath)) total+=new FileInfo(ReleaseJsonPath).Length;
             foreach(string file in Safety.Tree(PayloadDir)) total+=new FileInfo(file).Length;
@@ -225,7 +241,16 @@ namespace SoloStone
             try {
                 Safety.NoLinks(packageDir);
                 string marker=Safety.Child(packageDir,ExportMarkerName);
-                return File.Exists(marker);
+                if(!File.Exists(marker)) return false;
+                var info=Json.Read<SteamDeckExportMarker>(marker);
+                if(info==null || info.Schema!=1 || !string.Equals(info.Tool,"SoloStone",StringComparison.Ordinal)
+                    || !string.Equals(info.State,"in-progress",StringComparison.Ordinal) || string.IsNullOrWhiteSpace(info.ExportId))
+                    return false;
+                // Refuse deletion if a completed package manifest already sits in this folder.
+                if(File.Exists(Safety.Child(packageDir,"package.json"))) return false;
+                // Reject linked entries anywhere inside the candidate directory.
+                foreach(string _ in Safety.Tree(packageDir)) { }
+                return true;
             } catch { return false; }
         }
 
@@ -445,10 +470,16 @@ namespace SoloStone
             }
             string pkg=plan.PackageDir;
             Safety.NoLinks(pkg);
+            if(File.Exists(pkg))
+                throw new InvalidOperationException("A file named "+PackageFolderName+" already exists there.");
+            if(Directory.Exists(pkg) && Directory.GetFileSystemEntries(pkg).Length!=0)
+                throw new InvalidOperationException(IsIncompleteExport(pkg)
+                    ? "An incomplete SoloStone export was found in "+pkg+". Remove that incomplete export or pick a different folder."
+                    : "The folder "+pkg+" already contains files. Move it away or pick an empty folder.");
             Directory.CreateDirectory(pkg);
             string marker=Safety.Child(pkg,ExportMarkerName);
             using(var fs=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
-                byte[] stamp=Encoding.UTF8.GetBytes("{\"schema\":1,\"tool\":\"SoloStone\"}\n");
+                byte[] stamp=JsonBytes.ToBytes(new SteamDeckExportMarker { Schema=1, Tool="SoloStone", State="in-progress", ExportId=Guid.NewGuid().ToString("N") });
                 fs.Write(stamp,0,stamp.Length);
             }
             string bundleOut=Safety.Child(pkg,"bundle");
@@ -472,6 +503,15 @@ namespace SoloStone
                     cancel.ThrowIfCancellationRequested();
                     string rel=NormalizeRelativePath(file.Substring(artPrefix.Length));
                     CopyWithProgress(file,Safety.Child(artOut,rel),ref doneBytes,totalBytes,Report,"Copying Steam Deck artwork…",cancel);
+                }
+            }
+            if(bundle.FontsDir!=null && Directory.Exists(bundle.FontsDir)) {
+                string fontsOut=Safety.Child(bundleOut,"fonts");
+                string fontsPrefix=NormalizeFolderPath(bundle.FontsDir)+Path.DirectorySeparatorChar;
+                foreach(string file in Safety.Tree(bundle.FontsDir)) {
+                    cancel.ThrowIfCancellationRequested();
+                    string rel=NormalizeRelativePath(file.Substring(fontsPrefix.Length));
+                    CopyWithProgress(file,Safety.Child(fontsOut,rel),ref doneBytes,totalBytes,Report,"Copying UI font…",cancel);
                 }
             }
             CopyWithProgress(bundle.PayloadJsonPath,Safety.Child(bundleOut,"payload.json"),ref doneBytes,totalBytes,Report,"Copying mod manifest…",cancel);
@@ -628,8 +668,22 @@ namespace SoloStone
             "HAS_SAVES=\"${PKG_INFO##*|}\" ",
             "MODE=\"${MODE// /}\"",
             "HAS_SAVES=\"${HAS_SAVES// /}\"",
-            "chmod 755 \"$BUNDLE/solostone\"",
-            "PROBE_JSON=\"$(\"$BUNDLE/solostone\" deck-probe --json)\"",
+            "DECK_BASE=\"$HOME/Games/SoloStone\"",
+            "for d in \"$DECK_BASE\" \"$LAUNCHER_DIR\"; do",
+            "  if [ -L \"$d\" ]; then",
+            "    echo \"ERROR: Linked destination directory is not allowed: $d\" >&2",
+            "    pause_and_exit 1",
+            "  fi",
+            "done",
+            "mkdir -p \"$DECK_BASE\"",
+            "STAGE_BUNDLE=\"$(mktemp -d \"$DECK_BASE/.incoming-usb.XXXXXX\")\"",
+            "OUT_LOG=\"$(mktemp \"$DECK_BASE/.install-log.XXXXXX\")\"",
+            "cleanup_stage() { rm -rf \"$STAGE_BUNDLE\" \"$OUT_LOG\"; }",
+            "trap cleanup_stage EXIT",
+            "# Stage off the USB/SD mount first so read-only or noexec media works.",
+            "cp -r \"$BUNDLE/.\" \"$STAGE_BUNDLE/\"",
+            "chmod 755 \"$STAGE_BUNDLE/solostone\"",
+            "PROBE_JSON=\"$(\"$STAGE_BUNDLE/solostone\" deck-probe --json)\"",
             "IS_INSTALLED=\"$(python3 -c 'import json,sys; print(\"1\" if json.loads(sys.argv[1]).get(\"installed\") else \"0\")' \"$PROBE_JSON\")\"",
             "SAVES_ARGS=()",
             "if [ \"$HAS_SAVES\" = \"1\" ]; then",
@@ -647,11 +701,11 @@ namespace SoloStone
             "  fi",
             "  if [ ! -x \"$LAUNCHER_DIR/solostone\" ]; then",
             "    mkdir -p \"$LAUNCHER_DIR\"",
-            "    cp -a \"$BUNDLE/.\" \"$LAUNCHER_DIR/\"",
+            "    cp -r \"$STAGE_BUNDLE/.\" \"$LAUNCHER_DIR/\"",
             "    chmod 755 \"$LAUNCHER_DIR/solostone\"",
             "  fi",
             "  echo \"Updating SoloStone in place (keeping your Hearthstone client)...\"",
-            "  \"$LAUNCHER_DIR/solostone\" update --from \"$BUNDLE\" \"${SAVES_ARGS[@]}\"",
+            "  \"$LAUNCHER_DIR/solostone\" update --from \"$STAGE_BUNDLE\" \"${SAVES_ARGS[@]}\" 2>&1 | tee \"$OUT_LOG\"",
             "else",
             "  if [ \"$MODE\" != \"full\" ] || [ ! -d \"$CLIENT\" ]; then",
             "    echo \"ERROR: No existing SoloStone install was found and this package is update-only (no client/ folder).\" >&2",
@@ -659,15 +713,21 @@ namespace SoloStone
             "    pause_and_exit 1",
             "  fi",
             "  mkdir -p \"$LAUNCHER_DIR\"",
-            "  cp -a \"$BUNDLE/.\" \"$LAUNCHER_DIR/\"",
+            "  cp -r \"$STAGE_BUNDLE/.\" \"$LAUNCHER_DIR/\"",
             "  chmod 755 \"$LAUNCHER_DIR/solostone\"",
             "  echo \"Installing SoloStone for Steam Deck (Proton)...\"",
-            "  \"$LAUNCHER_DIR/solostone\" setup --steam-deck --source \"$CLIENT\" \"${SAVES_ARGS[@]}\"",
+            "  \"$LAUNCHER_DIR/solostone\" setup --steam-deck --source \"$CLIENT\" \"${SAVES_ARGS[@]}\" 2>&1 | tee \"$OUT_LOG\"",
             "fi",
             "echo \"\"",
-            "echo \"Done! Return to Gaming Mode, open SoloStone under Non-Steam Games,\"",
-            "echo \"tap the Controller icon -> Current Layout -> Templates -> Mouse Only.\"",
-            "echo \"(Right trackpad moves the mouse, R2 clicks, L2 right-clicks. Leave Steam compatibility settings unchanged.)\"",
+            "if grep -q \"SOLOSTONE_SHORTCUT_MISSING\" \"$OUT_LOG\"; then",
+            "  echo \"Installed, but adding the Steam shortcut automatically did not succeed.\"",
+            "  echo \"In Desktop Mode: open Steam -> Games -> Add a Non-Steam Game -> Browse,\"",
+            "  echo \"and choose: $LAUNCHER_DIR/solostone\"",
+            "else",
+            "  echo \"Done! Return to Gaming Mode, open SoloStone under Non-Steam Games,\"",
+            "  echo \"tap the Controller icon -> Current Layout -> Templates -> Mouse Only.\"",
+            "  echo \"(Right trackpad moves the mouse, R2 clicks, L2 right-clicks. Leave Steam compatibility settings unchanged.)\"",
+            "fi",
             "pause_and_exit 0",
             ""
         });

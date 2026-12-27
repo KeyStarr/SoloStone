@@ -4,8 +4,8 @@
         x:Class="SoloStone.SteamDeckWindow"
         Title="{x:Static local:Texts.SteamDeckTitle}"
         Icon="avares://SoloStone/Assets/launcher.ico"
-        Width="580" SizeToContent="Height" MinHeight="420"
-        CanResize="False"
+        Width="580" SizeToContent="Height" MinHeight="380" MaxHeight="720"
+        CanResize="True"
         WindowStartupLocation="CenterOwner">
   <DockPanel Margin="24,20,24,18">
     <!-- Header -->
@@ -24,7 +24,8 @@
     </DockPanel>
 
     <!-- Main body -->
-    <StackPanel Spacing="10">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Spacing="10" Margin="0,0,6,0">
       <Border x:Name="MacNoticePanel" Classes="card" BorderBrush="#60FF9F0A">
         <TextBlock FontSize="11" Foreground="#FFD60A" TextWrapping="Wrap" Text="{x:Static local:Texts.SteamDeckMacNotice}" />
       </Border>
@@ -132,7 +133,7 @@
           <StackPanel Spacing="3">
             <TextBlock Text="Destination folder (USB drive, microSD, or local folder for LocalSend)" FontSize="11" Opacity="0.7" />
             <Grid ColumnDefinitions="*,Auto">
-              <TextBox x:Name="ExportPathBox" Grid.Column="0" Watermark="Choose destination folder" TextChanged="OnExportPathChanged" />
+              <TextBox x:Name="ExportPathBox" Grid.Column="0" Watermark="Choose destination folder" TextChanged="OnExportPathChanged" LostFocus="OnExportPathLostFocus" />
               <Button x:Name="BrowseExportButton" Grid.Column="1" Classes="secondary" Content="{x:Static local:Texts.FolderBrowse}" Margin="8,0,0,0" Click="OnBrowseExport" />
             </Grid>
           </StackPanel>
@@ -146,7 +147,7 @@
             <TextBlock FontSize="11" Opacity="0.75" TextWrapping="Wrap"
                        Text="Windows Hearthstone folder (containing Hearthstone.exe):" />
             <Grid ColumnDefinitions="*,Auto">
-              <TextBox x:Name="ExportExternalClientBox" Grid.Column="0" Watermark="/Volumes/.../Hearthstone" TextChanged="OnExternalClientChanged" />
+              <TextBox x:Name="ExportExternalClientBox" Grid.Column="0" Watermark="/Volumes/.../Hearthstone" TextChanged="OnExternalClientChanged" LostFocus="OnExportPathLostFocus" />
               <Button x:Name="ExportBrowseClientButton" Grid.Column="1" Classes="secondary" Content="{x:Static local:Texts.FolderBrowse}" Margin="8,0,0,0" Click="OnBrowseExternalClient" />
             </Grid>
           </StackPanel>
@@ -170,5 +171,6 @@
       <TextBlock x:Name="ErrorText" FontSize="12" Foreground="#FF453A" TextWrapping="Wrap" IsVisible="False" />
       <TextBlock x:Name="SuccessText" FontSize="12" Foreground="#34C759" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
+    </ScrollViewer>
   </DockPanel>
 </Window>

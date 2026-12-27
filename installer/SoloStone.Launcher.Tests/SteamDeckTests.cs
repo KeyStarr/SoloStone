@@ -147,37 +147,57 @@ static partial class Program
 
         var newPayload = MakeDeckPayload(incoming, "v2");
         File.WriteAllText(Path.Combine(incoming, "solostone"), "new-bin");
+        Func<string, Verdict> okCompat = _ => null;
         // Missing release.json is refused.
         Action idle = OperatingSystem.IsLinux() ? null : (() => { });
         var engine = new UpdateEngine(prefix.Root, new FakeHost { Root = prefix.Root, SaveRoot = prefix.SaveRoot });
-        Refuses(() => LinuxProgram.UpdateInPlace(prefix, record, engine, incoming, null, launcherDir, _ => { }, idle),
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, record, engine, incoming, null, launcherDir, _ => { }, idle, okCompat),
             "UpdateInPlace refuses missing release.json");
         // Downgrade is refused.
         Json.Save(Path.Combine(incoming, "release.json"), new ReleaseInfo { Schema = 1, Version = "0.7.0", SaveSchema = 23, SourceRevision = "rev-old" });
-        Refuses(() => LinuxProgram.UpdateInPlace(prefix, record, engine, incoming, null, launcherDir, _ => { }, idle),
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, record, engine, incoming, null, launcherDir, _ => { }, idle, okCompat),
             "UpdateInPlace refuses downgrade");
 
         Json.Save(Path.Combine(incoming, "release.json"), new ReleaseInfo { Schema = 1, Version = "0.9.0", SaveSchema = 23, SourceRevision = "rev2" });
 
+        // Incompatible client verdict is refused before mutation.
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, record, engine, incoming, null, launcherDir, _ => { }, idle, _ => ClientPolicy.Blocked("Unsupported client")),
+            "UpdateInPlace refuses incompatible client before mutating");
+
         // Unsafe old payload key in install.json is refused before mutation.
         var badRecord = InstallRecord.Load(prefix.Root);
         badRecord.Payload.Files["../escape.dll"] = "0000000000000000000000000000000000000000000000000000000000000000";
-        Refuses(() => LinuxProgram.UpdateInPlace(prefix, badRecord, engine, incoming, null, launcherDir, _ => { }, idle),
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, badRecord, engine, incoming, null, launcherDir, _ => { }, idle, okCompat),
             "UpdateInPlace refuses unsafe old payload key");
 
-        // Rollback restores payload and install.json if save import fails after mutating payload.
+        // Rollback restores client payload, launcher files, AND install.json if save import fails.
+        File.WriteAllText(Path.Combine(launcherDir, "release.json"), "{\"schema\":1,\"version\":\"0.8.0\",\"saveSchema\":23,\"sourceRevision\":\"rev1\"}");
+        File.WriteAllText(Path.Combine(launcherDir, "payload.json"), "old-payload-json");
         string badZip = Path.Combine(temp, "bad-saves.zip");
         File.WriteAllText(badZip, "not-a-zip");
-        Refuses(() => LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, badZip, launcherDir, _ => { }, idle),
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, badZip, launcherDir, _ => { }, idle, okCompat),
             "UpdateInPlace fails on corrupt save zip");
         Check(File.ReadAllText(Path.Combine(client, "BepInEx", "plugins", PublicNames.PluginFile)) == "plugin-v1",
             "UpdateInPlace rolls back plugin on failed save import");
         Check(File.Exists(Path.Combine(client, "BepInEx", "plugins", "OldOnly.dll")),
             "UpdateInPlace restores obsolete mod file on rollback");
+        Check(File.ReadAllText(Path.Combine(launcherDir, "solostone")) == "old-bin",
+            "UpdateInPlace rolls back launcher binary on failed save import");
+        Check(File.ReadAllText(Path.Combine(launcherDir, "payload.json")) == "old-payload-json",
+            "UpdateInPlace rolls back launcher payload.json on failed save import");
+        Check(File.ReadAllText(Path.Combine(launcherDir, "release.json")).Contains("0.8.0"),
+            "UpdateInPlace rolls back launcher release.json on failed save import");
         Check(InstallRecord.Load(prefix.Root).ReleaseVersion == "0.8.0",
             "UpdateInPlace restores install.json on rollback");
 
-        int exit = LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, null, launcherDir, _ => { }, idle);
+        // Modified obsolete file is preserved (refuses deletion).
+        string oldOnlyPath = Path.Combine(client, "BepInEx", "plugins", "OldOnly.dll");
+        File.WriteAllText(oldOnlyPath, "player-modified");
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, null, launcherDir, _ => { }, idle, okCompat),
+            "UpdateInPlace refuses deleting player-modified obsolete mod file");
+        File.WriteAllText(oldOnlyPath, "stale");
+
+        int exit = LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, null, launcherDir, _ => { }, idle, okCompat);
         Check(exit == 0, "UpdateInPlace succeeds");
         Check(File.ReadAllText(Path.Combine(client, "Hearthstone.exe")) == "game-exe", "UpdateInPlace keeps Hearthstone.exe intact");
         Check(File.ReadAllText(Path.Combine(client, "BepInEx", "plugins", PublicNames.PluginFile)) == "plugin-v2", "UpdateInPlace updates plugin");
@@ -188,7 +208,7 @@ static partial class Program
 
         // Corrupt incoming payload is refused.
         File.WriteAllText(Path.Combine(incoming, "payload", "client.config"), "tampered");
-        Refuses(() => LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, null, launcherDir, _ => { }, idle),
+        Refuses(() => LinuxProgram.UpdateInPlace(prefix, InstallRecord.Load(prefix.Root), engine, incoming, null, launcherDir, _ => { }, idle, okCompat),
             "UpdateInPlace refuses tampered payload");
     }
 
@@ -516,12 +536,28 @@ static partial class Program
         Refuses(() => SteamDeckPackage.ValidateRelativePath("/abs"), "ValidateRelativePath rejects leading slash");
         Refuses(() => SteamDeckPackage.ValidateRelativePath("C:evil"), "ValidateRelativePath rejects colon");
 
+        // IsIncompleteExport rejects completed exports even if marker exists alongside package.json.
+        string incDir = Path.Combine(temp, "incomplete-export-test");
+        Directory.CreateDirectory(incDir);
+        Json.Save(Path.Combine(incDir, SteamDeckPackage.ExportMarkerName), new SteamDeckExportMarker { Schema = 1, Tool = "SoloStone", State = "in-progress", ExportId = "abc123" });
+        Check(SteamDeckPackage.IsIncompleteExport(incDir), "recognizes valid in-progress export marker");
+        File.WriteAllText(Path.Combine(incDir, "package.json"), "{}");
+        Check(!SteamDeckPackage.IsIncompleteExport(incDir), "refuses deleting folder containing completed package.json");
+        File.Delete(Path.Combine(incDir, "package.json"));
+        SteamDeckPackage.RemoveIncompleteExport(incDir);
+        Check(!Directory.Exists(incDir), "removes verified incomplete export");
+
         var knownBadRoot = Path.Combine(temp, "known-hosts-bad");
         Directory.CreateDirectory(knownBadRoot);
         File.WriteAllText(SteamDeckKnownHosts.PathFor(knownBadRoot), "{bad json");
         Refuses(() => SteamDeckKnownHosts.Load(knownBadRoot), "SteamDeckKnownHosts.Load fails closed on malformed JSON");
         File.WriteAllText(SteamDeckKnownHosts.PathFor(knownBadRoot), "{\"schema\":99,\"hosts\":{}}");
         Refuses(() => SteamDeckKnownHosts.Load(knownBadRoot), "SteamDeckKnownHosts.Load fails closed on wrong schema");
+        File.WriteAllText(SteamDeckKnownHosts.PathFor(knownBadRoot), "{\"schema\":1,\"hosts\":{\"steamdeck.local:22\":\"\"}}");
+        Refuses(() => SteamDeckKnownHosts.Load(knownBadRoot), "SteamDeckKnownHosts.Load fails closed on empty fingerprint");
+        Check(SteamDeckSshClient.HostKeyVerifyCommandFor("ssh-ed25519").Contains("ed25519"), "verify command matches ed25519");
+        Check(SteamDeckSshClient.HostKeyVerifyCommandFor("ecdsa-sha2-nistp256").Contains("ecdsa"), "verify command matches ecdsa");
+        Check(SteamDeckSshClient.HostKeyVerifyCommandFor("ssh-rsa").Contains("rsa"), "verify command matches rsa");
 
         var parsed = SteamDeckSshClient.ParseRemoteFileSizes("./Hearthstone.exe\t100\nData/a.bin\t250\nbadline\n");
         Check(parsed.Count == 2 && parsed["Hearthstone.exe"] == 100 && parsed["Data/a.bin"] == 250, "parses remote file size listing");
@@ -574,11 +610,12 @@ static partial class Program
         public SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel)
             => new SteamDeckExportResult { PackageDir = plan.PackageDir, Manifest = new SteamDeckPackageManifest { Mode = plan.Mode == SteamDeckDeployMode.FullInstall ? "full" : "update" } };
         public SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel) => Remote;
-        public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null) {
+        public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null, Action onCommitStart = null) {
             LastRequestedMode = requestedMode;
             LastAppliedMode = requestedMode ?? (Remote.Installed ? SteamDeckDeployMode.UpdateOnly : SteamDeckDeployMode.FullInstall);
             LastExternalClient = externalWindowsClient;
             progress(new SteamDeckProgress { Message = "done", DoneBytes = 10, TotalBytes = 10 });
+            onCommitStart?.Invoke();
             return new SteamDeckDeployResult { AppliedMode = LastAppliedMode, ShortcutAdded = ShortcutAdded, SavesImported = includeSaves };
         }
     }

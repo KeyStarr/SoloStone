@@ -17,7 +17,7 @@ namespace SoloStone
         SteamDeckExportPlan PlanExport(string folder, SteamDeckDeployMode mode, bool includeSaves, string externalWindowsClient = null);
         SteamDeckExportResult Export(SteamDeckExportPlan plan, Action<SteamDeckProgress> progress, CancellationToken cancel);
         SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel);
-        SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null);
+        SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null, Action onCommitStart = null);
     }
 
     // Pure state machine for the Steam Deck deployment dialog (Wi-Fi install/update and USB/LocalSend export).
@@ -49,6 +49,7 @@ namespace SoloStone
         public string LocalClientVersion { get; set; } = "";
         public string BundleProblem { get; set; }
         public bool Busy { get; set; }
+        public bool Committing { get; set; }
         public bool CancelRequested { get; set; }
         public int ProgressPercent { get; set; } = -1;
         public string StatusText { get; set; } = "";
@@ -106,7 +107,7 @@ namespace SoloStone
         public bool CanPlanExport => !Busy && BundleReady && !string.IsNullOrWhiteSpace(ExportFolder)
             && (!NeedsExternalClientForExport || HasExternalClient);
         public bool CanExport => !Busy && BundleReady && ExportPlan != null && ExportPlan.Ready;
-        public bool CanCancel => Busy && !CancelRequested;
+        public bool CanCancel => Busy && !Committing && !CancelRequested;
         public bool CanClose => !Busy;
 
         public string PrimarySshActionLabel {
@@ -126,6 +127,8 @@ namespace SoloStone
                     string baseLine = "Connected — SoloStone " + (RemoteStatus.ReleaseVersion ?? "?") + " is installed (" + free + ").";
                     if (RemoteStatus.ClientVersionDiffers(LocalClientVersion)) {
                         baseLine += " Note: Hearthstone client version on Deck (" + RemoteStatus.ClientVersion + ") differs from this PC (" + LocalClientVersion + "). Update Only keeps the Deck's client; to replace the client, uninstall on the Deck first.";
+                    } else if (CanExportSaves && SshIncludeSaves) {
+                        baseLine += " Ready to update SoloStone and REPLACE your Deck saves and settings (current Deck saves will be backed up first).";
                     } else {
                         baseLine += " Ready to update SoloStone while keeping your Deck client and saves.";
                     }
@@ -196,6 +199,7 @@ namespace SoloStone
 
         public void BeginBusy(string message) {
             Busy = true;
+            Committing = false;
             CancelRequested = false;
             ProgressPercent = -1;
             StatusText = message ?? "";
@@ -212,6 +216,7 @@ namespace SoloStone
 
         public void EndSuccess(string message) {
             Busy = false;
+            Committing = false;
             CancelRequested = false;
             ProgressPercent = 100;
             StatusText = "";
@@ -222,6 +227,7 @@ namespace SoloStone
 
         public void EndWarning(string message) {
             Busy = false;
+            Committing = false;
             CancelRequested = false;
             ProgressPercent = -1;
             StatusText = "";
@@ -232,6 +238,7 @@ namespace SoloStone
 
         public void EndError(string message) {
             Busy = false;
+            Committing = false;
             CancelRequested = false;
             ProgressPercent = -1;
             StatusText = "";
@@ -309,8 +316,14 @@ namespace SoloStone
             });
             try {
                 ops.SaveSettings(settings);
-                var result = ops.DeploySsh(conn, requestedMode, includeSaves, confirmHostKey, p => post(() => model.Report(p)), cancel, externalClient);
+                var result = ops.DeploySsh(conn, requestedMode, includeSaves, confirmHostKey, p => post(() => model.Report(p)), cancel, externalClient, () => post(() => model.Committing = true));
+                // Refresh Deck status after a successful install/update so the UI never stays stuck on pre-install state.
+                SteamDeckRemoteStatus refreshed = null;
+                try { refreshed = ops.ProbeSsh(conn, confirmHostKey, CancellationToken.None); } catch { }
                 post(() => {
+                    if (refreshed != null && refreshed.Reachable) model.RemoteStatus = refreshed;
+                    else if (model.RemoteStatus != null && result != null && result.AppliedMode == SteamDeckDeployMode.FullInstall)
+                        model.RemoteStatus.Installed = true;
                     model.LastShortcutMissing = result != null && !result.ShortcutAdded;
                     if (result != null && !result.ShortcutAdded) {
                         model.EndWarning(Texts.SteamDeckShortcutMissing);
@@ -344,15 +357,33 @@ namespace SoloStone
 
         public void Export(CancellationToken cancel) {
             var plan = model.ExportPlan;
-            post(() => model.BeginBusy("Exporting Steam Deck package…"));
+            string folder = model.ExportFolder;
+            var mode = model.ExportMode;
+            bool includeSaves = model.CanExportSaves && model.ExportIncludeSaves;
+            string externalClient = model.NeedsExternalClientForExport ? model.ExternalClientFolder : null;
+            post(() => {
+                model.ExportPlan = null;
+                model.BeginBusy("Exporting Steam Deck package…");
+            });
             try {
                 var result = ops.Export(plan, p => post(() => model.Report(p)), cancel);
-                post(() => model.EndSuccess("Package exported to " + result.PackageDir + ". Copy or LocalSend this folder to your Deck, then double-click \"" + SteamDeckPackage.DesktopFileName + "\"."));
+                post(() => {
+                    model.ExportPlan = null;
+                    model.EndSuccess("Package exported to " + result.PackageDir + ". Copy or LocalSend this folder to your Deck, then double-click \"" + SteamDeckPackage.DesktopFileName + "\".");
+                });
             } catch (OperationCanceledException) {
-                post(() => model.EndError("Export cancelled."));
+                var replan = ops.PlanExport(folder, mode, includeSaves, externalClient);
+                post(() => {
+                    model.ExportPlan = replan;
+                    model.EndError("Export cancelled.");
+                });
             } catch (Exception e) {
                 string msg = Messages.Friendly(e);
-                post(() => model.EndError(msg));
+                var replan = ops.PlanExport(folder, mode, includeSaves, externalClient);
+                post(() => {
+                    model.ExportPlan = replan;
+                    model.EndError(msg);
+                });
             }
         }
     }

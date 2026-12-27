@@ -525,8 +525,9 @@ Steam Deck examples:
         }
 
         // Updates SoloStone's mod payload and launcher binary in place while leaving the copied Hearthstone client intact.
-        // Uses a transactional rollback folder so failed writes, launcher sync, or save import restore the prior state.
-        internal static int UpdateInPlace(WinePrefix prefix,InstallRecord record,UpdateEngine engine,string fromDir,string savesZip,string launcherDir,Action<string> progress,Action requireIdle=null) {
+        // Uses a transactional rollback folder covering client payload, install.json, AND launcher files so failures
+        // leave the installation consistent. Never swallows rollback errors or deletes failed rollback snapshots.
+        internal static int UpdateInPlace(WinePrefix prefix,InstallRecord record,UpdateEngine engine,string fromDir,string savesZip,string launcherDir,Action<string> progress,Action requireIdle=null,Func<string,Verdict> checkCompatibility=null) {
             (requireIdle??(()=>LinuxHost.RequireIdle(prefix,allowStaleProtonServer:true)))();
             string pending=SteamDeckIntegration.PendingSaveProblem(prefix.SaveRoot);
             if(pending!=null) throw new InvalidOperationException(pending);
@@ -550,18 +551,30 @@ Steam Deck examples:
             if(savesZip!=null && !File.Exists(Path.GetFullPath(savesZip)))
                 throw new InvalidOperationException("Save archive not found: "+savesZip);
 
+            // Check compatibility with the installed Hearthstone client before mutating anything.
+            var compatVerdict=checkCompatibility!=null
+                ? checkCompatibility(record.Client)
+                : ClientGate.Evaluate(ClientFacts.Read(record.Client),TestedClient.Compiled(),new ManifestStore(record.Root,UpdateConfig.Compiled()).Current(),new NoBindingManifest(),new string[0]);
+            if(compatVerdict!=null && compatVerdict.Kind==VerdictKind.Block)
+                throw new InvalidOperationException("This update is incompatible with your installed Hearthstone client: "+compatVerdict.Message);
+
             if(Directory.Exists(prefix.SaveRoot)) {
                 var existingScan=Saves.Scan(prefix.SaveRoot);
                 if(existingScan.Count>0 && existingScan.MaxVersion>releaseInfo.SaveSchema)
                     throw new InvalidOperationException("Existing saves use schema "+existingScan.MaxVersion+", which is newer than this update supports ("+releaseInfo.SaveSchema+").");
             }
 
-            // Validate ALL old and new payload keys for strict containment and link safety before mutating anything.
-            var oldPayloadFiles=(record.Payload?.Files?.Keys??Enumerable.Empty<string>()).ToArray();
+            // Validate ALL old and new payload keys for strict containment, link safety, and ownership before mutating.
+            var oldPayloadMap=record.Payload?.Files??new Dictionary<string,string>();
+            var oldPayloadFiles=oldPayloadMap.Keys.ToArray();
             var validatedNew=new Dictionary<string,string>(StringComparer.Ordinal);
             foreach(string rel in incomingPayload.Files.Keys) {
                 SteamDeckPackage.ValidateRelativePath(rel);
-                validatedNew[rel]=Safety.Child(record.Client,rel);
+                string dst=Safety.Child(record.Client,rel);
+                bool ownedByOld=oldPayloadMap.Keys.Any(k=>Safety.Same(k,rel));
+                if(File.Exists(dst) && !ownedByOld)
+                    throw new InvalidOperationException("The update would overwrite a file it does not own ("+rel+"). Nothing was changed.");
+                validatedNew[rel]=dst;
             }
             var newPayloadSet=new HashSet<string>(incomingPayload.Files.Keys,StringComparer.OrdinalIgnoreCase);
             var obsoleteTargets=new List<(string Rel, string FullPath)>();
@@ -571,6 +584,8 @@ Steam Deck examples:
                 if(newPayloadSet.Contains(oldRel)) continue;
                 if(record.Files!=null && record.Files.ContainsKey(oldRel)) continue;
                 if(PayloadRules.IsClientFile(oldRel)) continue;
+                if(File.Exists(oldFull) && !Safety.Same(Hashes.FileHash(oldFull),oldPayloadMap[oldRel]))
+                    throw new InvalidOperationException("An obsolete mod file was modified ("+oldRel+"). Refusing to delete it; nothing was changed.");
                 obsoleteTargets.Add((oldRel,oldFull));
             }
 
@@ -583,7 +598,7 @@ Steam Deck examples:
                 progress(backupResult.Message);
             }
 
-            // Snapshot replaced/deleted payload files and install.json for automatic rollback on any error.
+            // Snapshot replaced/deleted payload files, launcher files, and install.json for full rollback on error.
             string rollbackDir=Path.Combine(record.Root,".deck-update-rollback-"+Guid.NewGuid().ToString("N"));
             Safety.NoLinks(rollbackDir);
             Directory.CreateDirectory(rollbackDir);
@@ -594,28 +609,59 @@ Steam Deck examples:
 
             var backedUpFiles=new List<(string Original, string Backup)>();
             var newlyCreatedFiles=new List<string>();
+            var launcherModes=new Dictionary<string,UnixFileMode>(StringComparer.Ordinal);
             int? previousMaxSaveSchema=engine.MaxSaveSchema;
             string previousReleaseVersion=record.ReleaseVersion;
             Payload previousPayload=record.Payload;
             bool committed=false;
+            bool rollbackSucceeded=false;
+
+            void SnapshotForRollback(string dst, string backupGroup, string rel) {
+                if(File.Exists(dst)) {
+                    string bak=Safety.Child(rollbackDir,backupGroup+"/"+rel);
+                    CopyExclusive(dst,bak);
+                    backedUpFiles.Add((dst,bak));
+                    try {
+                        if(Path.DirectorySeparatorChar=='/') launcherModes[dst]=File.GetUnixFileMode(dst);
+                    } catch { }
+                } else {
+                    newlyCreatedFiles.Add(dst);
+                }
+            }
 
             try {
-                foreach(var kv in incomingPayload.Files.OrderBy(k=>k.Key,StringComparer.Ordinal)) {
-                    string dst=validatedNew[kv.Key];
-                    if(File.Exists(dst)) {
-                        string bak=Safety.Child(rollbackDir,"payload/"+kv.Key);
-                        CopyExclusive(dst,bak);
-                        backedUpFiles.Add((dst,bak));
-                    } else {
-                        newlyCreatedFiles.Add(dst);
-                    }
-                }
+                foreach(var kv in incomingPayload.Files.OrderBy(k=>k.Key,StringComparer.Ordinal))
+                    SnapshotForRollback(validatedNew[kv.Key],"payload",kv.Key);
                 foreach(var obs in obsoleteTargets) {
-                    if(File.Exists(obs.FullPath)) {
-                        string bak=Safety.Child(rollbackDir,"obsolete/"+obs.Rel);
-                        CopyExclusive(obs.FullPath,bak);
-                        backedUpFiles.Add((obs.FullPath,bak));
+                    if(File.Exists(obs.FullPath)) SnapshotForRollback(obs.FullPath,"obsolete",obs.Rel);
+                }
+
+                string targetLauncher=Path.GetFullPath(launcherDir).TrimEnd('/');
+                string sourceBundle=Path.GetFullPath(fromDir).TrimEnd('/');
+                bool syncLauncher=!string.Equals(targetLauncher,sourceBundle,StringComparison.Ordinal);
+                var launcherCopies=new List<(string Src, string Dst, string Rel, bool IsExecutable)>();
+                if(syncLauncher) {
+                    Safety.NoLinks(targetLauncher);
+                    foreach(string file in new[]{"payload.json","release.json","NOTICE.txt","NOTICE","LICENSE","LICENSE-ADDITIONAL-PERMISSION.md","SOURCE.txt","solostone.png"}) {
+                        string src=Safety.Child(sourceBundle,file);
+                        if(File.Exists(src)) launcherCopies.Add((src,Safety.Child(targetLauncher,file),file,false));
                     }
+                    foreach(string sub in new[]{"LICENSES","steam-art","fonts","payload"}) {
+                        string subSrc=Path.Combine(sourceBundle,sub);
+                        if(!Directory.Exists(subSrc)) continue;
+                        string subPrefix=subSrc.TrimEnd('/')+"/";
+                        foreach(string file in Safety.Tree(subSrc)) {
+                            string rel=sub+"/"+SteamDeckPackage.NormalizeRelativePath(file.Substring(subPrefix.Length));
+                            launcherCopies.Add((file,Safety.Child(targetLauncher,rel),rel,false));
+                        }
+                    }
+                    string srcBin=Safety.Child(sourceBundle,"solostone");
+                    string dstBin=Safety.Child(targetLauncher,"solostone");
+                    if(File.Exists(srcBin) && (!File.Exists(dstBin) || !Safety.Same(Hashes.FileHash(srcBin),Hashes.FileHash(dstBin))))
+                        launcherCopies.Add((srcBin,dstBin,"solostone",true));
+
+                    foreach(var item in launcherCopies)
+                        SnapshotForRollback(item.Dst,"launcher",item.Rel);
                 }
 
                 progress("Updating mod payload…");
@@ -641,31 +687,14 @@ Steam Deck examples:
                 Json.Save(installJsonPath,record);
 
                 // Sync launcher directory files when updating from a separate staging folder.
-                string targetLauncher=Path.GetFullPath(launcherDir).TrimEnd('/');
-                string sourceBundle=Path.GetFullPath(fromDir).TrimEnd('/');
-                if(!string.Equals(targetLauncher,sourceBundle,StringComparison.Ordinal)) {
-                    Safety.NoLinks(targetLauncher);
+                if(syncLauncher) {
                     Directory.CreateDirectory(targetLauncher);
-                    foreach(string file in new[]{"payload.json","release.json","NOTICE.txt","NOTICE","LICENSE","LICENSE-ADDITIONAL-PERMISSION.md","SOURCE.txt","solostone.png"}) {
-                        string src=Safety.Child(sourceBundle,file);
-                        if(!File.Exists(src)) continue;
-                        string dst=Safety.Child(targetLauncher,file);
-                        string tmp=dst+"."+Guid.NewGuid().ToString("N")+".solostone-tmp";
-                        CopyExclusive(src,tmp);
-                        Atomic.Publish(tmp,dst);
-                    }
-                    string srcLic=Path.Combine(sourceBundle,"LICENSES");
-                    if(Directory.Exists(srcLic)) CopyDirectory(srcLic,Safety.Child(targetLauncher,"LICENSES"));
-                    string srcArt=Path.Combine(sourceBundle,"steam-art");
-                    if(Directory.Exists(srcArt)) CopyDirectory(srcArt,Safety.Child(targetLauncher,"steam-art"));
-                    CopyDirectory(payloadDir,Safety.Child(targetLauncher,"payload"));
-                    string srcBin=Safety.Child(sourceBundle,"solostone");
-                    string dstBin=Safety.Child(targetLauncher,"solostone");
-                    if(File.Exists(srcBin) && (!File.Exists(dstBin) || !Safety.Same(Hashes.FileHash(srcBin),Hashes.FileHash(dstBin)))) {
-                        string tmpBin=dstBin+"."+Guid.NewGuid().ToString("N")+".solostone-new";
-                        CopyExclusive(srcBin,tmpBin);
-                        TryChmod755(tmpBin);
-                        Atomic.Publish(tmpBin,dstBin);
+                    foreach(var item in launcherCopies) {
+                        Directory.CreateDirectory(Path.GetDirectoryName(item.Dst));
+                        string tmp=item.Dst+"."+Guid.NewGuid().ToString("N")+(item.IsExecutable?".solostone-new":".solostone-tmp");
+                        CopyExclusive(item.Src,tmp);
+                        if(item.IsExecutable) TryChmod755(tmp);
+                        Atomic.Publish(tmp,item.Dst);
                     }
                 }
                 if(prefix.Proton!=null && prefix.Proton.DeckMode) {
@@ -680,32 +709,45 @@ Steam Deck examples:
                     progress("SOLOSTONE_SAVES_REPLACED");
                 }
                 committed=true;
-            } catch {
-                // Roll back payload files and install.json to leave the installation intact.
+            } catch(Exception updateError) {
+                // Roll back client payload, launcher files, AND install.json; retain rollbackDir if any step fails.
                 engine.MaxSaveSchema=previousMaxSaveSchema;
                 record.ReleaseVersion=previousReleaseVersion;
                 record.Payload=previousPayload;
+                var rollbackErrors=new List<string>();
                 foreach(string created in newlyCreatedFiles) {
-                    try { if(File.Exists(created)) File.Delete(created); } catch { }
+                    try { if(File.Exists(created)) File.Delete(created); }
+                    catch(Exception re) { rollbackErrors.Add("delete "+created+": "+re.Message); }
                 }
                 foreach(var pair in backedUpFiles) {
                     try {
                         Directory.CreateDirectory(Path.GetDirectoryName(pair.Original));
                         string tmp=pair.Original+"."+Guid.NewGuid().ToString("N")+".rollback-tmp";
                         CopyExclusive(pair.Backup,tmp);
+                        if(launcherModes.TryGetValue(pair.Original,out UnixFileMode mode)) {
+                            try { File.SetUnixFileMode(tmp,mode); } catch { }
+                        }
                         Atomic.Publish(tmp,pair.Original);
-                    } catch { }
+                    } catch(Exception re) {
+                        rollbackErrors.Add("restore "+pair.Original+": "+re.Message);
+                    }
                 }
                 try {
                     string tmp=installJsonPath+"."+Guid.NewGuid().ToString("N")+".rollback-tmp";
                     CopyExclusive(installJsonBackup,tmp);
                     Atomic.Publish(tmp,installJsonPath);
-                } catch { }
+                } catch(Exception re) {
+                    rollbackErrors.Add("restore install.json: "+re.Message);
+                }
+                if(rollbackErrors.Count>0) {
+                    throw new InvalidOperationException(
+                        updateError.Message+" — Rollback also encountered errors (backup kept at "+rollbackDir+"): "+string.Join("; ",rollbackErrors),
+                        updateError);
+                }
+                rollbackSucceeded=true;
                 throw;
             } finally {
-                if(committed) {
-                    try { FsOps.DeleteTree(rollbackDir); } catch { }
-                } else {
+                if(committed || rollbackSucceeded) {
                     try { FsOps.DeleteTree(rollbackDir); } catch { }
                 }
             }

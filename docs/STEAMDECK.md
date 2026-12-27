@@ -34,11 +34,16 @@ No SSH password, no remote access, and the lowest free-space requirement when us
    - Pick **Full Install** (first time) or **Update Only** (later updates).
    - Optionally check **Replace Deck saves and settings with mine** — this replaces active Deck saves and settings (current Deck saves are backed up first; progress from both devices cannot be combined).
    - Click **Create USB / LocalSend Folder**.
-   - *(CLI equivalent on Linux or macOS with `--quiet`:)*
+   - *(Linux CLI — defaults to Full Install):*
      ```sh
      solostone export-deck --out /path/to/usb-or-folder
      solostone export-deck --out /path/to/usb-or-folder --update-only
      solostone export-deck --out /path/to/usb-or-folder --full --source /path/to/Hearthstone
+     ```
+   - *(macOS CLI — defaults to Update Only; Full Install requires a Windows Hearthstone folder):*
+     ```sh
+     ./SoloStone --quiet export-deck --out /path/to/usb-or-folder --update-only
+     ./SoloStone --quiet export-deck --out /path/to/usb-or-folder --full --source /path/to/Windows/Hearthstone
      ```
 2. **On your Steam Deck (Desktop Mode):**
    - Open the exported `SoloStone-SteamDeck` folder in Dolphin.
@@ -69,6 +74,7 @@ Best for **1-click updates** later (~45 MB, no re-copying the game). Keep both d
      ```sh
      sudo systemctl enable --now sshd
      ```
+     *Security note:* `enable --now` keeps SSH turned on across reboots on your local network. If you prefer temporary access only for this session, run `sudo systemctl start sshd` instead. To turn SSH off completely later, run `sudo systemctl disable --now sshd`.
 2. **From Windows or macOS (GUI):**
    - Click **Steam Deck…** → **Over Wi-Fi (Easy Updates)**.
    - Keep **Host / IP** as `steamdeck.local` (or enter the IP from **STEAM → Settings → Internet → your Wi-Fi → IP Address**). Port (`22`), User (`deck`), and SSH key settings are under **Advanced**.
@@ -79,7 +85,7 @@ Best for **1-click updates** later (~45 MB, no re-copying the game). Keep both d
      ```
    - Optionally check **Replace Deck saves and settings with mine** (replaces Deck saves and settings; current Deck saves are backed up first).
    - Click **Install on Steam Deck (~13 GB)** (first time) or **Update Steam Deck (~45 MB)** (later updates).
-3. **From Linux (or macOS CLI):**
+3. **From Linux CLI:**
    ```sh
    # First install:
    solostone deploy-deck --host steamdeck.local --full
@@ -87,6 +93,13 @@ Best for **1-click updates** later (~45 MB, no re-copying the game). Keep both d
    solostone deploy-deck --host steamdeck.local --update-only
    # Use an SSH key and replace Deck saves:
    solostone deploy-deck --key ~/.ssh/id_ed25519 --include-saves
+   ```
+   **From macOS CLI** *(Full Install requires your Windows Hearthstone folder)*:
+   ```sh
+   # First install:
+   ./SoloStone --quiet deploy-deck --host steamdeck.local --full --source /path/to/Windows/Hearthstone
+   # Update later (keeps client and saves):
+   ./SoloStone --quiet deploy-deck --host steamdeck.local --update-only
    ```
    You will be prompted for your password (prefer the hidden prompt or `SOLOSTONE_DECK_PASSWORD` over `--password`, which can appear in shell history/process lists; use `SOLOSTONE_DECK_KEY_PASSPHRASE` for encrypted keys). Changed host keys always require interactive confirmation.
 

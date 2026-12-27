@@ -28,6 +28,12 @@ namespace SoloStone
             Closing += (_, e) => { if (!model.CanClose) e.Cancel = true; };
             Opened += (_, _) =>
             {
+                var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+                if (screen != null && screen.Scaling > 0)
+                {
+                    double maxLogical = screen.WorkingArea.Height / screen.Scaling * 0.9;
+                    if (maxLogical > 380) MaxHeight = Math.Min(760, maxLogical);
+                }
                 runner.Initialize();
                 updating = true;
                 try
@@ -158,6 +164,12 @@ namespace SoloStone
             Render();
         }
 
+        void QueuePlanExport()
+        {
+            if (!model.CanPlanExport) return;
+            Task.Run(() => runner.PlanExport());
+        }
+
         void OnExternalClientChanged(object sender, TextChangedEventArgs e)
         {
             if (updating) return;
@@ -171,7 +183,6 @@ namespace SoloStone
                 if (!ReferenceEquals(sender, ExportExternalClientBox)) ExportExternalClientBox.Text = value;
             }
             finally { updating = false; }
-            if (model.Transport == SteamDeckTransport.Export && model.CanPlanExport) runner.PlanExport();
             Render();
         }
 
@@ -193,7 +204,7 @@ namespace SoloStone
                 finally { updating = false; }
                 model.ExternalClientFolder = path;
                 model.ExportPlan = null;
-                if (model.Transport == SteamDeckTransport.Export && model.CanPlanExport) runner.PlanExport();
+                if (model.Transport == SteamDeckTransport.Export) QueuePlanExport();
                 Render();
             }
         }
@@ -203,8 +214,13 @@ namespace SoloStone
             if (updating) return;
             model.ExportFolder = ExportPathBox.Text ?? "";
             model.ExportPlan = null;
-            if (model.CanPlanExport) runner.PlanExport();
             Render();
+        }
+
+        void OnExportPathLostFocus(object sender, RoutedEventArgs e)
+        {
+            if (updating) return;
+            if (model.Transport == SteamDeckTransport.Export) QueuePlanExport();
         }
 
         async void OnBrowseExport(object sender, RoutedEventArgs e)
@@ -218,7 +234,7 @@ namespace SoloStone
             {
                 ExportPathBox.Text = path;
                 model.ExportFolder = path;
-                if (model.CanPlanExport) runner.PlanExport();
+                QueuePlanExport();
                 Render();
             }
         }
@@ -228,7 +244,7 @@ namespace SoloStone
             if (updating) return;
             model.ExportMode = ExportFullRadio.IsChecked == true ? SteamDeckDeployMode.FullInstall : SteamDeckDeployMode.UpdateOnly;
             model.ExportPlan = null;
-            if (model.CanPlanExport) runner.PlanExport();
+            QueuePlanExport();
             Render();
         }
 
@@ -236,7 +252,7 @@ namespace SoloStone
         {
             if (updating) return;
             model.ExportIncludeSaves = ExportSavesBox.IsChecked == true;
-            if (model.CanPlanExport) runner.PlanExport();
+            QueuePlanExport();
             Render();
         }
 
@@ -317,7 +333,7 @@ namespace SoloStone
         {
             return Dispatcher.UIThread.InvokeAsync(async () =>
             {
-                string verifyHelp = Texts.SteamDeckHostKeyHelp + "\nTo verify on your Deck, open Konsole and run:\n  " + SteamDeckSshClient.HostKeyVerifyCommand;
+                string verifyHelp = Texts.SteamDeckHostKeyHelp + "\nTo verify on your Deck, open Konsole and run:\n  " + SteamDeckSshClient.HostKeyVerifyCommandFor(challenge.Algorithm);
                 string body = challenge.Changed
                     ? "WARNING: The identity key for " + challenge.Host + ":" + challenge.Port + " has CHANGED!\n\n"
                       + "Algorithm: " + challenge.Algorithm + "\n"

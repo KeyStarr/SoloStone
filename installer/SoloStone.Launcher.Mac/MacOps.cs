@@ -394,7 +394,7 @@ namespace SoloStone
         public SteamDeckRemoteStatus ProbeSsh(SteamDeckConnection conn, Func<HostKeyChallenge, bool> confirmHostKey, CancellationToken cancel)
             => new SteamDeckSshClient(backend.Root).Probe(conn, confirmHostKey, cancel);
 
-        public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null)
+        public SteamDeckDeployResult DeploySsh(SteamDeckConnection conn, SteamDeckDeployMode? requestedMode, bool includeSaves, Func<HostKeyChallenge, bool> confirmHostKey, Action<SteamDeckProgress> progress, CancellationToken cancel, string externalWindowsClient = null, Action onCommitStart = null)
         {
             var deckBundle = SteamDeckBundle.Load(backend.DeckBundleDir);
             Action<string> exportSaves = includeSaves && backend.IsInstalled
@@ -410,7 +410,8 @@ namespace SoloStone
                 confirmHostKey,
                 progress,
                 cancel,
-                externalWindowsClient: externalWindowsClient);
+                externalWindowsClient: externalWindowsClient,
+                onCommitStart: onCommitStart);
         }
     }
 }

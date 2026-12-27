@@ -187,8 +187,11 @@ def verify_deck_bundle(deck_dir: Path):
     steam_art = manifest.get("steamArt")
     if isinstance(steam_art, dict):
         art_dir = deck_dir / "steam-art"
+        assert_no_symlinks(art_dir) if art_dir.exists() else None
+        expected_art_names = set()
         for name, expected_sha in steam_art.items():
             safe = safe_payload_rel(name, manifest_path)
+            expected_art_names.add(safe.as_posix())
             art_file = art_dir / safe
             if art_file.is_symlink() or not art_file.is_file():
                 raise RuntimeError(f"Deck bundle Steam artwork missing or is a symlink: {name}")
@@ -196,6 +199,15 @@ def verify_deck_bundle(deck_dir: Path):
                 raise RuntimeError(f"Deck bundle deck-manifest.json has a non-SHA-256 hash for steamArt/{name}")
             if sha256(art_file).upper() != expected_sha.upper():
                 raise RuntimeError(f"Deck bundle Steam artwork hash mismatch: {name}")
+        if art_dir.is_dir():
+            actual_art_names = {
+                item.relative_to(art_dir).as_posix()
+                for item in art_dir.rglob("*")
+                if item.is_file()
+            }
+            extras = sorted(actual_art_names - expected_art_names)
+            if extras:
+                raise RuntimeError(f"Deck bundle steam-art contains unlisted files: {', '.join(extras)}")
 
     release_path = deck_dir / "release.json"
     if not release_path.is_file() or release_path.is_symlink():
@@ -230,8 +242,10 @@ def verify_deck_bundle(deck_dir: Path):
                 raise RuntimeError(f"Deck bundle pinned Windows loader hash mismatch: {rel}")
 
     resolved_payload = payload_dir.resolve()
+    expected_payload_names = set()
     for rel, expected in files_map.items():
         safe = safe_payload_rel(rel, payload_path)
+        expected_payload_names.add(safe.as_posix())
         item = payload_dir / safe
         if item.is_symlink() or not item.is_file():
             raise RuntimeError(f"Deck bundle payload file missing or is a symlink: {rel}")
@@ -243,6 +257,14 @@ def verify_deck_bundle(deck_dir: Path):
             raise RuntimeError(f"Deck bundle payload.json has a non-SHA-256 hash for {rel}: {expected!r}")
         if sha256(item).upper() != expected.upper():
             raise RuntimeError(f"Deck bundle payload file hash mismatch: {rel}")
+    actual_payload_names = {
+        item.relative_to(payload_dir).as_posix()
+        for item in payload_dir.rglob("*")
+        if item.is_file()
+    }
+    extra_payload = sorted(actual_payload_names - expected_payload_names)
+    if extra_payload:
+        raise RuntimeError(f"Deck bundle payload contains unlisted files: {', '.join(extra_payload)}")
     check_plugin_no_hooks(payload_dir / "BepInEx" / "plugins" / "SoloStone.Plugin.dll")
     print(f"deck bundle ok: {len(files_map)} Windows payload files + solostone verified")
 
@@ -271,6 +293,11 @@ def assemble_deck_bundle(
             raise RuntimeError(f"--deck-bundle folder not found: {src}")
         shutil.copytree(src, deck_dir, symlinks=False)
         verify_deck_bundle(deck_dir)
+        deck_rel = json.loads((deck_dir / "release.json").read_text(encoding="ascii"))
+        if deck_rel.get("version") != version:
+            raise RuntimeError(
+                f"Deck bundle release.json version {deck_rel.get('version')!r} does not match --version {version!r}"
+            )
         return
 
     deck_work = out_dir / ".deck-build"
@@ -757,13 +784,17 @@ def main():
     app_dir = out_dir / "SoloStone.app"
 
     if args.staged_app:
-        staged = Path(args.staged_app).resolve()
+        staged = Path(args.staged_app)
+        if not staged.exists():
+            raise RuntimeError(f"--staged-app not found: {staged}")
+        assert_no_symlinks(staged)
+        staged = staged.resolve()
         if not staged.is_dir():
             raise RuntimeError(f"--staged-app not found: {staged}")
         if staged != app_dir:
             if app_dir.exists():
                 shutil.rmtree(app_dir)
-            shutil.copytree(staged, app_dir)
+            shutil.copytree(staged, app_dir, symlinks=False)
         payload_dir = app_dir / "Contents" / "Resources" / "payload"
         check_plugin_no_hooks(payload_dir / "BepInEx" / "plugins" / "SoloStone.Plugin.dll")
         check_launcher_no_hooks(app_dir / "Contents" / "MacOS" / "SoloStone.dll")

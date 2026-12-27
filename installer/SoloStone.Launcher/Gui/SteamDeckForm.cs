@@ -217,7 +217,7 @@ namespace SoloStone
         bool ConfirmHostKey(HostKeyChallenge challenge) {
             bool result = false;
             void Ask() {
-                string verifyHelp = Texts.SteamDeckHostKeyHelp + "\r\nTo verify on your Deck, open Konsole and run:\r\n  " + SteamDeckSshClient.HostKeyVerifyCommand;
+                string verifyHelp = Texts.SteamDeckHostKeyHelp + "\r\nTo verify on your Deck, open Konsole and run:\r\n  " + SteamDeckSshClient.HostKeyVerifyCommandFor(challenge.Algorithm);
                 string text = challenge.Changed
                     ? "WARNING: The identity key for " + challenge.Host + ":" + challenge.Port + " has CHANGED!\r\n\r\n"
                       + "Algorithm: " + challenge.Algorithm + "\r\n"

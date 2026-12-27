@@ -290,6 +290,13 @@ namespace SoloStone
             else Close();
         }
 
+        async void OnSteamDeck(object sender, RoutedEventArgs e)
+        {
+            if (running) return;
+            var deckWindow = new SteamDeckWindow(backend.SteamDeckOps());
+            await deckWindow.ShowDialog(this);
+        }
+
         void SetRowState(int activeStep, bool failed = false, bool allDone = false)
         {
             TextBlock[] rows = { Row0, Row1, Row2, Row3, Row4 };

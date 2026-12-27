@@ -863,7 +863,9 @@ class BuildMacos(unittest.TestCase):
                     'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_art)
 
             # Reject mismatched pinned Windows loader hash.
-            bad_loader_list = write_loader_list(self.dir, [
+            bad_loader_dir = self.dir / 'bad-loader-list'
+            bad_loader_dir.mkdir()
+            bad_loader_list = write_loader_list(bad_loader_dir, [
                 {'name': 'winhttp', 'path': 'winhttp.dll', 'sha256': '0' * 64},
             ])
             with mock.patch.object(self.build_macos, 'WIN_LOADER_LIST', bad_loader_list):
@@ -880,6 +882,19 @@ class BuildMacos(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'symlink'):
                 self.build_macos.assemble_deck_bundle(
                     'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_link)
+
+            # Reject unlisted extra files in payload/.
+            bad_extra = self.dir / 'prebuilt-extra'
+            shutil.copytree(prebuilt, bad_extra)
+            (bad_extra / 'payload' / 'stray.dll').write_bytes(b'unlisted')
+            with self.assertRaisesRegex(RuntimeError, 'unlisted files'):
+                self.build_macos.assemble_deck_bundle(
+                    'dotnet', self.dir, dest, '0.9.0', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=bad_extra)
+
+            # Reject mismatched release.json version inside deck bundle.
+            with self.assertRaisesRegex(RuntimeError, 'release.json version'):
+                self.build_macos.assemble_deck_bundle(
+                    'dotnet', self.dir, dest, '9.9.9', 'abc', '', self.dir / 'refs', prebuilt_deck_bundle=prebuilt)
 
 
 if __name__ == '__main__':

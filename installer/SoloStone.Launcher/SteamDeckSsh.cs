@@ -89,6 +89,10 @@ namespace SoloStone
                 var db=Json.Read<SteamDeckKnownHosts>(path);
                 if(db==null || db.Schema!=1 || db.Hosts==null)
                     throw new InvalidOperationException("Known hosts file ("+path+") is invalid or uses an unsupported schema. Remove or repair it only if you intend to re-verify your Steam Deck.");
+                foreach(var kv in db.Hosts) {
+                    if(string.IsNullOrWhiteSpace(kv.Key) || string.IsNullOrWhiteSpace(kv.Value))
+                        throw new InvalidOperationException("Known hosts file ("+path+") contains an empty host or fingerprint entry. Remove or repair it only if you intend to re-verify your Steam Deck.");
+                }
                 return db;
             } catch(InvalidOperationException) {
                 throw;
@@ -153,6 +157,13 @@ namespace SoloStone
     public sealed class SteamDeckSshClient
     {
         public const string HostKeyVerifyCommand="ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub";
+        public static string HostKeyVerifyCommandFor(string algorithm) {
+            string alg=(algorithm??"").ToLowerInvariant();
+            if(alg.IndexOf("ed25519",StringComparison.Ordinal)>=0) return "ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub";
+            if(alg.IndexOf("ecdsa",StringComparison.Ordinal)>=0) return "ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub";
+            if(alg.IndexOf("rsa",StringComparison.Ordinal)>=0) return "ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub";
+            return "ssh-keygen -lf /etc/ssh/ssh_host_*.pub";
+        }
         readonly string root;
         public SteamDeckSshClient(string root) { this.root=root; }
 
@@ -385,7 +396,8 @@ namespace SoloStone
             Func<HostKeyChallenge,bool> confirmHostKey,
             Action<SteamDeckProgress> progress=null,
             CancellationToken cancel=default(CancellationToken),
-            string externalWindowsClient=null) {
+            string externalWindowsClient=null,
+            Action onCommitStart=null) {
             void Report(string msg, long done=0, long total=0)
                 => progress?.Invoke(new SteamDeckProgress { Message=msg, DoneBytes=done, TotalBytes=total });
 
@@ -442,18 +454,19 @@ namespace SoloStone
                 var info=BuildConnectionInfo(conn);
                 using(var ssh=new SshClient(info))
                 using(var sftp=new SftpClient(info)) {
+                    sftp.OperationTimeout=TimeSpan.FromSeconds(60);
                     AttachHostKeyCheck(ssh,conn,confirmHostKey);
                     AttachHostKeyCheck(sftp,conn,confirmHostKey);
                     ssh.Connect();
                     sftp.Connect();
-                    string home=null, baseDir=null, lockDir=null, incomingBundle=null, incomingSaves=null;
-                    bool lockHeld=false;
+                    string home=null, baseDir=null, incomingBundle=null, incomingClient=null, incomingSaves=null;
+                    IDisposable remoteLock=null;
                     try {
                         home=RunChecked(ssh,"printf '%s' \"$HOME\"",20).Trim();
                         baseDir=home+"/Games/SoloStone";
-                        string incomingClient=baseDir+"/.incoming-client";
+                        incomingClient=baseDir+"/.incoming-client";
                         string launcherDir=baseDir+"/launcher";
-                        lockDir=baseDir+"/.deploy.lock";
+                        string lockFile=baseDir+"/.deploy.flock";
 
                         // Ensure remote directories are not symlinks before creating or staging inside them.
                         RunChecked(ssh,
@@ -462,13 +475,8 @@ namespace SoloStone
                             "done; " +
                             "mkdir -p "+ShellQuote(baseDir)+" "+ShellQuote(launcherDir),20);
 
-                        // Acquire exclusive deploy lock on the Steam Deck.
-                        var lockCmd=ssh.CreateCommand("mkdir "+ShellQuote(lockDir));
-                        lockCmd.CommandTimeout=TimeSpan.FromSeconds(15);
-                        lockCmd.Execute();
-                        if(lockCmd.ExitStatus!=0)
-                            throw new InvalidOperationException("Another SoloStone transfer is already running on this Steam Deck. Wait for it to finish, then retry.");
-                        lockHeld=true;
+                        // Acquire a connection-bound flock on the Steam Deck (automatically released on disconnect).
+                        remoteLock=AcquireRemoteLock(ssh,lockFile);
 
                         incomingBundle=RunChecked(ssh,"mktemp -d "+ShellQuote(baseDir+"/.incoming-bundle.XXXXXX"),20).Trim();
                         if(tempSaves!=null)
@@ -480,15 +488,25 @@ namespace SoloStone
                         var clientToUpload=clientFiles;
                         long verifiedStagingBytes=0;
                         string[] staleRemote=new string[0];
+                        const string stagingMarkerName=".solostone-deck-staging";
 
                         if(mode==SteamDeckDeployMode.FullInstall) {
-                            RunChecked(ssh,"mkdir -p "+ShellQuote(incomingClient),20);
+                            string stagingCheck=RunChecked(ssh,
+                                "if [ -d "+ShellQuote(incomingClient)+" ]; then " +
+                                "  if [ -f "+ShellQuote(incomingClient+"/"+stagingMarkerName)+" ] && [ ! -L "+ShellQuote(incomingClient+"/"+stagingMarkerName)+" ]; then echo OWNED; " +
+                                "  elif [ -z \"$(ls -A "+ShellQuote(incomingClient)+")\" ]; then echo EMPTY; " +
+                                "  else echo UNOWNED; fi; " +
+                                "else echo ABSENT; fi",20).Trim();
+                            if(stagingCheck=="UNOWNED")
+                                throw new InvalidOperationException("An unrelated non-empty .incoming-client folder exists on your Steam Deck. Move or remove ~/Games/SoloStone/.incoming-client and retry.");
+                            RunChecked(ssh,
+                                "mkdir -p "+ShellQuote(incomingClient)+" && printf 'solostone-deck-staging\\n' > "+ShellQuote(incomingClient+"/"+stagingMarkerName),20);
                             Report("Checking previously uploaded files on Steam Deck…");
-                            string existingOut=RunChecked(ssh,"find "+ShellQuote(incomingClient)+" -type f -printf '%P\\t%s\\n'",60);
+                            string existingOut=RunChecked(ssh,"find "+ShellQuote(incomingClient)+" -type f ! -name "+ShellQuote(stagingMarkerName)+" -printf '%P\\t%s\\n'",60);
                             var remoteSizes=ParseRemoteFileSizes(existingOut);
                             var remoteHashes=new Dictionary<string,string>(StringComparer.Ordinal);
                             if(remoteSizes.Count>0) {
-                                string hashOut=RunChecked(ssh,"find "+ShellQuote(incomingClient)+" -type f -exec sha256sum -- {} +",300);
+                                string hashOut=RunChecked(ssh,"find "+ShellQuote(incomingClient)+" -type f ! -name "+ShellQuote(stagingMarkerName)+" -exec sha256sum -- {} +",300);
                                 remoteHashes=ParseRemoteFileHashes(hashOut,incomingClient);
                             }
                             var diff=DiffFilesByHash(clientFiles,remoteSizes,remoteHashes,Hashes.FileHash);
@@ -505,7 +523,7 @@ namespace SoloStone
                         if(remote.FreeBytes>0 && remote.FreeBytes<required)
                             throw new InvalidOperationException("Not enough free space on Steam Deck: about "+ClientUpgrade.Gb(required)+" needed (internal staging + final copy), "+ClientUpgrade.Gb(remote.FreeBytes)+" available.");
 
-                        // Remove unexpected stale files from an older partial staging directory.
+                        // Remove unexpected stale files from our verified staging directory only.
                         foreach(string staleRel in staleRemote) {
                             SteamDeckPackage.ValidateRelativePath(staleRel);
                             RunChecked(ssh,"rm -f -- "+ShellQuote(incomingClient+"/"+staleRel),20);
@@ -516,7 +534,8 @@ namespace SoloStone
                         string TransferLabel(long done, long total, string phase)
                             => total>0 ? "Transferred "+ClientUpgrade.Gb(done)+" / "+ClientUpgrade.Gb(total)+" — "+phase : phase;
 
-                        // Hold sleep/idle inhibit while copying (best effort; continues if unavailable).
+                        // Hold sleep/idle inhibit and disconnect SFTP promptly if cancelled during a stalled upload.
+                        using(var sftpCancelReg=cancel.Register(()=>{ try { if(sftp.IsConnected) sftp.Disconnect(); } catch { } }))
                         using(var inhibit=TryStartSleepInhibit(ssh)) {
                             foreach(var item in bundleList) {
                                 cancel.ThrowIfCancellationRequested();
@@ -572,23 +591,26 @@ namespace SoloStone
 
                         string savesArg=incomingSaves!=null?" --saves "+ShellQuote(incomingSaves):"";
                         string installCmd;
+                        onCommitStart?.Invoke();
                         if(mode==SteamDeckDeployMode.UpdateOnly) {
-                            Report("Installing on Steam Deck (updating SoloStone)…",doneBytes,totalBytes);
+                            Report("Finishing installation on Steam Deck (do not unplug)…",doneBytes,totalBytes);
                             installCmd=ShellQuote(launcherDir+"/solostone")+" update --from "+ShellQuote(incomingBundle)+savesArg;
                         } else {
-                            Report("Installing on Steam Deck (setting up Proton)…",doneBytes,totalBytes);
-                            installCmd="cp -a "+ShellQuote(incomingBundle+"/." )+" "+ShellQuote(launcherDir)
+                            Report("Finishing installation on Steam Deck (do not unplug)…",doneBytes,totalBytes);
+                            installCmd="cp -r "+ShellQuote(incomingBundle+"/." )+" "+ShellQuote(launcherDir)
                                 +" && chmod 755 "+ShellQuote(launcherDir+"/solostone")
                                 +" && "+ShellQuote(launcherDir+"/solostone")+" setup --steam-deck --source "+ShellQuote(incomingClient)+savesArg;
                         }
                         bool shortcutAdded=true;
                         bool savesImported=false;
+                        // Commit phase is non-cancellable so an in-place update/setup cannot be terminated mid-commit.
                         StreamCommand(ssh,installCmd,line=>{
                             if(line.IndexOf("SOLOSTONE_SHORTCUT_MISSING",StringComparison.Ordinal)>=0) shortcutAdded=false;
                             if(line.IndexOf("SOLOSTONE_SAVES_REPLACED",StringComparison.Ordinal)>=0) savesImported=true;
                             Report("Installing on Steam Deck: "+line,doneBytes,totalBytes);
-                        },cancel);
-                        RunChecked(ssh,"rm -rf "+ShellQuote(incomingClient),60);
+                        },CancellationToken.None);
+                        if(mode==SteamDeckDeployMode.FullInstall && incomingClient!=null)
+                            RunChecked(ssh,"if [ -f "+ShellQuote(incomingClient+"/.solostone-deck-staging")+" ]; then rm -rf "+ShellQuote(incomingClient)+"; fi",60);
                         string doneMsg=!shortcutAdded
                             ? "Installed — Steam shortcut still needed. See manual shortcut steps."
                             : (mode==SteamDeckDeployMode.UpdateOnly
@@ -605,7 +627,7 @@ namespace SoloStone
                     } finally {
                         if(incomingBundle!=null) { try { RunChecked(ssh,"rm -rf "+ShellQuote(incomingBundle),20); } catch { } }
                         if(incomingSaves!=null) { try { RunChecked(ssh,"rm -f "+ShellQuote(incomingSaves),20); } catch { } }
-                        if(lockHeld && lockDir!=null) { try { RunChecked(ssh,"rmdir "+ShellQuote(lockDir),15); } catch { } }
+                        remoteLock?.Dispose();
                         if(sftp.IsConnected) sftp.Disconnect();
                         if(ssh.IsConnected) ssh.Disconnect();
                     }
@@ -625,6 +647,13 @@ namespace SoloStone
                 string artPrefix=SteamDeckPackage.NormalizeFolderPath(bundle.SteamArtDir)+Path.DirectorySeparatorChar;
                 foreach(string file in Safety.Tree(bundle.SteamArtDir)) {
                     string rel="steam-art/"+SteamDeckPackage.NormalizeRelativePath(file.Substring(artPrefix.Length));
+                    list.Add((rel,file,new FileInfo(file).Length));
+                }
+            }
+            if(bundle.FontsDir!=null && Directory.Exists(bundle.FontsDir)) {
+                string fontsPrefix=SteamDeckPackage.NormalizeFolderPath(bundle.FontsDir)+Path.DirectorySeparatorChar;
+                foreach(string file in Safety.Tree(bundle.FontsDir)) {
+                    string rel="fonts/"+SteamDeckPackage.NormalizeRelativePath(file.Substring(fontsPrefix.Length));
                     list.Add((rel,file,new FileInfo(file).Length));
                 }
             }
@@ -750,6 +779,61 @@ namespace SoloStone
             report(label,doneBytes,totalBytes);
         }
 
+        static IDisposable AcquireRemoteLock(SshClient ssh, string lockFile) {
+            // flock holds an OS file lock tied to this SSH channel's lifetime — SSH.NET sends stdin EOF on exec,
+            // so write a lightweight heartbeat newline every 5s; if Wi-Fi drops, SIGPIPE/write failure exits and releases the lock.
+            string script="if command -v flock >/dev/null 2>&1; then " +
+                "exec 9>"+ShellQuote(lockFile)+"; " +
+                "flock -n 9 || { echo BUSY; exit 42; }; " +
+                "echo LOCKED; " +
+                "while sleep 5; do printf '\\n' || exit 0; done; " +
+                "else echo NOFLOCK; fi";
+            var cmd=ssh.CreateCommand(script);
+            cmd.CommandTimeout=TimeSpan.FromHours(4);
+            cmd.BeginExecute();
+            var reader=new StreamReader(cmd.OutputStream);
+            var lineTask=reader.ReadLineAsync();
+            if(!lineTask.Wait(15000)) {
+                try { cmd.CancelAsync(); } catch { }
+                try { reader.Dispose(); } catch { }
+                try { cmd.Dispose(); } catch { }
+                throw new InvalidOperationException("Timed out acquiring remote deploy lock on Steam Deck.");
+            }
+            string status=(lineTask.Result??"").Trim();
+            if(status=="BUSY") {
+                try { reader.Dispose(); } catch { }
+                try { cmd.Dispose(); } catch { }
+                throw new InvalidOperationException("Another SoloStone transfer is already running on this Steam Deck. Wait for it to finish, then retry.");
+            }
+            if(status=="LOCKED") return new CommandDisposer(cmd,reader);
+            try { cmd.CancelAsync(); } catch { }
+            try { reader.Dispose(); } catch { }
+            try { cmd.Dispose(); } catch { }
+            // Fallback for environments without flock: atomic mkdir lock released on dispose.
+            string fallbackDir=lockFile+".dir";
+            var mk=ssh.CreateCommand("mkdir "+ShellQuote(fallbackDir));
+            mk.CommandTimeout=TimeSpan.FromSeconds(15);
+            mk.Execute();
+            if(mk.ExitStatus!=0)
+                throw new InvalidOperationException("Another SoloStone transfer is already running on this Steam Deck. Wait for it to finish, then retry.");
+            return new DirLockDisposer(ssh,fallbackDir);
+        }
+
+        sealed class DirLockDisposer : IDisposable {
+            readonly SshClient ssh;
+            readonly string dir;
+            internal DirLockDisposer(SshClient ssh, string dir) { this.ssh=ssh; this.dir=dir; }
+            public void Dispose() {
+                try {
+                    if(ssh.IsConnected) {
+                        var cmd=ssh.CreateCommand("rmdir "+ShellQuote(dir));
+                        cmd.CommandTimeout=TimeSpan.FromSeconds(10);
+                        cmd.Execute();
+                    }
+                } catch { }
+            }
+        }
+
         static IDisposable TryStartSleepInhibit(SshClient ssh) {
             try {
                 var cmd=ssh.CreateCommand("if command -v systemd-inhibit >/dev/null 2>&1; then exec systemd-inhibit --what=sleep:idle --who=SoloStone --why='Deploying SoloStone' sleep 7200; fi");
@@ -763,8 +847,13 @@ namespace SoloStone
         sealed class NoopDisposable : IDisposable { internal static readonly NoopDisposable Instance=new NoopDisposable(); public void Dispose() { } }
         sealed class CommandDisposer : IDisposable {
             readonly SshCommand cmd;
-            internal CommandDisposer(SshCommand cmd) { this.cmd=cmd; }
-            public void Dispose() { try { cmd.CancelAsync(); } catch { } try { cmd.Dispose(); } catch { } }
+            readonly IDisposable extra;
+            internal CommandDisposer(SshCommand cmd, IDisposable extra=null) { this.cmd=cmd; this.extra=extra; }
+            public void Dispose() {
+                try { cmd.CancelAsync(); } catch { }
+                try { extra?.Dispose(); } catch { }
+                try { cmd.Dispose(); } catch { }
+            }
         }
     }
 }
