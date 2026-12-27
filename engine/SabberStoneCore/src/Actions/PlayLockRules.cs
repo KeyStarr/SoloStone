@@ -36,8 +36,10 @@ namespace SabberStoneCore.Actions
         internal static bool BlocksTurnActions(Controller owner) =>
             owner != null && owner.Game.CurrentPlayer == owner && CardSets.Client.Adventures.TombsOfTerror.TombsRules.MustPassTurn(owner);
 
+        internal static Func<IPlayable, bool> BlocksPlayHook;
+
         public static bool BlocksPlay(IPlayable target) => target.Zone == target.Controller.HandZone
-            && (BlocksTurnActions(target.Controller) || Has(target, GameTag.CANT_PLAY) || CardSets.Client.Sets.ArrivalRules.BlocksPlay(target) || BossRules.HoldsCards(target)
+            && (BlocksPlayHook?.Invoke(target) == true || BlocksTurnActions(target.Controller) || Has(target, GameTag.CANT_PLAY) || CardSets.Client.Sets.ArrivalRules.BlocksPlay(target) || BossRules.HoldsCards(target)
                 || BlocksHand(target.Controller, target.Controller.NumCardsPlayedThisTurn));
 
         internal static void HandEntry(IPlayable card)

@@ -319,13 +319,16 @@ internal static class DuelsHeroesProof
         Check(game.Player1.BoardZone.Interactable.Count(m => m.IsRace(Race.TOTEM)) == 1,
             "Totemic Power summons a basic Totem");
 
-        // Fluctuating Totem evolves adjacent minion at end of turn.
+        // Fluctuating Totem evolves adjacent minion at end of turn and loses Stealth at start of next turn.
         Play(game, AddToHand(game.Player1, "PVPDR_SCH_Shamant2"));
         var totem = game.Player1.BoardZone.Interactable.Single(m => m.Card.Id == "PVPDR_SCH_Shamant2");
+        Check(totem.HasStealth, "Fluctuating Totem starts with Stealth");
         Play(game, AddToHand(game.Player1, "CS2_189"), game.Player2.Hero); // 1-cost
         Core2026Proof.End(game);
         Check(game.Player1.BoardZone.Interactable.Any(m => m.Id != totem.Id && m.Card.Cost == 2),
             "Fluctuating Totem evolves adjacent 1-cost minion to 2-cost");
+        Core2026Proof.End(game);
+        Check(!totem.HasStealth, "Fluctuating Totem loses Stealth after 1 turn");
     }
 
     private static void RattlegoreProof()

@@ -87,7 +87,10 @@ namespace SabberStoneCore.CardSets.Client
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_10bp"] = "HERO_10bp2";
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_11bp"] = "HERO_11bp2";
             Sets.Wild.WildDemonHunterCards.Apply(register);
+            Sets.Wild.SouleatersScythe.Apply(register);
             Sets.Wild.PathOfArthasCards.Apply(register);
+            Sets.Wild.MarchLichKingDeathCards.Apply(register);
+            Sets.Wild.MarchLichKingClassCards.Apply(register);
             Sets.Wild.WildDeathKnightCards.Apply(register);
             Sets.Wild.ScholomancePaladinCards.Apply(register);
             Sets.Wild.ScholomanceNeutralBCards.Apply(register);
@@ -96,6 +99,30 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.DarkmoonFaireCards.Apply(register);
             Sets.Wild.Dragons.DragonsModules.Apply(register);
             Sets.Wild.WildQuickWinsCards.Apply(register);
+            Sets.Wild.BarrensBattlecriesCards.Apply(register);
+            Sets.Wild.StormwindLowRiskCards.Apply(register);
+            Sets.Wild.CastleNathriaLowRiskCards.Apply(register);
+            Sets.Wild.ThroneOfTheTidesDredge.Apply(register);
+            Sets.Wild.BarrensRankedSpells.Apply(register);
+            Sets.Wild.BadlandsQuickdrawCards.Apply(register);
+            Sets.Wild.BadlandsRogueDemonHunterCards.Apply(register);
+            Sets.Wild.BadlandsExcavateCards.Apply(register);
+            Sets.Wild.BadlandsExcavateCollectibles.Apply(register);
+            Sets.Wild.BadlandsDeathKnightWarriorCards.Apply(register);
+            Sets.Wild.BadlandsDruidHunterCards.Apply(register);
+            Sets.Wild.BadlandsGuardianCards.Apply(register);
+            Sets.Wild.BadlandsDruidHunterHighlanderCards.Apply(register);
+            Sets.Wild.BadlandsCrossExpansionCards.Apply(register);
+            Sets.Wild.BadlandsReviewCards.Apply(register);
+            Sets.Wild.BadlandsDestructionCards.Apply(register);
+            Sets.Wild.BadlandsSmallCards.Apply(register);
+            Sets.Wild.BadlandsMageCards.Apply(register);
+            Sets.Wild.BadlandsNeutralCards.Apply(register);
+            Sets.Wild.BadlandsShamanWarlockCards.Apply(register);
+            Sets.Wild.BadlandsPriestPaladinCards.Apply(register);
+            Sets.Wild.BadlandsHighlanderCards.Apply(register);
+            Sets.Wild.BadlandsGangCards.Apply(register);
+            Sets.Wild.BadlandsHandCards.Apply(register);
             Sets.Wild.ScholomanceSpellburstPilot.Apply(register);
             Sets.Wild.ScholomanceSpellburst.Apply(register);
             Sets.Wild.ScholomanceDemonHunterCards.Apply(register);
@@ -104,6 +131,7 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.ScholomanceRogueWarlockCards.Apply(register);
             Sets.Wild.ScholomanceDruidShaman.Apply(register);
             Sets.Wild.ScholomanceHunterWarrior.Apply(register);
+            Sets.Wild.MarchLichKingRemainingCards.Apply(register);
             WildEffectHooks.PoisonousSpells = Sets.Wild.ScholomanceHunterWarrior.HasPoisonousSpells;
         }
     }

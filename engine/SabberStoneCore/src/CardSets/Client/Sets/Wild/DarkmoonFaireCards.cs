@@ -290,7 +290,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61944, "YOP_006", new CustomTask((g, c, s, t, stack) =>
             {
                 if (!(t is Minion attacker)) return;
-                for (int i = 0; i < 30 && attacker.Zone.Type == Zone.PLAY && !attacker.IsDead && !attacker.ToBeDestroyed; i++)
+                for (int i = 0; i < 30 && attacker.Zone.Type == Zone.PLAY && !attacker.IsDead && !attacker.ToBeDestroyed && !attacker.Untouchable; i++)
                 {
                     var others = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
                         .Where(m => m != attacker && !m.IsDead && !m.ToBeDestroyed).ToArray();
@@ -359,12 +359,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 Trigger = new Trigger(TriggerType.CAST_SPELL)
                 {
                     TriggerSource = TriggerSource.ENEMY,
+                    FastExecution = true,
                     Condition = new SelfCondition(p => p is Spell original && !original.IsCountered),
                     SingleTask = ComplexTask.Secret(new CustomTask((g, c, s, t, stack) =>
                     {
                         if (!(t is Spell original) || original.IsCountered) return;
                         int cost = original.Cost;
                         original[GameTag.CANT_PLAY] = 1;
+                        g.Facts.SpellCountered(original, s);
+                        Trigger.InvalidateAll(g);
                         new CastRandomSpellTask(card => card.Cost == cost).Process(g, original.Controller, original, null, new TaskStack());
                     }))
                 }
@@ -597,11 +600,20 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             if (missing.Count == 1 && missing.Contains(s.Card)) Shuffle(c, s, "DMF_254");
         }
 
+        private static Card[] SecretPool(Controller c, IEntity s)
+        {
+            var pool = RandomCardTask.GetCardList(s, CardType.SPELL, c.HeroClass, controller: c)
+                .Where(card => card.IsSecret).ToArray();
+            if (pool.Length == 0 && c.HeroClass != s.Card.Class)
+                pool = RandomCardTask.GetCardList(s, CardType.SPELL, s.Card.Class, controller: c)
+                    .Where(card => card.IsSecret).ToArray();
+            return pool.Where(card => !c.SecretZone.HasSameCard(card)).ToArray();
+        }
+
         private static ISimpleTask Secrets() => new DiscoverThenContinueTask((g, c, s, stack) =>
         {
             if (c.SecretZone.IsFull) return Array.Empty<Card>();
-            var pool = RandomCardTask.GetCardList(s, CardType.SPELL, c.HeroClass, controller: c)
-                .Where(card => card.IsSecret && !c.SecretZone.HasSameCard(card)).ToArray();
+            var pool = SecretPool(c, s);
             return pool.Length <= 3 ? pool : DiscoverTask.GetChoices(new[] { pool }, 3, g.Random);
         }, DiscoverRealRules.PrepareDiscover);
 

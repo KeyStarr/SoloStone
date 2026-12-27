@@ -16,6 +16,7 @@ internal static class DuelsTreasuresProof
         PassivesStartOfGameAndTriggers();
         ActivesProof();
         ManaCrystalTreasures();
+        ReviewRegressionProofs();
         Console.WriteLine("PASS Duels Season 0 passives & actives proofs (18 passives, 20 actives)");
     }
 
@@ -269,5 +270,84 @@ internal static class DuelsTreasuresProof
         Check(raisedMind.Player1.BaseMana == 15 && raisedMind.Player1.RemainingMana == 1
             && raisedMind.Player2.BaseMana == 15 && raisedMind.Player2.RemainingMana == 1,
             "Mindpocalypse: filled crystal past a hard-coded 10 cap");
+    }
+
+    private static void ReviewRegressionProofs()
+    {
+        // Cannibalism (PVPDR_SCH_Passive19): center death buffs only the 2 surviving adjacent minions (not 3).
+        var canni = LoadoutGame("PVPDR_SCH_Passive19");
+        var m0 = Summon(canni.Player1, "CS2_182"); // pos 0
+        var m1 = Summon(canni.Player1, "CS2_182"); // pos 1
+        var m2 = Summon(canni.Player1, "CS2_182"); // pos 2 (will die)
+        var m3 = Summon(canni.Player1, "CS2_182"); // pos 3
+        var m4 = Summon(canni.Player1, "CS2_182"); // pos 4
+        m2.Destroy();
+        canni.DeathProcessingAndAuraUpdate();
+        Check(m0.AttackDamage == 4 && m1.AttackDamage == 5 && m3.AttackDamage == 5 && m4.AttackDamage == 4,
+            $"Cannibalism buffs only 2 adjacent survivors (got {m0.AttackDamage},{m1.AttackDamage},{m3.AttackDamage},{m4.AttackDamage})");
+
+        // LOCUUUUSTS!!! (PVPDR_SCH_Active53): Twinspell adds 1 copy (no double), caps at board space, no hang when every Locust dies.
+        var loc = NewGame(CardClass.HUNTER);
+        var beefyEnemy = Summon(loc.Player2, "CS2_182"); // 4 Attack kills every 2/2 Locust
+        beefyEnemy.BaseHealth = 100;
+        int handBefore = loc.Player1.HandZone.Count;
+        var spell = AddToHand(loc.Player1, "PVPDR_SCH_Active53");
+        Play(loc, spell, beefyEnemy);
+        int copies = loc.Player1.HandZone.Count(c => c.Card.Id == "PVPDR_SCH_Active53s");
+        Check(copies == 1, $"LOCUUUUSTS!!! Twinspell adds exactly 1 copy (got {copies})");
+        Check(loc.Player1.HandZone.Count == handBefore + 1, "LOCUUUUSTS!!! hand delta is +1 (no duplicate)");
+        Check(loc.Player1.GraveyardZone.Count(c => c.Card.Id == "PVPDR_SCH_Active53t") == 7,
+            "LOCUUUUSTS!!! summons exactly 7 Locusts even when they all die attacking a surviving enemy");
+
+        // Loyal Sidekick (PVPDR_SCH_Active26): AFTER_SUMMON self trigger applies TAG_SCRIPT_DATA_NUM_1.
+        var sidekickGame = NewGame(CardClass.WARRIOR);
+        var sidekick = AddToHand(sidekickGame.Player1, "PVPDR_SCH_Active26");
+        sidekick[GameTag.TAG_SCRIPT_DATA_NUM_1] = 4;
+        Play(sidekickGame, sidekick);
+        var skMinion = sidekickGame.Player1.BoardZone.Interactable.Single(m => m.Card.Id == "PVPDR_SCH_Active26");
+        Check(skMinion.AttackDamage == 6 && skMinion.Health == 6,
+            $"Loyal Sidekick gets +4/+4 on summon (got {skMinion.AttackDamage}/{skMinion.Health})");
+
+        // Butch (PVPDR_SCH_Active45): AFTER_SUMMON self trigger counts dead friendly Beasts.
+        var butchGame = NewGame(CardClass.HUNTER);
+        var beast1 = Summon(butchGame.Player1, "CS2_120"); // River Crocolisk (Beast)
+        var beast2 = Summon(butchGame.Player1, "CS2_120");
+        beast1.Destroy();
+        beast2.Destroy();
+        butchGame.DeathProcessingAndAuraUpdate();
+        Play(butchGame, AddToHand(butchGame.Player1, "PVPDR_SCH_Active45"));
+        var butch = butchGame.Player1.BoardZone.Interactable.Single(m => m.Card.Id == "PVPDR_SCH_Active45");
+        Check(butch.AttackDamage == 4 && butch.Health == 4,
+            $"Butch (base 2/2) gets +2/+2 from 2 dead friendly Beasts (got {butch.AttackDamage}/{butch.Health})");
+
+        // Clockwork Assistant (PVPDR_SCH_Active48): AFTER_SUMMON self trigger counts spells cast.
+        var clockGame = NewGame(CardClass.MAGE);
+        Play(clockGame, AddToHand(clockGame.Player1, "GAME_005")); // The Coin
+        Play(clockGame, AddToHand(clockGame.Player1, "GAME_005"));
+        Play(clockGame, AddToHand(clockGame.Player1, "PVPDR_SCH_Active48"));
+        var clock = clockGame.Player1.BoardZone.Interactable.Single(m => m.Card.Id == "PVPDR_SCH_Active48");
+        Check(clock.AttackDamage == 3 && clock.Health == 3,
+            $"Clockwork Assistant gets +2/+2 from 2 spells cast (got {clock.AttackDamage}/{clock.Health})");
+
+        // Killmox (PVPDR_SCH_Warlockt2): AFTER_SUMMON self trigger applies prior discards.
+        var killmoxGame = NewGame(CardClass.WARLOCK);
+        for (int i = 0; i < 3; i++)
+            SabberStoneCore.Actions.Generic.DiscardBlock(killmoxGame.Player1, AddToHand(killmoxGame.Player1, "CS2_189"));
+        Play(killmoxGame, AddToHand(killmoxGame.Player1, "PVPDR_SCH_Warlockt2"));
+        var killmox = killmoxGame.Player1.BoardZone.Interactable.Single(m => m.Card.Id == "PVPDR_SCH_Warlockt2");
+        Check(killmox.AttackDamage == 6 && killmox.Health == 6,
+            $"Killmox (base 3/3) gets +3/+3 from 3 discards on summon (got {killmox.AttackDamage}/{killmox.Health})");
+
+        // Chaos Theory (PVPDR_SCH_Active49): casts Choose One spell cleanly and stops when game completes.
+        var chaos = NewGame(CardClass.DRUID);
+        AddToHand(chaos.Player1, "EX1_160"); // Power of the Wild (Choose One)
+        Play(chaos, AddToHand(chaos.Player1, "PVPDR_SCH_Active49"));
+        Check(chaos.Player1.HandZone.All(c => c.Card.Id != "EX1_160"), "Chaos Theory casts Choose One spell from hand");
+        Check(chaos.Player1.BoardZone.Count > 0 || chaos.Player1.GraveyardZone.Any(c => c.Card.Id == "EX1_160"),
+            "Chaos Theory resolves Choose One effect");
+
+        // ConsumesHistory flags on history-reading Duels cards.
+        foreach (string id in new[] { "PVPDR_DMF_Priestt1", "PVPDR_SCH_Passive05", "PVPDR_SCH_Passive05e1", "PVPDR_SCH_Passive20", "PVPDR_SCH_Passive20e" })
+            Check(Cards.FromId(id).ConsumesHistory, id + " sets ConsumesHistory = true");
     }
 }

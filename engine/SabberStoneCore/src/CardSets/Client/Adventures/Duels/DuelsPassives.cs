@@ -84,7 +84,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.DRAW) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (g.CurrentEventData?.EventSource is Spell drawn && drawn.Zone == c.HandZone)
+                            if ((t ?? g.CurrentEventData?.EventSource) is Spell drawn && drawn.Zone == c.HandZone)
                                 DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive07e2", s, drawn);
                         })
                     }
@@ -99,7 +99,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion m) || !m.HasDeathrattle || m.IsDead) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion m) || !m.HasDeathrattle || m.IsDead) return;
                             if (!OncePerTurn(s)) return;
                             m.ActivateTask(PowerActivation.DEATHRATTLE, null, 0, m, false);
                         })
@@ -116,7 +116,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion m) || m.IsDead) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion m) || m.IsDead) return;
                             if (!OncePerTurn(s)) return;
                             DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive11e2", s, m);
                         })
@@ -132,7 +132,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.ENEMY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion m) || m.IsDead) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion m) || m.IsDead) return;
                             if (!OncePerTurn(s)) return;
                             new DamageTask(1, EntityType.TARGET).Process(g, c, s, m, stack);
                         })
@@ -184,7 +184,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.DEATH) {
                         TriggerSource = TriggerSource.MINIONS,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion dead) || !dead.IsRace(Race.DEMON)) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion dead) || !dead.IsRace(Race.DEMON)) return;
                             if (!OncePerTurn(s)) return;
                             var minions = c.DeckZone.OfType<Minion>().ToList();
                             var picked = DuelsCards.PickOne(g, minions);
@@ -206,9 +206,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.DEATH) {
                         TriggerSource = TriggerSource.MINIONS,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion dead)) return;
-                            int pos = dead.ZonePosition;
-                            foreach (var m in c.BoardZone.Interactable.Where(x => !x.IsDead && Math.Abs(x.ZonePosition - pos) <= 1).ToList())
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion dead)) return;
+                            int pos = dead.LastBoardPosition;
+                            foreach (var m in c.BoardZone.Interactable.Where(x => !x.IsDead && (x.ZonePosition == pos - 1 || x.ZonePosition == pos)).ToList())
                                 if (m.Id != dead.Id) DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive19e2", s, m);
                         })
                     }
@@ -224,7 +224,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.DEATH) {
                         TriggerSource = TriggerSource.MINIONS,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion dead) || !dead.IsRace(Race.DRAGON)) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion dead) || !dead.IsRace(Race.DRAGON)) return;
                             if (!OncePerTurn(s)) return;
                             foreach (var m in c.HandZone.OfType<Minion>().ToList())
                                 DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive21e2", s, m);
@@ -254,7 +254,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (g.CurrentEventData?.EventSource is Minion m && !m.IsDead && m.Card.Cost <= 3)
+                            if ((t ?? g.CurrentEventData?.EventSource) is Minion m && !m.IsDead
+                                && (m[RepeatRules.PlayedCost] > 0 ? m[RepeatRules.PlayedCost] : m.Cost) <= 3)
                                 DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive32e2", s, m);
                         })
                     }
@@ -270,7 +271,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.MINIONS,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (g.CurrentPlayer != c) return;
-                            if (!(g.CurrentEventData?.EventSource is Minion dead) || !dead.IsRace(Race.BEAST)) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion dead) || !dead.IsRace(Race.BEAST)) return;
                             if (!OncePerTurn(s)) return;
                             Generic.Draw(c);
                         })
@@ -287,7 +288,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (!(g.CurrentEventData?.EventSource is Minion m) || m.IsDead) return;
+                            if (!((t ?? g.CurrentEventData?.EventSource) is Minion m) || m.IsDead) return;
                             if (!OncePerTurn(s)) return;
                             new DamageTask(1, EntityType.TARGET).Process(g, c, s, m, stack);
                             if (!m.IsDead) DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive39e2", s, m);

@@ -192,7 +192,7 @@ internal static class DarkmoonInteractionProof
             bool active = demon.HasLifeSteal && demon.AttackDamage == 4;
             EndTurn.End(g); return active && !demon.HasLifeSteal && demon.AttackDamage == 1;
         });
-        Probe("DMF_115", () => { Cast(); return p.BaseMana == 9 && enemy.BaseMana == 9; });
+        Probe("DMF_115", () => { Cast(); return p.BaseMana == 9 && p.UsedMana == 2 && p.RemainingMana == 7 && enemy.BaseMana == 9; });
         Probe("DMF_119", () => {
             var body = Friend(); var kept = Hold(); Hold("GAME_005"); Cast();
             return p.HandZone.Single() == kept && body.AttackDamage == 5 && body.Health == 6;
@@ -212,6 +212,11 @@ internal static class DarkmoonInteractionProof
         Probe("DMF_524", () => {
             var pirate = (Minion)Hold("DMF_521"); var other = (Minion)Hold();
             Cast(); return Swing() && pirate.AttackDamage == 3 && other.AttackDamage == 4;
+        });
+        Probe("DMF_524", () => {
+            var amalgam = (Minion)Hold("DMF_532");
+            int attack = amalgam.AttackDamage;
+            Cast(); return Swing() && amalgam.AttackDamage == attack + 1;
         });
         Probe("DMF_525", () => { Cast(); return p.HandZone.Single().Card.Id == "DMF_521"; }, "DMF_521");
         Probe("DMF_529", () => {

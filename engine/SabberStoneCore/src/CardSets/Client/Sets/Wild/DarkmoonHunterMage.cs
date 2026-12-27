@@ -52,8 +52,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61682, "DMF_122", new DecisionBattlecryTask("wild/DMF_122/v1",
                 new DiscoverThenContinueTask((g, c, s, stack) =>
                 {
-                    var choices = RandomCardTask.GetCardList(s, CardType.SPELL, c.HeroClass, controller: c)
-                        .Where(x => x.IsSecret).ToArray();
+                    var choices = SecretPool(c, s);
                     return choices.Length > 3 ? DiscoverTask.GetChoices(new[] { choices }, 3, g.Random) : choices;
                 }, DiscoverRealRules.PrepareDiscover), TakeOffer()));
             Register(61683, "DMF_123", configure: card => card.Power = new Power
@@ -96,14 +95,19 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 if (c.SecretZone.Any(x => x.Card.IsSecret) && !c.BoardZone.IsFull)
                     Generic.Copy(c, s, (IPlayable)s, Zone.PLAY, preserveBoardMinionState: true);
             }));
-            Register(61585, "DMF_107", configure: card => card.Power = new Power
+            Register(61585, "DMF_107", configure: card =>
             {
-                Trigger = new Trigger(TriggerType.TURN_END)
+                card.ConsumesHistory = true;
+                card.Power = new Power
                 {
-                    EitherTurn = true, TriggerSource = TriggerSource.ENEMY,
-                    OwnerCondition = new SelfCondition(p => p.Controller.Hero.DamageTakenThisTurn == 0),
-                    SingleTask = ComplexTask.Secret(new DrawTask(3))
-                }
+                    Trigger = new Trigger(TriggerType.TURN_END)
+                    {
+                        EitherTurn = true, TriggerSource = TriggerSource.ENEMY,
+                        OwnerCondition = new SelfCondition(p => !p.Game.HistoryFacts.Query.Damage().Any(d =>
+                            d.Turn == p.Game.Turn && d.VictimId == p.Controller.Hero.Id && d.Amount > 0)),
+                        SingleTask = ComplexTask.Secret(new DrawTask(3))
+                    }
+                };
             });
             Register(61589, "DMF_109", new CustomTask((g, c, s, t, stack) =>
             {

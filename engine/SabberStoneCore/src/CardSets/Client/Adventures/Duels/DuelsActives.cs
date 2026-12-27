@@ -52,7 +52,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     Trigger = new Trigger(TriggerType.CAST_SPELL) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (c.BoardZone.IsFull || !(g.CurrentEventData?.EventSource is Spell cast)) return;
+                            if (c.BoardZone.IsFull || !((t ?? g.CurrentEventData?.EventSource) is Spell cast)) return;
                             int cost = Math.Max(0, cast.Cost);
                             var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == cost);
                             var picked = DuelsCards.PickOne(g, pool);
@@ -258,7 +258,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.ALL_MINIONS,
                         OwnerCondition = new SelfCondition(p => p == p.Controller.Hero?.Weapon),
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            if (g.CurrentEventData?.EventSource is Minion dead && dead.HasDeathrattle
+                            if ((t ?? g.CurrentEventData?.EventSource) is Minion dead && dead.HasDeathrattle
                                 && s is Weapon w && w == c.Hero?.Weapon)
                             {
                                 DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Active59e", s, w);

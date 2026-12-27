@@ -245,7 +245,7 @@ namespace SabberStoneCore.Enchants
 		public bool CantAttack
 		{
 			get => Type == CardType.MINION && _data[9] > 0;
-			set => _data[9] = value ? 1 : 0;
+			set { if (Type == CardType.MINION) _data[9] = value ? 1 : 0; }
 		}
 
 		// External (aura) Stealth, Dungeon Run's Cloak of Invisibility: a counter over the owner's whole board.
@@ -370,7 +370,7 @@ namespace SabberStoneCore.Enchants
                     case GameTag.LIFESTEAL when Type == CardType.MINION:
                         return Lifesteal ? 1 : 0;
 					case GameTag.CANT_ATTACK:
-						return CantAttack ? 1 : 0;
+						return Type == CardType.MINION ? _data[9] : 0;
 					case GameTag.CANT_BE_TARGETED_BY_SPELLS:
 					case GameTag.CANT_BE_TARGETED_BY_HERO_POWERS:
 						return CantBeTargetedBySpells ? 1 : 0;
@@ -429,7 +429,7 @@ namespace SabberStoneCore.Enchants
                         _data[7] = value;
                         return;
 					case GameTag.CANT_ATTACK:
-						CantAttack = value > 0;
+						if (Type == CardType.MINION) _data[9] = value;
 						return;
 					case GameTag.CANT_BE_TARGETED_BY_SPELLS:
 					case GameTag.CANT_BE_TARGETED_BY_HERO_POWERS:

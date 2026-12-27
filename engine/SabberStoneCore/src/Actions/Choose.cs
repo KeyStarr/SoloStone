@@ -30,6 +30,15 @@ namespace SabberStoneCore.Actions
         public static bool UsesChooseBoth(IPlayable source, Controller controller = null) =>
             (controller ?? source.Controller).ChooseBoth || source[GameTag.CHOOSE_BOTH] > 0;
 
+        private static readonly Dictionary<string, Func<Game, Controller, IEntity, IPlayable, bool>> HandChoiceHandlers =
+            new Dictionary<string, Func<Game, Controller, IEntity, IPlayable, bool>>(StringComparer.Ordinal);
+
+        internal static void RegisterHandChoice(string sourceCardId, Func<Game, Controller, IEntity, IPlayable, bool> handler)
+        {
+            if (!string.IsNullOrEmpty(sourceCardId) && handler != null)
+                HandChoiceHandlers[sourceCardId] = handler;
+        }
+
 		public static Func<Controller, Game, int, bool> ChoicePick
 			=> delegate (Controller c, Game g, int choice)
 			{
@@ -77,22 +86,10 @@ namespace SabberStoneCore.Actions
 							CompleteDraw(c, c.SetasideZone.Remove(playable));
 							break;
 						}
-						if (handChoiceSource?.Card.Id == "PVPDR_SCH_Maget5e" && playable.Zone == c.SetasideZone)
+						if (handChoiceSource != null
+							&& HandChoiceHandlers.TryGetValue(handChoiceSource.Card.Id, out var customHandChoice)
+							&& customHandChoice(g, c, handChoiceSource, playable))
 						{
-							// Infinite Arcane: Discover a card from your destroyed deck to draw; it costs (2) less.
-							playable[(GameTag)32111] = 0;
-							var drawn = CompleteDraw(c, c.SetasideZone.Remove(playable));
-							if (drawn != null && drawn.Zone == c.HandZone)
-								AddEnchantmentBlock(g, Cards.FromId("PVPDR_SCH_Maget5e2"), handChoiceSource as IPlayable, drawn);
-							break;
-						}
-						if (handChoiceSource?.Card.Id == "PVPDR_SCH_Warlockp2")
-						{
-							// Dark Arts: Look at 3 cards in your hand. Discard one, then draw a card.
-							int boundId = playable[DiscoverRealRules.BoundEntity];
-							if (boundId != 0 && g.IdEntityDic.TryGetValue(boundId, out var realCard) && realCard.Zone == c.HandZone)
-								DiscardBlock.Invoke(c, realCard);
-							Draw(c);
 							break;
 						}
 						if (playable.Zone == c.DeckZone && handChoiceSource?.Card.Id == "DS1_184")
@@ -395,8 +392,7 @@ namespace SabberStoneCore.Actions
                             // Hand removal clears numeric cost modifiers. The physical run card keeps its saved costs.
                             foreach (var effect in RunDeckRules.CostUpgradesOf(c, p))
                                 effect.ApplyTo(p);
-							if (c.Game.LegacyMulliganOrder) ShuffleIntoDeck(c, null, p);
-							else returned.Add(p);
+							returned.Add(p);
 						}
 						foreach (IPlayable p in returned)
 							ShuffleIntoDeck(c, null, p);

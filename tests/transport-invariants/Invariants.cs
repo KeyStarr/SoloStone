@@ -106,8 +106,8 @@ internal static class Invariants
                     continue;
                 }
                 // LAST_CARD_DISCARDED is engine-only pet evidence (ae49c26f): NativeMatch never publishes it.
-                // 4327 is the engine-only Herald count (HeraldRules.Progress); its native meaning is unpinned, so it is never sent.
-                if (IsPrivateRuleTag(tag) || (int)tag == 4327 || tag == GameTag.LAST_CARD_DISCARDED) continue;
+                // 4327 is the player entity's running Herald count (issue #746): retail publishes it, so it is compared like any other tag.
+                if (IsPrivateRuleTag(tag) || tag == GameTag.LAST_CARD_DISCARDED) continue;
                 int value = client.Entities[client.WireId(owner.Id)].Get(tag), expected = tag == GameTag.RESOURCES_USED ? owner.UsedMana + owner.OverloadLocked : owner[tag];
                 // Historical card references use public aliases; private retained burns must remain unlinkable.
                 if (tag is GameTag.LAST_CARD_DRAWN or GameTag.LAST_CARD_PLAYED)
@@ -127,7 +127,9 @@ internal static class Invariants
         || DormantRules.IsPrivateTag(tag) || TemporaryRules.IsPrivateTag(tag) || PlayLockRules.IsPrivateTag(tag) || BossRules.IsInternalTag(tag) || CoopRules.IsInternalTag(tag)
         || PayloadRules.IsInternalTag(tag) || AuraSpellRules.IsInternalTag(tag) || HealingRules.IsInternalTag(tag)
         || ShatterRules.IsInternalTag(tag) || HandProgressRules.IsInternalTag(tag) || CthunRules.IsInternalTag(tag)
-        || OldGodRules.IsInternalTag(tag) || AutonomousTurnRules.IsInternalTag(tag) || DiscoverRealRules.IsInternalTag(tag);
+        || OldGodRules.IsInternalTag(tag) || AutonomousTurnRules.IsInternalTag(tag) || DiscoverRealRules.IsInternalTag(tag)
+        || tag == Playable.SequentialChooseBothTag || SpellDamageRules.IsInternalTag(tag)
+        || SabberStoneCore.CardSets.Client.Adventures.Duels.DuelsHeroesBatch1.IsInternalTag(tag);
 
     // The native actor is chosen when the client processes the zone move; a nameless card moved into a public zone
     // stays a Card_Hidden placeholder (bodyless, untargetable) even after a later SHOW names it. GRAVEYARD renders no

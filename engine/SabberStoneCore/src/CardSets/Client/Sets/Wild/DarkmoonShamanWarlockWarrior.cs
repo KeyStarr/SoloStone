@@ -101,7 +101,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61207, "DMF_115", new CustomTask((g, c, s, t, stack) =>
             {
                 foreach (var owner in new[] { c, c.Opponent })
-                    owner.BaseMana = Math.Max(0, owner.BaseMana - 1);
+                {
+                    int before = owner.BaseMana;
+                    if (before == 0) continue;
+                    owner.BaseMana = before - 1;
+                    owner.UsedMana = Math.Max(0, owner.UsedMana - 1);
+                    g.Facts.BaseManaChanged(owner, before, s);
+                }
             }));
             Register(61648, "DMF_119", ComplexTask.Create(new CustomTask((g, c, s, t, stack) =>
             {
@@ -122,8 +128,19 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     ComplexTask.DamageRandomTargets(1, EntityType.ALLMINIONS, 1), deathProcessing: false)));
             Register(61242, "DMF_523", configure: card => card.Power = new Power { DeathrattleTask = new AddCardTo("DMF_523t", EntityType.HAND, 2) });
             var tribes = new[] { Race.MECHANICAL, Race.DRAGON, Race.PIRATE };
-            Register(61246, "DMF_524", configure: AfterHeroAttack(ComplexTask.Create(tribes.Select(race =>
-                BuffHand("DMF_524e", p => p is Minion m && m.IsRace(race))).ToArray())));
+            Register(61246, "DMF_524", configure: AfterHeroAttack(new CustomTask((g, c, s, t, stack) =>
+            {
+                var picked = new HashSet<IPlayable>();
+                foreach (var race in tribes)
+                {
+                    var choices = c.HandZone.Where(p => p is Minion m && m.IsRace(race) && !picked.Contains(p)).ToArray();
+                    if (choices.Length == 0) continue;
+                    if (choices.Length > 1) g.OnRandomHappened(true);
+                    var pick = choices[choices.Length == 1 ? 0 : g.Random.Next(choices.Length)];
+                    picked.Add(pick);
+                    Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_524e"), (IPlayable)s, pick);
+                }
+            })));
             Register(61247, "DMF_524e", configure: Buff(1, 1));
             Register(61248, "DMF_525", ComplexTask.Create(tribes.Select(race =>
                 DrawMatching(p => p is Minion m && m.IsRace(race))).ToArray()));
