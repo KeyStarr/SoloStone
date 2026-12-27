@@ -153,8 +153,8 @@ static class Program
         Check(FairPackRules.HasWildPoolVersion("SCHOLOMANCE", 11) && !FairPackRules.HasWildPoolVersion("SCHOLOMANCE", 10),
             "SCHOLOMANCE pack becomes formable in Wave 11");
         foreach (string exp in new[] { "WILD_WEST", "TITANS", "RETURN_OF_THE_LICH_KING" })
-            Check(FairPackRules.HasWildPoolVersion(exp, 14) && !FairPackRules.HasWildPoolVersion(exp, 13),
-                exp + " pack becomes formable in Wave 14");
+            Check(FairPackRules.HasWildPoolVersion(exp, 15) && !FairPackRules.HasWildPoolVersion(exp, 14),
+                exp + " pack becomes formable in Wave 15");
         var union = types.Skip(1).SelectMany(t => FairPackRules.Eligible(t, 1)).Select(c => c.Id).Order().ToArray();
         Check(union.SequenceEqual(FairPackRules.Eligible("STANDARD", 1).Select(c => c.Id)), "Standard union");
         foreach (string type in types.Skip(1))

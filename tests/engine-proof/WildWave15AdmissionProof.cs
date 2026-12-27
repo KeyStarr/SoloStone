@@ -4,9 +4,9 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Loader;
 using SabberStoneCore.Model;
 
-internal static class WildWave14AdmissionProof
+internal static class WildWave15AdmissionProof
 {
-    private static readonly string[] Wave14Ids =
+    private static readonly string[] Wave15Ids =
     {
         "BAR_034", "BAR_044", "BAR_060", "BAR_061", "BAR_062", "BAR_305", "BAR_314", "BAR_319", "BAR_536", "BAR_745",
         "BAR_842", "BAR_880", "BAR_891", "BAR_914", "DEEP_000", "DEEP_001", "DEEP_002", "DEEP_003", "DEEP_004", "DEEP_005",
@@ -67,22 +67,22 @@ internal static class WildWave14AdmissionProof
         "YOG_524", "YOG_525", "YOG_526", "YOG_527", "YOG_528", "YOG_529", "YOG_530"
     };
 
-    [GroupProof("wild-wave-14-admission")]
+    [GroupProof("wild-wave-15-admission")]
     internal static void Run()
     {
-        Check(Wave14Ids.Length == 567 && Wave14Ids.Distinct(StringComparer.Ordinal).Count() == 567,
-            "Wave 14 list has 567 unique IDs");
-        Check(Wave14Ids.SequenceEqual(Wave14Ids.OrderBy(id => id, StringComparer.Ordinal)),
-            "Wave 14 IDs are in ordinal order");
-        Check(WildCatalog.CurrentPoolVersion >= 14 && WildCatalog.Waves.Count >= 14,
-            "WildCatalog currentPoolVersion is at least 14 with fourteen or more waves");
-        var wave = WildCatalog.Waves.Single(entry => entry.PoolVersion == 14);
-        Check(wave.CardIds.SequenceEqual(Wave14Ids),
-            "Wave 14 admits exactly the 567 new IDs");
-        Check(WildCatalog.IdsAtVersion(13).Count == 2552, "Wave 13 pool stays pinned at 2552 cards");
-        Check(WildCatalog.IdsAtVersion(14).Count == 3119, "Wave 14 cumulative pool has 3119 cards");
-        Check(WildCatalog.IdsAtVersion(14).Except(WildCatalog.IdsAtVersion(13)).SequenceEqual(Wave14Ids),
-            "Wave 14 adds only these 567 cards to the admitted pool");
+        Check(Wave15Ids.Length == 567 && Wave15Ids.Distinct(StringComparer.Ordinal).Count() == 567,
+            "Wave 15 list has 567 unique IDs");
+        Check(Wave15Ids.SequenceEqual(Wave15Ids.OrderBy(id => id, StringComparer.Ordinal)),
+            "Wave 15 IDs are in ordinal order");
+        Check(WildCatalog.CurrentPoolVersion >= 15 && WildCatalog.Waves.Count >= 15,
+            "WildCatalog currentPoolVersion is at least 15 with fifteen or more waves");
+        var wave = WildCatalog.Waves.Single(entry => entry.PoolVersion == 15);
+        Check(wave.CardIds.SequenceEqual(Wave15Ids),
+            "Wave 15 admits exactly the 567 new IDs");
+        Check(WildCatalog.IdsAtVersion(14).Count == 2673, "Wave 14 pool stays pinned at 2673 cards");
+        Check(WildCatalog.IdsAtVersion(15).Count == 3240, "Wave 15 cumulative pool has 3240 cards");
+        Check(WildCatalog.IdsAtVersion(15).Except(WildCatalog.IdsAtVersion(14)).SequenceEqual(Wave15Ids),
+            "Wave 15 adds only these 567 cards to the admitted pool");
 
         // TTN_851 (Resistance Aura) is Standard Core (set 1637); TTN_908 (Crusader Aura) is Wild (set 1810).
         var resistanceAura = Cards.FromId("TTN_851");
@@ -93,7 +93,7 @@ internal static class WildWave14AdmissionProof
             "TTN_908 is admitted in Wild");
 
         var wildCards = LocalDecks.WildCards.Value.Select(card => card.Id).ToHashSet(StringComparer.Ordinal);
-        foreach (string id in Wave14Ids)
+        foreach (string id in Wave15Ids)
         {
             var card = Cards.FromId(id);
             Check(card != null && card.Implemented && card.Collectible
@@ -106,15 +106,15 @@ internal static class WildWave14AdmissionProof
                 id + " is part of the Wild collection");
             Check(LocalDecks.IsLegalWildCard(id) && Cards.IsFormatLegal(card, FormatType.FT_WILD),
                 id + " is legal in Wild decks");
-            var draft = LocalDecks.WildDraft("Wave 14 " + id, AllowedHero(card), new[] { id }, null, complete: false);
+            var draft = LocalDecks.WildDraft("Wave 15 " + id, AllowedHero(card), new[] { id }, null, complete: false);
             Check(draft.CardIds.SequenceEqual(new[] { id }), id + " drafts as a Wild deck");
         }
 
-        Check(FairPackRules.CurrentWildPoolVersion >= 14, "Wild fair packs are at least pool version 14");
+        Check(FairPackRules.CurrentWildPoolVersion >= 15, "Wild fair packs are at least pool version 15");
         var wildPool = FairPackRules.Eligible(FairPackRules.Wild, FairPackRules.RuleVersion)
             .Select(card => card.Id).ToHashSet(StringComparer.Ordinal);
-        Check(Wave14Ids.All(id => FairPackRules.IsWildAdmitted(id) && wildPool.Contains(id)),
-            "Wild fair packs admit and include all 567 Wave 14 cards");
+        Check(Wave15Ids.All(id => FairPackRules.IsWildAdmitted(id) && wildPool.Contains(id)),
+            "Wild fair packs admit and include all 567 Wave 15 cards");
 
         foreach (var (packType, expectedCount, expectedBooster, expectedSet) in new[] {
             ("WILD_WEST", 183, 922, 1892),
@@ -132,7 +132,7 @@ internal static class WildWave14AdmissionProof
                 packType + " pack pool has exactly " + expectedCount + " cards from set " + expectedSet);
         }
 
-        Console.WriteLine("PASS wild-wave-14-admission: 567 cards (cumulative 3119) and 4 Wild expansion packs");
+        Console.WriteLine("PASS wild-wave-15-admission: 567 cards (cumulative 3240) and 4 Wild expansion packs");
     }
 
     private static string AllowedHero(Card card)
@@ -144,5 +144,5 @@ internal static class WildWave14AdmissionProof
     }
 
     private static void Check(bool condition, string message) =>
-        Core2026Proof.Check(condition, "Wild Wave 14: " + message);
+        Core2026Proof.Check(condition, "Wild Wave 15: " + message);
 }
