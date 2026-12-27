@@ -773,10 +773,9 @@ Steam Deck examples:
         static Verdict CheckCompatibilityWithBinary(string stagedBin, string clientDir) {
             Safety.NoLinks(stagedBin);
             TryChmod755(stagedBin);
+            // Omit --source so check-client validates the already-installed (patched) Deck copy instead of expecting unpatched retail identity.
             var start=new System.Diagnostics.ProcessStartInfo(stagedBin) { UseShellExecute=false, RedirectStandardOutput=true, RedirectStandardError=true };
             start.ArgumentList.Add("check-client");
-            start.ArgumentList.Add("--source");
-            start.ArgumentList.Add(clientDir);
             start.ArgumentList.Add("--json");
             using(var proc=System.Diagnostics.Process.Start(start)) {
                 if(proc==null) throw new InvalidOperationException("Could not run incoming launcher compatibility check.");

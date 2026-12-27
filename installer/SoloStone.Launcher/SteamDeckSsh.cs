@@ -505,7 +505,7 @@ namespace SoloStone
 
                         if(mode==SteamDeckDeployMode.FullInstall) {
                             string stagingCheck=RunChecked(ssh,
-                                "if [ -L "+ShellQuote(ownerMarker)+" ]; then echo UNOWNED; " +
+                                "if [ -L "+ShellQuote(ownerMarker)+" ] || ( [ -e "+ShellQuote(ownerMarker)+" ] && ! ("+validOwnerCheck+") ); then echo UNOWNED; " +
                                 "elif [ -d "+ShellQuote(incomingClient)+" ]; then " +
                                 "  if "+validOwnerCheck+"; then echo OWNED; " +
                                 "  elif [ -z \"$(ls -A "+ShellQuote(incomingClient)+")\" ]; then echo EMPTY; " +

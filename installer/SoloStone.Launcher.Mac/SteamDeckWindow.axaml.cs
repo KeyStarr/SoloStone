@@ -252,6 +252,7 @@ namespace SoloStone
         {
             if (updating) return;
             model.ExportIncludeSaves = ExportSavesBox.IsChecked == true;
+            runner.InvalidateExportPlan();
             QueuePlanExport();
             Render();
         }
