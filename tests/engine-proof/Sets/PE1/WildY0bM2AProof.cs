@@ -198,7 +198,7 @@ internal static class WildY0bM2AProof
         }
         Check(exactChecked >= 8, "Unstable Portal verified exact (3) discount on enough non-aura minions: " + exactChecked);
         Check(seen.Count >= 4, "Unstable Portal's minion is random");
-        Playable kept = null;
+        IPlayable kept = null;
         for (int i = 0; i < 8; i++)
         {
             EmptyHand(p); Play(g, p, id);
