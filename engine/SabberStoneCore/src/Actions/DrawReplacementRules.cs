@@ -108,10 +108,12 @@ namespace SabberStoneCore.Actions
 
         internal static bool DestroyOffboard(IPlayable card)
         {
-            if (card.Card.Id != "JAIL_398" || card.Zone != card.Controller.HandZone && card.Zone != card.Controller.DeckZone)
+            if (card.Card.Id != "JAIL_398" && !BadlandsDestructionRules.Handles(card)
+                || card.Zone != card.Controller.HandZone && card.Zone != card.Controller.DeckZone)
                 return false;
             card.Controller.GraveyardZone.Add(card.Zone.Remove(card));
-            OffboardDeathrattle(card);
+            if (BadlandsDestructionRules.Handles(card)) BadlandsDestructionRules.Resolve(card);
+            else OffboardDeathrattle(card);
             return true;
         }
     }

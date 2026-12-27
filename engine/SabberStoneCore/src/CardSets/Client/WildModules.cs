@@ -54,6 +54,37 @@ namespace SabberStoneCore.CardSets.Client
                 or "BT_136" or "BT_197" or "BT_210" or "BT_309" or "BT_713")
             && generated.IsSameCardAs(Cards.FromId(source + "t"));
 
+        // Immutable Miniaturize (tag 3318) and Gigantify (tag 3399) form links (24 links across 23 parents).
+        // Kept under CardSets/ so CoreCouplingSourceCheck stays clean while remaining immediately readable before card load.
+        internal static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> MiniaturizeLinks =
+            new System.Collections.ObjectModel.ReadOnlyDictionary<string, IReadOnlyList<string>>(
+                new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+                {
+                    ["MIS_006"] = Array.AsReadOnly(new[] { "MIS_006t" }),
+                    ["MIS_025"] = Array.AsReadOnly(new[] { "MIS_025t", "MIS_025t1" }), // Miniaturize + Gigantify
+                    ["MIS_300"] = Array.AsReadOnly(new[] { "MIS_300t" }),
+                    ["MIS_307"] = Array.AsReadOnly(new[] { "MIS_307t1" }),
+                    ["MIS_918"] = Array.AsReadOnly(new[] { "MIS_918t" }),
+                    ["TOY_307"] = Array.AsReadOnly(new[] { "TOY_307t" }),
+                    ["TOY_312"] = Array.AsReadOnly(new[] { "TOY_312t" }),
+                    ["TOY_340"] = Array.AsReadOnly(new[] { "TOY_340t1" }),
+                    ["TOY_341"] = Array.AsReadOnly(new[] { "TOY_341t" }),
+                    ["TOY_351"] = Array.AsReadOnly(new[] { "TOY_351t" }),
+                    ["TOY_375"] = Array.AsReadOnly(new[] { "TOY_375t" }),
+                    ["TOY_380"] = Array.AsReadOnly(new[] { "TOY_380t" }),
+                    ["TOY_501"] = Array.AsReadOnly(new[] { "TOY_501t" }),
+                    ["TOY_513"] = Array.AsReadOnly(new[] { "TOY_513t" }),
+                    ["TOY_521"] = Array.AsReadOnly(new[] { "TOY_521t1" }),
+                    ["TOY_601"] = Array.AsReadOnly(new[] { "TOY_601t" }),
+                    ["TOY_604"] = Array.AsReadOnly(new[] { "TOY_604t" }),
+                    ["TOY_652"] = Array.AsReadOnly(new[] { "TOY_652t" }),
+                    ["TOY_801"] = Array.AsReadOnly(new[] { "TOY_801t" }),
+                    ["TOY_811"] = Array.AsReadOnly(new[] { "TOY_811t" }),
+                    ["TOY_813"] = Array.AsReadOnly(new[] { "TOY_813t" }),
+                    ["TOY_828"] = Array.AsReadOnly(new[] { "TOY_828t" }),
+                    ["TOY_915"] = Array.AsReadOnly(new[] { "TOY_915t" }),
+                });
+
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
             Sets.Wild.UldQuests.Apply(register);
@@ -87,7 +118,10 @@ namespace SabberStoneCore.CardSets.Client
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_10bp"] = "HERO_10bp2";
             Tasks.SpecificTask.ExtraUpgradedHeroPowers["HERO_11bp"] = "HERO_11bp2";
             Sets.Wild.WildDemonHunterCards.Apply(register);
+            Sets.Wild.SouleatersScythe.Apply(register);
             Sets.Wild.PathOfArthasCards.Apply(register);
+            Sets.Wild.MarchLichKingDeathCards.Apply(register);
+            Sets.Wild.MarchLichKingClassCards.Apply(register);
             Sets.Wild.WildDeathKnightCards.Apply(register);
             Sets.Wild.ScholomancePaladinCards.Apply(register);
             Sets.Wild.ScholomanceNeutralBCards.Apply(register);
@@ -95,6 +129,30 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.BlackTemple.BlackTempleCards.Apply(register);
             Sets.Wild.Dragons.DragonsModules.Apply(register);
             Sets.Wild.WildQuickWinsCards.Apply(register);
+            Sets.Wild.BarrensBattlecriesCards.Apply(register);
+            Sets.Wild.StormwindLowRiskCards.Apply(register);
+            Sets.Wild.CastleNathriaLowRiskCards.Apply(register);
+            Sets.Wild.ThroneOfTheTidesDredge.Apply(register);
+            Sets.Wild.BarrensRankedSpells.Apply(register);
+            Sets.Wild.BadlandsQuickdrawCards.Apply(register);
+            Sets.Wild.BadlandsRogueDemonHunterCards.Apply(register);
+            Sets.Wild.BadlandsExcavateCards.Apply(register);
+            Sets.Wild.BadlandsExcavateCollectibles.Apply(register);
+            Sets.Wild.BadlandsDeathKnightWarriorCards.Apply(register);
+            Sets.Wild.BadlandsDruidHunterCards.Apply(register);
+            Sets.Wild.BadlandsGuardianCards.Apply(register);
+            Sets.Wild.BadlandsDruidHunterHighlanderCards.Apply(register);
+            Sets.Wild.BadlandsCrossExpansionCards.Apply(register);
+            Sets.Wild.BadlandsReviewCards.Apply(register);
+            Sets.Wild.BadlandsDestructionCards.Apply(register);
+            Sets.Wild.BadlandsSmallCards.Apply(register);
+            Sets.Wild.BadlandsMageCards.Apply(register);
+            Sets.Wild.BadlandsNeutralCards.Apply(register);
+            Sets.Wild.BadlandsShamanWarlockCards.Apply(register);
+            Sets.Wild.BadlandsPriestPaladinCards.Apply(register);
+            Sets.Wild.BadlandsHighlanderCards.Apply(register);
+            Sets.Wild.BadlandsGangCards.Apply(register);
+            Sets.Wild.BadlandsHandCards.Apply(register);
             Sets.Wild.ScholomanceSpellburstPilot.Apply(register);
             Sets.Wild.ScholomanceSpellburst.Apply(register);
             Sets.Wild.ScholomanceDemonHunterCards.Apply(register);
@@ -103,6 +161,7 @@ namespace SabberStoneCore.CardSets.Client
             Sets.Wild.ScholomanceRogueWarlockCards.Apply(register);
             Sets.Wild.ScholomanceDruidShaman.Apply(register);
             Sets.Wild.ScholomanceHunterWarrior.Apply(register);
+            Sets.Wild.MarchLichKingRemainingCards.Apply(register);
             WildEffectHooks.PoisonousSpells = Sets.Wild.ScholomanceHunterWarrior.HasPoisonousSpells;
         }
     }

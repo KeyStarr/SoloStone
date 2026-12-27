@@ -222,6 +222,8 @@ internal static partial class NativeArena
 
     internal static void Update()
     {
+        if (SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() != SceneMgr.Mode.GAMEPLAY)
+            LocalLadder.ClearSettledArenaMatch();
         if (!Live) return;
         NativeDraftGate.Update(Read);
         try { UpdatePresentation(); }

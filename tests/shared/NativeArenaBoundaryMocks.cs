@@ -29,9 +29,18 @@ internal static partial class NativeArena
 #if !ENGINE_SOURCE
 internal sealed class LocalProfile { }
 #endif
-internal static class LocalLadder { internal static LocalProfile Profile; }
 // The draft screen's ratings only read the run: DraftAssistantChecks covers their numbers and words.
 internal static class NativeDraftGate { internal static bool Revealing; internal static void Update(Func<ArenaView> view) { } internal static void Picked() { } }
+internal static class LocalLadder
+{
+    internal static LocalProfile Profile;
+    internal static bool CurrentMatchIsArena;
+    internal static void ClearSettledArenaMatch() { CurrentMatchIsArena = false; }
+}
+internal static class NativeRunModes { internal static bool OwnsMatch; }
+internal sealed class MockMatch { internal bool HotSeat; }
+internal static class ClientBridge { internal static MockMatch CurrentMatch; }
+internal static class NativeCoopMode { internal static bool OwnsMatch(MockMatch match) => false; }
 internal static class NativeArenaMenu
 {
     internal static LocalProfile OpenedProfile;

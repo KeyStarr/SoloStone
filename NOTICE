@@ -78,6 +78,19 @@ plugin that drive it) adapts work from OpenHS Server, a Hearthstone server proje
 SoloStone contributors adapted the encounter scripts and run data to SoloStone's offline rules engine, run saves
 and encounter handling; the adaptations are licensed like the rest of our own files (see section 1).
 
+Wild expansion foundation helpers in engine/SabberStoneCore/src/Actions/ (PoweredAim.cs, StayInHandRules.cs,
+KeptCostTransform.cs, SecretRules.cs) adapt small SoloStone-idiomatic helpers from ChronoClash.
+
+  Project:     ChronoClash (AGPL-3.0-or-later; its LICENSE-ADDITIONAL-PERMISSION.md explicitly excludes engine/)
+  Taken from:  commit 461a3e62fc7313a93ee8e4473415864e7073bdec (2026-12-23), specifically:
+               engine/SabberStoneCore/src/Actions/PoweredAim.cs
+               engine/SabberStoneCore/src/Actions/StayInHandRules.cs
+               engine/SabberStoneCore/src/Actions/KeptCostTransform.cs
+               engine/SabberStoneCore/src/Actions/SecretRules.cs
+
+SoloStone contributors adapted these helpers to native SoloStone APIs (PoweredUp.IsMet, Generic.AddHandPhaseAt,
+Generic.ChangeEntityBlock, and non-serialized Game.FiringSecrets). Files inside engine/ are licensed under AGPL-3.0.
+
 Inherited notices inside the engine:
   - engine/SabberStoneCore/src/Config/DeckSerializer.cs comes from HearthDb (https://github.com/HearthSim/HearthDb),
     MIT licence, Copyright (c) 2016 HearthSim. The licence text is in that file's header; the same wording is in

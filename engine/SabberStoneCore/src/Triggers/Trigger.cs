@@ -397,6 +397,9 @@ namespace SabberStoneCore.Triggers
 			if (_removed || _owner is Minion dormant && dormant.IsDormant)
 				return;
 
+            if (_isSecret && Actions.SecretRules.Firing(_owner))
+                return;
+
 			if (_sequenceType == SequenceType.None)
 				Validate(source);
 
@@ -696,7 +699,7 @@ namespace SabberStoneCore.Triggers
 
 	    private void Validate(IEntity source)
 	    {
-		    if (_isSecret && _owner.IsExhausted && _triggerType != TriggerType.TURN_START)
+		    if (_isSecret && (_owner.IsExhausted && _triggerType != TriggerType.TURN_START || Actions.SecretRules.Firing(_owner)))
 			    return;
 
 		    switch (TriggerSource)
@@ -721,7 +724,7 @@ namespace SabberStoneCore.Triggers
 				    break;
 			    case TriggerSource.MINIONS_EXCEPT_SELF:
 				    if (!(source is Minion) || source.Controller != _owner.Controller || source.Id == _sourceId ||
-				        source.Zone.Type != Zone.PLAY) return;
+				        source.Zone?.Type != Zone.PLAY) return;
 					break;
 				case TriggerSource.ALL_MINIONS_EXCEPT_SELF:
 					if (!(source is Minion) || source == _owner) return;

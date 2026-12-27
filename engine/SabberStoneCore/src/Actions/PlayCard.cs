@@ -39,11 +39,12 @@ namespace SabberStoneCore.Actions
 				if (!ImbueRules.CanPlay(c, source.Card)) return false;
                 // Cached options can skip PrePlayPhase. Validate the Magnetic drop before any payment.
                 Minion magneticHost = null;
-                if (source is Minion magnetic && c.BoardZone.IsFull && !EitherSideRules.Supports(source.Card))
+                if (source is Minion magnetic && !EitherSideRules.Supports(source.Card)
+                    && (c.BoardZone.IsFull || MagneticTask.IsSparkbot(magnetic)))
                 {
-                    if (source.Zone != c.HandZone || target != null || !MagneticTask.CanAttach(magnetic)) return false;
-                    magneticHost = MagneticTask.HostAt(magnetic, zonePosition);
-                    if (magneticHost == null) return false;
+                    if (source.Zone == c.HandZone && target == null && MagneticTask.CanAttach(magnetic))
+                        magneticHost = MagneticTask.HostAt(magnetic, zonePosition);
+                    if (c.BoardZone.IsFull && magneticHost == null) return false;
                 }
                 // Options may be retained with skipPrePhase; revalidate the shared area before payment.
                 if (source is Spell zoneSpell && !c.SecretZone.CanPlay(zoneSpell)) return false;
@@ -93,6 +94,14 @@ namespace SabberStoneCore.Actions
 				// remove from hand zone
 				PayloadRules.CapturePlay(source);
                 OutcastRules.Capture(source);
+                if (playedFromHand)
+                {
+                    StayInHandRules.Capture(source);
+                    PoweredAim.CapturePlay(source);
+                }
+                var miniaturizeForms = playedFromHand && (source is Minion || source is Weapon)
+                    ? MiniaturizeRules.FormsFor(source.Card.Id) : Array.Empty<string>();
+                int miniaturizeCreator = source.Id;
                 CardSets.Client.Sets.DragonSoulShattered.Capture(source);
 				if (!RemoveFromZone.Invoke(c, source))
                 {
@@ -160,6 +169,16 @@ namespace SabberStoneCore.Actions
 						break;
 				}
 
+                if (miniaturizeForms.Count > 0 && game.State != State.COMPLETE)
+                {
+                    // If a Battlecry Discover is pending, defer granting Mini/Giant until ResumeDecisionPlay
+                    // so the Mini/Giant does not take the hand slot needed by the Discover pick.
+                    if (HasDecisionPlay(c))
+                        c[MiniaturizeRules.PendingFormsTag] = source.Card.AssetId;
+                    else
+                        MiniaturizeRules.GiveForms(c, miniaturizeCreator, miniaturizeForms);
+                }
+
                 if (source is Spell && source.Power?.PowerTask is DecisionSpellTask) c[DecisionEcho] = 0;
                 if (HasDecisionPlay(c) || HasDecisionSpell(c))
                 {
@@ -176,6 +195,8 @@ namespace SabberStoneCore.Actions
         {
             PayloadRules.FinishPlay(c, source);
             OutcastRules.EndPrimary(source);
+            StayInHandRules.Finish(source);
+            PoweredAim.FinishPlay(source);
             source[RepeatRules.PlayedCost] = 0;
             var game = c.Game;
             bool history = game.History;
@@ -250,6 +271,13 @@ namespace SabberStoneCore.Actions
 
         internal static void SpendMana(Controller payer,IPlayable source,int amount,HistoryPaymentKind? kind=null,bool preserveZeroWrites=false)
         {
+            SpendManaResources(payer,amount,preserveZeroWrites);
+            payer.Game.Facts.Paid(payer,source,amount,action:kind);
+            CardSets.Client.Sets.Isiset.SpellManaPaid(payer, source, amount);
+        }
+
+        internal static void SpendManaResources(Controller payer,int amount,bool preserveZeroWrites=false)
+        {
             if(amount<0) throw new ArgumentOutOfRangeException(nameof(amount));
             if(amount>0 || preserveZeroWrites)
             {
@@ -258,8 +286,6 @@ namespace SabberStoneCore.Actions
                 payer.UsedMana+=amount-temporary;
                 payer.TotalManaSpentThisGame+=amount;
             }
-            payer.Game.Facts.Paid(payer,source,amount,action:kind);
-            CardSets.Client.Sets.Isiset.SpellManaPaid(payer, source, amount);
         }
 
 		public static Func<Controller, Game, Hero, ICharacter, int, bool> PlayHero
@@ -421,6 +447,7 @@ namespace SabberStoneCore.Actions
                     if (HeraldRules.SoldierFactor(minion) > 1)
                         minion.SetCostValue(HeraldRules.TierCost(minion), persistent: false);
                 }
+                if (playedFromHand) HodirRules.BeforeMinionPlay(c,minion);
                 if (magneticHost != null)
                 {
                     // The client pairs its predicted drop with this transit. The source never occupies an engine slot.
@@ -541,6 +568,7 @@ namespace SabberStoneCore.Actions
 
                     // Standalone Manathirst effects resolve once, after all Battlecry grants.
                     ManathirstRules.Enqueue(minion, target);
+                    QuickdrawRules.Enqueue(minion, target);
 					OverloadBlock(EitherSideRules.Supports(minion.Card) ? minion.Controller : c, minion, game.History);
 
 					game.ProcessTasks();
@@ -607,6 +635,7 @@ namespace SabberStoneCore.Actions
 				using var resolution = game.Resolution.Sequence(ResolutionKind.SpellCast, game, spell);
                 CompositeLocationRules.ApplyNextSpell(spell);
                 var handProgress = HandProgressRules.CaptureCast(spell);
+                bool conductivity = ConductivityRules.Consume(c);
 				using var historyCast = game.Facts.Cast(spell, HistoryCastKind.Player);
                 int playIndex = c.PlayHistory.Count - 1;
 				Trigger.ValidateTriggers(game, spell, SequenceType.PlaySpell);
@@ -648,6 +677,8 @@ namespace SabberStoneCore.Actions
                     RepeatRules.Clear(spell);
 					game.Log(LogLevel.INFO, BlockType.ACTION, "PlaySpell", !game.Logging ? "" : $"Spell {spell} has been countred.");
 					historyCast.Complete(HistoryCastOutcome.Countered);
+                    if (spell.ChooseOne) CombatRules.CounteredChooseOneSpell?.Invoke(c);
+                    TitansAnomalyRules.ShuffleFirst(c,spell);
                     HandProgressRules.CompleteCast(c, handProgress, HistoryCastKind.Player, HistoryCastOutcome.Countered);
 					RetireResolvedSpell(c, spell);
 				}
@@ -675,6 +706,7 @@ namespace SabberStoneCore.Actions
 					}
 
                     CaptureFriendlyMinionSpellTarget(spell, target);
+                    if (conductivity) ConductivityRules.Capture(spell,target,chooseOne);
                     // Store the spell after Secrets settle its target and before its body can kill Test Subject.
                     if (target is Minion subject && subject.Card.Id == "BOT_558" && subject.Zone == c.BoardZone
                         && !subject.IsSilenced && !subject.IsDormant && !subject.IsDead)

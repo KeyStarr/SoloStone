@@ -20,7 +20,10 @@ namespace SabberStoneCore.Actions
         public const GameTag PrivateDecisionOfferTag = (GameTag)(31006);
         // 31008 is live Outcast state; 31009 is reserved for future secret-pick proxies.
         public static bool IsDecisionInternalTag(GameTag tag) => (int)tag >= 31001 && (int)tag <= 31009
-            || InfinityRules.IsInternalTag(tag) || tag == ImbueRules.UndeadPlayedTurn || RepeatRules.IsInternalTag(tag) || TurnQueueRules.IsInternalTag(tag) || AutoPlayRules.IsInternalTag(tag);
+            || SabberStoneCore.Actions.StayInHandRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.PoweredAim.IsInternalTag(tag)
+            || SabberStoneCore.Actions.MiniaturizeRules.IsInternalTag(tag)
+            || TitansAnomalyRules.IsInternalTag(tag) || tag == WeaponBorrowRules.BindingState || tag == StartOfTurnDecisionRules.LastTickTurnTag || tag == QuickdrawRules.PrimaryTag || InfinityRules.IsInternalTag(tag) || tag == ImbueRules.UndeadPlayedTurn || RepeatRules.IsInternalTag(tag) || TurnQueueRules.IsInternalTag(tag) || AutoPlayRules.IsInternalTag(tag);
         internal static bool IsDecisionRecipe(Controller c) => HasDecisionPlay(c) || HasDecisionSpell(c) || c[AutomaticDecisionTag] != 0 || LocationRules.HasPending(c);
         internal static bool HasDecisionPlay(Controller controller) => controller[DecisionSource] != 0;
 
@@ -96,8 +99,12 @@ namespace SabberStoneCore.Actions
             RunDecisionBattlecries(c, task);
             if (!game.Resolution.HasSuspendedEffect)
             {
+                int pendingFormsDbf = c[MiniaturizeRules.PendingFormsTag];
+                c[MiniaturizeRules.PendingFormsTag] = 0;
                 CancelDecisionPlay(c);
                 FinishDecisionPlay(c,source);
+                if (pendingFormsDbf != 0 && game.State != State.COMPLETE && Cards.FromAssetId(pendingFormsDbf) is Card originalCard)
+                    MiniaturizeRules.GiveForms(c, source.Id, MiniaturizeRules.FormsFor(originalCard.Id));
                 // FinishCardPlay closes the continuation block exactly as it closes the initial PLAY.
                 FinishCardPlay(c, source, echo);
             }
@@ -125,7 +132,7 @@ namespace SabberStoneCore.Actions
         internal static void ClearDecisionPlay(params Controller[] controllers)
         {
             foreach (var c in controllers)
-                c[DecisionSource] = c[DecisionTarget] = c[DecisionRemaining] = c[DecisionDefinition] = c[DecisionEcho] = c[AutomaticDecisionTag] = 0;
+                c[DecisionSource] = c[DecisionTarget] = c[DecisionRemaining] = c[DecisionDefinition] = c[DecisionEcho] = c[AutomaticDecisionTag] = c[MiniaturizeRules.PendingFormsTag] = 0;
         }
 
         internal static void CancelDecisionPlay(Controller c)
@@ -133,7 +140,7 @@ namespace SabberStoneCore.Actions
             if (!HasDecisionPlay(c)) return;
             OutcastRules.Clear(c.Game.IdEntityDic[c[DecisionSource]]);
             PayloadRules.ClearGeneratedDecision(c);
-            c[DecisionSource] = c[DecisionTarget] = c[DecisionRemaining] = c[DecisionDefinition] = c[DecisionEcho] = 0;
+            c[DecisionSource] = c[DecisionTarget] = c[DecisionRemaining] = c[DecisionDefinition] = c[DecisionEcho] = c[MiniaturizeRules.PendingFormsTag] = 0;
         }
     }
 }
