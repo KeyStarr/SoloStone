@@ -236,7 +236,7 @@ internal static class NativeDuelsMode
                 .ToDictionary(kv => kv.Key, kv => kv.Value);
             if (activeRun != null && !string.IsNullOrEmpty(activeRun.HeroPower))
             {
-                int powerDbf = Dbf(activeRun.HeroPower);
+                int powerDbf = FindCard(activeRun.HeroPower)?.AssetId ?? 0;
                 if (powerDbf > 0)
                     projected[RunSaveData.CurrentHeroPower] = projected[RunSaveData.HeroPowerId] = new long[] { powerDbf };
             }
@@ -359,6 +359,10 @@ internal static class NativeDuelsMode
         bool isHeroic = heroic ?? draftHeroic;
         long runSeed = seed ?? (DateTime.UtcNow.Ticks ^ Environment.TickCount);
         RunState state = profile.StartDuelsRun(engine, cls, heroPower, signatureTreasure, deck, runSeed, CardSetOf, isHeroic);
+        draftClass = null;
+        draftHero = null;
+        draftHeroPower = null;
+        draftSignature = null;
         lobbyPending = false;
         if (GameSaveDataManager.Get() != null)
             Serve((GameSaveKeyId)definition.Client.ServerKey, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
@@ -772,6 +776,10 @@ internal static class NativeDuelsMode
         if (!IsDuelsAdventureActive) return true;
         if (response == AlertPopup.Response.CONFIRM)
         {
+            draftClass = null;
+            draftHero = null;
+            draftHeroPower = null;
+            draftSignature = null;
             LocalProfile profile = LocalLadder.Profile;
             RunState run = profile?.RunOf(definition);
             if (run != null && run.Status == RunStatus.Active)
@@ -1025,6 +1033,7 @@ internal static class NativeDuelsMode
     {
         if (continuedFrame == UnityEngine.Time.frameCount) return false;
         if (!OwnsMatch) return true;
+        continuedFrame = UnityEngine.Time.frameCount;
         if (!fightSettled && activeFightMatch != null)
         {
             endScreenSaveAttempts++;
@@ -1038,9 +1047,10 @@ internal static class NativeDuelsMode
             {
                 log?.LogError("DUELS end screen settlement failed after " + endScreenSaveAttempts + " attempts; returning to Duels.");
                 UIStatus.Get()?.AddError("Could not save Duels result after 3 attempts; returning to Duels.");
+                failedFightId = activeFightId;
+                FlushFailedStart();
             }
         }
-        continuedFrame = UnityEngine.Time.frameCount;
         LocalLadder.RewardPresentationComplete();
         activeFightId = null;
         activeFightMatch = null;
