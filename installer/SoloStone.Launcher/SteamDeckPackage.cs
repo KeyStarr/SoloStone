@@ -522,20 +522,17 @@ namespace SoloStone
                 void Report(string msg) => progress?.Invoke(new SteamDeckProgress { Message=msg, DoneBytes=doneBytes, TotalBytes=totalBytes });
 
                 Report("Copying Steam Deck launcher and mod files…");
-                CopyWithProgress(bundle.SolostonePath,Safety.Child(bundleOut,"solostone"),ref doneBytes,totalBytes,Report,"Copying Steam Deck launcher…",cancel);
-                Track("bundle/solostone");
-                if(bundle.IconPath!=null) {
-                    CopyWithProgress(bundle.IconPath,Safety.Child(bundleOut,"solostone.png"),ref doneBytes,totalBytes,Report,"Copying icon…",cancel);
-                    Track("bundle/solostone.png");
-                }
+                CopyWithProgress(bundle.SolostonePath,Safety.Child(bundleOut,"solostone"),ref doneBytes,totalBytes,Report,"Copying Steam Deck launcher…",cancel,()=>Track("bundle/solostone"));
+                if(bundle.IconPath!=null)
+                    CopyWithProgress(bundle.IconPath,Safety.Child(bundleOut,"solostone.png"),ref doneBytes,totalBytes,Report,"Copying icon…",cancel,()=>Track("bundle/solostone.png"));
                 if(bundle.SteamArtDir!=null && Directory.Exists(bundle.SteamArtDir)) {
                     string artOut=Safety.Child(bundleOut,"steam-art");
                     string artPrefix=NormalizeFolderPath(bundle.SteamArtDir)+Path.DirectorySeparatorChar;
                     foreach(string file in Safety.Tree(bundle.SteamArtDir)) {
                         cancel.ThrowIfCancellationRequested();
                         string rel=NormalizeRelativePath(file.Substring(artPrefix.Length));
-                        CopyWithProgress(file,Safety.Child(artOut,rel),ref doneBytes,totalBytes,Report,"Copying Steam Deck artwork…",cancel);
-                        Track("bundle/steam-art/"+rel);
+                        string tracked="bundle/steam-art/"+rel;
+                        CopyWithProgress(file,Safety.Child(artOut,rel),ref doneBytes,totalBytes,Report,"Copying Steam Deck artwork…",cancel,()=>Track(tracked));
                     }
                 }
                 if(bundle.FontsDir!=null && Directory.Exists(bundle.FontsDir)) {
@@ -544,20 +541,17 @@ namespace SoloStone
                     foreach(string file in Safety.Tree(bundle.FontsDir)) {
                         cancel.ThrowIfCancellationRequested();
                         string rel=NormalizeRelativePath(file.Substring(fontsPrefix.Length));
-                        CopyWithProgress(file,Safety.Child(fontsOut,rel),ref doneBytes,totalBytes,Report,"Copying UI font…",cancel);
-                        Track("bundle/fonts/"+rel);
+                        string tracked="bundle/fonts/"+rel;
+                        CopyWithProgress(file,Safety.Child(fontsOut,rel),ref doneBytes,totalBytes,Report,"Copying UI font…",cancel,()=>Track(tracked));
                     }
                 }
-                CopyWithProgress(bundle.PayloadJsonPath,Safety.Child(bundleOut,"payload.json"),ref doneBytes,totalBytes,Report,"Copying mod manifest…",cancel);
-                Track("bundle/payload.json");
-                if(bundle.ReleaseJsonPath!=null) {
-                    CopyWithProgress(bundle.ReleaseJsonPath,Safety.Child(bundleOut,"release.json"),ref doneBytes,totalBytes,Report,"Copying release info…",cancel);
-                    Track("bundle/release.json");
-                }
+                CopyWithProgress(bundle.PayloadJsonPath,Safety.Child(bundleOut,"payload.json"),ref doneBytes,totalBytes,Report,"Copying mod manifest…",cancel,()=>Track("bundle/payload.json"));
+                if(bundle.ReleaseJsonPath!=null)
+                    CopyWithProgress(bundle.ReleaseJsonPath,Safety.Child(bundleOut,"release.json"),ref doneBytes,totalBytes,Report,"Copying release info…",cancel,()=>Track("bundle/release.json"));
                 string legalBase=bundle.LegalFolder??bundle.AppFolder;
                 foreach(string legal in new[]{"NOTICE.txt","NOTICE","LICENSE","LICENSE-ADDITIONAL-PERMISSION.md","SOURCE.txt"}) {
                     string src=Safety.Child(legalBase,legal);
-                    if(File.Exists(src)) { Safety.NoLinks(src); CopyExclusive(src,Safety.Child(bundleOut,legal)); Track("bundle/"+legal); }
+                    if(File.Exists(src)) { Safety.NoLinks(src); CopyExclusive(src,Safety.Child(bundleOut,legal),()=>Track("bundle/"+legal)); }
                 }
                 string licDir=Path.Combine(legalBase,"LICENSES");
                 if(Directory.Exists(licDir)) {
@@ -566,8 +560,8 @@ namespace SoloStone
                     foreach(string file in Safety.Tree(licDir)) {
                         cancel.ThrowIfCancellationRequested();
                         string rel=NormalizeRelativePath(file.Substring(licPrefix.Length));
-                        CopyExclusive(file,Safety.Child(licOut,rel));
-                        Track("bundle/LICENSES/"+rel);
+                        string tracked="bundle/LICENSES/"+rel;
+                        CopyExclusive(file,Safety.Child(licOut,rel),()=>Track(tracked));
                     }
                 }
                 string payloadOut=Safety.Child(bundleOut,"payload");
@@ -575,8 +569,8 @@ namespace SoloStone
                 foreach(string file in Safety.Tree(bundle.PayloadDir)) {
                     cancel.ThrowIfCancellationRequested();
                     string rel=NormalizeRelativePath(file.Substring(payloadPrefix.Length));
-                    CopyWithProgress(file,Safety.Child(payloadOut,rel),ref doneBytes,totalBytes,Report,"Copying mod files…",cancel);
-                    Track("bundle/payload/"+rel);
+                    string tracked="bundle/payload/"+rel;
+                    CopyWithProgress(file,Safety.Child(payloadOut,rel),ref doneBytes,totalBytes,Report,"Copying mod files…",cancel,()=>Track(tracked));
                 }
 
                 if(plan.Mode==SteamDeckDeployMode.FullInstall) {
@@ -591,14 +585,15 @@ namespace SoloStone
                         if(IsIdentityFile(f.Relative)) {
                             Directory.CreateDirectory(Path.GetDirectoryName(dst));
                             byte[] unpatched=RestoreOriginalIdentity(f.Relative,File.ReadAllBytes(f.FullPath));
-                            using(var outStream=new FileStream(dst,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                            using(var outStream=new FileStream(dst,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                                Track("client/"+f.Relative);
                                 outStream.Write(unpatched,0,unpatched.Length);
-                            Track("client/"+f.Relative);
+                            }
                             doneBytes+=unpatched.Length;
                             Report(msg);
                         } else {
-                            CopyWithProgress(f.FullPath,dst,ref doneBytes,totalBytes,Report,msg,cancel);
-                            Track("client/"+f.Relative);
+                            string tracked="client/"+f.Relative;
+                            CopyWithProgress(f.FullPath,dst,ref doneBytes,totalBytes,Report,msg,cancel,()=>Track(tracked));
                         }
                     }
                 }
@@ -840,13 +835,15 @@ namespace SoloStone
             File.Move(tmp,path);
         }
 
-        static void CopyExclusive(string source, string destination) {
+        static void CopyExclusive(string source, string destination, Action onCreated=null) {
             Safety.NoLinks(source);
             Safety.NoLinks(destination);
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
             using(var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read))
-            using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                onCreated?.Invoke();
                 input.CopyTo(output);
+            }
         }
 
         static void CopyTree(string source, string destination, CancellationToken cancel) {
@@ -862,7 +859,7 @@ namespace SoloStone
             }
         }
 
-        static void CopyWithProgress(string source, string destination, ref long doneBytes, long totalBytes, Action<string> report, string message, CancellationToken cancel) {
+        static void CopyWithProgress(string source, string destination, ref long doneBytes, long totalBytes, Action<string> report, string message, CancellationToken cancel, Action onCreated=null) {
             Safety.NoLinks(source);
             Safety.NoLinks(destination);
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
@@ -870,6 +867,7 @@ namespace SoloStone
             long lastReport=0;
             using(var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read))
             using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                onCreated?.Invoke();
                 int read;
                 while((read=input.Read(buffer,0,buffer.Length))>0) {
                     cancel.ThrowIfCancellationRequested();
