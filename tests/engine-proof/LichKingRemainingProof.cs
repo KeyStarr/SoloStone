@@ -268,6 +268,25 @@ internal static class LichKingRemainingProof
         Play(aoeGame,aoeP,"EX1_400");
         Check(aoeEnchanter.Zone!=aoeP.BoardZone&&aoeEnemy.Damage==2,
             "Lethal AoE killing a 1-HP Enchanter still doubles enemy minion damage in the same wave");
+
+        var dbGame=Fixture();var dbP=dbGame.Player1;var dbOpp=dbGame.Player2;
+        var dbEnchanter=Summon(dbP,"RLK_952");
+        dbEnchanter.Damage=dbEnchanter.Health-1;
+        var dbEnemy=Summon(dbOpp,"CS2_182");
+        Play(dbGame,dbP,"REV_840");
+        Check(dbEnchanter.Zone!=dbP.BoardZone&&dbEnemy.Damage==4,
+            "Deathborne killing a 1-HP Enchanter still doubles enemy minion damage in the same wave");
+
+        var fpGame=Fixture();var fpP=fpGame.Player1;var fpOpp=fpGame.Player2;
+        var fpEnchanter=Summon(fpP,"RLK_952");
+        fpEnchanter.Damage=fpEnchanter.Health-1;
+        var fpEnemy=Summon(fpOpp,"CS2_182");
+        var fpSpell=Add(fpP,"EX1_400");
+        SabberStoneCore.CardSets.Client.Sets.Wild.Paradise.ParadiseModules.DealSpellDamageAndMeasureExcess(
+            fpGame,fpSpell,new Minion[]{fpEnchanter,fpEnemy},2);
+        fpGame.DeathProcessingAndAuraUpdate();
+        Check(fpEnchanter.Zone!=fpP.BoardZone&&fpEnemy.Damage==4,
+            "Fine Print damage wave killing a 1-HP Enchanter still doubles enemy minion damage in the same wave");
     }
 
     private static void SuppliesAndDiscount()

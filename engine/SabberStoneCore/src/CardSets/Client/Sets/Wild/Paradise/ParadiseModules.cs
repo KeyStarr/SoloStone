@@ -561,6 +561,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
             int incoming = SpellDamageRules.Amount(source, baseAmount);
             if (incoming <= 0) return 0;
             int? artificers = source is Spell && list.Count > 1 ? SpellDamageRules.CountMoargArtificers(g) : null;
+            int? enchanters = list.Count > 1 ? SpellDamageRules.CountEnchanters(g.CurrentPlayer) : null;
             bool collectLifesteal = HealingRules.BeginDamage(source);
             int totalExcess = 0;
             try
@@ -569,7 +570,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
                 foreach (var m in list)
                 {
                     int preHealth = Math.Max(0, m.Health);
-                    int dealt = m.TakeDamage(source, incoming, waveArtificers: artificers);
+                    int dealt = m.TakeDamage(source, incoming, waveArtificers: artificers, waveEnchanters: enchanters);
                     if (dealt > preHealth) totalExcess += dealt - preHealth;
                 }
             }

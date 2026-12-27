@@ -19,14 +19,14 @@
       "boosterId": 821
     },
     {
-      "packType": "SCHOLOMANCE",
-      "setId": 1443,
-      "boosterId": 468
-    },
-    {
       "packType": "DARKMOON_FAIRE",
       "setId": 1466,
       "boosterId": 616
+    },
+    {
+      "packType": "SCHOLOMANCE",
+      "setId": 1443,
+      "boosterId": 468
     },
     {
       "packType": "BLACK_TEMPLE",

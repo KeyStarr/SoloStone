@@ -434,9 +434,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Nathria
                 var all = AllBoard(g);
                 int dmg = SpellDamageRules.Amount((IPlayable)s, 2);
                 int? artificers = s is Spell && all.Length > 1 ? SpellDamageRules.CountMoargArtificers(g) : null;
+                int? enchanters = all.Length > 1 ? SpellDamageRules.CountEnchanters(g.CurrentPlayer) : null;
                 using (g.History ? g.PowerHistory.DamageWave(all.Length) : null)
                 {
-                    foreach (var m in all) m.TakeDamage((IPlayable)s, dmg, waveArtificers: artificers);
+                    foreach (var m in all) m.TakeDamage((IPlayable)s, dmg, waveArtificers: artificers, waveEnchanters: enchanters);
                 }
                 int killed = all.Count(m => m.IsDead || m.ToBeDestroyed || m.Health <= 0);
                 g.DeathProcessingAndAuraUpdate();

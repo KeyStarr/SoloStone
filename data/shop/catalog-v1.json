@@ -56,15 +56,6 @@
       "Description": "Five March of the Lich King cards with at least one Rare or better."
     },
     {
-      "Id": "pack-scholomance",
-      "Kind": "Pack",
-      "Price": 100,
-      "MinQuantity": 1,
-      "MaxQuantity": 50,
-      "PackType": "SCHOLOMANCE",
-      "Description": "Five Scholomance Academy cards with at least one Rare or better."
-    },
-    {
       "Id": "pack-darkmoon-faire",
       "Kind": "Pack",
       "Price": 100,
@@ -72,6 +63,15 @@
       "MaxQuantity": 50,
       "PackType": "DARKMOON_FAIRE",
       "Description": "Five Madness at the Darkmoon Faire cards, including Darkmoon Races, with at least one Rare or better."
+    },
+    {
+      "Id": "pack-scholomance",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "SCHOLOMANCE",
+      "Description": "Five Scholomance Academy cards with at least one Rare or better."
     },
     {
       "Id": "pack-black-temple",
