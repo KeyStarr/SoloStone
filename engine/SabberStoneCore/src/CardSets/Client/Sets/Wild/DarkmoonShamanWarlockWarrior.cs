@@ -27,8 +27,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 new AddEnchantmentTask("DMF_705e", EntityType.STACK))));
             Register(63225, "DMF_705e", configure: Buff(1, 1));
             Register(61228, "DMF_706", new CustomTask((g, c, s, t, stack) =>
-                new SummonTask("DMF_706t", c.Hero.NumAttacksThisTurn > 0 ? 2 : 1).Process(g, c, s, null, stack)),
-                configure: NeedsSlot);
+                new SummonTask("DMF_706t", SelfCondition.HasMyHeroAttackedThisTurn.Eval((IPlayable)s) ? 2 : 1).Process(g, c, s, null, stack)),
+                configure: card => { card.ConsumesHistory = true; NeedsSlot(card); });
             Register(63226, "DMF_706t");
             Register(61229, "DMF_707", configure: card => card.Power = new Power
             {
@@ -82,19 +82,19 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 Effects.Attack_N(3), Effects.Lifesteal));
             Register(61205, "DMF_113", new CustomTask((g, c, s, t, stack) =>
             {
-                var drawn = new List<Minion>();
+                var drawn = new List<IPlayable>();
                 for (int i = 0; i < 2; i++)
                 {
                     var choices = c.DeckZone.OfType<Minion>().ToArray();
                     if (choices.Length == 0) return;
                     if (choices.Length > 1) g.OnRandomHappened(true);
                     var pick = choices[choices.Length == 1 ? 0 : g.Random.Next(choices.Length)];
-                    Generic.Draw(c, pick);
-                    drawn.Add(pick);
+                    var result = Generic.Draw(c, pick);
+                    if (result != null) drawn.Add(result);
                 }
-                if (drawn.All(m => m.IsRace(Race.DEMON)))
-                    foreach (var m in drawn.Where(m => m.Zone == c.HandZone))
-                        Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_113e"), (IPlayable)s, m);
+                if (drawn.Count == 2 && drawn.All(x => x is Minion m && m.IsRace(Race.DEMON)))
+                    foreach (var x in drawn.Where(x => x.Zone == c.HandZone))
+                        Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_113e"), (IPlayable)s, x);
             }));
             Register(61209, "DMF_113e", configure: card => BlackTemple.BlackTempleCards.ConfigureEnchant(card, Effects.ReduceCost(2)));
             Register(61206, "DMF_114");
@@ -131,19 +131,35 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61246, "DMF_524", configure: AfterHeroAttack(new CustomTask((g, c, s, t, stack) =>
             {
                 var picked = new HashSet<IPlayable>();
-                foreach (var race in tribes)
+                for (int slot = 0; slot < tribes.Length; slot++)
                 {
+                    var race = tribes[slot];
                     var choices = c.HandZone.Where(p => p is Minion m && m.IsRace(race) && !picked.Contains(p)).ToArray();
                     if (choices.Length == 0) continue;
+                    if (choices.Length > 1 && slot + 1 < tribes.Length)
+                    {
+                        var later = tribes.Skip(slot + 1)
+                            .Select(r => c.HandZone.Where(p => p is Minion m && m.IsRace(r) && !picked.Contains(p)).ToArray())
+                            .ToArray();
+                        var ranked = choices.Select(card =>
+                        {
+                            picked.Add(card);
+                            int fillable = ComplexTask.FillableSlots(later, 0, picked);
+                            picked.Remove(card);
+                            return (Card: card, Slots: fillable);
+                        }).ToArray();
+                        int best = ranked.Max(x => x.Slots);
+                        choices = ranked.Where(x => x.Slots == best).Select(x => x.Card).ToArray();
+                    }
                     if (choices.Length > 1) g.OnRandomHappened(true);
-                    var pick = choices[choices.Length == 1 ? 0 : g.Random.Next(choices.Length)];
+                    var pick = choices.Length == 1 ? choices[0] : choices[g.Random.Next(choices.Length)];
                     picked.Add(pick);
                     Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_524e"), (IPlayable)s, pick);
                 }
             })));
             Register(61247, "DMF_524e", configure: Buff(1, 1));
-            Register(61248, "DMF_525", ComplexTask.Create(tribes.Select(race =>
-                DrawMatching(p => p is Minion m && m.IsRace(race))).ToArray()));
+            Register(61248, "DMF_525", ComplexTask.DrawOneFromEachCategory(tribes
+                .Select(race => new SelfCondition(p => p is Minion m && m.IsRace(race))).ToArray()));
             Register(61252, "DMF_528", configure: card => card.Power = new Power
                 { Aura = new AdaptiveCostEffect(p => UniqueTribes(p.Controller)) });
             Register(61262, "DMF_529", configure: card => card.Power = new Power
@@ -168,8 +184,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 
         private static int UniqueTribes(Controller owner)
         {
-            var races = new[] { Race.BEAST, Race.DEMON, Race.DRAGON, Race.ELEMENTAL, Race.MECHANICAL,
-                Race.MURLOC, Race.PIRATE, Race.TOTEM, Race.UNDEAD, Race.QUILBOAR, Race.NAGA };
+            var races = SpiritOfTheMountain.Types;
             var assigned = new Dictionary<Race, Minion>();
             bool Assign(Minion minion, HashSet<Race> seen)
             {

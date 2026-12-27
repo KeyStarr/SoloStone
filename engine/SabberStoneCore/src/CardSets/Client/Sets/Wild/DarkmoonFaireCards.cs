@@ -47,7 +47,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(61462, "DMF_061", upgrade: "DMF_061t");
             Register(61463, "DMF_061a", new DrawTask());
             Register(61464, "DMF_061b", new SummonTask("DMF_061t2"));
-            Register(61466, "DMF_061t", ComplexTask.Create(new SummonTask("DMF_061t2"), new DrawTask()));
+            Register(61466, "DMF_061t", ComplexTask.DrawAfter(new SummonTask("DMF_061t2")));
             Register(61465, "DMF_061t2");
             Register(61271, "DMF_248", upgrade: "DMF_248t");
             Register(61272, "DMF_248t");
@@ -140,9 +140,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 if (options.Length == 0) return;
                 if (options.Length > 1) g.OnRandomHappened(true);
                 var pick = options[options.Length == 1 ? 0 : g.Random.Next(options.Length)];
-                Generic.DrawBlock(c, pick);
-                if (enchant != null && pick.Zone == c.HandZone)
-                    Generic.AddEnchantmentBlock(g, Cards.FromId(enchant), (IPlayable)s, pick);
+                var drawn = Generic.DrawBlock(c, pick);
+                if (enchant != null && drawn is Minion && drawn.Zone == c.HandZone)
+                    Generic.AddEnchantmentBlock(g, Cards.FromId(enchant), (IPlayable)s, drawn);
             });
             Register(61435, "DMF_054", Tutor(false), "DMF_054t");
             Register(62151, "DMF_054t", Tutor(false, "DMF_054e"));
@@ -345,12 +345,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 Trigger = new Trigger(TriggerType.DRAW)
                 {
                     TriggerSource = TriggerSource.ENEMY,
-                    Condition = new SelfCondition(draw => draw.Controller.NumCardsDrawnThisTurn == 2 &&
-                        draw.Zone == draw.Controller.HandZone),
+                    Condition = new SelfCondition(draw => draw.Controller.NumCardsDrawnThisTurn == 2
+                        && draw.Game.IdEntityDic.TryGetValue(draw.Id, out var live)
+                        && live.Zone == draw.Controller.HandZone),
                     SingleTask = ComplexTask.Secret(new CustomTask((g, c, s, t, stack) =>
                     {
-                        if (t?.Zone == c.Opponent.HandZone)
-                            Generic.ChangeEntityBlock(c.Opponent, t, Cards.FromId("DMF_065t"), true);
+                        if (t != null && g.IdEntityDic.TryGetValue(t.Id, out var live)
+                            && live.Zone == c.Opponent.HandZone)
+                            Generic.ChangeEntityBlock(c.Opponent, live, Cards.FromId("DMF_065t"), true);
                     }))
                 }
             });
@@ -364,7 +366,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     SingleTask = ComplexTask.Secret(new CustomTask((g, c, s, t, stack) =>
                     {
                         if (!(t is Spell original) || original.IsCountered) return;
-                        int cost = original.Cost;
+                        int cost = Math.Max(0, original[GameTag.TAG_LAST_KNOWN_COST_IN_HAND]);
                         original[GameTag.CANT_PLAY] = 1;
                         g.Facts.SpellCountered(original, s);
                         Trigger.InvalidateAll(g);
@@ -389,6 +391,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(63537, "DMF_249e", configure: card =>
             {
                 card.Tags[GameTag.TAG_ONE_TURN_EFFECT] = 1;
+                Trigger.SurviveCounteredPlay(card);
                 card.Power = new Power { Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD)
                 {
                     TriggerSource = TriggerSource.FRIENDLY,
@@ -407,18 +410,32 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     })
                 }};
             });
+            const int WaveMemberTagBase = 0x62000000;
             Register(61130, "DMF_224", new CustomTask((g, c, s, t, stack) =>
             {
                 int count = Math.Min(7, c.BoardZone.FreeSpace);
                 if (count == 0) return;
-                var group = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("DMF_224e"), count);
-                group.Power.Trigger.Activate(group);
-                for (int i = 0; i < count; i++)
+                var group = Enchantment.GetInstance(c, (IPlayable)s, c, Cards.FromId("DMF_224e"), 0);
+                var before = new HashSet<int>(c.BoardZone.Interactable.Select(m => m.Id));
+                int spawned = 0;
+                for (int i = 0; i < count && !c.BoardZone.IsFull; i++)
                 {
                     var token = (Minion)Entity.FromCard(c, Cards.FromId("BT_036t"), new EntityData
                         { [GameTag.CREATOR] = group.Id, [GameTag.DISPLAYED_CREATOR] = s.Id });
                     Generic.SummonBlock(g, token, -1, s);
+                    spawned++;
                 }
+                var wave1 = c.BoardZone.Interactable.Where(m => !before.Contains(m.Id) && m[GameTag.CREATOR] == group.Id).ToArray();
+                if (wave1.Length == 0)
+                {
+                    var creator = group.Creator;
+                    group.Remove();
+                    if (spawned > 0) new SummonTask("BT_036t", 7).Process(g, c, creator, null, stack);
+                    return;
+                }
+                foreach (var m in wave1) group[(GameTag)(WaveMemberTagBase + m.Id)] = 1;
+                group[GameTag.TAG_SCRIPT_DATA_NUM_1] = wave1.Length;
+                group.Power.Trigger.Activate(group);
             }), configure: Slots);
             Register(61145, "DMF_224e", configure: card =>
             {
@@ -428,8 +445,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     TriggerSource = TriggerSource.ALL_MINIONS,
                     SingleTask = new CustomTask((g, c, s, t, stack) =>
                     {
-                        if (!(s is Enchantment group) || !(t is Minion token) || token[GameTag.CREATOR] != group.Id ||
-                            --group[GameTag.TAG_SCRIPT_DATA_NUM_1] != 0) return;
+                        if (!(s is Enchantment group) || !(t is Minion token)) return;
+                        var memberTag = (GameTag)(WaveMemberTagBase + token.Id);
+                        if (group[memberTag] == 0) return;
+                        group.NativeTags.Remove(memberTag);
+                        if (--group[GameTag.TAG_SCRIPT_DATA_NUM_1] != 0) return;
                         var creator = group.Creator;
                         group.Remove();
                         new SummonTask("BT_036t", 7).Process(g, c, creator, null, stack);
@@ -476,10 +496,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             // occupies the fourth slot even though it is the first spell token.
             int segment = result == 1 ? 4 : result <= 4 ? result - 1 : result;
             // The wheel actor also reads its destination from the source entity.
-            if (g.History)
+            if (g.History && g.PowerHistory?.Enabled == true)
+            {
                 g.PowerHistory.Add(PowerHistoryBuilder.TagChange(source.Id, GameTag.FX_DATANUM_1, segment));
-            using (g.PowerHistory.CardSubSpell("DMF_004", source.Id))
-                g.PowerHistory.SelectEffect(segment);
+                using (g.PowerHistory.CardSubSpell("DMF_004", source.Id))
+                    g.PowerHistory.SelectEffect(segment);
+            }
             var spell = (Spell)Entity.FromCard(c, Cards.FromId("DMF_004t" + result), new EntityData
             {
                 [GameTag.CREATOR] = source.Id, [GameTag.DISPLAYED_CREATOR] = source.Id
@@ -537,7 +559,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     g.IdEntityDic.TryGetValue(s[GameTag.CREATOR], out var yogg);
                     var victims = c.BoardZone.Interactable.Concat(c.Opponent.BoardZone.Interactable)
                         .Where(m => m != yogg && !m.IsDead && !m.ToBeDestroyed).ToArray();
-                    int attack = victims.Sum(m => m.AttackDamage), health = victims.Sum(m => m.Health);
+                    int attack = AttributeArithmetic.Clamp(victims.Sum(m => (long)m.AttackDamage));
+                    int health = AttributeArithmetic.Clamp(victims.Sum(m => (long)m.Health));
                     foreach (var victim in victims) victim.Destroy();
                     if (yogg is Minion eater && eater.Zone == c.BoardZone && victims.Length != 0)
                         Generic.AddEnchantmentBlock(g, Cards.FromId("DMF_004t5e"), (IPlayable)s, eater, attack, health);
@@ -600,14 +623,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             if (missing.Count == 1 && missing.Contains(s.Card)) Shuffle(c, s, "DMF_254");
         }
 
-        private static Card[] SecretPool(Controller c, IEntity s)
+        private static Card[] SecretPool(Controller c, IEntity s, bool excludeActive = true)
         {
             var pool = RandomCardTask.GetCardList(s, CardType.SPELL, c.HeroClass, controller: c)
                 .Where(card => card.IsSecret).ToArray();
             if (pool.Length == 0 && c.HeroClass != s.Card.Class)
                 pool = RandomCardTask.GetCardList(s, CardType.SPELL, s.Card.Class, controller: c)
                     .Where(card => card.IsSecret).ToArray();
-            return pool.Where(card => !c.SecretZone.HasSameCard(card)).ToArray();
+            return excludeActive ? pool.Where(card => !c.SecretZone.HasSameCard(card)).ToArray() : pool;
         }
 
         private static ISimpleTask Secrets() => new DiscoverThenContinueTask((g, c, s, stack) =>

@@ -567,6 +567,7 @@ namespace SabberStoneCore.Model.Entities
                     if (Actions.QuestRules.CanActivateRift(this, rift, handCard))
                         allOptions.Add(new ActivateLocationTask(this, rift, handCard));
             foreach (var titan in BoardZone) allOptions.AddRange(Actions.TitanRules.Options(this,titan));
+            allOptions.AddRange(Actions.StarshipRules.Options(this));
             foreach (var god in BoardZone)
                 if (Actions.OldGodRules.CanActivate(this, god)) allOptions.Add(new ActivateOldGodTask(this, god));
             return allOptions;
@@ -624,9 +625,11 @@ namespace SabberStoneCore.Model.Entities
                         return;
                     }
                     bool chooseBoth = playable.ChooseOne && Actions.Generic.UsesChooseBoth(playable);
-                    Character[] targets = chooseBoth
-                        ? playable.ValidPlayTargets.Cast<Character>().ToArray()
-                        : GetTargets(card, playable.Card.Type);
+                    Character[] targets = Actions.PoweredAim.Dropped(playable)
+                        ? null
+                        : chooseBoth
+                            ? playable.ValidPlayTargets.Cast<Character>().ToArray()
+                            : GetTargets(card, playable.Card.Type);
                     if (targets != null && card.SourceTargetingPredicate != null)
                     {
                         var source = playable;

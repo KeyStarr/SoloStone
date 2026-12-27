@@ -31,7 +31,7 @@ namespace SabberStoneCore.Kettle
         public const GameTag SummonSourceTag = (GameTag)1254;
         // Older decision tags belong to frozen engine histories; native transport filters their full range.
         private static bool IsFilteredSnapshotTag(GameTag tag) =>
-            Actions.TitansAnomalyRules.IsInternalTag(tag) || Actions.TitanRules.IsInternalTag(tag) || Actions.PlagueRules.IsInternalTag(tag)
+            Actions.TitansAnomalyRules.IsInternalTag(tag) || Actions.TitanRules.IsInternalTag(tag) || Actions.StarshipRules.IsInternalTag(tag) || Actions.PlagueRules.IsInternalTag(tag)
             || Actions.CombatRules.IsInternalTag(tag) || Actions.TurnQueueRules.IsInternalTag(tag) || Actions.RepeatRules.IsInternalTag(tag)
             || tag == Actions.OutcastRules.PlayedFromEdgeTag || tag == Actions.QuickdrawRules.PrimaryTag || tag == Actions.WeaponBorrowRules.BindingState || tag == Actions.StartOfTurnDecisionRules.LastTickTurnTag || Actions.ExcavateRules.IsInternalTag(tag) || Actions.LeylineRules.IsInternalTag(tag) || Actions.ShatterRules.IsInternalTag(tag)
             || tag == Model.Entities.Playable.SequentialChooseBothTag || Actions.SpellDamageRules.IsInternalTag(tag)
@@ -117,7 +117,8 @@ namespace SabberStoneCore.Kettle
             var retiredOptions = game.IdEntityDic.Values.Where(option => option[GameTag.PARENT_CARD] > 0
                 && game.IdEntityDic.TryGetValue(option[GameTag.PARENT_CARD], out var parent)
                 && parent.ChooseOnePlayables?.Any(active => active.Id == option.Id) != true
-                && !(parent is Minion titan && Actions.TitanRules.IsActor(titan, option)));
+                && !(parent is Minion titan && Actions.TitanRules.IsActor(titan, option))
+                && !(parent is Minion ship && Actions.StarshipRules.IsLaunchActor(ship, option)));
             return new PowerHistoryResetGame { CreateGame = create, SourceIsRewind = sourceIsRewind,
                 RetiredChooseOneIds = retiredOptions.Select(option => option.Id).ToArray() };
         }

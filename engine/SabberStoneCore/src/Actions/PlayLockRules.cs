@@ -39,7 +39,9 @@ namespace SabberStoneCore.Actions
         internal static Func<IPlayable, bool> BlocksPlayHook;
 
         public static bool BlocksPlay(IPlayable target) => target.Zone == target.Controller.HandZone
-            && (BlocksPlayHook?.Invoke(target) == true || BlocksTurnActions(target.Controller) || Has(target, GameTag.CANT_PLAY) || CardSets.Client.Sets.ArrivalRules.BlocksPlay(target) || BossRules.HoldsCards(target)
+            && (BlocksPlayHook?.Invoke(target) == true || BlocksTurnActions(target.Controller) || Has(target, GameTag.CANT_PLAY)
+                || target[FestivalHandRules.RockDuelUnplayable] != 0 || target.Card[FestivalHandRules.RockDuelUnplayable] != 0
+                || CardSets.Client.Sets.ArrivalRules.BlocksPlay(target) || BossRules.HoldsCards(target)
                 || BlocksHand(target.Controller, target.Controller.NumCardsPlayedThisTurn));
 
         internal static void HandEntry(IPlayable card)

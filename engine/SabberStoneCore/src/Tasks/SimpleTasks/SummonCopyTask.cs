@@ -111,6 +111,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                         // #192: a resummoned Soldier keeps the tier it died at, never the controller's current one.
                         HeraldRules.PreserveTier(entities[i], minion);
                     }
+                    StarshipRules.CopyState(entities[i] as Minion, minion, copiedAttachments: false);
 					Generic.SummonBlock.Invoke(game, minion,
 						SummonTask.GetPosition(in source, _side, stack?.Number ?? 0, ref alternateCount),
 						source);
@@ -183,6 +184,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
                     OldGodRules.CopyState(minion,copy);
 					PayloadRules.CopyState(minion, copy);
+                    StarshipRules.CopyState(minion, copy, copiedAttachments: true);
                     // A board-copied Herald Soldier keeps its scaled Cost: ConfigureSummon wrote it as a non-persistent
                     // scalar no copied enchantment re-applies. CopyableScalar carries any further explicit scalar cost
                     // unchanged, so the scaled base never clobbers it.

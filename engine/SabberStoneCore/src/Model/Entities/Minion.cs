@@ -164,7 +164,7 @@ namespace SabberStoneCore.Model.Entities
 		/// </summary>
 		public void Silence()
 		{
-			if (IsDormant) return;
+			if (IsDormant || IsLaunchpad) return;
 			// Tag 314: a minion that cannot be silenced (a co-op boss, a card that pins its own text) keeps every keyword,
 			// enchantment and trigger a silence would strip.
 			if (this[GameTag.CANT_BE_SILENCED] > 0) return;
@@ -295,6 +295,7 @@ namespace SabberStoneCore.Model.Entities
         public override void Reset()
         {
             Actions.TitanRules.Reset(this);
+            var starshipAssembly = Actions.StarshipRules.CaptureAssemblyForReset(this);
             this[GameTag.NUM_TURNS_IN_PLAY] = 0;
             bool exhausted = IsExhausted;
             NativeTags.Remove(Actions.LifecycleRules.RecruitAppliedPlayer1);
@@ -311,7 +312,7 @@ namespace SabberStoneCore.Model.Entities
             // Silence does (#275) is forced here too. ResetCost sends the printed COST on the wire; the definition follows
             // (RealizedFactor is wiped with the tags, so the ChangeDef says printed).
             bool resetCost = Actions.CostRules.RemoveNumericEnchantments(this) || Card.Id == "JAIL_453"
-                || Actions.HeraldRules.IsSoldier(Card);
+                || Actions.HeraldRules.IsSoldier(Card) || starshipAssembly != null;
             // Leaving the board or the deck makes a fresh copy: every enchantment goes (retail "Return to hand": damage,
             // enchantments and Silences are removed). Only ongoing-aura presentations stay; their aura owns them and
             // re-applies or drops them as the minion's location changes (Crystal Core keeps working in hand).
@@ -332,7 +333,7 @@ namespace SabberStoneCore.Model.Entities
             _numAttackThisTurn = 0;
 			_modifiedImmune = false;
 			_modifiedTaunt = null;
-			_modifiedStealth = Card.Stealth;
+			_modifiedStealth = null;
 
 			OngoingEffect?.Remove();
 			Game.OneTurnEffects.RemoveAll(p => p.entityId == Id);
@@ -342,6 +343,8 @@ namespace SabberStoneCore.Model.Entities
 				Game.DeadMinions.Remove(this);
 				ToBeDestroyed = false;
 			}
+            if (starshipAssembly != null)
+                Actions.StarshipRules.RestoreAssemblyAfterReset(this, starshipAssembly);
 		}
 
 		/// <summary>
@@ -445,7 +448,8 @@ namespace SabberStoneCore.Model.Entities
             GameTag.DEATHRATTLE, GameTag.BATTLECRY, GameTag.INSPIRE, GameTag.SPELLBURST,
             GameTag.SPELLPOWER, GameTag.ENRAGED, GameTag.TRIGGER_VISUAL, Actions.CombatRules.Tag4128,
             GameTag.ARMOR, GameTag.HEALTH_MINIMUM, GameTag.DAMAGE, GameTag.NUM_ATTACKS_THIS_TURN,
-            GameTag.DORMANT_AWAKENED_THIS_TURN, Actions.BonusEffects.Keyword1, Actions.BonusEffects.Keyword2
+            GameTag.DORMANT_AWAKENED_THIS_TURN, Actions.BonusEffects.Keyword1, Actions.BonusEffects.Keyword2,
+            Actions.FrenzyRules.FrenzyTag
         };
 
         internal EntityData CaptureTransformStatus(Card replacement)
@@ -678,7 +682,9 @@ namespace SabberStoneCore.Model.Entities
 
 		public bool IsDormant => Zone == Controller.BoardZone && this[GameTag.DORMANT] > 0;
 
-        public bool Untouchable => Card.Untouchable || IsDormant;
+        public bool IsLaunchpad => Zone == Controller.BoardZone && this[Actions.StarshipRules.LaunchpadTag] > 0;
+
+        public bool Untouchable => Card.Untouchable || IsDormant || IsLaunchpad;
 
         internal void LeaveDormant()
         {
@@ -759,7 +765,7 @@ namespace SabberStoneCore.Model.Entities
 
 			set
 			{
-				if (value && (IsDormant || Zone != Controller.BoardZone)) return;
+				if (value && (IsDormant || IsLaunchpad || Zone != Controller.BoardZone)) return;
 				// Destroying it explicitly, or resetting it, ends the damage-only wound.
 				NativeTags.Remove(Actions.HealingRules.DamageWound);
 				if (value == base.ToBeDestroyed)

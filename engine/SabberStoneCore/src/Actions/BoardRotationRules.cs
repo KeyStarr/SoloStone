@@ -23,12 +23,14 @@ namespace SabberStoneCore.Actions
         internal static void SwitchSides(List<(Minion Minion, int Position)> moves, IEntity source)
         {
             var transfers = moves.Select(move => (move.Minion, move.Position, Destination: move.Minion.Controller.Opponent)).ToArray();
+            var dormant = transfers.Select(move => DormantRules.PreserveControl(move.Minion)).ToArray();
             var history = transfers.Select(move =>
                 move.Destination.BoardZone.IsFull && !transfers.Any(other => other.Minion.Controller == move.Destination)
                     ? null : move.Minion.Game.Facts.ControlTransfer(move.Minion, source)).ToArray();
             try
             {
                 foreach (var move in transfers) move.Minion.Controller.BoardZone.Remove(move.Minion);
+                transfers.FirstOrDefault().Minion?.Game.AuraUpdate();
                 foreach (var move in transfers)
                 {
                     var minion = move.Minion;
@@ -37,6 +39,8 @@ namespace SabberStoneCore.Actions
                     minion[GameTag.CONTROLLER] = owner.PlayerId;
                     if (owner.BoardZone.IsFull)
                     {
+                        minion.AttackableByRush = false;
+                        minion.Game.RushMinions.RemoveAll(id => id == minion.Id);
                         owner.GraveyardZone.Add(minion);
                         continue;
                     }
@@ -46,13 +50,14 @@ namespace SabberStoneCore.Actions
                     bool rushOnly = activeTurn && minion.IsRush && !minion.HasCharge;
                     minion.IsExhausted = !activeTurn || (!minion.HasCharge && !minion.IsRush);
                     minion.AttackableByRush = rushOnly;
-                    minion.Game.RushMinions.Remove(minion.Id);
-                    if (rushOnly) minion.Game.RushMinions.Add(minion.Id);
+                    minion.Game.RushMinions.RemoveAll(id => id == minion.Id);
+                    if (rushOnly && !minion.Game.RushMinions.Contains(minion.Id)) minion.Game.RushMinions.Add(minion.Id);
                 }
             }
             finally
             {
                 for (int i = history.Length - 1; i >= 0; i--) history[i]?.Dispose();
+                for (int i = dormant.Length - 1; i >= 0; i--) dormant[i]?.Dispose();
             }
             transfers.FirstOrDefault().Destination?.Game.AuraUpdate();
         }

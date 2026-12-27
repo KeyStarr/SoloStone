@@ -240,6 +240,7 @@ namespace SabberStoneCore.Model.Zones
 			if (!returningFromFuture) entity.OrderOfPlay = Game.NextOop;
             if (!returningFromFuture && Actions.QuestRules.IsRift(entity)) entity.IsExhausted = false;
             if (!returningFromFuture) Actions.TitanRules.EnteredBoard(entity);
+            if (!returningFromFuture) Actions.StarshipRules.EnteredBoard(entity);
 
 			ActivateAura(entity);
 
@@ -280,6 +281,7 @@ namespace SabberStoneCore.Model.Zones
 			Actions.DeathContextRules.Removing(entity);
             Game.Facts.BoardLeft(entity);
             Actions.TitanRules.RetireActors(entity);
+            Actions.StarshipRules.RetireLaunchActor(entity);
             if (Actions.DormantRules.HasState(entity))
             {
                 if (!Actions.DormantRules.IsControlTransfer(entity)) Actions.DormantRules.LeavePlay(entity);
@@ -317,10 +319,11 @@ namespace SabberStoneCore.Model.Zones
 			int pos = oldEntity.ZonePosition;
             if (Actions.DormantRules.HasState(oldEntity)) Actions.DormantRules.LeavePlay(oldEntity);
             Actions.TitanRules.RetireActors(oldEntity);
+            Actions.StarshipRules.RetireLaunchActor(oldEntity);
 
 			// Remove old Entity
 			RemoveAura(oldEntity);
-			for (int i = 0; i < Auras.Count; i++)
+			for (int i = Auras.Count - 1; i >= 0; i--)
 				Auras[i].EntityRemoved(oldEntity);
 			oldEntity.ActivatedTrigger?.Remove();
 			if (oldEntity.Card.Untouchable && --_untouchableCount == 0)
@@ -369,7 +372,7 @@ namespace SabberStoneCore.Model.Zones
 		/// <param name="entity"></param>
 		public static void ActivateAura(Minion entity)
 		{
-            if (entity.IsSilenced || entity.IsDormant) return;
+            if (entity.IsSilenced || entity.IsDormant || entity.IsLaunchpad) return;
 			entity.Power?.Trigger?.Activate(entity);
 			entity.Power?.Aura?.Activate(entity);
 		}

@@ -21,14 +21,10 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         {
             Register(61690, "DMF_084", new CustomTask((g, c, s, t, stack) =>
             {
-                var dead = g.HistoryFacts.Query.FriendlyDeaths(c.Id).Select(x => x.Definition.ReadDefinition())
-                    .Where(x => x.Deathrattle).ToList();
-                for (int i = 0; i < 3 && !c.BoardZone.IsFull && dead.Count > 0; i++)
+                foreach (var death in ComplexTask.PickDeathrattles(c, 3))
                 {
-                    if (dead.Count > 1) g.OnRandomHappened(true);
-                    int n = dead.Count == 1 ? 0 : g.Random.Next(dead.Count);
-                    Generic.SummonBlock(g, (Minion)Entity.FromCard(c, dead[n]), -1, s);
-                    dead.RemoveAt(n);
+                    if (c.BoardZone.IsFull) break;
+                    ComplexTask.SummonRecordedDeath(c, s, death);
                 }
             }), configure: card => { card.ConsumesHistory = true; NeedsSlot(card); });
             Register(61699, "DMF_085", configure: card => card.Power = new Power
@@ -40,19 +36,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 new SummonTask("DMF_086e", 1 + c.SecretZone.Count(x => x.Card.IsSecret)).Process(g, c, s, null, stack)),
                 configure: NeedsSlot);
             Register(61701, "DMF_086e");
-            var rifle = StateTaskList.Suspendable("wild/DMF_088/v1", Secrets(), CastSecret());
             Register(61839, "DMF_088", configure: card => card.Power = new Power
             {
                 Trigger = new Trigger(TriggerType.AFTER_ATTACK)
                 {
                     TriggerSource = TriggerSource.HERO,
-                    SingleTask = new CustomTask((g, c, s, t, stack) => rifle.Process(g, c, s, null, null))
+                    SingleTask = AfterAttackRules.Register(61839, Secrets(), CastSecret())
                 }
             });
             Register(61682, "DMF_122", new DecisionBattlecryTask("wild/DMF_122/v1",
                 new DiscoverThenContinueTask((g, c, s, stack) =>
                 {
-                    var choices = SecretPool(c, s);
+                    var choices = SecretPool(c, s, excludeActive: false);
                     return choices.Length > 3 ? DiscoverTask.GetChoices(new[] { choices }, 3, g.Random) : choices;
                 }, DiscoverRealRules.PrepareDiscover), TakeOffer()));
             Register(61683, "DMF_123", configure: card => card.Power = new Power
@@ -103,15 +98,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     Trigger = new Trigger(TriggerType.TURN_END)
                     {
                         EitherTurn = true, TriggerSource = TriggerSource.ENEMY,
-                        OwnerCondition = new SelfCondition(p => !p.Game.HistoryFacts.Query.Damage().Any(d =>
-                            d.Turn == p.Game.Turn && d.VictimId == p.Controller.Hero.Id && d.Amount > 0)),
+                        OwnerCondition = new SelfCondition(p =>
+                        {
+                            var history = p.Game.HistoryFacts.Query;
+                            return !history.HeroTookDamage(p.Controller.Id, history.ThisTurn);
+                        }),
                         SingleTask = ComplexTask.Secret(new DrawTask(3))
                     }
                 };
             });
             Register(61589, "DMF_109", new CustomTask((g, c, s, t, stack) =>
             {
-                int count = 1 + c.GraveyardZone.Count(x => x.Card.IsSecret && x[GameTag.REVEALED] != 0);
+                int count = 1 + c[CombatRules.SecretTriggeredCount];
                 new DrawTask(count).Process(g, c, s, null, stack);
             }));
         }

@@ -28,14 +28,17 @@ namespace SabberStoneCore.Actions
             {
                 if (held.Zone != owner.HandZone) continue;
                 var next = Cards.FromId(Upgrades[held.Card.AssetId]);
-                if (game.History)
+                bool emitHistory = game.History && game.PowerHistory?.Enabled == true;
+                if (emitHistory)
                     game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, held.Id, "", -1, 0,
                         effectIndex: 0, triggerKeyword: 1524));
                 var previous = held.Card;
                 var before = held as Minion;
                 // Hand auras are detached and reapplied by ChangeEntityBlock.
-                int attack = before?.AuraEffects?.HasSet(GameTag.ATK) == true ? 0 : (before?._modifiedATK ?? previous.ATK) - previous.ATK;
-                int health = before?.AuraEffects?.HasSet(GameTag.HEALTH) == true ? 0 : (before?._modifiedHealth ?? previous.Health) - previous.Health;
+                int atkBase = before?.AuraEffects?.HasSet(GameTag.ATK) == true ? 0 : previous.ATK;
+                int healthBase = before?.AuraEffects?.HasSet(GameTag.HEALTH) == true ? 0 : previous.Health;
+                int attack = before == null ? 0 : (before._modifiedATK ?? atkBase) - atkBase;
+                int health = before == null ? 0 : (before._modifiedHealth ?? healthBase) - healthBase;
                 var result = Generic.ChangeEntityBlock(owner, held, next, false);
                 if (before != null && result is Weapon weapon)
                 {
@@ -54,14 +57,25 @@ namespace SabberStoneCore.Actions
                     weapon.AttackDamage = attack + next.ATK;
                     weapon.Durability = health + next[GameTag.DURABILITY];
                 }
+                int? postApplyAtk = null;
+                int? postApplyHealth = null;
                 if (before != null && result is Minion after)
                 {
+                    // Reapply active hand auras immediately so SET auras (e.g. Crystal Core) zero
+                    // local modifiers before we restore non-aura hand buffs and repeat deltas.
+                    owner.HandZone.Auras.ForEach(a => a.ApplyImmediately(after));
+                    postApplyAtk = after.AttackDamage;
+                    postApplyHealth = after.BaseHealth;
                     // The repeating form keeps its printing and gains another +1/+1 each time.
+                    // Write local stats relative to the post-transform SET-aura base so external
+                    // hand auras are never baked in.
                     bool repeat = previous == next;
-                    after._modifiedATK = next.ATK + attack + (repeat ? 1 : 0);
-                    after._modifiedHealth = next.Health + health + (repeat ? 1 : 0);
+                    int afterAtkBase = after.AuraEffects?.HasSet(GameTag.ATK) == true ? 0 : next.ATK;
+                    int afterHealthBase = after.AuraEffects?.HasSet(GameTag.HEALTH) == true ? 0 : next.Health;
+                    after._modifiedATK = afterAtkBase + attack + (repeat ? 1 : 0);
+                    after._modifiedHealth = afterHealthBase + health + (repeat ? 1 : 0);
                 }
-                if (game.History)
+                if (emitHistory)
                 {
                     var change = game.PowerHistory.Last.OfType<PowerHistoryChangeEntity>().Last(e => e.Entity.Id == held.Id);
                     change.Entity.Tags[GameTag.COST] = result.Cost;
@@ -74,9 +88,13 @@ namespace SabberStoneCore.Actions
                     {
                         change.Entity.Tags[GameTag.ATK] = body.AttackDamage;
                         change.Entity.Tags[GameTag.HEALTH] = body.BaseHealth;
+                        if (body.AuraEffects?.HasSet(GameTag.ATK) == true && postApplyAtk.HasValue && body.AttackDamage != postApplyAtk.Value)
+                            game.PowerHistory.Add(PowerHistoryBuilder.TagChange(body.Id, GameTag.ATK, body.AttackDamage));
+                        if (body.AuraEffects?.HasSet(GameTag.HEALTH) == true && postApplyHealth.HasValue && body.BaseHealth != postApplyHealth.Value)
+                            game.PowerHistory.Add(PowerHistoryBuilder.TagChange(body.Id, GameTag.HEALTH, body.BaseHealth));
                     }
                 }
-                if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+                if (emitHistory) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
             }
         }
     }

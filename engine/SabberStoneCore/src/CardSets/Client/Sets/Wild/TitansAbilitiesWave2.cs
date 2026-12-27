@@ -65,8 +65,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         private static void AmitusDraw(Game g,Controller c,IEntity s,IPlayable t,TaskStack stack){
             for(int i=0;i<2;i++){
                 var candidates=c.DeckZone.OfType<Minion>().ToArray();if(candidates.Length==0)break;
-                var drawn=candidates[g.Random.Next(candidates.Length)];g.OnRandomHappened(true);Generic.Draw(c,drawn);
-                if(drawn.Zone==c.HandZone){Buff(g,s,drawn,"TTN_858t1e");Buff(g,s,drawn,"TTN_858t1e1");}
+                g.OnRandomHappened(true);
+                var drawn=Generic.Draw(c, candidates[g.Random.Next(candidates.Length)]);
+                if(drawn is Minion && drawn.Zone==c.HandZone){Buff(g,s,drawn,"TTN_858t1e");Buff(g,s,drawn,"TTN_858t1e1");}
             }
         }
         private static void AmitusBuff(Game g,Controller c,IEntity s,IPlayable t,TaskStack stack){

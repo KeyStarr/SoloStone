@@ -1247,6 +1247,7 @@ public sealed partial class LocalProfile
     }
     private static readonly Lazy<EngineCard[]> ledgerCards = new Lazy<EngineCard[]>(() => LocalCardCatalog.Current
         .Concat(LocalShop.StandardCollectionCards).Concat(LocalDecks.ClassicLedger.Value.Values).Concat(LocalDecks.WildCards.Value)
+        .Concat(LocalDecks.FreeLegacyCards.Value)
 #if ENGINE_SOURCE
         // Fabled companions are deck cards outside the collectible pack pool.
         .Concat(SabberStoneCore.CardSets.Client.StandardSets.CollectibleIds

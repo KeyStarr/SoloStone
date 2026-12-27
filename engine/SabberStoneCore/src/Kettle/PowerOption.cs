@@ -207,6 +207,15 @@ namespace SabberStoneCore.Kettle
                 }
                 if (option.SubOptions.Count > 0) result.PowerOptionList.Add(option);
             }
+            foreach (var launch in list.OfType<LaunchStarshipTask>())
+            {
+                var option = new PowerOption { OptionType = OptionType.POWER,
+                    MainOption = new PowerSubOption { EntityId = launch.Source.Id } };
+                var actor = Actions.StarshipRules.LaunchActor(launch.Source as Minion);
+                if (actor != null)
+                    option.SubOptions.Add(new PowerSubOption { EntityId = actor.Id, Targets = new List<int>() });
+                result.PowerOptionList.Add(option);
+            }
             foreach (var activation in list.OfType<ActivateOldGodTask>())
                 result.PowerOptionList.Add(new PowerOption { OptionType = OptionType.POWER,
                     MainOption = new PowerSubOption { EntityId = activation.Source.Id } });

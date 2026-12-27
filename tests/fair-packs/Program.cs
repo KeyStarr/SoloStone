@@ -131,11 +131,11 @@ static class Program
             "DARKMOON_FAIRE", "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
             "LOOTAPALOOZA", "ICECROWN", "UNGORO", "GANGS", "OG", "TGT", "GVG"
         }), "Wild expansion pack types appear newest to oldest");
-        var faire = FairPackRules.Eligible("DARKMOON_FAIRE", FairPackRules.RuleVersion, 12);
+        var faire = FairPackRules.Eligible("DARKMOON_FAIRE", FairPackRules.RuleVersion, 16);
         Check(faire.Count == 170 && faire.Count(c => c.Id.StartsWith("YOP_")) == 35
             && faire.Count(c => c.Id == "DMF_002") == 1 && faire.All(c => (int)c.Set == 1466),
             "Darkmoon pool includes Races and exactly one Wave 6 N'Zoth");
-        Check(!FairPackRules.HasWildPoolVersion("DARKMOON_FAIRE", 11)
+        Check(!FairPackRules.HasWildPoolVersion("DARKMOON_FAIRE", 15)
             && FairPackRules.NativeBoosterId("DARKMOON_FAIRE") == 616, "Darkmoon pack boundary");
         foreach (string exp in FairPackRules.WildExpansionPackTypes)
         {

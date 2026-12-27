@@ -51,6 +51,7 @@ namespace SabberStoneCore.Tasks.PlayerTasks
 			Controller.UsedMana += cost - temporary;
 			Controller.TotalManaSpentThisGame += cost;
             Game.Facts.Paid(Controller,Source,cost,action:SabberStoneCore.Model.HistoryPaymentKind.Trade);
+            CombatRules.OnCardTraded(Source);
 			Source[GameTag.IS_USING_TRADE_OPTION] = 1;
 			if (Game.History)
 				Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Source.Id, GameTag.IS_USING_TRADE_OPTION, 1));

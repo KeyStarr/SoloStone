@@ -161,6 +161,12 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                     Generic.AddHandPhase(controller, controller.SetasideZone.Remove(mapChosen));
                     DiscoverRealRules.RetainMap(controller.Game.IdEntityDic[sourceId], choice, selected, mapChosen);
                 }
+                else if (CardSets.Client.WildEffectHooks.OnDiscoverRepeatCheck != null
+                    && controller.Game.IdEntityDic.TryGetValue(sourceId, out var repeatSource)
+                    && CardSets.Client.WildEffectHooks.OnDiscoverRepeatCheck(controller, repeatSource, choice, selected))
+                {
+                    repeat = true;
+                }
                 return selected;
             }
             var source = controller.Game.IdEntityDic[sourceId];

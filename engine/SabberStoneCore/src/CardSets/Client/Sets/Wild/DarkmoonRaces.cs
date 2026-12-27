@@ -19,10 +19,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
     {
         private static void Races(Registration Register)
         {
-            Register(61940, "YOP_002", configure: card => card.Power = new Power
+            Register(61940, "YOP_002", configure: card =>
             {
-                Aura = new Aura(AuraType.SELF, new Effect(GameTag.CANT_ATTACK, EffectOperator.SET, 1))
-                    { Restless = true, Condition = new SelfCondition(p => p.Controller.Hero.NumAttacksThisTurn == 0) }
+                card.ConsumesHistory = true;
+                card.Power = new Power
+                {
+                    Aura = new Aura(AuraType.SELF, new Effect(GameTag.CANT_ATTACK, EffectOperator.SET, 1))
+                        { Restless = true, Condition = SelfCondition.HasMyHeroNotAttackedThisTurn }
+                };
             });
             Register(61942, "YOP_004", configure: card => card.Power = new Power
             {
@@ -54,14 +58,14 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             Register(62794, "YOP_008e", configure: card => BlackTemple.BlackTempleCards.ConfigureEnchant(card, Effects.Health_N(2)));
             Register(61947, "YOP_009", new CustomTask((g, c, s, t, stack) =>
             {
-                var dead = g.HistoryFacts.Query.FriendlyDeaths(c.Id).Select(x => x.Definition.ReadDefinition()).ToLookup(x => x.Cost);
+                var dead = g.HistoryFacts.Query.FriendlyDeaths(c.Id).ToLookup(HeraldRules.TierCost);
                 for (int cost = 1; cost <= 3 && !c.BoardZone.IsFull; cost++)
                 {
                     var choices = dead[cost].ToArray();
                     if (choices.Length == 0) continue;
                     if (choices.Length > 1) g.OnRandomHappened(true);
                     var pick = choices[choices.Length == 1 ? 0 : g.Random.Next(choices.Length)];
-                    Generic.SummonBlock(g, (Minion)Entity.FromCard(c, pick), -1, s);
+                    ComplexTask.SummonRecordedDeath(c, s, pick);
                 }
             }), configure: card => { card.ConsumesHistory = true; NeedsSlot(card); });
             Register(61948, "YOP_010", configure: card =>
@@ -101,11 +105,15 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 }, DiscoverRealRules.PrepareDiscover),
                 new CustomTask((g, c, s, t, stack) =>
                 {
-                    if (stack.Playables.Count > 0) PayloadRules.StoreCard(s, 1, stack.Playables[0].Card);
+                    if (stack.Playables.Count > 0)
+                    {
+                        var entry = PayloadRules.StoreCard(s, 61956, stack.Playables[0].Card);
+                        entry[PayloadRules.OriginPlayer] = c.PlayerId;
+                    }
                 }), TakeOffer()), configure: card => card.Power.Trigger = SpellburstRules.AfterSpell(
                     new CustomTask((g, c, s, t, stack) =>
                     {
-                        var stored = PayloadRules.Entries(s, 1).LastOrDefault();
+                        var stored = PayloadRules.Entries(s, 61956).LastOrDefault();
                         if (stored != null) Generic.DrawCard(c, stored.Card);
                     })));
             Register(61957, "YOP_019", new AddCardTo("YOP_019t", EntityType.HAND));
@@ -158,8 +166,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     c.OverloadThisGame++;
                     g.TriggerManager.OnOverloadTrigger((IPlayable)s, 1);
                 })), configure: card => card.HasOverload = false);
-            Register(61964, "YOP_026", ComplexTask.Create(new SummonTask("DMF_061t2", 2),
-                new AddEnchantmentTask("YOP_026e", EntityType.MINIONS)));
+            Register(61964, "YOP_026", new CustomTask((g, c, s, t, stack) =>
+            {
+                new SummonTask("DMF_061t2", 2).Process(g, c, s, t, stack);
+                new AddEnchantmentTask("YOP_026e", EntityType.MINIONS).Process(g, c, s, t, stack);
+            }));
             Register(63818, "YOP_026e", configure: Buff(2, 1));
             Register(61965, "YOP_027", ComplexTask.Create(new IncludeAdjacentTask(EntityType.TARGET),
                 new DamageTask(1, EntityType.TARGET, spellDmg: true),

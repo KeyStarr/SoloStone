@@ -86,7 +86,7 @@ namespace SabberStoneCore.Actions
             NotifyCompletionListeners(c, chosen);
         }
 
-        private static void NotifyCompletionListeners(Controller c, IPlayable chosen)
+        internal static void NotifyCompletionListeners(Controller c, IPlayable chosen)
         {
             if (chosen[BoundEntity] != 0) chosen = c.Game.IdEntityDic[chosen[BoundEntity]];
             foreach (var listener in c.BoardZone.Interactable.Where(m => CompletionListeners.Contains(m.Card)
@@ -347,9 +347,9 @@ namespace SabberStoneCore.Actions
             {
                 // Apply draw discounts before hand-state processing can retire the chosen entity.
                 using var handEntry = chooser.HandZone.DeferCardStateEntry();
-                Generic.Draw(chooser, real);
-                if (discount != null && real.Zone == chooser.HandZone)
-                    Generic.AddEnchantmentBlock(game, Cards.FromId(discount), (IPlayable)source, real);
+                delivered = Generic.Draw(chooser, real) ?? real;
+                if (discount != null && delivered.Zone == chooser.HandZone)
+                    Generic.AddEnchantmentBlock(game, Cards.FromId(discount), (IPlayable)source, delivered);
                 if (completedDiscover) NotifyCompletionListeners(chooser, delivered);
             }
             else if (action == DiscoverEntityAction.PutOnTop) deck.PutOnTop(real);
@@ -373,7 +373,7 @@ namespace SabberStoneCore.Actions
             else if (rejected == RejectedOfferAction.Destroy)
                 foreach (var other in others) if (other.Zone == deck)
                 {
-                    if (!DrawReplacementRules.DestroyOffboard(other)) other.Controller.GraveyardZone.Add(deck.Remove(other));
+                    DrawReplacementRules.DestroyOffboardCard(other, source);
                 }
             RetainMap(source, choice, selected, delivered);
             if (completedDiscover && action != DiscoverEntityAction.Draw && action != DiscoverEntityAction.CopyToHand)

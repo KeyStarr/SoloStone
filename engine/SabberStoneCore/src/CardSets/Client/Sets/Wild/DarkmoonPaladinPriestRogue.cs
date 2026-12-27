@@ -43,7 +43,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 Trigger = new Trigger(TriggerType.SUMMON)
                 {
                     TriggerSource = TriggerSource.MINIONS,
-                    Condition = new SelfCondition(p => p is Minion m && m.Health == 1),
+                    Condition = new SelfCondition(p => p is Minion m && !m.Untouchable && m.Health == 1),
                     SingleTask = new AddEnchantmentTask("DMF_237e", EntityType.TARGET)
                 }
             });
@@ -135,16 +135,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 ComboTask = ComplexTask.Create(DrawMatching(p => p is Spell), DrawMatching(p => p is Minion))
             });
             Register(61162, "DMF_516", new DecisionBattlecryTask("wild/DMF_516/v1",
-                new DiscoverThenContinueTask((g, c, s, stack) =>
-                {
-                    var choices = c.DeckZone.Select(x => x.Card).GroupBy(x => x.Identity).Select(group => group.First()).ToArray();
-                    return choices.Length > 3 ? DiscoverTask.GetChoices(new[] { choices }, 3, g.Random) : choices;
-                }),
+                new DiscoverThenContinueTask(DiscoverEntitySource.Deck, DiscoverEntityAction.Select, markDiscover: true),
                 new CustomTask((g, c, s, t, stack) =>
                 {
-                    var choice = stack.Playables.FirstOrDefault();
-                    if (choice == null) return;
-                    foreach (var card in c.DeckZone.Where(x => x.Card.IsSameCardAs(choice.Card)).ToArray())
+                    var choice = stack.Playables.LastOrDefault();
+                    if (choice == null || choice.Zone != c.DeckZone) return;
+                    bool known = !(choice is Unknown);
+                    var chosenCard = choice.Card;
+                    Generic.Draw(c, choice);
+                    if (!known) return;
+                    foreach (var card in c.DeckZone.Where(x => !(x is Unknown) && x.Card.IsSameCardAs(chosenCard)).ToArray())
                         if (card.Zone == c.DeckZone) Generic.Draw(c, card);
                 })));
             Register(61169, "DMF_518", new DestroyTask(EntityType.TARGET), configure: card =>

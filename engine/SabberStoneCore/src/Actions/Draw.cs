@@ -60,6 +60,8 @@ namespace SabberStoneCore.Actions
         {
             if (recipient.Game != deckOwner.Game || selected != null && selected.Zone != deckOwner.DeckZone)
                 throw new ArgumentException("Draw source must be in the specified game's source deck.");
+            if (deckOwner.DeckZone.IsEmpty)
+                CardSets.Client.WildEffectHooks.OnPreDrawEmptyDeck?.Invoke(deckOwner);
             if (deckOwner.DeckZone.IsEmpty) { PreDrawPhase(recipient, true); return null; }
             var playable = deckOwner.DeckZone.Draw(selected);
             using var transfer=recipient.Game.Facts.CardTransfer(playable,deckOwner.Id,Zone.DECK);
@@ -85,6 +87,7 @@ namespace SabberStoneCore.Actions
             game.TriggerManager.OnDrawTrigger(playable);
             game.ProcessTasks();
             game.TaskQueue.EndEvent();
+            if (game.IdEntityDic.TryGetValue(playable.Id, out var current)) playable = current;
             if (!entered) DrawReplacementRules.Overdrawn(playable);
 
             if (entered && playable.Zone == controller.HandZone && playable is Spell granted
@@ -151,6 +154,8 @@ namespace SabberStoneCore.Actions
 
         private static bool PreDrawPhase(Controller controller, bool emptySource = false)
         {
+            if (!emptySource && controller.DeckZone.IsEmpty)
+                CardSets.Client.WildEffectHooks.OnPreDrawEmptyDeck?.Invoke(controller);
             if (!emptySource && !controller.DeckZone.IsEmpty) return true;
             ApplyFatigue(controller.Hero);
             return false;
@@ -182,6 +187,16 @@ namespace SabberStoneCore.Actions
                 damage *= multiplier;
             hero.TakeDamage(hero, damage, fatigue: true);
             if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+        }
+
+        /// <summary>Takes Fatigue damage without drawing a card; returns the Fatigue damage amount (0 if Fatigue-immune).</summary>
+        public static int TakeFatigue(Controller controller)
+        {
+            if (controller?.Hero == null) return 0;
+            if (!FatigueImmunity.IsEmpty && controller.AppliedEnchantments?.Exists(e => FatigueImmunity.Includes(e.Card)) == true)
+                return 0;
+            ApplyFatigue(controller.Hero);
+            return controller.Hero.Fatigue;
         }
     }
 #pragma warning restore CS1591

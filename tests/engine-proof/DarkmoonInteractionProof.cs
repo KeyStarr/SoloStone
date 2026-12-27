@@ -269,7 +269,7 @@ internal static class DarkmoonInteractionProof
         });
 
         // Darkmoon Races
-        Probe("YOP_001", () => { Cast(); Pick(); var reward = p.HandZone.Single(); return reward.Cost == Math.Max(0, reward.Card.Cost - 1); });
+        Probe("YOP_001", () => { Hold(); Cast(); Pick(); Hold(); g.DeathProcessingAndAuraUpdate(); var reward = p.HandZone[1]; return reward.Cost == Math.Max(0, reward.Card.Cost - 1); });
         Probe("YOP_002", () => {
             Cast(); EndTurn.End(g); EndTurn.End(g);
             if (p.Options().Any(x => x.Source == card && x.Target == enemy.Hero)) return false;

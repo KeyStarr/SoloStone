@@ -2706,6 +2706,28 @@ public sealed class NativeMatch
                 && (task.ActionTarget?.Id ?? 0) == target
                 && SabberStoneCore.Actions.TitanRules.CanUse(HumanSeat,(Minion)task.Source,task.ChooseOne,task.ActionTarget));
         }
+        if (options.PlayerTaskList.Any(task => task is LaunchStarshipTask && SourceId(task) == source))
+        {
+            if (target != 0 || position != 0 || !Game.GetPendingDecisions().Any(d =>
+                d.Kind == SabberStoneCore.Model.Decisions.DecisionKind.Options
+                && d.Id == humanDecisionId && d.ControllerId == HumanSeat.Id))
+                throw new ArgumentException("Starship launch parameters or decision are stale.");
+            if (option.SubOptions.Count > 0)
+            {
+                if (sub < 0 || sub >= option.SubOptions.Count)
+                    throw new ArgumentException("Starship launch sub-option is required.");
+                int actorId = option.SubOptions[sub].EntityId;
+                return options.PlayerTaskList.OfType<LaunchStarshipTask>().Single(task =>
+                    task.Source.Id == source
+                    && SabberStoneCore.Actions.StarshipRules.LaunchActor((Minion)task.Source)?.Id == actorId
+                    && SabberStoneCore.Actions.StarshipRules.CanLaunch(HumanSeat, (Minion)task.Source));
+            }
+            if (sub != -1)
+                throw new ArgumentException("Starship launch has unexpected sub-option.");
+            return options.PlayerTaskList.OfType<LaunchStarshipTask>().Single(task =>
+                task.Source.Id == source
+                && SabberStoneCore.Actions.StarshipRules.CanLaunch(HumanSeat, (Minion)task.Source));
+        }
         if (options.PlayerTaskList.Any(task => task is ActivateOldGodTask && SourceId(task) == source))
         {
             if (target != 0 || position != 0 || sub != -1 ||
@@ -2749,6 +2771,7 @@ public sealed class NativeMatch
             task.PlayerTaskType != PlayerTaskType.TRADE_CARD && task.PlayerTaskType != PlayerTaskType.PREPARE_CARD &&
 #if ENGINE_SOURCE
             task.PlayerTaskType != PlayerTaskType.FORGE_CARD &&
+            task.PlayerTaskType != PlayerTaskType.LAUNCH_STARSHIP &&
 #endif
 #endif
             SourceId(task) == source &&
@@ -3416,6 +3439,7 @@ public sealed class NativeMatch
                ?? tasks.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.HERO_POWER)
 #if ENGINE_SOURCE
                ?? tasks.OfType<ActivateTitanTask>().FirstOrDefault()
+               ?? tasks.OfType<LaunchStarshipTask>().FirstOrDefault()
                ?? tasks.OfType<ActivateOldGodTask>().FirstOrDefault()
 #endif
                ?? tasks.Single(t => t.PlayerTaskType == PlayerTaskType.END_TURN);
@@ -3849,6 +3873,7 @@ public sealed class NativeMatch
                     && t.PlayerTaskType != PlayerTaskType.TRADE_CARD && t.PlayerTaskType != PlayerTaskType.PREPARE_CARD
 #if ENGINE_SOURCE
                     && t.PlayerTaskType != PlayerTaskType.FORGE_CARD
+                    && t.PlayerTaskType != PlayerTaskType.LAUNCH_STARSHIP
 #endif
 #endif
                 )
@@ -3860,7 +3885,7 @@ public sealed class NativeMatch
         }
 #if ENGINE_SOURCE
         humanPlacementBoardHadLocations = Game.Player1.BoardZone.HasLocations || Game.Player2.BoardZone.HasLocations;
-        if (tasks.Any(task => task is ActivateLocationTask || task is ActivateOldGodTask || task is ActivateTitanTask))
+        if (tasks.Any(task => task is ActivateLocationTask || task is ActivateOldGodTask || task is ActivateTitanTask || task is LaunchStarshipTask))
             humanDecisionId = Game.GetPendingDecisions().Single(decision =>
                 decision.Kind == SabberStoneCore.Model.Decisions.DecisionKind.Options && decision.ControllerId == HumanSeat.Id).Id;
 #endif
@@ -9052,9 +9077,12 @@ public sealed class NativeMatch
             || SabberStoneCore.Actions.PayloadRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.AuraSpellRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.HealingRules.IsInternalTag(tag) || SabberStoneCore.Actions.ShatterRules.IsInternalTag(tag) || SabberStoneCore.Actions.HandProgressRules.IsInternalTag(tag)
-            || SabberStoneCore.Actions.CthunRules.IsInternalTag(tag) || SabberStoneCore.Actions.OldGodRules.IsInternalTag(tag) || SabberStoneCore.Actions.TitanRules.IsInternalTag(tag) || SabberStoneCore.Actions.TitansAnomalyRules.IsInternalTag(tag) || SabberStoneCore.Actions.PlagueRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.CthunRules.IsInternalTag(tag) || SabberStoneCore.Actions.OldGodRules.IsInternalTag(tag) || SabberStoneCore.Actions.TitanRules.IsInternalTag(tag) || SabberStoneCore.Actions.StarshipRules.IsInternalTag(tag) || SabberStoneCore.Actions.TitansAnomalyRules.IsInternalTag(tag) || SabberStoneCore.Actions.PlagueRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.CardClassRules.IsInternalTag(tag) || SabberStoneCore.Actions.ExcavateRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.AutonomousTurnRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.StayInHandRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.PoweredAim.IsInternalTag(tag)
+            || SabberStoneCore.Actions.MiniaturizeRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag) || tag == SabberStoneCore.Actions.CannonRules.FiresThisGame
             || tag == SabberStoneCore.Model.Entities.Playable.SequentialChooseBothTag
             || SabberStoneCore.Actions.SpellDamageRules.IsInternalTag(tag)

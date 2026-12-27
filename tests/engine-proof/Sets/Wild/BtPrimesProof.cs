@@ -161,7 +161,8 @@ internal static class BtPrimesProof
             game.Player1.Hero.BaseHealth = 100;
             game.Player2.Hero.BaseHealth = 100;
             Play(game, staged);
-            Check(staged.Zone != p.HandZone, "Solarian Prime leaves hand and resolves its Battlecry");
+            // A generated spell can return Solarian to hand after the play.
+            Check(game.HistoryFacts.Query.Plays().Any(play => play.EntityId == staged.Id), "Solarian Prime play recorded");
             Check(RetiredGeneratedSpells(p, staged) == 5, "the Battlecry casts five random Mage spells");
         });
 
@@ -302,7 +303,8 @@ internal static class BtPrimesProof
             .Where(s => s[GameTag.DISPLAYED_CREATOR] == solarian.Id).ToArray();
         var mage = Cards.RandomPool(game, PoolDestination.Hand, solarian, p).ClassOnly(CardClass.MAGE);
         Check(spells.Length == 5 && spells.All(s => mage.Contains(s.Card)), "all five rolls belong to the Mage pool");
-        Check(solarian.Zone != p.HandZone, "Solarian Prime leaves hand and resolves its Battlecry");
+        // A generated spell can return Solarian to hand after the play.
+        Check(game.HistoryFacts.Query.Plays().Any(play => play.EntityId == solarian.Id), "Solarian Prime play recorded");
         Check(RetiredGeneratedSpells(p, solarian) == 5, "the Battlecry casts five random Mage spells");
         Check(game.State == State.RUNNING, "the game keeps running after the five casts");
         // Verify enemy-target preference independent of Wild pool size by finding a targeted roll.
