@@ -40,6 +40,7 @@ namespace SabberStoneCore.Actions
             || cardId == "ICC_051"    // ICC_051t3
             || cardId == "ICC_047"    // using choose one 0 option
             || cardId == "GIL_188"    // GIL_188t3 (4/4 Rush + Taunt)
+            || cardId == "BOT_422"    // Tending Tauren: summon two Treants then buff other minions +1/+1
             || cardId == "YOG_529";   // using choose one 0 option
 
         private static readonly Dictionary<string, Func<Game, Controller, IEntity, IPlayable, bool>> HandChoiceHandlers =

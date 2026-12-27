@@ -212,6 +212,17 @@ internal static class DuelsHeroesProof
         Check(transformed.Card.Id == "GIL_188t3" && transformed.AttackDamage == 4 && transformed.Health == 4
             && transformed.IsRush && transformed.HasTaunt,
             "CHOOSE_BOTH GIL_188 transforms into GIL_188t3 (4/4 Rush + Taunt), not GIL_188t2");
+
+        // Regression: CHOOSE_BOTH BOT_422 (Tending Tauren) must run its dedicated PowerTask (summon two Treants then buff +1/+1).
+        var taurenGame = DuelsGame("PVPDR_Hero_Omu", "PVPDR_SCH_Druidp3");
+        var tauren = AddToHand(taurenGame.Player1, "BOT_422");
+        tauren[GameTag.CHOOSE_BOTH] = 1;
+        tauren[Playable.SequentialChooseBothTag] = 1;
+        Play(taurenGame, tauren);
+        var taurenBoard = taurenGame.Player1.BoardZone.Interactable.ToList();
+        var treants = taurenBoard.Where(m => m.Card.Id == "EX1_158t").ToList();
+        Check(taurenBoard.Count == 3 && treants.Count == 2 && treants.All(t => t.AttackDamage == 3 && t.Health == 3),
+            "CHOOSE_BOTH BOT_422 summons two 3/3 Treants alongside Tending Tauren");
     }
 
     private static void LilianProof()
