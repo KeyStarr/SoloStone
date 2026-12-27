@@ -516,8 +516,8 @@ internal static partial class NativeUIProbe
         // Test lanes skip it: the options file is shared with the owner's full-screen lane 0 and a windowed lane must not leave its size there.
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-hs-native-ui-lane") < 0)
         {
-            Options.Get().SetInt(Option.GFX_WIDTH, Screen.width);
-            Options.Get().SetInt(Option.GFX_HEIGHT, Screen.height);
+            Options.Get().SetInt(ClientEnum.Named<Option>(nameof(Option.GFX_WIDTH)), Screen.width);
+            Options.Get().SetInt(ClientEnum.Named<Option>(nameof(Option.GFX_HEIGHT)), Screen.height);
         }
         // Native totals span every version; per-version rows go into the collection packet below.
         var own = NativeUIProjection.TotalOwned(Profile);
@@ -1778,7 +1778,7 @@ internal static partial class NativeUIProbe
             if (mode == SceneMgr.Mode.TOURNAMENT)
             {
                 PublishMedal();
-                if (lastSelectedId != 0) Options.Get().SetLong(Option.LAST_CUSTOM_DECK_CHOSEN, lastSelectedId);
+                if (lastSelectedId != 0) Options.Get().SetLong(ClientEnum.Named<Option>(nameof(Option.LAST_CUSTOM_DECK_CHOSEN)), lastSelectedId);
             }
             NativeArenaMenu.Close();
             target = mode; sceneWaiting = true; sceneBegan = Time.realtimeSinceStartup;
@@ -2755,7 +2755,7 @@ internal static partial class NativeUIProbe
             "menuButtonInitialized=" + (Field(BnetBar.Get()?.m_menuButton, "m_highlightsByState") != null),
             "renderResolution=" + Screen.width + "x" + Screen.height,
             "fullscreen=" + Screen.fullScreen,
-            "spectatorOpenJoin=" + Options.Get().GetBool(Option.SPECTATOR_OPEN_JOIN),
+            "spectatorOpenJoin=" + Options.Get().GetBool(OfflineProbe.SpectatorOpenJoin),
             "homeButton.Play=" + ButtonStatus(box?.m_PlayButton, pressDisabled),
             "homeButton.Packs=" + ButtonStatus(box?.m_OpenPacksButton, pressDisabled),
             "homeButton.Collection=" + ButtonStatus(box?.m_CollectionButton, pressDisabled),
