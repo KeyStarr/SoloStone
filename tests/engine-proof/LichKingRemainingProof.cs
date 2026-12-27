@@ -39,6 +39,7 @@ internal static class LichKingRemainingProof
         DevourerAndTroll();
         SuppliesAndDiscount();
         Rancher();
+        Enchanter();
         Console.WriteLine("PASS Lich King remaining selected native effects");
     }
 
@@ -230,6 +231,35 @@ internal static class LichKingRemainingProof
         Check(yeti.AttackDamage==5&&yeti.Health==6,"Hawkstrider Rancher gives a played minion +1/+1");
         Kill(game,yeti);
         Check(p.BoardZone.Count(m=>m.Card.Id=="RLK_970t")==1,"the played minion leaves a Hawkstrider behind");
+    }
+
+    private static void Enchanter()
+    {
+        var game=Fixture();var p=game.Player1;var opp=game.Player2;
+        var enchanter=Summon(p,"RLK_952");
+        var enemy=Summon(opp,"CS2_182");
+        var friendly=Summon(p,"CS2_182");
+        enemy.TakeDamage(p.Hero,1);
+        Check(enemy.Damage==2,"Enchanter doubles damage to undamaged enemy minion on owner's turn");
+        enemy.TakeDamage(p.Hero,1);
+        Check(enemy.Damage==4,"Enchanter doubles damage to damaged enemy minion on owner's turn");
+        friendly.TakeDamage(p.Hero,1);
+        Check(friendly.Damage==1,"Enchanter does not double damage to friendly minion");
+        End(game);
+        var enemy2=Summon(opp,"CS2_182");
+        enemy2.TakeDamage(opp.Hero,1);
+        Check(enemy2.Damage==1,"Enchanter does not double damage on opponent's turn");
+        End(game);
+        Play(game,p,"EX1_332",enchanter);
+        enemy2.TakeDamage(p.Hero,1);
+        Check(enemy2.Damage==2,"Silencing Enchanter stops doubling damage without throwing");
+
+        var tgame=Fixture();var tp=tgame.Player1;var topp=tgame.Player2;
+        var tenchanter=Summon(tp,"RLK_952");
+        var tenemy=Summon(topp,"CS2_182");
+        Generic.ChangeEntityBlock(tp,tenchanter,Cards.FromId("CS2_231"),true);
+        tenemy.TakeDamage(tp.Hero,1);
+        Check(tenemy.Damage==1,"Transforming Enchanter succeeds without throwing and stops doubling damage");
     }
 
     private static void SuppliesAndDiscount()
