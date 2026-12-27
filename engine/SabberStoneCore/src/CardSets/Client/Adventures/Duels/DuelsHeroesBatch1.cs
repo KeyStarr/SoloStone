@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
     /// Duels Season 0 (Wizard Duels Early Access) Heroes Batch 1:
     /// Turalyon, Stelina, Mozaki, Illucia, and Omu — heroes, Season 0 Hero Powers, and Season 0 Signature Treasures.
     /// </summary>
-    internal static class DuelsHeroesBatch1
+    public static class DuelsHeroesBatch1
     {
         internal const GameTag DestroyedByInfiniteArcane = (GameTag)35010;
         public static bool IsInternalTag(GameTag tag) => tag == DestroyedByInfiniteArcane;
