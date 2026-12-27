@@ -682,8 +682,8 @@ public static class RavenGilBotProof
         {
             Play(game, card);
             var subject = (Minion)card;
+            Play(game, AddToHand(p, "CS2_004"), subject); // Power Word: Shield (draws a card)
             int deckBefore = p.DeckZone.Count;
-            Play(game, AddToHand(p, "CS2_004"), subject); // Power Word: Shield
             subject.ToBeDestroyed = true;
             game.DeathProcessingAndAuraUpdate();
             Check(p.DeckZone.Count == deckBefore + 1 && p.DeckZone.Any(c => c.Card.Id == "CS2_004")
