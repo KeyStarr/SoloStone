@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
@@ -11,7 +12,7 @@ using UnityEngine;
 // once per picker open (ProfileFormRetry).
 internal static class ProfileFormKit
 {
-    private const string OptionsPrefab = "OptionsMenu.prefab:a6e5621068fd7c8429475b3e1a1aa991";
+    internal const string OptionsPrefab = "OptionsMenu.prefab:a6e5621068fd7c8429475b3e1a1aa991";
     internal static readonly Type TextType = GameTypes.ByName("UberText");
     private static readonly PropertyInfo TextValue = TextType == null ? null : AccessTools.Property(TextType, "Text");
     private static readonly PropertyInfo TextColorValue = TextType == null ? null : AccessTools.Property(TextType, "TextColor");
@@ -159,6 +160,14 @@ internal static class ProfileFormKit
         AccessTools.Property(TextType, "ResizeToFit")?.SetValue(text, false, null);
     }
 
+    // Draws a text after what is drawn in a later queue than text usually is. A queue set on its material would not last: UberText renews it.
+    internal static void DrawLater(Component text, int by)
+    {
+        if (text == null || TextType == null) return;
+        AccessTools.Field(TextType, "m_RenderQueue")?.SetValue(text, by);
+        UpdateNow(text);
+    }
+
     // Plank fallback keeps its native hit target while fitting the same two-line cell as the checkbox row.
     internal static void SizeOnPlane(GameObject item, Vector3 right, Vector3 up, float width, float height)
     {
@@ -190,6 +199,9 @@ internal static class ProfileFormKit
         }
         return drawnOnly ? drawn : drawn ?? GlyphBounds(text) ?? RectBounds(text);
     }
+    // At least one part.
+    internal static Bounds Around(IEnumerable<Renderer> parts) => parts.Select(part => part.bounds)
+        .Aggregate((all, one) => { all.Encapsulate(one); return all; });
     internal static Bounds? RectBounds(Component text) => text == null || TextRect == null ? null : TextRect.Invoke(text, null) as Bounds?;
     internal static Bounds? GlyphBounds(Component text)
     {

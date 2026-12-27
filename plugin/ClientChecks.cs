@@ -63,6 +63,7 @@ internal static class ClientChecks
         var missing = ClientBindings.CheckFeatures(rows.Concat(planted), RunningClient(), features, (feature, reason) => {
             if (feature == "recipes") ClassicCompatibility.Recipes = false;
             else if (feature == "decoration") ClassicCompatibility.Decorations = false;
+            else if (feature == "draft") ClassicCompatibility.DraftRatings = false;
             else if (feature == "loaner")
             {
                 LoanerBindingsAvailable = false;

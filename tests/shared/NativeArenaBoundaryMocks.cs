@@ -29,6 +29,8 @@ internal static partial class NativeArena
 #if !ENGINE_SOURCE
 internal sealed class LocalProfile { }
 #endif
+// The draft screen's ratings only read the run: DraftAssistantChecks covers their numbers and words.
+internal static class NativeDraftGate { internal static bool Revealing; internal static void Update(Func<ArenaView> view) { } internal static void Picked() { } }
 internal static class LocalLadder
 {
     internal static LocalProfile Profile;

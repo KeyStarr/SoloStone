@@ -225,6 +225,7 @@ internal static partial class NativeArena
         if (SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() != SceneMgr.Mode.GAMEPLAY)
             LocalLadder.ClearSettledArenaMatch();
         if (!Live) return;
+        NativeDraftGate.Update(Read);
         try { UpdatePresentation(); }
         catch (Exception error) { Disable("presentation failed", error); return; }
         int count = replies.Count;
@@ -232,6 +233,8 @@ internal static partial class NativeArena
         {
             Reply reply = replies.Dequeue();
             if (!ReferenceEquals(reply.Service, ArenaServiceRegistry.Current)) { if (reply.Mutating) mutationPending = false; continue; }
+            // After Pick shows the ratings for a moment: hold the reply that brings the next offer.
+            if (reply.Id == ChosenId && NativeDraftGate.Revealing) { replies.Enqueue(reply); continue; }
             if (reply.Frame >= Time.frameCount || reply.Display && DraftDisplay.Get() == null)
             {
                 if (Time.realtimeSinceStartup - reply.Born < ReplyTimeoutSeconds) replies.Enqueue(reply);
@@ -405,6 +408,7 @@ internal static partial class NativeArena
             }
             else if (redraft)
                 chosen.CardDef.Premium = (TAG_PREMIUM)view.CurrentRedraftPremiums.Last();
+            NativeDraftGate.Picked();
             Queue(ChosenId, "GetDraftChosen", new Network.DraftChosen {
                 ChosenCard = chosen, SlotType = SlotType(view), NextChoices = Choices(view) });
         }
