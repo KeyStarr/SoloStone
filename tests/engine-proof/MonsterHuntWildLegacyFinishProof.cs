@@ -211,20 +211,42 @@ internal static partial class MonsterHuntHeroesProof
     {
         foreach (int previous in new[] { 0, 1, 2 })
         {
-            var game = HeroFight("GILA_900h", seed: 14, wildPool: true);
-            var owner = game.Player1;
-            var enemy = owner.Opponent;
-            Check(game.Process(EndTurnTask.Any(owner)), "begin the opposing spell turn");
-            PlayCard(game, enemy, PlayToHand(enemy, "GAME_005"));
-            Check(game.Process(EndTurnTask.Any(enemy)), "begin Yogg's turn");
-            for (int i = 0; i < previous; i++)
-                PlayCard(game, owner, PlayToHand(owner, "GAME_005"));
-            var yogg = PlayToHand(owner, "OG_134");
-            PlayCard(game, owner, yogg);
-            var casts = game.HistoryFacts.Query.Casts().Where(f => f.ControllerId == owner.Id &&
-                f.CasterKind == HistoryCastKind.Effect && f.Outcome == HistoryCastOutcome.Started).ToArray();
-            Check(casts.Length == previous && casts.All(f => f.DefinitionKnown && f.CardType == CardType.SPELL),
-                "Yogg counts prior caster spells only and resolves each as a named automatic spell");
+            bool verifiedFullCount = false;
+            for (int seed = 14; seed <= 64; seed++)
+            {
+                var game = HeroFight("GILA_900h", seed: seed, wildPool: true);
+                var owner = game.Player1;
+                var enemy = owner.Opponent;
+                Check(game.Process(EndTurnTask.Any(owner)), "begin the opposing spell turn");
+                PlayCard(game, enemy, PlayToHand(enemy, "GAME_005"));
+                Check(game.Process(EndTurnTask.Any(enemy)), "begin Yogg's turn");
+                for (int i = 0; i < previous; i++)
+                    PlayCard(game, owner, PlayToHand(owner, "GAME_005"));
+                var yogg = PlayToHand(owner, "OG_134");
+                PlayCard(game, owner, yogg);
+                var casts = game.HistoryFacts.Query.Casts().Where(f => f.ControllerId == owner.Id &&
+                    f.CasterKind == HistoryCastKind.Effect && f.Outcome == HistoryCastOutcome.Started).ToArray();
+                Check(casts.All(f => f.DefinitionKnown && f.CardType == CardType.SPELL),
+                    "Yogg resolves each automatic spell as a named spell");
+                if (previous == 0)
+                {
+                    Check(casts.Length == 0, "Yogg casts nothing with zero prior caster spells");
+                    verifiedFullCount = true;
+                    break;
+                }
+                bool interrupted = game.State == State.COMPLETE
+                    || yogg.Controller != owner
+                    || yogg.Zone != owner.BoardZone
+                    || yogg.Card.Id != "OG_134"
+                    || yogg is Minion caster && (caster.IsDead || caster.IsSilenced);
+                if (interrupted && casts.Length <= previous)
+                    continue;
+                Check(casts.Length == previous,
+                    "Yogg counts prior caster spells only and resolves each as a named automatic spell");
+                verifiedFullCount = true;
+                break;
+            }
+            Check(verifiedFullCount, "Yogg found a surviving seed verifying " + previous + " prior caster spells");
         }
         Console.WriteLine("PASS M7 mechanic OG_134: zero, one and two prior friendly spells with opposing-spell control and typed automatic casts");
     }
