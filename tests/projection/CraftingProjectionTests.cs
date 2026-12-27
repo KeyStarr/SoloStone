@@ -454,7 +454,8 @@ internal sealed class CollectionDeck
     internal int NameCompletions;
     internal void OnNameChangeComplete() => NameCompletions++;
     internal long ID;
-    internal string Name, HeroCardID;
+    internal string Name, HeroCardID, UIHeroOverrideCardID;
+    internal TAG_PREMIUM UIHeroOverridePremium;
     internal List<string> Cards;
     internal Dictionary<string, CollectionDeck> Sideboards = new();
     internal bool FailProjection;
@@ -463,6 +464,7 @@ internal sealed class CollectionDeck
     internal void CopyFrom(CollectionDeck source)
     {
         ID = source.ID; Name = source.Name; HeroCardID = source.HeroCardID;
+        UIHeroOverrideCardID = source.UIHeroOverrideCardID; UIHeroOverridePremium = source.UIHeroOverridePremium;
         Cards = source.Cards.ToList();
         slots.Clear();
         foreach (var slot in source.GetSlots()) { var copy = new CollectionDeckSlot(); copy.CopyFrom(slot); slots.Add(copy); }

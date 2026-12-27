@@ -36,7 +36,7 @@ namespace SabberStoneCore.Kettle
             || tag == Actions.OutcastRules.PlayedFromEdgeTag || tag == Actions.QuickdrawRules.PrimaryTag || tag == Actions.WeaponBorrowRules.BindingState || tag == Actions.StartOfTurnDecisionRules.LastTickTurnTag || Actions.ExcavateRules.IsInternalTag(tag) || Actions.LeylineRules.IsInternalTag(tag) || Actions.ShatterRules.IsInternalTag(tag)
             || tag == Model.Entities.Playable.SequentialChooseBothTag || Actions.SpellDamageRules.IsInternalTag(tag)
             || CardSets.Client.Adventures.Duels.DuelsHeroesBatch1.IsInternalTag(tag)
-            || Actions.HandProgressRules.IsInternalTag(tag) || Actions.CardClassRules.IsInternalTag(tag) || IsPrivateAdventureTag(tag);
+            || Actions.HandProgressRules.IsInternalTag(tag) || Actions.InfuseRules.IsInternalTag(tag) || Actions.SecretRules.IsInternalTag(tag) || Actions.CardClassRules.IsInternalTag(tag) || Actions.HonorableKillRules.IsInternalTag(tag) || IsPrivateAdventureTag(tag);
 
         internal static Dictionary<GameTag, int> SnapshotTags(IDictionary<GameTag, int> tags) =>
             tags.Where(pair => !IsFilteredSnapshotTag(pair.Key))
@@ -184,7 +184,9 @@ namespace SabberStoneCore.Kettle
                     tags[GameTag.ARMOR] = character is Hero armorHero && !ReferenceEquals(armorHero, armorHero.Controller?.Hero)
                         ? armorHero[GameTag.ARMOR] : character.Armor;
                 }
-                if (playable is Minion minion) tags[GameTag.SPELLPOWER] = minion.SpellPower;
+                // Omit zero SPELLPOWER on reset to match ordinary snapshots and prevent client tag-presence drift (SW_107/TTN_922).
+                if (playable is Minion minion && (minion.SpellPower != 0 || tags.ContainsKey(GameTag.SPELLPOWER)))
+                    tags[GameTag.SPELLPOWER] = minion.SpellPower;
                 if (playable is Weapon weapon)
                 {
                     tags[GameTag.ATK] = weapon.AttackDamage;
@@ -256,8 +258,10 @@ namespace SabberStoneCore.Kettle
                 if (tag == GameTag.RUSH && !(playable is Minion)) continue;
                 int effective = playable[tag];
                 int fallback = tags.TryGetValue(tag, out int value) ? value : playable.Card[tag];
-                // Freeze only differences so ordinary snapshots keep their existing tag shape.
-                if (effective != fallback) tags[tag] = effective;
+                // Freeze only differences so ordinary snapshots keep their existing tag shape;
+                // printed-Elusive cards (tag 1211) lack raw targeting tags, so always freeze their effective state.
+                if (effective != fallback || ((tag == GameTag.CANT_BE_TARGETED_BY_SPELLS || tag == GameTag.CANT_BE_TARGETED_BY_HERO_POWERS)
+                    && playable.Card.CantBeTargetedBySpells)) tags[tag] = effective;
             }
             if (!(playable is Minion)) return;
             Card registered;

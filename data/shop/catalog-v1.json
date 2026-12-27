@@ -29,6 +29,33 @@
       "Description": "Five Wild cards with at least one Rare or better."
     },
     {
+      "Id": "pack-wild-west",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "WILD_WEST",
+      "Description": "Five Showdown in the Badlands cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-titans",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "TITANS",
+      "Description": "Five TITANS cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-return-of-the-lich-king",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "RETURN_OF_THE_LICH_KING",
+      "Description": "Five March of the Lich King cards with at least one Rare or better."
+    },
+    {
       "Id": "pack-darkmoon-faire",
       "Kind": "Pack",
       "Price": 100,
@@ -36,6 +63,15 @@
       "MaxQuantity": 50,
       "PackType": "DARKMOON_FAIRE",
       "Description": "Five Madness at the Darkmoon Faire cards, including Darkmoon Races, with at least one Rare or better."
+    },
+    {
+      "Id": "pack-scholomance",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "SCHOLOMANCE",
+      "Description": "Five Scholomance Academy cards with at least one Rare or better."
     },
     {
       "Id": "pack-black-temple",

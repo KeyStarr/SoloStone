@@ -32,7 +32,8 @@ internal static class TitansCardWaveTwoProof
             g=New(h);c=g.Player1;var weak=Summon(c.Opponent,"CS2_231");Play(c,"TTN_725");c.Hero.AttackDamage=Math.Max(0,c.Hero.AttackDamage);Check(g.Process(HeroAttackTask.Any(c,c.Opponent.Hero))&&weak.IsDead,"Tempest hits lowest enemy");
             g=New(h);c=g.Player1;c.NumElementalsPlayedLastTurn=2;int draws=c.NumCardsDrawnThisTurn;Play(c,"TTN_475");Check(c.NumCardsDrawnThisTurn==draws+3,"Gladiator draw repeat");
             g=New(h);c=g.Player1;var target=(Minion)Hold(c,"CS2_182");foreach(var x in c.HandZone.Where(x=>x!=target).ToArray())c.SetasideZone.Add(c.HandZone.Remove(x));
-            var shapeless=Play(c,"TTN_441");var changed=(Minion)g.IdEntityDic[shapeless.Id];Check(changed.Card.Id==target.Card.Id&&changed.AttackDamage==8&&changed.BaseHealth==8,"Shapeless transforms 8/8");
+            var shapeless=Play(c,"TTN_441");var changed=(Minion)g.IdEntityDic[shapeless.Id];
+            Check(changed.Card.Id==target.Card.Id&&changed.AttackDamage==8&&changed.BaseHealth==8&&changed[GameTag.ZONE]==(int)Zone.PLAY,"Shapeless transforms 8/8 on board (history="+h+")");
             g=New(h);c=g.Player1;c.Hero.Damage=8;Play(c,"YOG_508",c.Hero);Check(c.Hero.Damage==2,"Torrent friendly heal");Play(c,"YOG_508",c.Opponent.Hero);Check(c.Opponent.Hero.Damage==3,"Torrent enemy damage");
             g=New(h);c=g.Player1;var bot=Summon(c,"YOG_510");bot.ToBeDestroyed=true;g.DeathProcessingAndAuraUpdate();Check(c.HandZone.OfType<Minion>().Any(m=>m.AttackDamage==5&&m.BaseHealth==5&&m.Cost==5),"Securitybot draw set stats/cost");
             g=New(h);c=g.Player1;var slime=Summon(c,"YOG_512");var undead=Summon(c,"CORE_EX1_012");Check(undead.Poisonous,"Grimewalker Undead Poison");

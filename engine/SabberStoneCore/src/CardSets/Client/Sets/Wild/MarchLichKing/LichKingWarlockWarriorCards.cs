@@ -32,7 +32,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
    });
    R(r,84273,"RLK_535",card=>Power(card,new CustomTask((g,c,s,t,k)=>{for(int i=0;i<2;i++){var victim=Pick(g,c.HandZone);if(victim==null)break;Generic.DiscardBlock(c,victim);}})));
    R(r,84288,"RLK_536",card=>{Target(card,true,friendly:true);Power(card,new CustomTask((g,c,s,t,k)=>{
-    if(!Alive(t as Minion))return;new ActivateDeathrattleTask(EntityType.TARGET).Process(g,c,s,t,k);g.ProcessTasks();if(Alive(t as Minion))((Minion)t).Destroy();
+    if(!Alive(t as Minion))return;
+    g.TaskQueue.StartEvent();
+    try{new ActivateDeathrattleTask(EntityType.TARGET).Process(g,c,s,t,k);g.ProcessTasks();}
+    finally{g.TaskQueue.EndEvent();}
+    if(Alive(t as Minion))((Minion)t).Destroy();
    }));});
    R(r,84289,"RLK_537",card=>{Target(card,true);Power(card,new CustomTask((g,c,s,t,k)=>{
     if(!Alive(t as Minion))return;var m=(Minion)t;var ally=Pick(g,c.HandZone.OfType<Minion>().Where(e=>e.Card.IsRace(Race.UNDEAD)));

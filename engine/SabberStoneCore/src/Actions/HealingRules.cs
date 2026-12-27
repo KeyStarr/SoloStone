@@ -33,6 +33,7 @@ namespace SabberStoneCore.Actions
             owner[MinionHealingAmount]=DamageArithmetic.Add(previous,amount);
         }
         public static bool RestoredHealthThisTurn(Controller owner) => owner[RestorationTurn]==owner.Game.Turn+1 && owner[RestorationAmount]>0;
+        public static int RestoredHealthAmountThisTurn(Controller owner) => RestoredHealthThisTurn(owner) ? owner[RestorationAmount] : 0;
         private static void RecordHealing(IPlayable source,ICharacter target,int amount)
         {
             if(amount<=0) return;

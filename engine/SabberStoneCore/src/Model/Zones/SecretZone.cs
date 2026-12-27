@@ -185,6 +185,26 @@ namespace SabberStoneCore.Model.Zones
             Game.PowerHistory.Add(reveal);
         }
 
+        internal void AddCoexistingQuest(Spell entity, bool modern)
+        {
+            if (IsFull) throw new ZoneException("The shared secret area is full.");
+            if (modern)
+            {
+                (_modernQuests ??= new List<Spell>()).Add(entity);
+                RevealQuest(entity);
+                entity[GameTag.ZONE] = (int)Type;
+                entity.Zone = this;
+                if (Game.History) entity[GameTag.ZONE_POSITION] = entity.ZonePosition + 1;
+                entity.OrderOfPlay = Game.NextOop;
+                return;
+            }
+            Quest = entity;
+            RevealQuest(entity);
+            entity[GameTag.ZONE] = (int)Type;
+            entity.Zone = this;
+            entity.OrderOfPlay = Game.NextOop;
+        }
+
 		public override void ChangeEntity(Spell oldEntity, Spell newEntity)
 		{
 			throw new NotImplementedException();

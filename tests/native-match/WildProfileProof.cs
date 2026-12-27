@@ -33,7 +33,7 @@ internal static partial class Program
         Check(pool.Count == 52 && pool.All(c => LocalDecks.IsAdmittedWildCard(c.Id) && LocalDecks.IsLegalWildCard(c.Id)),
             "Wave-1 Wild pack pool matches 52 launch candidates");
         Check(LocalDecks.IsAdmittedWildCard("GVG_054") && LocalDecks.IsLegalWildCard("GVG_054"), "Ogre Warmaul is legal in Wild");
-        Check(!LocalDecks.IsLegalWildCard("BOT_914") && !LocalDecks.IsLegalWildCard("VAN_CS2_029"),
+        Check(!LocalDecks.IsLegalWildCard("VAC_424") && !LocalDecks.IsLegalWildCard("VAN_CS2_029"),
             "Unadmitted Wild cards and Classic VAN_ cards are excluded from Wild legality");
         Check(LocalDecks.IsLegalWildCard("CORE_CS2_029") && LocalDecks.IsLegalWildCard("GVG_001"),
             "Standard Core and admitted Wild cards are legal in Wild");
@@ -52,7 +52,7 @@ internal static partial class Program
             && NativeUIProjection.ForcesWildPlayability(true, "ICC_831")
             && NativeUIProjection.ForcesWildPlayability(true, "FP1_022")
             && NativeUIProjection.ForcesWildPlayability(true, "OG_133")
-            && !NativeUIProjection.ForcesWildPlayability(true, "BOT_914")
+            && !NativeUIProjection.ForcesWildPlayability(true, "VAC_424")
             && !NativeUIProjection.ForcesWildPlayability(true, "VAN_CS2_029")
             && !NativeUIProjection.ForcesWildPlayability(true, null),
             "Native gameplay-event playability bypass covers Wild admissions when active");
@@ -130,11 +130,48 @@ internal static partial class Program
             p.CompleteNativePackReveal(p.PackSequence, p.LastPack.Cards.Select(c => c.Key));
             Check(!p.PackRevealPending, "BLACK_TEMPLE pack reveal completes cleanly");
 
+            // 2c. Wave 28 expansion packs: purchase, BoosterDbId projection, opening, single-set draw, and reveal completion.
+            foreach (var (packType, productId, setId, boosterId, label) in new[] {
+                ("WILD_WEST", "pack-wild-west", 1892, 922, "Showdown in the Badlands"),
+                ("TITANS", "pack-titans", 1858, 819, "TITANS"),
+                ("RETURN_OF_THE_LICH_KING", "pack-return-of-the-lich-king", 1776, 821, "March of the Lich King"),
+                ("SCHOLOMANCE", "pack-scholomance", 1443, 468, "Scholomance Academy")
+            })
+            {
+                p.Purchase(productId, 1, 100, Guid.NewGuid().ToString());
+                Check(p.PackInventory.Single(row => row.PackType == packType).Count == 1,
+                    "Wave 28 expansion pack purchase grants one " + packType + " pack");
+                var stacks12 = NativeUIProjection.ProjectedPackStacks(
+                    p.PackInventory.Select(row => (row.PackType, row.Count)).ToArray(), null, 0, false);
+                Check(stacks12.Single(s => s.boosterId == boosterId).count == 1
+                    && NativeUIProjection.PackTypeForBooster(boosterId) == packType,
+                    packType + " pack projects on BoosterDbId " + boosterId);
+                var opened12 = p.BeginNativePack(packType);
+                Check(opened12.PackType == packType && opened12.PoolVersion == FairPackRules.CurrentWildPoolVersion
+                    && opened12.Cards.Count == 5 && opened12.Cards.All(c => (int)Cards.FromId(c.Id).Set == setId),
+                    packType + " pack stamps current PoolVersion and draws 5 " + label + " cards");
+                p.CompleteNativePackReveal(p.PackSequence, p.LastPack.Cards.Select(c => c.Key));
+                Check(!p.PackRevealPending, packType + " pack reveal completes cleanly");
+            }
+
             // 3. Wild crafting + Golden upgrade + refusal of unadmitted Wild card.
             var ledger = new LocalCraftingLedger(p);
-            Check(ledger.CommitBatch("GVG_110", CraftDirection.Craft, 1, p.OwnedCount("GVG_110")).Ok
-                && p.OwnedCount("GVG_110") >= 1, "admitted Wild Legendary (Dr. Boom) crafts");
-            Check(!ledger.CommitBatch("BOT_914", CraftDirection.Craft, 1, 0).Ok, "unadmitted Wild card is refused by crafting");
+            // Craft Legendaries and Wave 28 cards on a fresh profile so random pack openings above cannot hit playset caps.
+            string craftPath = Path.Combine(Path.GetDirectoryName(path), "wave28-craft.xml");
+            using (var craftProfile = new LocalProfile(craftPath, options))
+            {
+                var craftLedger = new LocalCraftingLedger(craftProfile);
+                Check(craftProfile.OwnedCount("GVG_110") == 0, "fresh profile owns zero GVG_110");
+                Check(craftLedger.CommitBatch("GVG_110", CraftDirection.Craft, 1, 0).Ok
+                    && craftProfile.OwnedCount("GVG_110") == 1, "admitted Wild Legendary (Dr. Boom) crafts");
+                foreach (string w16Craft in new[] { "TTN_903", "RLK_919", "WW_372", "BAR_891" })
+                {
+                    Check(craftProfile.OwnedCount(w16Craft) == 0, "fresh profile owns zero " + w16Craft);
+                    Check(craftLedger.CommitBatch(w16Craft, CraftDirection.Craft, 1, 0).Ok
+                        && craftProfile.OwnedCount(w16Craft) == 1, "admitted Wave 28 card crafts: " + w16Craft);
+                }
+            }
+            Check(!ledger.CommitBatch("VAC_424", CraftDirection.Craft, 1, 0).Ok, "unadmitted Wild card is refused by crafting");
             foreach (string id in mechMagePairs.Where(id => !LocalCardCatalog.IsCore(id)))
             {
                 int need = Math.Max(0, 2 - p.OwnedCount(id));
@@ -180,7 +217,7 @@ internal static partial class Program
             wildMatch.Start();
             Check(wildMatch.Game.PoolFormat == GenerationFormat.Wild, "Wild match runs with GenerationFormat.Wild pool");
             var matchPool = Cards.RandomPool(wildMatch.Game, PoolDestination.Hand);
-            Check(matchPool.All.Any(c => c.Id == "GVG_001") && !matchPool.All.Any(c => c.Id == "BOT_914"),
+            Check(matchPool.All.Any(c => c.Id == "GVG_001") && !matchPool.All.Any(c => c.Id == "VAC_424"),
                 "Wild match random pool contains admitted Wild cards and excludes unadmitted ones");
 
             var ranked = p.Begin("custom:" + wildDeckId, "priest", 42, null, null, null, CasualRules.WildRanked);
@@ -399,11 +436,11 @@ internal static partial class Program
         Check(LocalLadderMilestones.DisplayName("wild-legend") == "Wild Legend"
             && LocalLadderMilestones.DisplayName("wild-45") == "Wild Silver 5",
             "Wild milestone DisplayName formats floors and Legend");
-        var storedOutOfPool = LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "BOT_914" }, null, complete: false, stored: true);
-        Check(storedOutOfPool.IsWild && storedOutOfPool.CardIds.SequenceEqual(new[] { "BOT_914" }),
+        var storedOutOfPool = LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "VAC_424" }, null, complete: false, stored: true);
+        Check(storedOutOfPool.IsWild && storedOutOfPool.CardIds.SequenceEqual(new[] { "VAC_424" }),
             "stored Wild deck tolerates future rotated/unadmitted card on profile load");
         bool strictRejected = false;
-        try { LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "BOT_914" }, null, complete: false, stored: false); }
+        try { LocalDecks.WildDraft("Rotated Wild", "HERO_08", new[] { "VAC_424" }, null, complete: false, stored: false); }
         catch (InvalidOperationException) { strictRejected = true; }
         Check(strictRejected, "strict WildDraft still rejects unadmitted card on save/play");
         var beast = Cards.All.First(c => c.Collectible && LocalDecks.IsLegalWildCard(c.Id)

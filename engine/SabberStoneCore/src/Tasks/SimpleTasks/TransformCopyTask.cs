@@ -74,6 +74,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
                 bool wasSilenced = minionSource.IsSilenced;
 				EntityData sourceTags = minionSource._data;
 				sourceTags.CopyFrom(in minionTarget._data);
+                // Keep the board entity's own location when copying from hand, deck, or another zone (e.g. TTN_441).
+                sourceTags[GameTag.ZONE] = (int)Zone.PLAY;
                 if (copySource != 0) sourceTags[PayloadRules.CopySourceController] = copySource;
                 else sourceTags.Remove(PayloadRules.CopySourceController);
                 // Raw tag copying bypasses setters; publish changed statuses to the client.

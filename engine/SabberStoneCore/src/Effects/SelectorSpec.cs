@@ -25,18 +25,20 @@ namespace SabberStoneCore.Model.Effects
         internal bool IsBoard => Source == SelectorSource.Board || Source == SelectorSource.CapturedBoard || Source == SelectorSource.DeathrattleBoard || Source == SelectorSource.HandOrBoard || UsePlayTarget;
         public bool ExcludeEarlierPicks { get; }
         public bool ApplyTargetingRules { get; }
+        public bool RandomizeAutomatic { get; }
         public EmptySelectorAction IfEmpty { get; }
 
         public SelectorSpec(SelectorSource source, SelectorSide side = SelectorSide.Friendly,
             bool includeHeroes = false, CardType? cardType = null, int? spellSchool = null,
             int? maximumCurrentCost = null, string groupKey = null, bool excludePlayTarget = false,
             bool excludeEarlierPicks = false, EmptySelectorAction ifEmpty = EmptySelectorAction.Continue,
-            bool applyTargetingRules = true)
+            bool applyTargetingRules = true, bool randomizeAutomatic = false)
         {
             Source = source; Side = side; IncludeHeroes = includeHeroes; CardType = cardType;
             SpellSchool = spellSchool; MaximumCurrentCost = maximumCurrentCost; GroupKey = groupKey;
             ExcludePlayTarget = excludePlayTarget; ExcludeEarlierPicks = excludeEarlierPicks;
             IfEmpty = ifEmpty; ApplyTargetingRules = applyTargetingRules;
+            RandomizeAutomatic = randomizeAutomatic;
             Validate();
         }
 

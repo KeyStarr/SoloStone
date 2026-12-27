@@ -39,6 +39,7 @@ internal static class LichKingRemainingProof
         DevourerAndTroll();
         SuppliesAndDiscount();
         Rancher();
+        Enchanter();
         Console.WriteLine("PASS Lich King remaining selected native effects");
     }
 
@@ -204,6 +205,12 @@ internal static class LichKingRemainingProof
         int before=p.BoardZone.Count(m=>m.Card.Id=="FP1_002t");
         Kill(game,devourer);
         Check(p.BoardZone.Count(m=>m.Card.Id=="FP1_002t")==before+2,"Devourer executes captured deathrattle");
+        // RLK_536 (Shallow Grave) must isolate its Deathrattle activation in a nested event to avoid re-entering itself.
+        game=Fixture();p=game.Player1;
+        var creeper=Summon(p,"FP1_002");
+        Play(game,p,"RLK_536",creeper);
+        Check(creeper.Zone==p.GraveyardZone&&p.BoardZone.Count(m=>m.Card.Id=="FP1_002t")==4,
+            "Shallow Grave triggers Deathrattle before destroying target without recursing");
         game=Fixture();p=game.Player1;
         var troll=Summon(p,"RLK_912");
         Play(game,p,"RLK_910");
@@ -224,6 +231,62 @@ internal static class LichKingRemainingProof
         Check(yeti.AttackDamage==5&&yeti.Health==6,"Hawkstrider Rancher gives a played minion +1/+1");
         Kill(game,yeti);
         Check(p.BoardZone.Count(m=>m.Card.Id=="RLK_970t")==1,"the played minion leaves a Hawkstrider behind");
+    }
+
+    private static void Enchanter()
+    {
+        var game=Fixture();var p=game.Player1;var opp=game.Player2;
+        var enchanter=Summon(p,"RLK_952");
+        var enemy=Summon(opp,"CS2_182");
+        var friendly=Summon(p,"CS2_182");
+        enemy.TakeDamage(p.Hero,1);
+        Check(enemy.Damage==2,"Enchanter doubles damage to undamaged enemy minion on owner's turn");
+        enemy.TakeDamage(p.Hero,1);
+        Check(enemy.Damage==4,"Enchanter doubles damage to damaged enemy minion on owner's turn");
+        friendly.TakeDamage(p.Hero,1);
+        Check(friendly.Damage==1,"Enchanter does not double damage to friendly minion");
+        End(game);
+        var enemy2=Summon(opp,"CS2_182");
+        enemy2.TakeDamage(opp.Hero,1);
+        Check(enemy2.Damage==1,"Enchanter does not double damage on opponent's turn");
+        End(game);
+        Play(game,p,"EX1_332",enchanter);
+        enemy2.TakeDamage(p.Hero,1);
+        Check(enemy2.Damage==2,"Silencing Enchanter stops doubling damage without throwing");
+
+        var tgame=Fixture();var tp=tgame.Player1;var topp=tgame.Player2;
+        var tenchanter=Summon(tp,"RLK_952");
+        var tenemy=Summon(topp,"CS2_182");
+        Generic.ChangeEntityBlock(tp,tenchanter,Cards.FromId("CS2_231"),true);
+        tenemy.TakeDamage(tp.Hero,1);
+        Check(tenemy.Damage==1,"Transforming Enchanter succeeds without throwing and stops doubling damage");
+
+        var aoeGame=Fixture();var aoeP=aoeGame.Player1;var aoeOpp=aoeGame.Player2;
+        var aoeEnchanter=Summon(aoeP,"RLK_952");
+        aoeEnchanter.Damage=aoeEnchanter.Health-1;
+        var aoeEnemy=Summon(aoeOpp,"CS2_182");
+        Play(aoeGame,aoeP,"EX1_400");
+        Check(aoeEnchanter.Zone!=aoeP.BoardZone&&aoeEnemy.Damage==2,
+            "Lethal AoE killing a 1-HP Enchanter still doubles enemy minion damage in the same wave");
+
+        var dbGame=Fixture();var dbP=dbGame.Player1;var dbOpp=dbGame.Player2;
+        var dbEnchanter=Summon(dbP,"RLK_952");
+        dbEnchanter.Damage=dbEnchanter.Health-1;
+        var dbEnemy=Summon(dbOpp,"CS2_182");
+        Play(dbGame,dbP,"REV_840");
+        Check(dbEnchanter.Zone!=dbP.BoardZone&&dbEnemy.Damage==4,
+            "Deathborne killing a 1-HP Enchanter still doubles enemy minion damage in the same wave");
+
+        var fpGame=Fixture();var fpP=fpGame.Player1;var fpOpp=fpGame.Player2;
+        var fpEnchanter=Summon(fpP,"RLK_952");
+        fpEnchanter.Damage=fpEnchanter.Health-1;
+        var fpEnemy=Summon(fpOpp,"CS2_182");
+        var fpSpell=Add(fpP,"EX1_400");
+        SabberStoneCore.CardSets.Client.Sets.Wild.Paradise.ParadiseModules.DealSpellDamageAndMeasureExcess(
+            fpGame,fpSpell,new Minion[]{fpEnchanter,fpEnemy},2);
+        fpGame.DeathProcessingAndAuraUpdate();
+        Check(fpEnchanter.Zone!=fpP.BoardZone&&fpEnemy.Damage==4,
+            "Fine Print damage wave killing a 1-HP Enchanter still doubles enemy minion damage in the same wave");
     }
 
     private static void SuppliesAndDiscount()

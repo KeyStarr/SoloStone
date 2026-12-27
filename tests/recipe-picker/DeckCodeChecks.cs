@@ -113,8 +113,8 @@ internal static class DeckCodeChecks
         // E.T.C. Band Manager and Zilliax Deluxe 3000 own sideboards in the client; this engine has neither, so each is an unusable card:
         // it and its sideboard are dropped and the rest of the deck is imported. (A modelled-engine owner the profile refuses in a main
         // deck is dropped by LocalDecks.IsUnsupportedSideboardOwner the same way.)
-        var unsupported = Plan(Mage, Main(("ETC_080", 1), ("TOY_330", 1), (neutral[0], 2)),
-            new[] { ("ETC_080", neutral[1], 1), ("TOY_330", neutral[2], 2) });
+        var unsupported = Plan(Mage, Main(("ETC_080", 1), ("VAC_424", 1), (neutral[0], 2)),
+            new[] { ("ETC_080", neutral[1], 1), ("VAC_424", neutral[2], 2) });
         Check(unsupported.Cards.SequenceEqual(new[] { neutral[0], neutral[0] }) && unsupported.Sideboards.Count == 0
             && unsupported.SideboardCardsDropped == 3 && unsupported.Unusable == 2, "E.T.C. and Zilliax owners are dropped with their sideboards");
 
@@ -211,8 +211,8 @@ internal static class DeckCodeChecks
         Check(Plan(Mage, Main((neutral[0], 2)), name: null).Name == "New deck" && Plan(Mage, Main((neutral[0], 2)), name: "   ").Name == "New deck"
             && Plan(Mage, Main((neutral[0], 2)), name: "​").Name == "New deck", "no usable name falls back to the usual one");
 
-        var wild = NativeDeckCodeImport.Plan(Mage, "Wild", null, Main((neutral[0], 2), ("BOT_914", 2)), null, wild: true);
-        Check(wild.Cards.Count == 2 && wild.Unusable == 2, "a Wild code keeps Standard cards and drops unadmitted BOT_914");
+        var wild = NativeDeckCodeImport.Plan(Mage, "Wild", null, Main((neutral[0], 2), ("VAC_424", 2)), null, wild: true);
+        Check(wild.Cards.Count == 2 && wild.Unusable == 2, "a Wild code keeps Standard cards and drops unadmitted VAC_424");
 
         const string druid = "HERO_06", treant = "MEND_046t";
         Check(!Cards.FromId(treant).Collectible && LocalDecks.IsLegalWildCard(treant)

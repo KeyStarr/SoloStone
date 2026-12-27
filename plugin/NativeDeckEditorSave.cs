@@ -178,11 +178,12 @@ internal static partial class NativeUIProbe
         NetCache.DeckHeader header, long rank)
     {
         var expected = ExpectedHeader(saved.Id, LocalProfile.LedgerDeck(saved.Name, saved.Hero, saved.Cards, saved.Sideboards, false, saved.Format),
-            saved.Name, rank, saved.Cosmetics);
+            saved.Name, rank, saved.Cosmetics, saved.CardEntries);
         working.SetRuneOrder(NativeDeckRunes.Order(saved.Hero, saved.Cards));
         working.SortOrder = rank;
         // A removed skin leaves the skin id behind with HeroOverridden false; project the saved cosmetics exactly.
         working.HeroCardID = expected.Hero; working.HeroOverridden = expected.HeroOverridden;
+        working.UIHeroOverrideCardID = expected.UIHeroOverride; working.UIHeroOverridePremium = expected.UIHeroOverridePremium;
         working.CosmeticCoinID = expected.CosmeticCoin; working.RandomCoinUseFavorite = expected.RandomCoinUseFavorite;
         working.CardBackID = expected.CardBack; working.RandomHeroUseFavorite = expected.RandomHeroUseFavorite;
         working.PetID = expected.Pet; working.PetVariantID = expected.PetVariant; working.RandomPetUseFavorite = expected.RandomPetUseFavorite;
@@ -190,12 +191,17 @@ internal static partial class NativeUIProbe
         CopyHeader(expected, header);
     }
 
-    internal static NetCache.DeckHeader ExpectedHeader(long id, LocalDeck deck, string name, long rank, LocalDeckCosmetics cosmetics = null)
+    internal static NetCache.DeckHeader ExpectedHeader(long id, LocalDeck deck, string name, long rank, LocalDeckCosmetics cosmetics = null,
+        System.Collections.Generic.IReadOnlyList<LocalDeckCard> entries = null)
     {
         RuneType[] runes = NativeDeckRunes.Order(deck.Hero, deck.CardIds);
         int? random = cosmetics != null && cosmetics.RandomCardBack ? RandomCardBackId() : null;
+        string uiHeroOverride = LocalDecks.PrebuiltDeckHeroOverride(deck.CardIds);
+        TAG_PREMIUM uiHeroOverridePremium = uiHeroOverride != null && entries != null && entries.Count == 1
+            ? (TAG_PREMIUM)entries[0].Premium : TAG_PREMIUM.NORMAL;
         return new NetCache.DeckHeader {
             ID = id, Name = name, Hero = cosmetics?.HeroSkin ?? deck.Hero, HeroPower = deck.Hero + "bp",
+            UIHeroOverride = uiHeroOverride, UIHeroOverridePremium = uiHeroOverridePremium,
             HeroOverridden = cosmetics?.HeroSkin != null, RandomHeroUseFavorite = cosmetics?.RandomHeroUseFavorite ?? false,
             CosmeticCoin = cosmetics?.Coin is int coin && !string.IsNullOrEmpty(NativeMatch.NativeCoinCard(coin)) ? cosmetics.Coin : null, RandomCoinUseFavorite = cosmetics?.RandomCoinUseFavorite ?? true,
             Type = DeckType.NORMAL_DECK, CardBack = random ?? cosmetics?.CardBack, FormatType = deck.IsClassic ? FormatType.FT_CLASSIC : deck.IsWild ? FormatType.FT_WILD : FormatType.FT_STANDARD, SortOrder = rank,
@@ -338,6 +344,13 @@ internal static partial class NativeUIProbe
                 ProjectMissingDraftCards(native, recipe, true);
                 ProjectSideboards(native, recipe.Sideboards);
                 RefreshCraftingOwnership(native, new[] { cardId });
+                string uiHero = LocalDecks.PrebuiltDeckHeroOverride(recipe.Cards);
+                if (uiHero != null)
+                {
+                    native.UIHeroOverrideCardID = uiHero;
+                    native.UIHeroOverridePremium = recipe.CardEntries.Count == 1
+                        ? (TAG_PREMIUM)recipe.CardEntries[0].Premium : TAG_PREMIUM.NORMAL;
+                }
             }
         }
         CollectionDeckTray.Get()?.GetCardsContent()?.UpdateCardList();
@@ -429,6 +442,13 @@ internal static partial class NativeUIProbe
             ? deck.FindPrimaryFabledCardSlot(definition) ?? slot : slot;
     }
 
+    private static bool ValidUIHeroOverride(CollectionDeck deck)
+    {
+        string expected = LocalDecks.PrebuiltDeckHeroOverride(deck.GetCardsWithCardID());
+        if (expected == null) return string.IsNullOrEmpty(deck.UIHeroOverrideCardID);
+        return string.IsNullOrEmpty(deck.UIHeroOverrideCardID) || deck.UIHeroOverrideCardID == expected;
+    }
+
     private static bool SupportedNativeEnvelope(CollectionDeck deck) => deck != null
         && deck.Type == DeckType.NORMAL_DECK
         && (deck.FormatType == FormatType.FT_STANDARD || deck.FormatType == FormatType.FT_CLASSIC
@@ -436,18 +456,18 @@ internal static partial class NativeUIProbe
         && deck.SourceType == DeckSourceType.DECK_SOURCE_TYPE_NORMAL
         && (!deck.HeroOverridden || LocalDecks.PlayerHeroes.Contains(NativeBaseHero(deck)))
         && deck.CreatedFromShareableDeck == null && SupportedSideboards(deck)
-        && string.IsNullOrEmpty(deck.UIHeroOverrideCardID)
+        && ValidUIHeroOverride(deck)
         && deck.GetSlots().All(slot => slot != null);
 
     private static bool SameFixedPersonalEnvelope(CollectionDeck first, CollectionDeck second) =>
-        // Card back, hero skin, format convert (Standard <-> Wild) and the random-hero toggle may change on a personal deck.
+        // Card back, hero skin, format convert (Standard <-> Wild), Whizbang/Zayle UI hero override and the random-hero toggle may change on a personal deck.
         first != null && second != null && first.ID == second.ID && first.Type == second.Type
         && NativeBaseHero(first) == NativeBaseHero(second)
         && first.NeedsName == second.NeedsName && first.SeasonId == second.SeasonId
         && first.BrawlLibraryItemId == second.BrawlLibraryItemId
         && (first.FormatType == second.FormatType || (LocalDecks.WildEnabled && first.FormatType != FormatType.FT_CLASSIC && second.FormatType != FormatType.FT_CLASSIC))
-        && first.SourceType == second.SourceType && first.UIHeroOverrideCardID == second.UIHeroOverrideCardID
-        && first.UIHeroOverridePremium == second.UIHeroOverridePremium && first.Locked == second.Locked
+        && first.SourceType == second.SourceType && ValidUIHeroOverride(first) && ValidUIHeroOverride(second)
+        && first.Locked == second.Locked
         && (first.GetRuneOrder().SequenceEqual(second.GetRuneOrder())
             || NativeBaseHero(first) == "HERO_11" && NativeBaseHero(second) == "HERO_11"
                 && NativeDeckRunes.Compatible("HERO_11", first.GetCardsWithCardID(), first.GetRuneOrder()))

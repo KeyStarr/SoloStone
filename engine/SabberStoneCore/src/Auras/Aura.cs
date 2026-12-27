@@ -597,7 +597,7 @@ namespace SabberStoneCore.Auras
 			// Remove enchantments from applied entities
             if (Type == AuraType.CONTROLLER && EnchantmentCard != null && effects.Length == 0)
                 AppliedEntityIdCollection.ForEach(Game.IdEntityDic, (id, entities) => ((Enchantment)entities[id]).Remove());
-			else if (EnchantmentCard != null && (Game.History || EnchantmentCard.Power.Trigger != null))
+			else if (EnchantmentCard != null && (Game.History || EnchantmentCard.Power.Trigger != null || EnchantmentCard.Power.RetainEnchantmentActor))
 			{
 				AppliedEntityIdCollection.ForEach(_ownerId, Game.IdEntityDic,
 					(id, ownerId, idDict) =>
@@ -662,7 +662,7 @@ namespace SabberStoneCore.Auras
 						PowerHistoryBuilder.TagChange(entity.Id, Effects[i].Tag, entity[Effects[i].Tag]));
 			}
 
-			if (EnchantmentCard != null && (Game.History || EnchantmentCard.Power.Trigger != null))
+			if (EnchantmentCard != null && (Game.History || EnchantmentCard.Power.Trigger != null || EnchantmentCard.Power.RetainEnchantmentActor))
 			{
 				int cardId = EnchantmentCard.AssetId;
 				List<Enchantment> enchantments = entity.AppliedEnchantments;
@@ -736,7 +736,7 @@ namespace SabberStoneCore.Auras
 			}
 			
 
-			if (EnchantmentCard != null && ((Game.History /*&& _tempList == null*/) || EnchantmentCard.Power.Trigger != null))
+			if (EnchantmentCard != null && ((Game.History /*&& _tempList == null*/) || EnchantmentCard.Power.Trigger != null || EnchantmentCard.Power.RetainEnchantmentActor))
 			{
 				Enchantment instance = Enchantment.GetInstance(entity.Controller, Owner, entity, in EnchantmentCard);
 				EnchantmentCard.Power.Trigger?.Activate(instance);
@@ -791,6 +791,9 @@ namespace SabberStoneCore.Auras
 					break;
 				case AuraType.HERO:
 					Renew(Owner.Controller.Hero);
+					break;
+				case AuraType.ATTACHED:
+					if (((Enchantment)Owner).Target is IPlayable attached) Renew(attached);
 					break;
 				case AuraType.SELF:
 					Renew(Owner);

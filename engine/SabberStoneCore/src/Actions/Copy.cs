@@ -227,6 +227,7 @@ namespace SabberStoneCore.Actions
 
             if (source.Card.Shatter != null) ShatterRules.CopyState(source, copiedEntity);
             if (source.Card.HandProgress != null) HandProgressRules.CopyState(source, copiedEntity);
+            if (InfuseRules.HasInfuse(source.Card)) InfuseRules.CopyState(source, copiedEntity);
 
 			if (HeraldRules.IsSoldier(source.Card))
             {

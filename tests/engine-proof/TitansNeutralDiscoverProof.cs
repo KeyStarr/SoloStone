@@ -27,15 +27,25 @@ internal static class TitansNeutralDiscoverProof
         Check(g.TryAnswer(new DecisionAnswer(d.Id,d.ControllerId,new[]{id}),out var error),error);
         return c.HandZone.Last(x=>x.Card.Id==card.Id);
     }
+    private static int PlainHandCost(Game g,Controller c,IPlayable p)
+    {
+        if(p.AppliedEnchantments?.Any(e=>e.Card.Id=="TTN_076e")!=true&&p.Cost==p.Card.Cost)return p.Cost;
+        var clone=g.Clone();var owner=clone.Player1.Id==c.Id?clone.Player1:clone.Player2;
+        var existing=(IPlayable)clone.IdEntityDic[p.Id];
+        Generic.RemoveFromZone(owner,existing);
+        var plain=Generic.DrawCard(owner,p.Card);
+        clone.DeathProcessingAndAuraUpdate();
+        return plain.Cost;
+    }
     internal static void Run()
     {
         foreach(bool history in new[]{false,true})
         {
             var g=New(history);var c=g.Player1;c.Hero.Damage=10;Play(c,"TTN_039");Check(c.Hero.Damage==10&&c.HandZone.Any(p=>p.Card[GameTag.SPELL_SCHOOL]==5),"Watcher Holy");
             c.UsedMana=0;var watcher=Hold(c,"TTN_039");Check(g.Process(ForgeCardTask.Any(c,watcher))&&g.Process(PlayCardTask.Any(c,watcher))&&c.Hero.Damage==4,"Forged Watcher heals");
-            g=New(history);c=g.Player1;Play(c,"TTN_076");var normal=Choose(g,c);Check(normal.Card.Type==CardType.SPELL&&normal.Cost==normal.Card.Cost,"normal Guide");
+            g=New(history);c=g.Player1;Play(c,"TTN_076");var normal=Choose(g,c);Check(normal.Card.Type==CardType.SPELL&&(!history||normal.AppliedEnchantments?.Any(e=>e.Card.Id=="TTN_076e")!=true)&&normal.Cost==PlainHandCost(g,c,normal),"normal Guide");
             c.UsedMana=0;var guide=Hold(c,"TTN_076");Check(g.Process(ForgeCardTask.Any(c,guide))&&g.Process(PlayCardTask.Any(c,guide)),"Forged Guide");
-            var discounted=Choose(g,c);Check(discounted.Card.Type==CardType.SPELL&&discounted.Cost==Math.Max(0,discounted.Card.Cost-3),"discounted Guide");
+            var discounted=Choose(g,c);Check(discounted.Card.Type==CardType.SPELL&&(!history||discounted.AppliedEnchantments?.Any(e=>e.Card.Id=="TTN_076e")==true)&&discounted.Cost==Math.Max(0,PlainHandCost(g,c,discounted)-3),"discounted Guide");
             g=New(history);c=g.Player1;Play(c,"TTN_714");var weapon=Choose(g,c);Check(weapon.Card.Type==CardType.WEAPON,"Golem weapon");
             g=New(history);c=g.Player1;Play(c,"TTN_716");Check(c.HandZone.Count(m=>m.Card.Modular&&m.Cost==Math.Max(0,m.Card.Cost-2))==2,"Behemoth two discounted magnetic");
             g=New(history,CardClass.DEATHKNIGHT);c=g.Player1;CorpseRules.Gain(c,3);Play(c,"YOG_511");var runed=Choose(g,c);Check(runed.Card.Type==CardType.WEAPON&&CorpseRules.Available(c)==0,"Runes spends three corpses");

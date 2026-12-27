@@ -44,6 +44,7 @@ namespace SabberStoneCore.Actions
             card[Residence] = checked(card[Residence] + 1);
             card[PrivateAttachmentTarget] = card.Id;
             card[LastEnd] = 0;
+            if (definition.Mode == HandProgressMode.OwnerDeaths && InfuseRules.ConsumeDeckProgress(card)) return;
             card[GameTag.TAG_SCRIPT_DATA_NUM_1] = definition.Initial;
         }
 

@@ -121,6 +121,10 @@ internal sealed class LocalAchievementPresentation
     {
         switch (packType)
         {
+            case "WILD_WEST": return "Showdown in the Badlands";
+            case "TITANS": return "TITANS";
+            case "RETURN_OF_THE_LICH_KING": return "March of the Lich King";
+            case "SCHOLOMANCE": return "Scholomance Academy";
             case "DALARAN": return "Rise of Shadows";
             case "ULDUM": return "Saviors of Uldum";
             case "LOOTAPALOOZA": return "Kobolds & Catacombs";

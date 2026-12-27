@@ -117,8 +117,9 @@ internal static class TitansHunterWarlockDemonHunterProof
         var g=Fixture();var p=g.Player1;Play(g,p,"TTN_845");var offers=DiscoverRealProof.Offers(g);var pick=offers.FirstOrDefault(x=>!GoesToSecretZone(x))??offers.First();DiscoverRealProof.Answer(g,pick.Id);
         var copies=p.DeckZone.Where(x=>x[GameTag.CASTSWHENDRAWN]==1&&x.Card.Id==pick.Card.Id).ToArray();
         Core2026Proof.Check(copies.Length==2,"Runic creates two marked physical deck copies");Generic.Draw(p,copies[0]);
-        var castZone=GoesToSecretZone(copies[0])?(object)p.SecretZone:p.GraveyardZone;
-        Core2026Proof.Check(copies[0].Zone==castZone&&copies[1].Zone==p.DeckZone,"Runic draw casts only marked copy");
+        var expectedZone = GoesToSecretZone(copies[0]) ? Zone.SECRET : Zone.GRAVEYARD;
+        Core2026Proof.Check(copies[0].Zone?.Type == expectedZone && copies[1].Zone == p.DeckZone,
+            $"Runic draw casts only marked copy (pick={pick.Card.Id}, c0={copies[0].Zone?.Type}, c1={copies[1].Zone?.Type}, deckTop={p.DeckZone.LastOrDefault()?.Card.Id})");
     }
     private static void Prison()
     {

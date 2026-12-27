@@ -149,6 +149,7 @@ internal static class NativeAdventureShell
                 SetLocText(data, "COMPLETE_BANNER_TEXT", definition.Client.CompleteBanner);
 
             EnsureScenarioRecord(definition);
+            EnsureGuestHeroRecords(definition);
             if (hydratedAdventures.Add(definition.Client.Adventure))
                 log?.LogInfo("RUNMODE shell registered adventure=" + definition.Client.Adventure + " (" + definition.Id
                     + ") scenario=" + definition.Client.Scenario + " wing=" + definition.Client.Wing
@@ -167,6 +168,46 @@ internal static class NativeAdventureShell
         scenario.SetVar("PLAYERS", 2);
         scenario.SetVar("SORT_ORDER", 1);
         GameDbf.Scenario.AddRecord(scenario);
+    }
+
+    // Synthesize GuestHero + AdventureGuestHeroes DBF rows for multi-hero guest-hero brawls (e.g. Blackrock Crash 574
+    // with 5 E.V.I.L. villains, Road to Northrend 600 with 4 Explorers) whose DBF tables have zero guest-hero rows.
+    private static void EnsureGuestHeroRecords(RunDefinition definition)
+    {
+        if (definition.Client.SkipHeroSelect || definition.Classes.Count <= 1
+            || !definition.Classes.All(c => !string.IsNullOrEmpty(c.Hero)))
+            return;
+        if (GameDbf.GuestHero == null || GameDbf.AdventureGuestHeroes == null) return;
+        if (GameDbf.AdventureGuestHeroes.HasRecord(r => r.AdventureId == definition.Client.Adventure)) return;
+
+        int idBase = 1_890_000_000 + definition.Client.Adventure * 100;
+        int sortOrder = 0;
+        foreach (RunClassStart start in definition.Classes)
+        {
+            int cardDbId = GameUtils.TranslateCardIdToDbId(start.Hero);
+            if (cardDbId <= 0) continue;
+            sortOrder++;
+            int synthId = idBase + sortOrder;
+
+            GuestHeroDbfRecord guest = GameDbf.GuestHero.GetRecord(r => r.CardId == cardDbId);
+            if (guest == null)
+            {
+                guest = new GuestHeroDbfRecord();
+                guest.SetID(synthId);
+                SetLocText(guest, "NAME", GuestHeroName(start) ?? start.Class);
+                guest.SetVar("CARD_ID", cardDbId);
+                guest.SetVar("UNLOCK_EVENT", 0);
+                GameDbf.GuestHero.AddRecord(guest);
+            }
+
+            var link = new AdventureGuestHeroesDbfRecord();
+            link.SetID(synthId);
+            link.SetVar("ADVENTURE_ID", definition.Client.Adventure);
+            link.SetVar("WING_ID", definition.Client.Wing);
+            link.SetVar("GUEST_HERO_ID", guest.ID);
+            link.SetVar("SORT_ORDER", sortOrder);
+            GameDbf.AdventureGuestHeroes.AddRecord(link);
+        }
     }
 
     private static void SetLocText(DbfRecord record, string column, string text)
@@ -243,6 +284,16 @@ internal static class NativeAdventureShell
             var config = AdventureConfig.Get();
             if (config == null) return;
             RunDefinition def = RunCatalog.ForAdventure((int)config.GetSelectedAdventure());
+            if (def != null && def.Classes.Count > 1 && SoloBrawlAchievements.IsMode(def.Id))
+            {
+                if ((bool)fieldIsRunActive.GetValue(__instance) || methodShouldShowRunCompleted?.Invoke(__instance, null) is true)
+                {
+                    var run = LocalLadder.Profile?.RunOf(def);
+                    var selected = def.Classes.FirstOrDefault(c => c.Hero == run?.Hero && c.Hero != null);
+                    if (selected != null) RefreshFixedHeroKillCounter(__instance, def, selected);
+                }
+                return;
+            }
             if (def == null || !def.Client.SkipHeroSelect || def.Classes.Count != 1 || def.Classes[0].Hero == null) return;
             RunClassStart start = def.Classes[0];
             int heroDbId = GameUtils.TranslateCardIdToDbId(start.Hero);
@@ -280,6 +331,9 @@ internal static class NativeAdventureShell
         catch (Exception error) { log?.LogWarning("RUNMODE shell fixed-hero idle tray setup failed: " + error.Message); }
     }
 
+    private static string GuestHeroName(RunClassStart start) => ClientBridge.ClientKnowsCard(start.Hero)
+        ? DefLoader.Get()?.GetEntityDef(NativeMatch.TransportCardId(start.Hero))?.GetName() : null;
+
     private static void RefreshFixedHeroKillCounter(AdventureDungeonCrawlDisplay display, RunDefinition def, RunClassStart start)
     {
         if (fieldBossKillCounter == null) return;
@@ -305,12 +359,12 @@ internal static class NativeAdventureShell
         if (fieldNotCompleteHeader == null) return;
         object header = fieldNotCompleteHeader.GetValue(counter);
         if (header == null) return;
-        string heroName = ClientBridge.ClientKnowsCard(start.Hero)
-            ? DefLoader.Get()?.GetEntityDef(NativeMatch.TransportCardId(start.Hero))?.GetName() : null;
+        string heroName = GuestHeroName(start);
         if (string.IsNullOrEmpty(heroName)) return;
-        int space = heroName.IndexOf(' ');
-        string shortName = space > 0 ? heroName.Substring(0, space) : heroName;
-        AccessTools.PropertySetter(header.GetType(), "Text")?.Invoke(header, new object[] { "Bosses Defeated\nas " + shortName });
+        string displayName = def.Client.SkipHeroSelect && heroName.IndexOf(' ') is int space && space > 0
+            ? heroName.Substring(0, space)
+            : heroName;
+        AccessTools.PropertySetter(header.GetType(), "Text")?.Invoke(header, new object[] { "Bosses Defeated\nas " + displayName });
     }
 
     // Runtime portrait fallback when an event boss card's portrait asset ref did not resolve in the installed client

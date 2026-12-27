@@ -648,7 +648,7 @@ internal static partial class NativeUIProbe
         LocalCustomDeck saved = Profile.GetDraft(id);
         LocalDeck deck = saved == null ? decks[id] : LocalProfile.LedgerDeck(saved.Name, saved.Hero, saved.Cards, saved.Sideboards, false, saved.Format);
         return ExpectedHeader(id, deck, saved == null ? "Loaner: " + deck.Name : saved.Name, ExpectedRanks()[id],
-            saved == null ? null : Profile.DeckCosmetics(id));
+            saved == null ? null : Profile.DeckCosmetics(id), saved?.CardEntries);
     }
 
     private static bool ExactProjectedHeader(long id)
@@ -687,7 +687,9 @@ internal static partial class NativeUIProbe
             && deck.CosmeticCoinID == expected.CosmeticCoin && deck.RandomCoinUseFavorite == expected.RandomCoinUseFavorite
             && deck.RandomHeroUseFavorite == expected.RandomHeroUseFavorite && deck.SeasonId == expected.SeasonId
             && deck.BrawlLibraryItemId == expected.BrawlLibraryItemId && deck.NeedsName == expected.NeedsName
-            && deck.SortOrder == expected.SortOrder && deck.UIHeroOverridePremium == expected.UIHeroOverridePremium
+            && deck.SortOrder == expected.SortOrder
+            && string.Equals(deck.UIHeroOverrideCardID ?? "", expected.UIHeroOverride ?? "", StringComparison.Ordinal)
+            && deck.UIHeroOverridePremium == expected.UIHeroOverridePremium
             && deck.PetID == expected.Pet && deck.PetVariantID == expected.PetVariant
             && deck.RandomPetUseFavorite == expected.RandomPetUseFavorite && deck.Locked == expected.Locked
             && deck.GetRuneOrder().SequenceEqual(new[] { expected.Rune1, expected.Rune2, expected.Rune3 });

@@ -179,6 +179,7 @@ namespace SabberStoneCore.Model
 						case GameTag.SECRET:
 							IsSecret = true;
 							break;
+						case Actions.QuestRules.QuestlineTag when tag.TagValue != 0:
 						case GameTag.SIDEQUEST when tag.TagValue != 0:
 						case GameTag.QUEST:
 							IsQuest = true;
