@@ -117,7 +117,11 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(105585, "PVPDR_SCH_Passive22e3", card => DuelsCards.Enchant(card, Effects.Attack_N(1)));
             DormantRules.RegisterHelperAwaken("PVPDR_SCH_Passive22e2", new CustomTask((g, c, s, t, stack) => {
                 if (s is Minion awakened && !awakened.IsDead)
+                {
                     DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive22e3", awakened, awakened);
+                    awakened.HasDeathrattle = awakened.Card.Deathrattle
+                        || (awakened.AppliedEnchantments?.Any(e => e.Power?.DeathrattleTask != null) ?? false);
+                }
             }));
             register(65743, "PVPDR_SCH_Passive22e2", card => {
                 card.Power = new Power {

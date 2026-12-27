@@ -48,12 +48,13 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
 
             // Party Portal (1, 0/10): Whenever you cast a spell, summon a random minion of the same Cost.
             register(65751, "PVPDR_SCH_Active08", card => {
+                card.ConsumesHistory = true;
                 card.Power = new Power {
                     Trigger = new Trigger(TriggerType.CAST_SPELL) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (c.BoardZone.IsFull || !((t ?? g.CurrentEventData?.EventSource) is Spell cast)) return;
-                            int cost = Math.Max(0, cast.Cost);
+                            int cost = Math.Max(0, DuelsCards.PlayedCost(cast));
                             var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == cost);
                             var picked = DuelsCards.PickOne(g, pool);
                             if (picked != null) DuelsCards.Summon(c, picked, s);

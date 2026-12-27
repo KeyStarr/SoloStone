@@ -205,11 +205,24 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     Trigger = new Trigger(TriggerType.DEATH) {
                         TriggerSource = TriggerSource.MINIONS,
+                        FastExecution = true,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (!((t ?? g.CurrentEventData?.EventSource) is Minion dead)) return;
                             int pos = dead.LastBoardPosition;
-                            foreach (var m in c.BoardZone.Interactable.Where(x => !x.IsDead && (x.ZonePosition == pos - 1 || x.ZonePosition == pos)).ToList())
-                                if (m.Id != dead.Id) DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive19e2", s, m);
+                            var gone = g.DeadMinions
+                                .Where(d => d.Controller == c && d.Zone != c.BoardZone)
+                                .Select(d => d.LastBoardPosition)
+                                .OrderBy(p => p)
+                                .ToList();
+                            int OrigPos(Minion m)
+                            {
+                                int p = m.ZonePosition;
+                                for (int i = 0; i < gone.Count; i++)
+                                    if (gone[i] <= p) p++;
+                                return p;
+                            }
+                            foreach (var m in c.BoardZone.Interactable.Where(x => x.Id != dead.Id && !x.IsDead && !x.ToBeDestroyed && Math.Abs(OrigPos(x) - pos) == 1).ToList())
+                                DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive19e2", s, m);
                         })
                     }
                 };
@@ -248,21 +261,22 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(65746, "PVPDR_SCH_Passive23", card => Passive(card, s => PlayerEnchant(s, "PVPDR_SCH_Passive23e")));
 
             // Sandy Surprise: After you play a minion that costs 3 or less, give it Stealth.
-            register(65778, "PVPDR_SCH_Passive32e2", card => DuelsCards.Enchant(card, new Effect(GameTag.STEALTH, EffectOperator.SET, 1)));
+            register(65778, "PVPDR_SCH_Passive32e2", card => DuelsCards.Enchant(card, Effects.StealthEff));
             register(65777, "PVPDR_SCH_Passive32e", card => {
+                card.ConsumesHistory = true;
                 card.Power = new Power {
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if ((t ?? g.CurrentEventData?.EventSource) is Minion m && !m.IsDead
-                                && (m[RepeatRules.PlayedCost] > 0 ? m[RepeatRules.PlayedCost] : m.Cost) <= 3)
+                                && DuelsCards.PlayedCost(m) <= 3)
                                 DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Passive32e2", s, m);
                         })
                     }
                 };
                 DuelsCards.Plain(card);
             });
-            register(65776, "PVPDR_SCH_Passive32", card => Passive(card, s => PlayerEnchant(s, "PVPDR_SCH_Passive32e")));
+            register(65776, "PVPDR_SCH_Passive32", card => { card.ConsumesHistory = true; Passive(card, s => PlayerEnchant(s, "PVPDR_SCH_Passive32e")); });
 
             // Starving: After the first time a friendly Beast dies in your turn, draw a card.
             register(65784, "PVPDR_SCH_Passive36e", card => {

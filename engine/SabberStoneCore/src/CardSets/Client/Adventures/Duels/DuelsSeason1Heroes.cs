@@ -228,9 +228,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(66733, "PVPDR_DMF_Hunterp1", card => {
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        var drs = c.BoardZone.Interactable.Where(m => !m.IsDead && (m.Card.Deathrattle || m[GameTag.DEATHRATTLE] == 1)).ToList();
+                        var drs = c.BoardZone.Interactable.Where(m => !m.IsDead && m.HasDeathrattle).ToList();
                         var picked = DuelsCards.PickOne(g, drs);
-                        if (picked != null) picked.ActivateTask(PowerActivation.DEATHRATTLE, null, 0, s as IPlayable, fromDeath: false);
+                        if (picked != null) new ActivateDeathrattleTask(EntityType.TARGET).Process(g, c, s, picked, stack);
                     })
                 };
                 DuelsCards.Plain(card);
@@ -278,10 +278,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         int count = DuelsCards.ScriptCount(s, 1);
                         for (int i = 0; i < count; i++)
                         {
-                            var drs = c.BoardZone.Interactable.Where(m => !m.IsDead && (m.Card.Deathrattle || m[GameTag.DEATHRATTLE] == 1)).ToList();
+                            var drs = c.BoardZone.Interactable.Where(m => !m.IsDead && m.HasDeathrattle).ToList();
                             var picked = DuelsCards.PickOne(g, drs);
                             if (picked == null) break;
-                            picked.ActivateTask(PowerActivation.DEATHRATTLE, null, 0, s as IPlayable, fromDeath: false);
+                            new ActivateDeathrattleTask(EntityType.TARGET).Process(g, c, s, picked, stack);
                         }
                     })
                 };
@@ -640,7 +640,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             });
 
             // Vile Concoction (2): Give a minion Poisonous. Combo: Add a Toxin to your hand.
-            register(68555, "PVPDR_YOP_RogueP1e", card => DuelsCards.OneTurnEnchant(card, new Effect(GameTag.STEALTH, EffectOperator.SET, 1)));
+            register(68555, "PVPDR_YOP_RogueP1e", card => DuelsCards.OneTurnEnchant(card, Effects.StealthEff));
             register(67424, "PVPDR_YOP_RogueP1", card => {
                 card.SetPlayRequirements(new Dictionary<PlayReq, int> {
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }
@@ -991,13 +991,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
 
             // Zukara the Wild (Druid/Shaman, 5, 4/5): After you play a spell that costs (4) or more, cast it again.
             register(67462, "PVPDR_YOP_DruShaT1", card => {
+                card.ConsumesHistory = true;
                 card.Power = new Power {
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone != c.BoardZone) return;
                             if ((t ?? g.CurrentEventData?.EventSource) is Spell spell
-                                && (spell[RepeatRules.PlayedCost] > 0 ? spell[RepeatRules.PlayedCost] : spell.Cost) >= 4)
+                                && DuelsCards.PlayedCost(spell) >= 4)
                                 DuelsCards.ReplayCard(g, c, s, spell.Card);
                         })
                     }
@@ -1009,7 +1010,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(67492, "PVPDR_YOP_LocPriT1", card => {
                 var copyTask = new CustomTask((g, c, s, t, stack) => {
                     if (s.Zone != c.BoardZone || c.BoardZone.IsFull || g.CurrentPlayer != c) return;
-                    if (g.CurrentEventData?.EventTarget == c.Hero)
+                    if (g.CurrentEventData?.EventTarget == c.Hero && g.CurrentEventData.EventNumber > 0)
                         new SummonCopyTask(EntityType.SOURCE).Process(g, c, s, s as IPlayable, stack);
                 });
                 card.Power = new Power {
@@ -1034,13 +1035,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 DuelsCards.Plain(card);
             });
             register(67448, "PVPDR_YOP_RogMagT1", card => {
+                card.ConsumesHistory = true;
                 card.Power = new Power {
                     Trigger = new Trigger(TriggerType.AFTER_PLAY_CARD) {
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone != c.BoardZone || c.BoardZone.IsFull) return;
                             if (!((t ?? g.CurrentEventData?.EventSource) is Spell spell)) return;
-                            int cost = Math.Max(0, spell.Cost);
+                            int cost = Math.Max(0, DuelsCards.PlayedCost(spell));
                             var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == cost);
                             for (int i = 0; i < 2 && !c.BoardZone.IsFull; i++)
                             {
