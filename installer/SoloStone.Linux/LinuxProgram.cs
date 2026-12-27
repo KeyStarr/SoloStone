@@ -475,7 +475,7 @@ Options:
             } catch { }
             try {
                 string spacePath=Directory.Exists(installDir)?installDir:home;
-                result.FreeBytes=new DriveInfo(spacePath).AvailableFreeSpace;
+                result.FreeBytes=FsOps.DriveFor(spacePath).AvailableFreeSpace;
             } catch { }
             if(config!=null) {
                 try {

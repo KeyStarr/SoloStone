@@ -11,6 +11,7 @@ static partial class Program
     static void SteamDeckTests(string temp) {
         string root = Path.Combine(temp, "deck-suite");
         Directory.CreateDirectory(root);
+        Check(FsOps.DriveFor(Path.Combine(root, "nonexistent", "child")).AvailableFreeSpace > 0, "FsOps.DriveFor resolves non-existent child path to its real mount");
         ProtonRuntimeTests(root);
         ProtonPrefixTests(root);
         PendingSaveAndUpdateInPlaceTests(root);

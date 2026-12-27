@@ -348,12 +348,9 @@ namespace SoloStone
                 plan.RequiredBytes=required;
 
                 try {
-                    var rootPath=Path.GetPathRoot(full);
-                    if(!string.IsNullOrEmpty(rootPath)) {
-                        var drive=new DriveInfo(rootPath);
-                        plan.FreeBytes=drive.AvailableFreeSpace;
-                        plan.DriveFormat=drive.DriveFormat;
-                    }
+                    var drive=FsOps.DriveFor(full);
+                    plan.FreeBytes=drive.AvailableFreeSpace;
+                    plan.DriveFormat=drive.DriveFormat;
                 } catch(Exception e) when(e is IOException || e is ArgumentException || e is UnauthorizedAccessException) {
                     plan.Problem="Could not read available space for that destination.";
                     return plan;

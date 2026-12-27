@@ -157,6 +157,19 @@ namespace SoloStone
             Directory.Delete(path,true);
         }
         public static string Hex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-","");
+        // On Unix, Path.GetPathRoot returns "/" even when path sits on another mount (e.g. SteamOS /home vs rootfs,
+        // or /Volumes/<USB> on macOS). Walk up to the nearest existing directory so DriveInfo queries the real mount.
+        public static DriveInfo DriveFor(string path) {
+            string full = Path.GetFullPath(path);
+            if (Path.DirectorySeparatorChar == '\\') return new DriveInfo(Path.GetPathRoot(full));
+            string cur = full;
+            while (!string.IsNullOrEmpty(cur) && !Directory.Exists(cur)) {
+                string parent = Path.GetDirectoryName(cur);
+                if (string.Equals(parent, cur, StringComparison.Ordinal)) break;
+                cur = parent;
+            }
+            return new DriveInfo(string.IsNullOrEmpty(cur) ? "/" : cur);
+        }
         // Copies through one SHA-256 and returns the source hash. Cancelling leaves a partial target for the caller's stage to remove.
         public static string CopyHashed(string source,string target,CancellationToken cancel,Action<long> copied=null) {
             Safety.NoLinks(source); Safety.NoLinks(target);

@@ -230,7 +230,7 @@ namespace SoloStone
                 plan.CurrentClientBytes = FolderSize(record.Client);
                 var existingBackup = BackupInfo(root);
                 plan.ExistingBackupBytes = existingBackup != null ? FolderSize(existingBackup.BackupPath) : 0;
-                plan.FreeBytes = freeBytesOverride ?? new DriveInfo(Path.GetPathRoot(record.Client)).AvailableFreeSpace;
+                plan.FreeBytes = freeBytesOverride ?? FsOps.DriveFor(record.Client).AvailableFreeSpace;
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException || e is ArgumentException)
             { plan.Problem = Messages.Friendly(e); return plan; }
@@ -341,7 +341,7 @@ namespace SoloStone
             long existingBackupBytes = Directory.Exists(backup) && InstallRecord.OwnsCopy(backup, record.InstallId) ? FolderSize(backup) : 0;
             if (Directory.Exists(backup) && !InstallRecord.OwnsCopy(backup, record.InstallId))
                 throw new InvalidOperationException("A folder named " + Path.GetFileName(backup) + " already exists and SoloStone does not own it.");
-            long freeBytes = o.FreeBytesOverride ?? new DriveInfo(Path.GetPathRoot(record.Client)).AvailableFreeSpace;
+            long freeBytes = o.FreeBytesOverride ?? FsOps.DriveFor(record.Client).AvailableFreeSpace;
             var space = EvaluateSpace(requiredBytes, freeBytes, currentBytes, existingBackupBytes);
             if (space.Kind == UpgradeSpaceKind.Insufficient)
                 throw new InvalidOperationException("Not enough available space even after replacing your old copy: free up at least " + Gb(space.Shortfall) + " and try again.");

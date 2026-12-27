@@ -56,7 +56,7 @@ namespace SoloStone
                     f.RequiredBytes=files.Sum(p=>new FileInfo(p).Length)+Headroom;
                     f.LongestRelative=files.Select(p=>p.Length-source.Length-1).DefaultIfEmpty(0).Max();
                 }
-                f.FreeBytes=new DriveInfo(Path.GetPathRoot(full)).AvailableFreeSpace;
+                f.FreeBytes=FsOps.DriveFor(full).AvailableFreeSpace;
             }
             catch(InvalidOperationException e) { f.LinkProblem=e.Message; }
             catch(IOException) { f.LinkProblem="That folder could not be read. Choose another folder."; }

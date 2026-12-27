@@ -205,7 +205,7 @@ namespace SoloStone
                     = sshModeCombo.Visible = sshSavesBox.Visible = sshActionBar.Visible = isSsh;
                 passBox.Visible = isSsh && !model.UseKey;
                 keyRow.Visible = isSsh && model.UseKey;
-                remoteSummary.Visible = isSsh && model.RemoteSummaryText.Length != 0;
+                remoteSummary.Visible = isSsh && model.RemoteSummaryText.Length != 0 && model.SuccessText != model.RemoteSummaryText;
                 remoteSummary.SetText(model.RemoteSummaryText);
                 copySshCmd.Enabled = free;
                 hostBox.Enabled = portBox.Enabled = userBox.Enabled = useKeyBox.Enabled = passBox.Enabled = keyRow.Box.Enabled = keyRow.Action.Enabled = sshModeCombo.Enabled = sshSavesBox.Enabled = free;

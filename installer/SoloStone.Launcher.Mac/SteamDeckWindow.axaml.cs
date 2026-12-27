@@ -17,13 +17,14 @@ namespace SoloStone
         readonly SteamDeckModel model = new SteamDeckModel();
         readonly SteamDeckRunner runner;
         CancellationTokenSource cts;
-        bool updating;
+        bool updating = true;
 
         public SteamDeckWindow() : this(new MacLauncherBackend().SteamDeckOps()) { }
 
         public SteamDeckWindow(ISteamDeckOps ops)
         {
             InitializeComponent();
+            updating = false;
             runner = new SteamDeckRunner(model, ops, a => Dispatcher.UIThread.Post(() => { a(); Render(); }));
             Closing += (_, e) => { if (!model.CanClose) e.Cancel = true; };
             Opened += (_, _) =>
@@ -301,6 +302,7 @@ namespace SoloStone
 
         void Render()
         {
+            if (BundleNoticePanel == null) return;
             updating = true;
             try
             {
@@ -328,7 +330,7 @@ namespace SoloStone
                 ProbeButton.IsEnabled = model.CanProbe;
                 DeployButton.IsEnabled = model.CanDeploySsh;
                 DeployButton.Content = model.EffectiveSshMode == SteamDeckDeployMode.UpdateOnly ? "Update Steam Deck" : "Deploy to Steam Deck";
-                RemoteSummaryText.IsVisible = !string.IsNullOrEmpty(model.RemoteSummaryText);
+                RemoteSummaryText.IsVisible = !string.IsNullOrEmpty(model.RemoteSummaryText) && model.SuccessText != model.RemoteSummaryText;
                 RemoteSummaryText.Text = model.RemoteSummaryText;
 
                 ExportPathBox.IsEnabled = BrowseExportButton.IsEnabled = free;
