@@ -83,6 +83,7 @@ namespace SabberStoneCore.Actions
 				// Pay Phase
 				if (!CostRules.CommitPayment(c, source, payment))
 					return false;
+                FinaleRules.CapturePlay(source, payment);
                 KindredRules.CommitCostClause(source);
 
 				bool echo = Playable.RepeatsThisTurn(source);
@@ -107,6 +108,7 @@ namespace SabberStoneCore.Actions
 				if (!RemoveFromZone.Invoke(c, source))
                 {
                     OutcastRules.Clear(source);
+                    FinaleRules.FinishPlay(source);
                     return false;
                 }
 
@@ -126,6 +128,8 @@ namespace SabberStoneCore.Actions
                 CopyPlayHistory.Record(c, source);
 				using var historyPlay = game.Facts.Play(source);
                 if (playedFromHand) DiscoverRealRules.PlayCommitted(source);
+                if (playedFromHand && game.State != State.COMPLETE)
+                    CorruptRules.PlayCommitted(c, playedCost);
                 if (game.State == State.COMPLETE)
                 {
                     c.GraveyardZone.Add(source);
@@ -170,7 +174,8 @@ namespace SabberStoneCore.Actions
 						break;
 				}
 
-                if (miniaturizeForms.Count > 0 && game.State != State.COMPLETE)
+                if (miniaturizeForms.Count > 0 && game.State != State.COMPLETE
+                    && !(source is Minion counteredMinion && SecretRules.IsCounteredMinion(counteredMinion)))
                 {
                     // If a Battlecry Discover is pending, defer granting Mini/Giant until ResumeDecisionPlay
                     // so the Mini/Giant does not take the hand slot needed by the Discover pick.
@@ -194,10 +199,12 @@ namespace SabberStoneCore.Actions
 
         private static void FinishCardPlay(Controller c, IPlayable source, bool echo)
         {
+            if (source is Minion m) SecretRules.ClearCounteredMinion(m);
             PayloadRules.FinishPlay(c, source);
             OutcastRules.EndPrimary(source);
             StayInHandRules.Finish(source);
             PoweredAim.FinishPlay(source);
+            FinaleRules.FinishPlay(source);
             CardSets.Client.WildEffectHooks.OnFinishHandPlay?.Invoke(source);
             source[RepeatRules.PlayedCost] = 0;
             var game = c.Game;
@@ -409,13 +416,16 @@ namespace SabberStoneCore.Actions
 
         }
 
-        public static void PlayLocation(Controller controller, Game game, BoardObject location, int position, bool automatic = false)
+        public static void PlayLocation(Controller controller, Game game, BoardObject location, int position, bool automatic = false, bool preserveDurability = false)
         {
             controller.BoardZone.Add(location, position);
             // Uldir starts a fresh rune latch; a new Trigger subtype would change the frozen definition codec's type keys.
             if (location.Card.Id == "BE_780") location.Location = new LocationState { ConditionLocked = true };
-            location[GameTag.HEALTH] = location.Card.Health;
-            location[GameTag.DAMAGE] = 0;
+            if (!preserveDurability)
+            {
+                location[GameTag.HEALTH] = location.Card.Health;
+                location[GameTag.DAMAGE] = 0;
+            }
             location.IsExhausted = false;
             location[GameTag.EXHAUSTED] = 0;
             location[GameTag.LOCATION_ACTION_COOLDOWN] = 0;
@@ -461,12 +471,53 @@ namespace SabberStoneCore.Actions
 						 $"{(zonePosition > -1 ? "position " + zonePosition : "")}.");
 
 				c.NumMinionsPlayedThisTurn++;
+                if (SecretRules.TryCounterMinion(c, game, minion, zonePosition))
+                {
+                    using (game.Resolution.Enter(ResolutionKind.OnPlay))
+                    {
+                        game.TaskQueue.StartEvent();
+                        game.TriggerManager.OnPlayMinionTrigger(minion);
+                        OnPlayTrigger.Invoke(game, minion);
+                    }
+                    OutcastRules.Clear(minion);
+                    minion.Zone?.Remove(minion);
+                    if (minion.Controller != c)
+                    {
+                        minion.Controller = c;
+                        minion[GameTag.CONTROLLER] = c.PlayerId;
+                    }
+                    c.SetasideZone.Add(minion);
+                    game.DeathProcessingAndAuraUpdate();
+                    return true;
+                }
                 if (playedFromHand)
                 {
                     // Fresh Soldiers use printed tier. Realized Soldiers recover the tier Cost cleared on hand exit.
                     HeraldRules.ConfigureSummon(minion, 0);
                     if (HeraldRules.SoldierFactor(minion) > 1)
                         minion.SetCostValue(HeraldRules.TierCost(minion), persistent: false);
+                }
+                Minion okani = null;
+                if (playedFromHand && CardSets.Client.WildEffectHooks.TryCounterPlayedMinion?.Invoke(c, minion, out okani) == true)
+                {
+                    if (game.History)
+                    {
+                        game.PowerHistory.Add(PowerHistoryBuilder.TagChange(minion.Id, GameTag.ZONE, (int)Zone.PLAY));
+                        game.PowerHistory.Add(PowerHistoryBuilder.TagChange(minion.Id, GameTag.ZONE_POSITION, zonePosition + 1));
+                    }
+                    using (game.Resolution.Enter(ResolutionKind.OnPlay))
+                    {
+                        game.TaskQueue.StartEvent();
+                        if (playedFromHand) ImbueRules.RecordUndeadPlay(c, minion);
+                        game.TriggerManager.OnPlayMinionTrigger(minion);
+                        OnPlayTrigger.Invoke(game, minion);
+                    }
+                    if (game.History)
+                        game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, okani.Id, "", 0, minion.Id));
+                    c.GraveyardZone.Add(minion);
+                    if (game.History)
+                        game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+                    return true;
                 }
                 if (playedFromHand) HodirRules.BeforeMinionPlay(c,minion);
                 if (magneticHost != null)
@@ -497,6 +548,21 @@ namespace SabberStoneCore.Actions
 					game.TriggerManager.OnPlayMinionTrigger(minion);
 					OnPlayTrigger.Invoke(game, minion);
 				}
+
+                if (SecretRules.IsCounteredMinion(minion))
+                {
+                    OutcastRules.Clear(minion);
+                    var actualOwner = minion.Controller;
+                    if (minion.Zone == actualOwner.BoardZone) actualOwner.BoardZone.Remove(minion);
+                    if (minion.Controller != c)
+                    {
+                        minion.Controller = c;
+                        minion[GameTag.CONTROLLER] = c.PlayerId;
+                    }
+                    c.SetasideZone.Add(minion);
+                    game.DeathProcessingAndAuraUpdate();
+                    return true;
+                }
 
                 if (magneticHost != null)
                 {
@@ -825,6 +891,7 @@ namespace SabberStoneCore.Actions
 				}
 
                 spell.NativeTags.Remove(FriendlyMinionSpellTarget);
+                CostRules.OnSpellPaymentFinished(c, spell);
 				c.NumSpellsPlayedThisGame++;
 				if (spell.IsSecret)
 					c.NumSecretsPlayedThisGame++;

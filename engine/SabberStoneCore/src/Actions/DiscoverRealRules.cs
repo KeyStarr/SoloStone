@@ -347,9 +347,9 @@ namespace SabberStoneCore.Actions
             {
                 // Apply draw discounts before hand-state processing can retire the chosen entity.
                 using var handEntry = chooser.HandZone.DeferCardStateEntry();
-                Generic.Draw(chooser, real);
-                if (discount != null && real.Zone == chooser.HandZone)
-                    Generic.AddEnchantmentBlock(game, Cards.FromId(discount), (IPlayable)source, real);
+                delivered = Generic.Draw(chooser, real) ?? real;
+                if (discount != null && delivered.Zone == chooser.HandZone)
+                    Generic.AddEnchantmentBlock(game, Cards.FromId(discount), (IPlayable)source, delivered);
                 if (completedDiscover) NotifyCompletionListeners(chooser, delivered);
             }
             else if (action == DiscoverEntityAction.PutOnTop) deck.PutOnTop(real);

@@ -44,6 +44,7 @@ if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return
 if (args.Contains("--stormwind-low-risk-only")) { StormwindLowRiskProof.Run(); return; }
 if (args.Contains("--barrens-ranked-only")) { BarrensRankedSpellsProof.Run(); return; }
 if (args.Contains("--black-temple")) { BlackTempleProof.Run(); return; }
+if (args.Contains("--darkmoon")) { DarkmoonFaireProof.Run(); return; }
 if (args.Contains("--dragons")) { DragonsProof.Run(); return; }
 if (args.Contains("--wild-quick-wins")) { WildQuickWinsProof.Run(); return; }
 if (args.Contains("--barrens-battlecries")) { BarrensBattlecriesProof.Run(); return; }
@@ -720,6 +721,7 @@ UldumProof.Run();
 WildSetsProof.Run();
 WildGreatestHitsProof.Run();
 BlackTempleProof.Run();
+DarkmoonFaireProof.Run();
 DragonsProof.Run();
 WildQuickWinsProof.Run();
 BarrensBattlecriesProof.Run();

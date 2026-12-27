@@ -323,7 +323,7 @@ namespace SabberStoneCore.Model.Zones
 
 			// Remove old Entity
 			RemoveAura(oldEntity);
-			for (int i = 0; i < Auras.Count; i++)
+			for (int i = Auras.Count - 1; i >= 0; i--)
 				Auras[i].EntityRemoved(oldEntity);
 			oldEntity.ActivatedTrigger?.Remove();
 			if (oldEntity.Card.Untouchable && --_untouchableCount == 0)

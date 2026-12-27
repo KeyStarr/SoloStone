@@ -19,6 +19,40 @@ namespace SabberStoneCore.Actions
         private static readonly ConcurrentDictionary<string, Action<Game, Controller, Minion, int>> Effects =
             new ConcurrentDictionary<string, Action<Game, Controller, Minion, int>>(StringComparer.Ordinal);
 
+        [ThreadStatic] private static int _waveDepth;
+        [ThreadStatic] private static System.Collections.Generic.List<(Minion Minion, IPlayable Source, int Dealt)> _deferred;
+
+        /// <summary>
+        /// Defers Frenzy callbacks until the surrounding simultaneous damage batch (AoE or combat) completes,
+        /// while still clearing tag 1637 immediately so each Frenzy triggers at most once.
+        /// </summary>
+        internal static IDisposable EnterWave()
+        {
+            _waveDepth++;
+            return new WaveScope();
+        }
+
+        private sealed class WaveScope : IDisposable
+        {
+            private bool _disposed;
+            public void Dispose()
+            {
+                if (_disposed) return;
+                _disposed = true;
+                if (--_waveDepth != 0) return;
+                var pending = _deferred;
+                _deferred = null;
+                if (pending == null) return;
+                for (int i = 0; i < pending.Count; i++)
+                {
+                    var (minion, source, dealt) = pending[i];
+                    if (minion == null || minion.Zone != minion.Controller.BoardZone) continue;
+                    if (minion.IsSilenced || minion.ToBeDestroyed || minion.Health <= 0) continue;
+                    InvokeEffect(minion, source, dealt);
+                }
+            }
+        }
+
         public static void Register(Card card, Action<Game, Controller, Minion, int> effect)
         {
             if (card == null) throw new ArgumentNullException(nameof(card));
@@ -66,6 +100,19 @@ namespace SabberStoneCore.Actions
             // Check eligibility before clearing; clear before invoking callback to block reentrancy.
             minion[FrenzyTag] = 0;
 
+            if (!Effects.ContainsKey(minion.Card.Id)) return;
+
+            if (_waveDepth > 0)
+            {
+                (_deferred ??= new System.Collections.Generic.List<(Minion, IPlayable, int)>()).Add((minion, source, dealt));
+                return;
+            }
+
+            InvokeEffect(minion, source, dealt);
+        }
+
+        private static void InvokeEffect(Minion minion, IPlayable source, int dealt)
+        {
             if (!Effects.TryGetValue(minion.Card.Id, out var effect)) return;
 
             var game = minion.Game;

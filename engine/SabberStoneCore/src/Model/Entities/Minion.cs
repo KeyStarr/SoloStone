@@ -333,7 +333,7 @@ namespace SabberStoneCore.Model.Entities
             _numAttackThisTurn = 0;
 			_modifiedImmune = false;
 			_modifiedTaunt = null;
-			_modifiedStealth = Card.Stealth;
+			_modifiedStealth = null;
 
 			OngoingEffect?.Remove();
 			Game.OneTurnEffects.RemoveAll(p => p.entityId == Id);

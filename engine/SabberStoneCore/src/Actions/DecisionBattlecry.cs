@@ -17,6 +17,8 @@ namespace SabberStoneCore.Actions
         private const GameTag DecisionDefinition = (GameTag)(31004);
         private const GameTag DecisionEcho = (GameTag)(31005);
         internal const GameTag AutomaticDecisionTag = (GameTag)31007;
+        // Internal controller marker for player-scoped once-per-game Battlecries (e.g. Harth Stonebrew).
+        internal const GameTag OncePerGameHandSwapTag = (GameTag)31495;
         public const GameTag PrivateDecisionOfferTag = (GameTag)(31006);
         // 31008 is live Outcast state; 31009 is reserved for future secret-pick proxies.
         public static bool IsDecisionInternalTag(GameTag tag) => (int)tag >= 31001 && (int)tag <= 31009
@@ -24,8 +26,13 @@ namespace SabberStoneCore.Actions
             || SabberStoneCore.Actions.StayInHandRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.PoweredAim.IsInternalTag(tag)
             || SabberStoneCore.Actions.MiniaturizeRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.LocationRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.ShudderblockRules.IsInternalTag(tag)
-            || TitansAnomalyRules.IsInternalTag(tag) || tag == WeaponBorrowRules.BindingState || tag == StartOfTurnDecisionRules.LastTickTurnTag || tag == QuickdrawRules.PrimaryTag || InfinityRules.IsInternalTag(tag) || tag == ImbueRules.UndeadPlayedTurn || RepeatRules.IsInternalTag(tag) || TurnQueueRules.IsInternalTag(tag) || AutoPlayRules.IsInternalTag(tag);
+            || SabberStoneCore.Actions.FinaleRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.OverhealRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.FestivalHandRules.IsInternalTag(tag)
+            || TitansAnomalyRules.IsInternalTag(tag) || tag == WeaponBorrowRules.BindingState || tag == StartOfTurnDecisionRules.LastTickTurnTag || tag == QuickdrawRules.PrimaryTag || InfinityRules.IsInternalTag(tag) || tag == ImbueRules.UndeadPlayedTurn || RepeatRules.IsInternalTag(tag) || TurnQueueRules.IsInternalTag(tag) || AutoPlayRules.IsInternalTag(tag)
+            || InfuseRules.IsInternalTag(tag) || SecretRules.IsInternalTag(tag) || tag == OncePerGameHandSwapTag;
         internal static bool IsDecisionRecipe(Controller c) => HasDecisionPlay(c) || HasDecisionSpell(c) || c[AutomaticDecisionTag] != 0 || LocationRules.HasPending(c);
         internal static bool HasDecisionPlay(Controller controller) => controller[DecisionSource] != 0;
 

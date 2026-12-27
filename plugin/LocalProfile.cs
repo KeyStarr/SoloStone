@@ -744,7 +744,8 @@ public sealed partial class LocalProfile : IDisposable
     // every V29 save upgrades with a .v29.bak backup.
     // V31: Dalaran Heist, Tombs of Terror, Dungeon Run boss, and Co-op feats/skins/card backs and run tie/debug
     // markers; a V30 build rejects those hero skin IDs and ledgers. Every V30 save upgrades with a .v30.bak backup.
-    private const int CurrentVersion = 31;
+    // V32 persists Darkmoon Faire pack types and shop product IDs unknown to V31.
+    private const int CurrentVersion = 32;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -961,7 +962,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 

@@ -129,9 +129,15 @@ static class Program
         Check(!FairPackRules.IsKnown(null) && !FairPackRules.IsKnown("standard"), "Exact type identity");
         Check(FairPackRules.WildExpansionPackTypes.SequenceEqual(new[] {
             "WILD_WEST", "TITANS", "RETURN_OF_THE_LICH_KING", "SCHOLOMANCE",
-            "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
+            "DARKMOON_FAIRE", "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
             "LOOTAPALOOZA", "ICECROWN", "UNGORO", "GANGS", "OG", "TGT", "GVG"
         }), "Wild expansion pack types appear newest to oldest");
+        var faire = FairPackRules.Eligible("DARKMOON_FAIRE", FairPackRules.RuleVersion, 16);
+        Check(faire.Count == 170 && faire.Count(c => c.Id.StartsWith("YOP_")) == 35
+            && faire.Count(c => c.Id == "DMF_002") == 1 && faire.All(c => (int)c.Set == 1466),
+            "Darkmoon pool includes Races and exactly one Wave 6 N'Zoth");
+        Check(!FairPackRules.HasWildPoolVersion("DARKMOON_FAIRE", 15)
+            && FairPackRules.NativeBoosterId("DARKMOON_FAIRE") == 616, "Darkmoon pack boundary");
         foreach (string exp in FairPackRules.WildExpansionPackTypes)
         {
             var expPool = FairPackRules.Eligible(exp, FairPackRules.RuleVersion);
@@ -153,8 +159,8 @@ static class Program
         Check(FairPackRules.HasWildPoolVersion("SCHOLOMANCE", 11) && !FairPackRules.HasWildPoolVersion("SCHOLOMANCE", 10),
             "SCHOLOMANCE pack becomes formable in Wave 11");
         foreach (string exp in new[] { "WILD_WEST", "TITANS", "RETURN_OF_THE_LICH_KING" })
-            Check(FairPackRules.HasWildPoolVersion(exp, 16) && !FairPackRules.HasWildPoolVersion(exp, 15),
-                exp + " pack becomes formable in Wave 16");
+            Check(FairPackRules.HasWildPoolVersion(exp, 28) && !FairPackRules.HasWildPoolVersion(exp, 27),
+                exp + " pack becomes formable in Wave 28");
         var union = types.Skip(1).SelectMany(t => FairPackRules.Eligible(t, 1)).Select(c => c.Id).Order().ToArray();
         Check(union.SequenceEqual(FairPackRules.Eligible("STANDARD", 1).Select(c => c.Id)), "Standard union");
         foreach (string type in types.Skip(1))

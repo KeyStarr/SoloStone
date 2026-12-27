@@ -23,22 +23,98 @@ namespace SabberStoneCore.Actions
         internal const GameTag AttackEntryDepth = (GameTag)31373;
         public const GameTag DoubleHeroDamage = (GameTag)31374;
         public const GameTag SecretTriggeredCount = (GameTag)31375;
+        internal const GameTag HeroDamageRedirectGuard = (GameTag)31376;
         // 31377 is SpellDamageRules.DoubleSpellDamageBonus.
         public const GameTag ScratchTag1 = (GameTag)31379;
         public const GameTag ScratchTag2 = (GameTag)31380;
         public const GameTag ScratchTag3 = (GameTag)31381;
         public const GameTag ScratchTag4 = (GameTag)31382;
         public const GameTag ScratchTag5 = (GameTag)31383;
+        private const GameTag RedirectingHeroDamage = (GameTag)31384;
         // Unnamed client tag. The card data puts it on Fyrakk the Blazing, Captain Crowley, Tortolla, The Great Dracorex, Razidir and
         // some spells and locations; its meaning is unknown and it is not fire immunity, so no rule reads it. Silence still clears it.
         public const GameTag Tag4128 = (GameTag)4128;
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= (int)ScratchTag5;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= (int)RedirectingHeroDamage;
 
         private static readonly CardDefinitionSet NoOutgoingAttackDamage = new CardDefinitionSet();
         private static readonly CardDefinitionSet BrawlWinners = new CardDefinitionSet();
+        private static readonly Dictionary<int, int> HeroExtraDamageSources = new Dictionary<int, int>();
+        private static readonly CardDefinitionSet HeroDamageRedirectEnchantments = new CardDefinitionSet();
+
+        public static void DeclareHeroExtraDamage(Card minionCard, int amount)
+        {
+            if (minionCard == null || amount <= 0) throw new ArgumentException(nameof(minionCard));
+            HeroExtraDamageSources[minionCard.AssetId] = amount;
+        }
+
+        internal static int ExtraHeroDamage(Hero hero)
+        {
+            if (hero == null || HeroExtraDamageSources.Count == 0) return 0;
+            int total = 0;
+            var game = hero.Game;
+            for (int side = 0; side < 2; side++)
+            {
+                var board = (side == 0 ? game.Player1 : game.Player2).BoardZone;
+                foreach (var minion in board.Interactable)
+                    if (!minion.IsSilenced && !minion.IsDead && !minion.ToBeDestroyed
+                        && HeroExtraDamageSources.TryGetValue(minion.Card.AssetId, out int bonus))
+                        total += bonus;
+            }
+            return total;
+        }
+
+        public static void DeclareHeroDamageRedirectToOpponentHero(Card playerEnchantment)
+        {
+            if (playerEnchantment == null) throw new ArgumentNullException(nameof(playerEnchantment));
+            HeroDamageRedirectEnchantments.Add(playerEnchantment);
+        }
+
+        internal static bool HasHeroDamageRedirect(Hero hero) =>
+            hero != null && !HeroDamageRedirectEnchantments.IsEmpty
+            && hero.Game.CurrentPlayer == hero.Controller
+            && hero.Controller.AppliedEnchantments?.Any(e => HeroDamageRedirectEnchantments.Includes(e.Card)) == true;
+        private static readonly CardDefinitionSet FreezeLockEnchantments = new CardDefinitionSet();
+        internal static void DeclareFreezeLockEnchantment(Card enchantment) => FreezeLockEnchantments.Add(enchantment);
+        internal static bool IsFreezeLocked(Minion minion) => !FreezeLockEnchantments.IsEmpty
+            && minion?.AppliedEnchantments != null && minion.AppliedEnchantments.Any(e => FreezeLockEnchantments.Includes(e.Card));
         private static readonly CardDefinitionSet TradeUpgrades = new CardDefinitionSet();
         private static readonly Dictionary<string, Action<Game, Controller, Minion, int>> ArmorGainMinions =
             new Dictionary<string, Action<Game, Controller, Minion, int>>(StringComparer.Ordinal);
+        private static readonly Dictionary<int, int> MinionDamageMultipliers = new Dictionary<int, int>();
+        private static readonly CardDefinitionSet HeroDamageRedirectors = new CardDefinitionSet();
+        private static readonly Dictionary<int, Func<Weapon, bool>> WeaponDurabilityGuards = new Dictionary<int, Func<Weapon, bool>>();
+
+        public static void DeclareWeaponKeepsDurability(Card card, Func<Weapon, bool> predicate) => WeaponDurabilityGuards[card.AssetId] = predicate;
+        internal static bool WeaponKeepsDurability(Weapon weapon) =>
+            weapon != null && WeaponDurabilityGuards.TryGetValue(weapon.Card.AssetId, out var guard) && guard(weapon);
+
+        public static void DeclareMinionDamageMultiplier(Card card, int factor) => MinionDamageMultipliers[card.AssetId] = factor;
+        internal static int MinionDamageMultiplier(IPlayable source) =>
+            source is Minion minion && !minion.IsSilenced && MinionDamageMultipliers.TryGetValue(minion.Card.AssetId, out int factor) ? factor : 1;
+
+        public static void DeclareHeroDamageRedirect(Card card) => HeroDamageRedirectors.Add(card);
+        internal static bool RedirectHeroDamage(Hero hero, IPlayable source, int damage, bool fatigue)
+        {
+            if (hero == null || damage <= 0 || HeroDamageRedirectors.IsEmpty || hero[RedirectingHeroDamage] != 0) return false;
+            var owner = hero.Controller;
+            var game = hero.Game;
+            if (game.CurrentPlayer != owner) return false;
+            if (!owner.BoardZone.AnyInteractable(m => !m.IsSilenced && !m.IsDead && !m.ToBeDestroyed && HeroDamageRedirectors.Includes(m.Card)))
+                return false;
+            var enemies = new List<ICharacter>();
+            if (!owner.Opponent.Hero.IsDead && !owner.Opponent.Hero.ToBeDestroyed) enemies.Add(owner.Opponent.Hero);
+            foreach (var m in owner.Opponent.BoardZone.Interactable)
+                if (!m.IsDead && !m.ToBeDestroyed) enemies.Add(m);
+            if (enemies.Count == 0) return true;
+            var chosen = enemies[game.Random.Next(enemies.Count)];
+            hero[RedirectingHeroDamage] = 1;
+            try
+            {
+                chosen.TakeDamage(source ?? hero, damage, fatigue: fatigue, outgoingApplied: true);
+            }
+            finally { hero[RedirectingHeroDamage] = 0; }
+            return true;
+        }
 
         public static void RegisterTradeUpgrade(Card card) => TradeUpgrades.Add(card);
 
@@ -166,6 +242,8 @@ namespace SabberStoneCore.Actions
         internal static int CapHeroDamage(Hero target, int damage)
         {
             if (target == null || damage <= 0) return damage;
+            if (target.Weapon != null && target.Weapon[FestivalHandRules.ExtraHeroDamageTaken] > 0 && target.Weapon[GameTag.SILENCED] == 0)
+                damage = DamageArithmetic.Add(damage, target.Weapon[FestivalHandRules.ExtraHeroDamageTaken]);
             if (target.Weapon != null && target.Weapon[DoubleHeroDamage] > 0 && target.Weapon[GameTag.SILENCED] == 0)
                 damage = DamageArithmetic.Double(damage, 1);
             if (damage <= 1) return damage;
@@ -179,6 +257,7 @@ namespace SabberStoneCore.Actions
 
         internal static bool ReplaceDamage(Hero target, int damage)
         {
+            if (FestivalHandRules.TryReplaceHeroDamage(target, damage)) return true;
             var weapon = target?.Weapon;
             if (damage <= 0 || weapon == null || weapon.Durability <= 0 || weapon[GameTag.SILENCED] != 0
                 || weapon[ReplaceHeroDamage] == 0) return false;

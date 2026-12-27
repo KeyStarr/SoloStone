@@ -104,6 +104,8 @@ namespace SabberStoneCore.CardSets.Client
 
             // Components retain their data and legacy dynamic-card composition, not empty replacement powers.
             foreach (var component in BuildABeast.Components) Register(component.Key, component.Value);
+
+            WildModules.ApplyMirrors(cards);
         }
     }
 }

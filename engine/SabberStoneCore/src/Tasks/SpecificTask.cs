@@ -188,9 +188,9 @@ namespace SabberStoneCore.Tasks
 					return;
 				}
 
-                if (t.Power?.BattlecryLocationTarget == LocationTargetKind.EnemyLocation)
+                if (t.Power?.BattlecryLocationTarget is LocationTargetKind.EnemyLocation or LocationTargetKind.FriendlyLocation or LocationTargetKind.Location)
                 {
-                    var targets = LocationRules.BattlecryTargets(t.Controller);
+                    var targets = LocationRules.PlayTargets(t.Controller, t.Card);
                     if (targets.Length == 0) return;
                     t.CardTarget = targets.RandomElement(g.Random).Id;
                     g.OnRandomHappened(true);
@@ -965,8 +965,9 @@ namespace SabberStoneCore.Tasks
 					return 0;
 				}
 
-				Generic.Draw(c, minionToDraw);
-				Generic.Draw(c, spellToDraw);
+				minionToDraw = Generic.Draw(c, minionToDraw);
+				spellToDraw = Generic.Draw(c, spellToDraw);
+				if (minionToDraw?.Zone != c.HandZone || spellToDraw?.Zone != c.HandZone) return 0;
 
 				int temp = minionToDraw.Cost;
 				minionToDraw.Cost = spellToDraw.Cost;

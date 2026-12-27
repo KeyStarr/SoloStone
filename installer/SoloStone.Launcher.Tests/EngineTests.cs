@@ -1028,9 +1028,24 @@ static partial class Program
             && new Backups(advFeats.Root).Verified(advFeatsRollback.BackupId).SaveSchema==30
             && advFeats.Code==advFeatsCode && File.ReadAllText(advFeatsPath)==advFeatsSave,
             "manual rollback offers the V30 backup and leaves the V31 adventure feats save intact");
+
         advFeats.Engine().RestoreBackup(advFeatsRollback.BackupId);
         Check(File.ReadAllText(advFeatsPath)==ProfileXml(30) && advFeats.Engine().Rollback().Outcome==RollbackOutcome.Done,
             "the original V30 backup allows rollback");
+
+        var darkmoon=NewFixture(temp,profile:ProfileXml(31),saveSchema:31);
+        Check(Update(darkmoon,"2.3.0",32).Outcome==UpdateOutcome.Swapped,"swap from V31 to Darkmoon V32");
+        string darkmoonCode=darkmoon.Code, darkmoonPath=Path.Combine(darkmoon.Saves,"profile.xml");
+        string darkmoonSave=ProfileXml(32);
+        File.WriteAllText(darkmoonPath,darkmoonSave);
+        var darkmoonTimeout=darkmoon.Engine().ReportHealth(HealthOutcome.RetryLater,"First start timed out.");
+        Check(!darkmoonTimeout.Restored && darkmoon.Engine().JournalActive && darkmoon.Code==darkmoonCode && File.ReadAllText(darkmoonPath)==darkmoonSave,
+            "a V32 Darkmoon save blocks automatic rollback to V31");
+        var darkmoonRollback=darkmoon.Engine().Rollback();
+        Check(darkmoonRollback.Outcome==RollbackOutcome.SaveSchemaTooNew && darkmoonRollback.OffersBackup
+            && new Backups(darkmoon.Root).Verified(darkmoonRollback.BackupId).SaveSchema==31
+            && darkmoon.Code==darkmoonCode && File.ReadAllText(darkmoonPath)==darkmoonSave,
+            "manual rollback offers the V31 backup and leaves the V32 Darkmoon save intact");
         // The same number on both sides is what lets a rollback through: two releases sharing V21 roll back over each other's save.
         var sameNumber=NewFixture(temp,profile:ProfileXml(21),saveSchema:21);
         Check(Update(sameNumber,"2.0.0",21).Outcome==UpdateOutcome.Swapped,"swap between two V21 releases");

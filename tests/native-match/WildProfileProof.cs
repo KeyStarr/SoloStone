@@ -130,7 +130,7 @@ internal static partial class Program
             p.CompleteNativePackReveal(p.PackSequence, p.LastPack.Cards.Select(c => c.Key));
             Check(!p.PackRevealPending, "BLACK_TEMPLE pack reveal completes cleanly");
 
-            // 2c. Wave 16 expansion packs: purchase, BoosterDbId projection, opening, single-set draw, and reveal completion.
+            // 2c. Wave 28 expansion packs: purchase, BoosterDbId projection, opening, single-set draw, and reveal completion.
             foreach (var (packType, productId, setId, boosterId, label) in new[] {
                 ("WILD_WEST", "pack-wild-west", 1892, 922, "Showdown in the Badlands"),
                 ("TITANS", "pack-titans", 1858, 819, "TITANS"),
@@ -140,7 +140,7 @@ internal static partial class Program
             {
                 p.Purchase(productId, 1, 100, Guid.NewGuid().ToString());
                 Check(p.PackInventory.Single(row => row.PackType == packType).Count == 1,
-                    "Wave 16 expansion pack purchase grants one " + packType + " pack");
+                    "Wave 28 expansion pack purchase grants one " + packType + " pack");
                 var stacks12 = NativeUIProjection.ProjectedPackStacks(
                     p.PackInventory.Select(row => (row.PackType, row.Count)).ToArray(), null, 0, false);
                 Check(stacks12.Single(s => s.boosterId == boosterId).count == 1
@@ -156,8 +156,8 @@ internal static partial class Program
 
             // 3. Wild crafting + Golden upgrade + refusal of unadmitted Wild card.
             var ledger = new LocalCraftingLedger(p);
-            // Craft Legendaries and Wave 16 cards on a fresh profile so random pack openings above cannot hit playset caps.
-            string craftPath = Path.Combine(Path.GetDirectoryName(path), "wave16-craft.xml");
+            // Craft Legendaries and Wave 28 cards on a fresh profile so random pack openings above cannot hit playset caps.
+            string craftPath = Path.Combine(Path.GetDirectoryName(path), "wave28-craft.xml");
             using (var craftProfile = new LocalProfile(craftPath, options))
             {
                 var craftLedger = new LocalCraftingLedger(craftProfile);
@@ -168,7 +168,7 @@ internal static partial class Program
                 {
                     Check(craftProfile.OwnedCount(w16Craft) == 0, "fresh profile owns zero " + w16Craft);
                     Check(craftLedger.CommitBatch(w16Craft, CraftDirection.Craft, 1, 0).Ok
-                        && craftProfile.OwnedCount(w16Craft) == 1, "admitted Wave 16 card crafts: " + w16Craft);
+                        && craftProfile.OwnedCount(w16Craft) == 1, "admitted Wave 28 card crafts: " + w16Craft);
                 }
             }
             Check(!ledger.CommitBatch("BOT_914", CraftDirection.Craft, 1, 0).Ok, "unadmitted Wild card is refused by crafting");

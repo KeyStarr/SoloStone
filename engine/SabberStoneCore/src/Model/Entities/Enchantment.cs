@@ -400,7 +400,7 @@ namespace SabberStoneCore.Model.Entities
             if (!redacted) return;
             _capturedCard = null;
             foreach (var tag in _tags.Keys.Where(t => Actions.RepeatRules.IsInternalTag(t) || Actions.DormantRules.IsPrivateTag(t) || Actions.TemporaryRules.IsPrivateTag(t)
-                || Actions.ShatterRules.IsInternalTag(t) || Actions.HandProgressRules.IsInternalTag(t) || Actions.PlayLockRules.IsPrivateTag(t)
+                || Actions.ShatterRules.IsInternalTag(t) || Actions.HandProgressRules.IsInternalTag(t) || Actions.InfuseRules.IsInternalTag(t) || Actions.SecretRules.IsInternalTag(t) || Actions.PlayLockRules.IsPrivateTag(t)
                 || Actions.HeraldRules.IsInternalTag(t)).ToArray()) _tags.Remove(tag);
         }
 

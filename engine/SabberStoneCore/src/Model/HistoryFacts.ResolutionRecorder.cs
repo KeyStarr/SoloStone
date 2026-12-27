@@ -21,7 +21,10 @@ namespace SabberStoneCore.Model
         internal void HealthChanged(ICharacter entity,int oldHealth,HistoryHealthChangeReason reason)
         {
             if(entity is Hero && ReferenceEquals(entity.Controller.Hero,entity) && oldHealth!=entity.Health)
+            {
                 Store.Append(new HeroHealthChangedFact(Seq,Turn,entity.Controller.Id,Active,entity.Id,oldHealth,entity.Health,reason));
+                Actions.FestivalHandRules.OnHeroHealthChanged(entity.Controller, entity.Health - oldHealth);
+            }
             if (entity is Hero hero) hero.ResolveFullHealthGrants();
         }
         internal long DamageResolved(IPlayable source,ICharacter victim,int preHealth,int armorDamage,int healthDamage,bool combat,bool fatigue)

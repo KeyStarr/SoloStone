@@ -752,6 +752,13 @@ static class Program
         Check(Saves.Scan(saves).MaxVersion == 31 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeAdvFeats, saves) == null
             && File.ReadAllText(profile) == advFeats && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
             "a V30 bundle cannot replace the payload over a V31 adventure feats save");
+
+        string darkmoon = advFeats.Replace("<Version>31</Version>", "<Version>32</Version>");
+        File.WriteAllText(profile, darkmoon);
+        string beforeDarkmoon = BundleDir(Path.Combine(temp, "bundle-v31"), "1.5.0", "payload-v31", 31);
+        Check(Saves.Scan(saves).MaxVersion == 32 && MacInstaller.SyncBundledPayloadIfNeeded(r.Root, beforeDarkmoon, saves) == null
+            && File.ReadAllText(profile) == darkmoon && File.ReadAllText(Path.Combine(r.Client, plugin)) == "payload-0.7",
+            "a V31 bundle cannot replace the payload over a V32 Darkmoon save");
     }
 
     // #9: a cancelled or space-refused upgrade never costs the existing rollback backup.

@@ -44,7 +44,7 @@ public static class FairPackRules
     // IsWildPackType answers without the source engine's catalogue, even when Wild itself is unavailable.
     internal static readonly string[] ShippedWildExpansionPackTypes = {
         "WILD_WEST", "TITANS", "RETURN_OF_THE_LICH_KING", "SCHOLOMANCE",
-        "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
+        "DARKMOON_FAIRE", "BLACK_TEMPLE", "DRAGONS", "ULDUM", "DALARAN", "TROLL", "BOOMSDAY", "GILNEAS",
         "LOOTAPALOOZA", "ICECROWN", "UNGORO", "GANGS", "OG", "TGT", "GVG"
     };
     internal static readonly HashSet<string> ShippedWildExpansionPackSet =

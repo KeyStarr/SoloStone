@@ -87,6 +87,7 @@ namespace SabberStoneCore.Actions
             game.TriggerManager.OnDrawTrigger(playable);
             game.ProcessTasks();
             game.TaskQueue.EndEvent();
+            if (game.IdEntityDic.TryGetValue(playable.Id, out var current)) playable = current;
             if (!entered) DrawReplacementRules.Overdrawn(playable);
 
             if (entered && playable.Zone == controller.HandZone && playable is Spell granted
@@ -186,6 +187,16 @@ namespace SabberStoneCore.Actions
                 damage *= multiplier;
             hero.TakeDamage(hero, damage, fatigue: true);
             if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+        }
+
+        /// <summary>Takes Fatigue damage without drawing a card; returns the Fatigue damage amount (0 if Fatigue-immune).</summary>
+        public static int TakeFatigue(Controller controller)
+        {
+            if (controller?.Hero == null) return 0;
+            if (!FatigueImmunity.IsEmpty && controller.AppliedEnchantments?.Exists(e => FatigueImmunity.Includes(e.Card)) == true)
+                return 0;
+            ApplyFatigue(controller.Hero);
+            return controller.Hero.Fatigue;
         }
     }
 #pragma warning restore CS1591

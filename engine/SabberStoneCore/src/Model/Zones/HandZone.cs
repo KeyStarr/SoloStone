@@ -154,9 +154,11 @@ namespace SabberStoneCore.Model.Zones
             if (!restoring) entity.Power?.HandEntryTask?.Process(Game, Controller, entity, null);
             if (!restoring) CardSets.Client.WildEffectHooks.OnCardEnteredHand?.Invoke(entity);
             RankedSpellRules.OnZoneEntered(entity);
+            if (!restoring) FestivalHandRules.OnHandEntry(entity);
             StarshipRules.OnHandEntered(entity);
             if (CardStateBoundary.HasPrivateAttachments(entity)) CardStateBoundary.EnrollAttachments(entity);
             if (entity.Card.HandProgress != null) HandProgressRules.OnHandEntry(entity, !restoring);
+            if (InfuseRules.HasInfuse(entity.Card)) InfuseRules.OnHandEntry(entity, !restoring);
             if (entity.Card.Shatter != null)
             {
                 CostRules.Manager((Playable)entity);

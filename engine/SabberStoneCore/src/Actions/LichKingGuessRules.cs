@@ -15,9 +15,12 @@ namespace SabberStoneCore.Actions
         private const int Peddler = 647044;
         internal static void Register() => _ = Guess;
         internal static Card[] Offer(Game g,Controller owner,IEntity source,TaskStack stack)
+            => OfferFromPool(g, owner, source, stack,
+                Cards.RandomPool(g,PoolDestination.Hand,source,owner).All
+                    .Where(card=>card.Cost==1&&(card.Class==owner.HeroClass||card.Class==CardClass.NEUTRAL)).ToArray());
+
+        internal static Card[] OfferFromPool(Game g, Controller owner, IEntity source, TaskStack stack, Card[] pool)
         {
-            var pool=Cards.RandomPool(g,PoolDestination.Hand,source,owner).All
-                .Where(card=>card.Cost==1&&(card.Class==owner.HeroClass||card.Class==CardClass.NEUTRAL)).ToArray();
             var offers=DiscoverTask.GetChoices(new[]{pool},3,g.Random);
             int group=0;
             foreach(var card in offers){
@@ -57,6 +60,7 @@ namespace SabberStoneCore.Actions
                 foreach(var data in entries)PayloadRules.Remove(data);
                 if(correct&&!c.HandZone.IsFull){
                     Generic.RemoveFromZone(c,guess);
+                    guess[PayloadRules.CopySourceController] = c.Opponent.PlayerId;
                     Generic.AddHandPhase(c,guess);
                 }
             }));

@@ -161,16 +161,17 @@ internal static class BtPrimesProof
             game.Player1.Hero.BaseHealth = 100;
             game.Player2.Hero.BaseHealth = 100;
             Play(game, staged);
-            Check(staged.Zone != p.HandZone, "Solarian Prime leaves hand and resolves its Battlecry");
+            // A generated spell can return Solarian to hand after the play.
+            Check(game.HistoryFacts.Query.Plays().Any(play => play.EntityId == staged.Id), "Solarian Prime play recorded");
             Check(RetiredGeneratedSpells(p, staged) == 5, "the Battlecry casts five random Mage spells");
         });
 
         // Murgurgle Prime — the Battlecry summons four Divine Shield Murlocs.
         Case("BT_019t", CardClass.PALADIN, (game, p, staged) => {
             Play(game, staged);
-            var murlocs = p.BoardZone.Where(m => m.Card.Id != "BT_019t").ToArray();
-            Check(murlocs.Length == 4, "Murgurgle Prime summons four Murlocs");
-            // A Dormant Murloc (e.g. BT_009) keeps its slot on BoardZone without receiving the Divine Shield grant until awake.
+            // Imprisoned Sungill (BT_009) occupies a slot but is Dormant when the Divine Shield effect resolves.
+            var murlocs = p.BoardZone.Slots.OfType<Minion>().Where(m => m.Id != staged.Id).ToArray();
+            Check(murlocs.Length == 4 && murlocs.All(m => m.IsRace(Race.MURLOC)), "Murgurgle Prime summons four Murlocs");
             Check(murlocs.All(m => m.IsDormant || m[GameTag.DIVINE_SHIELD] == 1), "every non-Dormant summoned Murloc has Divine Shield");
         });
 
@@ -302,7 +303,8 @@ internal static class BtPrimesProof
             .Where(s => s[GameTag.DISPLAYED_CREATOR] == solarian.Id).ToArray();
         var mage = Cards.RandomPool(game, PoolDestination.Hand, solarian, p).ClassOnly(CardClass.MAGE);
         Check(spells.Length == 5 && spells.All(s => mage.Contains(s.Card)), "all five rolls belong to the Mage pool");
-        Check(solarian.Zone != p.HandZone, "Solarian Prime leaves hand and resolves its Battlecry");
+        // A generated spell can return Solarian to hand after the play.
+        Check(game.HistoryFacts.Query.Plays().Any(play => play.EntityId == solarian.Id), "Solarian Prime play recorded");
         Check(RetiredGeneratedSpells(p, solarian) == 5, "the Battlecry casts five random Mage spells");
         Check(game.State == State.RUNNING, "the game keeps running after the five casts");
         // Verify enemy-target preference independent of Wild pool size by finding a targeted roll.

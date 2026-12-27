@@ -35,15 +35,72 @@ namespace SabberStoneCore.Actions
         private static bool IsSpellDamageDoubler(Minion minion) =>
             !minion.IsDead && !minion.IsSilenced && minion.Card[DoubleSpellDamageBonus] != 0;
 
-        public static bool PreventsHealing(ICharacter target) => target is Hero
-            && (target.Controller.Opponent.AppliedEnchantments?.Any(e => e.Card.Id == "TLC_250e") ?? false);
+        private static readonly CardDefinitionSet EnemyHealingBlockers = new CardDefinitionSet();
+
+        public static void DeclareEnemyHealingBlocker(Card minion)
+        {
+            if (minion == null) throw new System.ArgumentNullException(nameof(minion));
+            EnemyHealingBlockers.Add(minion);
+        }
+
+        internal static bool IsEnemyHealingBlocker(Card card) => card != null && EnemyHealingBlockers.Includes(card);
+
+        private static bool BlocksEnemyHealing(Minion minion) =>
+            !minion.IsDead && !minion.IsSilenced && EnemyHealingBlockers.Includes(minion.Card);
+
+        public static bool PreventsHealing(ICharacter target) =>
+            (target is Hero && (target.Controller.Opponent.AppliedEnchantments?.Any(e => e.Card.Id == "TLC_250e") ?? false))
+            || (!EnemyHealingBlockers.IsEmpty && (target.Controller?.Opponent?.BoardZone.AnyInteractable(BlocksEnemyHealing) ?? false));
+
+        private static readonly System.Collections.Generic.Dictionary<int, (int School, int Bonus)> MinionSchoolBonuses =
+            new System.Collections.Generic.Dictionary<int, (int School, int Bonus)>();
+
+        /// <summary>Registers a minion card that grants school-specific Spell Damage while interactable and unsilenced.</summary>
+        public static void DeclareMinionSchoolSpellPower(Card minion, int spellSchool, int bonus)
+        {
+            if (minion == null) throw new System.ArgumentNullException(nameof(minion));
+            MinionSchoolBonuses[minion.AssetId] = (spellSchool, bonus);
+        }
+
+        private static int MinionSchoolSpellPower(Controller controller, int spellSchool)
+        {
+            if (controller == null || spellSchool <= 0 || MinionSchoolBonuses.Count == 0) return 0;
+            int total = 0;
+            foreach (var m in controller.BoardZone.Interactable)
+                if (!m.IsDead && !m.IsSilenced && MinionSchoolBonuses.TryGetValue(m.Card.AssetId, out var entry) && entry.School == spellSchool)
+                    total = DamageArithmetic.Add(total, entry.Bonus);
+            return total;
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<int, (int School, int Bonus)> SchoolBonuses =
+            new System.Collections.Generic.Dictionary<int, (int School, int Bonus)>();
+
+        public static void DeclareSchoolSpellPower(Card playerEnchantment, int spellSchool, int bonus) =>
+            SchoolBonuses[playerEnchantment.AssetId] = (spellSchool, bonus);
+
+        private static int SchoolBonus(Spell spell)
+        {
+            if (SchoolBonuses.Count == 0 || spell?.Controller?.AppliedEnchantments == null) return 0;
+            int school = spell.Card[GameTag.SPELL_SCHOOL];
+            if (school <= 0) return 0;
+            int total = 0;
+            foreach (var e in spell.Controller.AppliedEnchantments)
+                if (SchoolBonuses.TryGetValue(e.Card.AssetId, out var entry) && entry.School == school)
+                    total += entry.Bonus;
+            return total;
+        }
 
         public static int Bonus(IPlayable source)
         {
             if (source is Spell spell)
             {
-                int schoolBonus = spell.Card[GameTag.SPELL_SCHOOL] > 0 && CardSets.Client.WildEffectHooks.SchoolSpellPower != null
-                    ? CardSets.Client.WildEffectHooks.SchoolSpellPower(source.Controller, spell.Card[GameTag.SPELL_SCHOOL])
+                int school = spell.Card[GameTag.SPELL_SCHOOL];
+                int schoolBonus = school > 0
+                    ? DamageArithmetic.Add(
+                        DamageArithmetic.Add(
+                            CardSets.Client.WildEffectHooks.SchoolSpellPower?.Invoke(source.Controller, school) ?? 0,
+                            MinionSchoolSpellPower(source.Controller, school)),
+                        SchoolBonus(spell))
                     : 0;
                 int basePower = DamageArithmetic.Add(DamageArithmetic.Add(source.Controller.CurrentSpellPower, schoolBonus), source[GameTag.SPELLPOWER]);
                 return DamageArithmetic.Double(basePower, (spell.ReceveivesDoubleSpellDamage ? 1 : 0) + CountSpellDamageDoublers(source.Controller));

@@ -385,7 +385,7 @@ namespace SabberStoneCore.Tasks
 			});
 		}
 
-		private static int FillableSlots(IPlayable[][] categories, int slot, HashSet<IPlayable> reserved)
+		internal static int FillableSlots(IPlayable[][] categories, int slot, HashSet<IPlayable> reserved)
 		{
 			if (slot == categories.Length) return 0;
 			int best = FillableSlots(categories, slot + 1, reserved);

@@ -270,7 +270,7 @@ namespace SabberStoneCore.Model.Snapshots
             // Legacy card scripts use reference equality (notably Kazakus exclusion sampling).
             // Only generated cards are materialized; catalogue identities must stay canonical.
             if (value is Card card && (ReferenceEquals(card, Card.CardGame) || ReferenceEquals(card, Card.CardPlayer) ||
-                ReferenceEquals(card, Cards.FromId(card.Id))))
+                (Cards.TryFromId(card.Id, out Card registered) && ReferenceEquals(card, registered))))
             {
                 _writer.Write((byte)Kind.CardDefinition);
                 _writer.Write(ReferenceEquals(card, Card.CardGame) ? "$game" : ReferenceEquals(card, Card.CardPlayer) ? "$player" : card.Id);

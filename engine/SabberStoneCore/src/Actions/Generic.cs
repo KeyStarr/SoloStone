@@ -339,12 +339,32 @@ namespace SabberStoneCore.Actions
 			minion[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
 		}
 
+		/// <summary>
+		/// Takes a card out of a controller's hand for good (Harth Stonebrew): off HandZone, ZONE_POSITION=0,
+		/// HIDE_ENTITY REMOVEDFROMGAME, then ZONE=REMOVEDFROMGAME. The engine keeps it in setaside, where
+		/// nothing can return it, and the client removes it from the hand zone instead of keeping stale slots.
+		/// </summary>
+		public static void RemoveCardFromHandToGame(IPlayable card)
+		{
+			if (card?.Zone?.Type != Zone.HAND) return;
+			var owner = card.Controller;
+			foreach (var enchant in card.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
+				enchant.Remove();
+			owner.HandZone.Remove(card);
+			card[GameTag.ZONE_POSITION] = 0;
+			if (owner.Game.History)
+				owner.Game.PowerHistory.Add(PowerHistoryBuilder.HideEntity(card.Id, Zone.REMOVEDFROMGAME));
+			owner.SetasideZone.AddWithoutZoneTag(card);
+			card[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
+		}
+
 		public static bool ShuffleIntoDeck(Controller c, IEntity sender, IPlayable playable, bool revealGenerated = false, bool alreadyHidden = false, string shufflePrefab = null, int? shuffleSourceId = null)
             => ShuffleIntoDeck(c, sender, playable, animateGenerated: true, revealGenerated: revealGenerated,
                 alreadyHidden: alreadyHidden, shufflePrefab: shufflePrefab, shuffleSourceId: shuffleSourceId);
 
         internal static bool ShuffleIntoDeck(Controller c, IEntity sender, IPlayable playable, bool animateGenerated,
-            bool revealGenerated, bool alreadyHidden, string shufflePrefab = null, int? shuffleSourceId = null)
+            bool revealGenerated, bool alreadyHidden, string shufflePrefab = null, int? shuffleSourceId = null,
+            string shuffleEffectCard = null)
 			{
 				using var operation = c.Game.Facts.EnsureShuffle(sender?.Controller.Id ?? 0);
 				if (c.DeckZone.IsFull)
@@ -360,7 +380,7 @@ namespace SabberStoneCore.Actions
 				//c.DeckZone.Add(playable, c.DeckZone.Count == 0 ? -1 : Util.Random.Next(c.DeckZone.Count + 1));
 				c.DeckZone.AddAtRandomPosition(playable);
                 PlagueRules.AfterShuffle(c,playable);
-				bool presented = c.Game.History && animateGenerated && c.Game.PowerHistory.GeneratedShuffle(playable, revealGenerated, shufflePrefab, shuffleSourceId);
+				bool presented = c.Game.History && animateGenerated && c.Game.PowerHistory.GeneratedShuffle(playable, revealGenerated, shufflePrefab, shuffleSourceId, shuffleEffectCard);
 
 				if (sender is IPlayable p && c.Game.TriggerManager.HasShuffleIntoDeckTrigger)
 				{
@@ -505,6 +525,13 @@ namespace SabberStoneCore.Actions
                 BonusEffects.ActivateKeywordGrant(enchantmentCard, target);
             else
                 power.Enchant?.ActivateBoundTo(target, num1, num2, costEnchantmentId, enchantmentCard[GameTag.TAG_ONE_TURN_EFFECT] == 1);
+            if (creator is HeroPower && target is Hero attackedHero && ReferenceEquals(attackedHero.Controller.Hero, attackedHero)
+                && power.Enchant != null && Array.Exists(power.Enchant.Effects, e => e.Tag == GameTag.ATK && e.Operator == EffectOperator.ADD && e.Value > 0))
+            {
+                int extraHeroPowerAttack = attackedHero.Controller[FestivalHandRules.HeroPowerExtraAttack];
+                if (extraHeroPowerAttack > 0)
+                    Effects.Attack_N(extraHeroPowerAttack).ApplyTo(attackedHero, power.Enchant.IsOneTurnEffect || enchantmentCard[GameTag.TAG_ONE_TURN_EFFECT] == 1);
+            }
             if (spellPower && g.History && previousSpellPower != target[GameTag.SPELLPOWER])
                 g.PowerHistory.Add(PowerHistoryBuilder.TagChange(target.Id, GameTag.SPELLPOWER, target[GameTag.SPELLPOWER]));
 		}
@@ -567,7 +594,7 @@ namespace SabberStoneCore.Actions
 					// 12.0 Game Mechanics Update: Clear all applied enchantments when shifting
 					if (p.AppliedEnchantments != null)
 						for (int i = p.AppliedEnchantments.Count - 1; i >= 0; i--)
-							if (p.Zone is HandZone && (p.AppliedEnchantments[i].Card.Id == "GBL_999e" || p.AppliedEnchantments[i].Card.Id == "CATA_EVENT_001e")) continue;
+							if (p.Zone is HandZone && (p.AppliedEnchantments[i].Card.Id == "GBL_999e" || p.AppliedEnchantments[i].Card.Id == "CATA_EVENT_001e" || ShiftPreservedHandEnchantments.Includes(p.AppliedEnchantments[i].Card))) continue;
                             else
                             {
                                 // A transform consumes a control lease; the new body stays with its current controller (#520).
@@ -610,7 +637,8 @@ namespace SabberStoneCore.Actions
 				else if
 					(board != null && p is Minion)
 				{
-					board.Auras.ForEach(a => a.DeApply(p));
+					for (int i = board.Auras.Count - 1; i >= 0; i--)
+						board.Auras[i].DetachOnBoardTransform(p);
 
 					if (p.Card.Untouchable)
 					{
@@ -860,6 +888,7 @@ namespace SabberStoneCore.Actions
                 if (hand != null)
                 {
                     if (p.Card.HandProgress != null) HandProgressRules.OnHandEntry(p, p[HandProgressRules.Residence] == 0);
+                    if (InfuseRules.HasInfuse(p.Card)) InfuseRules.OnHandEntry(p, p[InfuseRules.Residence] == 0);
                     if (p.Card.Shatter != null) { p[ShatterRules.Residence]++; ShatterRules.AfterHandEntry(p); }
                     ShatterRules.StabilizeHand(c);
                     QuestRules.CombineHeldRewards(hand.Controller);
@@ -870,12 +899,22 @@ namespace SabberStoneCore.Actions
 				return p;
 			}
 
+        private static readonly CardDefinitionSet ShiftPreservedHandEnchantments = new CardDefinitionSet();
+        public static void DeclareShiftPreservedHandEnchantment(Card card) => ShiftPreservedHandEnchantments.Add(card);
+
+        private static readonly CardDefinitionSet OverloadSuppressorEnchantments = new CardDefinitionSet();
+        public static void DeclareOverloadSuppressorEnchantment(Card card) => OverloadSuppressorEnchantments.Add(card);
+
 		public static void OverloadBlock(Controller controller, IPlayable source, bool history)
 		{
 			if (!source.Card.HasOverload || source.Card.IsOverloadExempt(source))
 				return;
 
 			if (source is Spell s && s.IsCountered)
+				return;
+
+			if (!OverloadSuppressorEnchantments.IsEmpty && controller.AppliedEnchantments != null
+				&& controller.AppliedEnchantments.Any(e => OverloadSuppressorEnchantments.Includes(e.Card)))
 				return;
 
 			if (history)

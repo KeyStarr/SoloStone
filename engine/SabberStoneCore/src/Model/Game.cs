@@ -1281,6 +1281,7 @@ namespace SabberStoneCore.Model
 		/// </summary>
 		public void MainStartTriggers()
 		{
+            Actions.FestivalHandRules.RemixStartingHands(this);
             if (!Actions.ObjectiveRules.Start(CurrentPlayer)) return;
 			Actions.HandTimelineRules.ControllerStart(CurrentPlayer);
 			//CurrentPlayer.TurnStart = true;
@@ -1420,6 +1421,7 @@ namespace SabberStoneCore.Model
 			DeathProcessingAndAuraUpdate();
             Actions.CardStateBoundary.ControllerEnd(CurrentPlayer);
             Actions.AuraSpellRules.ExpireEnd(this);
+            Actions.QuestRules.OnTurnEndAfterEffects(this);
 
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
@@ -1496,7 +1498,8 @@ namespace SabberStoneCore.Model
 			// that turn.
 			CurrentPlayer.BoardZone.ForEach(m =>
 			{
-				if (m.IsFrozen && m.NumAttacksThisTurn == 0 && (!m.IsExhausted && !CardSets.Client.Sets.Isiset.FreezeGate(m) || OldGodRules.HasAbilities(m) && !m.Untouchable))
+				if (m.IsFrozen && m.NumAttacksThisTurn == 0 && (m.AuraEffects?.SetValue(GameTag.FROZEN) ?? 0) == 0 && (!m.IsExhausted && !CardSets.Client.Sets.Isiset.FreezeGate(m) || OldGodRules.HasAbilities(m) && !m.Untouchable)
+					&& !Actions.CombatRules.IsFreezeLocked(m))
 					m.IsFrozen = false;
 			});
 
@@ -1509,6 +1512,8 @@ namespace SabberStoneCore.Model
 			if (CurrentPlayer.Hero.Weapon != null)
 				CurrentPlayer.Hero.Weapon.IsExhausted = true;
 			CurrentPlayer.SecretZone.ForEach(p => p.IsExhausted = false);
+
+			Actions.FestivalHandRules.SwapRemixedInHand(CurrentPlayer);
 
 			if (History)
 				PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
@@ -1527,6 +1532,7 @@ namespace SabberStoneCore.Model
 
 			// Ordered segments take precedence over the legacy alternating/extra-turn fallback.
             var previous = CurrentPlayer;
+            Actions.FestivalHandRules.SwapHarmonicInHand(previous);
             var scheduled = TurnQueueRules.Take(this,out long turnOperation);
             if (scheduled != null)
             {
@@ -1865,6 +1871,7 @@ namespace SabberStoneCore.Model
 				// Each deferred summon runs its own cleanup. An aura change can also leave new deaths.
 				Actions.Generic.ResolveDeferredSummons(this);
 			} while (!CycleBudgetExhausted && HasPendingDeaths());
+			CardSets.Client.WildEffectHooks.OnAuraUpdate?.Invoke(this);
 		}
 
 		private void ResolveDeathPhases()

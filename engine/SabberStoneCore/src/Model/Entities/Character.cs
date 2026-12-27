@@ -169,6 +169,8 @@ namespace SabberStoneCore.Model.Entities
 						return HasStealth ? 1 : 0;
 					case GameTag.IMMUNE:
 						return IsImmune ? 1 : 0;
+					case GameTag.CANT_ATTACK:
+						return CantAttack ? 1 : 0;
 					case GameTag.TAUNT:
 						return HasTaunt ? 1 : 0;
 					case GameTag.CANT_BE_TARGETED_BY_SPELLS:
@@ -382,6 +384,11 @@ namespace SabberStoneCore.Model.Entities
                 || source is Weapon weaponSource && weaponSource.Card.Id == "BE_000";
 			var minion = this as Minion;
             if (!fatigue && !outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
+            if (!fatigue && !outgoingApplied && minion != null)
+            {
+                int minionFactor = Actions.CombatRules.MinionDamageMultiplier(source);
+                if (minionFactor > 1) damage = (int)Math.Min(int.MaxValue, (long)damage * minionFactor);
+            }
             // Mo'arg Artificer (BT_733): minions take double damage from spells; heroes and every
             // non-spell source keep the printed amount.
             if (source is Spell && minion != null)
@@ -430,6 +437,21 @@ namespace SabberStoneCore.Model.Entities
 
 			if (Actions.CombatRules.PreventsHeroDamage(hero)) return 0;
 			if (!IsImmune && Actions.CombatRules.ReplaceDamage(hero, damage)) return 0;
+			if (!IsImmune && Actions.CombatRules.RedirectHeroDamage(hero, source, damage, fatigue)) return 0;
+            if (hero != null && damage > 0 && !IsImmune
+                && hero[Actions.CombatRules.HeroDamageRedirectGuard] == 0
+                && Actions.CombatRules.HasHeroDamageRedirect(hero))
+            {
+                hero[Actions.CombatRules.HeroDamageRedirectGuard] = 1;
+                try
+                {
+                    hero.Controller.Opponent.Hero.TakeDamage(source, damage, combat, outgoingApplied: true, waveArtificers, fatigue);
+                }
+                finally { hero.NativeTags.Remove(Actions.CombatRules.HeroDamageRedirectGuard); }
+                return 0;
+            }
+            if (hero != null && damage > 0 && !IsImmune)
+                damage = Actions.DamageArithmetic.Add(damage, Actions.CombatRules.ExtraHeroDamage(hero));
 
             damage = Actions.CombatRules.CapHeroDamage(hero, damage);
 			int armor = hero?.Armor ?? 0;
@@ -549,6 +571,7 @@ namespace SabberStoneCore.Model.Entities
 
             using var reactionHistory = _history ? game.PowerHistory.DamageReaction() : null;
             Actions.SwapRules.DamageResolved(this, dealt);
+            if (hero != null && dealt > 0) Actions.QuestRules.HeroDamageTaken(hero, dealt);
             Actions.NativeTailRules.DamageResolved(this, dealt);
             Actions.StatDamageRules.Resolved(source, dealt);
 
@@ -673,6 +696,8 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="armor"></param>
 		public void GainArmor(IPlayable source, int armor)
 		{
+			if (source is HeroPower && this is Hero && ReferenceEquals(Controller.Hero, this) && armor > 0)
+				armor += Controller[Actions.FestivalHandRules.HeroPowerExtraArmor];
 			Game.Log(LogLevel.INFO, BlockType.ACTION, "Character", !Game.Logging? "":$"{this} gaining armor for {armor}.");
 			using (Game.History ? Game.PowerHistory.Visual(Game, Presentation.VisualPhase.Armor, source, this) : null)
 				Armor += armor;
@@ -967,11 +992,11 @@ namespace SabberStoneCore.Model.Entities
 		{
 			get
 			{
-                if (Actions.PlayLockRules.IsSleeping(this) || Actions.TemporaryRules.BlocksAttack(this)) return true;
+                if ((AuraEffects?.CantAttack ?? false) || Actions.PlayLockRules.IsSleeping(this) || Actions.TemporaryRules.BlocksAttack(this)) return true;
 				if (!_data.TryGetValue(GameTag.CANT_ATTACK, out int value))
-					return Card.CantAttack;
+					return Card.CantAttack || AuraEffects?.CantAttack == true;
 				
-				return value > 0;
+				return value > 0 || AuraEffects?.CantAttack == true;
 			}
 			set => this[GameTag.CANT_ATTACK] = value ? 1 : 0;
 		}
