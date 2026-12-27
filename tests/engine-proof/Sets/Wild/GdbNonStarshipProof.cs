@@ -996,9 +996,12 @@ internal static class GdbNonStarshipProof
         moldaraGame.Process(ChooseTask.Mulligan(moldaraGame.Player2, new List<int>()));
         Check(moldaraGame.Player1.DeckZone.Count(p => p.Card.Id == "GDB_234t") == 7, "GDB_234 Start of Game shuffles 7 Replicating Spores");
         Play(moldaraGame, PutHand(moldaraGame.Player1, "GDB_234"));
-        Check(moldaraGame.Player1.BoardZone.CountInteractable() == 2, "GDB_234 BC casts 1st Replicating Spore (Moldara + 1 five-drop)");
+        Check(moldaraGame.Player1.BoardZone.Count == 2, "GDB_234 BC casts 1st Replicating Spore (Moldara + 1 five-drop)");
+        string firstSporeMinion = moldaraGame.Player1.BoardZone.Single(m => m.Card.Id != "GDB_234").Card.Id;
         Play(moldaraGame, PutHand(moldaraGame.Player1, "GDB_234t"));
-        Check(moldaraGame.Player1.BoardZone.CountInteractable() == 4, "2nd Replicating Spore summons stored + new 5-drop (+2)");
+        // A summoned 5-drop may start Dormant (e.g. EDR_979), so check total BoardZone count and stored-minion repetition.
+        Check(moldaraGame.Player1.BoardZone.Count == 4 && moldaraGame.Player1.BoardZone.Count(m => m.Card.Id == firstSporeMinion) >= 2,
+            "2nd Replicating Spore summons stored + new 5-drop (+2)");
 
         // GDB_235 Exarch Akama (after this attacks, all other friendly minions can attack again except Akama)
         g = NewGame(CardClass.WARRIOR, CardClass.MAGE);
