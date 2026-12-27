@@ -408,9 +408,10 @@ internal static class NativeDuelsMode
                 }
             }
             NativeMatch prepared = ClientBridge.PrepareRunMatch(fight.Spec, Environment.TickCount & 0x7fffffff);
-            try
+            string petCardId = null;
+            if (!string.IsNullOrEmpty(fight.Opponent?.PersonaId))
             {
-                if (!string.IsNullOrEmpty(fight.Opponent?.PersonaId))
+                try
                 {
                     NpcPet pet = DuelsNpcCosmetics.Pet(
                         fight.Opponent.PersonaId,
@@ -418,7 +419,14 @@ internal static class NativeDuelsMode
                         fight.Opponent.Wins,
                         definition.MaxWins,
                         NpcPetSeats.Families(LocalShop.Default));
-                    prepared.OpponentPetCard = NativeOpponentPetsOption.Gate(pet?.CardId);
+                    petCardId = pet?.CardId;
+                }
+                catch (Exception error)
+                {
+                    log?.LogWarning("DUELS NPC pet unavailable: " + error.Message);
+                }
+                try
+                {
                     prepared.OpponentPremiumSeat = DuelsNpcCosmetics.PremiumSeat(
                         fight.Opponent.PersonaId,
                         fight.Opponent.ArchetypeId,
@@ -426,12 +434,12 @@ internal static class NativeDuelsMode
                         fight.Opponent.Wins,
                         definition.MaxWins);
                 }
+                catch (Exception error)
+                {
+                    log?.LogWarning("DUELS NPC premium seat unavailable: " + error.Message);
+                }
             }
-            catch (Exception error)
-            {
-                prepared.OpponentPetCard = NativeOpponentPetsOption.Gate(null);
-                log?.LogWarning("DUELS NPC cosmetics unavailable: " + error.Message);
-            }
+            prepared.OpponentPetCard = NativeOpponentPetsOption.Gate(petCardId);
             log?.LogInfo("DUELS fight " + fight.Id + " opp=" + fight.Opponent.Name + " (" + fight.Opponent.Class + " "
                 + fight.Opponent.Wins + "-" + fight.Opponent.Losses + ") hp=" + fight.Spec.PlayerStartingHealth + "/" + fight.Spec.NpcStartingHealth
                 + " deck=" + fight.Spec.PlayerDeck.Count + "/" + fight.Spec.NpcDeck.Count

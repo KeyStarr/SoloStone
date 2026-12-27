@@ -1810,6 +1810,22 @@ internal static class RunProfileChecks
             "ValidateRuns rejects negative PaidRating");
         Reject(() => { using var _ = new LocalProfile(Variant("neg-best", d => d.Runs.Single(s => s.Definition == "duels-prof").BestRunWins = -1)); },
             "ValidateRuns rejects negative BestRunWins");
+        using (var profile = new LocalProfile(Variant("duels-many-wins", d => {
+            var mage = d.Runs.Single(s => s.Definition == "duels-prof").Wins.Single(w => w.Class == "MAGE");
+            mage.Bosses = 12;
+            mage.Runs = 13;
+        })))
+        {
+            var mage = profile.RunWins(def).Single(w => w.Class == "MAGE");
+            Check(mage.Bosses == 12 && mage.Runs == 13, "ValidateRuns accepts >MaxWins won Duels runs with Bosses capped at 12");
+        }
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("duels-runs-no-bosses", d => {
+                var mage = d.Runs.Single(s => s.Definition == "duels-prof").Wins.Single(w => w.Class == "MAGE");
+                mage.Bosses = 0;
+                mage.Runs = 1;
+            }));
+        }, "ValidateRuns still rejects Duels Runs > 0 when Bosses == 0");
         Reject(() => {
             using var _ = new LocalProfile(Variant("pending-false-list", d => {
                 var slot = d.Runs.Single(s => s.Definition == "duels-prof");

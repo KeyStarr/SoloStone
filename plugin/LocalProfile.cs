@@ -2802,7 +2802,9 @@ public sealed partial class LocalProfile : IDisposable
             Require(slot.BonusFightId == null || ValidName(slot.BonusFightId, 64), slot.Definition + " bonus fight marker");
             Require(!slot.BonusDebugWin || slot.BonusDefeated, slot.Definition + " bonus debug marker");
             Require(Ids(slot.UnlockedTreasures) && slot.UnlockedTreasures.Distinct(StringComparer.Ordinal).Count() == slot.UnlockedTreasures.Count, slot.Definition + " unlocked treasures");
-            Require(slot.Wins != null && slot.Wins.All(w => w != null && ValidName(w.Class, 32) && w.Bosses >= 0 && w.Runs >= 0 && w.Runs <= w.Bosses
+            bool isDuels = slot.Definition.StartsWith("duels-", StringComparison.Ordinal);
+            Require(slot.Wins != null && slot.Wins.All(w => w != null && ValidName(w.Class, 32) && w.Bosses >= 0 && w.Runs >= 0
+                    && (isDuels ? (w.Runs == 0 || w.Bosses > 0) : w.Runs <= w.Bosses)
                     && w.DebugRuns >= 0 && w.DebugRuns <= w.Runs)
                 && slot.Wins.Select(w => w.Class).Distinct(StringComparer.Ordinal).Count() == slot.Wins.Count, slot.Definition + " wins");
             // A chapter is cleared only by the won run that counts in Wins in the same commit (ResolveRunFight), and neither
@@ -2826,7 +2828,6 @@ public sealed partial class LocalProfile : IDisposable
                 && slot.RunRewards.Count(receipt => receipt?.Shown == true) <= LocalProfile.MaximumRunRewardReceipts
                 && slot.RunRewards.All(r => r != null)
                 && slot.RunRewards.Select(r => r.Id).Distinct(StringComparer.Ordinal).Count() == slot.RunRewards.Count, slot.Definition + " run reward receipts");
-            bool isDuels = slot.Definition.StartsWith("duels-", StringComparison.Ordinal);
             Require(slot.CasualRating >= 0 && slot.PaidRating >= 0 && slot.BestRunWins >= 0, slot.Definition + " duels ratings/wins");
             Require(slot.PendingHeroicHeroes != null
                 && (slot.PendingHeroic ? Ids(slot.PendingHeroicHeroes, false) : slot.PendingHeroicHeroes.Count == 0),
