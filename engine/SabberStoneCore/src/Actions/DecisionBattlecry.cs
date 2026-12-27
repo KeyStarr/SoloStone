@@ -25,6 +25,9 @@ namespace SabberStoneCore.Actions
             || SabberStoneCore.Actions.PoweredAim.IsInternalTag(tag)
             || SabberStoneCore.Actions.MiniaturizeRules.IsInternalTag(tag)
             || SabberStoneCore.Actions.ShudderblockRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.FinaleRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.OverhealRules.IsInternalTag(tag)
+            || SabberStoneCore.Actions.FestivalHandRules.IsInternalTag(tag)
             || TitansAnomalyRules.IsInternalTag(tag) || tag == WeaponBorrowRules.BindingState || tag == StartOfTurnDecisionRules.LastTickTurnTag || tag == QuickdrawRules.PrimaryTag || InfinityRules.IsInternalTag(tag) || tag == ImbueRules.UndeadPlayedTurn || RepeatRules.IsInternalTag(tag) || TurnQueueRules.IsInternalTag(tag) || AutoPlayRules.IsInternalTag(tag);
         internal static bool IsDecisionRecipe(Controller c) => HasDecisionPlay(c) || HasDecisionSpell(c) || c[AutomaticDecisionTag] != 0 || LocationRules.HasPending(c);
         internal static bool HasDecisionPlay(Controller controller) => controller[DecisionSource] != 0;

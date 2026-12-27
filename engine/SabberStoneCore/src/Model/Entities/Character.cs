@@ -671,6 +671,8 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="armor"></param>
 		public void GainArmor(IPlayable source, int armor)
 		{
+			if (source is HeroPower && this is Hero && ReferenceEquals(Controller.Hero, this) && armor > 0)
+				armor += Controller[Actions.FestivalHandRules.HeroPowerExtraArmor];
 			Game.Log(LogLevel.INFO, BlockType.ACTION, "Character", !Game.Logging? "":$"{this} gaining armor for {armor}.");
 			using (Game.History ? Game.PowerHistory.Visual(Game, Presentation.VisualPhase.Armor, source, this) : null)
 				Armor += armor;
@@ -965,7 +967,7 @@ namespace SabberStoneCore.Model.Entities
 		{
 			get
 			{
-                if (Actions.PlayLockRules.IsSleeping(this) || Actions.TemporaryRules.BlocksAttack(this)) return true;
+                if ((AuraEffects?.CantAttack ?? false) || Actions.PlayLockRules.IsSleeping(this) || Actions.TemporaryRules.BlocksAttack(this)) return true;
 				if (!_data.TryGetValue(GameTag.CANT_ATTACK, out int value))
 					return Card.CantAttack || AuraEffects?.CantAttack == true;
 				

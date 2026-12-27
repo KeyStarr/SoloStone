@@ -349,6 +349,10 @@ namespace SabberStoneCore.Auras
 					Owner.Controller.HandZone.Auras.Remove(this);
 					Owner.Controller.BoardZone.Auras.Remove(this);
 					break;
+				case AuraType.ATTACHED:
+					Owner.Controller.BoardZone.Auras.Remove(this);
+					Owner.Controller.Opponent.BoardZone.Auras.Remove(this);
+					break;
 			}
 
 			switch (RemoveTrigger.Type)
@@ -393,6 +397,8 @@ namespace SabberStoneCore.Auras
 		{
 			if (!On)
 				return;
+			if (Type == AuraType.ATTACHED && Owner[Actions.FestivalHandRules.FanTargetEntity] > 0)
+				return;
 
 			var instruction = new AuraUpdateInstruction(playable, Instruction.Add);
 
@@ -409,6 +415,17 @@ namespace SabberStoneCore.Auras
 				return;
 			if (playable == Owner)
 				return;
+			if (Type == AuraType.ATTACHED)
+			{
+				int boundId = Owner[Actions.FestivalHandRules.FanTargetEntity];
+				if (boundId > 0 && playable.Id == boundId)
+				{
+					Owner.NativeTags.Remove(Actions.FestivalHandRules.FanTargetEntity);
+					DeApply(playable);
+					if (Owner is Enchantment boundEnch) boundEnch.Remove();
+				}
+				return;
+			}
 
 			AuraUpdateInstructionsQueue.Enqueue(new AuraUpdateInstruction(playable, Instruction.Remove), 1);
 		}
@@ -514,7 +531,14 @@ namespace SabberStoneCore.Auras
 					foreach (var power in Owner.Controller.Opponent.HeroPowers) Apply(power);
 					break;
                 case AuraType.ATTACHED:
-                    Apply((IPlayable)((Enchantment)Owner).Target);
+                    int boundTarget = Owner[Actions.FestivalHandRules.FanTargetEntity];
+                    if (boundTarget > 0)
+                    {
+                        if (Game.IdEntityDic.TryGetValue(boundTarget, out var bound) && bound is Minion bm && bm.Zone?.Type == Zone.PLAY && !bm.IsDead)
+                            Apply(bm);
+                    }
+                    else
+                        Apply((IPlayable)((Enchantment)Owner).Target);
                     break;
 				case AuraType.SELF:
 					Apply(Owner);
@@ -608,6 +632,16 @@ namespace SabberStoneCore.Auras
 		internal void ApplyImmediately(IPlayable entity)
 		{
 			if (On) Apply(entity);
+		}
+
+		internal void DetachOnBoardTransform(IPlayable entity)
+		{
+			if (Type == AuraType.ATTACHED)
+			{
+				EntityRemoved(entity);
+				return;
+			}
+			DeApply(entity);
 		}
 
 		internal void DeApply(IPlayable entity)
@@ -803,6 +837,13 @@ namespace SabberStoneCore.Auras
 				case AuraType.HAND_AND_BOARD:
 					owner.Controller.HandZone.Auras.Add(aura);
 					owner.Controller.BoardZone.Auras.Add(aura);
+					break;
+				case AuraType.ATTACHED:
+					if (owner[Actions.FestivalHandRules.FanTargetEntity] > 0)
+					{
+						owner.Controller.BoardZone.Auras.Add(aura);
+						owner.Controller.Opponent.BoardZone.Auras.Add(aura);
+					}
 					break;
 			}
 		}

@@ -166,6 +166,8 @@ namespace SabberStoneCore.Actions
         internal static int CapHeroDamage(Hero target, int damage)
         {
             if (target == null || damage <= 0) return damage;
+            if (target.Weapon != null && target.Weapon[FestivalHandRules.ExtraHeroDamageTaken] > 0 && target.Weapon[GameTag.SILENCED] == 0)
+                damage = DamageArithmetic.Add(damage, target.Weapon[FestivalHandRules.ExtraHeroDamageTaken]);
             if (target.Weapon != null && target.Weapon[DoubleHeroDamage] > 0 && target.Weapon[GameTag.SILENCED] == 0)
                 damage = DamageArithmetic.Double(damage, 1);
             if (damage <= 1) return damage;
@@ -179,6 +181,7 @@ namespace SabberStoneCore.Actions
 
         internal static bool ReplaceDamage(Hero target, int damage)
         {
+            if (FestivalHandRules.TryReplaceHeroDamage(target, damage)) return true;
             var weapon = target?.Weapon;
             if (damage <= 0 || weapon == null || weapon.Durability <= 0 || weapon[GameTag.SILENCED] != 0
                 || weapon[ReplaceHeroDamage] == 0) return false;

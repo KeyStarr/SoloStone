@@ -150,7 +150,7 @@ namespace SabberStoneCore.Enchants
                 case GameTag.CHARGE: Charge += delta; break;
                 case GameTag.RUSH: RushCount += delta; break;
                 case GameTag.TAUNT: TauntCount += delta; break;
-                case GameTag.LIFESTEAL: LifestealCount += delta; break;
+                case GameTag.LIFESTEAL: if (Type == CardType.MINION) LifestealCount += delta; break;
                 case GameTag.CARD_COSTS_HEALTH:
                     if (!remove && value > 0 && Game != null) HealthCostAppliedAt = Actions.CostRules.NextPaymentOrder(Game);
                     _data[0] += delta; break;
@@ -226,7 +226,7 @@ namespace SabberStoneCore.Enchants
 
 		public bool Lifesteal
 		{
-			get => Type == CardType.MINION && _data[7] > 0;
+			get => Type == CardType.MINION ? _data[7] > 0 : HasSet(GameTag.LIFESTEAL) && SetValue(GameTag.LIFESTEAL) > 0;
 			set => _data[7] = value ? 1 : 0;
 		}
 

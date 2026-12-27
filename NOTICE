@@ -155,6 +155,25 @@ used OpenHS Server (AGPL-3.0-or-later) as an engine/ rules reference only, adapt
   Taken from:  commit 0907834 (HsServer/SpaceCardsGenHs2.cs, HsServer/SpaceCardsGenHs3.cs,
                HsServer/SpaceCardsGenHs4.cs, HsServer/SpaceCardsGenHs5.cs).
 
+Festival of Legends and Audiopocalypse card scripts and rules helpers in engine/SabberStoneCore/src/
+(Actions/FinaleRules.cs, Actions/OverhealRules.cs, Actions/FestivalHandRules.cs, and
+CardSets/Client/Sets/Wild/Festival/) reference OpenHS Server for card mechanics and edge cases.
+
+  Project:     https://github.com/Renovice/OpenHS-Server
+  Copyright:   Renovice and OpenHS Server contributors
+  Licence:     GNU Affero General Public License version 3 (or later). The licence text is in LICENSE.
+  Taken from:  commit 0907834547dacf083204319e119675be99b1d7cb, specifically:
+               Server/src/HsServer.Rules/src/Actions/Festival.cs
+               Server/src/HsServer.Rules/src/CardSets/HsServer/FestivalCardsGenHs.cs
+               Server/src/HsServer.Rules/src/CardSets/HsServer/FestivalCardsGenHs2.cs
+               Server/src/HsServer.Rules/src/CardSets/HsServer/FestivalCardsGenHs3.cs
+               Server/src/HsServer.Rules/src/CardSets/HsServer/CorpseCardsGenHs.cs
+               Server/src/HsServer.Rules/src/CardSets/HsServer/LocationsCardsGenHs.cs
+
+SoloStone contributors implemented these mechanics natively on SoloStone engine APIs (FinaleRules, OverhealRules,
+FestivalHandRules, BoardZone.Interactable, DecisionBattlecryTask, DecisionSpellTask, LocationRules, PayloadRules,
+CostRules, PoweredUp/PoweredAim, HistoryFacts). Files inside engine/ are licensed under AGPL-3.0.
+
 Inherited notices inside the engine:
   - engine/SabberStoneCore/src/Config/DeckSerializer.cs comes from HearthDb (https://github.com/HearthSim/HearthDb),
     MIT licence, Copyright (c) 2016 HearthSim. The licence text is in that file's header; the same wording is in

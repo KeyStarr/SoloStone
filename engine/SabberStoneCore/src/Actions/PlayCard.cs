@@ -83,6 +83,7 @@ namespace SabberStoneCore.Actions
 				// Pay Phase
 				if (!CostRules.CommitPayment(c, source, payment))
 					return false;
+                FinaleRules.CapturePlay(source, payment);
                 KindredRules.CommitCostClause(source);
 
 				bool echo = Playable.RepeatsThisTurn(source);
@@ -107,6 +108,7 @@ namespace SabberStoneCore.Actions
 				if (!RemoveFromZone.Invoke(c, source))
                 {
                     OutcastRules.Clear(source);
+                    FinaleRules.FinishPlay(source);
                     return false;
                 }
 
@@ -201,6 +203,7 @@ namespace SabberStoneCore.Actions
             OutcastRules.EndPlay(source);
             StayInHandRules.Finish(source);
             PoweredAim.FinishPlay(source);
+            FinaleRules.FinishPlay(source);
             CardSets.Client.WildEffectHooks.OnFinishHandPlay?.Invoke(source);
             source[RepeatRules.PlayedCost] = 0;
             var game = c.Game;

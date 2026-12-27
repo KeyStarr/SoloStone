@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 16,
+  "currentPoolVersion": 17,
   "boosterId": 714,
   "expansions": [
     {
@@ -2731,6 +2731,30 @@
         "YOP_033",
         "YOP_034",
         "YOP_035"
+      ]
+    },
+    {
+      "poolVersion": 17,
+      "label": "wave-17-festival-of-legends",
+      "cards": [
+        "ETC_026", "ETC_028", "ETC_029", "ETC_034", "ETC_035", "ETC_068", "ETC_069", "ETC_070", "ETC_071", "ETC_072",
+        "ETC_073", "ETC_074", "ETC_075", "ETC_076", "ETC_077", "ETC_078", "ETC_079", "ETC_081", "ETC_082", "ETC_083",
+        "ETC_084", "ETC_085", "ETC_086", "ETC_087", "ETC_088", "ETC_089", "ETC_098", "ETC_099", "ETC_101", "ETC_102",
+        "ETC_103", "ETC_104", "ETC_105", "ETC_106", "ETC_107", "ETC_108", "ETC_109", "ETC_110", "ETC_111", "ETC_113",
+        "ETC_121", "ETC_200", "ETC_201", "ETC_205", "ETC_206", "ETC_207", "ETC_208", "ETC_209", "ETC_210", "ETC_305",
+        "ETC_312", "ETC_314", "ETC_316", "ETC_317", "ETC_318", "ETC_320", "ETC_321", "ETC_324", "ETC_325", "ETC_326",
+        "ETC_328", "ETC_329", "ETC_330", "ETC_332", "ETC_334", "ETC_335", "ETC_336", "ETC_337", "ETC_338", "ETC_339",
+        "ETC_349", "ETC_350", "ETC_355", "ETC_356", "ETC_357", "ETC_358", "ETC_359", "ETC_362", "ETC_363", "ETC_364",
+        "ETC_365", "ETC_367", "ETC_369", "ETC_370", "ETC_371", "ETC_372", "ETC_375", "ETC_376", "ETC_379", "ETC_382",
+        "ETC_384", "ETC_385", "ETC_386", "ETC_387", "ETC_388", "ETC_394", "ETC_395", "ETC_398", "ETC_399", "ETC_400",
+        "ETC_405", "ETC_408", "ETC_409", "ETC_410", "ETC_411", "ETC_413", "ETC_417", "ETC_418", "ETC_419", "ETC_420",
+        "ETC_422", "ETC_423", "ETC_424", "ETC_425", "ETC_427", "ETC_428", "ETC_449", "ETC_506", "ETC_518", "ETC_520",
+        "ETC_521", "ETC_522", "ETC_523", "ETC_528", "ETC_532", "ETC_533", "ETC_534", "ETC_535", "ETC_536", "ETC_540",
+        "ETC_541", "ETC_542", "ETC_543", "ETC_717", "ETC_742", "ETC_813", "ETC_831", "ETC_832", "ETC_833", "ETC_836",
+        "ETC_838", "ETC_840", "JAM_000", "JAM_001", "JAM_002", "JAM_003", "JAM_004", "JAM_009", "JAM_010", "JAM_011",
+        "JAM_012", "JAM_013", "JAM_014", "JAM_015", "JAM_016", "JAM_017", "JAM_018", "JAM_019", "JAM_020", "JAM_021",
+        "JAM_022", "JAM_023", "JAM_024", "JAM_025", "JAM_026", "JAM_027", "JAM_028", "JAM_029", "JAM_030", "JAM_031",
+        "JAM_032", "JAM_033", "JAM_034", "JAM_035", "JAM_036", "JAM_037"
       ]
     }
   ]
