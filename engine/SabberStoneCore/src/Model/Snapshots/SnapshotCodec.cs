@@ -307,6 +307,8 @@ namespace SabberStoneCore.Model.Snapshots
                 }
                 return;
             }
+            if (value is Array emptyArray && emptyArray.Length == 0 && type == type.GetElementType().MakeArrayType())
+                value = EmptyArray(type.GetElementType());
             if (_written.TryGetValue(value, out int id))
             {
                 _writer.Write((byte)Kind.Reference);
