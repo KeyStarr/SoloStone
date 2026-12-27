@@ -86,12 +86,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 					string id = target.Card.Id;
 					if (Actions.Generic.UsesChooseBoth(target, controller)
-					    && !id.Equals("EX1_165")	// OG_044a, using choose one 0 option
-					    && !id.Equals("BRM_010")	// OG_044b, using choose one 0 option
-					    && !id.Equals("AT_042")		// OG_044c, using choose one 0 option
-					    && !id.Equals("UNG_101")	// UNG_101t3
-					    && !id.Equals("ICC_051")	// ICC_051t3
-					    && !id.Equals("ICC_047"))	// using choose one 0 option
+					    && !Actions.Generic.HasDedicatedChooseBothPower(id))
 					{
 						IPlayable[] options = Loader.ChooseOneOptions.CombinedOrder(target.Card, target.ChooseOnePlayables);
 						foreach (IPlayable p in targets)

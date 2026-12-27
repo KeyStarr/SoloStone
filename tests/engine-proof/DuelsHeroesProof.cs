@@ -200,6 +200,18 @@ internal static class DuelsHeroesProof
             && game.Player1.DeckZone.Count == deckBefore + 3
             && game.Player1.DeckZone.Count(c => c[GameTag.CHOOSE_BOTH] == 1) == 3,
             "Marvelous Mycelium shuffles 3 CHOOSE_BOTH cards into deck");
+
+        // Regression: CHOOSE_BOTH transform Choose One cards (e.g. GIL_188) must use their dedicated combined form (GIL_188t3),
+        // not run options[0] then overwrite it with options[1] (GIL_188t2).
+        var scytheGame = DuelsGame("PVPDR_Hero_Omu", "PVPDR_SCH_Druidp3");
+        var scythe = AddToHand(scytheGame.Player1, "GIL_188");
+        scythe[GameTag.CHOOSE_BOTH] = 1;
+        scythe[Playable.SequentialChooseBothTag] = 1;
+        Play(scytheGame, scythe);
+        var transformed = scytheGame.Player1.BoardZone.Interactable.Single();
+        Check(transformed.Card.Id == "GIL_188t3" && transformed.AttackDamage == 4 && transformed.Health == 4
+            && transformed.IsRush && transformed.HasTaunt,
+            "CHOOSE_BOTH GIL_188 transforms into GIL_188t3 (4/4 Rush + Taunt), not GIL_188t2");
     }
 
     private static void LilianProof()

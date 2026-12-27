@@ -30,6 +30,18 @@ namespace SabberStoneCore.Actions
         public static bool UsesChooseBoth(IPlayable source, Controller controller = null) =>
             (controller ?? source.Controller).ChooseBoth || source[GameTag.CHOOSE_BOTH] > 0;
 
+        /// <summary>Choose One cards whose own <c>PowerTask</c> already implements the combined form (e.g. Druid of the Scythe).</summary>
+        public static bool HasDedicatedChooseBothPower(string cardId) =>
+            cardId == "TRL_343"       // TRL_343et1 combines all four forms
+            || cardId == "EX1_165"    // OG_044a
+            || cardId == "BRM_010"    // OG_044b
+            || cardId == "AT_042"     // OG_044c
+            || cardId == "UNG_101"    // UNG_101t3
+            || cardId == "ICC_051"    // ICC_051t3
+            || cardId == "ICC_047"    // using choose one 0 option
+            || cardId == "GIL_188"    // GIL_188t3 (4/4 Rush + Taunt)
+            || cardId == "YOG_529";   // using choose one 0 option
+
         private static readonly Dictionary<string, Func<Game, Controller, IEntity, IPlayable, bool>> HandChoiceHandlers =
             new Dictionary<string, Func<Game, Controller, IEntity, IPlayable, bool>>(StringComparer.Ordinal);
 
