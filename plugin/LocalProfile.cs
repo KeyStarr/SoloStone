@@ -553,6 +553,9 @@ public sealed class LocalRunSlot
     public bool ShouldSerializePendingHeroic() => PendingHeroic;
     public List<string> PendingHeroicHeroes = new List<string>();
     public bool ShouldSerializePendingHeroicHeroes() => PendingHeroicHeroes != null && PendingHeroicHeroes.Count != 0;
+    // Saved partial Duels starting-deck draft so pressing Back during deckbuilding lets the player resume later.
+    public LocalDuelsDraft PendingDuelsDraft;
+    public bool ShouldSerializePendingDuelsDraft() => PendingDuelsDraft != null;
     // Duels ratings and best single-run win count (displayed in the native Duels lobby).
     public int CasualRating;
     public bool ShouldSerializeCasualRating() => CasualRating != 0;
@@ -560,6 +563,18 @@ public sealed class LocalRunSlot
     public bool ShouldSerializePaidRating() => PaidRating != 0;
     public int BestRunWins;
     public bool ShouldSerializeBestRunWins() => BestRunWins != 0;
+}
+
+// Saved partial Duels starting-deck draft (class, hero, hero power, signature treasure, and selected cards).
+public sealed class LocalDuelsDraft
+{
+    public bool Heroic;
+    public bool ShouldSerializeHeroic() => Heroic;
+    public string Class;
+    public string Hero;
+    public string HeroPower;
+    public string SignatureTreasure;
+    public List<string> Cards = new List<string>();
 }
 
 // What one finished run paid (#27): the row of the run reward table (data/runs/rewards-v1.json) its bosses defeated chose,
@@ -2846,6 +2861,19 @@ public sealed partial class LocalProfile : IDisposable
             Require(slot.PendingHeroicHeroes != null
                 && (slot.PendingHeroic ? Ids(slot.PendingHeroicHeroes, false) : slot.PendingHeroicHeroes.Count == 0),
                 slot.Definition + " pending heroic heroes");
+            if (slot.PendingDuelsDraft != null)
+            {
+                var draft = slot.PendingDuelsDraft;
+                Require(slot.Run == null || slot.Run.Status != "Active", slot.Definition + " pending duels draft with active run");
+                Require(ValidName(draft.Class, 32) && ValidName(draft.Hero, 64)
+                    && ValidName(draft.HeroPower, 64) && ValidName(draft.SignatureTreasure, 64),
+                    slot.Definition + " pending duels draft loadout");
+                Require(draft.Cards != null && draft.Cards.Count <= 30
+                    && Ids(draft.Cards)
+                    && draft.Cards.Distinct(StringComparer.Ordinal).Count() == draft.Cards.Count
+                    && !draft.Cards.Contains(draft.SignatureTreasure, StringComparer.Ordinal),
+                    slot.Definition + " pending duels draft cards");
+            }
             foreach (var receipt in slot.RunRewards)
                 Require(Guid.TryParseExact(receipt.Id, "D", out _) && receipt.Definition == slot.Definition
                     && ValidName(receipt.Class, 32) && RunTerminalStatuses.Contains(receipt.Status)
@@ -3435,9 +3463,18 @@ public sealed partial class LocalProfile : IDisposable
         CardBacks = slot.CardBacks?.ToList(), UnshownCardBacks = slot.UnshownCardBacks?.ToList(),
         PendingHeroic = slot.PendingHeroic,
         PendingHeroicHeroes = (slot.PendingHeroicHeroes ?? new List<string>()).ToList(),
+        PendingDuelsDraft = Copy(slot.PendingDuelsDraft),
         CasualRating = slot.CasualRating,
         PaidRating = slot.PaidRating,
         BestRunWins = slot.BestRunWins
+    };
+    private static LocalDuelsDraft Copy(LocalDuelsDraft draft) => draft == null ? null : new LocalDuelsDraft {
+        Heroic = draft.Heroic,
+        Class = draft.Class,
+        Hero = draft.Hero,
+        HeroPower = draft.HeroPower,
+        SignatureTreasure = draft.SignatureTreasure,
+        Cards = (draft.Cards ?? new List<string>()).ToList()
     };
     private static LocalRunRewardReceipt Copy(LocalRunRewardReceipt receipt) => receipt == null ? null : new LocalRunRewardReceipt {
         Id = receipt.Id, Definition = receipt.Definition, Class = receipt.Class, Status = receipt.Status,

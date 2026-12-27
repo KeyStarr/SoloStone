@@ -1854,5 +1854,74 @@ internal static class RunProfileChecks
                 });
             }));
         }, "ValidateRuns rejects 0-boss reward receipt on non-Duels slot");
+
+        // 4. Saved partial Duels draft persists across reload, clears cleanly without losing paid Heroic entry,
+        //    is cleared when a Duels run starts, and malformed drafts fail validation.
+        string draftPath = Path.Combine(dir, "duels-draft.xml");
+        using (var profile = new LocalProfile(draftPath))
+        {
+            profile.GrantGoldForTest(500);
+            var offered = profile.BeginHeroicDuelsDraft(engine, 123);
+            Check(offered.Count > 0 && profile.HasPendingHeroicDuels(def), "heroic draft committed");
+            profile.SavePendingDuelsDraft(engine, true, "MAGE", offered[0], "CS2_034", "CS2_023",
+                new[] { "CS2_024", "CS2_025", "CS2_024", "CS2_023" });
+        }
+        using (var reloaded = new LocalProfile(draftPath))
+        {
+            Check(reloaded.HasPendingDuelsDraft(def), "pending Duels draft persists across reload");
+            var draft = reloaded.PendingDuelsDraftOf(def);
+            Check(draft != null && draft.Heroic && draft.Class == "MAGE"
+                && draft.HeroPower == "CS2_034" && draft.SignatureTreasure == "CS2_023"
+                && draft.Cards.SequenceEqual(new[] { "CS2_024", "CS2_025" }),
+                "saved Duels draft deduplicates cards and excludes signature treasure");
+            var offeredBefore = reloaded.PendingHeroicDuelsHeroes(def).ToList();
+            reloaded.ClearPendingDuelsDraft(def);
+            Check(!reloaded.HasPendingDuelsDraft(def) && reloaded.HasPendingHeroicDuels(def)
+                && reloaded.PendingHeroicDuelsHeroes(def).SequenceEqual(offeredBefore),
+                "clearing a Duels draft preserves paid Heroic entry and offered heroes");
+            reloaded.SavePendingDuelsDraft(engine, true, "MAGE", offeredBefore[0], "CS2_034", "CS2_023", Array.Empty<string>());
+            Check(reloaded.HasPendingDuelsDraft(def), "zero-card Duels draft saves cleanly");
+        }
+        using (var reloadedZero = new LocalProfile(draftPath))
+        {
+            var zeroDraft = reloadedZero.PendingDuelsDraftOf(def);
+            Check(zeroDraft != null && zeroDraft.Cards.Count == 0, "zero-card Duels draft reloads cleanly");
+            var offeredBefore = reloadedZero.PendingHeroicDuelsHeroes(def).ToList();
+            reloadedZero.SavePendingDuelsDraft(engine, true, "MAGE", offeredBefore[0], "CS2_034", "CS2_023",
+                new[] { "CS2_024" });
+            reloadedZero.StartDuelsRun(engine, "MAGE", "CS2_034", "CS2_023",
+                new[] { "CS2_024", "CS2_025", "CS2_029" }, 77, heroic: true);
+            Check(!reloadedZero.HasPendingDuelsDraft(def), "starting a Duels run clears any pending draft");
+        }
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("draft-duplicate-card", d => {
+                var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+                slot.Run = null;
+                slot.PendingDuelsDraft = new LocalDuelsDraft {
+                    Class = "MAGE", Hero = "HERO_08", HeroPower = "CS2_034", SignatureTreasure = "CS2_023",
+                    Cards = new List<string> { "CS2_024", "CS2_024" }
+                };
+            }));
+        }, "ValidateRuns rejects duplicate cards in pending Duels draft");
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("draft-sig-in-cards", d => {
+                var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+                slot.Run = null;
+                slot.PendingDuelsDraft = new LocalDuelsDraft {
+                    Class = "MAGE", Hero = "HERO_08", HeroPower = "CS2_034", SignatureTreasure = "CS2_023",
+                    Cards = new List<string> { "CS2_023" }
+                };
+            }));
+        }, "ValidateRuns rejects signature treasure inside pending Duels draft cards");
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("draft-missing-loadout", d => {
+                var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+                slot.Run = null;
+                slot.PendingDuelsDraft = new LocalDuelsDraft {
+                    Class = "MAGE", Hero = "", HeroPower = "CS2_034", SignatureTreasure = "CS2_023",
+                    Cards = new List<string> { "CS2_024" }
+                };
+            }));
+        }, "ValidateRuns rejects incomplete pending Duels draft loadout");
     }
 }

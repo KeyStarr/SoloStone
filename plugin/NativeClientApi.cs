@@ -114,6 +114,7 @@ internal static class NativeClientApi
 
     internal static MethodInfo CraftPriceMethod => price.Value;
     internal static MethodInfo CanCraftMethod => craft.Value;
+    internal static MethodInfo CanUpgradeMethod => upgrade.Value;
     internal static MethodInfo CraftEventMethod => craftEvent.Value;
 
     internal static bool ShownCard(this CraftingManager manager, out EntityDef entity, out TAG_PREMIUM premium)

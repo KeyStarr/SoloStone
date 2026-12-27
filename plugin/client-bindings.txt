@@ -248,6 +248,7 @@ F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_isRunActive	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playMat	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playMat	AdventureDungeonCrawlPlayMat
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playerHeroData	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_retireButton	*
 F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_nextBossPane	*
 F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_playButton	*
 F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_subsceneTransitionComplete	*
@@ -462,10 +463,14 @@ F	Assembly-CSharp	CraftingPendingTransaction	NormalCreateCount	System.Int32
 F	Assembly-CSharp	CraftingPendingTransaction	NormalDisenchantCount	System.Int32
 F	Assembly-CSharp	CraftingPendingTransaction	Premium	TAG_PREMIUM
 F	Assembly-CSharp	CraftingPendingTransaction	SignatureDisenchantCount	System.Int32
+F	Assembly-CSharp	CraftingUI	m_activeObject	*
 F	Assembly-CSharp	CraftingUI	m_buttonCreate	CreateButton
 F	Assembly-CSharp	CraftingUI	m_buttonDisenchant	DisenchantButton
 F	Assembly-CSharp	CraftingUI	m_craftValue	*
 F	Assembly-CSharp	CraftingUI	m_disenchantValue	*
+F	Assembly-CSharp	CraftingUI	m_soulboundDesc	*
+F	Assembly-CSharp	CraftingUI	m_soulboundNotification	UnityEngine.GameObject
+F	Assembly-CSharp	CraftingUI	m_soulboundTitle	*
 F	Assembly-CSharp	CurrencyManager	m_walletDataModel	*
 F	Assembly-CSharp	CurrencyManager+CurrencyCache	m_status	*
 F	Assembly-CSharp	DbfLocValue	m_locValues	*
@@ -532,6 +537,7 @@ F	Assembly-CSharp	DraftManager	m_inRewards	*
 F	Assembly-CSharp	DraftScene	m_arenaLandingPageWidget	*
 F	Assembly-CSharp	DropdownControl	m_button	UIBButton
 F	Assembly-CSharp	DungeonCrawlBossKillCounter	m_runNotCompleteBossWinsHeader	*
+F	Assembly-CSharp	EditableDeckTray	m_backArrow	UnityEngine.GameObject
 F	Assembly-CSharp	EditableDeckTray	m_doneButton	UIBButton
 F	Assembly-CSharp	EmoteHandler	m_DefaultEmotes	System.Collections.Generic.List`1<EmoteOption>
 F	Assembly-CSharp	EmoteHandler	m_SorryEmoteOverride	*
@@ -1494,6 +1500,7 @@ M	Assembly-CSharp	CollectionDeckTray	OnBackOutOfDeckContentsImpl	*
 M	Assembly-CSharp	CollectionDeckTray	OnCardManuallyAddedByUser_CheckSuggestions	System.Void(System.Collections.Generic.IEnumerable`1<EntityDef>)
 M	Assembly-CSharp	CollectionDeckTray	OnDeckCountUpdated	*
 M	Assembly-CSharp	CollectionDeckTray	RemoveCard	*
+M	Assembly-CSharp	CollectionDeckTray	UpdateDoneButtonText	*
 M	Assembly-CSharp	CollectionInputMgr	GrabCardTile	(DeckTrayDeckTileVisual,System.Boolean,InputMgr+OnCardDroppedCallback)
 M	Assembly-CSharp	CollectionInputMgr	GrabCardTile	*
 M	Assembly-CSharp	CollectionInputMgr	PasteDeckInEditModeFromShareableDeck	*
@@ -1574,9 +1581,10 @@ M	Assembly-CSharp	CosmeticCoinManager	RequestSetFavoriteCosmeticCoin	*
 M	Assembly-CSharp	CraftingButton	DisableButton	System.Void(System.String)
 M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM) | M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,EntityDef) | M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,System.Int32,EntityDef)
-M	Assembly-CSharp	CraftingManager	EnterCraftMode	*
+M	Assembly-CSharp	CraftingManager	CancelCraftMode	System.Boolean()
 M	Assembly-CSharp	CraftingManager	Get	CraftingManager()
 M	Assembly-CSharp	CraftingManager	GetCardValue	NetCache+CardValue(System.String,TAG_PREMIUM,CardValueDbfRecord&) | M	Assembly-CSharp	CraftingManager	GetCardValue	NetCache+CardValue(System.String,TAG_PREMIUM,System.Int32,CardValueDbfRecord&)
+M	Assembly-CSharp	CraftingManager	GetIsInCraftingMode	System.Boolean()
 M	Assembly-CSharp	CraftingManager	GetNumClientTransactions	System.Int32()
 M	Assembly-CSharp	CraftingManager	GetPendingClientTransaction	CraftingPendingTransaction()
 M	Assembly-CSharp	CraftingManager	GetShownCardInfo	System.Boolean(EntityDef&,TAG_PREMIUM&) | M	Assembly-CSharp	CraftingManager	GetShownCardInfo	System.Boolean(EntityDef&,TAG_PREMIUM&,System.Int32&)

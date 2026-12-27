@@ -402,6 +402,70 @@ public sealed partial class LocalProfile
             ? slot.PendingHeroicHeroes.ToList() : (IReadOnlyList<string>)Array.Empty<string>();
     }
 
+    internal bool HasPendingDuelsDraft(RunDefinition definition)
+    {
+        if (definition == null) return false;
+        LocalRunSlot slot = VisibleSlot(definition);
+        if (slot?.PendingDuelsDraft == null) return false;
+        RunState run = slot.Run == null ? null : Usable(definition, slot);
+        return run == null || run.Status != RunStatus.Active;
+    }
+
+    internal LocalDuelsDraft PendingDuelsDraftOf(RunDefinition definition)
+    {
+        if (!HasPendingDuelsDraft(definition)) return null;
+        LocalDuelsDraft draft = VisibleSlot(definition)?.PendingDuelsDraft;
+        return draft == null ? null : new LocalDuelsDraft {
+            Heroic = draft.Heroic,
+            Class = draft.Class,
+            Hero = draft.Hero,
+            HeroPower = draft.HeroPower,
+            SignatureTreasure = draft.SignatureTreasure,
+            Cards = (draft.Cards ?? new List<string>()).ToList()
+        };
+    }
+
+    internal void SavePendingDuelsDraft(RunEngine engine, bool heroic, string cls, string hero, string heroPower,
+        string signatureTreasure, IReadOnlyList<string> cards) => CommitChange(next =>
+    {
+        RequireIdle(next);
+        LocalRunSlot slot = Slot(next, engine.Definition, true);
+        RunState current = slot.Run == null ? null : Usable(engine.Definition, slot);
+        if (current != null && current.Status == RunStatus.Active)
+            throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
+        if (string.IsNullOrWhiteSpace(cls) || string.IsNullOrWhiteSpace(hero)
+            || string.IsNullOrWhiteSpace(heroPower) || string.IsNullOrWhiteSpace(signatureTreasure))
+            throw new InvalidOperationException("Incomplete Duels draft loadout.");
+        var normalized = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (cards != null)
+        {
+            foreach (string id in cards)
+            {
+                if (string.IsNullOrWhiteSpace(id) || id == signatureTreasure) continue;
+                if (seen.Add(id)) normalized.Add(id);
+                if (normalized.Count >= engine.Definition.StartingDeckSize) break;
+            }
+        }
+        slot.PendingDuelsDraft = new LocalDuelsDraft {
+            Heroic = heroic,
+            Class = cls,
+            Hero = hero,
+            HeroPower = heroPower,
+            SignatureTreasure = signatureTreasure,
+            Cards = normalized
+        };
+        return 0;
+    });
+
+    internal void ClearPendingDuelsDraft(RunDefinition definition) => CommitChange(next =>
+    {
+        RequireIdle(next);
+        LocalRunSlot slot = Slot(next, definition, false);
+        if (slot != null) slot.PendingDuelsDraft = null;
+        return 0;
+    });
+
     internal IReadOnlyList<string> BeginHeroicDuelsDraft(RunEngine engine, long seed, int offerCount = 4) => CommitChange(next =>
     {
         RequireIdle(next);
@@ -459,6 +523,7 @@ public sealed partial class LocalProfile
             throw new InvalidOperationException("Hero " + state.Hero + " is not in the paid Heroic Duels draft offer.");
         MarkDebugRun(engine, state);
         slot.Run = ToRecord(state);
+        slot.PendingDuelsDraft = null;
         if (alreadyPaid)
         {
             slot.PendingHeroic = false;

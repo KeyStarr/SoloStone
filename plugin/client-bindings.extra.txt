@@ -777,6 +777,7 @@ site ClientBridge.Initialize | Enumerate | CollectionDeckTray.(members chosen at
 site NativeDuelsDeck.Install | Patch | (target not known from the IL) # patches NativeClientApi.AddCardMethod (covered by the CollectionDeck AddCard either row)
 site NativeDuelsDeck.PatchAllOverloads | Patch | (target not known from the IL) # patches the RemoveCard overloads rowed above
 site NativeDuelsDeck.Close | Method | (unknown type) # Remove(long) on CollectionManager.m_decks and m_baseDecks maps
+site NativeDuelsDeck.HideCraftingButtonsInDuels | Property | (unknown type) # UberText.Text on CraftingUI.m_soulboundTitle and m_soulboundDesc (outside references/game)
 site NativeDuelsDeck.PutDeckMap | Method | (unknown type) # set_Item on CollectionManager.m_decks and m_baseDecks maps
 site NativeDuelsMode.HeroPickerConfirmed | Method | (unknown type) # AbsDeckPickerTrayDisplay.PlayGame virtual dispatch on GuestHeroPickerTrayDisplay (already in client-bindings.txt)
 site NativeDuelsVaultUI.TryLayout | Property | (unknown type) # PlayMakerFSM.Fsm.Started (outside references/game); cosmetic vault layout wait, null-safe

@@ -30,11 +30,24 @@ internal static class NativeDuelsVaultUI
     private static int activeWins;
     private static int activeLosses;
     private static bool activeHeroic;
+    private static RunStatus activeStatus;
+    private static bool activeHasOffer;
+    private static bool retireButtonHiddenForPopup;
     private static WidgetInstance vaultWidget;
     private static WidgetInstance livesWidget;
     private static GameObject livesLabelObject;
+    private static UIBButton phoneRetireButton;
     private static PVPDRLobbyDataModel lobbyModel;
     private static readonly List<GameObject> hiddenDungeonObjects = new List<GameObject>();
+
+    internal static UIBButton RetireButtonForTest => phoneRetireButton;
+
+    internal static void SetRetireButtonVisible(bool visible)
+    {
+        retireButtonHiddenForPopup = !visible;
+        if (phoneRetireButton != null)
+            phoneRetireButton.gameObject.SetActive(visible && CanShowPhoneRetire());
+    }
 
     internal static void Initialize(ManualLogSource logger) => log = logger;
 
@@ -46,6 +59,9 @@ internal static class NativeDuelsVaultUI
         activeMat = null;
         activePane = null;
         activePlayButton = null;
+        activeStatus = RunStatus.Active;
+        activeHasOffer = false;
+        retireButtonHiddenForPopup = false;
         lobbyModel = null;
         hiddenDungeonObjects.Clear();
         DestroyWidget(ref vaultWidget);
@@ -54,6 +70,11 @@ internal static class NativeDuelsVaultUI
         {
             UnityEngine.Object.Destroy(livesLabelObject);
             livesLabelObject = null;
+        }
+        if (phoneRetireButton != null)
+        {
+            UnityEngine.Object.Destroy(phoneRetireButton.gameObject);
+            phoneRetireButton = null;
         }
     }
 
@@ -81,14 +102,19 @@ internal static class NativeDuelsVaultUI
         }
 
         var mat = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_playMat")?.GetValue(display) as AdventureDungeonCrawlPlayMat;
-        if (shown && (mat != activeMat || run.Seed != activeSeed || run.BossesDefeated != activeWins || run.Losses != activeLosses || run.Heroic != activeHeroic))
+        bool hasOffer = run.Offer != null;
+        if (shown && (mat != activeMat || run.Seed != activeSeed || run.BossesDefeated != activeWins
+            || run.Losses != activeLosses || run.Heroic != activeHeroic || run.Status != activeStatus || hasOffer != activeHasOffer))
             Clear();
 
         if (!shown)
             TryMount(mat, run);
 
         if (shown)
+        {
             TryLayout();
+            SyncPhoneRetireVisibility();
+        }
     }
 
     private static void TryMount(AdventureDungeonCrawlPlayMat mat, RunState run)
@@ -105,6 +131,8 @@ internal static class NativeDuelsVaultUI
         activeWins = run.BossesDefeated;
         activeLosses = run.Losses;
         activeHeroic = run.Heroic;
+        activeStatus = run.Status;
+        activeHasOffer = run.Offer != null;
         shown = true;
         laidOut = false;
 
@@ -235,12 +263,105 @@ internal static class NativeDuelsVaultUI
                 AccessTools.Method(FsmType, "SendEvent", new[] { typeof(string) })?.Invoke(entrance, new object[] { VaultEntranceEvent });
                 AccessTools.Method(AnimatorType, "Update", new[] { typeof(float) })?.Invoke(animator, new object[] { 0f });
             }
+            EnsurePhoneRetireButton(cam, at, delta, vb);
             laidOut = true;
             log?.LogInfo("DUELS vault UI laid out (wins=" + activeWins + ", losses=" + activeLosses + ")");
         }
         catch (Exception error)
         {
             log?.LogWarning("DUELS vault UI layout failed: " + error.Message);
+        }
+    }
+
+    private static bool NativeRetireButtonActive()
+    {
+        var display = AdventureDungeonCrawlDisplay.Get();
+        if (display == null) return false;
+        var nativeBtn = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_retireButton")?.GetValue(display) as GameObject;
+        return nativeBtn != null && nativeBtn.activeInHierarchy;
+    }
+
+    private static bool DeckTrayShown()
+    {
+        var display = AdventureDungeonCrawlDisplay.Get();
+        var deckTray = display?.m_dungeonCrawlDeckTray;
+        if (deckTray == null || !deckTray.gameObject.activeInHierarchy) return false;
+        var sliding = deckTray.GetComponent<SlidingTray>();
+        return sliding == null || sliding.IsShown();
+    }
+
+    private static bool CanShowPhoneRetire() =>
+        UniversalInputManager.UsePhoneUI
+        && shown
+        && laidOut
+        && activeStatus == RunStatus.Active
+        && !activeHasOffer
+        && !retireButtonHiddenForPopup
+        && !NativeRetireButtonActive()
+        && !DeckTrayShown()
+        && DialogManager.Get()?.ShowingDialog() != true;
+
+    private static void SyncPhoneRetireVisibility()
+    {
+        if (phoneRetireButton == null) return;
+        bool want = CanShowPhoneRetire();
+        if (phoneRetireButton.gameObject.activeSelf != want)
+            phoneRetireButton.gameObject.SetActive(want);
+    }
+
+    private static void EnsurePhoneRetireButton(Camera cam, Func<float, float, Vector2> at, Vector2 delta, Bounds vaultBounds)
+    {
+        if (!UniversalInputManager.UsePhoneUI || activeStatus != RunStatus.Active || activeHasOffer) return;
+        if (phoneRetireButton != null || NativeRetireButtonActive() || activePane == null) return;
+        UIBButton clone = null;
+        try
+        {
+            Transform parent = NativeButtonKit.UniformParent(activePane.transform) ?? activePane.transform;
+            clone = NativeButtonKit.CloneTextPlank(parent);
+            clone.name = "SoloStoneDuelsRetireButton";
+            clone.ClearEventListeners();
+            clone.BubbleUpEvent = "";
+            SetLayerRecursive(clone.gameObject, activePane.layer);
+            string label = NativeStrings.Get("GLUE_ADVENTURE_DUNGEON_CRAWL_RETIRE_BUTTON", "Retire");
+            Camera buttonCam = NativeUiTree.CameraOf(clone.gameObject) ?? cam;
+            NativeButtonKit.FitPhonePlank(clone, buttonCam, label);
+            clone.transform.position = vaultBounds.center - buttonCam.transform.forward * 1.5f;
+
+            float k = Screen.height / 1080f;
+            float targetHeight = 82f * k;
+            Rect initial = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
+            if (initial.height > 1f)
+            {
+                float scale = Mathf.Clamp(targetHeight / initial.height, 0.25f, 4f);
+                clone.transform.localScale *= scale;
+            }
+
+            Rect vaultRect = ScreenRect(cam, vaultBounds);
+            Rect playRect = activePlayButton != null ? ScreenRect(cam, VisibleBounds(activePlayButton)) : Rect.zero;
+            Rect btnRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
+            Vector2 desired = at(1620f, 340f) + delta;
+            float minX = vaultRect.width > 1f ? vaultRect.xMax + 24f * k + btnRect.width * 0.5f : desired.x;
+            float maxX = Screen.width - 28f * k - btnRect.width * 0.5f;
+            if (minX <= maxX) desired.x = Mathf.Clamp(desired.x, minX, maxX);
+            if (playRect.height > 1f)
+            {
+                float minY = playRect.yMax + 24f * k + btnRect.height * 0.5f;
+                float maxY = Screen.height - 110f * k - btnRect.height * 0.5f;
+                if (minY <= maxY) desired.y = Mathf.Clamp(desired.y, minY, maxY);
+            }
+
+            Bounds positioned = VisibleBounds(clone.gameObject);
+            MoveTo(buttonCam, clone.transform, positioned.center, desired);
+            clone.SetEnabled(true);
+            clone.AddEventListener(UIEventType.RELEASE, _ => NativeDuelsMode.RequestRetire());
+            clone.gameObject.SetActive(false);
+            phoneRetireButton = clone;
+            log?.LogInfo("DUELS phone retire button created label=" + label);
+        }
+        catch (Exception error)
+        {
+            if (clone != null) UnityEngine.Object.Destroy(clone.gameObject);
+            log?.LogWarning("DUELS phone retire button failed: " + error.Message);
         }
     }
 
