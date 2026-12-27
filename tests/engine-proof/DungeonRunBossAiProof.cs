@@ -351,7 +351,7 @@ internal static class DungeonRunBossAiProof
             for (int round = 1; round <= 8; round++)
             {
                 var pilot = RunBossPilot.Create(new EncounterSpec { NpcHero = "LOOTA_BOSS_45h", NpcDeck = new[] { "CS2_182" },
-                    PlayerBossesDefeated = round - 1 }, 5, difficulty, skills, out var profile);
+                    PlayerBossesDefeated = round - 1 }, 5, difficulty, skills, null, out var profile);
                 var skill = ((SkilledPilot)pilot).Skill;
                 Check(skill.Id.Split('+')[0] == expected[round - 1]
                     && profile.Budget.PlanNodes <= 7000 && profile.Budget.TurnNodes <= 28000 && profile.Budget.LethalNodes <= 500,
@@ -368,10 +368,10 @@ internal static class DungeonRunBossAiProof
         {
             var customEncounter = new EncounterSpec { NpcHero = "LOOTA_BOSS_45h", NpcDeck = new[] { "CS2_182" },
                 PlayerBossesDefeated = round - 1 };
-            var pilot = RunBossPilot.Create(customEncounter, 5, "hard", custom, out _);
+            var pilot = RunBossPilot.Create(customEncounter, 5, "hard", custom, null, out _);
             Check(((SkilledPilot)pilot).Skill == (round == 8 ? master : novice),
                 "custom round " + round + " skips an intermediate elite tier");
-            var plain = RunBossPilot.Create(customEncounter, 5, "hard", new SkillCatalog(skills.Version, new[] { elite }), out var profile);
+            var plain = RunBossPilot.Create(customEncounter, 5, "hard", new SkillCatalog(skills.Version, new[] { elite }), null, out var profile);
             Check(plain is GoldenPilot && profile.Budget == NpcCatalog.All[0].Budget, "elite-only catalog uses standard Golden budget");
         }
     }

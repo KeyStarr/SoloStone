@@ -136,13 +136,13 @@ internal static class NativeDuelsEntryUI
     {
         if (string.IsNullOrEmpty(eventName)) return;
         log?.LogInfo("DUELS entry event: " + eventName);
-        string upper = eventName.ToUpperInvariant();
-        if (upper == "HEROIC_STORE_OPENED")
+        string lower = eventName.ToLowerInvariant();
+        if (lower == "heroic_store_opened")
         {
             Choose(heroic: true);
             return;
         }
-        if (upper.Contains("CLOSE") || upper.Contains("BACK") || upper.Contains("CANCEL") || upper.Contains("DISMISS") || upper.Contains("HIDE"))
+        if (lower.Contains("close") || lower.Contains("back") || lower.Contains("cancel") || lower.Contains("dismiss") || lower.Contains("hide"))
             Dismiss();
     }
 
@@ -152,13 +152,13 @@ internal static class NativeDuelsEntryUI
         {
             if (t == null) continue;
             string n = t.name;
-            if (n.IndexOf("Close", StringComparison.OrdinalIgnoreCase) < 0
-                && n.IndexOf("Back", StringComparison.OrdinalIgnoreCase) < 0
-                && n.IndexOf("Cancel", StringComparison.OrdinalIgnoreCase) < 0
-                && n.IndexOf("Dismiss", StringComparison.OrdinalIgnoreCase) < 0
-                && n.IndexOf("Scrim", StringComparison.OrdinalIgnoreCase) < 0
-                && n.IndexOf("ClickCatcher", StringComparison.OrdinalIgnoreCase) < 0
-                && n.IndexOf("Dimmed", StringComparison.OrdinalIgnoreCase) < 0)
+            if (n.IndexOf("close", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("back", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("cancel", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("dismiss", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("scrim", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("clickcatcher", StringComparison.OrdinalIgnoreCase) < 0
+                && n.IndexOf("dimmed", StringComparison.OrdinalIgnoreCase) < 0)
                 continue;
             foreach (var clickable in t.GetComponents<Clickable>())
                 clickable.AddEventListener(UIEventType.RELEASE, _ => Dismiss());

@@ -11,7 +11,7 @@ using UnityEngine;
 internal static class NativeDuelsTestUi
 {
     private static readonly string[] DismissTokens = {
-        "Close", "Back", "Cancel", "Dismiss", "Scrim", "ClickCatcher", "Dimmed"
+        "close", "back", "cancel", "dismiss", "scrim", "clickcatcher", "dimmed"
     };
 
     internal static void Name(Action<PegUIElement, string> name, List<PegUIElement> controls, List<PegUIElementProxy> proxies)

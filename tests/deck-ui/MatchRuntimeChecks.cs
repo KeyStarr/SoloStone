@@ -164,6 +164,11 @@ internal static partial class MatchRuntimeChecks
         private static void FlushFailedStart() { if (failedStart?.Id == Marker) Marker = null; failedStart = null; }
         internal static void RecoverStartFailure(NativeMatch match, Exception error) => throw error;
     }
+    private static class NativeDuelsMode
+    {
+        internal static bool IsStarting(NativeMatch match) => false;
+        internal static void RecoverStartFailure(NativeMatch match, Exception error) => throw error;
+    }
     private static partial class NativeCoopMode
     {
         private sealed record CoopDef(string Id);
