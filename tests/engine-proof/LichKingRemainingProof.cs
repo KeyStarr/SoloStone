@@ -204,6 +204,12 @@ internal static class LichKingRemainingProof
         int before=p.BoardZone.Count(m=>m.Card.Id=="FP1_002t");
         Kill(game,devourer);
         Check(p.BoardZone.Count(m=>m.Card.Id=="FP1_002t")==before+2,"Devourer executes captured deathrattle");
+        // RLK_536 (Shallow Grave) must isolate its Deathrattle activation in a nested event to avoid re-entering itself.
+        game=Fixture();p=game.Player1;
+        var creeper=Summon(p,"FP1_002");
+        Play(game,p,"RLK_536",creeper);
+        Check(creeper.Zone==p.GraveyardZone&&p.BoardZone.Count(m=>m.Card.Id=="FP1_002t")==4,
+            "Shallow Grave triggers Deathrattle before destroying target without recursing");
         game=Fixture();p=game.Player1;
         var troll=Summon(p,"RLK_912");
         Play(game,p,"RLK_910");

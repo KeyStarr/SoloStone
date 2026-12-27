@@ -254,8 +254,10 @@ namespace SabberStoneCore.Kettle
                 if (tag == GameTag.RUSH && !(playable is Minion)) continue;
                 int effective = playable[tag];
                 int fallback = tags.TryGetValue(tag, out int value) ? value : playable.Card[tag];
-                // Freeze only differences so ordinary snapshots keep their existing tag shape.
-                if (effective != fallback) tags[tag] = effective;
+                // Freeze only differences so ordinary snapshots keep their existing tag shape;
+                // printed-Elusive cards (tag 1211) lack raw targeting tags, so always freeze their effective state.
+                if (effective != fallback || ((tag == GameTag.CANT_BE_TARGETED_BY_SPELLS || tag == GameTag.CANT_BE_TARGETED_BY_HERO_POWERS)
+                    && playable.Card.CantBeTargetedBySpells)) tags[tag] = effective;
             }
             if (!(playable is Minion)) return;
             Card registered;

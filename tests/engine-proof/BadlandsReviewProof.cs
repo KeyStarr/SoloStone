@@ -61,6 +61,11 @@ internal static class BadlandsReviewProof
                 Core2026Proof.Check(full ? enemy.Zone == p.Opponent.BoardZone && enemy.Controller == p.Opponent
                     : enemy.Zone == p.HandZone && enemy.Controller == p && enemy.Damage == 0,
                     "Shadow Word Steal preserves identity, resets and transfers only if destination has capacity");
+                var reloaded = Game.LoadSnapshot(game.SaveSnapshot());
+                var reloadedEnemy = reloaded.IdEntityDic[enemy.Id];
+                Core2026Proof.Check(full ? reloadedEnemy.Zone == reloaded.Player2.BoardZone
+                    : reloadedEnemy.Zone == reloaded.Player1.HandZone && reloadedEnemy.Controller == reloaded.Player1,
+                    "Shadow Word Steal snapshot round-trips cleanly");
             }
 
             {

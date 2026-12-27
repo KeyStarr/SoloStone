@@ -1254,8 +1254,9 @@ internal static class WildY0bM2EProof
         Check(classes.Count >= 4, "weapons of several classes: " + classes.Count);
         // clone / snapshot, and the weapon works
         Resume(g, next => { var c2 = Get(next, p); Play(next, c2, id); Check(c2.Hero.Weapon != null && Get(next, opp).Hero.Weapon != null, "clone / snapshot: the battlecry still works"); });
-        // opponent's Blingtron equips both as well
+        // opponent's Blingtron equips both as well (resolve any start-of-turn weapon choice such as Sphere of Sapience)
         End(g);
+        while (opp.Choice != null) DiscoverRealProof.Answer(g, opp.Choice.Choices[0]);
         oldMine = p.Hero.Weapon;
         var theirs = (Minion)Play(g, opp, id);
         Check(p.Hero.Weapon != oldMine && opp.Hero.Weapon != null, "the opponent's Blingtron gives both players a weapon");

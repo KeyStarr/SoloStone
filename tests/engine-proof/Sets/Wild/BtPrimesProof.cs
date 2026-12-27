@@ -168,9 +168,10 @@ internal static class BtPrimesProof
         // Murgurgle Prime — the Battlecry summons four Divine Shield Murlocs.
         Case("BT_019t", CardClass.PALADIN, (game, p, staged) => {
             Play(game, staged);
-            var murlocs = p.BoardZone.Interactable.Where(m => m.Card.Id != "BT_019t").ToArray();
+            var murlocs = p.BoardZone.Where(m => m.Card.Id != "BT_019t").ToArray();
             Check(murlocs.Length == 4, "Murgurgle Prime summons four Murlocs");
-            Check(murlocs.All(m => m[GameTag.DIVINE_SHIELD] == 1), "every summoned Murloc has Divine Shield");
+            // A Dormant Murloc (e.g. BT_009) keeps its slot on BoardZone without receiving the Divine Shield grant until awake.
+            Check(murlocs.All(m => m.IsDormant || m[GameTag.DIVINE_SHIELD] == 1), "every non-Dormant summoned Murloc has Divine Shield");
         });
 
         // Reliquary Prime — Taunt and Lifesteal from the card data; the turn-gated Elusive is proven
