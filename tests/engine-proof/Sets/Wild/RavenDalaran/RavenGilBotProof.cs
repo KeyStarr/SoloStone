@@ -686,7 +686,8 @@ public static class RavenGilBotProof
             int deckBefore = p.DeckZone.Count;
             subject.ToBeDestroyed = true;
             game.DeathProcessingAndAuraUpdate();
-            Check(p.DeckZone.Count == deckBefore + 1 && p.DeckZone.Any(c => c.Card.Id == "CS2_004")
+            // Power Word: Shield also draws a card, so the deck is as large as before.
+            Check(p.DeckZone.Count == deckBefore && p.DeckZone.Any(c => c.Card.Id == "CS2_004")
                   && !p.HandZone.Any(c => c.Card.Id == "CS2_004"),
                 "BOT_558 shuffles friendly spells cast on it into the deck on Deathrattle");
         });

@@ -503,6 +503,11 @@ public sealed class FairBotState
         return "";
 #endif
     }
+    // False for a spell that stays in play, such as a Sigil or Quest.
+    internal bool InGraveyard(int id) => game.IdEntityDic.TryGetValue(id, out var card) && card.Zone?.Type == EngineZone.GRAVEYARD;
+    // A spell in play that the facts do not show, such as a Sigil or an objective: its effect is still to come.
+    internal bool WaitsUnseen(int id) => game.IdEntityDic.TryGetValue(id, out var card) && card.Zone?.Type == EngineZone.SECRET
+        && !Facts.Own.Secrets.Concat(Facts.Own.Quests).Concat(Facts.Own.Auras).Any(c => c.EntityId == id);
     internal string OwnVisibleEffectsKey()
     {
 #if ENGINE_SOURCE
@@ -1179,7 +1184,7 @@ public sealed class FairBotState
             .ToDictionary(f => f.CardId, f => f.Weight, StringComparer.Ordinal);
         var pool = new HashSet<string>(SecretPool(game.PoolFormat, Bot.Opponent.BaseClass), StringComparer.Ordinal);
         pool.UnionWith(prior.Keys);
-        bool broad = game.HistoryFacts.RecordCount > RootHistoryLimit;
+        bool broad = game.HistoryFacts.RecordCount > RootHistoryLimit, spellResolved = false;
         if (broad) complete = false; // The work cap must not turn a partial history into a certificate.
         else {
             var history = game.HistoryFacts.Query;
@@ -1191,6 +1196,9 @@ public sealed class FairBotState
             long firstTurn = history.Events<TurnStartedFact>().Select(f => f.Sequence).DefaultIfEmpty(0).First();
             var hiddenPlays = history.Plays().Where(f => f.ControllerId == Bot.Opponent.Id && !f.DefinitionKnown).ToArray();
             long lastSecretPlay = hiddenPlays.Length == opponentSecretCount ? hiddenPlays.Max(f => f.Sequence) : long.MaxValue;
+            // Our spell resolved while every Secret that is still hidden was already in play.
+            spellResolved = history.Events<SpellCastFact>().Any(f => f.Sequence > lastSecretPlay && f.ControllerId == Bot.Id
+                && f.CasterKind == HistoryCastKind.Player && f.Outcome == HistoryCastOutcome.Completed);
             // Coin and ordinary hero powers do not create off-class Secrets. Unexplained installation,
             // generation, transfer or shuffle widens to every implemented Secret, including historical sets.
             broad = firstTurn == 0
@@ -1203,6 +1211,7 @@ public sealed class FairBotState
         }
         if (broad || pool.Count < opponentSecretCount)
             pool.UnionWith(classic ? ClassicSecrets.Value.Select(card => card.Id) : AllImplementedSecrets.Value);
+        if (spellResolved) pool.RemoveWhere(StopsAnySpell);
         // Priors order work only: even tiny-prior blockers remain in exhaustive certification.
         var ordered = pool.OrderByDescending(id => prior.TryGetValue(id, out double weight) ? weight : 0)
             .ThenBy(id => id, StringComparer.Ordinal).ToArray();
@@ -1235,6 +1244,14 @@ public sealed class FairBotState
         secretWorldsComplete = complete;
         secretWorldPriorMass = priorMass;
         return secretWorlds = worlds;
+    }
+    // A Secret that goes off on any spell the opponent casts (Counterspell). One that also needs a target is not ruled out, nor one
+    // whose effect can fail unseen: Mana Bind stays in play while its owner's hand is full. Only a counter interrupts the cast at once.
+    private static bool StopsAnySpell(string id)
+    {
+        var trigger = Cards.FromId(id).Power?.Trigger;
+        return trigger != null && trigger.Type == SabberStoneCore.Enums.TriggerType.CAST_SPELL
+            && trigger.Condition == null && trigger.OwnerCondition == null && trigger.FastExecution;
     }
     private static readonly Lazy<EngineCard[]> ClassicSecrets = new Lazy<EngineCard[]>(() => Cards.All
         .Where(card => card.IsSecret && IsClassicSecret(card)).OrderBy(card => card.Id, StringComparer.Ordinal).ToArray());
@@ -1710,6 +1727,10 @@ public sealed class FairBotState
 #endif
     }
     // Sample indices derive distinct seeds from the fair simulation's artificial root seed, never live RNG.
+#if ENGINE_SOURCE
+    // Random numbers drawn since seeding: more after an action means that chance had a part in it.
+    internal long RandomDraws => game.RandomDraws;
+#endif
     public FairBotState WithArtificialSeed(int sampleIndex)
     {
 #if ENGINE_SOURCE
@@ -1746,6 +1767,49 @@ public sealed class FairBotState
         branches = new HashSet<int>(sampledBranchIds ?? Enumerable.Empty<int>());
         for (int i = 0; i < slots.Length; i++) ReplaceUnknown(clone, enemy, slots[i], opponentHand[i], branches);
         return clone;
+    }
+    // Ids only: the drawn cards may be masked.
+    internal int[] DrawnSince(FairBotState before) => Bot.HandZone.Select(c => c.Id).Intersect(before.Bot.DeckZone.Select(c => c.Id)).ToArray();
+    // What if the first of these cards, just drawn in this simulation, were this one? The others of the same draw are set aside.
+    internal FairBotState WithDrawnCard(string cardId, int[] drawn)
+    {
+#if ENGINE_SOURCE
+        var clone = game.CloneExact();
+        var own = clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2;
+        // The deck list names ranked spells by their first rank; in hand they have the rank of the current mana.
+        cardId = SabberStoneCore.Actions.RankedSpellRules.ResolveForMana(own, SabberStoneCore.Model.Cards.FromId(cardId)).Id;
+        // A card that already is this one keeps what the play did to it, such as a lower cost.
+        bool named = own.HandZone.Single(c => c.Id == drawn[0]).Card.Id == cardId;
+        // The simulated draw may have named these cards already: their own auras, triggers and cost changes go first.
+        foreach (var card in own.HandZone.Where(c => drawn.Contains(c.Id) && !(named && c.Id == drawn[0])).ToArray()) Mask(clone, own, card);
+        using (own.HandZone.BeginCardStateMutation())
+            foreach (var other in own.HandZone.Where(c => c.Id != drawn[0] && drawn.Contains(c.Id)).ToArray()) { own.HandZone.Remove(other); own.SetasideZone.Add(other); }
+        if (!named) {
+            ReplaceUnknown(clone, own, own.HandZone.Single(c => c.Id == drawn[0]), cardId);
+            // Replacing a card in hand does not run its hand entry, so its own cost rules and the auras on the hand start here.
+            var placed = own.HandZone.Single(c => c.Id == drawn[0]);
+            placed.Power?.Trigger?.Activate(placed, SabberStoneCore.Enums.TriggerActivation.HAND);
+            if (placed.Power?.Aura is SabberStoneCore.Auras.AdaptiveCostEffect adaptive) adaptive.Activate((Playable)placed);
+            else if (placed.Power?.Aura is SabberStoneCore.Auras.HandAdjacencyCostAura adjacency) adjacency.Activate(placed);
+            own.HandZone.Auras.ForEach(a => a.EntityAdded(placed));
+        }
+        clone.AuraUpdate();
+        return InheritReporter(new FairBotState(clone, owner, style, RewindKeep, opponentSecretCount, ownDeckKnowledge, materializeOwnDeckTriggers, opponentSecretSlots));
+#else
+        throw new NotSupportedException("Naming a drawn card requires the source engine.");
+#endif
+    }
+    // What if every card in the own deck were this one? A play that searches the deck draws it only if it is what the play looks for.
+    internal FairBotState WithDeckOf(string cardId)
+    {
+#if ENGINE_SOURCE
+        var clone = game.CloneExact();
+        var own = clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2;
+        foreach (var card in own.DeckZone.ToArray()) { Mask(clone, own, card); ReplaceUnknown(clone, own, clone.IdEntityDic[card.Id], cardId); }
+        return InheritReporter(new FairBotState(clone, owner, style, RewindKeep, opponentSecretCount, ownDeckKnowledge, materializeOwnDeckTriggers, opponentSecretSlots));
+#else
+        throw new NotSupportedException("Naming the own deck requires the source engine.");
+#endif
     }
     internal CardClass ReplyClass => Bot.Opponent.BaseClass;
 #if ENGINE_SOURCE
@@ -1823,6 +1887,14 @@ public sealed class FairBotState
         // Starting deck eligibility is immutable across turn boundaries.
         || entity.NativeTags.Any(t => t.Value != 0 && (int)t.Key >= 30000 && t.Key != EngineController.SingletonOverride)
         || entity[SabberStoneCore.Actions.TemporaryRules.Temporary] != 0;
+    private int ExpiringAttack(Character character) => (int)Math.Min(character.AttackDamage, Math.Max(0, ExpiringAttack(character.Id)));
+#endif
+    // One-turn Attack on a character that never attacked: ending the turn here wastes whatever bought it.
+    internal bool WastesTemporaryAttack =>
+#if ENGINE_SOURCE
+        Bot.BoardZone.Cast<Character>().Append(Bot.Hero).Any(c => c.NumAttacksThisTurn == 0 && ExpiringAttack(c) > 0);
+#else
+        false;
 #endif
     internal double EndpointFailureValue(double value, DeckPlanEvaluator evaluator)
     {
@@ -1838,7 +1910,7 @@ public sealed class FairBotState
                 credit += evaluator == null ? Math.Max(0, BoardValue(minion)) : evaluator.FriendlyBoardCredit(card);
                 continue;
             }
-            int expiring = (int)Math.Min(minion.AttackDamage, Math.Max(0, ExpiringAttack(minion.Id)));
+            int expiring = ExpiringAttack(minion);
             credit += evaluator == null ? expiring * 2.2
                 - (minion.IsFrozen ? Math.Min(6, minion.AttackDamage) - Math.Min(6, minion.AttackDamage - expiring) : 0)
                 : evaluator.FriendlyAttackCredit(card, expiring);

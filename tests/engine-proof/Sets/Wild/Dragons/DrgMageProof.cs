@@ -41,15 +41,12 @@ internal static class DrgMageProof
                 DragonsProof.Check(enemy.Damage == 2 && (p.Choice != null) == holdingDragon,
                     "Arcane Breath damages a minion and discovers only with a Dragon");
                 if (!holdingDragon) return;
-                var chosen = game.IdEntityDic[p.Choice.Choices[0]];
+                var chosen = game.IdEntityDic[p.Choice.Choices[0]].Card;
                 Choose(game, p);
-                bool added = chosen.Card.Shatter is { } family && chosen[ShatterRules.AlreadyCombined] == 0
-                    ? chosen[GameTag.ZONE] == (int)Zone.REMOVEDFROMGAME
-                        && p.HandZone.Count(e => e is Spell) == 2
-                        && p.HandZone.Count(e => e.Card.Id == family.FirstHalfId) == 1
-                        && p.HandZone.Count(e => e.Card.Id == family.SecondHalfId) == 1
-                    : chosen.Zone == p.HandZone && p.HandZone.Count(e => e is Spell) == 1;
-                DragonsProof.Check(added, "Arcane Breath adds the chosen spell");
+                // A Shatter spell enters the hand as two halves.
+                var added = p.HandZone.OfType<Spell>().Select(e => e.Card.Shatter?.ParentId ?? e.Card.Id).ToArray();
+                DragonsProof.Check(added.Length == (chosen.Shatter?.ParentId == chosen.Id ? 2 : 1) && added.All(id => id == chosen.Id),
+                    "Arcane Breath adds the chosen spell");
             });
         }
 

@@ -130,7 +130,7 @@ internal static class UldNeutralSpecialProof
         });
         UldumProof.Case("ULD_309", (g, p, id) =>
         {
-            var card = Add(p, "ULD_309");
+            var card = Add(p, id);
             Expect(card.Cost == 3 && card[GameTag.ATK] == 3 && card[GameTag.HEALTH] == 3, "ULD_309 is a 3/3 for 3");
             var quest = (Spell)Play(g, p, "TLC_460");
             p.UsedMana = 0;
@@ -140,7 +140,7 @@ internal static class UldNeutralSpecialProof
             CoreCostProof.Answer(g, pick);
             var picked = g.IdEntityDic[pick];
             var baseline = Add(p, picked.Card.Id);
-            g.AuraUpdate();
+            g.AuraUpdate(); // A Giant in hand costs less with the second copy next to it.
             Expect(p.HandZone.Contains(picked) && picked.Cost == Math.Max(0, baseline.Cost - 1)
                 && (picked is BoardObject || picked.AppliedEnchantments?.Any(e => e.Card.Id == "ULD_309e") == true),
                 "battlecry adds the chosen card to hand discounted");
