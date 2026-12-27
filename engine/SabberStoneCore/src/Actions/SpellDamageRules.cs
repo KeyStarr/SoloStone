@@ -8,6 +8,7 @@ namespace SabberStoneCore.Actions
     {
         internal const GameTag DoubleSpellDamageToMinions = (GameTag)31372;
         internal const GameTag DoubleSpellDamageBonus = (GameTag)31377;
+        internal const GameTag DoubleEnemyMinionDamage = (GameTag)31378;
 
         // Mo'arg Artificer (BT_733): all minions take double damage from spells — one doubling per
         // interactable Mo'arg Artificer on either board, after the Spell Damage bonus and before
@@ -27,7 +28,7 @@ namespace SabberStoneCore.Actions
             owner == null ? 0 : owner.BoardZone.CountInteractable(IsEnchanter);
 
         private static bool IsEnchanter(Minion minion) =>
-            !minion.IsDead && !minion.ToBeDestroyed && !minion.IsSilenced && minion.Card.Id == "RLK_952";
+            !minion.IsDead && !minion.ToBeDestroyed && !minion.IsSilenced && minion.Card[DoubleEnemyMinionDamage] != 0;
 
         internal static int CountSpellDamageDoublers(Controller owner) =>
             owner == null ? 0 : owner.BoardZone.CountInteractable(IsSpellDamageDoubler);

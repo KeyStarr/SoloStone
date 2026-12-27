@@ -24,7 +24,7 @@ namespace SabberStoneCore.Actions
         public const GameTag DoubleHeroDamage = (GameTag)31374;
         public const GameTag SecretTriggeredCount = (GameTag)31375;
         internal const GameTag HeroDamageRedirectGuard = (GameTag)31376;
-        // 31377 is SpellDamageRules.DoubleSpellDamageBonus.
+        // 31377 is SpellDamageRules.DoubleSpellDamageBonus; 31378 is SpellDamageRules.DoubleEnemyMinionDamage.
         public const GameTag ScratchTag1 = (GameTag)31379;
         public const GameTag ScratchTag2 = (GameTag)31380;
         public const GameTag ScratchTag3 = (GameTag)31381;

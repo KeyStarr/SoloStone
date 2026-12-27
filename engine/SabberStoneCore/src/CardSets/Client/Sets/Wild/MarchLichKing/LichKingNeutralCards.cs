@@ -65,7 +65,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
    R(r,85597,"RLK_950",card=>{Target(card,true,true,enemy:true);Power(card,new CustomTask((g,c,s,t,k)=>{if(!Alive(t as Minion))return;var outgoing=(Minion)t;var incoming=Pick(g,outgoing.Controller.DeckZone.OfType<Minion>());if(incoming!=null)SwapRules.ExchangeBoardAndDeck(outgoing,incoming,s);}));});
    R(r,85604,"RLK_951",card=>{Target(card,true,true,enemy:true);card.PoweredUpWhen(ManathirstRules.Active);Power(card,new CustomTask((g,c,s,t,k)=>{if(!Alive(t as Minion))return;if(ManathirstRules.Active((IPlayable)s))new SilenceTask(EntityType.TARGET).Process(g,c,s,t,k);ComplexTask.Freeze(EntityType.TARGET).Process(g,c,s,t,k);}));});
    // Doubling is handled by SpellDamageRules.CountEnchanters (snapshotted per simultaneous wave).
-   R(r,85621,"RLK_952",_=>{});
+   R(r,85621,"RLK_952",card=>card.Tags[SpellDamageRules.DoubleEnemyMinionDamage]=1);
    R(r,85640,"RLK_955",card=>{card.PoweredUpWhen(ManathirstRules.Active);ManathirstRules.Declare(card,Grant("RLK_955e",EntityType.SOURCE));});
    R(r,85642,"RLK_955e",card=>Enchant(card,Effects.Attack_N(2),Effects.Health_N(2)));
    R(r,85651,"RLK_957",card=>Death(card,new CustomTask((g,c,s,t,k)=>{var ally=Pick(g,c.BoardZone.Interactable.Where(m=>Alive(m)&&m.Card.IsRace(Race.UNDEAD)));if(ally!=null)Buff(g,s,ally,"RLK_957e");})));
