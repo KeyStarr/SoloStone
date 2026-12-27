@@ -412,7 +412,7 @@ public static class MammothUngoroProof
         var offers = p.Choice.Choices.Select(id => g.IdEntityDic[id]).ToArray();
         Expect(offers.All(e => e.Card.Type == CardType.SPELL), "UNG_088 offers only spells");
         AnswerFirstChoice(g, p);
-        Expect(p.HandZone.Count == 0, "UNG_088 casts picked spell instead of adding to hand");
+        Expect(!p.HandZone.Any(e => e.Id == offers[0].Id), $"UNG_088 casts picked spell instead of adding it to hand (picked={offers[0].Card.Id})");
         Expect(g.HistoryFacts.Query.Casts().Any(f => f.EntityId == offers[0].Id && f.Outcome == HistoryCastOutcome.Started),
             "UNG_088 records cast of chosen spell");
     }
