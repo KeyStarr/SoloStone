@@ -113,10 +113,11 @@ internal static class TitansHunterWarlockDemonHunterProof
     }
     private static void Runic()
     {
-        var g=Fixture();var p=g.Player1;Play(g,p,"TTN_845");var offers=DiscoverRealProof.Offers(g);var pick=offers.FirstOrDefault(x=>x.Card[GameTag.SECRET]==0&&x.Card[GameTag.QUEST]==0&&x.Card[GameTag.SIDEQUEST]==0)??offers.First();DiscoverRealProof.Answer(g,pick.Id);
+        bool GoesToSecretZone(IPlayable e) => e.Card[GameTag.SECRET]==1||e.Card[GameTag.QUEST]==1||e.Card[GameTag.SIDEQUEST]==1||(e is Spell s&&(s.IsAura||ObjectiveRules.IsObjective(s)||SigilRules.IsSigil(s)));
+        var g=Fixture();var p=g.Player1;Play(g,p,"TTN_845");var offers=DiscoverRealProof.Offers(g);var pick=offers.FirstOrDefault(x=>!GoesToSecretZone(x))??offers.First();DiscoverRealProof.Answer(g,pick.Id);
         var copies=p.DeckZone.Where(x=>x[GameTag.CASTSWHENDRAWN]==1&&x.Card.Id==pick.Card.Id).ToArray();
         Core2026Proof.Check(copies.Length==2,"Runic creates two marked physical deck copies");Generic.Draw(p,copies[0]);
-        var castZone=pick.Card[GameTag.SECRET]==1?(object)p.SecretZone:p.GraveyardZone;
+        var castZone=GoesToSecretZone(copies[0])?(object)p.SecretZone:p.GraveyardZone;
         Core2026Proof.Check(copies[0].Zone==castZone&&copies[1].Zone==p.DeckZone,"Runic draw casts only marked copy");
     }
     private static void Prison()

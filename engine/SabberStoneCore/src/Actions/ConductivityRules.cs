@@ -45,9 +45,7 @@ namespace SabberStoneCore.Actions
                 using(game.Facts.SpellOption(spell))
                 {
                     var action=(spell[Mode]&2)!=0?PowerActivation.COMBO:PowerActivation.POWER;
-                    if(spell.ChooseOne&&(spell[Mode]&1)!=0&&
-                        spell.Card.Id!="EX1_165"&&spell.Card.Id!="BRM_010"&&spell.Card.Id!="AT_042"&&
-                        spell.Card.Id!="UNG_101"&&spell.Card.Id!="ICC_051"&&spell.Card.Id!="ICC_047")
+                    if(spell.ChooseOne&&(spell[Mode]&1)!=0&&!Generic.HasDedicatedChooseBothPower(spell.Card.Id))
                     {
                         foreach(var option in spell.ChooseOnePlayables)option.ActivateTask(action,target,choice,spell);
                     }
