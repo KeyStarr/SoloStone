@@ -501,7 +501,7 @@ namespace SoloStone
                         string[] staleRemote=new string[0];
                         // Ownership marker sits OUTSIDE .incoming-client so it is never copied into the installed Hearthstone client.
                         string ownerMarker=baseDir+"/.incoming-client.owner";
-                        string validOwnerCheck="[ -f "+ShellQuote(ownerMarker)+" ] && [ ! -L "+ShellQuote(ownerMarker)+" ] && [ \"$(wc -c < "+ShellQuote(ownerMarker)+")\" -eq 23 ] && [ \"$(cat "+ShellQuote(ownerMarker)+")\" = 'solostone-deck-staging' ]";
+                        string validOwnerCheck="[ -f "+ShellQuote(ownerMarker)+" ] && [ ! -L "+ShellQuote(ownerMarker)+" ] && printf 'solostone-deck-staging\\n' | cmp -s - "+ShellQuote(ownerMarker);
 
                         if(mode==SteamDeckDeployMode.FullInstall) {
                             string stagingCheck=RunChecked(ssh,
