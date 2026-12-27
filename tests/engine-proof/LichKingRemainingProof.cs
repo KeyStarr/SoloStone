@@ -260,6 +260,14 @@ internal static class LichKingRemainingProof
         Generic.ChangeEntityBlock(tp,tenchanter,Cards.FromId("CS2_231"),true);
         tenemy.TakeDamage(tp.Hero,1);
         Check(tenemy.Damage==1,"Transforming Enchanter succeeds without throwing and stops doubling damage");
+
+        var aoeGame=Fixture();var aoeP=aoeGame.Player1;var aoeOpp=aoeGame.Player2;
+        var aoeEnchanter=Summon(aoeP,"RLK_952");
+        aoeEnchanter.Damage=aoeEnchanter.MaxHealth-1;
+        var aoeEnemy=Summon(aoeOpp,"CS2_182");
+        Play(aoeGame,aoeP,"EX1_400");
+        Check(aoeEnchanter.Zone!=aoeP.BoardZone&&aoeEnemy.Damage==2,
+            "Lethal AoE killing a 1-HP Enchanter still doubles enemy minion damage in the same wave");
     }
 
     private static void SuppliesAndDiscount()

@@ -65,8 +65,9 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="damage"></param>
 		/// <param name="waveArtificers">Mo'arg count at the start of a simultaneous spell damage wave.</param>
 		/// <param name="fatigue">The source hero represents an environmental hit, including on redirection.</param>
+		/// <param name="waveEnchanters">Enchanter count at the start of a simultaneous damage wave.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false);
+		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false, int? waveEnchanters = null);
 
 		/// <summary>
 		/// This character gets healed by a certain other entity.
@@ -353,25 +354,26 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="outgoingApplied">Redirected damage already passed the source modifiers.</param>
 		/// <param name="waveArtificers">Mo'arg count at the start of a simultaneous spell damage wave.</param>
 		/// <param name="fatigue">The source hero represents an environmental hit, including on redirection.</param>
+		/// <param name="waveEnchanters">Enchanter count at the start of a simultaneous damage wave.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false)
+		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false, int? waveEnchanters = null)
 		{
 			if (damage > 0 && this is Minion original)
 			{
 				var recipient = Actions.CombatRules.AdjacentDamageRecipient(original);
 				if (recipient != original)
 				{
-					int dealt = recipient.ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue);
+					int dealt = recipient.ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue, waveEnchanters);
 					// Attack handles direct hits. The protected combatant still took zero damage.
 					if (combat && dealt > 0 && source is Minion freezer && freezer.Freeze)
 						Game.Facts.Freeze(recipient, freezer);
 					return 0;
 				}
 			}
-			return ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue);
+			return ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue, waveEnchanters);
 		}
 
-		private int ApplyDamage(IPlayable source, int damage, bool combat, bool outgoingApplied, int? waveArtificers, bool fatigue)
+		private int ApplyDamage(IPlayable source, int damage, bool combat, bool outgoingApplied, int? waveArtificers, bool fatigue, int? waveEnchanters)
 		{
 			Game game = Game;
 			using var damageHit = _history ? game.PowerHistory.DamageHit() : null;
@@ -384,6 +386,8 @@ namespace SabberStoneCore.Model.Entities
             // non-spell source keep the printed amount.
             if (source is Spell && minion != null)
                 damage = Actions.DamageArithmetic.Double(damage, waveArtificers ?? Actions.SpellDamageRules.CountMoargArtificers(game));
+            if (minion != null && minion.Controller != game.CurrentPlayer)
+                damage = Actions.DamageArithmetic.Double(damage, waveEnchanters ?? Actions.SpellDamageRules.CountEnchanters(game.CurrentPlayer));
             if (minion != null) damage = Actions.DamageArithmetic.Double(damage, Actions.CombatRules.TarMultiplier(game));
             if (minion != null && CardSets.Client.WildEffectHooks.MinionDamageDoubleCount != null)
                 damage = Actions.DamageArithmetic.Double(damage, CardSets.Client.WildEffectHooks.MinionDamageDoubleCount(minion, source));

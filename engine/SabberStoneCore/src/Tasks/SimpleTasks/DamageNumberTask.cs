@@ -47,9 +47,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             {
                 using var wave = game.History ? game.PowerHistory.DamageWave(entities.Count) : null;
                 int? artificers = source is Spell && entities.Count > 1 ? SpellDamageRules.CountMoargArtificers(game) : null;
+                int? enchanters = entities.Count > 1 ? SpellDamageRules.CountEnchanters(game.CurrentPlayer) : null;
                 int dealt = 0;
                 foreach (IPlayable p in entities)
-                    dealt += Generic.DamageCharacter(source as IPlayable, p as ICharacter, stack.Number, SpellDmg, artificers);
+                    dealt += Generic.DamageCharacter(source as IPlayable, p as ICharacter, stack.Number, SpellDmg, artificers, enchanters);
                 if (StoreDealt) stack.Number = dealt;
             }
             finally { if (collectLifesteal) HealingRules.EndDamage(source as IPlayable); }

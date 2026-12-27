@@ -414,20 +414,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.GreatDarkBeyond
             }
         }
 
-        // --- Enemy minion double damage (Talgath GDB_472, Enchanter RLK_952) ---
+        // --- Undamaged enemy minion double damage (Talgath GDB_472) ---
 
         private static int MinionDamageDoubleCount(Minion victim, IPlayable source)
         {
-            if (victim == null) return 0;
-            var opp = victim.Controller.Opponent;
-            int count = 0;
-            if (victim.Damage == 0)
-                count += opp.BoardZone.CountInteractable(m =>
-                    m.Card.Id == "GDB_472" && !m.IsSilenced && !m.IsDead && !m.ToBeDestroyed);
-            if (victim.Game.CurrentPlayer == opp)
-                count += opp.BoardZone.CountInteractable(m =>
-                    m.Card.Id == "RLK_952" && !m.IsSilenced && !m.IsDead && !m.ToBeDestroyed);
-            return count;
+            if (victim == null || victim.Damage != 0) return 0;
+            return victim.Controller.Opponent.BoardZone.CountInteractable(m =>
+                m.Card.Id == "GDB_472" && !m.IsSilenced && !m.IsDead && !m.ToBeDestroyed);
         }
 
         // --- Fire Spell Damage (Saruun GDB_304 / GDB_304e) ---

@@ -36,7 +36,7 @@ namespace SabberStoneCore.Actions
 		public static Func<IPlayable, ICharacter, int, bool, int> DamageCharFunc
 			=> (source, target, amount, applySpellDmg) => DamageCharacter(source, target, amount, applySpellDmg, null);
 
-        internal static int DamageCharacter(IPlayable source, ICharacter target, int amount, bool applySpellDmg, int? waveArtificers)
+        internal static int DamageCharacter(IPlayable source, ICharacter target, int amount, bool applySpellDmg, int? waveArtificers, int? waveEnchanters = null)
         {
             target = HeroSwapRules.ResolvePhaseHero(target);
             // Hero powers keep their own bonuses even when a legacy task requests spell scaling.
@@ -48,7 +48,7 @@ namespace SabberStoneCore.Actions
                 if (source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE] > 0)
                     amount = DamageArithmetic.Double(amount, source.Controller.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
             }
-            return target.TakeDamage(source, amount, waveArtificers: waveArtificers);
+            return target.TakeDamage(source, amount, waveArtificers: waveArtificers, waveEnchanters: waveEnchanters);
         }
 
 		public static Func<Controller, int, bool> AddTempMana
