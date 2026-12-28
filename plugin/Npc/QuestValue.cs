@@ -186,13 +186,13 @@ public sealed partial class DeckPlanEvaluator
             double held = .8 * RewardPotential(card.CardId, player)
                 / (1 + .13 * Math.Max(0, card.Cost - player.BaseMana));
             // Normal Hand owns the generic friendly card value. Opponent ordinary hand is not scored.
-            value += own ? Math.Max(0, held - Hand(new[] { card })) : held;
+            value += own ? Math.Max(0, held - Hand(new[] { card }, player.BaseMana)) : held;
         }
         foreach (string reward in player.PendingQuestRewards) value += .8 * RewardPotential(reward, player);
         foreach (var reward in player.OpaqueQuestRewards) {
             var sampled = hand.FirstOrDefault(c => c.EntityId == reward.Key);
             value += Math.Max(0, .8 * RewardPotential(QuestValue.For(reward.Value).Reward, player)
-                - (own && sampled != null ? Hand(new[] { sampled }) : 0));
+                - (own && sampled != null ? Hand(new[] { sampled }, player.BaseMana) : 0));
         }
         foreach (var effect in player.QuestEffects) {
             int stacks = Math.Max(1, Tag(effect, GameTag.TAG_SCRIPT_DATA_NUM_1));

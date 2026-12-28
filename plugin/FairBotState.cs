@@ -2841,6 +2841,13 @@ public sealed class FairBotState
             && m.Controller == player && m.Zone == player.HandZone ? m : null;
         int mutanusPreUnknown = mutanus != null ? player.Opponent.HandZone.Count(c => c is EngineUnknown) : 0;
         long mutanusPreFacts = mutanus != null ? clone.HistoryFacts.RecordCount : 0;
+        HashSet<int> mutanusPreEnchIds = null;
+        if (mutanus != null && mutanusPreUnknown > 0)
+        {
+            mutanusPreEnchIds = new HashSet<int>();
+            for (int id = 0; id < clone.IdEntityDic.Capacity; id++)
+                if (clone.IdEntityDic.At(id) is Enchantment e && e.Card.Id == "WC_030e") mutanusPreEnchIds.Add(id);
+        }
 #endif
         try {
 #if ENGINE_SOURCE
@@ -2876,8 +2883,14 @@ public sealed class FairBotState
         {
             bool summoned = clone.HistoryFacts.Query.Events<MinionSummonedFact>()
                 .Any(f => f.Sequence > mutanusPreFacts && f.EntityId == mutanus.Id);
-            bool confirmedHit = mutanus.AppliedEnchantments != null
-                && mutanus.AppliedEnchantments.Any(e => e.Card.Id == "WC_030e");
+            bool confirmedHit = false;
+            for (int id = 0; id < clone.IdEntityDic.Capacity; id++)
+            {
+                if (clone.IdEntityDic.At(id) is Enchantment ench && ench.Card.Id == "WC_030e"
+                    && (mutanusPreEnchIds == null || !mutanusPreEnchIds.Contains(id))
+                    && (ench.Creator?.Id == mutanus.Id || ench[GameTag.CREATOR] == mutanus.Id || ench.Target?.Id == mutanus.Id))
+                { confirmedHit = true; break; }
+            }
             if (summoned && !confirmedHit)
             {
                 if (player.PlayerId == owner) result.ownMutanusUnknowns = result.ownMutanusUnknowns.Append(mutanusPreUnknown).ToArray();

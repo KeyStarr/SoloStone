@@ -162,6 +162,22 @@ public static class WildAiAuditRegressionTests
         m[GameTag.ATK] = 6; m[GameTag.HEALTH] = 7;
         double buffed = eval.Hand(View(g2).Facts.Own.Hand, 4);
         Check(buffed > plain, "handbuffed minion in hand increases Hand() value: " + plain + " vs " + buffed);
+
+        // Quest reward deduction uses actual player.BaseMana, not default 10 (no over-deduction for early expensive rewards).
+        var gQ = Fixture(CardClass.MAGE);
+        gQ.Turn = 2; gQ.Player1.BaseMana = 2;
+        var gQBase = gQ.CloneExact();
+        var reward = Entity.FromCard(gQ.Player1, Cards.FromId("SW_450t4"), zone: gQ.Player1.HandZone); // 5m quest reward
+        var fWith = View(gQ).Facts;
+        var fWithout = View(gQBase).Facts;
+        var fHigh = Fixture(CardClass.MAGE); fHigh.Turn = 2; fHigh.Player1.BaseMana = 10;
+        var rewardHigh = Entity.FromCard(fHigh.Player1, Cards.FromId("SW_450t4"), zone: fHigh.Player1.HandZone);
+        double handAt2 = eval.Hand(fWith.Own.Hand, 2);
+        double handAt10 = eval.Hand(View(fHigh).Facts.Own.Hand, 10);
+        Check(handAt10 > handAt2, $"reward Hand() higher at BaseMana 10 ({handAt10:F2}) than 2 ({handAt2:F2})");
+        double deltaWith = eval.Evaluate(fWith) - eval.Evaluate(fWithout);
+        double expectedHeld = 0.8 * (4 + 7 * 1.4 + 7 * 1.0 + 24) / (1 + 0.13 * Math.Max(0, 5 - 2)); // 0.8 * RewardPotential(SW_450t4) / curve
+        Check(deltaWith >= handAt2 + 1e-6, $"QuestAssets uses BaseMana 2 (no over-deduction below held), delta={deltaWith:F2}, handAt2={handAt2:F2}");
     }
 
     public static void TestWildfireAndImbueHeroPowerValue()
@@ -1096,6 +1112,27 @@ public static class WildAiAuditRegressionTests
             $"Case E: unconfirmed Mutanus Battlecry ({afterE.Evaluate(eval):F2}) scores above non-Battlecry WC_030 ({vBase.Evaluate(eval):F2})");
         Check(GoldenPublicKey.For(afterE) != GoldenPublicKey.For(vBase),
             "Case E: GoldenPublicKey distinguishes unconfirmed Mutanus prior");
+
+        // Case F: Confirmed WC_030e hit followed by lethal Swamp King Dred (UNG_919) counterattack still suppresses prior.
+        var gLethal = Fixture(CardClass.SHAMAN);
+        gLethal.Player2.BaseMana = 10; gLethal.Player2.UsedMana = 0; gLethal.CurrentPlayer = gLethal.Player2;
+        var fMinion = Entity.FromCard(gLethal.Player2, Cards.FromId("CS2_182"), zone: gLethal.Player2.HandZone); // 4/5 Yeti
+        Check(gLethal.Process(PlayCardTask.Minion(gLethal.Player2, fMinion, 0)), "Case F: P2 plays Yeti");
+        gLethal.Player1.BaseMana = 10; gLethal.Player1.UsedMana = 0; gLethal.CurrentPlayer = gLethal.Player1;
+        var sapF = Entity.FromCard(gLethal.Player1, Cards.FromId("EX1_581"), zone: gLethal.Player1.HandZone);
+        Check(gLethal.Process(PlayCardTask.SpellTarget(gLethal.Player1, sapF, (ICharacter)fMinion)), "Case F: Sap Yeti to make it known");
+        Board(gLethal, false, "UNG_919"); // 9/9 Swamp King Dred kills 8/9 Mutanus after Battlecry
+        Entity.FromCard(gLethal.Player2, Cards.FromId("CS2_024"), zone: gLethal.Player2.HandZone); // 1 unknown spell
+        var mutF = Entity.FromCard(gLethal.Player1, Cards.FromId("WC_030"), zone: gLethal.Player1.HandZone);
+        gLethal.Player1.BaseMana = 10; gLethal.Player1.UsedMana = 0;
+        var vF = View(gLethal);
+        Check(vF.Facts.Opponent.Hand.Count(c => !c.Unknown) == 1 && vF.Facts.Opponent.Hand.Count(c => c.Unknown) == 1,
+            "Case F setup: P2 holds 1 known Yeti + 1 unknown spell");
+        var afterF = vF.Apply(vF.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == mutF.Id));
+        Check(!afterF.FingerprintGame.Player1.BoardZone.Any(m => m.Id == mutF.Id),
+            "Case F: Swamp King Dred killed Mutanus after Battlecry");
+        Check(afterF.Facts.Own.UnconfirmedMutanusUnknowns.Count == 0,
+            "Case F: stripped WC_030e hit on dead Mutanus still suppresses unconfirmed prior");
     }
 
     public static void TestBoundedFallbackReplacesWeakerLocationWithBetterLocation()
