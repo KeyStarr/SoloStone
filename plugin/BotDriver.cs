@@ -369,8 +369,9 @@ internal sealed class BoundedFallbackJob : INodeJob
             compared.Add(new KeyValuePair<BotAction, double>(action, score));
             if (action.Type == PlayerTaskType.ACTIVATE_LOCATION)
             {
-                // The spent durability point (2 per point in the evaluator) is the price of acting, not a loss.
-                bool better = Result?.Type == PlayerTaskType.END_TURN ? score + 2 > passValue + 1e-9
+                // The spent durability point (2 * k.Location in DeckPlanEvaluator, 3.0 in legacy Evaluate) is the price of acting, not a loss.
+                double locationCredit = evaluator != null ? evaluator.LocationDurabilityCredit : 3.0;
+                bool better = Result?.Type == PlayerTaskType.END_TURN ? score + locationCredit > passValue + 1e-9
                     : Result?.Type == PlayerTaskType.ACTIVATE_LOCATION ? score > value
                     : score > Math.Max(passValue, value);
                 if (better) { Result = action; value = score; }

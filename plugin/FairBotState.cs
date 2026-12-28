@@ -1503,8 +1503,9 @@ public sealed class FairBotState
                 + " copy=" + copy.HistoryFacts.RecordCount);
             return;
         }
-        var completedPlays = new HashSet<long>(copy.HistoryFacts.Query.Events<CardPlayCompletedFact>()
-            .Where(f => f.ControllerId == opp.Id).Select(f => f.PlayId));
+        var completedPlaySeq = copy.HistoryFacts.Query.Events<CardPlayCompletedFact>()
+            .Where(f => f.ControllerId == opp.Id)
+            .GroupBy(f => f.PlayId).ToDictionary(g => g.Key, g => g.Max(x => x.Sequence));
         var summonedPlayIds = new HashSet<long>(copy.HistoryFacts.Query.Events<MinionSummonedFact>()
             .Where(f => f.FromPlayId > 0).Select(f => f.FromPlayId));
         var magneticCreatorIds = new HashSet<int>();
@@ -1545,7 +1546,7 @@ public sealed class FairBotState
 
         bool IsQualifyingPlay(CardPlayedFact play)
         {
-            if (play == null || !completedPlays.Contains(play.PlayId)) return false;
+            if (play == null || !completedPlaySeq.ContainsKey(play.PlayId)) return false;
             if (play.CardType == CardType.MINION)
             {
                 if (summonedPlayIds.Contains(play.PlayId)) return true;
@@ -1870,12 +1871,32 @@ public sealed class FairBotState
             else if (cid == "SW_313" || cid == "SW_313t" || cid == "SW_313t2")
             {
                 int targetStage = cid == "SW_313" ? 0 : cid == "SW_313t" ? 1 : 2;
+                int slotCap = Math.Min(3, q.QuestProgress);
+                var formChanges = copy.HistoryFacts.Query.Events<MinionFormChangedFact>().ToArray();
+                int ResolvedIdentity(CardPlayedFact play)
+                {
+                    int curId = play.EntityId;
+                    int dbfId = play.DbfId;
+                    if (curId > 0 && completedPlaySeq.TryGetValue(play.PlayId, out long endSeq))
+                    {
+                        foreach (var fc in formChanges)
+                        {
+                            if (fc.Sequence <= play.Sequence || fc.Sequence >= endSeq) continue;
+                            if (fc.OldEntityId == curId)
+                            {
+                                curId = fc.NewEntityId;
+                                if (fc.NewDefinition != null && fc.NewDefinition.DbfId > 0) dbfId = fc.NewDefinition.DbfId;
+                            }
+                        }
+                    }
+                    return Cards.FromAssetId(dbfId).Identity;
+                }
                 var seen = new List<int>(3);
                 void TryAdd(CardPlayedFact play)
                 {
                     if (play == null || play.EntityId == q.Id || play.PaidCost != 1 || !play.DefinitionKnown) return;
-                    int identity = Cards.FromAssetId(play.DbfId).Identity;
-                    if (!seen.Contains(identity) && seen.Count < 3) seen.Add(identity);
+                    int identity = ResolvedIdentity(play);
+                    if (!seen.Contains(identity) && seen.Count < slotCap) seen.Add(identity);
                 }
                 if (hasWireTriggers)
                 {
@@ -1899,12 +1920,13 @@ public sealed class FairBotState
                             int stage = 0;
                             foreach (var play in stagePlays)
                             {
-                                int identity = Cards.FromAssetId(play.DbfId).Identity;
+                                int identity = ResolvedIdentity(play);
                                 if (seen.Contains(identity)) continue;
                                 seen.Add(identity);
                                 if (stage < targetStage && seen.Count == 3) { stage++; seen.Clear(); }
                             }
                             if (stage != targetStage) seen.Clear();
+                            else if (seen.Count > slotCap) seen.RemoveRange(slotCap, seen.Count - slotCap);
                         }
                     }
                     else if (!HasInGraveyard(64308))

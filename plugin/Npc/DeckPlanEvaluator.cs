@@ -13,6 +13,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     // AI-leap research knobs (BrainOptions); null and the identity scales reproduce the shipping evaluator exactly.
     public BrainOptions Brain { get; }
     private readonly BrainScales k;
+    internal double LocationDurabilityCredit => 2.0 * k.Location;
     // Opt-in mining telemetry; includes clamps in unselected reply-search nodes.
     internal bool TrackClamps { get; set; }
     internal int ClampHits { get; private set; }

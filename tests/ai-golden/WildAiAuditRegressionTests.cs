@@ -962,6 +962,31 @@ public static class WildAiAuditRegressionTests
         simPreDup.Player2.BaseMana = 10; simPreDup.Player2.UsedMana = 0; simPreDup.CurrentPlayer = simPreDup.Player2;
         Check(simPreDup.Process(PlayCardTask.SpellTarget(simPreDup.Player2, Entity.FromCard(simPreDup.Player2, Cards.FromId("CS2_024"), zone: simPreDup.Player2.HandZone), simPreDup.Player1.Hero)), "sim second Frostbolt on pre-dup SW_450t");
         Check(simPreDup.Player2.SecretZone.ModernQuests.SingleOrDefault(q => q.Card.Id == "SW_450t")?.QuestProgress == 2, "simulated second Frostbolt must keep SW_450t at QuestProgress 2");
+
+        // 15. SW_313 resolves post-Battlecry identity (discounted Faceless Manipulator copying Murloc Raider) and caps slots at QuestProgress.
+        var gFaceless = Fixture(CardClass.PALADIN);
+        gFaceless.Player2.BaseMana = 10; gFaceless.Player2.UsedMana = 0; gFaceless.CurrentPlayer = gFaceless.Player2;
+        Check(gFaceless.Process(PlayCardTask.Spell(gFaceless.Player2, Entity.FromCard(gFaceless.Player2, Cards.FromId("SW_313"), zone: gFaceless.Player2.HandZone))), "fm play SW_313");
+        var fmRaider = Entity.FromCard(gFaceless.Player2, Cards.FromId("CS2_168"), zone: gFaceless.Player2.HandZone);
+        Check(gFaceless.Process(PlayCardTask.Minion(gFaceless.Player2, fmRaider, 0)), "fm play Murloc Raider");
+        var faceless = Entity.FromCard(gFaceless.Player2, Cards.FromId("EX1_564"), zone: gFaceless.Player2.HandZone);
+        faceless[GameTag.COST] = 1;
+        Check(gFaceless.Process(PlayCardTask.MinionTarget(gFaceless.Player2, faceless, (ICharacter)fmRaider)), "fm play 1m Faceless copying Raider");
+        Check(gFaceless.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313").QuestProgress == 1,
+            "Faceless copying Raider keeps SW_313 QuestProgress at 1");
+        foreach (var src in new[] { gFaceless, gFaceless.CloneExact() })
+        {
+            var fairFm = FairBotState.Create(src, 1, 7, DeckStyle.Tempo, secretOpts);
+            var qFm = fairFm.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313");
+            Check(qFm[(GameTag)33070] == fmRaider.Card.Identity && qFm[(GameTag)33071] == 0 && qFm[(GameTag)33072] == 0,
+                $"SW_313 post-transform tracks only Raider ({fmRaider.Card.Identity}), got [{qFm[(GameTag)33070]},{qFm[(GameTag)33071]},{qFm[(GameTag)33072]}]");
+            var simFm = fairFm.FingerprintGame.CloneExact();
+            simFm.Player2.BaseMana = 10; simFm.Player2.UsedMana = 0; simFm.CurrentPlayer = simFm.Player2;
+            Check(simFm.Process(PlayCardTask.Minion(simFm.Player2, Entity.FromCard(simFm.Player2, Cards.FromId("EX1_008"), zone: simFm.Player2.HandZone), 0)), "fm sim Squire");
+            Check(simFm.Process(PlayCardTask.Minion(simFm.Player2, Entity.FromCard(simFm.Player2, Cards.FromId("EX1_029"), zone: simFm.Player2.HandZone), 0)), "fm sim Leper Gnome");
+            Check(simFm.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_313t"),
+                "SW_313 completes to SW_313t after 2 distinct post-Faceless 1-cost cards");
+        }
     }
 
     public static void TestMutanusDisruptionPriorOnlyCreditsUnconfirmedBattlecryAgainstUnknowns()
@@ -1081,6 +1106,30 @@ public static class WildAiAuditRegressionTests
             $"Great Hall setup scores pass={passScore:F2}, weak={weakScore:F2}, strong={strongScore:F2}");
         Check(job.Result.Type == PlayerTaskType.ACTIVATE_LOCATION && job.Result.Target == mStrong.Id,
             $"Great Hall fallback replaces weaker 3/2 ({mWeak.Id}) with stronger 3/2 ({mStrong.Id}), got: {job.Result}");
+
+        // Part C: non-default BrainOptions location scale (0.5 => credit 1.0, not 2.0) rejects unchanged 3/3.
+        var halfLocEval = new DeckPlanEvaluator(DeckPlans.DragonWarrior,
+            new BrainOptions(new Dictionary<string, double> { ["location"] = 0.5 }));
+        var jHalf = new BoundedFallbackJob(sNoop, sNoop.Actions, evaluator: halfLocEval);
+        while (!jHalf.IsDone) jHalf.StepNode();
+        Check(jHalf.Result.Type == PlayerTaskType.END_TURN,
+            $"Great Hall with location scale 0.5 rejects unchanged 3/3, got: {jHalf.Result}");
+
+        // Part D: legacy evaluator == null uses 3.0 durability weight (rejects unchanged 3/3, accepts 3/2).
+        var jLegacyNoop = new BoundedFallbackJob(sNoop, sNoop.Actions, evaluator: null);
+        while (!jLegacyNoop.IsDone) jLegacyNoop.StepNode();
+        Check(jLegacyNoop.Result.Type == PlayerTaskType.END_TURN,
+            $"Legacy fallback rejects unchanged 3/3, got: {jLegacyNoop.Result}");
+        var gLegacyGood = Fixture(CardClass.PALADIN);
+        gLegacyGood.Player1.UsedMana = 10;
+        var mGood32 = Board(gLegacyGood, true, "CS2_172");
+        var goodLoc = Entity.FromCard(gLegacyGood.Player1, Cards.FromId("REV_983"), zone: gLegacyGood.Player1.BoardZone);
+        goodLoc[GameTag.DURABILITY] = 2;
+        var sLegacyGood = View(gLegacyGood);
+        var jLegacyGood = new BoundedFallbackJob(sLegacyGood, sLegacyGood.Actions, evaluator: null);
+        while (!jLegacyGood.IsDone) jLegacyGood.StepNode();
+        Check(jLegacyGood.Result.Type == PlayerTaskType.ACTIVATE_LOCATION && jLegacyGood.Result.Target == mGood32.Id,
+            $"Legacy fallback accepts beneficial 3/2 Great Hall, got: {jLegacyGood.Result}");
     }
 
     public static void TestExhaustedLiveRunnerUsesBoundedFallbackWithoutUnbudgetedSims()
