@@ -281,6 +281,7 @@ internal sealed class BoundedFallbackJob : INodeJob
     private readonly FairBotState state;
     private readonly BotAction[] actions;
     private int index;
+    private readonly double passValue;
     private double value;
     private readonly List<KeyValuePair<BotAction, double>> compared = new List<KeyValuePair<BotAction, double>>();
     // What this policy scored so far, for the decision log.
@@ -306,7 +307,8 @@ internal sealed class BoundedFallbackJob : INodeJob
         var allowed = new HashSet<BotAction>(legal);
         var ordered = state.OrderedActions.Where(allowed.Contains).GroupBy(a => a.WithoutPosition).Select(g => g.First()).ToArray();
         Result = ordered.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
-        value = Result == null ? double.NegativeInfinity : ScoreState(state);
+        passValue = Result == null ? double.NegativeInfinity : ScoreState(state);
+        value = passValue;
         if (Result != null) compared.Add(new KeyValuePair<BotAction, double>(Result, value));
         if (Result == null) Result = ordered.First();
         var candidates = ordered.Where(a => a.Type != PlayerTaskType.END_TURN).ToArray();
@@ -368,21 +370,23 @@ internal sealed class BoundedFallbackJob : INodeJob
             if (action.Type == PlayerTaskType.ACTIVATE_LOCATION)
             {
                 // The spent durability point (2 per point in the evaluator) is the price of acting, not a loss.
-                if (Result?.Type == PlayerTaskType.END_TURN ? score + 2 >= value : score > value)
-                { Result = action; value = Math.Max(value, score); }
+                bool better = Result?.Type == PlayerTaskType.END_TURN ? score + 2 >= passValue
+                    : Result?.Type == PlayerTaskType.ACTIVATE_LOCATION ? score > value
+                    : score > Math.Max(passValue, value);
+                if (better) { Result = action; value = score; }
                 return;
             }
             if (action.Type == PlayerTaskType.ACTIVATE_TITAN)
             {
-                if (score > value + 1e-9) { Result = action; value = score; }
+                if (score > Math.Max(passValue, value) + 1e-9) { Result = action; value = score; }
                 return;
             }
             if (action.Type == PlayerTaskType.LAUNCH_STARSHIP)
             {
-                if (score > value) { Result = action; value = score; }
+                if (score > Math.Max(passValue, value)) { Result = action; value = score; }
                 return;
             }
-            if (score > value) { Result = action; value = score; }
+            if (score > Math.Max(passValue, value)) { Result = action; value = score; }
         }
         catch (Exception error) when (FairHistory.IsPrivate(error)) { }
         catch (SimulationFailureException error) { state.ReportFault(error); }

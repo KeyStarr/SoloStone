@@ -1477,7 +1477,7 @@ public sealed class FairBotState
         var completedPlays = new HashSet<long>(copy.HistoryFacts.Query.Events<CardPlayCompletedFact>()
             .Where(f => f.ControllerId == opp.Id).Select(f => f.PlayId));
         var summonedPlayIds = new HashSet<long>(copy.HistoryFacts.Query.Events<MinionSummonedFact>()
-            .Where(f => f.ControllerId == opp.Id && f.FromPlayId > 0).Select(f => f.FromPlayId));
+            .Where(f => f.FromPlayId > 0).Select(f => f.FromPlayId));
         var magneticCreatorIds = new HashSet<int>();
         foreach (var ench in copy.IdEntityDic.Values.OfType<Enchantment>())
         {
@@ -1737,6 +1737,16 @@ public sealed class FairBotState
                         }
                     }
                 }
+                // Preserve individually confirmed current-stage wire triggers even under partial PowerHistory.
+                if (!hasWireTriggers && triggers != null)
+                {
+                    foreach (var trig in triggers)
+                    {
+                        if (!TryGetPlay(trig.Source, trig.Occurrence, out var play)) continue;
+                        int idx = Array.IndexOf(stageCosts[targetStage], play.PaidCost);
+                        if (idx >= 0) mask |= 1 << idx;
+                    }
+                }
                 if (mask != 0) q[(GameTag)33075] = mask;
             }
             else if (cid == "SW_450" || cid == "SW_450t" || cid == "SW_450t2")
@@ -1805,6 +1815,28 @@ public sealed class FairBotState
                         }
                     }
                 }
+                // Preserve individually confirmed current-stage triggers and public stage plays under partial PowerHistory.
+                if (!hasWireTriggers)
+                {
+                    if (triggers != null)
+                    {
+                        foreach (var trig in triggers)
+                        {
+                            if (!TryGetCast(trig.Source, trig.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
+                            int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                            if (idx >= 0) mask |= 1 << idx;
+                        }
+                    }
+                    if (playsDuringQuest.TryGetValue(q.Id, out var stagePlays))
+                    {
+                        foreach (var sp in stagePlays)
+                        {
+                            if (!TryGetCast(sp.Source, sp.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
+                            int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                            if (idx >= 0) mask |= 1 << idx;
+                        }
+                    }
+                }
                 if (mask != 0) q[(GameTag)33075] = mask;
             }
             else if (cid == "SW_313" || cid == "SW_313t" || cid == "SW_313t2")
@@ -1852,6 +1884,12 @@ public sealed class FairBotState
                         foreach (var play in allPlays)
                             if (IsQualifyingPlay(play)) TryAdd(play);
                     }
+                }
+                // Preserve individually confirmed current-stage wire triggers even under partial PowerHistory.
+                if (!hasWireTriggers && triggers != null)
+                {
+                    foreach (var trig in triggers)
+                        if (TryGetPlay(trig.Source, trig.Occurrence, out var play)) TryAdd(play);
                 }
                 for (int i = 0; i < seen.Count; i++) q[(GameTag)(33070 + i)] = seen[i];
             }

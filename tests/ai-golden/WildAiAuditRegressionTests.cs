@@ -708,16 +708,17 @@ public static class WildAiAuditRegressionTests
         int cntMask = fairCntCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229")[(GameTag)33060];
         Check(cntMask == 32, $"CloneExact TLC_229 excludes countered Beast and keeps Murloc 32, got {cntMask}");
 
-        // 3. Magnetic minion attached to friendly Mech qualifies even through CloneExact (empty PowerHistory).
+        // 3. Magnetic minion attached to friendly Mech qualifies even through CloneExact (empty PowerHistory) with no summon.
         var gMag = Fixture(CardClass.SHAMAN);
         gMag.Player2.BaseMana = 10; gMag.Player2.UsedMana = 0; gMag.CurrentPlayer = gMag.Player2;
+        Check(gMag.Process(PlayCardTask.Minion(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("GVG_093"), zone: gMag.Player2.HandZone), 0)), "play Mech host before quest");
         Check(gMag.Process(PlayCardTask.Spell(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("TLC_229"), zone: gMag.Player2.HandZone))), "play TLC_229");
-        Check(gMag.Process(PlayCardTask.Minion(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("GVG_093"), zone: gMag.Player2.HandZone), 0)), "play Mech host");
-        Check(gMag.Process(PlayCardTask.Minion(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("BOT_035"), zone: gMag.Player2.HandZone), 0)), "attach Magnetic Venomizer");
+        Check(gMag.Process(PlayCardTask.Any(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("BOT_035"), zone: gMag.Player2.HandZone), zonePosition: 0)), "attach Magnetic Venomizer");
+        Check(gMag.Player2.BoardZone.Count == 1, $"Magnetic attach produced no extra minion, got board count {gMag.Player2.BoardZone.Count}");
         var fairMagCloned = FairBotState.Create(gMag.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
         Check(fairMagCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "TLC_229"), "sub3 TLC_229 present");
         var qMag = fairMagCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229");
-        Check(qMag[(GameTag)33060] != 0, "CloneExact TLC_229 preserves Magnetic Mech race mask");
+        Check(qMag[(GameTag)33060] == 16, $"CloneExact TLC_229 preserves Magnetic Mech race mask 16, got {qMag[(GameTag)33060]}");
 
         // 4. Bounced minion replayed at different cost under SW_433 uses exact occurrence index (cost 3, not cost 2).
         var gBounce = Fixture(CardClass.PRIEST);
@@ -876,6 +877,68 @@ public static class WildAiAuditRegressionTests
         simMage1.Player2.BaseMana = 10; simMage1.Player2.UsedMana = 0; simMage1.CurrentPlayer = simMage1.Player2;
         Check(simMage1.Process(PlayCardTask.SpellTarget(simMage1.Player2, Entity.FromCard(simMage1.Player2, Cards.FromId("CS2_024"), zone: simMage1.Player2.HandZone), simMage1.Player1.Hero)), "sim second CS2_024 stage 1");
         Check(simMage1.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t").QuestProgress == 1, "simulated second Frostbolt must not advance SW_450t stage 1");
+
+        // 12. Cross-board summon (JAIL_461 played onto opposing board) preserves SW_433 cost bit.
+        var gCross = Fixture(CardClass.PRIEST);
+        gCross.Player2.BaseMana = 10; gCross.Player2.UsedMana = 0; gCross.CurrentPlayer = gCross.Player2;
+        Check(gCross.Process(PlayCardTask.Spell(gCross.Player2, Entity.FromCard(gCross.Player2, Cards.FromId("SW_433"), zone: gCross.Player2.HandZone))), "play SW_433 for JAIL_461");
+        var jail = Entity.FromCard(gCross.Player2, Cards.FromId("JAIL_461"), zone: gCross.Player2.HandZone);
+        jail[GameTag.COST] = 3;
+        Check(gCross.Process(PlayCardTask.Any(gCross.Player2, jail, null, 0, 2)), "play JAIL_461 onto opposing board");
+        Check(gCross.HistoryFacts.Query.Events<MinionSummonedFact>().Any(f => f.EntityId == jail.Id && f.ControllerId == gCross.Player1.Id),
+            "JAIL_461 MinionSummonedFact belongs to opposing destination controller");
+        var fairCross = FairBotState.Create(gCross.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        int crossMask = fairCross.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(crossMask == 2, $"JAIL_461 cross-board summon keeps SW_433 3-cost bit (2), got {crossMask}");
+
+        // 13. Partial PowerHistory on SW_450t and SW_313t after hidden Secret retains individually confirmed triggers.
+        var gMagePart = Fixture(CardClass.MAGE);
+        Entity.FromCard(gMagePart.Player2, Cards.FromId("CS2_029"), zone: gMagePart.Player2.DeckZone);
+        gMagePart.Player2.BaseMana = 10; gMagePart.Player2.UsedMana = 0; gMagePart.CurrentPlayer = gMagePart.Player2;
+        Check(gMagePart.Process(PlayCardTask.Spell(gMagePart.Player2, Entity.FromCard(gMagePart.Player2, Cards.FromId("SW_450"), zone: gMagePart.Player2.HandZone))), "mp play SW_450");
+        Check(gMagePart.Process(PlayCardTask.SpellTarget(gMagePart.Player2, Entity.FromCard(gMagePart.Player2, Cards.FromId("CS2_029"), zone: gMagePart.Player2.HandZone), gMagePart.Player1.Hero)), "mp Fire");
+        Check(gMagePart.Process(PlayCardTask.Spell(gMagePart.Player2, Entity.FromCard(gMagePart.Player2, Cards.FromId("CS2_023"), zone: gMagePart.Player2.HandZone))), "mp Arcane");
+        gMagePart.Player2.BaseMana = 10; gMagePart.Player2.UsedMana = 0;
+        Check(gMagePart.Process(PlayCardTask.Spell(gMagePart.Player2, Entity.FromCard(gMagePart.Player2, Cards.FromId("EX1_295"), zone: gMagePart.Player2.HandZone))), "mp hidden Ice Block");
+        gMagePart.Player2.BaseMana = 10; gMagePart.Player2.UsedMana = 0;
+        Check(gMagePart.Process(PlayCardTask.SpellTarget(gMagePart.Player2, Entity.FromCard(gMagePart.Player2, Cards.FromId("CS2_029"), zone: gMagePart.Player2.HandZone), gMagePart.Player1.Hero)), "mp stage1 Fire before fork");
+        var gMageForked = gMagePart.CloneExact(history: true);
+        Check(gMageForked.Process(PlayCardTask.SpellTarget(gMageForked.Player2, Entity.FromCard(gMageForked.Player2, Cards.FromId("CS2_024"), zone: gMageForked.Player2.HandZone), gMageForked.Player1.Hero)), "mp stage1 Frost after fork");
+        var fairMagePart = FairBotState.Create(gMageForked, 1, 7, DeckStyle.Tempo, secretOpts);
+        int mpMask = fairMagePart.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t")[(GameTag)33075];
+        Check((mpMask & 2) != 0, $"SW_450t partial PowerHistory after hidden Secret retains post-fork Frost bit (2), got {mpMask}");
+
+        var gPalPart = Fixture(CardClass.PALADIN);
+        gPalPart.Player2.BaseMana = 10; gPalPart.Player2.UsedMana = 0; gPalPart.CurrentPlayer = gPalPart.Player2;
+        Check(gPalPart.Process(PlayCardTask.Spell(gPalPart.Player2, Entity.FromCard(gPalPart.Player2, Cards.FromId("SW_313"), zone: gPalPart.Player2.HandZone))), "pp play SW_313");
+        Check(gPalPart.Process(PlayCardTask.Minion(gPalPart.Player2, Entity.FromCard(gPalPart.Player2, Cards.FromId("CS2_168"), zone: gPalPart.Player2.HandZone), 0)), "pp 1m Murloc Raider");
+        Check(gPalPart.Process(PlayCardTask.Minion(gPalPart.Player2, Entity.FromCard(gPalPart.Player2, Cards.FromId("EX1_029"), zone: gPalPart.Player2.HandZone), 0)), "pp 1m Leper Gnome");
+        Check(gPalPart.Process(PlayCardTask.Spell(gPalPart.Player2, Entity.FromCard(gPalPart.Player2, Cards.FromId("EX1_130"), zone: gPalPart.Player2.HandZone))), "pp hidden 1m Noble Sacrifice");
+        gPalPart.Player2.BaseMana = 10; gPalPart.Player2.UsedMana = 0;
+        Check(gPalPart.Process(PlayCardTask.Minion(gPalPart.Player2, Entity.FromCard(gPalPart.Player2, Cards.FromId("CS2_168"), zone: gPalPart.Player2.HandZone), 0)), "pp stage1 Murloc Raider before fork");
+        var gPalForked = gPalPart.CloneExact(history: true);
+        var squireCard = Cards.FromId("EX1_008");
+        Check(gPalForked.Process(PlayCardTask.Minion(gPalForked.Player2, Entity.FromCard(gPalForked.Player2, squireCard, zone: gPalForked.Player2.HandZone), 0)), "pp stage1 Argent Squire after fork");
+        var fairPalPart = FairBotState.Create(gPalForked, 1, 7, DeckStyle.Tempo, secretOpts);
+        var qPalPart = fairPalPart.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t");
+        int[] palSeen = { qPalPart[(GameTag)33070], qPalPart[(GameTag)33071], qPalPart[(GameTag)33072] };
+        Check(palSeen.Contains(squireCard.Identity), $"SW_313t partial PowerHistory retains post-fork Argent Squire identity {squireCard.Identity}, got [{string.Join(",", palSeen)}]");
+    }
+
+    public static void TestBoundedFallbackReplacesWeakerLocationWithBetterLocation()
+    {
+        var eval = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
+        var g = Fixture(CardClass.PALADIN);
+        g.Player1.UsedMana = 10;
+        var m33 = Board(g, true, "CS2_125"); // 3/3 Taunt Ironfur Grizzly (placed first)
+        var m32 = Board(g, true, "CS2_172"); // 3/2 Bloodfen Raptor (placed second)
+        var loc = Entity.FromCard(g.Player1, Cards.FromId("REV_983"), zone: g.Player1.BoardZone);
+        loc[GameTag.DURABILITY] = 2;
+        var s = View(g);
+        var job = new BoundedFallbackJob(s, s.Actions, evaluator: eval);
+        while (!job.IsDone) job.StepNode();
+        Check(job.Result.Type == PlayerTaskType.ACTIVATE_LOCATION && job.Result.Target == m32.Id,
+            $"Great Hall fallback picks 3/2 ({m32.Id}) over earlier 3/3 ({m33.Id}), got: {job.Result}");
     }
 
     public static void TestExhaustedLiveRunnerUsesBoundedFallbackWithoutUnbudgetedSims()
