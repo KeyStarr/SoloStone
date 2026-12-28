@@ -1788,7 +1788,6 @@ M	Assembly-CSharp	DialogManager	AddToQueue	*
 M	Assembly-CSharp	DialogManager	DismissAlertOrRemoveFromQueue	*
 M	Assembly-CSharp	DialogManager	DismissAlertOrRemoveFromQueue	System.Void(System.String)
 M	Assembly-CSharp	DialogManager	Get	DialogManager()
-M	Assembly-CSharp	DialogManager	RemoveUniquePopupRequestFromQueue	System.Void(System.String)
 M	Assembly-CSharp	DialogManager	ShowCardListPopup	System.Void(UserAttentionBlocker,CardListPopup+Info)
 M	Assembly-CSharp	DialogManager	ShowExistingAccountPopup	*
 M	Assembly-CSharp	DialogManager	ShowPopup	(AlertPopup+PopupInfo)

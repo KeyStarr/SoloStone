@@ -148,7 +148,6 @@ internal static class NativeDuelsMode
         resumeDraftPopupPending = false;
         resumeDraftPopupOpen = false;
         resumeDraftDialog = null;
-        try { DialogManager.Get()?.RemoveUniquePopupRequestFromQueue(ResumeDraftPopupId); } catch { }
         LocalProfile profile = LocalLadder.Profile;
         RunState run = profile?.RunOf(definition);
         if (run != null && run.Status == RunStatus.Active)
@@ -839,7 +838,6 @@ internal static class NativeDuelsMode
         AlertPopup popup = resumeDraftDialog;
         resumeDraftPopupOpen = false;
         resumeDraftDialog = null;
-        try { DialogManager.Get()?.RemoveUniquePopupRequestFromQueue(ResumeDraftPopupId); } catch { }
         try { if (popup != null) popup.Hide(); } catch { }
         NativeModesMenu.Open();
     }
@@ -1114,8 +1112,18 @@ internal static class NativeDuelsMode
             if (draft != null && (!LocalProfile.IsDraftCompatible(definition, draft) || !Enum.TryParse(draft.Class, out CardClass _)))
             {
                 log?.LogWarning("DUELS ignoring stale/incompatible saved draft class=" + draft.Class + " hero=" + draft.Hero);
-                try { profile.ClearPendingDuelsDraft(definition); }
-                catch (Exception error) { log?.LogWarning("DUELS clear stale draft failed: " + error.Message); }
+                try
+                {
+                    profile.ClearPendingDuelsDraft(definition);
+                }
+                catch (Exception error)
+                {
+                    log?.LogError("DUELS clear stale draft failed: " + error.Message);
+                    UIStatus.Get()?.AddError("Could not clear incompatible Duels deck draft: " + error.Message);
+                    resumeDraftPopupPending = true;
+                    NativeModesMenu.Open();
+                    return;
+                }
                 draft = null;
             }
             if (draft == null)

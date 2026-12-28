@@ -267,6 +267,7 @@ internal static class NativeDuelsVaultUI
 
             vb = vaultFace == null ? VisibleBounds(vaultWidget.gameObject) : vaultFace.bounds;
             MoveTo(cam, vaultWidget.transform, vb.center, vaultCenter);
+            vb = vaultFace == null ? VisibleBounds(vaultWidget.gameObject) : vaultFace.bounds;
 
             lb = VisibleBounds(livesWidget.gameObject);
             MoveTo(cam, livesWidget.transform, lb.center, livesCenter);

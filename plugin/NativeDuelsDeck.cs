@@ -181,6 +181,7 @@ internal static class NativeDuelsDeck
         onAfterPause = afterPause;
         onAborted = aborted;
         StepActive = true;
+        NativeCrafting.Suspended = true;
         filteringActive = false;
         opening = true;
         opened = false;
@@ -197,6 +198,7 @@ internal static class NativeDuelsDeck
     internal static void Close()
     {
         StepActive = false;
+        NativeCrafting.Suspended = false;
         filteringActive = false;
         opening = false;
         opened = false;

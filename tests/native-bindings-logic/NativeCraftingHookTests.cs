@@ -1054,6 +1054,21 @@ internal static partial class NativeCrafting
         Assert(ledger.Commits == 1 && ledger.OwnedCount(classicCommon) == 2 && ledger.DustBalance == 1040 && Popups.Count == 0,
             "CommitMass succeeds cleanly after reopening PreviewMass");
 
+        // Suspended crafting (Duels deckbuilder) blocks both CommitBatch and CommitMass without changing dust or inventory.
+        ledger = ResetHooks();
+        ledger.Counts[classicCommon] = 4;
+        ledger.DustBalance = 1000;
+        Suspended = true;
+        try
+        {
+            var tx = new CraftingPendingTransaction { CardID = classicCommon, Premium = TAG_PREMIUM.NORMAL, NormalDisenchantCount = 1 };
+            Assert(!CommitBatch(tx, 1000, 0, -1, 0), "CommitBatch blocked while NativeCrafting.Suspended");
+            Assert(!CommitMass(), "CommitMass blocked while NativeCrafting.Suspended");
+            Assert(ledger.Commits == 0 && ledger.OwnedCount(classicCommon) == 4 && ledger.DustBalance == 1000,
+                "Suspended crafting leaves inventory and dust untouched");
+        }
+        finally { Suspended = false; }
+
         // Golden-only Classic duplicates: neither mass selection nor PreviewMass nor HasMassExtras lights up.
         ledger = ResetHooks();
         NativeUIProbe.RewardProfile.Premium[(classicLegendary, 1)] = 2;
