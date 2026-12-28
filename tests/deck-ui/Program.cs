@@ -290,8 +290,10 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1920x1080", 1.5f) })
     Check(placed.HasValue && slot == 1, "Cash In prefers slot 1 (chest bottom band) " + label);
     var r = placed!.Value;
     float cx = chest.X + chest.Width / 2f;
-    Check(Math.Abs((r.X + r.Width / 2f) - cx) < .01f && Math.Abs(r.Y - chest.Y) < .01f,
+    Check(Math.Abs((r.X + r.Width / 2f) - cx) < .01f && Math.Abs(r.Y - (chest.Y + chest.Height * .02f)) < .01f,
         "slot 1 centers horizontally on chest bottom " + label);
+    Check(r.X >= chest.X - 25 * scale && r.X + r.Width <= chest.X + chest.Width + 25 * scale,
+        "slot 1 stays compact around the chest width " + label);
     float aspect = r.Width / r.Height;
     Check(aspect >= ChestRewardsLayout.MinAspect - .001f && aspect <= ChestRewardsLayout.MaxAspect + .001f,
         "Cash In plank aspect stays balanced " + label + " aspect=" + aspect);
@@ -302,7 +304,7 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1920x1080", 1.5f) })
     // Fallback order: blocking slots 1..k with targeted blockers moves cleanly to slot k+1.
     var slot1 = ChestRewardsLayout.Place(chest, sw, sh, new DeckRect[0], out int got1);
     Check(slot1.HasValue && got1 == 1, "Cash In picks slot 1 first " + label);
-    var block1 = new DeckRect(chest.X + chest.Width * .25f, chest.Y, chest.Width * .5f, 4 * scale);
+    var block1 = new DeckRect(chest.X + chest.Width * .25f, slot1!.Value.Y, chest.Width * .5f, 4 * scale);
     var slot2 = ChestRewardsLayout.Place(chest, sw, sh, new[] { block1 }, out int got2);
     Check(slot2.HasValue && got2 == 2, "Cash In falls back to slot 2 " + label);
     var block2 = new DeckRect(chest.X + chest.Width * .25f, slot2!.Value.Y, chest.Width * .5f, slot2.Value.Height);

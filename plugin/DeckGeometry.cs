@@ -171,10 +171,10 @@ internal static class PhoneHubButtonLayout
 // then falls back below, above, right, and left of the chest if any neighbour or screen edge blocks a slot.
 internal static class ChestRewardsLayout
 {
-    internal const float WidthScale = 1.25f, HeightShare = .34f;
-    internal const float MinHeightShare = .038f, MaxHeightShare = .052f;
-    internal const float MinAspect = 2.6f, MaxAspect = 3.8f;
-    internal const float GapShare = .14f, MarginShare = .08f, ScreenMarginShare = .008f;
+    internal const float WidthScale = .96f, HeightShare = .25f;
+    internal const float MinHeightShare = .034f, MaxHeightShare = .048f;
+    internal const float MinAspect = 2.8f, MaxAspect = 4.4f;
+    internal const float GapShare = .14f, MarginShare = .06f, ScreenMarginShare = .008f;
 
     internal static DeckRect? Place(DeckRect chest, float screenWidth, float screenHeight, IEnumerable<DeckRect> obstacles, out int slot)
     {
@@ -187,7 +187,7 @@ internal static class ChestRewardsLayout
         var live = (obstacles ?? Enumerable.Empty<DeckRect>()).Where(rect => rect.Width > 0 && rect.Height > 0).ToArray();
         var candidates = new[]
         {
-            new DeckRect(cx - width / 2f, chest.Y, width, height),
+            new DeckRect(cx - width / 2f, chest.Y + chest.Height * .02f, width, height),
             new DeckRect(cx - width / 2f, chest.Y - gap - height, width, height),
             new DeckRect(cx - width / 2f, chest.Y + chest.Height + gap, width, height),
             new DeckRect(chest.X + chest.Width + gap, cy - height / 2f, width, height),

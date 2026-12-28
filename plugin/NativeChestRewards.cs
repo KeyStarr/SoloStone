@@ -18,6 +18,7 @@ internal static class NativeChestRewards
     private const float OpenCooldownSeconds = 0.75f;
 
     private static readonly FieldInfo RankedDisplayField = AccessTools.Field(typeof(DeckPickerTrayDisplay), "m_rankedPlayDisplay");
+    private static readonly FieldInfo HeroActorField = (FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_heroActor");
     private static readonly FieldInfo PlayField = (FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_playButton");
     private static readonly FieldInfo PowerField = (FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_heroPowerContainer");
     private static readonly FieldInfo FormatField = (FieldInfo)NativeShop.UiBinding("DeckPickerTrayDisplay", "m_switchFormatButton");
@@ -45,7 +46,11 @@ internal static class NativeChestRewards
 
     internal static UIBButton Button => button != null && button.gameObject.activeInHierarchy ? button : null;
 
-    internal static void Initialize(ManualLogSource logger) { log = logger; }
+    internal static void Initialize(ManualLogSource logger)
+    {
+        log = logger;
+        UiRules.ChestRewardsControlAllowed = element => ReferenceEquals(element.Handle, Button);
+    }
 
     internal static void Update(DeckPickerTrayDisplay tray)
     {
@@ -72,7 +77,8 @@ internal static class NativeChestRewards
         if (!NativeUIProbe.PickerCanStart || NativeMatchmaking.Visible || tray.IsModeSwitchShowing || NativeDeckPickerGuide.Open
             || UniversalInputManager.Get()?.IsDialogActive() == true || NativeCashInRank.ShowingSeasonBoxes)
         { Hide("busy"); return; }
-        if (UniversalInputManager.UsePhoneUI && NativePhonePicker.IsSliding(tray)) { Hide("sliding"); return; }
+        bool phone = UniversalInputManager.UsePhoneUI;
+        if (phone && NativePhonePicker.IsSliding(tray)) { Hide("sliding"); return; }
         if (Time.realtimeSinceStartup < openingUntil) { Hide("opening"); return; }
 
         string format = NativeCashInRank.SelectedFormat();
@@ -94,7 +100,7 @@ internal static class NativeChestRewards
         if (!MeasureChest(rewardsWidget.transform, camera, pass, out Rect chestRect, out float frontDepth))
         { Hide("chest bounds unknown"); return; }
 
-        var obstacles = GatherObstacles(tray, display, camera, pass);
+        var obstacles = GatherObstacles(tray, display, phone);
         DeckRect? target = ChestRewardsLayout.Place(ToDeckRect(chestRect), Screen.width, Screen.height, obstacles, out int step);
         if (!target.HasValue)
         {
@@ -109,12 +115,12 @@ internal static class NativeChestRewards
             return;
         }
 
-        Transform parent = NativeButtonKit.UniformParent(rewardsWidget.transform);
+        Transform parent = !phone && tray.m_backButton != null
+            ? tray.m_backButton.transform.parent
+            : NativeButtonKit.UniformParent(rewardsWidget.transform);
         if (parent == null) { Hide("no uniform parent"); return; }
 
         string text = LocalUiText.Get(Id, Label);
-        float targetDepth = Mathf.Max(camera.nearClipPlane + 0.1f, frontDepth - Mathf.Clamp(frontDepth * 0.015f, 0.05f, 0.5f));
-        var anchorScreen = new Vector3(chestRect.center.x, chestRect.center.y, targetDepth);
 
         if (button == null || button.transform.parent != parent || sourceWidget != rewardsWidget)
         {
@@ -127,16 +133,26 @@ internal static class NativeChestRewards
                 clone.ClearEventListeners();
                 clone.BubbleUpEvent = "";
                 clone.gameObject.SetActive(true);
-                NativeUiTree.MountInRenderPass(clone.gameObject, rewardsWidget);
+                if (!phone)
+                    ProfileFormKit.SetLayer(clone.gameObject, tray.m_backButton != null ? tray.m_backButton.gameObject.layer : rewardsWidget.gameObject.layer);
+                else
+                    NativeUiTree.MountInRenderPass(clone.gameObject, rewardsWidget);
+
+                Camera buttonCamera = NativeUiTree.CameraOf(clone.gameObject)
+                    ?? throw new InvalidOperationException(ObjectId + " camera unavailable");
+                var buttonPass = NativeUiTree.PhoneRenderPassOf(clone.gameObject);
+                float targetDepth = TargetDepth(phone, tray, camera, frontDepth, buttonCamera, buttonPass);
+                var anchorScreen = new Vector3(chestRect.center.x, chestRect.center.y, targetDepth);
+
                 anchor = new GameObject("SoloStoneChestRewardsDepthAnchor").transform;
                 anchor.SetParent(parent, false);
-                anchor.position = NativeUiTree.UnprojectPoint(anchorScreen, camera, pass);
+                anchor.position = NativeUiTree.UnprojectPoint(anchorScreen, buttonCamera, buttonPass);
                 // Bring the template plank to screen scale first so FitOrThrow measures real-size text.
-                if (!NativeButtonKit.PlacePhonePlank(clone, camera, anchor, target.Value, text))
+                if (!NativeButtonKit.PlacePhonePlank(clone, buttonCamera, anchor, target.Value, text))
                     throw new InvalidOperationException(ObjectId + " initial placement failed");
                 if (!NativeButtonKit.FitOrThrow(clone, text).Sliced)
                     throw new InvalidOperationException(ObjectId + " plank is not 3-sliced");
-                if (!NativeButtonKit.PlacePhonePlank(clone, camera, anchor, target.Value, text))
+                if (!NativeButtonKit.PlacePhonePlank(clone, buttonCamera, anchor, target.Value, text))
                     throw new InvalidOperationException(ObjectId + " fitted placement failed");
                 clone.SetEnabled(true);
                 clone.AddEventListener(UIEventType.RELEASE, _ => Click());
@@ -169,6 +185,12 @@ internal static class NativeChestRewards
                 throw new InvalidOperationException(ObjectId + " plank is not 3-sliced");
             fittedLabel = text;
         }
+        Camera activeCamera = NativeUiTree.CameraOf(button.gameObject);
+        if (activeCamera == null) { Hide("no button camera"); return; }
+        var activePass = NativeUiTree.PhoneRenderPassOf(button.gameObject);
+        float activeDepth = TargetDepth(phone, tray, camera, frontDepth, activeCamera, activePass);
+        var currentAnchorScreen = new Vector3(chestRect.center.x, chestRect.center.y, activeDepth);
+
         if (depthAnchor == null || depthAnchor.parent != parent)
         {
             if (depthAnchor != null) UnityEngine.Object.Destroy(depthAnchor.gameObject);
@@ -176,14 +198,14 @@ internal static class NativeChestRewards
             depthAnchor.SetParent(parent, false);
             hasAnchorScreen = false;
         }
-        if (!hasAnchorScreen || Math.Abs(anchorScreen.x - lastAnchorScreen.x) >= 0.5f
-            || Math.Abs(anchorScreen.y - lastAnchorScreen.y) >= 0.5f || Math.Abs(anchorScreen.z - lastAnchorScreen.z) >= 0.01f)
+        if (!hasAnchorScreen || Math.Abs(currentAnchorScreen.x - lastAnchorScreen.x) >= 0.5f
+            || Math.Abs(currentAnchorScreen.y - lastAnchorScreen.y) >= 0.5f || Math.Abs(currentAnchorScreen.z - lastAnchorScreen.z) >= 0.01f)
         {
-            depthAnchor.position = NativeUiTree.UnprojectPoint(anchorScreen, camera, pass);
-            lastAnchorScreen = anchorScreen;
+            depthAnchor.position = NativeUiTree.UnprojectPoint(currentAnchorScreen, activeCamera, activePass);
+            lastAnchorScreen = currentAnchorScreen;
             hasAnchorScreen = true;
         }
-        if (!NativeButtonKit.PlacePhonePlank(button, camera, depthAnchor, target.Value, text))
+        if (!NativeButtonKit.PlacePhonePlank(button, activeCamera, depthAnchor, target.Value, text))
         {
             button.gameObject.SetActive(false);
 #if !SOLOSTONE_RELEASE
@@ -199,6 +221,20 @@ internal static class NativeChestRewards
 #endif
         reason = "";
         Log("shown format=" + format + ";slot=" + step);
+    }
+
+    private static float TargetDepth(bool phone, DeckPickerTrayDisplay tray, Camera chestCamera, float frontDepth,
+        Camera buttonCamera, CameraOverridePass buttonPass)
+    {
+        if (!phone)
+        {
+            float backDepth = tray.m_backButton != null
+                ? NativeUiTree.ProjectPoint(tray.m_backButton.transform.position, buttonCamera, buttonPass).z
+                : frontDepth;
+            float baseDepth = ReferenceEquals(buttonCamera, chestCamera) ? Mathf.Min(frontDepth, backDepth) : backDepth;
+            return Mathf.Max(buttonCamera.nearClipPlane + 0.1f, baseDepth - 0.5f);
+        }
+        return Mathf.Max(buttonCamera.nearClipPlane + 0.1f, frontDepth - Mathf.Clamp(frontDepth * 0.02f, 0.1f, 0.5f));
     }
 
     private static void Click()
@@ -269,33 +305,67 @@ internal static class NativeChestRewards
         return any && rect.width > 0 && rect.height > 0 && frontDepth < float.MaxValue && frontDepth > 0;
     }
 
-    private static List<DeckRect> GatherObstacles(DeckPickerTrayDisplay tray, RankedPlayDisplay display, Camera camera, CameraOverridePass pass)
+    private static List<DeckRect> GatherObstacles(DeckPickerTrayDisplay tray, RankedPlayDisplay display, bool phone)
     {
         var list = new List<DeckRect>();
-        foreach (object item in new object[] {
-            RankedMedalField?.GetValue(display),
-            PlayField?.GetValue(tray),
-            tray.m_backButton,
-            tray.m_collectionButton,
-            FormatField?.GetValue(tray),
-            PowerField?.GetValue(tray),
-            NativeRematchUI.Button,
-            NativeDeckPickerGuide.Button })
+        object[] targets = phone
+            ? new object[] {
+                RankedMedalField?.GetValue(display),
+                PlayField?.GetValue(tray),
+                HeroActorField?.GetValue(tray),
+                NativeRematchUI.Button,
+                NativeDeckPickerGuide.Button }
+            : new object[] {
+                RankedMedalField?.GetValue(display),
+                HeroActorField?.GetValue(tray),
+                PlayField?.GetValue(tray),
+                tray.m_backButton,
+                tray.m_collectionButton,
+                FormatField?.GetValue(tray),
+                PowerField?.GetValue(tray),
+                NativeRematchUI.Button,
+                NativeDeckPickerGuide.Button };
+        foreach (object item in targets)
         {
             GameObject go = item as GameObject ?? (item as Component)?.gameObject;
             if (go == null || !go.activeInHierarchy) continue;
-            Rect rect = ObstacleRect(go, camera, pass);
+            Rect rect = ObstacleRect(go);
             if (rect.width > 0 && rect.height > 0) list.Add(ToDeckRect(rect));
         }
         return list;
     }
 
-    private static Rect ObstacleRect(GameObject go, Camera camera, CameraOverridePass pass)
+    private static Rect ObstacleRect(GameObject go)
     {
-        Rect art = DeckLayout.ScreenRect(go, camera, pass);
-        Rect hit = NativeRematchUI.ScreenRect(camera, go);
-        if (art.width > 0 && art.height > 0 && hit.width > 0 && hit.height > 0) return Union(art, hit);
-        return hit.width > 0 && hit.height > 0 ? hit : art;
+        Camera otherCamera = NativeUiTree.CameraOf(go);
+        if (otherCamera == null) return Rect.zero;
+        var otherPass = NativeUiTree.PhoneRenderPassOf(go);
+        return VisibleRect(go.transform, otherCamera, otherPass);
+    }
+
+    private static Rect VisibleRect(Transform root, Camera camera, CameraOverridePass pass)
+    {
+        Rect rect = Rect.zero;
+        bool any = false;
+        foreach (Renderer renderer in root.GetComponentsInChildren<Renderer>(false))
+        {
+            if (!renderer.enabled || DeckLayout.IsEffect(renderer)) continue;
+            if (button != null && renderer.transform.IsChildOf(button.transform)) continue;
+            Rect one = DeckLayout.Project(renderer.bounds, camera, pass: pass);
+            if (one.width <= 0 && one.height <= 0) continue;
+            rect = any ? Union(rect, one) : one;
+            any = true;
+        }
+        foreach (Collider collider in root.GetComponentsInChildren<Collider>(false))
+        {
+            if (!collider.enabled) continue;
+            if (button != null && collider.transform.IsChildOf(button.transform)) continue;
+            Rect one = DeckLayout.ColliderRect(collider, camera, pass);
+            if (one.width <= 0 && one.height <= 0) continue;
+            rect = any ? Union(rect, one) : one;
+            any = true;
+        }
+        return rect;
     }
 
     private static Rect Union(Rect a, Rect b) =>
@@ -366,17 +436,21 @@ internal static class NativeChestRewards
             if (MeasureChest(rewardsWidget.transform, camera, pass, out Rect chestRect, out _))
                 node["chest"] = TestControlProtocol.List(new object[] { chestRect.x, chestRect.y, chestRect.width, chestRect.height });
             if (Button == null) return node;
-            Rect mine = NativeButtonKit.PlankBounds(button, camera, pass);
+            Camera buttonCamera = NativeUiTree.CameraOf(button.gameObject);
+            if (buttonCamera == null) return node;
+            var buttonPass = NativeUiTree.PhoneRenderPassOf(button.gameObject);
+            Rect mine = NativeButtonKit.PlankBounds(button, buttonCamera, buttonPass);
             node["rect"] = TestControlProtocol.List(new object[] { mine.x, mine.y, mine.width, mine.height });
             var overlaps = new JsonList();
             void Against(string name, object target)
             {
                 GameObject go = target as GameObject ?? (target as Component)?.gameObject;
                 if (go == null || !go.activeInHierarchy) return;
-                Rect other = ObstacleRect(go, camera, pass);
+                Rect other = ObstacleRect(go);
                 if (other.width > 0 && other.height > 0 && mine.Overlaps(other)) overlaps.Add(name);
             }
             Against("medal", RankedMedalField?.GetValue(display));
+            Against("heroActor", HeroActorField?.GetValue(tray));
             Against("play", PlayField?.GetValue(tray));
             Against("back", tray.m_backButton);
             Against("collection", tray.m_collectionButton);

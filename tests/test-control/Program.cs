@@ -192,6 +192,24 @@ internal sealed partial class NativeTestControl
             try { TestControlProtocol.Parse(Request("shop-scroll", fields)); } catch (FormatException) { rejected = true; }
             Check(rejected, "shop-scroll rejects: " + fields);
         }
+        // NativeChestRewards identity allowlist: lifts only "cash" on the verified ranked.chest.rewards button.
+        var priorChestAllowed = UiRules.ChestRewardsControlAllowed;
+        try
+        {
+            object handle = new object();
+            UiRules.ChestRewardsControlAllowed = el => ReferenceEquals(el.Handle, handle);
+            var verified = new UiSnapshot { Scene = "TOURNAMENT" };
+            verified.Elements.Add(new UiElement { Id = "ranked.chest.rewards", Type = "UIBButton", Label = "Cash In", Handle = handle });
+            verified.Elements.Add(new UiElement { Id = "ranked.chest.rewards", Type = "UIBButton", Label = "Cash In", Handle = new object() });
+            verified.Elements.Add(new UiElement { Id = "ranked.chest.rewards", Type = "UIBButton", Label = "Buy with cash", Handle = handle });
+            UiRules.Finish(verified);
+            Check(verified.Elements.Count(e => e.Denied == null) == 1
+                && verified.Elements.Single(e => e.Denied == null).Label == "Cash In"
+                && verified.Elements.Count(e => e.Denied == "denylist:cash") == 1
+                && verified.Elements.Count(e => e.Denied == "denylist:buy") == 1,
+                "ranked.chest.rewards lifts only the word cash on the verified button");
+        }
+        finally { UiRules.ChestRewardsControlAllowed = priorChestAllowed; }
         Console.WriteLine($"PASS {checks} shop viewport protocol checks");
     }
 }

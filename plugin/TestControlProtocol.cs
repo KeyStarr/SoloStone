@@ -1058,6 +1058,10 @@ internal static class UiRules
     // filter for exactly the word "gift" there; every other denied word in its label still denies.
     internal static string WelcomeScrollLabel(string label) =>
         label == null ? null : System.Text.RegularExpressions.Regex.Replace(label, @"\bgift\b", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    // Installed by NativeChestRewards: lifts only the word "cash" on the live ranked chest button ("Cash In") by native identity.
+    internal static Func<UiElement, bool> ChestRewardsControlAllowed;
+    internal static string ChestRewardsLabel(string label) =>
+        label == null ? null : System.Text.RegularExpressions.Regex.Replace(label, @"\bcash\b", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     // Native Collection tiles and preview controls (scene COLLECTIONMANAGER). On PC, a left click on a card back or
     // hero skin outside deck editing only shows the innkeeper "right-click" hint; the preview opens on RIGHTCLICK
@@ -1229,6 +1233,9 @@ internal static class UiRules
             bool welcome = false;
             try { welcome = (element.Id == NativeWelcomeText.OkId || element.Id == NativeWelcomeText.ScrollDoneId) && WelcomeControlAllowed?.Invoke(element) == true; }
             catch { /* An unavailable welcome adapter leaves the context check in force. */ }
+            bool chestRewards = false;
+            try { chestRewards = element.Id == "ranked.chest.rewards" && ChestRewardsControlAllowed?.Invoke(element) == true; }
+            catch { /* An unavailable chest adapter leaves the denylist check in force. */ }
             bool gear = false;
             try { gear = element.Id == GameMenuId && GameMenuControlAllowed?.Invoke(element) == true; }
             catch { /* An unavailable gear adapter leaves the bnet type denial in force. */ }
@@ -1249,7 +1256,8 @@ internal static class UiRules
                 : gear ? Deny(null, null, element.Id, element.Label) ?? Deny(null, null, element.Id, element.Context)
                 : Deny(element.Type, reviewed && !localGoldControl ? null : element.Path, element.Id,
                     adventureCaption ? null : welcome && element.Id == NativeWelcomeText.ScrollDoneId
-                        ? WelcomeScrollLabel(element.Label) : element.Label, localGoldControl)
+                        ? WelcomeScrollLabel(element.Label)
+                        : chestRewards ? ChestRewardsLabel(element.Label) : element.Label, localGoldControl)
                 ?? (welcome || reviewedDialog ? null : Deny(null, null, element.Id, element.Context, localGoldControl));
             if (element.Label != null && element.Label.Length > MaxLabel) element.Label = element.Label.Substring(0, MaxLabel);
         }
