@@ -7110,7 +7110,7 @@
       "hero": "HERO_09",
       "class": "PRIEST",
       "origin": "recipe:wild-drg-galakrond-priest",
-      "admission": "admitted",
+      "admission": "casual",
       "tags": {
         "archetype": "control",
         "powerTier": 5,
@@ -7119,7 +7119,7 @@
         "fun": 4,
         "bands": [
           "bronze",
-          "silver"
+          "legend"
         ]
       },
       "cards": [
@@ -7543,7 +7543,7 @@
       "name": "C'Thun Control Warrior",
       "hero": "HERO_01",
       "origin": "recipe:wild-dmf-cthun-control-warrior",
-      "admission": "admitted",
+      "admission": "casual",
       "tags": {
         "archetype": "control",
         "powerTier": 5,
@@ -7552,7 +7552,7 @@
         "fun": 5,
         "bands": [
           "bronze",
-          "silver"
+          "legend"
         ]
       },
       "cards": [
@@ -8419,8 +8419,8 @@
       "name": "Excavate Deathrattle DK",
       "hero": "HERO_11",
       "class": "DEATHKNIGHT",
-      "origin": "casual-curated",
-      "admission": "casual",
+      "origin": "candidate:full-wild-2026",
+      "admission": "admitted",
       "tags": {
         "archetype": "midrange",
         "powerTier": 1,
@@ -8428,8 +8428,8 @@
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
-          "gold"
+          "platinum",
+          "legend"
         ]
       },
       "cards": [
@@ -11341,8 +11341,8 @@
       "name": "Blackrock 'n' Roll Warrior",
       "hero": "HERO_01",
       "class": "WARRIOR",
-      "origin": "casual-curated",
-      "admission": "casual",
+      "origin": "candidate:full-wild-2026",
+      "admission": "admitted",
       "tags": {
         "archetype": "midrange",
         "powerTier": 1,
@@ -11350,8 +11350,8 @@
         "annoyance": 0,
         "fun": 5,
         "bands": [
-          "bronze",
-          "gold"
+          "platinum",
+          "legend"
         ]
       },
       "cards": [
