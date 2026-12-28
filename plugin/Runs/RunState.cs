@@ -60,11 +60,12 @@ public sealed class RunState
     internal string CheckpointBossId;
     internal int? RemainingBossHealth;
 
-    public void AddCard(string cardId, bool passive = false)
+    public void AddCard(string cardId, bool passive = false, int premium = 0)
     {
         int id = NextDeckSlotId;
         NextDeckSlotId = checked(id + 1);
-        DeckSlots.Add(new RunDeckSlot { SlotId = id, CardId = cardId, IsPassive = passive });
+        int safePremium = premium >= 0 && premium <= 3 ? premium : 0;
+        DeckSlots.Add(new RunDeckSlot { SlotId = id, CardId = cardId, IsPassive = passive, Premium = safePremium });
     }
 
     public List<string> ChosenBuckets = new List<string>();

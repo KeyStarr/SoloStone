@@ -70,19 +70,20 @@ public static class DoomedMinionTests
         }
         Check(tried > 1000, "the sweep must reach most enchantments: " + tried + "/" + enchantments.Length);
         var detected = new HashSet<string>(enchantments.Where(c => DoomedMinions.EnchantmentDooms(c.Id)).Select(c => c.Id));
-        // Not self-destroys: two control swaps that return the minion to its owner at end of turn (Shadow Madness and a
-        // sibling), one bare-attach artifact (ICC_827e), and Curse of Flame (ULDA_BOSS_67p2e), which deals 5 damage to
-        // all characters on its creator's turn (killing the 5-health Yeti in this harness) rather than self-destroying.
-        var other = new HashSet<string> { "CFM_603e", "EX1_334e", "ICC_827e", "ULDA_BOSS_67p2e" };
+        // Not self-destroys: control swaps that return the minion to its owner at end of turn (Shadow Madness, a sibling,
+        // and Amulet of Passions VAC_959t01e), a bounce-to-deck enchantment (VAC_926e), one bare-attach artifact (ICC_827e),
+        // and Curse of Flame (ULDA_BOSS_67p2e), which deals 5 damage to all characters on its creator's turn (killing the
+        // 5-health Yeti in this harness) rather than self-destroying.
+        var other = new HashSet<string> { "CFM_603e", "EX1_334e", "ICC_827e", "ULDA_BOSS_67p2e", "VAC_926e", "VAC_959t01e" };
         var missed = died.Except(detected).Except(other).ToArray();
         Check(missed.Length == 0, "an enchantment the engine destroys its minion with is not detected: " + string.Join(",", missed));
         var wrong = detected.Except(died).ToArray();
         Check(wrong.Length == 0, "a detected enchantment that does not destroy its minion: " + string.Join(",", wrong));
-        foreach (var id in new[] { "EX1_316e", "UNG_831e", "DREAM_05e", "BOT_566e", "BOT_437e", "CS2_063e", "BE_553e", "DAL_607e", "DINO_417e", "GILA_BOSS_48e" })
+        foreach (var id in new[] { "EX1_316e", "UNG_831e", "DREAM_05e", "BOT_566e", "BOT_437e", "CS2_063e", "BE_553e", "DAL_607e", "DINO_417e", "GILA_BOSS_48e", "MAW_002e" })
             Check(detected.Contains(id), "known delayed destroy not detected: " + id);
         if (enchantments.Any(c => c.Id == "VAN_DREAM_05e" && c.Power?.Trigger != null))
             Check(detected.Remove("VAN_DREAM_05e"), "Classic Nightmare delayed destroy");
-        Check(detected.Count == 10, "detected set: " + string.Join(",", detected.OrderBy(x => x)));
+        Check(detected.Count == 11, "detected set: " + string.Join(",", detected.OrderBy(x => x)));
         // Frail Ghoul, Badlands WW_368t, and the optional Classic Force of Nature Treant expire at end of turn.
         var own = Cards.All.Where(c => c.Type == CardType.MINION && DoomedMinions.Dooms(c.Power?.Trigger, false)).Select(c => c.Id).ToArray();
         var expected = ClassicAiValues.Available ? new[] { "HERO_11bpt", "VAN_EX1_tk9b", "WW_368t" } : new[] { "HERO_11bpt", "WW_368t" };

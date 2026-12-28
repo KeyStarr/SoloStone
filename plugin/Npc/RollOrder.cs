@@ -109,7 +109,10 @@ internal sealed class RollOrder
             state = Try(state, legal); yield return true;
             if (state == null || state.HasPendingChoice) yield break;
         }
-        string key = GoldenPublicKey.For(state); if (expected) order.Expected = key;
+        string key;
+        try { key = GoldenPublicKey.For(state); }
+        catch (Exception e) when (FairHistory.IsPrivate(e)) { yield break; }
+        if (expected) order.Expected = key;
         order.Rolled |= key != order.Expected;
         double follow = 0, choose = 0;
         if (key == order.Expected) {

@@ -1,8 +1,28 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 31,
+  "currentPoolVersion": 32,
   "boosterId": 714,
   "expansions": [
+    {
+      "packType": "SPACE",
+      "setId": 1935,
+      "boosterId": 965
+    },
+    {
+      "packType": "ISLAND_VACATION",
+      "setId": 1905,
+      "boosterId": 941
+    },
+    {
+      "packType": "WONDERS",
+      "setId": 1898,
+      "boosterId": 894
+    },
+    {
+      "packType": "WHIZBANGS_WORKSHOP",
+      "setId": 1897,
+      "boosterId": 933
+    },
     {
       "packType": "WILD_WEST",
       "setId": 1892,
@@ -14,9 +34,39 @@
       "boosterId": 819
     },
     {
+      "packType": "BATTLE_OF_THE_BANDS",
+      "setId": 1809,
+      "boosterId": 854
+    },
+    {
       "packType": "RETURN_OF_THE_LICH_KING",
       "setId": 1776,
       "boosterId": 821
+    },
+    {
+      "packType": "REVENDRETH",
+      "setId": 1691,
+      "boosterId": 729
+    },
+    {
+      "packType": "THE_SUNKEN_CITY",
+      "setId": 1658,
+      "boosterId": 694
+    },
+    {
+      "packType": "ALTERAC_VALLEY",
+      "setId": 1626,
+      "boosterId": 665
+    },
+    {
+      "packType": "STORMWIND",
+      "setId": 1578,
+      "boosterId": 602
+    },
+    {
+      "packType": "THE_BARRENS",
+      "setId": 1525,
+      "boosterId": 553
     },
     {
       "packType": "DARKMOON_FAIRE",
@@ -3046,6 +3096,13 @@
       "label": "wave-31-etc-zilliax",
       "cards": [
         "ETC_080", "TOY_330"
+      ]
+    },
+    {
+      "poolVersion": 32,
+      "label": "wave-32-classic-replacements",
+      "cards": [
+        "EX1_179", "EX1_186", "EX1_187", "EX1_190"
       ]
     }
   ]

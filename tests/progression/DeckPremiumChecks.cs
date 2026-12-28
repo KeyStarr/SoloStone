@@ -117,14 +117,23 @@ internal static class DeckPremiumChecks
                 deck.CardEntries.Concat(deck.Sideboards.SelectMany(board => board.CardEntries)).Select(card => card.Id + "=" + card.Premium))));
             foreach (var deck in data.CustomDecks) {
                 var entries = deck.CardEntries.Concat(deck.Sideboards.SelectMany(board => board.CardEntries)).ToList();
+                var virtualModules = new HashSet<string>(deck.Sideboards.SelectMany(board =>
+                    board.CardEntries.Where(card => LocalDecks.IsVirtualSideboardCard(board.Source, card.Id)).Select(card => card.Id)), StringComparer.Ordinal);
                 var companions = new HashSet<string>(entries.SelectMany(card => LocalDecks.FabledBundle(card.Id)), StringComparer.Ordinal);
                 Check(LocalCrafting.MissingDeckSlots(deck, owned) == 0, "deck " + deck.Name + " has no missing slots (cosmetics=" + cosmetics + ")");
+                foreach (var board in deck.Sideboards) {
+                    var owner = deck.CardEntries.FirstOrDefault(card => card.Id == board.Source);
+                    if (owner == null) continue;
+                    foreach (var module in board.CardEntries.Where(card => LocalDecks.IsVirtualSideboardCard(board.Source, card.Id)))
+                        Check(module.Premium == owner.Premium,
+                            "deck " + deck.Name + " virtual module " + module.Id + " follows its owner " + board.Source + " (cosmetics=" + cosmetics + ")");
+                }
                 foreach (string companion in companions.Where(id => entries.Any(card => card.Id == id))) {
                     var followed = entries.Where(card => LocalDecks.FabledBundle(card.Id).Contains(companion)).Select(card => card.Premium).OrderBy(v => v);
                     Check(entries.Where(card => card.Id == companion).Select(card => card.Premium).OrderBy(v => v).SequenceEqual(followed),
                         "deck " + deck.Name + " companion " + companion + " follows its primary (cosmetics=" + cosmetics + ")");
                 }
-                foreach (var group in entries.Where(card => !companions.Contains(card.Id)).GroupBy(card => card.Id)) {
+                foreach (var group in entries.Where(card => !companions.Contains(card.Id) && !virtualModules.Contains(card.Id)).GroupBy(card => card.Id)) {
                     Func<int, int> have = version => version == 0 || !LocalClassRewards.IsAvailable(group.Key) ? 0 : Math.Max(
                         data.PremiumCollection.Where(row => row.Id == group.Key && row.Premium == version).Sum(row => row.Count),
                         cosmetics ? LocalProfile.CheatPremiumCount(group.Key, version) : 0);

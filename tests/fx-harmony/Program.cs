@@ -37,13 +37,53 @@ internal sealed class InputManager
     }
 }
 
-// Native fixture: the diagnostics-only state hook reads its enum through int storage.
+// Native fixture: models Spell's state and finished-callback lifecycle (without inventing same-state rejection).
 internal sealed class Spell
 {
     private FixtureState m_activeStateType;
+    private readonly List<Action> finishedCallbacks = new List<Action>();
+    internal bool m_finished;
+    internal PowerTaskList m_taskList;
+    internal int ForceDeactivates;
     internal FixtureState State => m_activeStateType;
+    internal void AddFinishedCallback(Action callback) => finishedCallbacks.Add(callback);
+    internal void ClearCallbacks() => finishedCallbacks.Clear();
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void ChangeStateImpl(FixtureState state) { m_activeStateType = state; }
+    public void ChangeState(FixtureState state)
+    {
+        bool enteringActionFromNonAction = state == FixtureState.Action && m_activeStateType != FixtureState.Action;
+        ChangeStateImpl(state);
+        if (state == FixtureState.None)
+        {
+            m_finished = false;
+            return;
+        }
+        // Native ActivateState(ACTION) calls ChangeState(ACTION) even when repeated; if a prior
+        // ACTION already finished without resetting to NONE, OnAction does not re-fire completion.
+        if (enteringActionFromNonAction || (state == FixtureState.Action && !m_finished))
+        {
+            m_finished = true;
+            var callbacks = finishedCallbacks.ToArray();
+            finishedCallbacks.Clear();
+            foreach (var callback in callbacks) callback();
+        }
+    }
+    public bool IsActive() => m_activeStateType != FixtureState.None;
+    public void ForceDeactivate()
+    {
+        ForceDeactivates++;
+        var callbacks = finishedCallbacks.ToArray();
+        finishedCallbacks.Clear();
+        m_finished = false;
+        m_activeStateType = FixtureState.None;
+        foreach (var callback in callbacks) callback();
+    }
+    public bool ActivateState(FixtureState state)
+    {
+        ChangeState(state);
+        return true;
+    }
 }
 
 internal static class NativeTestControl { internal static bool DiagnosticsEnabled; }
@@ -135,7 +175,7 @@ internal partial class NativeFxTelemetry
     }
 }
 
-internal enum FixtureState { Power = 3 }
+internal enum FixtureState { None = 0, Birth = 1, Idle = 2, Action = 3, Cancel = 4, Death = 5, Power = 6 }
 internal struct FixtureAssetReference { internal string Guid; }
 internal static class FxFixture
 {

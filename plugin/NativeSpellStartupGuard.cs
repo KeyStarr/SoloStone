@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Reflection;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -9,7 +10,9 @@ using HarmonyLib;
 internal static class NativeSpellStartupGuard
 {
     private static readonly HashSet<PowerTaskList> recovering = new HashSet<PowerTaskList>();
-    private static MethodInfo finishController, isCardBusy, moveNext;
+    private static MethodInfo finishController, isCardBusy, moveNext, spellForceDeactivate;
+    private static FieldInfo cardEffectSpell, spellTaskList, spellActiveStateType;
+    private static int actionSpellState;
     private static ManualLogSource log;
 
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
@@ -34,6 +37,45 @@ internal static class NativeSpellStartupGuard
             harmony.Patch(wait, postfix: new HarmonyMethod(typeof(NativeSpellStartupGuard), nameof(AfterCreateTaskIterator)));
         }
         catch (Exception error) { log?.LogWarning("SPELL_STARTUP_GUARD_INSTALL_FAILED " + error); }
+
+        try
+        {
+            var initTrigger = AccessTools.DeclaredMethod(typeof(TriggerSpellController), "InitTriggerSpell",
+                new[] { typeof(CardEffect), typeof(Card) });
+            cardEffectSpell = AccessTools.Field(typeof(CardEffect), "m_spell");
+            spellTaskList = AccessTools.Field(typeof(Spell), "m_taskList");
+            spellActiveStateType = AccessTools.Field(typeof(Spell), "m_activeStateType");
+            spellForceDeactivate = AccessTools.Method(typeof(Spell), "ForceDeactivate", Type.EmptyTypes);
+            if (initTrigger == null) throw new MissingMethodException(typeof(TriggerSpellController).Name, "InitTriggerSpell");
+            if (cardEffectSpell == null) throw new MissingFieldException(typeof(CardEffect).Name, "m_spell");
+            if (spellTaskList == null) throw new MissingFieldException(typeof(Spell).Name, "m_taskList");
+            if (spellActiveStateType == null) throw new MissingFieldException(typeof(Spell).Name, "m_activeStateType");
+            if (!spellActiveStateType.FieldType.IsEnum)
+                throw new InvalidOperationException("Spell.m_activeStateType is not an enum.");
+            actionSpellState = Convert.ToInt32(Enum.Parse(spellActiveStateType.FieldType, "ACTION", ignoreCase: true),
+                CultureInfo.InvariantCulture);
+            if (spellForceDeactivate == null) throw new MissingMethodException(typeof(Spell).Name, "ForceDeactivate");
+            harmony.Patch(initTrigger, prefix: new HarmonyMethod(typeof(NativeSpellStartupGuard), nameof(BeforeInitTriggerSpell)));
+        }
+        catch (Exception error) { log?.LogWarning("TRIGGER_SPELL_REUSE_GUARD_INSTALL_FAILED " + error); }
+    }
+
+    // A cached CardEffect.m_spell left in ACTION (e.g. rapid triggers firing on the same hand card)
+    // can fail to re-run completion callbacks for the next TriggerSpellController and deadlock it.
+    // Restrict reset strictly to stale ACTION so BIRTH/IDLE/CANCEL/DEATH animations are untouched.
+    private static void BeforeInitTriggerSpell(TriggerSpellController __instance, CardEffect __0, Card __1)
+    {
+        if (!ClientBridge.OwnsLiveMatch || __0 == null) return;
+        var spell = cardEffectSpell.GetValue(__0);
+        if (spell == null || spell.Equals(null)) return;
+        object state = spellActiveStateType.GetValue(spell);
+        if (state == null || Convert.ToInt32(state, CultureInfo.InvariantCulture) != actionSpellState) return;
+        var prevTask = spellTaskList.GetValue(spell) as PowerTaskList;
+        if (prevTask != null && !prevTask.IsComplete()) return;
+        spellForceDeactivate.Invoke(spell, null);
+        log?.LogWarning("TRIGGER_SPELL_RESET_ACTIVE card=" + (__1?.GetEntity()?.GetName() ?? "?")
+            + " task=" + (__instance?.GetPowerTaskList()?.GetId().ToString() ?? "?")
+            + " prevTask=" + (prevTask?.GetId().ToString() ?? "none"));
     }
 
     private static bool BeforeAttackDeathVisual(AttackSpellController __instance, Card __0)

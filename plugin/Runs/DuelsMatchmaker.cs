@@ -17,10 +17,16 @@ public sealed class DuelsOpponent
         if (playerState == null) throw new ArgumentNullException(nameof(playerState));
         if (engine == null) throw new ArgumentNullException(nameof(engine));
 
+        var playerDeckSlots = playerState.DeckSlots.Where(slot => !slot.IsPassive).ToList();
+        IReadOnlyList<int> playerDeckPremiums = playerDeckSlots.Any(slot => slot.Premium != 0)
+            ? playerDeckSlots.Select(slot => slot.Premium).ToList()
+            : null;
         return new EncounterSpec {
             PlayerHero = playerState.Hero,
             PlayerHeroPower = playerState.HeroPower,
-            PlayerDeck = playerState.Deck.Select(RunEncounterSpec.CurrentPrinting).ToList(),
+            PlayerDeck = playerDeckSlots.Select(slot => RunEncounterSpec.CurrentPrinting(slot.CardId)).ToList(),
+            PlayerDeckPremiums = playerDeckPremiums,
+            PlayerDeckName = playerState.Heroic ? "Heroic Duels" : "Duels",
             PlayerStartingHealth = engine.PlayerHealth(playerState),
             PlayerBossesDefeated = playerState.BossesDefeated,
             PlayerLoadout = playerState.Passives.Count == 0 ? null : playerState.Passives.Select(RunEncounterSpec.CurrentPrinting).ToList(),
@@ -75,6 +81,20 @@ public sealed class DuelsOpponent
             values[id] = value;
         }
         return values;
+    }
+
+    public static (int ScriptDataNum1, int Cost, int Atk, int Health)? PreviewAdjustments(
+        string cardId, int wins, int completedMatches, int baseCost, int baseAtk, int baseHealth)
+    {
+        if (string.IsNullOrEmpty(cardId)) return null;
+        var map = BuildScriptDataNum1(new[] { cardId }, wins, completedMatches);
+        if (map == null || !map.TryGetValue(cardId, out int value)) return null;
+        int cost = baseCost;
+        int atk = baseAtk;
+        int health = baseHealth;
+        if (cardId == "PVPDR_YOP_MageT1") cost = Math.Max(0, baseCost - value);
+        else if (cardId == "PVPDR_SCH_Active26") { atk = baseAtk + value; health = baseHealth + value; }
+        return (value, cost, atk, health);
     }
 }
 

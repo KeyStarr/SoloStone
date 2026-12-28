@@ -11,6 +11,7 @@ namespace SoloStone
     {
         static readonly Regex Shape=new Regex(@"^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$",RegexOptions.CultureInvariant);
         public static bool Valid(string value) => value!=null && value.Length<=64 && Shape.IsMatch(value);
+        public static bool IsPrerelease(string value) => Valid(value) && value.IndexOf('-')>=0;
         public static bool Newer(string candidate,string than) => Compare(candidate,than)>0;
         public static int Compare(string a,string b) {
             if(!Valid(a) || !Valid(b)) throw new InvalidOperationException("Invalid version number.");
@@ -60,6 +61,24 @@ namespace SoloStone
         [DataMember(Name="version")] public string Version;
         [DataMember(Name="saveSchema")] public int SaveSchema;
         [DataMember(Name="asset")] public ReleaseAsset Asset;
+    }
+    [DataContract] public sealed class LocalUpdateManifest
+    {
+        public const int MaxBytes=16*1024;
+        public const string FileName="package.json";
+        public const string Extension=".ssupdate";
+        [DataMember(Name="schema")] public int Schema;
+        [DataMember(Name="version")] public string Version;
+        [DataMember(Name="saveSchema")] public int SaveSchema;
+        [DataMember(Name="asset")] public ReleaseAsset Asset;
+        public void Validate() {
+            var asset=Asset;
+            if(Schema!=1 || !SemVer.Valid(Version) || SaveSchema<=0 || asset==null
+                || !ReleaseManifest.ValidAssetName(asset.Name) || asset.Size<=0 || asset.Size>ReleaseManifest.MaxAssetBytes
+                || asset.Sha256==null || asset.Sha256.Length!=64 || !asset.Sha256.All(Uri.IsHexDigit))
+                throw new InvalidOperationException("Update package manifest is invalid.");
+        }
+        public LatestRelease ToLatestRelease() => new LatestRelease { Version=Version, SaveSchema=SaveSchema, Asset=Asset };
     }
     [DataContract] public sealed class ReleaseManifest
     {
@@ -142,6 +161,8 @@ namespace SoloStone
             try { return VerifyStatement(cached.File,cached.Signature); } catch(InvalidOperationException) { return null; }
         }
         // Compiled signing key, cached verified key, else a fresh root-signed statement. Revocations always apply.
+        // If SigningFloor > 0 proves a newer statement was previously accepted and the cache is missing/unreadable,
+        // fail closed instead of falling back to the compiled signing key (which may have been revoked).
         MinisignPublicKey SelectKey(string keyId,Func<SignedFile> fetchStatement) {
             var cached=CachedStatement();
             Func<SigningStatement,MinisignPublicKey> pick=statement=>{
@@ -151,8 +172,12 @@ namespace SoloStone
                 if(active!=null && active.KeyIdHex==keyId) return active;
                 return config.Signing.KeyIdHex==keyId?config.Signing:null;
             };
-            var key=pick(cached);
-            if(key!=null || fetchStatement==null) return key;
+            if(cached==null && SigningFloor>0) {
+                if(fetchStatement==null) return null;
+            } else {
+                var key=pick(cached);
+                if(key!=null || fetchStatement==null) return key;
+            }
             var fetched=fetchStatement();
             if(fetched==null) return null;
             var fresh=VerifyStatement(fetched.File,fetched.Signature);
@@ -194,6 +219,24 @@ namespace SoloStone
             if(cached==null) return null;
             try { return VerifyManifest(cached.File,cached.Signature,null); }
             catch(InvalidOperationException) { return null; }
+        }
+        // Offline update packages use a separate signed comment domain ("file:package.json version:<semver>")
+        // so a release-manifest.json signature can never be replayed here, and do not advance seq.json.
+        public LocalUpdateManifest VerifyLocalPackage(byte[] packageBytes,byte[] signatureBytes) {
+            if(!config.Configured) throw new InvalidOperationException(UpdateConfig.NotConfigured);
+            if(packageBytes==null || packageBytes.Length==0 || packageBytes.Length>LocalUpdateManifest.MaxBytes)
+                throw new InvalidOperationException("Update package manifest has an invalid size.");
+            var parsed=MinisignSignature.Parse(signatureBytes);
+            var key=SelectKey(parsed.KeyIdHex,null);
+            if(key==null) throw new InvalidOperationException("Update package was signed by an unknown or revoked key.");
+            string comment=Minisign.Verify(packageBytes,parsed,key);
+            var match=Regex.Match(comment,@"^file:"+Regex.Escape(LocalUpdateManifest.FileName)+@" version:([0-9A-Za-z._-]+)$",RegexOptions.CultureInvariant);
+            if(!match.Success) throw new InvalidOperationException("Signed comment does not name this update package.");
+            var result=JsonBytes.Parse<LocalUpdateManifest>(packageBytes);
+            if(result==null) throw new InvalidOperationException("Update package manifest is invalid.");
+            result.Validate();
+            if(result.Version!=match.Groups[1].Value) throw new InvalidOperationException("Update package version does not match its signature.");
+            return result;
         }
     }
 }

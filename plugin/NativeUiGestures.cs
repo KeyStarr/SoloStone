@@ -81,7 +81,9 @@ internal static class NativeUiGestures
         log = logger;
         NativeGameplayDrag.Initialize(harmony);
         UiRules.GameMenuControlAllowed = element => element.Handle is BnetBarMenuButton gear && gear != null
-            && gear.gameObject.activeInHierarchy && ReferenceEquals(gear, BnetBar.Get()?.m_menuButton);
+            && gear.gameObject.activeInHierarchy
+            && ((element.Id == UiRules.GameMenuId && ReferenceEquals(gear, BnetBar.Get()?.m_menuButton))
+                || (element.Id == NativeReportText.BarButtonId && ReferenceEquals(gear, NativeBugButton.Button)));
         try
         {
             if (NativeButton == null || NativePosition == null || StartPos == null || Sections == null || Dragging == null)

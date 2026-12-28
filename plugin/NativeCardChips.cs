@@ -17,6 +17,7 @@ internal static class NativeCardChips
     private static string lastSummary;
     private static GUIStyle label, detail;
     private static int styleSize;
+    private static int styleFontVersion;
     private static float pillHeight;
     private static Texture2D pill, detailBack, detailEdge;
     private static readonly Color[] TagColors = {
@@ -229,7 +230,8 @@ internal static class NativeCardChips
 
     private static void Styles(int size)
     {
-        if (label != null && styleSize == size) return;
+        int fontVersion = MatchOverlay.FontVersion();
+        if (label != null && styleSize == size && styleFontVersion == fontVersion) return;
         detailBack = detailBack ?? Solid(new Color(.04f, .05f, .07f, .95f));
         detailEdge = detailEdge ?? Solid(new Color(.75f, .62f, .35f, .9f));
         pillHeight = Mathf.Round(size * 1.38f);
@@ -239,6 +241,7 @@ internal static class NativeCardChips
         label = MatchOverlay.Label(size, Color.white);
         detail = MatchOverlay.Label(size, new Color(.92f, .93f, .96f));
         styleSize = size;
+        styleFontVersion = fontVersion;
     }
 
     // A smooth disc, across pixels wide: fill inside, an edge ring of the given width, transparent outside. The pill's two halves

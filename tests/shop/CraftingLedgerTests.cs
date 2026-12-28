@@ -102,7 +102,9 @@ internal static class CraftingLedgerTests
         }
         Check(!LocalDecks.IsLegalWildCard("VAN_CS2_029") && !NativeUIProjection.ForcesWildPlayability(true, "VAN_CS2_029"),
             "Classic VAN_ printings stay excluded from Wild playability");
-        Check(!LocalCrafting.CraftableCardIds.Any(LocalCardCatalog.IsCore), "Core cards are added only through the existing catalogue");
+        Check(!LocalCrafting.CraftableCardIds.Any(LocalCoreProgression.ById.ContainsKey)
+            && !LocalCrafting.CraftableCardIds.Any(id => LocalCardCatalog.IsCore(id) && !LocalDecks.IsAdmittedWildCard(id)),
+            "Core cards are added only through the existing catalogue");
         Check(pool.Count < 7000, "native pool stays bounded: " + pool.Count);
         Console.WriteLine("PASS native collectible pool " + pool.Count + " ids (" + LocalCrafting.CraftableCardIds.Count + " craftable)");
     }

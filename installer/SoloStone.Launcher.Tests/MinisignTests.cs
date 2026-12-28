@@ -63,5 +63,30 @@ static partial class Program
         }
         Check(MinisignSignature.Parse(File.ReadAllBytes(Path.Combine(fixtures,"message.prehashed.minisig"))).Prehashed,"minisign's default is the prehashed format");
         Check(!MinisignSignature.Parse(File.ReadAllBytes(Path.Combine(fixtures,"message.legacy.minisig"))).Prehashed,"legacy format parsed");
+        // Offline update package verification (separate comment domain, does not touch seq.json).
+        var rootKey=new TestKey(); var signing=new TestKey();
+        string pkgRoot=Path.Combine(temp,"local-pkg-store");
+        var cfg=UpdateConfig.From(rootKey.Public,signing.Public,"owner/repo",5);
+        var store=new ManifestStore(pkgRoot,cfg);
+        string ver="0.9.0-playtest.1";
+        string pkgJson="{\"schema\":1,\"version\":\""+ver+"\",\"saveSchema\":34,\"asset\":{\"name\":\"SoloStone-"+ver+".zip\",\"size\":1234,\"sha256\":\""+new string('a',64)+"\"}}";
+        byte[] pkgBytes=Encoding.UTF8.GetBytes(pkgJson);
+        byte[] goodSig=signing.Sign(pkgBytes,"file:package.json version:"+ver);
+        var verified=store.VerifyLocalPackage(pkgBytes,goodSig);
+        Check(verified.Version==ver && verified.SaveSchema==34 && store.ManifestFloor==5 && !File.Exists(Path.Combine(pkgRoot,"state","seq.json")),"local package verifies without touching seq.json");
+        Refuses(()=>store.VerifyLocalPackage(pkgBytes,signing.Sign(pkgBytes,"file:release-manifest.json seq:6")),"replayed release-manifest comment refused");
+        Refuses(()=>store.VerifyLocalPackage(pkgBytes,signing.Sign(pkgBytes,"file:package.json version:0.9.0-playtest.2")),"mismatched version comment refused");
+        Refuses(()=>store.VerifyLocalPackage(pkgBytes,new TestKey().Sign(pkgBytes,"file:package.json version:"+ver)),"unknown signing key refused");
+        Refuses(()=>new ManifestStore(pkgRoot,UpdateConfig.From("","","",0)).VerifyLocalPackage(pkgBytes,goodSig),"unconfigured store refuses local package");
+        // Revoked key stays refused for offline packages too.
+        byte[] stmt=Encoding.UTF8.GetBytes("{\"schema\":1,\"seq\":1,\"signingKey\":\""+new TestKey().Public+"\",\"revoked\":[\""+signing.IdHex+"\"]}");
+        store.AcceptStatement(new SignedFile { File=stmt, Signature=rootKey.Sign(stmt,"file:signing-key.json seq:1") });
+        RejectsBecause(()=>store.VerifyLocalPackage(pkgBytes,goodSig),"unknown or revoked","revoked key refused for offline package");
+        // Missing or corrupt signing-cache.json with SigningFloor > 0 must fail closed (never fall back to compiled key).
+        string signingCache=Path.Combine(pkgRoot,"state","signing-cache.json");
+        File.Delete(signingCache);
+        RejectsBecause(()=>store.VerifyLocalPackage(pkgBytes,goodSig),"unknown or revoked","missing signing cache with SigningFloor > 0 fails closed");
+        File.WriteAllText(signingCache,"{corrupt");
+        RejectsBecause(()=>store.VerifyLocalPackage(pkgBytes,goodSig),"unknown or revoked","corrupt signing cache with SigningFloor > 0 fails closed");
     }
 }

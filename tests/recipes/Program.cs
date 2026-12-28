@@ -25,10 +25,10 @@ string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures/
 RecipeLibrary Fresh() => RecipeLibrary.LoadText(json);
 var shipped = RecipeLibrary.Load(path);
 Check(shipped.Validate().Count == 0, "shipped library validates");
-Check(shipped.Recipes.Count + shipped.Withheld.Count == 147, "all 147 shipped recipes accounted for");
+Check(shipped.Recipes.Count + shipped.Withheld.Count == 186, "all 186 shipped recipes accounted for");
 Check(shipped.Recipes.Count(r => !r.IsClassic && !r.IsWild) + shipped.Withheld.Count(r => !r.IsClassic && !r.IsWild) == 72, "72 Standard recipes");
 Check(shipped.Recipes.Count(r => r.IsClassic) == 12 && shipped.Withheld.Count(r => r.IsClassic) == 0, "12 active Classic recipes");
-Check(shipped.Recipes.Count(r => r.IsWild) == 63 && shipped.Withheld.Count(r => r.IsWild) == 0, "63 active Wild recipes");
+Check(shipped.Recipes.Count(r => r.IsWild) == 102 && shipped.Withheld.Count(r => r.IsWild) == 0, "102 active Wild recipes");
 Check(shipped.Withheld.All(r => r.Pending != null && r.Pending.Waiting && r.Pending.Fallback == null
     && shipped.IsWithheld(r.Id) && !shipped.HasRecipe(r.Id)), "withheld recipes wait without a fallback and are not active");
 Check(shipped.Recipes.All(r => !shipped.IsWithheld(r.Id)), "active recipes are not withheld");
@@ -75,7 +75,7 @@ Check(shipped.Recipes.Select(recipe => recipe.Id).Distinct().Count() == shipped.
 // either may be the one in play. The data carries nothing else (no dead guide fields).
 {
     var rawRecipes = JsonNode.Parse(File.ReadAllText(path))!["recipes"]!.AsArray();
-    Check(rawRecipes.Count == 147, "guide check reads all 147 recipes");
+    Check(rawRecipes.Count == 186, "guide check reads all 186 recipes");
     string CardDisplayName(string id)
     {
         var card = RecipeLibrary.FindCard(id) ?? throw new Exception("Unknown recipe card: " + id);
@@ -132,6 +132,18 @@ Check(shipped.Recipes.Select(recipe => recipe.Id).Distinct().Count() == shipped.
                 if (contradicted.Length != 0) foreignMentions.Add(id + " keepCards lists cards the text returns: " + string.Join(", ", contradicted));
             }
             if (mentioned.Length != 0) foreignMentions.Add(id + " " + field + " card list names cards the page does not mention: " + string.Join(", ", mentioned));
+            int lastPos = -1;
+            for (int li = 0; li < listed.Length; li++)
+            {
+                int first = Aliases(listed[li]).SelectMany(form => Mentions(scanned, form).Select(m => m.Index)).DefaultIfEmpty(-1).Min();
+                if (first < 0) continue;
+                if (first < lastPos)
+                {
+                    foreignMentions.Add(id + " " + field + " card list is out of prose mention order: " + string.Join(", ", listed));
+                    break;
+                }
+                lastPos = first;
+            }
             if (foreign.Length != 0) foreignMentions.Add(id + " " + field + ": " + string.Join(", ", foreign));
         }
     }

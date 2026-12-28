@@ -402,10 +402,105 @@ public sealed partial class LocalProfile
             ? slot.PendingHeroicHeroes.ToList() : (IReadOnlyList<string>)Array.Empty<string>();
     }
 
+    internal bool HasPendingDuelsDraft(RunDefinition definition)
+    {
+        if (definition == null) return false;
+        LocalRunSlot slot = VisibleSlot(definition);
+        if (slot?.PendingDuelsDraft == null) return false;
+        return slot.Run == null || slot.Run.Status != "Active";
+    }
+
+    internal LocalDuelsDraft PendingDuelsDraftOf(RunDefinition definition)
+    {
+        if (!HasPendingDuelsDraft(definition)) return null;
+        LocalDuelsDraft draft = VisibleSlot(definition)?.PendingDuelsDraft;
+        return draft == null ? null : new LocalDuelsDraft {
+            Heroic = draft.Heroic,
+            Class = draft.Class,
+            Hero = draft.Hero,
+            HeroPower = draft.HeroPower,
+            SignatureTreasure = draft.SignatureTreasure,
+            Cards = (draft.Cards ?? new List<string>()).ToList(),
+            CardPremiums = (draft.CardPremiums ?? new List<int>()).ToList()
+        };
+    }
+
+    internal void SavePendingDuelsDraft(RunEngine engine, bool heroic, string cls, string hero, string heroPower,
+        string signatureTreasure, IReadOnlyList<string> cards, IReadOnlyList<int> cardPremiums = null) => CommitChange(next =>
+    {
+        RequireIdle(next);
+        LocalRunSlot slot = Slot(next, engine.Definition, true);
+        RunState current = slot.Run == null ? null : Usable(engine.Definition, slot);
+        if (current != null && current.Status == RunStatus.Active)
+            throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
+        if (slot.Run != null && slot.Run.Status == "Active")
+        {
+            if (ProtectsStoredRun(engine.Definition, slot.Run) || slot.FightId != null)
+                throw new InvalidOperationException("The saved run requires a different adventure definition.");
+            slot.Run = null;
+        }
+        if (string.IsNullOrWhiteSpace(cls) || string.IsNullOrWhiteSpace(hero)
+            || string.IsNullOrWhiteSpace(heroPower) || string.IsNullOrWhiteSpace(signatureTreasure))
+            throw new InvalidOperationException("Incomplete Duels draft loadout.");
+        var normalized = new List<string>();
+        var normalizedPremiums = new List<int>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        bool hasNonNormal = false;
+        if (cards != null)
+        {
+            for (int i = 0; i < cards.Count; i++)
+            {
+                string id = cards[i];
+                if (string.IsNullOrWhiteSpace(id) || id == signatureTreasure) continue;
+                if (seen.Add(id))
+                {
+                    normalized.Add(id);
+                    int p = cardPremiums != null && i < cardPremiums.Count && cardPremiums[i] >= 0 && cardPremiums[i] <= 3
+                        ? cardPremiums[i] : 0;
+                    if (p != 0) hasNonNormal = true;
+                    normalizedPremiums.Add(p);
+                }
+                if (normalized.Count >= engine.Definition.StartingDeckSize) break;
+            }
+        }
+        slot.PendingDuelsDraft = new LocalDuelsDraft {
+            Heroic = heroic,
+            Class = cls,
+            Hero = hero,
+            HeroPower = heroPower,
+            SignatureTreasure = signatureTreasure,
+            Cards = normalized,
+            CardPremiums = hasNonNormal ? normalizedPremiums : new List<int>()
+        };
+        return 0;
+    });
+
+    internal static bool IsDraftCompatible(RunDefinition definition, LocalDuelsDraft draft)
+    {
+        if (definition == null || draft == null) return false;
+        RunClassStart cls = definition.Classes.FirstOrDefault(c =>
+            c != null && string.Equals(c.Class, draft.Class, StringComparison.Ordinal)
+            && string.Equals(c.Hero, draft.Hero, StringComparison.Ordinal));
+        if (cls == null) return false;
+        if (cls.HeroPowers == null || !cls.HeroPowers.Contains(draft.HeroPower, StringComparer.Ordinal)) return false;
+        if (cls.SignatureTreasures == null || !cls.SignatureTreasures.Contains(draft.SignatureTreasure, StringComparer.Ordinal)) return false;
+        return true;
+    }
+
+    internal void ClearPendingDuelsDraft(RunDefinition definition) => CommitChange(next =>
+    {
+        RequireIdle(next);
+        LocalRunSlot slot = Slot(next, definition, false);
+        if (slot != null) slot.PendingDuelsDraft = null;
+        return 0;
+    });
+
     internal IReadOnlyList<string> BeginHeroicDuelsDraft(RunEngine engine, long seed, int offerCount = 4) => CommitChange(next =>
     {
         RequireIdle(next);
         LocalRunSlot slot = Slot(next, engine.Definition, true);
+        if (ProtectsStoredRun(engine.Definition, slot.Run))
+            throw new InvalidOperationException("The saved run requires a different adventure definition.");
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot);
         if (current != null && current.Status == RunStatus.Active)
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
@@ -437,11 +532,17 @@ public sealed partial class LocalProfile
         return offered.ToList();
     });
 
+    internal bool HasProtectedRun(RunDefinition definition, RunDifficulty difficulty = RunDifficulty.Normal) =>
+        VisibleSlot(definition, difficulty) is LocalRunSlot slot && ProtectsStoredRun(definition, slot.Run);
+
     internal RunState StartDuelsRun(RunEngine engine, string cls, string heroPower, string signatureTreasure,
-        IReadOnlyList<string> startingDeck, long seed, Func<string, int> cardSetOf = null, bool heroic = false) => CommitChange(next =>
+        IReadOnlyList<string> startingDeck, long seed, Func<string, int> cardSetOf = null, bool heroic = false,
+        IReadOnlyList<int> startingPremiums = null) => CommitChange(next =>
     {
         RequireIdle(next);
         LocalRunSlot slot = Slot(next, engine.Definition, true);
+        if (ProtectsStoredRun(engine.Definition, slot.Run))
+            throw new InvalidOperationException("The saved run requires a different adventure definition.");
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot);
         if (current != null && current.Status == RunStatus.Active)
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
@@ -453,12 +554,13 @@ public sealed partial class LocalProfile
                 throw new InvalidOperationException("Heroic Duels requires " + fee + " gold.");
             if (!InfiniteGold) next.GoldBalance -= fee;
         }
-        RunState state = engine.StartDuels(cls, heroPower, signatureTreasure, startingDeck, seed, cardSetOf, heroic);
+        RunState state = engine.StartDuels(cls, heroPower, signatureTreasure, startingDeck, seed, cardSetOf, heroic, startingPremiums);
         if (alreadyPaid && slot.PendingHeroicHeroes != null && slot.PendingHeroicHeroes.Count > 0
             && !slot.PendingHeroicHeroes.Contains(state.Hero))
             throw new InvalidOperationException("Hero " + state.Hero + " is not in the paid Heroic Duels draft offer.");
         MarkDebugRun(engine, state);
         slot.Run = ToRecord(state);
+        slot.PendingDuelsDraft = null;
         if (alreadyPaid)
         {
             slot.PendingHeroic = false;
@@ -647,8 +749,28 @@ public sealed partial class LocalProfile
         return Math.Max(0, rating - loss);
     }
 
+    internal static Func<string, RunEngine> DuelsEngineResolver;
+
     static partial void RecoverInterruptedHeroicDuels(LocalProfileData replay, LocalRunSlot slot)
     {
+        RunEngine duelsEngine = null;
+        try { duelsEngine = DuelsEngineResolver?.Invoke(slot.Definition); }
+        catch { }
+        if (duelsEngine != null && slot.Run.DefinitionVersion == duelsEngine.Definition.Version)
+        {
+            RunState state = null;
+            try { state = Usable(duelsEngine.Definition, slot); }
+            catch { state = null; }
+            if (state != null && state.Status == RunStatus.Active)
+            {
+                duelsEngine.ResolveFight(state, RunFightResult.Lost);
+                slot.PaidRating = UpdateDuelsRating(slot.PaidRating, won: false);
+                slot.Run = ToRecord(state);
+                if (state.Status != RunStatus.Active)
+                    PayRunRewardCore(replay, slot, state, slot.Definition);
+                return;
+            }
+        }
         slot.Run.Losses++;
         slot.PaidRating = UpdateDuelsRating(slot.PaidRating, won: false);
         if (slot.Run.Losses >= 3)
@@ -664,7 +786,7 @@ public sealed partial class LocalProfile
     {
         RunState recovered = new RunState {
             Definition = slot.Definition, Class = slot.Run.Class, Status = RunStatus.Lost,
-            BossesDefeated = slot.Run.BossesDefeated, Seed = slot.Run.Seed, Heroic = true
+            BossesDefeated = slot.Run.BossesDefeated, Losses = slot.Run.Losses, Seed = slot.Run.Seed, Heroic = true
         };
         PayRunRewardCore(next, slot, recovered, slot.Definition);
     }
@@ -824,6 +946,29 @@ public sealed partial class LocalProfile
         return 0;
     });
 
+    internal void MarkRunRewardsShownAndEndSeen(RunEngine engine, IEnumerable<string> shownIds, bool markRunEndSeen) => CommitChange(next =>
+    {
+        LocalRunSlot slot = Slot(next, engine.Definition, false, engine.Difficulty);
+        if (slot == null) return 0;
+        var shown = new HashSet<string>(shownIds ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+        if (shown.Count > 0)
+        {
+            foreach (var receipt in slot.RunRewards ?? new List<LocalRunRewardReceipt>())
+                if (receipt != null && shown.Contains(receipt.Id)) receipt.Shown = true;
+            TrimRunRewardReceipts(slot);
+        }
+        if (markRunEndSeen && slot.Run != null && slot.Run.Status != "Active" && !slot.Run.RunEndSeen)
+        {
+            RunState state = Usable(engine.Definition, slot);
+            if (state != null && state.Status != RunStatus.Active && !state.RunEndSeen)
+            {
+                engine.MarkRunEndSeen(state);
+                slot.Run = ToRecord(state);
+            }
+        }
+        return 0;
+    });
+
     // #27: what a finished run paid, in the same commit as the run's own end. The table row is the run's bosses defeated,
     // the profile's grind tier of the day scales gold and dust (DraftRules' Arena convention), and the packs come from the
     // standard reward pack selection (the same missing-copy weighting as a great-win or Arena pack, drawn from the receipt
@@ -843,7 +988,8 @@ public sealed partial class LocalProfile
             ArenaReward arena = underground.Reward(id, Math.Max(0, Math.Min(state.BossesDefeated, underground.MaxWins)), next.GrindTier, packType);
             receipt = new LocalRunRewardReceipt {
                 Id = id, Definition = definitionId, Class = state.Class, Status = state.Status.ToString(),
-                BossesDefeated = state.BossesDefeated, TableVersion = underground.Version, GrindTier = next.GrindTier,
+                BossesDefeated = state.BossesDefeated, Losses = state.Losses, Heroic = true,
+                TableVersion = underground.Version, GrindTier = next.GrindTier,
                 Gold = arena.Gold, Dust = arena.Dust, PackTypes = arena.PackTypes.ToList() };
         }
         else
@@ -854,7 +1000,8 @@ public sealed partial class LocalProfile
             GrindTier tier = GrindTiers.Find(next.GrindTier);
             receipt = new LocalRunRewardReceipt {
                 Id = id, Definition = definitionId, Class = state.Class, Status = state.Status.ToString(),
-                BossesDefeated = state.BossesDefeated, TableVersion = table.Version, GrindTier = tier.Id,
+                BossesDefeated = state.BossesDefeated, Losses = state.Losses, Heroic = false,
+                TableVersion = table.Version, GrindTier = tier.Id,
                 Gold = tier.Gold(gold), Dust = tier.Dust(dust),
                 PackTypes = Enumerable.Repeat(RewardPackSet(next, new LocalMatchRecord { Id = id, Seed = unchecked((int)state.Seed) }), packs).ToList() };
         }

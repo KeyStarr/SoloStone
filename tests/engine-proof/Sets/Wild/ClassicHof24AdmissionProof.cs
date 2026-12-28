@@ -591,6 +591,14 @@ internal static class ClassicHof24AdmissionProof
                 CardClass.SHAMAN,
                 Enumerable.Repeat("EX1_248", 10).Concat(Enumerable.Repeat("EX1_258", 10)).Concat(Enumerable.Repeat("EX1_259", 4)).ToArray(),
                 606, 6
+            ),
+            (
+                "Warlock+Doomguard vs Shaman+EarthElemental (s707)",
+                CardClass.WARLOCK,
+                Enumerable.Repeat("EX1_310", 14).Concat(Enumerable.Repeat("EX1_319", 10)).ToArray(),
+                CardClass.SHAMAN,
+                Enumerable.Repeat("EX1_250", 14).Concat(Enumerable.Repeat("EX1_258", 10)).ToArray(),
+                707, 6
             )
         };
 

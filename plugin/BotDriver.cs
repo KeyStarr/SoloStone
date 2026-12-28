@@ -281,6 +281,7 @@ internal sealed class BoundedFallbackJob : INodeJob
     private readonly FairBotState state;
     private readonly BotAction[] actions;
     private int index;
+    private readonly double passValue;
     private double value;
     private readonly List<KeyValuePair<BotAction, double>> compared = new List<KeyValuePair<BotAction, double>>();
     // What this policy scored so far, for the decision log.
@@ -292,25 +293,29 @@ internal sealed class BoundedFallbackJob : INodeJob
     public bool IsDone => pendingValidator == null && index == actions.Length;
     private readonly bool zeroDoomed;
     private readonly bool requireUsableTemporaryAttack;
+    private readonly DeckPlanEvaluator evaluator;
     private int validationBudget = FastFinish.MaxValidationSimulations;
     private BotAction pendingAction;
     private FairBotState pendingNext;
     private FastFinish.AttackSelectionJob pendingValidator;
     internal BoundedFallbackJob(FairBotState state, IEnumerable<BotAction> legal, bool zeroDoomed = false,
-        bool requireUsableTemporaryAttack = false)
+        bool requireUsableTemporaryAttack = false, DeckPlanEvaluator evaluator = null)
     {
         this.state = state; this.zeroDoomed = zeroDoomed;
         this.requireUsableTemporaryAttack = requireUsableTemporaryAttack;
+        this.evaluator = evaluator;
         var allowed = new HashSet<BotAction>(legal);
         var ordered = state.OrderedActions.Where(allowed.Contains).GroupBy(a => a.WithoutPosition).Select(g => g.First()).ToArray();
         Result = ordered.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
-        value = Result == null ? double.NegativeInfinity : state.FallbackValue(zeroDoomed);
+        passValue = Result == null ? double.NegativeInfinity : ScoreState(state);
+        value = passValue;
         if (Result != null) compared.Add(new KeyValuePair<BotAction, double>(Result, value));
         if (Result == null) Result = ordered.First();
         var candidates = ordered.Where(a => a.Type != PlayerTaskType.END_TURN).ToArray();
         Truncated = candidates.Length > 16;
         actions = candidates.Take(16).ToArray();
     }
+    private double ScoreState(FairBotState target) => evaluator != null ? target.Evaluate(evaluator) : target.FallbackValue(zeroDoomed);
     public void StepNode()
     {
         if (IsDone) return;
@@ -360,9 +365,36 @@ internal sealed class BoundedFallbackJob : INodeJob
         {
             var card = TurnManaSetup.PlayedCard(state.Facts, action);
             if (TurnManaSetup.IsSetup(card) && !TurnManaSetup.ImmediatePayoff(state.Facts, next.Facts, card)) return;
-            double score = next.FallbackValue(zeroDoomed);
+            double score = ScoreState(next);
             compared.Add(new KeyValuePair<BotAction, double>(action, score));
-            if (score > value) { Result = action; value = score; }
+            if (action.Type == PlayerTaskType.ACTIVATE_LOCATION)
+            {
+                var effectiveEval = (IStateEvaluator)evaluator ?? state.FallbackEvaluator;
+                double perDurability = effectiveEval is DeckPlanEvaluator dpe ? dpe.LocationDurabilityCredit
+                    : effectiveEval != null ? 0.0 : 3.0;
+                var beforeLoc = state.Facts.Own.Locations.FirstOrDefault(l => l.EntityId == action.Source);
+                int afterDur = beforeLoc == null ? 0
+                    : (next.Facts.Own.Locations.FirstOrDefault(l => l.EntityId == action.Source)?.Durability ?? 0);
+                int spentDur = beforeLoc != null ? Math.Max(0, beforeLoc.Durability - afterDur) : 0;
+                double locationCredit = spentDur > 0 ? spentDur * perDurability : 0;
+                // Only real locations that actually spend durability receive the durability refund; Underfel Rift spends none.
+                bool better = Result?.Type == PlayerTaskType.END_TURN ? score + locationCredit > passValue + 1e-9
+                    : Result?.Type == PlayerTaskType.ACTIVATE_LOCATION && locationCredit > 0 ? score > value
+                    : score > Math.Max(passValue, value);
+                if (better) { Result = action; value = score; }
+                return;
+            }
+            if (action.Type == PlayerTaskType.ACTIVATE_TITAN)
+            {
+                if (score > Math.Max(passValue, value) + 1e-9) { Result = action; value = score; }
+                return;
+            }
+            if (action.Type == PlayerTaskType.LAUNCH_STARSHIP)
+            {
+                if (score > Math.Max(passValue, value)) { Result = action; value = score; }
+                return;
+            }
+            if (score > Math.Max(passValue, value)) { Result = action; value = score; }
         }
         catch (Exception error) when (FairHistory.IsPrivate(error)) { }
         catch (SimulationFailureException error) { state.ReportFault(error); }

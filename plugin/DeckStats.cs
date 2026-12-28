@@ -152,10 +152,6 @@ internal static class DeckStatsText
     internal static string Record(int wins, int losses) =>
         wins + losses == 0 ? "No games yet" : Number(wins) + "–" + Number(losses) + " · " + Rate(wins, wins + losses);
 
-    // "vs Mage 3–1"; null without a class.
-    internal static string Against(string opponentClass, int[] record) =>
-        string.IsNullOrEmpty(opponentClass) || record == null ? null : "vs " + ClassName(opponentClass) + " " + Number(record[0]) + "–" + Number(record[1]);
-
     // "Won in 9 turns vs Mage" style lines for recent games use the result word: Won, Lost, or Lost for an abandoned match.
     internal static string Result(string result) => result == "Won" ? "Won" : "Lost";
 

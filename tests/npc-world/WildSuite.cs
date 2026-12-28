@@ -78,13 +78,51 @@ internal static class WildSuite
             Program.Require(legendIds.All(n => wild[n.Id].HeroSkins.Values.Any(v => !string.IsNullOrEmpty(v))),
                 "every Legend NPC is skinned in Wild");
 
-            // Determinism: a second InstallWild produces identical skin maps.
+            // Determinism: a second InstallWild produces identical skin maps and deck pools.
             NpcWorldRuntime.InstallWild(NpcDeckLibrary.Parse(Program.Data("wild-decks-v1.json")));
             var again = NpcWorldRuntime.WildRanked.World.All.ToDictionary(n => n.Id, n => n);
             foreach (var pair in wild)
+            {
                 Program.Require(SameMap(pair.Value.HeroSkins, again[pair.Key].HeroSkins)
                     && SameMap(pair.Value.HeroSkinPowers, again[pair.Key].HeroSkinPowers),
                     "reinstall is deterministic: " + pair.Key);
+                Program.Require(pair.Value.DeckIds.SequenceEqual(again[pair.Key].DeckIds),
+                    "reinstall deck pool is deterministic: " + pair.Key);
+            }
+
+            // Calibration: band-stratified strength, all 11 classes, archetype diversity, and high-rank variety.
+            var wildLibrary = NpcWorldRuntime.WildRanked.World.Catalogs.Decks;
+            var wildById = wildLibrary.Admitted.ToDictionary(d => d.Id, d => d, StringComparer.Ordinal);
+            var bandAvgPower = new double[6];
+            var allAssignedDecks = new HashSet<string>(StringComparer.Ordinal);
+            for (int b = 0; b < 6; b++)
+            {
+                var band = (LadderBand)b;
+                var members = wild.Values.Where(n => NpcWorld.BandForRating(n.HomeRating) == band).ToList();
+                Program.Require(members.Count > 0, "wild has NPCs in band " + band);
+                var slots = members.SelectMany(n => n.DeckIds).ToList();
+                Program.Require(slots.Count > 0, "wild has deck slots in band " + band);
+                foreach (var id in slots) allAssignedDecks.Add(id);
+                bandAvgPower[b] = slots.Average(id => wildById[id].Tags.PowerTier);
+                var maxCount = slots.GroupBy(id => id, StringComparer.Ordinal).Max(g => g.Count());
+                double maxShare = (double)maxCount / slots.Count;
+                Program.Require(maxShare <= 0.25, "wild band " + band + " deck share capped: " + maxShare.ToString("0.000"));
+                int distinct = slots.Distinct(StringComparer.Ordinal).Count();
+                Program.Require(distinct >= 10, "wild band " + band + " has varied decks: " + distinct);
+                if (band >= LadderBand.Diamond)
+                {
+                    int nonTierOne = slots.Count(id => wildById[id].Tags.PowerTier >= 2);
+                    Program.Require(nonTierOne > 0 && nonTierOne < slots.Count,
+                        "wild band " + band + " blends Tier 1 threats with varied decks");
+                }
+                Console.WriteLine($"  Wild {band,-8}: npcs={members.Count,3} slots={slots.Count,4} distinct={distinct,3} avgTier={bandAvgPower[b]:0.00} maxShare={maxShare:0.000}");
+            }
+            Program.Require(bandAvgPower[(int)LadderBand.Bronze] > bandAvgPower[(int)LadderBand.Gold]
+                && bandAvgPower[(int)LadderBand.Gold] > bandAvgPower[(int)LadderBand.Diamond]
+                && bandAvgPower[(int)LadderBand.Diamond] >= bandAvgPower[(int)LadderBand.Legend] - 0.15,
+                "wild average powerTier strengthens from Bronze to Legend");
+            Program.Require(allAssignedDecks.Select(id => wildById[id].Class).Distinct(StringComparer.Ordinal).Count() == 11,
+                "wild ranked pools cover all 11 classes");
 
             // 5. Standard World.All HeroSkins are unchanged by both installs.
             foreach (var npc in NpcWorldRuntime.World.All)

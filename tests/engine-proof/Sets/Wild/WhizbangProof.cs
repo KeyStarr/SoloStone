@@ -176,8 +176,8 @@ internal static class WhizbangProof
             var card = Cards.FromId(id);
             Check(card != null && card.Implemented, $"collectible {id} must be implemented");
         }
-        Check(!Cards.FromId("TOY_330").Implemented, "TOY_330 must remain excluded");
-        Check(!Cards.FromId("TOY_700").Implemented, "TOY_700 must remain excluded");
+        Check(Cards.FromId("TOY_330").Implemented, "TOY_330 is implemented");
+        Check(Cards.FromId("TOY_700").Implemented, "TOY_700 is implemented");
         foreach (var kv in MiniaturizeRules.AllLinks)
             foreach (var formId in kv.Value)
                 Check(Cards.FromId(formId).Implemented, $"Mini/Giant token {formId} must be implemented");

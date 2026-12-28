@@ -70,7 +70,24 @@ internal static class NativeDuelsTestUi
             if (dismiss != null) Add(FirstControl(dismiss.gameObject), "duels.entry.close");
         }
 
-        // 3. 15-card Duels deckbuilder controls
+        // 3. Active run Retire button (Phone UI kit plank or native AdventureDungeonCrawlDisplay widget)
+        if (NativeDuelsMode.IsDuelsAdventureActive)
+        {
+            UIBButton phoneRetire = NativeDuelsVaultUI.RetireButtonForTest;
+            if (phoneRetire != null && phoneRetire.gameObject.activeInHierarchy)
+            {
+                Add(phoneRetire, "duels.retire");
+            }
+            else
+            {
+                AdventureDungeonCrawlDisplay display = AdventureDungeonCrawlDisplay.Get();
+                var nativeRetire = Field(display, "m_retireButton") as GameObject;
+                if (nativeRetire != null && nativeRetire.activeInHierarchy)
+                    Add(FirstControl(nativeRetire), "duels.retire");
+            }
+        }
+
+        // 4. 15-card Duels deckbuilder controls
         if (NativeDuelsDeck.StepActive && NativeDuelsDeck.OpenedTrayForTest != null)
         {
             CollectionDeckTray tray = NativeDuelsDeck.OpenedTrayForTest;

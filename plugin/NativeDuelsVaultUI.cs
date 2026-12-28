@@ -30,11 +30,31 @@ internal static class NativeDuelsVaultUI
     private static int activeWins;
     private static int activeLosses;
     private static bool activeHeroic;
+    private static RunStatus activeStatus;
+    private static bool activeHasOffer;
+    private static bool retireButtonHiddenForPopup;
+    private static bool phoneRetireReady;
+    private static int phoneRetireRetries;
+    private static Camera lastVaultCam;
+    private static Bounds lastVaultBounds;
+    private static Vector2 lastVaultDelta;
+    private static int lastScreenWidth;
+    private static int lastScreenHeight;
     private static WidgetInstance vaultWidget;
     private static WidgetInstance livesWidget;
     private static GameObject livesLabelObject;
+    private static UIBButton phoneRetireButton;
     private static PVPDRLobbyDataModel lobbyModel;
     private static readonly List<GameObject> hiddenDungeonObjects = new List<GameObject>();
+
+    internal static UIBButton RetireButtonForTest => phoneRetireButton;
+
+    internal static void SetRetireButtonVisible(bool visible)
+    {
+        retireButtonHiddenForPopup = !visible;
+        if (phoneRetireButton != null)
+            phoneRetireButton.gameObject.SetActive(visible && CanShowPhoneRetire());
+    }
 
     internal static void Initialize(ManualLogSource logger) => log = logger;
 
@@ -46,6 +66,16 @@ internal static class NativeDuelsVaultUI
         activeMat = null;
         activePane = null;
         activePlayButton = null;
+        activeStatus = RunStatus.Active;
+        activeHasOffer = false;
+        retireButtonHiddenForPopup = false;
+        phoneRetireReady = false;
+        phoneRetireRetries = 0;
+        lastVaultCam = null;
+        lastVaultBounds = default(Bounds);
+        lastVaultDelta = Vector2.zero;
+        lastScreenWidth = 0;
+        lastScreenHeight = 0;
         lobbyModel = null;
         hiddenDungeonObjects.Clear();
         DestroyWidget(ref vaultWidget);
@@ -55,6 +85,11 @@ internal static class NativeDuelsVaultUI
             UnityEngine.Object.Destroy(livesLabelObject);
             livesLabelObject = null;
         }
+        if (phoneRetireButton != null)
+        {
+            UnityEngine.Object.Destroy(phoneRetireButton.gameObject);
+            phoneRetireButton = null;
+        }
     }
 
     internal static void Update(RunState run)
@@ -62,7 +97,8 @@ internal static class NativeDuelsVaultUI
         bool shouldShow = NativeDuelsMode.IsDuelsAdventureActive
             && !NativeDuelsMode.IsOpening
             && run != null
-            && ((run.Status == RunStatus.Active && run.Offer == null) || run.Status == RunStatus.Won || run.Status == RunStatus.Lost)
+            && ((run.Status == RunStatus.Active && run.Offer == null)
+                || (run.Status != RunStatus.Active && !run.RunEndSeen))
             && SceneMgr.IsInitialized()
             && SceneMgr.Get().GetMode() == SceneMgr.Mode.ADVENTURE
             && !SceneMgr.Get().IsTransitionNowOrPending();
@@ -81,14 +117,29 @@ internal static class NativeDuelsVaultUI
         }
 
         var mat = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_playMat")?.GetValue(display) as AdventureDungeonCrawlPlayMat;
-        if (shown && (mat != activeMat || run.Seed != activeSeed || run.BossesDefeated != activeWins || run.Losses != activeLosses || run.Heroic != activeHeroic))
+        bool hasOffer = run.Offer != null;
+        bool resized = lastScreenWidth > 0 && lastScreenHeight > 0
+            && (Screen.width != lastScreenWidth || Screen.height != lastScreenHeight);
+        if (shown && (resized || mat != activeMat || run.Seed != activeSeed || run.BossesDefeated != activeWins
+            || run.Losses != activeLosses || run.Heroic != activeHeroic || run.Status != activeStatus || hasOffer != activeHasOffer))
             Clear();
 
         if (!shown)
             TryMount(mat, run);
 
         if (shown)
+        {
             TryLayout();
+            if (laidOut && !phoneRetireReady && phoneRetireRetries < 10 && lastVaultCam != null)
+            {
+                phoneRetireRetries++;
+                float k = Screen.height / 1080f;
+                float xOff = (Screen.width - 1920f * k) * 0.5f;
+                Func<float, float, Vector2> at = (x, y) => new Vector2(xOff + x * k, Screen.height - y * k);
+                phoneRetireReady = EnsurePhoneRetireButton(lastVaultCam, at, lastVaultDelta, lastVaultBounds);
+            }
+            SyncPhoneRetireVisibility();
+        }
     }
 
     private static void TryMount(AdventureDungeonCrawlPlayMat mat, RunState run)
@@ -105,6 +156,8 @@ internal static class NativeDuelsVaultUI
         activeWins = run.BossesDefeated;
         activeLosses = run.Losses;
         activeHeroic = run.Heroic;
+        activeStatus = run.Status;
+        activeHasOffer = run.Offer != null;
         shown = true;
         laidOut = false;
 
@@ -221,6 +274,7 @@ internal static class NativeDuelsVaultUI
 
             vb = vaultFace == null ? VisibleBounds(vaultWidget.gameObject) : vaultFace.bounds;
             MoveTo(cam, vaultWidget.transform, vb.center, vaultCenter);
+            vb = vaultFace == null ? VisibleBounds(vaultWidget.gameObject) : vaultFace.bounds;
 
             lb = VisibleBounds(livesWidget.gameObject);
             MoveTo(cam, livesWidget.transform, lb.center, livesCenter);
@@ -235,12 +289,188 @@ internal static class NativeDuelsVaultUI
                 AccessTools.Method(FsmType, "SendEvent", new[] { typeof(string) })?.Invoke(entrance, new object[] { VaultEntranceEvent });
                 AccessTools.Method(AnimatorType, "Update", new[] { typeof(float) })?.Invoke(animator, new object[] { 0f });
             }
+            lastVaultCam = cam;
+            lastVaultBounds = vb;
+            lastVaultDelta = delta;
+            lastScreenWidth = Screen.width;
+            lastScreenHeight = Screen.height;
+            phoneRetireReady = EnsurePhoneRetireButton(cam, at, delta, vb);
             laidOut = true;
             log?.LogInfo("DUELS vault UI laid out (wins=" + activeWins + ", losses=" + activeLosses + ")");
         }
         catch (Exception error)
         {
             log?.LogWarning("DUELS vault UI layout failed: " + error.Message);
+        }
+    }
+
+    private static bool DeckTrayShown()
+    {
+        var display = AdventureDungeonCrawlDisplay.Get();
+        var deckTray = display?.m_dungeonCrawlDeckTray;
+        if (deckTray == null || !deckTray.gameObject.activeInHierarchy) return false;
+        var sliding = deckTray.GetComponent<SlidingTray>();
+        return sliding == null || sliding.IsShown() || sliding.TraySliderIsAnimating();
+    }
+
+    internal static bool CloseDeckTrayIfOpen()
+    {
+        var display = AdventureDungeonCrawlDisplay.Get();
+        var sliding = display?.m_dungeonCrawlDeckTray?.GetComponent<SlidingTray>();
+        if (sliding == null || !sliding.IsShown() || sliding.TraySliderIsAnimating()) return false;
+        sliding.ToggleTraySlider(show: false);
+        return true;
+    }
+
+    private static bool CanShowPhoneRetire() =>
+        UniversalInputManager.UsePhoneUI
+        && shown
+        && laidOut
+        && activeStatus == RunStatus.Active
+        && !activeHasOffer
+        && !retireButtonHiddenForPopup
+        && !DeckTrayShown()
+        && DialogManager.Get()?.ShowingDialog() != true;
+
+    private static void SyncPhoneRetireVisibility()
+    {
+        if (phoneRetireButton == null) return;
+        bool want = CanShowPhoneRetire();
+        if (phoneRetireButton.gameObject.activeSelf != want)
+            phoneRetireButton.gameObject.SetActive(want);
+    }
+
+    private static bool EnsurePhoneRetireButton(Camera cam, Func<float, float, Vector2> at, Vector2 delta, Bounds vaultBounds)
+    {
+        if (!UniversalInputManager.UsePhoneUI || activeStatus != RunStatus.Active || activeHasOffer) return true;
+        if (phoneRetireButton != null) return true;
+        if (activePane == null) return false;
+        UIBButton clone = null;
+        try
+        {
+            Transform parent = NativeButtonKit.UniformParent(activePane.transform) ?? activePane.transform;
+            clone = NativeButtonKit.CloneTextPlank(parent);
+            clone.name = "SoloStoneDuelsRetireButton";
+            clone.ClearEventListeners();
+            clone.BubbleUpEvent = "";
+            SetLayerRecursive(clone.gameObject, activePane.layer);
+            clone.gameObject.SetActive(true);
+            string label = NativeStrings.Get("GLUE_ADVENTURE_DUNGEON_CRAWL_RETIRE_BUTTON", "Retire");
+            Camera buttonCam = NativeUiTree.CameraOf(clone.gameObject) ?? cam;
+            NativeButtonKit.FitPhonePlank(clone, buttonCam, label);
+            clone.transform.position = vaultBounds.center - buttonCam.transform.forward * 1.5f;
+
+            float k = Screen.height / 1080f;
+            float targetHeight = 76f * k;
+            Rect initial = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
+            if (initial.height <= 0.01f)
+            {
+                UnityEngine.Object.Destroy(clone.gameObject);
+                log?.LogWarning("DUELS phone retire button bounds empty; will retry");
+                return false;
+            }
+            float scale = Mathf.Clamp(targetHeight / initial.height, 0.05f, 100f);
+            clone.transform.localScale *= scale;
+
+            Rect vaultRect = ScreenRect(cam, vaultBounds);
+            Rect playRect = activePlayButton != null ? ScreenRect(cam, VisibleBounds(activePlayButton)) : Rect.zero;
+            float margin = 8f * k;
+            bool hasVault = vaultRect.width > 1f && vaultRect.height > 1f;
+            bool hasPlay = playRect.width > 1f && playRect.height > 1f;
+
+            bool TryFindSpot(out Vector2 chosen)
+            {
+                Rect btnRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
+                float halfW = btnRect.width * 0.5f;
+                float halfH = btnRect.height * 0.5f;
+                Rect CandidateRect(Vector2 center) => new Rect(center.x - halfW, center.y - halfH, btnRect.width, btnRect.height);
+                bool InViewport(Rect r) => r.xMin >= margin && r.xMax <= Screen.width - margin
+                    && r.yMin >= margin && r.yMax <= Screen.height - margin;
+                Vector2 ClampToViewport(Vector2 center) => new Vector2(
+                    Mathf.Clamp(center.x, margin + halfW, Mathf.Max(margin + halfW, Screen.width - margin - halfW)),
+                    Mathf.Clamp(center.y, margin + halfH, Mathf.Max(margin + halfH, Screen.height - margin - halfH)));
+
+                Vector2 preferred = at(1545f, 340f) + delta;
+                float minX = hasVault ? vaultRect.xMax + 24f * k + halfW : preferred.x;
+                float maxX = Screen.width - 52f * k - halfW;
+                if (minX <= maxX) preferred.x = Mathf.Clamp(preferred.x, minX, maxX);
+                if (hasPlay)
+                {
+                    float minY = playRect.yMax + 24f * k + halfH;
+                    float maxY = Screen.height - 110f * k - halfH;
+                    if (minY <= maxY) preferred.y = Mathf.Clamp(preferred.y, minY, maxY);
+                }
+
+                Vector2[] candidates = {
+                    preferred,
+                    new Vector2(hasVault ? vaultRect.xMin - 24f * k - halfW : preferred.x,
+                        hasVault ? vaultRect.center.y : preferred.y),
+                    new Vector2(Screen.width - 52f * k - halfW, Screen.height - 96f * k - halfH),
+                    new Vector2(52f * k + halfW, 120f * k + halfH),
+                };
+                foreach (Vector2 raw in candidates)
+                {
+                    Rect r = CandidateRect(raw);
+                    if (InViewport(r) && (!hasVault || !r.Overlaps(vaultRect)) && (!hasPlay || !r.Overlaps(playRect)))
+                    {
+                        chosen = raw;
+                        return true;
+                    }
+                }
+                foreach (Vector2 raw in candidates)
+                {
+                    Vector2 clamped = ClampToViewport(raw);
+                    Rect r = CandidateRect(clamped);
+                    if (InViewport(r) && (!hasVault || !r.Overlaps(vaultRect)) && (!hasPlay || !r.Overlaps(playRect)))
+                    {
+                        chosen = clamped;
+                        return true;
+                    }
+                }
+                chosen = Vector2.zero;
+                return false;
+            }
+
+            if (!TryFindSpot(out Vector2 desired))
+            {
+                clone.transform.localScale *= 0.78f;
+                if (!TryFindSpot(out desired))
+                {
+                    UnityEngine.Object.Destroy(clone.gameObject);
+                    log?.LogWarning("DUELS phone retire button has no non-overlapping viewport spot; will retry");
+                    return false;
+                }
+            }
+
+            Bounds positioned = VisibleBounds(clone.gameObject);
+            MoveTo(buttonCam, clone.transform, positioned.center, desired);
+            Rect finalRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
+            bool finalOverlapsVault = hasVault && finalRect.Overlaps(vaultRect);
+            bool finalOverlapsPlay = hasPlay && finalRect.Overlaps(playRect);
+            if (finalRect.width <= 1f || finalRect.height <= 1f
+                || finalRect.xMin < 0f || finalRect.xMax > Screen.width
+                || finalRect.yMin < 0f || finalRect.yMax > Screen.height
+                || finalOverlapsVault || finalOverlapsPlay)
+            {
+                UnityEngine.Object.Destroy(clone.gameObject);
+                log?.LogWarning("DUELS phone retire button final bounds invalid (" + finalRect.x.ToString("0") + ","
+                    + finalRect.y.ToString("0") + "," + finalRect.width.ToString("0") + "x" + finalRect.height.ToString("0")
+                    + " vaultOverlap=" + finalOverlapsVault + " playOverlap=" + finalOverlapsPlay + "); will retry");
+                return false;
+            }
+            clone.SetEnabled(true);
+            clone.AddEventListener(UIEventType.RELEASE, _ => NativeDuelsMode.RequestRetire());
+            clone.gameObject.SetActive(false);
+            phoneRetireButton = clone;
+            log?.LogInfo("DUELS phone retire button created label=" + label + " rect=" + finalRect.x.ToString("0") + ","
+                + finalRect.y.ToString("0") + "," + finalRect.width.ToString("0") + "x" + finalRect.height.ToString("0"));
+            return true;
+        }
+        catch (Exception error)
+        {
+            if (clone != null) UnityEngine.Object.Destroy(clone.gameObject);
+            log?.LogWarning("DUELS phone retire button failed: " + error.Message);
+            return false;
         }
     }
 
@@ -357,7 +587,7 @@ internal static class NativeDuelsVaultUI
         return best ?? Camera.main;
     }
 
-    private static Bounds VisibleBounds(GameObject root)
+    internal static Bounds VisibleBounds(GameObject root)
     {
         bool any = false;
         var b = new Bounds();
@@ -371,7 +601,7 @@ internal static class NativeDuelsVaultUI
         return b;
     }
 
-    private static Rect ScreenRect(Camera cam, Bounds b)
+    internal static Rect ScreenRect(Camera cam, Bounds b)
     {
         float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
         for (int i = 0; i < 8; i++)
@@ -390,9 +620,29 @@ internal static class NativeDuelsVaultUI
             t.gameObject.layer = layer;
     }
 
-    private static void MoveTo(Camera cam, Transform what, Vector3 current, Vector2 screen)
+    internal static void MoveTo(Camera cam, Transform what, Vector3 current, Vector2 screen)
     {
         float depth = cam.WorldToScreenPoint(current).z;
         what.position += cam.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth)) - current;
+    }
+
+    internal static bool FitPopupToScreen(GameObject root, float widthShare, float heightShare, out Rect afterRect)
+    {
+        afterRect = default(Rect);
+        if (root == null) return false;
+        Camera cam = NativeUiTree.CameraOf(root);
+        if (cam == null) return false;
+        Bounds b = VisibleBounds(root);
+        if (b.size.sqrMagnitude < 1e-6f) return false;
+        Rect rect = ScreenRect(cam, b);
+        if (rect.width <= 1f || rect.height <= 1f) return false;
+        float scale = Mathf.Clamp(
+            Mathf.Min((Screen.height * heightShare) / rect.height, (Screen.width * widthShare) / rect.width),
+            0.5f, 4.0f);
+        root.transform.localScale *= scale;
+        b = VisibleBounds(root);
+        MoveTo(cam, root.transform, b.center, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+        afterRect = ScreenRect(cam, VisibleBounds(root));
+        return true;
     }
 }

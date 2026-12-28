@@ -51,8 +51,9 @@ public static class AutoDeckPlan
         // Cheap Removal vs Aggro.
         foreach (var c in cards.Where(c => c.Cost <= 3 && (c.Roles & CardRole.Removal) != 0 && !Minion(c)))
             Keep(new MulliganRule(c.CardId, Matchup.Aggro));
-        // One Refill vs Control: the cheapest draw card only (rules cannot express "any one of").
-        var refill = cards.Where(c => c.Cost <= 3 && (c.Roles & CardRole.Refill) != 0 && (c.Auto & AutoRole.Quest) == 0)
+        // One Refill vs Control: exclude cards already kept unconditionally so draw minions don't shadow Crystology/Trusty Companion.
+        var refill = cards.Where(c => c.Cost <= 3 && (c.Roles & CardRole.Refill) != 0 && (c.Auto & AutoRole.Quest) == 0
+                && !kept.Contains(c.CardId + "|Any|Always") && !(c.Cost <= 2 && (c.Roles & CardRole.Development) != 0))
             .OrderBy(c => c.Cost).ThenBy(c => c.CardId, StringComparer.Ordinal).FirstOrDefault();
         if (refill != null) Keep(new MulliganRule(refill.CardId, Matchup.Control | (archetype == DeckArchetype.Control || archetype == DeckArchetype.Combo ? Matchup.Midrange : 0)));
         // A 4-drop minion only for slower decks vs slower opponents, with two early plays already kept. Never above 4.
@@ -86,7 +87,10 @@ public static class AutoDeckPlan
         if (cards.Any(c => (c.Roles & CardRole.Aura) != 0))
             weights = new EvaluatorWeights(weights.OwnLife, weights.EnemyLife, weights.BoardAttack, weights.BoardHealth, weights.Hand,
                 weights.DivineShield, weights.HeldDragon, weights.WarptoothSetup, 3, weights.BoardSpace, weights.BattlecrySetup, weights.Herald);
-        var derived = new DeckPlan(PlanIdFor(deck.Id), deck.Id, Matchups, mulligan, roles, holds, thresholds, AggressionFor(archetype),
+        var aggression = AggressionFor(archetype);
+        if (archetype == DeckArchetype.Combo && cards.Any(c => c.CardId == "SW_322"))
+            aggression = AggressionFor(DeckArchetype.Tempo);
+        var derived = new DeckPlan(PlanIdFor(deck.Id), deck.Id, Matchups, mulligan, roles, holds, thresholds, aggression,
             new PlanHint[0], new DiscoverPreference[0], new RewindPreference[0], weights);
         return deck.IsClassic ? Overlay(derived, DeckPlans.ClassicOverlay(deck.Id)) : derived;
     }
@@ -191,8 +195,11 @@ public static class CardRoleClassifier
         bool targeted = card.RequiresTarget || card.RequiresTargetIfAvailable || text.Contains("a minion") || text.Contains("an enemy");
         if (aoe) auto |= AutoRole.Aoe;
         // Broad AoE roles include granted triggers and optional development. Only immediate clears justify a hold.
-        if (aoe && spell && !card.IsSecret && !Regex.IsMatch(text,
-            @"\b(deathrattle|after|whenever|when|next)\b|choose one|at the (start|end)")) auto |= AutoRole.ImmediateClear;
+        if (aoe && (spell || card.Type == CardType.HERO) && !card.IsSecret
+            && !Regex.IsMatch(text, @"\b(deathrattle|after|whenever|when|next)\b|choose one|at the (start|end)")
+            && !Regex.IsMatch(text, @"give a friendly minion \+")) auto |= AutoRole.ImmediateClear;
+        if (card.Type == CardType.HERO && Regex.IsMatch(text, @"\bremove all enemy minions\b|\bdestroy all enemy minions\b"))
+            auto |= AutoRole.ImmediateClear;
         if (!aoe && (damage > 0 && targeted || text.Contains("destroy a") || text.Contains("destroy an") || text.Contains("silence")
             || text.Contains("freeze a") || text.Contains("transform a") || text.Contains("return an enemy")))
             auto |= AutoRole.Removal;
@@ -211,7 +218,20 @@ public static class CardRoleClassifier
         if (reach || bomb) auto |= AutoRole.Finisher;
 
         var roles = (CardRole)0;
-        if (minion && card.Cost <= 3) roles |= CardRole.Development;
+        bool selfDeckPull = Regex.IsMatch(text, @"summon (this|it)( minion)? from your deck");
+        bool builderPlaceholder = text.Contains("while building your deck");
+        if (minion && card.Cost <= 3 && !selfDeckPull && !builderPlaceholder) roles |= CardRole.Development;
+        else if (!minion && !selfDeckPull && !builderPlaceholder)
+        {
+            if (card.Type == CardType.WEAPON && card.Cost <= 2) roles |= CardRole.Development;
+            else if (card.Type == CardType.LOCATION && card.Cost <= 2) roles |= CardRole.Development;
+            else if (spell && card.Cost <= 2 && !card.RequiresTarget && (Regex.IsMatch(text, @"\bsummon\b") || text.Contains("sparkbot")))
+                roles |= CardRole.Development;
+            else if (spell && card.Cost <= 3 && Regex.IsMatch(text, @"gain .*mana crystal") && !text.Contains("this turn only"))
+                roles |= CardRole.Development;
+            else if (spell && card.Cost <= 2 && (text.Contains("hero power deals") || Regex.IsMatch(text, @"\bimbue\b")))
+                roles |= CardRole.Development;
+        }
         if ((auto & (AutoRole.Removal | AutoRole.Aoe)) != 0) roles |= CardRole.Removal;
         if (minion && (card.Rush || card.Charge)) roles |= CardRole.Rush;
         if ((auto & AutoRole.Draw) != 0) roles |= CardRole.Refill;

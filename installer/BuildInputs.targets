@@ -7,15 +7,22 @@
     <SoloStoneSeqFloor Condition="'$(SoloStoneSeqFloor)' == ''">0</SoloStoneSeqFloor>
     <!-- A test build may compile different tested values to exercise the Warning path. -->
     <TestedClientFile Condition="'$(TestedClientFile)' == ''">$(MSBuildThisFileDirectory)tested-client.json</TestedClientFile>
+    <SoloStoneSmokeBuild Condition="'$(SoloStoneSmokeBuild)' == ''">false</SoloStoneSmokeBuild>
+    <ClientBindingsFile Condition="'$(ClientBindingsFile)' == ''">$(MSBuildThisFileDirectory)../plugin/client-bindings.txt</ClientBindingsFile>
   </PropertyGroup>
   <Target Name="GenerateSoloStoneBuildInputs" BeforeTargets="BeforeCompile;CoreCompile">
-    <PropertyGroup><SoloStoneBuildInputsFile>$(IntermediateOutputPath)SoloStoneBuildInputs.g.cs</SoloStoneBuildInputsFile></PropertyGroup>
+    <PropertyGroup>
+      <SoloStoneBuildInputsFile>$(IntermediateOutputPath)SoloStoneBuildInputs.g.cs</SoloStoneBuildInputsFile>
+      <SoloStoneSmokeMarker Condition="'$(SoloStoneSmokeBuild)' == 'true'">SOLOSTONE_SMOKE_BUILD</SoloStoneSmokeMarker>
+      <SoloStoneSmokeMarker Condition="'$(SoloStoneSmokeBuild)' != 'true'"></SoloStoneSmokeMarker>
+    </PropertyGroup>
+    <Error Condition="'$(SoloStoneSmokeBuild)' != 'true' and '$(ClientBindingsFile)' != '$(MSBuildThisFileDirectory)../plugin/client-bindings.txt'" Text="ClientBindingsFile override requires -p:SoloStoneSmokeBuild=true." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(SoloStoneRootKey)','^(RW[A-Za-z0-9+/=]{54})?$'))" Text="SoloStoneRootKey must be a minisign public key." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(SoloStoneSigningKey)','^(RW[A-Za-z0-9+/=]{54})?$'))" Text="SoloStoneSigningKey must be a minisign public key." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(SoloStoneRepo)','^([A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*)?$'))" Text="SoloStoneRepo must be owner/name." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(SoloStoneSeqFloor)','^[0-9]{1,18}$'))" Text="SoloStoneSeqFloor must be a number." />
     <WriteLinesToFile File="$(SoloStoneBuildInputsFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
-      Lines="namespace SoloStone { internal static class BuildInputs { internal const string RootPublicKey=&quot;$(SoloStoneRootKey)&quot;%3B internal const string SigningPublicKey=&quot;$(SoloStoneSigningKey)&quot;%3B internal const string Repo=&quot;$(SoloStoneRepo)&quot;%3B internal const long SeqFloor=$(SoloStoneSeqFloor)%3B } }" />
+      Lines="namespace SoloStone { internal static class BuildInputs { internal const string RootPublicKey=&quot;$(SoloStoneRootKey)&quot;%3B internal const string SigningPublicKey=&quot;$(SoloStoneSigningKey)&quot;%3B internal const string Repo=&quot;$(SoloStoneRepo)&quot;%3B internal const long SeqFloor=$(SoloStoneSeqFloor)%3B internal static readonly string SmokeMarker=&quot;$(SoloStoneSmokeMarker)&quot;%3B } }" />
     <ItemGroup><Compile Include="$(SoloStoneBuildInputsFile)" /><FileWrites Include="$(SoloStoneBuildInputsFile)" /></ItemGroup>
   </Target>
 </Project>

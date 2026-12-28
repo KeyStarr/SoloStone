@@ -1512,6 +1512,33 @@ namespace SabberStoneCore.Kettle
             return true;
         }
 
+        // Unwraps a Spellstone TRIGGER block that only updated TAG_SCRIPT_DATA_NUM_1 (no CHANGE_ENTITY),
+        // keeping the TAG_CHANGE inline so the client does not play (and re-enter) the upgrade spell early.
+        internal bool UnwrapTagChangeOnlyBlock(PowerHistoryBlockStart start, bool parentHadEffects, bool parentHadEntries)
+        {
+            if (!_enabled || start == null || _blocks.Count == 0 || !ReferenceEquals(_blocks.Peek().Start, start))
+                return false;
+            int startIndex = Full.Count - 1;
+            while (startIndex >= 0 && !ReferenceEquals(Full[startIndex], start)) startIndex--;
+            if (startIndex < 0) return false;
+            int lastStartIndex = Last.Count - 1;
+            while (lastStartIndex >= 0 && !ReferenceEquals(Last[lastStartIndex], start)) lastStartIndex--;
+            if (lastStartIndex < 0) return false;
+            bool hadEntries = startIndex + 1 < Full.Count;
+            for (int i = startIndex + 1; i < Full.Count; i++)
+                if (Full[i] is not PowerHistoryTagChange tc || tc.EntityId != start.Source || tc.Tag != GameTag.TAG_SCRIPT_DATA_NUM_1)
+                    return false;
+            _blocks.Pop();
+            if (_blocks.Count > 0)
+            {
+                _blocks.Peek().HasEffects = parentHadEffects;
+                _blocks.Peek().SawEntries = parentHadEntries || hadEntries;
+            }
+            Full.RemoveAt(startIndex);
+            Last.RemoveAt(lastStartIndex);
+            return true;
+        }
+
         // Keep the entry deltas for engine history subscribers. The native sender folds these into a fresh spawn
         // or moves them before an existing actor's ZONE=PLAY transition.
         private static readonly HashSet<GameTag> CreatedInPlayChangeTags = new HashSet<GameTag>

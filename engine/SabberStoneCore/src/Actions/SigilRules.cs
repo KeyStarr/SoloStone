@@ -45,6 +45,8 @@ namespace SabberStoneCore.Actions
         /// <summary>The Sigil's effect, then Retire whatever the effect returned. A task chain stops at the first task that
         /// doesn't complete, and a summon onto a full board stops, so a chained Retire would leave the Sigil in SECRET.
         /// No Sigil's effect suspends (Discover, choices); one that did would need to retire after it resumes.</summary>
+        internal static readonly System.Type FireThenRetireTaskType = typeof(FireThenRetireTask);
+
         internal static ISimpleTask FireThenRetire(ISimpleTask effect) => new FireThenRetireTask(effect);
 
         private sealed class FireThenRetireTask : SimpleTask

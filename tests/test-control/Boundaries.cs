@@ -67,7 +67,7 @@ internal sealed partial class NativeTestControl
 }
 // Unrelated protocol verbs cannot use these boundaries in this suite.
 internal static class TestControlPacks { internal const int MaxCount = int.MaxValue; }
-internal static class NativeReportText { internal static bool IsControl(string _) => false; }
+internal static class NativeReportText { internal const string BarButtonId = "bar.report-bug"; internal static bool IsControl(string _) => false; internal static bool IsDialogButtonId(string _) => false; }
 internal static class NativeShopPurchase { internal static bool IsLocalPmtId(long _) => false; }
 internal static class NativeWelcomeText { internal const string OkId = "welcome.ok", ScrollDoneId = "welcome.scroll.done"; }
 internal static class NativeDeckGuideText { internal static bool IsDialogButtonId(string _) => false; }

@@ -59,6 +59,31 @@ internal static partial class MatchRuntimeChecks
         NativeMatchTracker.Tick();
         check(NativeMatchTracker.Perspective == "Player 1|Fireball|3|Player 2|PRIEST|5|6", "Co-op tracker swaps back to seat one");
 
+        // Card names: the client's own in its language, the engine's English when the client has none or runs in English.
+        DefLoader.Names["CS2_029"] = "Огненный шар";
+        DefLoader.Names["VAN_EX1_323"] = "Владыка Джараксус";
+        DefLoader.Names["BLANK"] = " ";
+        LocalNativeText.Locale = "ruRU";
+        check(NativeMatchTracker.ClientName("CS2_029", "Fireball") == "Огненный шар", "Tracker names a card in the client's language");
+        check(NativeMatchTracker.ClientName("EX1_323", "Lord Jaraxxus") == "Владыка Джараксус", "Tracker reads the card the client shows");
+        check(NativeMatchTracker.ClientName("MISSING", "New Card") == "New Card" && NativeMatchTracker.ClientName("BLANK", "Blank") == "Blank",
+            "Tracker keeps the English name of a card the client can't name");
+        DefLoader.Names["VAN_EX1_323"] = "VAN_EX1_323";
+        check(NativeMatchTracker.ClientName("EX1_323", "Lord Jaraxxus") == "Lord Jaraxxus",
+            "Tracker keeps the English name when the client echoes the transport card id");
+        DefLoader.Names["VAN_EX1_323"] = "Владыка Джараксус";
+        DefLoader.Missing = true;
+        check(NativeMatchTracker.ClientName("CS2_029", "Fireball") == "Fireball", "Tracker keeps the English name when DefLoader is null");
+        DefLoader.Missing = false;
+        DefLoader.Broken = true;
+        check(NativeMatchTracker.ClientName("CS2_029", "Fireball") == "Fireball", "Tracker keeps the English name when the client's lookup fails");
+        DefLoader.Broken = false;
+        coop.LocalSeat = 2;
+        NativeMatchTracker.Tick();
+        check(NativeMatchTracker.Perspective == "Player 2|Holy Nova|5|Player 1|Маг|3|8", "Opponent tracker names the class in the client's language");
+        LocalNativeText.Locale = null;
+        check(NativeMatchTracker.ClientName("CS2_029", "Fireball") == "Fireball", "Tracker keeps the engine's names in an English client");
+
         // Co-op victory settlement guard: null profile, transient throw, debug flag, and duplicate callbacks.
         var rewardProfile = new CoopRewardProfile();
         NativeUIProbe.RewardProfile = rewardProfile;
@@ -107,6 +132,7 @@ internal static partial class MatchRuntimeChecks
         internal Seat OtherSeatController => LocalSeat == 1 ? Game.Player2 : Game.Player1;
         internal string PlayerDeckName => "Deck";
         internal string OpponentName => "Opponent";
+        internal static string TransportCardId(string id) => id == "EX1_323" ? "VAN_EX1_323" : id;
         internal void StopNpc() => NpcStopped = true;
         internal void CancelHandover() => HandoverCancelled = true;
     }
@@ -134,6 +160,7 @@ internal static partial class MatchRuntimeChecks
         private static Action StartMatch, Option, Choices, Concede;
         private static IDisposable playtestRecord;
         internal static NativeMatch CurrentMatch => match;
+        internal static bool ClientKnowsCard(string id) => DefLoader.Names.ContainsKey(NativeMatch.TransportCardId(id));
         internal static bool Released => match == null && matchId == null && !staged && !requested && !localConnected
             && !npcGameplaySeen && !gameplayDisconnected && StartMatch == null && Option == null && Choices == null && Concede == null;
         internal static bool Recover(Exception error) => RecoverSpecialMatchStart(error);
@@ -227,6 +254,26 @@ internal static partial class MatchRuntimeChecks
         internal Mode GetMode() => ModeShown;
         internal bool IsTransitionNowOrPending() => false;
     }
+
+    private static class NativeStrings
+    {
+        internal static string Resolve(string key, string localized, string english) =>
+            string.IsNullOrWhiteSpace(localized) || string.Equals(localized, key, StringComparison.Ordinal) ? english : localized;
+        internal static string ClassName(string english) => LocalNativeText.Locale == "ruRU" && english == "MAGE" ? "Маг" : english;
+    }
+    private static class LocalNativeText
+    {
+        internal static string Locale;
+        internal static string ClientLocale() => Locale;
+    }
+    private sealed class DefLoader
+    {
+        internal static readonly Dictionary<string, string> Names = new();
+        internal static bool Broken, Missing;
+        internal static DefLoader Get() => Missing ? null : new();
+        internal EntityDef GetEntityDef(string id) => Broken ? throw new InvalidOperationException("definitions unavailable") : new(Names[id]);
+    }
+    private sealed record EntityDef(string Name) { internal string GetName() => Name; }
 
     private static partial class NativeMatchTracker
     {

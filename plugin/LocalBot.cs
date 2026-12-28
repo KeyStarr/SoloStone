@@ -78,10 +78,17 @@ public static class LocalBot
             // untargeted ones get a neutral place in the order so the search always tries them (the search then judges the
             // outcome); left at the default they would sort below every card and fall outside a narrow search.
             if (target == null && IsBossHeroPower(bot.Hero.HeroPower.Card)) return 10;
+            if (target == null)
+            {
+                if ((id == "CS2_049" || id == "EDR_847p") && bot.BoardZone.Count >= 7) return -11000;
+                return bot.Hero.HeroPower.Cost <= 1 ? 14 : 8;
+            }
             return DamageScore(target, enemy, 1) - 8;
         }
 #if ENGINE_SOURCE
         if (task is ActivateOldGodTask || task is ActivateTitanTask || task is LaunchStarshipTask) return 30;
+        if (task.PlayerTaskType == PlayerTaskType.FORGE_CARD) return 10;
+        if (task.PlayerTaskType == PlayerTaskType.TRADE_CARD) return -4;
         if (task.PlayerTaskType == PlayerTaskType.ACTIVATE_LOCATION)
         {
             if (id == "TLC_446t1") return 45.0 - task.ActionTarget.Cost;
@@ -95,7 +102,8 @@ public static class LocalBot
             if (id == "BE_251") return 25.0 + Math.Min(2, bot.UsedMana) * 5;
             if (id == "TIME_044" || id == "TIME_044t1" || id == "TIME_044t2")
                 return !enemy && target is Minion buffTarget ? 28.0 + (buffTarget.CanAttack ? buffTarget.AttackDamage : 0) : -11000;
-            return -11000;
+            if (id == "CATA_584") return -11000;
+            return 12;
         }
         if (task.PlayerTaskType == PlayerTaskType.PLAY_CARD && id == "CORE_REV_023" &&
             task.ActionTarget is BoardObject victim && victim.Controller != bot)

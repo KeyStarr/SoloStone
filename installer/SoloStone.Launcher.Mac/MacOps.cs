@@ -51,6 +51,8 @@ namespace SoloStone
             throw new NotSupportedException("In-place app swap is handled via the macOS .dmg installer.");
         public void HandOffUndo(string helperFolder) =>
             throw new NotSupportedException("In-place undo is not used on macOS.");
+        public void HandOffReturnToStable(string helperFolder, string version) =>
+            throw new NotSupportedException("In-place rollback is not used on macOS.");
     }
 
     // macOS launcher backend used by both the Avalonia UI and CLI commands.

@@ -147,6 +147,7 @@ internal static class PluginSourcePins
             failures.Add("the idle-kick guard must stay trivial and off (InactivePlayerKicker.Update calls it every frame, #185 review)");
         DeckImportPins(root, failures);
         ClientEnumManifestPins(root, failures);
+        DuelsUxPins(root, failures);
         RunModePins(root, failures);
         WeaponDurabilityAndHandPositionPins(root, failures);
         CollectionUiPins(root, failures);
@@ -820,5 +821,100 @@ internal static class PluginSourcePins
             "CollectionUtils+ViewMode", "EmoteType", "CollectionDeck+ChangeSource", "DeckRule+RuleType", "UIEventType" })
             if (!pinnedTypes.Contains(requiredType))
                 failures.Add("client-bindings.txt is missing V rows for fragile client enum: " + requiredType);
+    }
+
+    private static void DuelsUxPins(string root, List<string> failures)
+    {
+        static string Body(string source, string opening)
+        {
+            int start = source.IndexOf(opening, StringComparison.Ordinal);
+            int end = start < 0 ? -1 : source.IndexOf("\n    }", start, StringComparison.Ordinal);
+            return start < 0 || end < 0 ? "" : source.Substring(start, end - start);
+        }
+        string deck = File.ReadAllText(Path.Combine(root, "plugin/NativeDuelsDeck.cs"));
+        string mode = File.ReadAllText(Path.Combine(root, "plugin/NativeDuelsMode.cs"));
+        string update = Body(deck, "internal static void Update(");
+        int lend = update.IndexOf("LendCollection(cm);", StringComparison.Ordinal);
+        int restore = update.IndexOf("pendingInitialCards != null", StringComparison.Ordinal);
+        int filterOn = update.IndexOf("filteringActive = true;", StringComparison.Ordinal);
+        int enterEdit = update.IndexOf("EnterDeckEditForPVPDR", StringComparison.Ordinal);
+        if (lend < 0 || restore <= lend)
+            failures.Add("Duels deckbuilder must lend Season 1 cards before restoring saved draft slots");
+        if (filterOn < 0 || enterEdit <= filterOn)
+            failures.Add("Duels deckbuilder must enable collection filtering before entering edit mode");
+        string backOut = Body(deck, "private static bool BackOutPressed(");
+        if (!backOut.Contains("if (!opened || !IsTempDeck(activeDeck))", StringComparison.Ordinal)
+            || !backOut.Contains("Navigation.PushUnique(openedTray.OnBackOutOfContainerContents);", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder Back must abort before open and re-push navigation on failed draft save");
+        string pause = Body(deck, "private static bool TryPauseAndClose(");
+        int saveAt = pause.IndexOf("save(currentCards", StringComparison.Ordinal);
+        int closeAt = saveAt < 0 ? -1 : pause.IndexOf("Close();", saveAt, StringComparison.Ordinal);
+        if (saveAt < 0 || closeAt <= saveAt || !pause.Contains("if (requireSave && !saved) return false;", StringComparison.Ordinal)
+            || !pause.Contains("preserveUneditedPartialRestore", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder must save draft before closing, keep editor open on save failure, and preserve unedited partial restores");
+        if (!Body(deck, "internal static void Open(").Contains("if (!craftingProtectionReady)", StringComparison.Ordinal)
+            || !deck.Contains("\"MassDisenchant\"", StringComparison.Ordinal)
+            || !deck.Contains("craftingProtectionReady = trayGuardsOk && cardGuardsOk;", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder must guard MassDisenchant and require all tray and card crafting guards");
+        string done = Body(deck, "private static bool DonePressed(");
+        int confirmAt = done.IndexOf("confirm(cards", StringComparison.Ordinal);
+        int doneCloseAt = done.IndexOf("Close();", StringComparison.Ordinal);
+        if (confirmAt < 0 || doneCloseAt <= confirmAt || !done.Contains("if (!started) return false;", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder DonePressed must commit StartRunWithDeck before closing");
+        int confirmDiscard = mode.IndexOf("m_id = ConfirmDiscardPopupId", StringComparison.Ordinal);
+        int confirmEsc = confirmDiscard < 0 ? -1 : mode.IndexOf("m_keyboardEscIsCancel = true", confirmDiscard, StringComparison.Ordinal);
+        if (!mode.Contains("m_keyboardEscIsCancel = false", StringComparison.Ordinal)
+            || !mode.Contains("resumeGoBackPatched = TryPatch(harmony, typeof(AlertPopup), \"GoBack\"", StringComparison.Ordinal)
+            || !mode.Contains("SoloStone.Duels.ConfirmDiscardDraft", StringComparison.Ordinal)
+            || confirmEsc < 0
+            || !mode.Contains("LocalProfile.IsDraftCompatible(definition, draft)", StringComparison.Ordinal)
+            || !mode.Contains("ShowUniquePopup(", StringComparison.Ordinal))
+            failures.Add("Duels resume flow must preserve drafts on Escape/GoBack, confirm discard on unpatched GoBack with Escape=Keep, validate drafts, and use ShowUniquePopup");
+        if (!mode.Contains("TryPatch(harmony, typeof(EndGameTwoScoop), \"Show\", prefix: nameof(BannerWithoutXp));", StringComparison.Ordinal)
+            || !Body(mode, "private static void BannerWithoutXp(").Contains("if (OwnsMatch && __instance == EndGameScreen.Get()?.m_twoScoop) showXPBar = false;", StringComparison.Ordinal))
+            failures.Add("Duels end screen must hide the hero level XP bar via EndGameTwoScoop.Show prefix");
+        string vault = File.ReadAllText(Path.Combine(root, "plugin/NativeDuelsVaultUI.cs"));
+        if (!mode.Contains("ReportFightStartFailure(", StringComparison.Ordinal)
+            || !mode.Contains("pendingSettlement", StringComparison.Ordinal)
+            || !mode.Contains("PreviewScalingTreasure(", StringComparison.Ordinal)
+            || !mode.Contains("ShowRewards_Quest(", StringComparison.Ordinal)
+            || !mode.Contains("TriggerChestFallback(", StringComparison.Ordinal)
+            || !mode.Contains("RepublishServerKey(", StringComparison.Ordinal)
+            || !mode.Contains("HasProtectedRun(", StringComparison.Ordinal)
+            || !mode.Contains("ClearSelectedLoadoutTreasure(", StringComparison.Ordinal)
+            || !mode.Contains("RefreshDuelsDeckTrayCount(", StringComparison.Ordinal)
+            || !mode.Contains("MarkRunRewardsShownAndEndSeen(", StringComparison.Ordinal)
+            || !mode.Contains("m_continueText", StringComparison.Ordinal)
+            || !deck.Contains("DuelsCardCountDisplay", StringComparison.Ordinal)
+            || !deck.Contains("pendingAbort", StringComparison.Ordinal)
+            || !vault.Contains("TraySliderIsAnimating()", StringComparison.Ordinal))
+            failures.Add("Duels UX polish pins missing (start failure recovery, settlement retry, scaling preview, reward chest/fallback, key republish, protected save guard, loadout clear, tray count refresh, atomic claim, Phone continue text, 15-card counter, deferred abort, or tray animation guard)");
+        string flushSettlement = Body(mode, "private static bool TryFlushPendingSettlement(");
+        if (!flushSettlement.Contains("bool matchedActiveFight = activeFightId == pending.FightId;", StringComparison.Ordinal)
+            || !flushSettlement.Contains("fightSettled = true;", StringComparison.Ordinal)
+            || !flushSettlement.Contains("Open(showLobby: false);", StringComparison.Ordinal))
+            failures.Add("Duels TryFlushPendingSettlement must set fightSettled on matching active fight and refresh Adventure after deferred settlement");
+        string failFight = Body(mode, "private static void FailActiveFight(");
+        if (!failFight.Contains("if (id != null) failedFightId = id;", StringComparison.Ordinal)
+            || !Body(mode, "private static void ReportFightStartFailure(").Contains("FailActiveFight();", StringComparison.Ordinal))
+            failures.Add("Duels failed-start cleanup must preserve existing failedFightId via FailActiveFight");
+        if (deck.Contains("slot.GetCount(", StringComparison.Ordinal)
+            || !deck.Contains("slot.SlotCount(", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder must use NativeClientApi.SlotCount() instead of direct slot.GetCount()");
+        string modeUpdate = Body(mode, "internal static void Update(");
+        if (!mode.Contains("internal static bool ShowingDuelsChest => chestActive && activeChestBone != null;", StringComparison.Ordinal)
+            || !mode.Contains("ResetRewardPresentation()", StringComparison.Ordinal)
+            || !mode.Contains("rewardPresentationGen++", StringComparison.Ordinal)
+            || !mode.Contains("if (gen != rewardPresentationGen) return;", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (chestActive)", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (activeChestDisplay == null && !boxesNow && !chestBoxesSeen && now - chestStartedAt > 12f)", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (chestOpenedAt > 0f && !chestBoxesSeen && !boxesNow && now - chestOpenedAt > 8f)", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (chestBoxesSeen && !boxesNow)", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (now - chestBoxesGoneAt > 10f)", StringComparison.Ordinal)
+            || !modeUpdate.Contains("if (activeChestBone == null)", StringComparison.Ordinal)
+            || !Body(mode, "private static void AfterRewardSelected(").Contains("if (!IsDuelsAdventureActive || __instance == null) return;", StringComparison.Ordinal)
+            || !mode.Contains("profile.UnshownRunRewards(definition).Count == 0)", StringComparison.Ordinal)
+            || !mode.Contains("var primary = receipts.Count > 0 ? receipts[0] : null;", StringComparison.Ordinal))
+            failures.Add("Duels reward chest must guard the full chest lifecycle, invalidate stale callbacks, reset if bone disappears, disarm box timeout once shown, guard exit timeout, guard AfterRewardSelected, guard RunEndSeen, and present receipts one at a time");
     }
 }

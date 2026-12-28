@@ -126,7 +126,8 @@ internal static class ReportExport
     }
     private static void DeleteStalePreviews(string directory)
     {
-        try { foreach (string stale in Directory.GetFiles(directory, "*.zip" + PreviewSuffix)) { try { File.Delete(stale); } catch (Exception) { } } }
+        DateTime cutoff = DateTime.UtcNow.AddMinutes(-5);
+        try { foreach (string stale in Directory.GetFiles(directory, "*.zip" + PreviewSuffix)) { try { if (File.GetLastWriteTimeUtc(stale) < cutoff) File.Delete(stale); } catch (Exception) { } } }
         catch (Exception) { }
     }
     // The placeholders the redaction leaves behind. Counted in the finished entries, so the number is what is in the zip.

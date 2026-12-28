@@ -256,7 +256,7 @@ public sealed class RecipeLibrary
             var row = item.Row;
             var card = FindCard(row.Id);
             bool virtualModule = item.Owner != null && LocalDecks.IsVirtualSideboardCard(item.Owner, row.Id);
-            bool inPool = virtualModule || (classic ? LocalDecks.StoredClassicCard(row.Id) : wild ? (poolIds.Contains(row.Id) || LocalDecks.IsAdmittedWildCard(row.Id)) : poolIds.Contains(row.Id));
+            bool inPool = virtualModule || (classic ? LocalDecks.StoredClassicCard(row.Id) : wild ? (poolIds.Contains(row.Id) || LocalDecks.IsWildCollectionCard(row.Id)) : poolIds.Contains(row.Id));
             bool implemented = classic && LocalDecks.ClassicCards.Value.Length == 0 ? true : card != null && card.Implemented;
             if (card == null || !implemented || !inPool)
             { error((classic ? "Unregistered card or outside Classic pool: " : wild ? "Unregistered card or outside offline Wild pool: " : "Unregistered card or outside offline Standard pool: ") + row.Id); known = false; }

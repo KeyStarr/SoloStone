@@ -34,9 +34,9 @@ namespace SoloStone
         internal string SaveFolder => Sandbox == null ? PublicNames.SaveRoot(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))
             : Path.Combine(Root, PublicNames.SavesFolder);
         internal string Command="launch", Source, ClientPath, BackupId, UpdatesSwitch, Uninstaller, App, Version, FilePath, Root=DefaultRoot();
-        internal int WaitPid; internal bool StartAppAfter, HookBuild, NoSetup, AfterHelper; internal string ClientReference, OutFolder;
+        internal int WaitPid; internal bool StartAppAfter, HookBuild, NoSetup, AfterHelper, AllowUpgrade, NoLaunch; internal string ClientReference, OutFolder;
         internal static string DefaultRoot() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SoloStone");
-        internal bool Quiet, Apply, Remove, DryRun, DeleteSaves, Inno, Json, CheckOnly, AcceptWarning, NoRollback, Prepared, RollbackBackup;
+        internal bool Quiet, Apply, Remove, DryRun, DeleteSaves, Inno, Json, CheckOnly, AcceptWarning, NoRollback, Prepared, RollbackBackup, ReturnStableBackup;
         // The command line a launcher hands its work to. Parse below is the other half; a test round-trips the two.
         internal static string HelperArguments(string command,string root,string version,int waitPid,string source=null,bool acceptWarning=false)
             => command+(version==null?"":" --version "+version)+" --root "+FirewallPlan.Quote(root)+" --wait-pid "+waitPid
@@ -62,6 +62,8 @@ namespace SoloStone
                 case "--hook-build": o.HookBuild=true; break;
                 case "--out": o.OutFolder=value("--out"); break;
                 case "--file": o.FilePath=value("--file"); break;
+                case "--allow-upgrade": o.AllowUpgrade=true; break;
+                case "--no-launch": o.NoLaunch=true; break;
                 case "--no-setup": o.NoSetup=true; break;
                 case "--after-helper": o.AfterHelper=true; break;
                 case "--wait-pid": { int pid; if(!int.TryParse(value("--wait-pid"),out pid)) throw new InvalidOperationException("--wait-pid needs a process id."); o.WaitPid=pid; break; }
@@ -77,25 +79,31 @@ namespace SoloStone
                 case "--accept-warning": o.AcceptWarning=true; break;
                 case "--no-rollback": o.NoRollback=true; break;
                 case "--rollback": o.RollbackBackup=true; break;
+                case "--return-stable": o.ReturnStableBackup=true; break;
                 default: throw new InvalidOperationException("Unknown option: "+args[i]);
             }
-            if(!new[]{"setup","wizard","launch","firewall","uninstall","update","upgrade-client","delete-client-backup","rollback","restore-backup","backup-saves","check-client","status","settings","check-payload","check-release","finish-swap","finish-undo","preflight","preflight-uninstall","recover"}.Contains(o.Command))
-                throw new InvalidOperationException("Commands: wizard, launch, setup, recover, firewall, uninstall, update, upgrade-client, delete-client-backup, rollback, restore-backup, backup-saves, check-client, status, settings.");
+            if(!new[]{"setup","wizard","launch","firewall","uninstall","update","update-file","install-staged","upgrade-client","delete-client-backup","rollback","return-to-stable","restore-backup","backup-saves","check-client","status","settings","check-payload","check-release","finish-swap","finish-undo","finish-return-stable","preflight","preflight-uninstall","recover"}.Contains(o.Command))
+                throw new InvalidOperationException("Commands: wizard, launch, setup, recover, firewall, uninstall, update, update-file, upgrade-client, delete-client-backup, rollback, return-to-stable, restore-backup, backup-saves, check-client, status, settings.");
             if(o.Command=="wizard" && (o.Quiet || o.Json)) throw new InvalidOperationException("The setup wizard is a window. Use setup --quiet --source <folder> from a script.");
-            if(o.Source!=null && o.Command!="setup" && o.Command!="check-client" && o.Command!="upgrade-client" && o.Command!="update" && o.Command!="finish-swap") throw new InvalidOperationException("--source requires setup, upgrade-client, update, finish-swap or check-client.");
+            if(o.Source!=null && o.Command!="setup" && o.Command!="check-client" && o.Command!="upgrade-client" && o.Command!="update" && o.Command!="update-file" && o.Command!="finish-swap") throw new InvalidOperationException("--source requires setup, upgrade-client, update, update-file, finish-swap or check-client.");
             if(o.ClientPath!=null && o.Command!="setup") throw new InvalidOperationException("--client is only valid with setup.");
             if(o.App!=null && o.Command!="preflight" && o.Command!="preflight-uninstall" && o.Command!="check-payload") throw new InvalidOperationException("--app requires preflight.");
+            if(o.AllowUpgrade && o.Command!="preflight") throw new InvalidOperationException("--allow-upgrade requires preflight.");
+            if(o.NoLaunch && o.Command!="install-staged") throw new InvalidOperationException("--no-launch requires install-staged.");
             if((o.DeleteSaves || o.Inno) && o.Command!="uninstall") throw new InvalidOperationException("Uninstall options require the uninstall command.");
             if((o.Apply || o.Remove || o.DryRun) && o.Command!="firewall") throw new InvalidOperationException("Firewall options require the firewall command.");
             if(o.Json && o.Command!="check-client" && o.Command!="status") throw new InvalidOperationException("--json requires check-client or status.");
             if(o.Prepared && (o.Command!="check-client" || o.Source==null)) throw new InvalidOperationException("--prepared requires check-client --source.");
             if(o.CheckOnly && o.Command!="update") throw new InvalidOperationException("--check-only requires the update command.");
-            if(o.AcceptWarning && o.Command!="setup" && o.Command!="launch" && o.Command!="update" && o.Command!="upgrade-client" && o.Command!="finish-swap") throw new InvalidOperationException("--accept-warning requires setup, launch, update, upgrade-client or finish-swap.");
+            if(o.AcceptWarning && o.Command!="setup" && o.Command!="launch" && o.Command!="update" && o.Command!="update-file" && o.Command!="install-staged" && o.Command!="upgrade-client" && o.Command!="finish-swap") throw new InvalidOperationException("--accept-warning requires setup, launch, update, update-file, install-staged, upgrade-client or finish-swap.");
             if(o.NoRollback && o.Command!="upgrade-client") throw new InvalidOperationException("--no-rollback requires upgrade-client.");
             if(o.BackupId!=null && o.Command!="restore-backup") throw new InvalidOperationException("--id requires restore-backup.");
-            if(o.FilePath!=null && o.Command!="restore-backup") throw new InvalidOperationException("--file requires restore-backup.");
-            if(o.FilePath!=null && (o.BackupId!=null || o.RollbackBackup)) throw new InvalidOperationException("Use restore-backup with --file, or with --id (and optional --rollback), not both.");
+            if(o.FilePath!=null && o.Command!="restore-backup" && o.Command!="update-file") throw new InvalidOperationException("--file requires restore-backup or update-file.");
+            if(o.Command=="update-file" && o.FilePath==null) throw new InvalidOperationException("Use update-file --file <path to .ssupdate>.");
+            if(o.FilePath!=null && (o.BackupId!=null || o.RollbackBackup || o.ReturnStableBackup)) throw new InvalidOperationException("Use restore-backup with --file, or with --id (and optional --rollback or --return-stable), not both.");
+            if(o.RollbackBackup && o.ReturnStableBackup) throw new InvalidOperationException("Use --rollback or --return-stable, not both.");
             if(o.RollbackBackup && (o.Command!="restore-backup" || o.BackupId==null)) throw new InvalidOperationException("--rollback requires restore-backup --id <id>.");
+            if(o.ReturnStableBackup && (o.Command!="restore-backup" || o.BackupId==null)) throw new InvalidOperationException("--return-stable requires restore-backup --id <id>.");
             if(o.Command=="settings" && o.UpdatesSwitch!="on" && o.UpdatesSwitch!="off") throw new InvalidOperationException("Use settings --updates on or off.");
             if(o.Command=="firewall" && ((o.Apply&&o.Remove) || (!o.Apply&&!o.Remove&&!o.DryRun)))
                 throw new InvalidOperationException("Use firewall --apply, --remove or --dry-run.");

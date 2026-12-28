@@ -23,15 +23,15 @@ internal static class NativeHelpUI
     private static ManualLogSource log;
     // Launch lane (OfflineProbe sets it); -1 until known, which keeps the browser closed.
     internal static int Lane = -1;
-    private static UIBButton homeButton, statsButton, creditsButton;
+    private static UIBButton homeButton, statsButton, reportButton;
     private static Camera camera;
     private static bool disabled;
-    private static string homeAppliedLabel, creditsAppliedLabel;
+    private static string homeAppliedLabel, reportAppliedLabel;
     private static readonly CreditsPaginationState creditsFlow = new CreditsPaginationState();
 
     internal static UIBButton HomeButton => homeButton != null && homeButton.gameObject.activeInHierarchy ? homeButton : null;
     internal static UIBButton StatsButton => statsButton != null && statsButton.gameObject.activeInHierarchy ? statsButton : null;
-    internal static UIBButton CreditsButton => creditsButton != null && creditsButton.gameObject.activeInHierarchy ? creditsButton : null;
+    internal static UIBButton ReportButton => reportButton != null && reportButton.gameObject.activeInHierarchy ? reportButton : null;
 
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
     {
@@ -53,11 +53,12 @@ internal static class NativeHelpUI
     private static float helpBaseWidth;
     private static bool fitting;
 
-    // The #57 welcome popup and Credits pages are the same kind of text popup and get the same fit.
+    // The #57 welcome popup, Credits pages, and Report Bug dialog are the same kind of text popup and get the same fit.
     private static bool IsHelp(AlertPopup popup)
     {
         string id = popup != null ? popup.GetInfo()?.m_id : null;
-        return id == NativeHelpText.PopupId || id == NativeWelcomeText.PopupId || NativeCreditsText.IsPopupId(id);
+        return id == NativeHelpText.PopupId || id == NativeWelcomeText.PopupId || NativeCreditsText.IsPopupId(id)
+            || NativeReportText.IsPopupId(id);
     }
 
     // Prefix: remember the native text width before the first layout.
@@ -140,23 +141,30 @@ internal static class NativeHelpUI
                 m_text = LocalUiText.Format("help.body", NativeHelpText.BodyFormat, NativeHelpText.DiscordInvite),
                 m_showAlertIcon = false, m_iconSet = AlertPopup.PopupInfo.IconSet.None,
                 m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
-                m_confirmText = LocalUiText.Get("help.discord", NativeHelpText.DiscordLabel), m_cancelText = NativeStrings.Get("GLOBAL_OKAY", NativeHelpText.CloseLabel), m_keyboardEscIsCancel = true,
-                m_responseCallback = (response, data) => { if (response == AlertPopup.Response.CONFIRM) OpenDiscord(); }
+                m_confirmText = LocalUiText.Get("credits.button", NativeCreditsText.ButtonLabel).ToUpperInvariant(), m_cancelText = NativeStrings.Get("GLOBAL_OKAY", NativeHelpText.CloseLabel), m_keyboardEscIsCancel = true,
+                m_responseCallback = (response, data) => { if (response == AlertPopup.Response.CONFIRM) OpenCreditsFromHelp(); }
             });
         }
         catch (Exception error) { log?.LogWarning("NATIVE_HELP popup unavailable: " + error.Message); return false; }
     }
 
-    // The system browser is a separate process; the invite also stays readable in the popup if this does nothing.
-    private static void OpenDiscord()
+    private static void OpenCreditsFromHelp()
     {
+        if (!creditsFlow.TryBeginOpen(Time.realtimeSinceStartup, out int token))
+            return;
         try
         {
-            if (!NativeHelpText.OpensBrowser(Lane)) { log?.LogInfo("NATIVE_HELP dry-run OpenURL " + NativeHelpText.DiscordUrl + " lane=" + Lane); return; }
-            Application.OpenURL(NativeHelpText.DiscordUrl);
-            log?.LogInfo("NATIVE_HELP OpenURL " + NativeHelpText.DiscordUrl + " lane=" + Lane);
+            bool scheduled = Processor.ScheduleCallback(0.05f, true, _ => {
+                if (creditsFlow.CanOpenScheduled(token, CreditsHubSettled(), Time.realtimeSinceStartup))
+                    ShowCreditsPage(0, token);
+            });
+            if (!scheduled) creditsFlow.OnScheduleRejected(token);
         }
-        catch (Exception error) { log?.LogWarning("NATIVE_HELP browser unavailable: " + error.Message); }
+        catch (Exception error)
+        {
+            creditsFlow.OnScheduleRejected(token);
+            log?.LogWarning("NATIVE_CREDITS open from About unavailable: " + error.Message);
+        }
     }
 
     private static bool CreditsHubSettled()
@@ -235,12 +243,12 @@ internal static class NativeHelpUI
                 creditsFlow.Cancel();
                 try { if (homeButton != null) UnityEngine.Object.Destroy(homeButton.gameObject); } catch { }
                 try { if (statsButton != null) UnityEngine.Object.Destroy(statsButton.gameObject); } catch { }
-                try { if (creditsButton != null) UnityEngine.Object.Destroy(creditsButton.gameObject); } catch { }
+                try { if (reportButton != null) UnityEngine.Object.Destroy(reportButton.gameObject); } catch { }
                 homeButton = null;
                 statsButton = null;
-                creditsButton = null;
+                reportButton = null;
                 homeAppliedLabel = null;
-                creditsAppliedLabel = null;
+                reportAppliedLabel = null;
                 log?.LogError("NATIVE_HELP home button disabled after failure: " + error);
             }
         }
@@ -266,7 +274,7 @@ internal static class NativeHelpUI
         {
             if (homeButton != null && homeButton.gameObject.activeSelf) homeButton.gameObject.SetActive(false);
             if (statsButton != null && statsButton.gameObject.activeSelf) statsButton.gameObject.SetActive(false);
-            if (creditsButton != null && creditsButton.gameObject.activeSelf) creditsButton.gameObject.SetActive(false);
+            if (reportButton != null && reportButton.gameObject.activeSelf) reportButton.gameObject.SetActive(false);
             return;
         }
         string homeLabel = LocalUiText.Get("help.button", NativeHelpText.ButtonLabel);
@@ -277,14 +285,22 @@ internal static class NativeHelpUI
         if (statsButton == null) statsButton = Create(bar, gear, NativeStatsScreen.ButtonObject, NativeStatsScreen.ButtonLabel, OpenStats);
         if (!statsButton.gameObject.activeSelf) statsButton.gameObject.SetActive(true);
         Place(bar, gear, statsButton, NativeStatsScreen.ButtonLabel, 1);
-        string creditsLabel = LocalUiText.Get("credits.button", NativeCreditsText.ButtonLabel);
-        if (creditsButton == null) { creditsButton = Create(bar, gear, NativeCreditsText.ButtonObject, creditsLabel, ShowCredits); creditsAppliedLabel = creditsLabel; }
-        else if (creditsAppliedLabel != creditsLabel) { creditsButton.SetText(creditsLabel); creditsAppliedLabel = creditsLabel; }
-        if (!creditsButton.gameObject.activeSelf) creditsButton.gameObject.SetActive(true);
-        Place(bar, gear, creditsButton, creditsLabel, 2);
+        if (UniversalInputManager.UsePhoneUI)
+        {
+            string reportLabel = NativeReportText.MenuLabel;
+            if (reportButton == null) { reportButton = Create(bar, gear, "SoloStoneHubReportButton", reportLabel, OpenReportFromHub); reportAppliedLabel = reportLabel; }
+            else if (reportAppliedLabel != reportLabel) { reportButton.SetText(reportLabel); reportAppliedLabel = reportLabel; }
+            if (!reportButton.gameObject.activeSelf) reportButton.gameObject.SetActive(true);
+            Place(bar, gear, reportButton, reportLabel, 2);
+        }
+        else if (reportButton != null && reportButton.gameObject.activeSelf)
+        {
+            reportButton.gameObject.SetActive(false);
+        }
     }
 
     private static bool OpenStats() { NativeStatsScreen.Open(); return NativeStatsScreen.IsOpen; }
+    private static bool OpenReportFromHub() { NativeReportUI.Open(); return NativeReportUI.Active; }
 
     private static UIBButton Create(BnetBar bar, BnetBarMenuButton gear, string name, string label, Func<bool> release)
     {

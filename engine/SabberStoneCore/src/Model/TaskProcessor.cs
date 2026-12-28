@@ -364,7 +364,8 @@ namespace SabberStoneCore.Model
 			historyCast?.Complete();
             // A human choice suspends this activation's history, not the invocation-local task queue.
             if (_game.History && !(spellBody && Actions.Generic.SpellBodyPending(_game))
-                && !DiscardUnfiredSecret(historyTrigger, source, historyStart, parentHadEffects, parentHadEntries))
+                && !DiscardUnfiredSecret(historyTrigger, source, historyStart, parentHadEffects, parentHadEntries)
+                && !UnwrapPartialSpellstone(historyTrigger, source, historyStart, parentHadEffects, parentHadEntries))
             {
                 _game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
                 if (historyParent != null)
@@ -419,7 +420,8 @@ namespace SabberStoneCore.Model
 			finally { _executionDepth--; }
             _game.Resolution.Resolved(observation);
 
-			if (recordBlock && !DiscardUnfiredSecret(historyTrigger || task.IsTrigger, source, historyStart, parentHadEffects, parentHadEntries))
+			if (recordBlock && !DiscardUnfiredSecret(historyTrigger || task.IsTrigger, source, historyStart, parentHadEffects, parentHadEntries)
+                && !UnwrapPartialSpellstone(historyTrigger || task.IsTrigger, source, historyStart, parentHadEffects, parentHadEntries))
 				controller.Game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
 
 			//_game.TaskStack.Reset();
@@ -440,6 +442,22 @@ namespace SabberStoneCore.Model
             && ((source is Spell secret && secret.IsSecret && secret.Zone?.Type == Zone.SECRET)
                 || source?.Card?.Id == "DALA_740e")
             && _game.PowerHistory.DiscardEmptyBlock(start, parentHadEffects, parentHadEntries);
+
+        // Multi-step Kobolds Spellstones only play their TRIGGER block on an actual tier upgrade (CHANGE_ENTITY);
+        // partial counter updates stay inline so the client doesn't fire/re-enter the upgrade VFX early.
+        private static bool IsMultiStepSpellstone(string id) => id is
+            "LOOT_051" or "LOOT_051t1" or
+            "LOOT_103" or "LOOT_103t1" or
+            "LOOT_091" or "LOOT_091t1" or
+            "LOOT_507" or "LOOT_507t" or
+            "LOOT_503" or "LOOT_503t" or
+            "LOOT_064" or "LOOT_064t1";
+
+        private bool UnwrapPartialSpellstone(bool historyTrigger, IEntity source, PowerHistoryBlockStart start,
+            bool parentHadEffects, bool parentHadEntries) =>
+            historyTrigger
+            && IsMultiStepSpellstone(source?.Card?.Id)
+            && _game.PowerHistory.UnwrapTagChangeOnlyBlock(start, parentHadEffects, parentHadEntries);
 
 		public void ClearCurrentEvent()
 		{

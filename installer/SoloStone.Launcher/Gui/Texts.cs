@@ -50,9 +50,18 @@ namespace SoloStone
         public const string Later = "Later";
         public const string SkipVersion = "Skip this version";
         public const string InstallUpdate = "Install this update";
+        public const string InstallFromFile = "Install update from file…";
+        public const string InstallFileFilter = "SoloStone update (*.ssupdate)|*.ssupdate";
+        public const string InstallFileTitle = "Choose a SoloStone update file";
         public const string RollBack = "Roll back";
+        public const string RollBackClientCopy = "Roll back Hearthstone copy";
+        public static string RollBackToText(string version) => "Roll back to " + version;
+        public static string ReturnToStableText(string version) => "Return to " + version;
+        public static string RestoreAndReturnText(string version) => "Restore old saves & return to " + version;
+        public static string RestoreAndRollBackText(string version) => "Restore old saves & roll back to " + version;
+        public const string PlaytestBadge = "Early playtest";
         public const string BackUpSaves = "Back up saves…";
-        public const string RestoreSaves = "Restore saves…";
+        public const string RestoreSaves = "Restore saves from file…";
         public const string SteamDeck = "Steam Deck…";
         public const string SteamDeckTitle = "Steam Deck Setup & Updates";
         public const string SteamDeckTabSsh = "Over Wi-Fi (Easy Updates)";
@@ -80,11 +89,11 @@ namespace SoloStone
             DateTime when;
             string time = DateTime.TryParse(backup.Utc, System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.RoundtripKind, out when)
-                ? when.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) + " UTC" : backup.Id;
+                ? when.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC" : backup.Id;
             return time + (string.IsNullOrEmpty(backup.From) ? "" : ", SoloStone " + backup.From);
         }
-        public const string UpgradeClient = "Update client copy…";
-        public const string UpgradeClientGo = "Update client copy";
+        public const string UpgradeClient = "Update Hearthstone copy…";
+        public const string UpgradeClientGo = "Update Hearthstone copy";
         public const string UpgradeClientNoRollback = "Upgrade without rollback";
         public const string DeleteClientBackup = "Delete backup copy";
         public static string DeleteClientBackupText(long bytes) => bytes > 0 ? DeleteClientBackup + " (frees ~" + ClientUpgrade.Gb(bytes) + ")" : DeleteClientBackup;
@@ -113,7 +122,7 @@ namespace SoloStone
             + "Your Hearthstone folder, Battle.net and account stay unchanged. Your saves are kept when you uninstall.";
         public static string TestedLine(string tested) => "Latest client we tested with: " + (string.IsNullOrEmpty(tested) ? "unknown" : tested);
         public static string YourLine(string found) => "Your client: " + (string.IsNullOrEmpty(found) ? "unknown" : found);
-        public static string SoloStoneLine(string release) => "SoloStone: " + (string.IsNullOrEmpty(release) ? "unknown" : release);
+        public static string SoloStoneLine(string release) => "SoloStone: " + (string.IsNullOrEmpty(release) ? "unknown" : release + (SemVer.IsPrerelease(release) ? " (" + PlaytestBadge + ")" : ""));
         public static string SpaceLine(long required, long free) =>
             "About " + Gb(required) + " needed. " + Gb(Math.Max(0, free)) + " available on that drive.";
         static string Gb(long bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GB";

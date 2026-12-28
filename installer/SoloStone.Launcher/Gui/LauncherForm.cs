@@ -19,11 +19,12 @@ namespace SoloStone
         readonly WrapText headline = new WrapText("launcher.verdict"), detail = new WrapText("launcher.detail");
         readonly CheckBox accept = Ui.Check("launcher.accept", Texts.PlayWarning);
         readonly WrapText update = new WrapText("launcher.update") { MaxHeight = 160 };
-        readonly Font updateStatusFont, updateOfferFont;
+        readonly Font updateStatusFont, updateOfferFont, playtestFont, restoreFont;
         readonly ProgressBar bar = new ProgressBar { Name = "launcher.progress", Style = ProgressBarStyle.Marquee, Height = 16 };
         readonly Button skip = Ui.Button("launcher.skip", Texts.Skip), installUpdate = Ui.Button("launcher.update-confirm", Texts.InstallUpdate),
             updateNow = Ui.Button("launcher.update-now", Texts.UpdateNow), later = Ui.Button("launcher.update-later", Texts.Later), skipVersion = Ui.Button("launcher.update-skip-version", Texts.SkipVersion);
         readonly FlowLayoutPanel updateButtons = new FlowLayoutPanel { Name = "launcher.update-buttons", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
+        readonly FlowLayoutPanel updateTools = new FlowLayoutPanel { Name = "launcher.update-tools", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Margin = Padding.Empty };
         readonly WrapText notice = new WrapText("launcher.message") { MaxHeight = 240 };
         readonly WrapText protection = new WrapText("launcher.protection");
         readonly Button changeProtection = Ui.Button("launcher.change-protection", Texts.UseSandbox);
@@ -39,7 +40,8 @@ namespace SoloStone
         readonly FlowLayoutPanel uninstallButtons = new FlowLayoutPanel { Name = "uninstall.buttons", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
         readonly Button uninstallGo = Ui.Button("uninstall.go", Texts.UninstallGo), uninstallKeep = Ui.Button("uninstall.keep", Texts.UninstallKeep);
         readonly FlowLayoutPanel footer = Ui.Footer("launcher.footer");
-        readonly Button play = Ui.Button("launcher.play", Texts.Play), rollback = Ui.Button("launcher.rollback", Texts.RollBack), restore = Ui.Button("launcher.restore-backup", Texts.RestoreBackup),
+        readonly Button play = Ui.Button("launcher.play", Texts.Play), rollback = Ui.Button("launcher.rollback", Texts.RollBack), returnToStable = Ui.Button("launcher.return-stable", Texts.RollBack), restore = Ui.Button("launcher.restore-backup", Texts.RestoreBackup),
+            installFromFile = Ui.Button("launcher.install-file", Texts.InstallFromFile),
             backupSaves = Ui.Button("launcher.backup-saves", Texts.BackUpSaves), restoreSaves = Ui.Button("launcher.restore-saves", Texts.RestoreSaves),
             steamDeck = Ui.Button("launcher.steam-deck", Texts.SteamDeck),
             upgradeClient = Ui.Button("launcher.upgrade-client", Texts.UpgradeClient), deleteClientBackup = Ui.Button("launcher.delete-backup", Texts.DeleteClientBackup),
@@ -47,7 +49,7 @@ namespace SoloStone
         readonly System.Windows.Forms.Timer retryTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         readonly CancellationTokenSource skipUpdate = new CancellationTokenSource();
         CancellationTokenSource applying, upgrading;
-        bool updating, confirmingUninstall, retrying;
+        bool updating, confirmingUninstall, retrying, wasOfferingBackup;
         internal string UninstallerPath;
         internal bool DeleteSavesChosen;
         internal int ExitCode => model.ExitCode;
@@ -56,21 +58,32 @@ namespace SoloStone
             this.ops = ops;
             model = new LauncherModel(warningPreAccepted);
             runner = new LauncherRunner(model, ops, a => Ui.Post(this, () => { a(); Render(); }));
-            Icon = Ui.AppIcon(); Name = "launcher"; Text = Texts.AppName; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(560, 520); MinimumSize = new Size(480, 420);
+            Icon = Ui.AppIcon(); Name = "launcher"; Text = Texts.AppName; StartPosition = FormStartPosition.CenterScreen; ClientSize = new Size(660, 650); MinimumSize = new Size(540, 500);
             AutoScaleMode = AutoScaleMode.Dpi; AutoScaleDimensions = new SizeF(96F, 96F); Font = SystemFonts.MessageBoxFont; MaximizeBox = false;
             title.Font = new Font(Font.FontFamily, Font.Size * 1.6f, FontStyle.Bold);
-            var header = new Panel { Name = "launcher.header", Dock = DockStyle.Top, Height = 72, Padding = new Padding(20, 12, 20, 12) };
-            var logo = new PictureBox { Name = "launcher.icon", Image = Icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(44, 44), Location = new Point(20, 12) };
-            title.Location = new Point(76, 20); header.Controls.Add(logo); header.Controls.Add(title);
+            var header = new Panel { Name = "launcher.header", Dock = DockStyle.Top, Height = 64, Padding = new Padding(20, 10, 20, 10) };
+            var logo = new PictureBox { Name = "launcher.icon", Image = Icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Size = new Size(44, 44), Location = new Point(20, 10) };
+            title.Location = new Point(76, 16); header.Controls.Add(logo); header.Controls.Add(title);
             headline.Font = new Font(Font, FontStyle.Bold);
+            playtestFont = new Font(Font, FontStyle.Bold);
+            restoreFont = new Font(Font, FontStyle.Bold);
             updateStatusFont = new Font(Font.FontFamily, Font.Size * 0.9f);
             updateOfferFont = new Font(Font.FontFamily, Font.Size * 1.35f, FontStyle.Bold);
+            stack.Gap = 8;
+            tested.GapAfter = 2; yours.GapAfter = 2; notice.GapAfter = 6; protection.GapAfter = 6;
             play.AutoSize = false; play.Size = new Size(180, 48); play.MinimumSize = play.Size;
             play.Font = new Font(Font.FontFamily, Font.Size * 1.15f, FontStyle.Bold); play.FlatStyle = FlatStyle.Flat;
             play.BackColor = Color.FromArgb(35, 97, 169); play.ForeColor = Color.White; play.UseVisualStyleBackColor = false;
+            restore.Font = restoreFont; restore.Padding = new Padding(12, 4, 12, 4); restore.MinimumSize = new Size(140, 32);
+            if (!SystemInformation.HighContrast) {
+                restore.FlatStyle = FlatStyle.Flat; restore.BackColor = Color.FromArgb(180, 42, 42);
+                restore.ForeColor = Color.White; restore.UseVisualStyleBackColor = false;
+            }
             uninstall.FlatStyle = FlatStyle.Flat; uninstall.FlatAppearance.BorderSize = 0; uninstall.ForeColor = Color.FromArgb(65, 90, 120);
-            uninstall.MinimumSize = Size.Empty; uninstall.Padding = Padding.Empty;
+            uninstall.MinimumSize = new Size(64, 24); uninstall.Padding = Padding.Empty;
             updateButtons.Controls.AddRange(new Control[] { skip, updateNow, later, skipVersion, installUpdate });
+            switchBox.Margin = new Padding(0, 6, 16, 0); installFromFile.Margin = Padding.Empty;
+            updateTools.Controls.AddRange(new Control[] { switchBox, installFromFile });
             upgradeButtons.Controls.AddRange(new Control[] { upgradeGo, upgradeRecheck, upgradeCancel });
             uninstallButtons.Controls.AddRange(new Control[] { uninstallGo, uninstallKeep });
             var fanNotice = new WrapText("launcher.fan-notice") { ForeColor = SystemColors.GrayText, Font = new Font(Font.FontFamily, Font.Size * 0.9f) }; fanNotice.SetText(Texts.FanNotice);
@@ -88,9 +101,11 @@ namespace SoloStone
                 }
             };
             ClientSizeChanged += (s, e) => freeNotice.MaximumSize = new Size(ClientSize.Width, 0);
-            stack.Controls.AddRange(new Control[] { headline, tested, yours, release, detail, accept, play, update, bar, updateButtons, notice, protection, changeProtection, upgradeRow, upgradeStatus, upgradeAccept, upgradeButtons, switchBox, uninstall, uninstallText, deleteSaves, uninstallButtons, fanNotice });
-            foreach (var button in new[] { firewall, steamDeck, backupSaves, restoreSaves, restore, deleteClientBackup, upgradeClient, rollback }) footer.Controls.Add(button);
-            stack.Dock = DockStyle.Fill; Controls.Add(stack); Controls.Add(footer); Controls.Add(freeNotice); Controls.Add(header);
+            footer.FlowDirection = FlowDirection.LeftToRight; footer.Padding = new Padding(16, 10, 16, 10);
+            var footerDivider = new Panel { Name = "launcher.footer-divider", Dock = DockStyle.Bottom, Height = 1, BackColor = SystemColors.ControlLight };
+            stack.Controls.AddRange(new Control[] { headline, tested, yours, release, detail, accept, play, update, bar, updateButtons, updateTools, notice, restore, protection, changeProtection, upgradeRow, upgradeStatus, upgradeAccept, upgradeButtons, uninstall, uninstallText, deleteSaves, uninstallButtons, fanNotice });
+            foreach (var button in new[] { backupSaves, restoreSaves, upgradeClient, steamDeck, returnToStable, rollback, deleteClientBackup, firewall }) footer.Controls.Add(button);
+            stack.Dock = DockStyle.Fill; Controls.Add(stack); Controls.Add(footerDivider); Controls.Add(footer); Controls.Add(freeNotice); Controls.Add(header);
             AcceptButton = play;
             retryTimer.Tick += (s, e) => {
                 retryTimer.Stop();
@@ -131,13 +146,30 @@ namespace SoloStone
             later.Click += (s, e) => { if (model.CanOffer) { runner.Later(); } };
             skipVersion.Click += (s, e) => { if (model.CanSkipVersion) { model.Busy("Saving your choice…"); Render(); Background(() => runner.SkipVersion()); } };
             play.Click += (s, e) => Play();
-            rollback.Click += (s, e) => { if (model.CanRollback) { model.Busy("Rolling back…"); Render(); Background(() => runner.RollBack()); } };
+            rollback.Click += (s, e) => {
+                if (!model.CanRollback) return;
+                if (model.RollbackTargetsStable) { model.Busy("Returning to SoloStone " + model.StableReturnVersion + "…"); Render(); Background(() => runner.ReturnToStable()); }
+                else { model.Busy("Rolling back…"); Render(); Background(() => runner.RollBack()); }
+            };
+            returnToStable.Click += (s, e) => { if (model.CanReturnToStable) { model.Busy("Returning to SoloStone " + model.StableReturnVersion + "…"); Render(); Background(() => runner.ReturnToStable()); } };
+            installFromFile.Click += (s, e) => {
+                if (!model.CanInstallFromFile) return;
+                using (var dialog = new OpenFileDialog {
+                    Title = Texts.InstallFileTitle, Filter = Texts.InstallFileFilter,
+                    CheckFileExists = true, Multiselect = false
+                }) {
+                    if (dialog.ShowDialog(this) != DialogResult.OK || string.IsNullOrWhiteSpace(dialog.FileName)) return;
+                    string chosen = dialog.FileName;
+                    BeginApply((token, committing) => runner.InstallFromFile(chosen, token, committing));
+                }
+            };
             restore.Click += (s, e) => {
                 if (!model.CanRestoreBackup) return;
                 string id = model.BackupId;
+                bool returnStable = model.PendingReturnToStable;
                 if (MessageBox.Show(this, model.RollbackRestoreConfirmation,
-                    Texts.RestoreBackup, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK)
-                    RestoreSelectedBackup(id, rollback: true);
+                    model.RestoreBackupDialogTitle, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.OK)
+                    RestoreAndContinueSelectedBackup(id, returnStable);
             };
             backupSaves.Click += (s, e) => {
                 if (!model.CanBackupSaves) return;
@@ -214,9 +246,12 @@ namespace SoloStone
             uninstallKeep.Click += (s, e) => { confirmingUninstall = false; deleteSaves.Checked = false; Render(); };
             uninstallGo.Click += (s, e) => Uninstall();
         }
-        void RestoreSelectedBackup(string id, bool rollback = false) {
-            model.Busy(Texts.RestoringSaves); Render();
-            Background(() => runner.RestoreBackup(id, rollback));
+        void RestoreAndContinueSelectedBackup(string id, bool returnStable) {
+            model.Busy(returnStable && !string.IsNullOrEmpty(model.StableReturnVersion)
+                ? "Restoring old saves & returning to SoloStone " + model.StableReturnVersion + "…"
+                : "Restoring old saves & rolling back…");
+            Render();
+            Background(() => runner.RestoreBackupAndContinue(id, returnStable));
         }
         void CheckUpgradeFolder() {
             string source = upgradeRow.Box.Text;
@@ -268,6 +303,8 @@ namespace SoloStone
                 bool installed = model.Installed;
                 tested.Visible = installed; yours.Visible = installed; release.Visible = installed;
                 tested.SetText(model.TestedLine); yours.SetText(model.YourLine); release.SetText(model.VersionLine);
+                release.Font = model.IsPlaytest ? playtestFont : Font;
+                release.ForeColor = model.IsPlaytest ? (SystemInformation.HighContrast ? SystemColors.ControlText : Color.FromArgb(154, 72, 0)) : SystemColors.ControlText;
                 headline.Visible = model.Phase != LauncherPhase.Starting || installed;
                 headline.SetText(model.Phase == LauncherPhase.NotInstalled ? (model.Report?.InstallProblem ?? Texts.NotInstalled) : model.Headline);
                 headline.ForeColor = WrapText.VerdictColor(model.Kind);
@@ -279,7 +316,7 @@ namespace SoloStone
                 update.ForeColor = offeringUpdate
                     ? (SystemInformation.HighContrast ? SystemColors.ControlText : Color.FromArgb(24, 104, 59))
                     : SystemColors.GrayText;
-                update.GapAfter = offeringUpdate ? 2 : (int?)null;
+                update.GapAfter = offeringUpdate ? 2 : 4;
                 update.Visible = !showUpgrade && model.UpdateText.Length != 0; update.SetText(model.UpdateText);
                 bar.Visible = model.UpdateBusy;
                 updateButtons.Visible = !showUpgrade && (model.CanSkip || model.CanConfirmUpdate || offeringUpdate);
@@ -301,14 +338,17 @@ namespace SoloStone
                 }
                 upgradeRow.Box.Enabled = upgradeRow.Action.Enabled = showUpgrade && model.Idle && !model.UpgradeChecking;
                 upgradeGo.Enabled = model.CanRunClientUpgrade; upgradeRecheck.Enabled = showUpgrade && model.Idle && !model.UpgradeChecking; upgradeCancel.Enabled = showUpgrade && model.Idle;
+                updateTools.Visible = installed && !showUpgrade && model.Report.UpdatesConfigured;
                 switchBox.Visible = installed && !showUpgrade && model.Report.UpdatesConfigured; switchBox.Enabled = model.CanSwitch; switchBox.Checked = model.UpdatesOn;
                 uninstallText.Visible = confirmingUninstall; uninstallText.SetText(Texts.UninstallAskFor(model.Report?.ClientPath));
                 deleteSaves.Visible = confirmingUninstall; uninstallButtons.Visible = confirmingUninstall;
                 bool free = !confirmingUninstall && !showUpgrade;
-                play.Enabled = model.CanPlay && free; rollback.Visible = model.CanRollback || (installed && (!string.IsNullOrEmpty(model.Report.PreviousVersion) || model.Report.ClientBackupRestorable)); rollback.Enabled = model.CanRollback && free;
+                play.Enabled = model.CanPlay && free; rollback.Text = model.RollbackButtonText; rollback.Visible = model.CanRollback || (installed && (!string.IsNullOrEmpty(model.Report.PreviousVersion) || model.Report.ClientBackupRestorable)); rollback.Enabled = model.CanRollback && free;
+                returnToStable.Visible = installed && free && model.ShowSeparateReturnToStable; if (model.StableReturnVersion != null) returnToStable.Text = Texts.ReturnToStableText(model.StableReturnVersion); returnToStable.Enabled = model.CanReturnToStable && free;
+                installFromFile.Visible = installed && free && model.Report.UpdatesConfigured; installFromFile.Enabled = model.CanInstallFromFile && free;
                 upgradeClient.Visible = installed && free; upgradeClient.Enabled = model.CanUpgradeClient && free;
                 deleteClientBackup.Visible = model.HasClientBackup; deleteClientBackup.Text = Texts.DeleteClientBackupText(model.ClientBackupBytes); deleteClientBackup.Enabled = model.CanDeleteClientBackup && free;
-                restore.Visible = model.OffersBackup; restore.Enabled = model.CanRestoreBackup && free;
+                restore.Text = model.RestoreBackupButtonText; restore.Visible = model.OffersBackup; restore.Enabled = model.CanRestoreBackup && free;
                 backupSaves.Visible = installed && free; backupSaves.Enabled = model.CanBackupSaves && free;
                 restoreSaves.Visible = installed && free; restoreSaves.Enabled = model.CanRestoreSaves && free;
                 steamDeck.Visible = installed && free; steamDeck.Enabled = model.CanDeploySteamDeck && free;
@@ -322,12 +362,15 @@ namespace SoloStone
                 uninstall.Visible = installed && !showUpgrade; uninstall.Enabled = model.CanUninstall && free;
                 play.Visible = !showUpgrade && model.Phase != LauncherPhase.NotInstalled;
             } finally { updating = false; }
+            bool showRestore = model.OffersBackup;
             stack.PerformLayout();
+            if (showRestore && !wasOfferingBackup) stack.ScrollControlIntoView(restore);
+            wasOfferingBackup = showRestore;
         }
         protected override void Dispose(bool disposing) {
             if (disposing) { skipUpdate.Dispose(); applying?.Dispose(); upgrading?.Dispose(); }
             base.Dispose(disposing);
-            if (disposing) { updateStatusFont?.Dispose(); updateOfferFont?.Dispose(); }
+            if (disposing) { updateStatusFont?.Dispose(); updateOfferFont?.Dispose(); playtestFont?.Dispose(); restoreFont?.Dispose(); }
         }
     }
 }

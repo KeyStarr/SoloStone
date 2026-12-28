@@ -14,6 +14,7 @@ internal static class NativeSecretHelper
     private static List<SecretRow> rows = new List<SecretRow>();
     private static GUIStyle title;
     private static int styleSize;
+    private static int styleFontVersion;
     private static Texture2D back, edge;
     private static BepInEx.Logging.ManualLogSource log;
 
@@ -114,10 +115,12 @@ internal static class NativeSecretHelper
 
     private static void Styles(int size)
     {
-        if (title != null && styleSize == size) return;
+        int fontVersion = MatchOverlay.FontVersion();
+        if (title != null && styleSize == size && styleFontVersion == fontVersion) return;
         back = back ?? Solid(new Color(.05f, .06f, .09f, .92f));
         edge = edge ?? Solid(new Color(.78f, .64f, .36f, .95f));
         title = MatchOverlay.Label(size, new Color(1f, .85f, .5f));
         styleSize = size;
+        styleFontVersion = fontVersion;
     }
 }

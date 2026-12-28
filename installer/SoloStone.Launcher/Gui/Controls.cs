@@ -103,7 +103,7 @@ namespace SoloStone
             }
         }
         public static Button Button(string name, string text) {
-            var b = new Button { Name = name, Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, UseVisualStyleBackColor = true, Padding = new Padding(10, 2, 10, 2), MinimumSize = new Size(96, 28) };
+            var b = new Button { Name = name, Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, UseVisualStyleBackColor = true, UseMnemonic = false, Padding = new Padding(10, 2, 10, 2), MinimumSize = new Size(96, 28) };
             return b;
         }
         public static CheckBox Check(string name, string text) => new CheckBox { Name = name, Text = text, AutoSize = true };

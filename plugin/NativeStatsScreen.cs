@@ -84,12 +84,14 @@ internal static class NativeStatsScreen
     // Drawing. Sizes are shares of the screen height, like the deck tracker's.
     private static GUIStyle title, heading, body, small, rate, button, hidden;
     private static int styleLine;
+    private static int styleFontVersion;
     private static Texture2D backdrop, panel, border, rowFill, rowSelected, chip;
     private static readonly Color Gold = new Color(.86f, .7f, .36f);
 
     private static void Styles(int line)
     {
-        if (title != null && styleLine == line) return;
+        int fontVersion = MatchOverlay.FontVersion();
+        if (title != null && styleLine == line && styleFontVersion == fontVersion) return;
         backdrop = backdrop ?? Solid(new Color(0f, 0f, 0f, .62f));
         panel = panel ?? Solid(new Color(.06f, .07f, .1f, .97f));
         border = border ?? Solid(Gold);
@@ -104,6 +106,7 @@ internal static class NativeStatsScreen
         button = Label(Mathf.RoundToInt(line * .7f), Color.white);
         hidden = new GUIStyle();
         styleLine = line;
+        styleFontVersion = fontVersion;
     }
 
     // Called from OfflineProbe.OnGUI.
@@ -112,32 +115,35 @@ internal static class NativeStatsScreen
         if (!open) return;
         try
         {
-            float h = Screen.height, w = Screen.width, line = h * NativeMatchTracker.TextShare;
-            Styles(Mathf.Max(8, Mathf.RoundToInt(line)));
-            var current = Event.current;
-            GUI.DrawTexture(new Rect(0, 0, w, h), backdrop);
-            float pw = Mathf.Min(w * .94f, h * 1.8f), ph = h * .86f, px = (w - pw) / 2, py = (h - ph) / 2, pad = line * .8f;
-            var frame = new Rect(px, py, pw, ph);
-            GUI.DrawTexture(frame, panel);
-            Outline(frame, Mathf.Max(2f, line * .08f));
-            Text(new Rect(px + pad, py + pad * .6f, pw, line * 1.6f), "Deck Stats", title, Align.Left);
-            var close = new Rect(px + pw - pad - line * 4.2f, py + pad * .7f, line * 4.2f, line * 1.4f);
-            if (Button(close, NativeStrings.Get("GLOBAL_BUTTON_CLOSE", "Close"))) { Close("close button"); return; }
-
-            float top = py + pad * .6f + line * 2.1f, bottom = py + ph - pad;
-            if (book == null || book.Count == 0)
+            MatchOverlay.WithLocalizedFont(() =>
             {
-                Text(new Rect(px + pad, top, pw - pad * 2, line * 1.4f), "No finished games yet. Play a match and your decks show up here.", body, Align.Left);
-                return;
-            }
-            selected = Mathf.Clamp(selected, 0, book.Count - 1);
-            var list = new Rect(px + pad, top, pw * .27f, bottom - top);
-            var detail = new Rect(list.xMax + pad, top, px + pw - pad - list.xMax - pad, bottom - top);
-            bool listTap = HandleScroll(current, list, detail, line);
-            DeckList(list, line, listTap);
-            Detail(detail, book[selected], line);
-            DrawScrollbar(list, listScroll, listHeight, line);
-            DrawScrollbar(detail, detailScroll, detailHeight, line);
+                float h = Screen.height, w = Screen.width, line = h * NativeMatchTracker.TextShare;
+                Styles(Mathf.Max(8, Mathf.RoundToInt(line)));
+                var current = Event.current;
+                GUI.DrawTexture(new Rect(0, 0, w, h), backdrop);
+                float pw = Mathf.Min(w * .94f, h * 1.8f), ph = h * .86f, px = (w - pw) / 2, py = (h - ph) / 2, pad = line * .8f;
+                var frame = new Rect(px, py, pw, ph);
+                GUI.DrawTexture(frame, panel);
+                Outline(frame, Mathf.Max(2f, line * .08f));
+                Text(new Rect(px + pad, py + pad * .6f, pw, line * 1.6f), "Deck Stats", title, Align.Left);
+                var close = new Rect(px + pw - pad - line * 4.2f, py + pad * .7f, line * 4.2f, line * 1.4f);
+                if (Button(close, NativeStrings.Get("GLOBAL_BUTTON_CLOSE", "Close"))) { Close("close button"); return; }
+
+                float top = py + pad * .6f + line * 2.1f, bottom = py + ph - pad;
+                if (book == null || book.Count == 0)
+                {
+                    Text(new Rect(px + pad, top, pw - pad * 2, line * 1.4f), "No finished games yet. Play a match and your decks show up here.", body, Align.Left);
+                    return;
+                }
+                selected = Mathf.Clamp(selected, 0, book.Count - 1);
+                var list = new Rect(px + pad, top, pw * .27f, bottom - top);
+                var detail = new Rect(list.xMax + pad, top, px + pw - pad - list.xMax - pad, bottom - top);
+                bool listTap = HandleScroll(current, list, detail, line);
+                DeckList(list, line, listTap);
+                Detail(detail, book[selected], line);
+                DrawScrollbar(list, listScroll, listHeight, line);
+                DrawScrollbar(detail, detailScroll, detailHeight, line);
+            });
         }
         catch (Exception error)
         {

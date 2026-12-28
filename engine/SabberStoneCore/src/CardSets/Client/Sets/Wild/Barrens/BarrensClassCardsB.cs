@@ -432,7 +432,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Barrens
                         new CustomTask((g, c, s, t, stack) =>
                         {
                             if (t is Minion m && m.Zone == c.Opponent.BoardZone && !m.Untouchable)
-                                Generic.TransformBlock(c, Cards.FromId("hexfrog"), m);
+                                Generic.TransformBlock(m.Controller, Cards.FromId("hexfrog"), m);
                         }))
                 };
             });

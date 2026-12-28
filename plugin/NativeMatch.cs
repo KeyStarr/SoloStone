@@ -370,6 +370,7 @@ public sealed class NativeMatch
     // CardDef.m_TriggerEffectDefs slots (data/fx/start-of-game-trigger-slots-37.0.0.254477.tsv). Retail calibration:
     // the reveal uses index = trigger count (out of range, no VFX) and the 968 effect the first StartOfGameSpell slot.
     // -1 keeps the trigger VFX off where no StartOfGameSpell slot exists. Mug'Zee's effect slot depends on its branch.
+    private const int StartOfGameLoadoutBigCardMs = 2200;
     private static readonly Dictionary<string, (int Reveal, int Effect)> StartOfGameEffectSlots =
         new Dictionary<string, (int, int)>(StringComparer.Ordinal) {
             ["JAIL_800"] = (10, 0), ["JAIL_384"] = (3, 1), ["EDR_000"] = (4, 0),
@@ -1200,6 +1201,24 @@ public sealed class NativeMatch
                 foreach (var card in game.Player1.DeckZone.ToArray())
                     premiums[card.Id] = 1;
         }
+        else if (premiums != null && ActiveEncounter?.ReplacesPlayerDeck == true && ActiveEncounter.PlayerDeckPremiums != null)
+        {
+            var byCard = new Dictionary<string, Queue<int>>(StringComparer.Ordinal);
+            var deckIds = ActiveEncounter.PlayerDeck;
+            var deckPrems = ActiveEncounter.PlayerDeckPremiums;
+            for (int i = 0; i < deckIds.Count && i < deckPrems.Count; i++)
+            {
+                string key = PremiumLookupCardId(EngineCards.FromId(deckIds[i]));
+                if (key == null) continue;
+                if (!byCard.TryGetValue(key, out var queue))
+                    byCard[key] = queue = new Queue<int>();
+                queue.Enqueue(deckPrems[i]);
+            }
+            foreach (var card in game.Player1.DeckZone.ToArray())
+                if (byCard.TryGetValue(PremiumLookupCardId(card.Card), out var copies) && copies.Count > 0
+                    && copies.Dequeue() is int premium && premium != 0)
+                    premiums.Add(card.Id, premium);
+        }
         else if (premiums != null && premiumDeckCards != null)
         {
             var byCard = premiumDeckCards.GroupBy(card => card.Id, StringComparer.Ordinal)
@@ -1956,7 +1975,9 @@ public sealed class NativeMatch
         && tags.TryGetValue((int)GameTag.GHOSTLY, out int ghostly) && ghostly != 0;
 
     // Read-only, for the deck tracker's header (NativeMatchTracker): the name of the deck the player chose.
-    internal string PlayerDeckName => activeEncounter?.ReplacesPlayerDeck == true ? "Dungeon Run" : playerDeck?.Name;
+    internal string PlayerDeckName => activeEncounter?.ReplacesPlayerDeck == true
+        ? (string.IsNullOrWhiteSpace(activeEncounter.PlayerDeckName) ? "Dungeon Run" : activeEncounter.PlayerDeckName)
+        : playerDeck?.Name;
 
     // Read-only, for the turn countdown (NativeTurnClock): the time left on the deadline TickTurnTimer enforces for the current
     // turn, the player's or the NPC's, held still while the NPC clock is paused for a player choice. False between turns,
@@ -4204,6 +4225,18 @@ public sealed class NativeMatch
                 } };
                 packet.List.Add(historySource);
                 TrackVisibility(historySource);
+                if (sogSource[SabberStoneCore.Actions.StartOfGameRules.Loadout] == 1
+                    && StartOfGameSlots(sogSource, sogIdentity.Name).Effect < 0
+                    && clientTransportCards.TryGetValue(sog.Source, out string shownCard) && shownCard.Length > 0)
+                {
+                    var showBigCard = new PowerHistoryData { MetaData = new PegasusGame.PowerHistoryMetaData {
+                        Type = (HistoryMeta.Type)SabberStoneCore.Enums.MetaDataType.SHOW_BIG_CARD,
+                        Data = 0,
+                        Info = new List<int> { sog.Source, StartOfGameLoadoutBigCardMs }
+                    } };
+                    packet.List.Add(showBigCard);
+                    TrackVisibility(showBigCard);
+                }
                 startOfGameBody = packet.List.Count;
                 continue;
             }

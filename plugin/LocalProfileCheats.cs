@@ -119,7 +119,7 @@ public sealed partial class LocalProfile
             foreach (var card in supportedCheatCards.Value.Where(card => !LocalDecks.HiddenClassicCard(card.Id)))
             {
                 int count = Playset(card.Id);
-                if (LocalCardCatalog.IsCore(card.Id))
+                if (LocalCoreProgression.ById.ContainsKey(card.Id))
                 {
                     var grant = next.CoreGrants.SingleOrDefault(row => row.Id == card.Id);
                     if (grant == null) next.CoreGrants.Add(new LocalCardCount { Id = card.Id, Count = count });

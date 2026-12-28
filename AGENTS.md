@@ -20,6 +20,7 @@ For people and coding agents alike. Be direct and brief.
   there, not card by card. Copies drift: before #216, skipping Untouchable minions was written into some cards and
   missing from others.
 - **Single-player saves:** Profile and save validation is only for catching corruption, schema bugs, and impossible client crashes — do not add anti-cheat or anti-tampering checks against players editing their own local saves.
+- **UI strings (`data/ui-strings/`):** SoloStone ships translations for all 14 game languages (`GameLanguage.Locales`). Whenever you add, remove, or meaningfully change a player-facing UI string or key in `enUS.json` (or any other locale file), update all 14 locale files in the same PR — preserving exact placeholders, numeric-only `save.delete.date` for non-`enUS` locales, count-neutral Slavic phrasing for `ruRU`/`plPL`, and popup/credits line budgets — and verify with `python3 tests/run.py --suite deck-ui`.
 
 ## Branches, commits and pull requests
 
@@ -27,8 +28,9 @@ For people and coding agents alike. Be direct and brief.
 - Open a pull request. A maintainer reviews it, CI (`tests`, `scan`) must be green, and it is squash-merged.
   Run the scan before you push: `python3 tools/release_scan.py --source . --skip-git --allow-no-private-config --strict --trust-public-rules --public-rules tools/release_scan.public.json`.
 - Contributions to `plugin/` and `installer/` come with the permission in `LICENSE-ADDITIONAL-PERMISSION.md`; see [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
-- Commit under your own name and an email you are happy to have public. Never rewrite published history, force-push,
-  or skip the checks (`--no-verify`).
+- Commit under your own name and an email you are happy to have public. Do not include AI/LLM author identities,
+  `Co-Authored-By:` or session trailers, or AI/LLM sign-off / "Generated with ..." footers in commits or pull request
+  descriptions. Never rewrite published history, force-push, or skip the checks (`--no-verify`).
 
 ## Hard rules
 

@@ -511,6 +511,8 @@ namespace SabberStoneCore.Model
         private void RecordTransfer(IPlayable card)
         {
             var scope=_transfer;if(scope==null || scope.Card.Id!=card.Id || scope.FromController==card.Controller.Id) return;
+            if (Store.IsProjected && (card is Unknown || string.IsNullOrEmpty(card.Card?.Id)))
+                throw new NotSupportedException("Private historical card definition is unavailable in a fair view.");
             Store.Append(new CardTransferredFact(Seq,Turn,card.Controller.Id,Active,card.Id,Store.Definition(card.Card),card.Card,Original(card),
                 Store.NextOperation++,scope.FromController,scope.FromZone,scope.Source?.Id??0,scope.Source?.Controller?.Id??0,
                 CastId(scope.Source as IPlayable),_game.Resolution.Current.SequenceId));

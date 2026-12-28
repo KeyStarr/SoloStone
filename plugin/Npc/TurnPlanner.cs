@@ -30,6 +30,8 @@ internal sealed class TurnLine
     internal double? RefutedValue; // What the first world that stops this win leaves us with.
     internal double SettledValue => ValueBeforeReply ?? Value;
     private string effectsKey, combatKey, attacksKey, survivorsKey, combatOutcomeKey;
+    private bool? needsActualReplay;
+    internal bool NeedsActualReplay => needsActualReplay ?? (needsActualReplay = State.MayNeedActualReplay).Value;
     private int[] handIds;
     private string handCommitment;
     internal string HandCommitment => handCommitment ?? (handCommitment = TurnPlannerJob.HandCommitment(
@@ -111,7 +113,7 @@ internal sealed class TurnLine
     internal void Release(bool keepPublicKey = false, bool keepCombatKey = false)
     {
         if (state == null || Origin == null) return;
-        _ = EffectsKey; _ = HandIds; boardCount = BoardCount;
+        _ = EffectsKey; _ = HandIds; _ = NeedsActualReplay; boardCount = BoardCount;
         if (keepPublicKey) _ = PublicKey;
         if (keepCombatKey) { _ = CombatKey; _ = CombatOutcomeKey; _ = HandCommitment; }
         state = null; parent = Origin;
@@ -581,6 +583,10 @@ internal sealed class TurnBeam : INodeJob
         if (plan == null) return score;
         var source = f.Own.Hand.Concat(f.Own.Board).Concat(f.Own.Locations).FirstOrDefault(c => c.EntityId == a.Source);
         if (source != null && a.Type == PlayerTaskType.PLAY_CARD && QuestValue.IsQuest(source.CardId)) score += 40;
+        if (a.Type == PlayerTaskType.HERO_POWER && f.Own.HeroPower.CardId == "ULD_291p"
+            && f.Own.Hand.Any(c => !c.Unknown && c.Type == CardType.MINION && Cards.FromId(c.CardId)[GameTag.BATTLECRY] != 0
+                && c.Cost + f.Own.HeroPower.Cost <= f.Own.Mana))
+            score += 25;
         if (source != null && plan.Roles(source.CardId, CardRole.Fire | CardRole.DamageEnabler)) score += 20;
         if (source != null && source.CardId == "CATA_584" && a.Type != PlayerTaskType.PLAY_CARD) score -= 20;
         if (source != null && a.Type == PlayerTaskType.PLAY_CARD && source.Type == CardType.MINION
@@ -630,10 +636,11 @@ public sealed class TurnPlannerJob : INodeJob
     private readonly FairBotState root;
     private readonly NpcProfile profile;
     private readonly DeckPlanEvaluator evaluator;
-    private readonly int seed, cap, verificationReserve;
+    private readonly int seed, cap;
+    private int verificationReserve;
     private int replyLimit, normalReplyLimit, replyNodes, perReplyAllowance, replyK;
     // starved-replies: capped below the tier's finalists, so samples and finalists are refitted to what the own beam left.
-    private readonly bool refit;
+    private readonly bool rootNeedsReplay, canRefit, refit;
     private bool refitted;
     private int repliesFrom;
     private List<TurnLine> refills;
@@ -674,36 +681,40 @@ public sealed class TurnPlannerJob : INodeJob
     public TurnPlannerJob(FairBotState state, NpcProfile profile, DeckPlan plan, int seed, int cap, IEnumerable<string> publiclyPlayed, GoldenPublicInputs inputs = null,
         BotAction firstAction = null, IEnumerable<int> heldSources = null, bool comparePass = false)
     {
-        this.comparePass = comparePass; forced = firstAction != null; root = state; this.profile = profile; evaluator = new DeckPlanEvaluator(plan, profile.Budget.Brain) { RecurringValue = profile.Fixes.On("recurring-value"), ZeroDoomed = profile.Fixes.On("doomed-minions"), DeathFixes = profile.Fixes, TriggerFixes = profile.Fixes, OwnDeckValue = profile.Fixes.On("own-deck-value") }; this.seed = seed;
+        this.comparePass = comparePass; forced = firstAction != null; root = state; this.profile = profile; evaluator = DeckPlanEvaluator.ForProfile(plan, profile); this.seed = seed;
         soulPyre = BossTurnRules.HasSoulPyre(state.Facts.Own);
         this.cap = Math.Max(1, cap); played = (publiclyPlayed ?? Enumerable.Empty<string>()).ToArray();
         evaluator.SetOpponentEvidence(state.ReplyClass, played);
         if (evaluator.TriggerValue) evaluator.SetTriggerEvidence(state.OwnEvidence, state.OpponentEvidence);
+        rootNeedsReplay = state.MayNeedActualReplay || state.Facts.Own.Hand.Any(c => !c.Unknown && c.CardId == "TSC_032");
+        // Share a full longest-witness reservation across finalists; unused beam/sample nodes refill it.
+        // Reserving the worst witness for every hand would erase master finalist diversity on quiet boards.
+        // The hard scheduler cap can leave later replies unfinished; only completed replies enter ranking.
+        verificationReserve = ReplyModel.VerificationAllowance(ReplyModel.WitnessLimit(profile.Budget.ReplyR, rootNeedsReplay));
         // The opponent model keeps its full strength R on every replan: a smaller allowance scores fewer
         // finalists instead of a weaker reply, which would otherwise make late-turn overextension look safe.
-        int reserve = this.cap * 2 / 3, perLeaf = ReplyModel.SearchAllowance(profile.Budget.ReplyK, profile.Budget.ReplyR, state.HasOwnSecrets);
+        int reserve = this.cap * 2 / 3, perLeaf = ReplyModel.SearchAllowance(profile.Budget.ReplyK, profile.Budget.ReplyR, rootNeedsReplay);
+        int fitBudget = this.cap * 3 / 4 - verificationReserve - 2;
+        int initialBudget = rootNeedsReplay ? fitBudget : this.cap - 3;
         // An extra hold comparison is admitted like a normal finalist: search allowance, verification from the shared reserve.
         perReplyAllowance = perLeaf;
         // The two-thirds share buys reply search; settlement gets its own reservation from the remaining nodes.
         replyLimit = Math.Min(profile.Budget.ReplyL, Math.Max(0, (reserve - 2) / (profile.Budget.ReplyK * profile.Budget.ReplyR + 3)));
-        replyLimit = Math.Min(replyLimit, Math.Max(0, (this.cap - 3) / perLeaf));
-        if (replyLimit == 0 && this.cap - 2 - perLeaf >= this.cap / 4) replyLimit = 1;
+        replyLimit = Math.Min(replyLimit, Math.Max(0, initialBudget / perLeaf));
+        if (replyLimit == 0 && (rootNeedsReplay ? perLeaf <= fitBudget : this.cap - 2 - perLeaf >= this.cap / 4)) replyLimit = 1;
         if (GoldenAblation.NoReply) replyLimit = 0;
         // A pass and a real continuation must both receive the tier's full reply search.
         if (comparePass && !GoldenAblation.NoReply && profile.Budget.ReplyL > 0) replyLimit = Math.Max(2, replyLimit);
         replyNodes = replyLimit == 0 ? 0 : profile.Budget.ReplyR;
-        // Share a full longest-witness reservation across finalists; unused beam/sample nodes refill it.
-        // Reserving the worst witness for every hand would erase master finalist diversity on quiet boards.
-        // The hard scheduler cap can leave later replies unfinished; only completed replies enter ranking.
-        verificationReserve = ReplyModel.VerificationAllowance(ReplyModel.WitnessLimit(profile.Budget.ReplyR, state.HasOwnSecrets));
         replyK = profile.Budget.ReplyK;
         // Pass validation and mistake pricing (firstAction) compare two arms: both keep the same samples at any cap.
-        refit = !comparePass && firstAction == null && !GoldenAblation.NoReply && profile.Fixes.On("starved-replies") && replyLimit < profile.Budget.ReplyL;
+        canRefit = !comparePass && firstAction == null && !GoldenAblation.NoReply && profile.Fixes.On("starved-replies");
+        refit = canRefit && replyLimit < profile.Budget.ReplyL;
         if (refit && replyLimit < Math.Min(ComparisonFinalists, profile.Budget.ReplyL)) {
             // Plan the own beam's share as usual, three quarters at most for replies; a tier reply at this cap only prices the leader.
-            var fit = FitReplies(this.cap * 3 / 4 - verificationReserve - 2, profile.Budget, state.HasOwnSecrets);
+            var fit = FitReplies(fitBudget, profile.Budget, rootNeedsReplay);
             replyK = fit.K; replyLimit = fit.Finalists;
-            perLeaf = perReplyAllowance = ReplyModel.SearchAllowance(replyK, profile.Budget.ReplyR, state.HasOwnSecrets);
+            perLeaf = perReplyAllowance = ReplyModel.SearchAllowance(replyK, profile.Budget.ReplyR, rootNeedsReplay);
             replyNodes = replyLimit == 0 ? 0 : profile.Budget.ReplyR;
         }
         normalReplyLimit = replyLimit;
@@ -718,7 +729,7 @@ public sealed class TurnPlannerJob : INodeJob
         beam = new TurnBeam(state, score, own, GoldenAblation.OwnBeamWidth > 0 ? GoldenAblation.OwnBeamWidth : profile.Budget.OwnBeamWidth, false, evaluator, inputs, profile.Budget.Dedupe,
             profile.Budget.Brain != null && profile.Budget.Brain.Prune, firstAction, heldSources,
             (normalReplyLimit > 2 || soulPyre && normalReplyLimit == 2
-                || refit && this.cap >= (soulPyre ? 2 : 3) * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, state.HasOwnSecrets) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"), profile.Arena);
+                || refit && this.cap >= (soulPyre ? 2 : 3) * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, rootNeedsReplay) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"), profile.Arena);
         Result = new PlannedTurn { Value = state.Evaluate(evaluator), Stop = SearchStop.Nodes };
     }
     // Fewer samples of an unchanged reply beat no reply: K4/R160 agreed with K14 on the diagnosed position, and K1 swung
@@ -738,11 +749,20 @@ public sealed class TurnPlannerJob : INodeJob
         var budget = profile.Budget;
         repliesFrom = steps;
         bool choice = beam.ScoredLeaves.Skip(1).Any(), acts = beam.ScoredLeaves.Any(n => n.Actions.Any(a => a.Type != PlayerTaskType.END_TURN));
-        if (replyK == budget.ReplyK && normalReplyLimit >= Math.Min(ComparisonFinalists, budget.ReplyL) && choice && acts) return;
+        bool needsReplay = rootNeedsReplay || beam.ScoredLeaves.Any(n => n.NeedsActualReplay);
+        if (needsReplay)
+            verificationReserve = ReplyModel.VerificationAllowance(ReplyModel.WitnessLimit(budget.ReplyR, true));
+        int needed = normalReplyLimit * ReplyModel.SearchAllowance(replyK, budget.ReplyR, needsReplay) + verificationReserve;
+        if (replyK == budget.ReplyK && normalReplyLimit >= Math.Min(ComparisonFinalists, budget.ReplyL) && choice && acts
+            && (!(needsReplay && !rootNeedsReplay) || needed <= cap - steps))
+        {
+            perReplyAllowance = ReplyModel.SearchAllowance(replyK, budget.ReplyR, needsReplay);
+            return;
+        }
         // This step counts in steps, so a beam that used exactly its share leaves the planned replies.
-        var fit = choice && acts ? FitReplies(cap - steps - verificationReserve, budget, root.HasOwnSecrets) : (K: budget.ReplyK, Finalists: 0);
+        var fit = choice && acts ? FitReplies(cap - steps - verificationReserve, budget, needsReplay) : (K: budget.ReplyK, Finalists: 0);
         replyK = fit.K;
-        perReplyAllowance = ReplyModel.SearchAllowance(replyK, budget.ReplyR, root.HasOwnSecrets);
+        perReplyAllowance = ReplyModel.SearchAllowance(replyK, budget.ReplyR, needsReplay);
         normalReplyLimit = replyLimit = fit.Finalists;
         replyNodes = replyLimit == 0 ? 0 : budget.ReplyR;
     }
@@ -754,12 +774,23 @@ public sealed class TurnPlannerJob : INodeJob
     {
         if (!refit || refills == null || scored.Count >= profile.Budget.ReplyL) return false;
         var next = refills.FirstOrDefault(n => !leaves.Contains(n));
-        if (next == null || cap - steps - verificationReserve < next.RebuildNodes + perReplyAllowance + 1) return false;
+        if (next == null) return false;
+        bool nextReplay = next.NeedsActualReplay;
+        int nextAllowance = ReplyModel.SearchAllowance(replyK, replyNodes, nextReplay);
+        int nextVerify = Math.Max(verificationReserve, ReplyModel.VerificationAllowance(ReplyModel.WitnessLimit(replyNodes, nextReplay)));
+        if (cap - steps - nextVerify < next.RebuildNodes + nextAllowance + 1) return false;
         if (scored.Count >= ComparisonFinalists && profile.Fixes.On("replan-reserve") && cap < profile.Budget.PlanNodes
             && steps + (steps - repliesFrom) / scored.Count > ExtraFinalistShare * cap
             && TurnLine.Rank(scored).First().Actions.Count(a => a.Type != PlayerTaskType.END_TURN) > 1) return false;
         leaves.Add(next); ObserveLeaf?.Invoke(next, "shortlisted");
         return true;
+    }
+    private bool ShouldRefit()
+    {
+        if (refitted) return false;
+        if (refit) { refitted = true; return true; }
+        refitted = true;
+        return canRefit && !rootNeedsReplay && beam.ScoredLeaves.Any(n => n.NeedsActualReplay);
     }
     public void StepNode()
     {
@@ -772,8 +803,8 @@ public sealed class TurnPlannerJob : INodeJob
             beam.StepNode();
             if (beam.IsDone && beam.ScoredLeaves.Any(n => n.Value >= 999000)) { Finish(); return; }
         }
-        else if (refit && !refitted) {
-            refitted = true; Refit();
+        else if (ShouldRefit()) {
+            Refit();
             if (replyLimit == 0) { Finish(); return; }
         }
         else if (replyLimit == 0) { Finish(); return; }
@@ -868,7 +899,7 @@ public sealed class TurnPlannerJob : INodeJob
                     // shared reserve (NodeAllowance adds a per-sample worst-case witness since 4a1a88d4, ~2.5x at master).
                     // An unadmitted, never-priced line must not stay a finalist.
                     if (index >= normalReplyLimit && cap - steps < finalist.RebuildNodes +
-                        ReplyModel.SearchAllowance(replyK, replyNodes, root.HasOwnSecrets)) {
+                        ReplyModel.SearchAllowance(replyK, replyNodes, finalist.NeedsActualReplay)) {
                         leaves.RemoveAt(index); StartSurvivalOverrides();
                         return;
                     }
@@ -980,6 +1011,7 @@ public sealed class TurnPlannerJob : INodeJob
             .ThenByDescending(n => n.Preference).ThenByDescending(n => n.TurnFace).ThenBy(n => n.Actions.Count).ThenBy(n => n.Key, StringComparer.Ordinal)
             .FirstOrDefault(n => !tested.Contains(n.Key));
         if (next == null) return false;
+        if (steps + next.RebuildNodes + ReplyModel.SearchAllowance(replyK, replyNodes, next.NeedsActualReplay) + 1 > cap) return false;
         leaves.Add(next); ObserveLeaf?.Invoke(next, "shortlisted"); return true;
     }
     // Read-only progress view for "hover while thinking": reply finalists or the checked defensive escape, otherwise
@@ -1165,7 +1197,7 @@ public sealed class TurnPlannerJob : INodeJob
     private SpareSpells spare;
     private IEnumerable<bool> ScoreSpare(TurnLine line)
     {
-        if (cap - steps < ReplyModel.NodeAllowance(replyK, replyNodes, root.HasOwnSecrets)) { yield return false; yield break; }
+        if (cap - steps < ReplyModel.NodeAllowance(replyK, replyNodes, line.NeedsActualReplay)) { yield return false; yield break; }
         foreach (bool done in ScoreReplies(line)) yield return done;
     }
     // Often the search already scored the turn that stops after the draw. Otherwise the cap ends this scoring: the turn stays as it is.

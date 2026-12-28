@@ -39,15 +39,44 @@ public sealed partial class DeckPlanEvaluator
     // ownTurnStarted: the reply is over, so the bot already has the crystal of the turn it waited for.
     private double WaitingValue(FairPlayer own, FairPlayer enemy, IReadOnlyList<FairCard> hand, bool ownTurnStarted)
     {
-        double breaker = 0; int mana = 0;
+        double breaker = 0, holds = 0; int mana = 0;
+        bool hasSelfDmg = false, hasBigSpell = false, hasSkyla = false;
+        int minSelfDmgCost = int.MaxValue;
         for (int i = 0; i < hand.Count; i++) {
             if (hand[i].Unknown) continue;
-            var use = Use(hand[i].CardId);
+            string cid = hand[i].CardId;
+            if (cid == "VAC_419" || cid == "VAC_404" || cid == "VAC_404t1" || cid == "VAC_404t2") {
+                hasSelfDmg = true;
+                if (hand[i].Cost < minSelfDmgCost) minSelfDmgCost = hand[i].Cost;
+            }
+            if (cid == "WORK_063") hasSkyla = true;
+            if (hand[i].Type == CardType.SPELL && hand[i].Cost >= 6) hasBigSpell = true;
+        }
+        long ownLife = (long)own.Hero.Health + own.Hero.Armor;
+        for (int i = 0; i < hand.Count; i++) {
+            if (hand[i].Unknown) continue;
+            string cid = hand[i].CardId;
+            var use = Use(cid);
             // One weapon at a time: a second card of this kind waits for nothing more.
             if (use.BreaksWeapon) breaker = Math.Max(breaker, WeaponToBreak(own, enemy, use.DrawsForWeapon));
             mana += use.Mana;
+            // Full-heal reset (Reno Jackson): save while healthy and not facing lethal.
+            if (cid == "LOE_011" || cid == "CORE_LOE_011") {
+                int maxHp = Math.Max(30, Tag(own.Hero, GameTag.HEALTH));
+                if (own.Hero.Health > maxHp / 2 && ownLife > 16)
+                    holds += W.OwnLife * Math.Max(0, own.Hero.Health - 12);
+            }
+            // Adaptive wish (Zephrys): avoid burning on an empty early board.
+            else if (cid == "ULD_003" && own.BaseMana <= 4 && enemy.Board.Count == 0 && own.Hero.Health > 20)
+                holds += 18;
+            // Self-damage redirect combo (Aranna): wait when self-damage cannot yet follow this turn (or close to fatigue).
+            else if (cid == "VAC_501" && (hasSelfDmg && hand[i].Cost + minSelfDmgCost > own.Mana || !hasSelfDmg && own.DeckCount > 0 && own.DeckCount <= 5))
+                holds += 12;
         }
-        return WaitFade * breaker + (mana > 0 ? TemporaryMana(own, hand, mana, ownTurnStarted) : 0);
+        // Keep a Coin/0-cost spell when holding Portalmancer Skyla and a big spell.
+        if (hasSkyla && hasBigSpell && hand.Any(c => !c.Unknown && c.Type == CardType.SPELL && c.Cost == 0))
+            holds += 4.0;
+        return WaitFade * (breaker + holds) + (mana > 0 ? TemporaryMana(own, hand, mana, ownTurnStarted) : 0);
     }
 
     // Weapon destruction: the chance of a weapon worth destroying times what destroying it gains.
@@ -111,16 +140,18 @@ public sealed partial class DeckPlanEvaluator
     // The Coin and its like: how much better the hand's best plays get with the mana, on the next turn or the one after.
     private double TemporaryMana(FairPlayer own, IReadOnlyList<FairCard> hand, int extra, bool ownTurnStarted)
     {
+        int maxMana = Math.Max(10, own.MaxMana);
         int crystals = own.BaseMana + (ownTurnStarted ? 0 : 1);
-        int next = Math.Min(10, crystals) - (ownTurnStarted ? own.OverloadLocked : own.OverloadOwed), after = Math.Min(10, crystals + 1);
+        int next = Math.Min(maxMana, crystals) - (ownTurnStarted ? own.OverloadLocked : own.OverloadOwed), after = Math.Min(maxMana, crystals + 1);
         // best[m]: the most that m mana can add to the board from this hand.
         var best = new double[Math.Max(next, after) + extra + 1];
         for (int m = Math.Max(0, own.HeroPower?.Cost ?? int.MaxValue); m < best.Length; m++) best[m] = HeroPowerGain;
         // Extra mana never goes above the maximum, so it pays for more cards but not for a more expensive one.
-        int dearest = Math.Max(10, own.BaseMana);
+        int dearest = Math.Max(maxMana, own.BaseMana);
         for (int i = 0; i < hand.Count; i++) {
             var card = hand[i]; if (card.Unknown || card.Cost <= 0 || card.Cost > dearest || card.Cost >= best.Length) continue;
-            double gain = card.Type == CardType.MINION ? (Board(card) + PrintedDeath(card.CardId)) * k.OwnBoard - HandCard(card) * k.Hand : 0;
+            double gain = card.Type == CardType.MINION ? (Board(card) + PrintedDeath(card.CardId)) * k.OwnBoard - HandCard(card, own.BaseMana) * k.Hand
+                : card.Type == CardType.SPELL && Use(card.CardId).Mana == 0 ? Math.Min(6, card.Cost) * 0.9 : 0;
             if (gain <= 0) continue;
             for (int m = best.Length - 1; m >= card.Cost; m--) best[m] = Math.Max(best[m], best[m - card.Cost] + gain);
         }

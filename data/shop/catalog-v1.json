@@ -29,6 +29,42 @@
       "Description": "Five Wild cards with at least one Rare or better."
     },
     {
+      "Id": "pack-space",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "SPACE",
+      "Description": "Five The Great Dark Beyond cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-island-vacation",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "ISLAND_VACATION",
+      "Description": "Five Perils in Paradise cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-wonders",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "WONDERS",
+      "Description": "Five Caverns of Time cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-whizbangs-workshop",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "WHIZBANGS_WORKSHOP",
+      "Description": "Five Whizbang's Workshop cards with at least one Rare or better."
+    },
+    {
       "Id": "pack-wild-west",
       "Kind": "Pack",
       "Price": 100,
@@ -47,6 +83,15 @@
       "Description": "Five TITANS cards with at least one Rare or better."
     },
     {
+      "Id": "pack-battle-of-the-bands",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "BATTLE_OF_THE_BANDS",
+      "Description": "Five Festival of Legends cards with at least one Rare or better."
+    },
+    {
       "Id": "pack-return-of-the-lich-king",
       "Kind": "Pack",
       "Price": 100,
@@ -54,6 +99,51 @@
       "MaxQuantity": 50,
       "PackType": "RETURN_OF_THE_LICH_KING",
       "Description": "Five March of the Lich King cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-revendreth",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "REVENDRETH",
+      "Description": "Five Murder at Castle Nathria cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-the-sunken-city",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "THE_SUNKEN_CITY",
+      "Description": "Five Voyage to the Sunken City cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-alterac-valley",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "ALTERAC_VALLEY",
+      "Description": "Five Fractured in Alterac Valley cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-stormwind",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "STORMWIND",
+      "Description": "Five United in Stormwind cards with at least one Rare or better."
+    },
+    {
+      "Id": "pack-the-barrens",
+      "Kind": "Pack",
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 50,
+      "PackType": "THE_BARRENS",
+      "Description": "Five Forged in the Barrens cards with at least one Rare or better."
     },
     {
       "Id": "pack-darkmoon-faire",
@@ -5777,7 +5867,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-xl-blood-dk",
       "Format": "Wild",
-      "Description": "Start at 40 Health with Prince Renathal, climb past 60 with Vampiric Blood, clear everything with Corpse Explosion, and shred combos with Patchwerk."
+      "Description": "Outlast Wild aggro with 40 Health, Blood Boil, Soulstealer, Kil'jaeden, Zilliax Deluxe 3000, and E.T.C., Band Manager tech."
     },
     {
       "Id": "deck-wild-xl-blood-dk",
@@ -5788,7 +5878,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-xl-blood-dk",
       "Format": "Wild",
-      "Description": "Recipe plus missing Wild cards: Wild XL Renathal Blood DK"
+      "Description": "Recipe plus missing Wild cards: Wild XL Blood Control DK"
     },
     {
       "Id": "recipe-wild-odd-paladin",
@@ -5821,7 +5911,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-xl-reno-cariel-paladin",
       "Format": "Wild",
-      "Description": "40-HP Renathal Highlander Paladin featuring Lightforged Cariel's Immovable Object, both Renos, Zephrys, and High Priest Thekal."
+      "Description": "Forty singleton answers backed by Lightforged Cariel, Reno, Lone Ranger, Amitus, Sunsapper Lynessa, E.T.C., and Zilliax Deluxe 3000."
     },
     {
       "Id": "deck-wild-xl-reno-cariel-paladin",
@@ -5865,7 +5955,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-xl-reno-shudderwock",
       "Format": "Wild",
-      "Description": "40-HP Highlander Shaman blending Shudderwock, Hagatha, both Renos, Zephrys, Mutanus, Astalor, and Loatheb into an endless Battlecry engine."
+      "Description": "Highlander Battlecry toolbox pairing Turbulus, Birdwatching, Shudderblock, Golganneth, Doctor Holli'dae, and E.T.C. with Shudderwock."
     },
     {
       "Id": "deck-wild-xl-reno-shudderwock",
@@ -5887,7 +5977,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-xl-guff-ramp-druid",
       "Format": "Wild",
-      "Description": "Ramp to 20 Mana with Wildheart Guff and 40 Health with Prince Renathal, then bury opponents under Ultimate Infestation, Astalor, and N'Zoth."
+      "Description": "Ramp past 10 Mana with Wildheart Guff and New Heights into Eonar, Unkilliax, Hydration Station, Yogg-Saron, Unleashed, and E.T.C."
     },
     {
       "Id": "deck-wild-xl-guff-ramp-druid",
@@ -5997,7 +6087,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-xl-reno-warrior",
       "Format": "Wild",
-      "Description": "40-HP Highlander Warrior packed with Rokara, Dr. Boom, both Renos, Zephrys, Ancient Shieldbearer, and endless Armor removal."
+      "Description": "Hamm, the Hungry unlocks Druid ramp and Hydration Station for Deepminer Brann, Boomboss Tho'grun, Odyn, and Zilliax Deluxe 3000."
     },
     {
       "Id": "deck-wild-xl-reno-warrior",
@@ -6008,7 +6098,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-xl-reno-warrior",
       "Format": "Wild",
-      "Description": "Recipe plus missing Wild cards: Wild XL Reno Control Warrior"
+      "Description": "Recipe plus missing Wild cards: Wild XL Hamm Reno Warrior"
     },
     {
       "Id": "recipe-wild-odd-rogue",
@@ -6063,7 +6153,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-xl-reno-mage",
       "Format": "Wild",
-      "Description": "40-HP Highlander Mage packing Magister Dawngrasp, Frost Lich Jaina, Reno Lone Ranger, The Amazing Reno, Luna's Pocket Galaxy, and Kalecgos."
+      "Description": "Forty-card Highlander Mage chaining Ice Block, Solid Alibi, Rewind, Grand Magister Rommath, Norgannon, and E.T.C., Band Manager."
     },
     {
       "Id": "deck-wild-xl-reno-mage",
@@ -6107,7 +6197,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-xl-reno-tamsin-warlock",
       "Format": "Wild",
-      "Description": "40-HP Renathal Highlander Warlock combining Dreadlich Tamsin, Bloodreaver Gul'dan, Voidcaller Demons, both Renos, Zephrys, and Mutanus."
+      "Description": "Forty-card Renolock anchored by Sargeras, Symphony of Sins, Loken, Kil'jaeden, Reno, Lone Ranger, E.T.C., and Zilliax Deluxe 3000."
     },
     {
       "Id": "deck-wild-xl-reno-tamsin-warlock",
@@ -6823,6 +6913,864 @@
       "RecipeId": "wild-dmf-lifesteal-demon-hunter",
       "Format": "Wild",
       "Description": "Recipe plus missing Wild cards: Wild Lifesteal Demon Hunter"
+    },
+    {
+      "Id": "recipe-wild-dk-frost-burn",
+      "Kind": "Recipe",
+      "NativeId": 148,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dk-frost-burn",
+      "Format": "Wild",
+      "Description": "Freeze boards with Frostwyrm's Fury and duplicate cheap Frost spells with Lady Deathwhisper to close out games with burst."
+    },
+    {
+      "Id": "deck-wild-dk-frost-burn",
+      "Kind": "Deck",
+      "NativeId": 148,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dk-frost-burn",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Frostwyrm Burn DK"
+    },
+    {
+      "Id": "recipe-wild-dk-zerg-swarm",
+      "Kind": "Recipe",
+      "NativeId": 149,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dk-zerg-swarm",
+      "Format": "Wild",
+      "Description": "Flood the board with Zerglings, stack permanent buffs with Infestor, and close out with Kerrigan, Queen of Blades and Grave Strength."
+    },
+    {
+      "Id": "deck-wild-dk-zerg-swarm",
+      "Kind": "Deck",
+      "NativeId": 149,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dk-zerg-swarm",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Zerg Swarm DK"
+    },
+    {
+      "Id": "recipe-wild-dh-questline-giants",
+      "Kind": "Recipe",
+      "NativeId": 150,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dh-questline-giants",
+      "Format": "Wild",
+      "Description": "Race through Final Showdown by drawing piles of cards with Glide and Spectral Sight, slamming zero-cost Irebound Brutes and Wallopers."
+    },
+    {
+      "Id": "deck-wild-dh-questline-giants",
+      "Kind": "Deck",
+      "NativeId": 150,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dh-questline-giants",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Questline DH"
+    },
+    {
+      "Id": "recipe-wild-dh-deathrattle-starship",
+      "Kind": "Recipe",
+      "NativeId": 151,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dh-deathrattle-starship",
+      "Format": "Wild",
+      "Description": "Build Starship pieces with Shattershard Turret and Arkonite Defense Crystal, replay Deathrattles via Return Policy, then launch with The Exodar."
+    },
+    {
+      "Id": "deck-wild-dh-deathrattle-starship",
+      "Kind": "Deck",
+      "NativeId": 151,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dh-deathrattle-starship",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Starship DH"
+    },
+    {
+      "Id": "recipe-wild-druid-questline-attack",
+      "Kind": "Recipe",
+      "NativeId": 152,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-druid-questline-attack",
+      "Format": "Wild",
+      "Description": "Stack attack buffs through Lost in the Park, Groovy Cat, and Harmonic Mood, turning your Hero Power into relentless face pressure."
+    },
+    {
+      "Id": "deck-wild-druid-questline-attack",
+      "Kind": "Deck",
+      "NativeId": 152,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-druid-questline-attack",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Questline Druid"
+    },
+    {
+      "Id": "recipe-wild-druid-highlander-dragons",
+      "Kind": "Recipe",
+      "NativeId": 153,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-druid-highlander-dragons",
+      "Format": "Wild",
+      "Description": "Ramp with Splish-Splash Whelp to reach Wildheart Guff, Rheastrasza, Reno, Lone Ranger, and a flexible E.T.C., Band Manager toolbox."
+    },
+    {
+      "Id": "deck-wild-druid-highlander-dragons",
+      "Kind": "Deck",
+      "NativeId": 153,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-druid-highlander-dragons",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Reno Dragon Druid"
+    },
+    {
+      "Id": "recipe-wild-hunter-beast-combo",
+      "Kind": "Recipe",
+      "NativeId": 154,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-hunter-beast-combo",
+      "Format": "Wild",
+      "Description": "Discount massive Beasts with Harpoon Gun, draw your entire deck with Starving Buzzard, and burst with Tundra Rhino and Hydralodon."
+    },
+    {
+      "Id": "deck-wild-hunter-beast-combo",
+      "Kind": "Deck",
+      "NativeId": 154,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-hunter-beast-combo",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Beast Combo Hunter"
+    },
+    {
+      "Id": "recipe-wild-hunter-secret-tourist",
+      "Kind": "Recipe",
+      "NativeId": 155,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-hunter-secret-tourist",
+      "Format": "Wild",
+      "Description": "Pair Hunter Secrets and Product 9 with Ranger Gilly's Warrior Tourist toolkit, combining Secret replay with discounted Beasts from Mystery Egg and Patchwork Pals."
+    },
+    {
+      "Id": "deck-wild-hunter-secret-tourist",
+      "Kind": "Deck",
+      "NativeId": 155,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-hunter-secret-tourist",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Secret Tourist Hunter"
+    },
+    {
+      "Id": "recipe-wild-mage-questline-ignite",
+      "Kind": "Recipe",
+      "NativeId": 156,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-questline-ignite",
+      "Format": "Wild",
+      "Description": "Blast through Sorcerer's Gambit using First Flame, Flurry, and Incanter's Flow, then loop Ignite with Spell Damage."
+    },
+    {
+      "Id": "deck-wild-mage-questline-ignite",
+      "Kind": "Deck",
+      "NativeId": 156,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-questline-ignite",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Questline Ignite Mage"
+    },
+    {
+      "Id": "recipe-wild-mage-rainbow-sif",
+      "Kind": "Recipe",
+      "NativeId": 157,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-rainbow-sif",
+      "Format": "Wild",
+      "Description": "Cast spells from every school through Discovery of Magic and Wisdom of Norgannon, then drop Sif for a massive spell-damage finish."
+    },
+    {
+      "Id": "deck-wild-mage-rainbow-sif",
+      "Kind": "Deck",
+      "NativeId": 157,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-rainbow-sif",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Rainbow Sif Mage"
+    },
+    {
+      "Id": "recipe-wild-paladin-modern-libram",
+      "Kind": "Recipe",
+      "NativeId": 158,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-paladin-modern-libram",
+      "Format": "Wild",
+      "Description": "Discount Libram of Divinity and Libram of Faith with Interstellar Starslicer and Aldor cards, then reload with Lady Liadrin."
+    },
+    {
+      "Id": "deck-wild-paladin-modern-libram",
+      "Kind": "Deck",
+      "NativeId": 158,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-paladin-modern-libram",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Libram Paladin"
+    },
+    {
+      "Id": "recipe-wild-paladin-lynessa-tourist",
+      "Kind": "Recipe",
+      "NativeId": 159,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-paladin-lynessa-tourist",
+      "Format": "Wild",
+      "Description": "Bring Rogue Coin spells into Paladin with Sunsapper Lynessa, doubling Divine Brew, Holy Glowsticks, and Oh, Manager! for huge swings."
+    },
+    {
+      "Id": "deck-wild-paladin-lynessa-tourist",
+      "Kind": "Deck",
+      "NativeId": 159,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-paladin-lynessa-tourist",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Lynessa Tourist Paladin"
+    },
+    {
+      "Id": "recipe-wild-priest-xl-reno-shadow",
+      "Kind": "Recipe",
+      "NativeId": 160,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-priest-xl-reno-shadow",
+      "Format": "Wild",
+      "Description": "Combine Darkbishop Benedictus, Raza the Chained, and Shadowreaper Anduin with Reno, Lone Ranger and a flexible E.T.C. sideboard."
+    },
+    {
+      "Id": "deck-wild-priest-xl-reno-shadow",
+      "Kind": "Deck",
+      "NativeId": 160,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-priest-xl-reno-shadow",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild XL Reno Shadow Priest"
+    },
+    {
+      "Id": "recipe-wild-priest-overheal-hedanis",
+      "Kind": "Recipe",
+      "NativeId": 161,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-priest-overheal-hedanis",
+      "Format": "Wild",
+      "Description": "Draw your deck with Crimson Clergy and Fan Club, then burst down the enemy hero with Heartbreaker Hedanis and cheap healing."
+    },
+    {
+      "Id": "deck-wild-priest-overheal-hedanis",
+      "Kind": "Deck",
+      "NativeId": 161,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-priest-overheal-hedanis",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Overheal Priest"
+    },
+    {
+      "Id": "recipe-wild-rogue-modern-kingsbane",
+      "Kind": "Recipe",
+      "NativeId": 162,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rogue-modern-kingsbane",
+      "Format": "Wild",
+      "Description": "Buff Kingsbane with Deadly, Paralytic, and Silverleaf Poison, tutoring it cleanly with Instrument Tech and redrawing via Secret Passage."
+    },
+    {
+      "Id": "deck-wild-rogue-modern-kingsbane",
+      "Kind": "Deck",
+      "NativeId": 162,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rogue-modern-kingsbane",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Kingsbane Rogue"
+    },
+    {
+      "Id": "recipe-wild-rogue-scarab-bounce",
+      "Kind": "Recipe",
+      "NativeId": 163,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rogue-scarab-bounce",
+      "Format": "Wild",
+      "Description": "Bounce The Scarab Lord and Sonya Waterdancer with Shadowstep and Breakdance to flood the board and shatter Gongs."
+    },
+    {
+      "Id": "deck-wild-rogue-scarab-bounce",
+      "Kind": "Deck",
+      "NativeId": 163,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rogue-scarab-bounce",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Scarab Bounce Rogue"
+    },
+    {
+      "Id": "recipe-wild-shaman-shudderwock-meta",
+      "Kind": "Recipe",
+      "NativeId": 164,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-shaman-shudderwock-meta",
+      "Format": "Wild",
+      "Description": "Lock out opponents with Snowfall Guardian, Mutanus the Devourer, and Loatheb, then replay every Battlecry endlessly with Shudderwock."
+    },
+    {
+      "Id": "deck-wild-shaman-shudderwock-meta",
+      "Kind": "Deck",
+      "NativeId": 164,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-shaman-shudderwock-meta",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Shudderwock Shaman"
+    },
+    {
+      "Id": "recipe-wild-shaman-nature-lightning",
+      "Kind": "Recipe",
+      "NativeId": 165,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-shaman-nature-lightning",
+      "Format": "Wild",
+      "Description": "Set up massive Spell Damage turns with Flash of Lightning, Bioluminescence, and Crash of Thunder backed by Golganneth, the Thunderer."
+    },
+    {
+      "Id": "deck-wild-shaman-nature-lightning",
+      "Kind": "Deck",
+      "NativeId": 165,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-shaman-nature-lightning",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Nature Lightning Shaman"
+    },
+    {
+      "Id": "recipe-wild-warlock-demon-seed",
+      "Kind": "Recipe",
+      "NativeId": 166,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warlock-demon-seed",
+      "Format": "Wild",
+      "Description": "Accelerate The Demon Seed using Mass Production, Darkglare, and Raise Dead, healing back with Healthstone while turning Fatigue lethal."
+    },
+    {
+      "Id": "deck-wild-warlock-demon-seed",
+      "Kind": "Deck",
+      "NativeId": 166,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warlock-demon-seed",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Demon Seed Warlock"
+    },
+    {
+      "Id": "recipe-wild-warlock-excavate-snake",
+      "Kind": "Recipe",
+      "NativeId": 167,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warlock-excavate-snake",
+      "Format": "Wild",
+      "Description": "Excavate four times to claim The Azerite Snake, then bounce it repeatedly with Youthful and Saloon Brewmasters to drain your opponent dry."
+    },
+    {
+      "Id": "deck-wild-warlock-excavate-snake",
+      "Kind": "Deck",
+      "NativeId": 167,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warlock-excavate-snake",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Excavate Snake Warlock"
+    },
+    {
+      "Id": "recipe-wild-warrior-odyn-armor",
+      "Kind": "Recipe",
+      "NativeId": 168,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warrior-odyn-armor",
+      "Format": "Wild",
+      "Description": "Stack massive Armor with Frozen Buckler, Heavy Plate, and Craftsman's Hammer, then drop Odyn, Prime Designate to convert Armor into OTK damage."
+    },
+    {
+      "Id": "deck-wild-warrior-odyn-armor",
+      "Kind": "Deck",
+      "NativeId": 168,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warrior-odyn-armor",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Odyn Armor Warrior"
+    },
+    {
+      "Id": "recipe-wild-warrior-warptooth-pirates",
+      "Kind": "Recipe",
+      "NativeId": 169,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warrior-warptooth-pirates",
+      "Format": "Wild",
+      "Description": "Pair Risky Skipper swarms and Ship's Cannon fire with Warptooth from Violet Hold for explosive self-damage pirate turns."
+    },
+    {
+      "Id": "deck-wild-warrior-warptooth-pirates",
+      "Kind": "Deck",
+      "NativeId": 169,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warrior-warptooth-pirates",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Warptooth Pirates"
+    },
+    {
+      "Id": "recipe-wild-dk-buttons-plague",
+      "Kind": "Recipe",
+      "NativeId": 170,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dk-buttons-plague",
+      "Format": "Wild",
+      "Description": "Buttons unlocks Shaman cards like Malted Magma and Razzle-Dazzler to power up Helya Plagues, Reska, The Primus, and Zilliax Deluxe 3000."
+    },
+    {
+      "Id": "deck-wild-dk-buttons-plague",
+      "Kind": "Deck",
+      "NativeId": 170,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dk-buttons-plague",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Buttons Plague DK"
+    },
+    {
+      "Id": "recipe-wild-dh-aranna-quest",
+      "Kind": "Recipe",
+      "NativeId": 171,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dh-aranna-quest",
+      "Format": "Wild",
+      "Description": "Pair Final Showdown with Aranna, Thrill Seeker to redirect Priest self-damage like Acupuncture and Nightshade Tea at a random enemy."
+    },
+    {
+      "Id": "deck-wild-dh-aranna-quest",
+      "Kind": "Deck",
+      "NativeId": 171,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-dh-aranna-quest",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Aranna Quest DH"
+    },
+    {
+      "Id": "recipe-wild-druid-xl-dungar",
+      "Kind": "Recipe",
+      "NativeId": 172,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-druid-xl-dungar",
+      "Format": "Wild",
+      "Description": "Sprint to 10 Mana with New Heights, Trail Mix, and Wildheart Guff to summon Eonar or Yogg-Saron, Unleashed alongside Zilliax Deluxe 3000 off Travelmaster Dungar."
+    },
+    {
+      "Id": "deck-wild-druid-xl-dungar",
+      "Kind": "Deck",
+      "NativeId": 172,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-druid-xl-dungar",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild XL Dungar Druid"
+    },
+    {
+      "Id": "recipe-wild-druid-imbue-wild",
+      "Kind": "Recipe",
+      "NativeId": 173,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-druid-imbue-wild",
+      "Format": "Wild",
+      "Description": "Hamuul Runetotem triggers an Imbue after every three spells you cast, powering up Sing-Along Buddy and Garrison Commander for massive Plant Golems."
+    },
+    {
+      "Id": "deck-wild-druid-imbue-wild",
+      "Kind": "Deck",
+      "NativeId": 173,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-druid-imbue-wild",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Imbue Nature Druid"
+    },
+    {
+      "Id": "recipe-wild-hunter-xl-reno-leoroxx",
+      "Kind": "Recipe",
+      "NativeId": 174,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-hunter-xl-reno-leoroxx",
+      "Format": "Wild",
+      "Description": "Forty singleton Hunter toolbox featuring Ranger Gilly, Birdwatching, Aggramar, Hydralodon, King Plush, Beastmaster Leoroxx, and E.T.C."
+    },
+    {
+      "Id": "deck-wild-hunter-xl-reno-leoroxx",
+      "Kind": "Deck",
+      "NativeId": 174,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-hunter-xl-reno-leoroxx",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild XL Reno Leoroxx Hunter"
+    },
+    {
+      "Id": "recipe-wild-mage-imbue-wild",
+      "Kind": "Recipe",
+      "NativeId": 175,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-imbue-wild",
+      "Format": "Wild",
+      "Description": "Stack Imbue Hero Power upgrades with Spirit Gatherer and Wisprider, then unleash Reckless Apprentice and Mordresh Fire Eye across the whole board."
+    },
+    {
+      "Id": "deck-wild-mage-imbue-wild",
+      "Kind": "Deck",
+      "NativeId": 175,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-imbue-wild",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Imbue Hero Power Mage"
+    },
+    {
+      "Id": "recipe-wild-mage-skyla-big-spell",
+      "Kind": "Recipe",
+      "NativeId": 176,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-skyla-big-spell",
+      "Format": "Wild",
+      "Description": "Portalmancer Skyla swaps a Coin from Oh, Manager! or Metal Detector with Disco at the End of Time or Flamestrike for massive early swings."
+    },
+    {
+      "Id": "deck-wild-mage-skyla-big-spell",
+      "Kind": "Deck",
+      "NativeId": 176,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-skyla-big-spell",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Skyla Big Spell Mage"
+    },
+    {
+      "Id": "recipe-wild-priest-quest-equilibrium",
+      "Kind": "Recipe",
+      "NativeId": 177,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-priest-quest-equilibrium",
+      "Format": "Wild",
+      "Description": "Complete both halves of Reach Equilibrium using Wild Holy and Shadow spells, backed by Aman'Thul, Psychic Scream, and Zilliax Deluxe 3000."
+    },
+    {
+      "Id": "deck-wild-priest-quest-equilibrium",
+      "Kind": "Deck",
+      "NativeId": 177,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-priest-quest-equilibrium",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Reach Equilibrium Priest"
+    },
+    {
+      "Id": "recipe-wild-rogue-maestra-velarok",
+      "Kind": "Recipe",
+      "NativeId": 178,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rogue-maestra-velarok",
+      "Format": "Wild",
+      "Description": "Highlander Thief Rogue unlocking Warlock cards via Maestra, Mask Merchant to activate Velarok Windblade, Tess Greymane, Reno, and E.T.C."
+    },
+    {
+      "Id": "deck-wild-rogue-maestra-velarok",
+      "Kind": "Deck",
+      "NativeId": 178,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-rogue-maestra-velarok",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Maestra Velarok Rogue"
+    },
+    {
+      "Id": "recipe-wild-shaman-big-muck",
+      "Kind": "Recipe",
+      "NativeId": 179,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-shaman-big-muck",
+      "Format": "Wild",
+      "Description": "Cheat out Neptulon the Tidehunter, Glugg the Gulper, or Walking Mountain with Eureka!, transform minions upward with Muck Pools, and resurrect threats with Ancestral Spirit."
+    },
+    {
+      "Id": "deck-wild-shaman-big-muck",
+      "Kind": "Deck",
+      "NativeId": 179,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-shaman-big-muck",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Big Shaman"
+    },
+    {
+      "Id": "recipe-wild-shaman-won-even-totem",
+      "Kind": "Recipe",
+      "NativeId": 180,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-shaman-won-even-totem",
+      "Format": "Wild",
+      "Description": "Pair Genn Greymane with Caverns of Time's Totally Totems, Carving Chisel, The Stonewright, and zero-cost Gigantotems to overwhelm boards fast."
+    },
+    {
+      "Id": "deck-wild-shaman-won-even-totem",
+      "Kind": "Deck",
+      "NativeId": 180,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-shaman-won-even-totem",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Totally Totems Even Shaman"
+    },
+    {
+      "Id": "recipe-wild-warlock-won-discard",
+      "Kind": "Recipe",
+      "NativeId": 181,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warlock-won-discard",
+      "Format": "Wild",
+      "Description": "Supercharge Discard Warlock with Caverns of Time's Chamber of Viscidus, Dark Bargain, and Cho'gall alongside Soul Barrage and Hand of Gul'dan."
+    },
+    {
+      "Id": "deck-wild-warlock-won-discard",
+      "Kind": "Deck",
+      "NativeId": 181,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warlock-won-discard",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Viscidus Discard Warlock"
+    },
+    {
+      "Id": "recipe-wild-warrior-terran-starship",
+      "Kind": "Recipe",
+      "NativeId": 182,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warrior-terran-starship",
+      "Format": "Wild",
+      "Description": "Stack Yamato Cannon and Arkonite Defense Crystal Starship pieces, stabilize with Odyn and Zilliax Deluxe 3000, then relaunch every ship with Jim Raynor."
+    },
+    {
+      "Id": "deck-wild-warrior-terran-starship",
+      "Kind": "Deck",
+      "NativeId": 182,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warrior-terran-starship",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Terran Starship Warrior"
+    },
+    {
+      "Id": "recipe-wild-mage-hostage-rommath",
+      "Kind": "Recipe",
+      "NativeId": 183,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-hostage-rommath",
+      "Format": "Wild",
+      "Description": "Lock opponents out by chaining Ice Block, Solid Alibi, Rewind, Potion of Illusion, and Grand Magister Rommath alongside E.T.C. and Zilliax Deluxe 3000."
+    },
+    {
+      "Id": "deck-wild-mage-hostage-rommath",
+      "Kind": "Deck",
+      "NativeId": 183,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-hostage-rommath",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Hostage Rommath Mage"
+    },
+    {
+      "Id": "recipe-wild-mage-reno-lpg",
+      "Kind": "Recipe",
+      "NativeId": 184,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-reno-lpg",
+      "Format": "Wild",
+      "Description": "Cast Luna's Pocket Galaxy to reduce every giant, Titan, and Highlander threat in your deck to 1 Mana for explosive Wild turns."
+    },
+    {
+      "Id": "deck-wild-mage-reno-lpg",
+      "Kind": "Deck",
+      "NativeId": 184,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-mage-reno-lpg",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Reno LPG Mage"
+    },
+    {
+      "Id": "recipe-wild-warlock-elwynn-boar",
+      "Kind": "Recipe",
+      "NativeId": 185,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warlock-elwynn-boar",
+      "Format": "Wild",
+      "Description": "Duplicate, bounce, and resurrect ten Elwynn Boars using Celestial Projectionist, Ravenous Kraken, Carnivorous Cubicle, and Habeas Corpses for the Sword of a Thousand Truths."
+    },
+    {
+      "Id": "deck-wild-warlock-elwynn-boar",
+      "Kind": "Deck",
+      "NativeId": 185,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warlock-elwynn-boar",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Elwynn Boar Warlock"
+    },
+    {
+      "Id": "recipe-wild-warrior-dead-mans-hand",
+      "Kind": "Recipe",
+      "NativeId": 186,
+      "Price": 100,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warrior-dead-mans-hand",
+      "Format": "Wild",
+      "Description": "Go infinite with Dead Man's Hand, Coldlight Oracle, and Risky Skipper while Odyn, Khaz'goroth, Kil'jaeden, and E.T.C. close out endless attrition games."
+    },
+    {
+      "Id": "deck-wild-warrior-dead-mans-hand",
+      "Kind": "Deck",
+      "NativeId": 186,
+      "Price": 0,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "RecipeId": "wild-warrior-dead-mans-hand",
+      "Format": "Wild",
+      "Description": "Recipe plus missing Wild cards: Wild Dead Man's Hand Warrior"
     }
   ],
   "CosmeticsSource": {
@@ -8130,7 +9078,7 @@
       },
       "Champion": {
         "Id": 500,
-        "Name": "Champion’s Crest 2025",
+        "Name": "Champion\u2019s Crest 2025",
         "Season": 0
       }
     },

@@ -41,6 +41,8 @@ internal sealed partial class NativeTestControl
                     {
                         var popup = AccessTools.Field(typeof(DialogManager), "m_currentDialog")?.GetValue(DialogManager.Get()) as AlertPopup
                             ?? throw new InvalidOperationException("No prompt is shown.");
+                        if (popup.GetInfo()?.m_id != "PASTE_DECK_POPUP")
+                            throw new InvalidOperationException("Active dialog is not a deck-import prompt.");
                         var button = request.Text("answer") == "yes" ? popup.m_confirmButton : popup.m_cancelButton;
                         if (button == null || !button.gameObject.activeInHierarchy)
                             throw new InvalidOperationException("The prompt's " + request.Text("answer") + " button is not visible.");

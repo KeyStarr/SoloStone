@@ -131,6 +131,14 @@ internal sealed class CreditsPaginationState
         return ++generation;
     }
 
+    internal bool TryBeginOpen(float now, out int token)
+    {
+        pending = true;
+        pendingAt = now;
+        token = ++generation;
+        return true;
+    }
+
     internal bool TryBeginAdvance(int expectedGeneration, int currentPage, float now, out int nextPage, out int nextToken)
     {
         nextPage = currentPage + 1;

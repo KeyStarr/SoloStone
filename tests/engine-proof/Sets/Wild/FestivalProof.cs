@@ -175,7 +175,7 @@ internal static class FestivalProof
         Check(AllImplementedCollectibles.Distinct().Count() == 176, "no duplicate IDs");
         foreach (var id in AllImplementedCollectibles)
             Check(Cards.FromId(id).Implemented, $"{id} must be marked Implemented");
-        Check(!Cards.FromId("ETC_080").Implemented, "ETC_080 must remain excluded (unimplemented)");
+        Check(Cards.FromId("ETC_080").Implemented, "ETC_080 is implemented");
     }
 
     private static void TestFinaleCore()

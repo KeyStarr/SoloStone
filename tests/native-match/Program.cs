@@ -212,6 +212,7 @@ internal static partial class Program
         if (args.Contains("--admission-controls-only")) { NativeAdmissionControls(); NativeAdmissionTransportControls(); return; }
         if (args.Contains("--chaos-strike-only")) { NativeMatch.ClockFreeBot = true; ChaosStrikeHistory(); return; }
         if (args.Contains("--faceless-only")) { NativeMatch.ClockFreeBot = true; FacelessEnigmaHistory(); return; }
+        if (args.Contains("--spellstone-progress-only")) { NativeMatch.ClockFreeBot = true; SpellstoneProgressHistory(); return; }
         NativePackRevealChecks.Run();
         if (args.Contains("--pack-reveal-only")) return;
         if (args.Contains("--playtest-seed-only")) { PlaytestSeedNative(); return; }
@@ -239,6 +240,7 @@ internal static partial class Program
         if (args.Contains("--pet-likes-only")) { PetLikesAndTreats(); return; }
         if (GroupProofs.TryRun(args, allowUnmatched: true)) return;
         PlayerTurnTimerTests();
+        SpellstoneProgressHistory();
         LossRewardParticipationNative();
         RewindPresentationTags();
         CoinFlipTests();

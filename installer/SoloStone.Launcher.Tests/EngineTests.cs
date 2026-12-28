@@ -24,6 +24,7 @@ sealed class FakeHost : IUpdateHost
     void AsHelper(Action run) { HandOffs++; bool was=InApp; InApp=false; try { run(); } finally { InApp=was; } }
     public void HandOffSwap(string stagedApp,string version,string source=null,bool acceptWarning=false) { LastHelper=stagedApp; AsHelper(()=>HelperResult=Child().FinishSwap(version,source,acceptWarning)); }
     public void HandOffUndo(string helperFolder) { LastHelper=helperFolder; if(!File.Exists(Path.Combine(helperFolder,"SoloStone.exe"))) throw new Exception("helper has no launcher"); AsHelper(()=>Child().FinishUndo()); }
+    public void HandOffReturnToStable(string helperFolder,string version) { LastHelper=helperFolder; if(!File.Exists(Path.Combine(helperFolder,"SoloStone.exe"))) throw new Exception("helper has no launcher"); AsHelper(()=>Child().FinishReturnToStable(version)); }
     public Verdict CheckStaged(string stagedApp,string root,string source=null,bool prepared=false) {
         if(prepared && Prepared!=null) return Prepared;
         if(source!=null) { LastSource=source; return StagedSource(source); }
@@ -2341,5 +2342,282 @@ static partial class Program
         }
         RollbackTests(temp);
         ServiceTests(temp);
+        PlaytestUpdaterTests(temp);
+    }
+
+    static string MakeLocalPackage(string path,TestKey signing,string releaseZip,string version,int saveSchema=15,string comment=null,Action<ZipArchive> extra=null) {
+        if(File.Exists(path)) File.Delete(path);
+        string assetName="SoloStone-"+version+".zip";
+        string json="{\"schema\":1,\"version\":\""+version+"\",\"saveSchema\":"+saveSchema+",\"asset\":{\"name\":\""+assetName+"\",\"size\":"+new FileInfo(releaseZip).Length+",\"sha256\":\""+Hashes.FileHash(releaseZip)+"\"}}";
+        byte[] pkgBytes=Encoding.UTF8.GetBytes(json);
+        byte[] sig=signing.Sign(pkgBytes,comment??("file:package.json version:"+version));
+        using(var archive=ZipFile.Open(path,ZipArchiveMode.Create)) {
+            using(var s=archive.CreateEntry("package.json").Open()) s.Write(pkgBytes,0,pkgBytes.Length);
+            using(var s=archive.CreateEntry("package.json.minisig").Open()) s.Write(sig,0,sig.Length);
+            using(var input=File.OpenRead(releaseZip))
+            using(var s=archive.CreateEntry(assetName).Open()) input.CopyTo(s);
+            extra?.Invoke(archive);
+        }
+        return path;
+    }
+
+    static void PlaytestUpdaterTests(string temp) {
+        // 1. Schema-preserving backup retention: keep 3 newest + newest backup of each prior saveSchema + pinned id.
+        var bf=NewFixture(temp);
+        var backups=new Backups(bf.Root);
+        string config=Path.Combine(bf.Client,"BepInEx","config");
+        File.WriteAllText(Path.Combine(bf.Saves,"profile.xml"),ProfileXml(29));
+        string v29=backups.Create(bf.Saves,config,"0.8.1");
+        File.WriteAllText(Path.Combine(bf.Saves,"profile.xml"),ProfileXml(34));
+        for(int i=1;i<=4;i++) backups.Create(bf.Saves,config,"0.9.0-playtest."+i);
+        var kept=backups.List().Select(b=>b.Id).ToHashSet(StringComparer.Ordinal);
+        Check(kept.Contains(v29) && kept.Count==4,"schema-preserving prune retains v29 backup alongside 3 newest v34 backups");
+
+        // 2. Stable baseline capture, preservation across playtest.1 -> .2 -> .3 -> .4, schema-bump return, and cleanup.
+        var sf=NewFixture(temp,saveSchema:15);
+        string stableCode=sf.Code;
+        var pt1=Update(sf,"2.0.0-playtest.1",saveSchema:20);
+        Check(pt1.Outcome==UpdateOutcome.Swapped,"stable -> playtest.1 swapped");
+        var e=sf.Engine();
+        e.ReportHealth(HealthOutcome.Confirmed,null);
+        Check(e.StableReturnVersion()=="1.0.0" && e.PreviousVersion()=="1.0.0","playtest.1 records stable return version 1.0.0");
+        Check(Update(sf,"2.0.0-playtest.2",saveSchema:20).Outcome==UpdateOutcome.Swapped,"playtest.1 -> playtest.2 swapped");
+        e.ReportHealth(HealthOutcome.Confirmed,null);
+        Check(Update(sf,"2.0.0-playtest.3",saveSchema:20).Outcome==UpdateOutcome.Swapped,"playtest.2 -> playtest.3 swapped");
+        e.ReportHealth(HealthOutcome.Confirmed,null);
+        // Advance saves to v20 and push 4 more v20 backups to verify the pinned v15 backup survives.
+        File.WriteAllText(Path.Combine(sf.Saves,"profile.xml"),ProfileXml(20));
+        for(int i=0;i<4;i++) e.BackupNow(InstallRecord.Load(sf.Root));
+        Check(e.StableReturnVersion()=="1.0.0" && e.PreviousVersion()=="2.0.0-playtest.2","stable baseline survives multiple playtest updates");
+        // Schema bump blocks direct return until backup restored.
+        var blocked=e.ReturnToStable();
+        Check(blocked.Outcome==RollbackOutcome.SaveSchemaTooNew && blocked.IsStableReturn && blocked.Version=="1.0.0" && blocked.OffersBackup,"ReturnToStable offers pre-playtest backup on schema bump");
+        e.RestoreRollbackBackup(blocked.BackupId);
+        // Now return succeeds and restores 1.0.0 cleanly with no pending journal or .stable folder.
+        var returned=e.ReturnToStable();
+        Check(returned.Outcome==RollbackOutcome.Done && returned.Version=="1.0.0" && sf.Code==stableCode,"ReturnToStable restores exact stable 1.0.0 app and payload");
+        Check(!e.JournalActive && !Directory.Exists(Path.Combine(sf.Root,"releases",".stable")) && e.StableReturnVersion()==null,"ReturnToStable leaves no journal or .stable snapshot");
+
+        // 3. Official upgrade defers .stable cleanup until health is confirmed.
+        var of=NewFixture(temp,saveSchema:15);
+        Check(Update(of,"2.0.0-playtest.1",saveSchema:15).Outcome==UpdateOutcome.Swapped,"official test: stable -> playtest.1");
+        of.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        Check(of.Engine().StableReturnVersion()=="1.0.0","official test: baseline captured");
+        Check(Update(of,"2.0.0",saveSchema:15).Outcome==UpdateOutcome.Swapped,"official test: playtest.1 -> 2.0.0");
+        Check(Directory.Exists(Path.Combine(of.Root,"releases",".stable")),"official upgrade keeps .stable until health confirmed");
+        of.Engine().ReportHealth(HealthOutcome.Failed,"simulated bad official launch");
+        Check(InstallRecord.Load(of.Root).ReleaseVersion=="2.0.0-playtest.1" && of.Engine().StableReturnVersion()=="1.0.0","failed official update undo preserves .stable baseline");
+        Check(Update(of,"2.0.1",saveSchema:15).Outcome==UpdateOutcome.Swapped,"official test: playtest.1 -> 2.0.1");
+        of.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        Check(of.Engine().StableReturnVersion()==null && !Directory.Exists(Path.Combine(of.Root,"releases",".stable")),"confirmed official upgrade removes .stable snapshot");
+
+        // 4. Tampered .stable snapshot refused cleanly; mismatched client version OR client file hash refused cleanly.
+        var tf=NewFixture(temp,saveSchema:15);
+        Check(Update(tf,"2.0.0-playtest.1",saveSchema:15).Outcome==UpdateOutcome.Swapped,"tamper test: stable -> playtest.1");
+        WriteRel(tf.Root,"releases/.stable/app/SoloStone.exe","tampered");
+        Check(tf.Engine().ReturnToStable().Outcome==RollbackOutcome.NoPrevious,"tampered .stable snapshot refused");
+        var cf=NewFixture(temp,saveSchema:15);
+        Check(Update(cf,"2.0.0-playtest.1",saveSchema:15).Outcome==UpdateOutcome.Swapped,"client mismatch test: stable -> playtest.1");
+        var rec=InstallRecord.Load(cf.Root); rec.ClientVersion="99.0.0"; Json.Save(Path.Combine(cf.Root,"install.json"),rec);
+        Check(cf.Engine().StableReturnVersion()==null && cf.Engine().ReturnToStable().Outcome==RollbackOutcome.NoPrevious,"mismatched client version refuses ReturnToStable");
+        rec.ClientVersion=cf.Record.ClientVersion;
+        string anyClientKey=rec.Files.Keys.First();
+        rec.Files[anyClientKey]=new string('F',64);
+        Json.Save(Path.Combine(cf.Root,"install.json"),rec);
+        Check(cf.Engine().StableReturnVersion()==null && cf.Engine().ReturnToStable().Outcome==RollbackOutcome.NoPrevious,"same ClientVersion with different client file hash refuses ReturnToStable");
+
+        // 4b. RestoreStableBackup works even when PreviousRelease() is null (after rolling back playtest.2 -> playtest.1).
+        var rsf=NewFixture(temp,saveSchema:15);
+        string rsfStableCode=rsf.Code;
+        Check(Update(rsf,"2.0.0-playtest.1",saveSchema:20).Outcome==UpdateOutcome.Swapped,"rsf: stable -> playtest.1");
+        rsf.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        Check(Update(rsf,"2.0.0-playtest.2",saveSchema:20).Outcome==UpdateOutcome.Swapped,"rsf: playtest.1 -> playtest.2");
+        rsf.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        Check(rsf.Engine().Rollback().Outcome==RollbackOutcome.Done && rsf.Engine().PreviousVersion()==null,"rsf: rolled back playtest.2 -> playtest.1 leaves PreviousRelease null");
+        File.WriteAllText(Path.Combine(rsf.Saves,"profile.xml"),ProfileXml(20));
+        var rsfBlocked=rsf.Engine().ReturnToStable();
+        Check(rsfBlocked.Outcome==RollbackOutcome.SaveSchemaTooNew && rsfBlocked.IsStableReturn && rsfBlocked.OffersBackup,"rsf: ReturnToStable offers backup with null PreviousRelease");
+        rsf.Engine().RestoreStableBackup(rsfBlocked.BackupId);
+        Check(rsf.Engine().ReturnToStable().Outcome==RollbackOutcome.Done && rsf.Code==rsfStableCode,"rsf: RestoreStableBackup + ReturnToStable succeeds");
+
+        // 4c. FinishReturnToStable crash matrix: every crash point converges to 1.0.0 via Resume() without HealthPending.
+        int rPoints=0;
+        var rClean=NewFixture(temp,saveSchema:15);
+        Update(rClean,"2.0.0-playtest.1",saveSchema:15);
+        rClean.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        rClean.Host.InApp=false;
+        var rCountEng=rClean.Engine(label=>{ rPoints++; });
+        rCountEng.FinishReturnToStable("1.0.0");
+        Check(rPoints>5,"FinishReturnToStable exposes crash points: "+rPoints);
+        for(int p=0;p<rPoints;p++) {
+            var rf=NewFixture(temp,saveSchema:15);
+            string rfStableCode=rf.Code;
+            Update(rf,"2.0.0-playtest.1",saveSchema:15);
+            rf.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+            // Prepare helper dir matching real GUI handoff.
+            string hDir=Path.Combine(rf.Root,"updates","undo-helper");
+            Directory.CreateDirectory(hDir);
+            File.Copy(Path.Combine(rf.App,"SoloStone.exe"),Path.Combine(hDir,"SoloStone.exe"),true);
+            int seen=0; bool hit=false;
+            rf.Host.InApp=false;
+            var crashEng=rf.Engine(label=>{ if(seen++==p) { hit=true; throw new SimulatedCrash(); } });
+            try { crashEng.FinishReturnToStable("1.0.0"); } catch(SimulatedCrash) { }
+            Check(hit,"return crash matrix hit point "+p);
+            rf.Host.InApp=true; rf.Host.Fault=null;
+            var outcome=rf.Engine().Resume();
+            Check(outcome!=ResumeOutcome.HealthPending,"return crash point "+p+" never enters HealthPending");
+            var finalEng=rf.Engine();
+            if(InstallRecord.Load(rf.Root).ReleaseVersion=="1.0.0")
+                Check(rf.Code==rfStableCode && !finalEng.JournalActive,"return crash point "+p+" cleanly converged to 1.0.0");
+            else
+                Check(InstallRecord.Load(rf.Root).ReleaseVersion=="2.0.0-playtest.1" && !finalEng.JournalActive,"return crash point "+p+" cleanly reverted to playtest.1");
+        }
+
+        // 4d. Damaged newer v29 backup does not displace healthy older v29 backup; unreadable baseline suspends pruning.
+        var df=NewFixture(temp);
+        var dBackups=new Backups(df.Root);
+        string dCfg=Path.Combine(df.Client,"BepInEx","config");
+        File.WriteAllText(Path.Combine(df.Saves,"profile.xml"),ProfileXml(29));
+        string healthyV29=dBackups.Create(df.Saves,dCfg,"0.8.0");
+        string damagedV29=dBackups.Create(df.Saves,dCfg,"0.8.1");
+        File.WriteAllText(Path.Combine(dBackups.PathOf(damagedV29),"saves","profile.xml"),"corrupt");
+        File.WriteAllText(Path.Combine(df.Saves,"profile.xml"),ProfileXml(34));
+        for(int i=1;i<=4;i++) dBackups.Create(df.Saves,dCfg,"0.9.0-playtest."+i);
+        Check(Directory.Exists(dBackups.PathOf(healthyV29)),"damaged newer v29 backup does not displace older healthy v29 backup");
+        WriteRel(df.Root,"releases/.stable/baseline.json","{unreadable");
+        string beforeUnreadableCount=dBackups.List().Length.ToString();
+        df.Engine().BackupNow(InstallRecord.Load(df.Root));
+        Check(dBackups.List().Length>=int.Parse(beforeUnreadableCount)+1,"unreadable baseline.json suspends destructive pruning");
+
+        // 5. Local .ssupdate extraction + UpdateService.ApplyLocalPackage.
+        var lf=NewFixture(temp,saveSchema:15);
+        var rootKey=new TestKey(); var signing=new TestKey();
+        var cfg=UpdateConfig.From(rootKey.Public,signing.Public,"owner/repo",10);
+        var svc=new UpdateService(lf.Root,cfg,new FakeHttp(),lf.Engine());
+        var lpt1=BuildRelease(lf,"2.0.0-playtest.1",15);
+        string pkg1=MakeLocalPackage(Path.Combine(lf.Base,"p1.ssupdate"),signing,ZipOf(lf,"2.0.0-playtest.1"),"2.0.0-playtest.1",15);
+        var lr1=svc.ApplyLocalPackage(pkg1,false,CancellationToken.None);
+        Check(lr1.Outcome==UpdateOutcome.Swapped && InstallRecord.Load(lf.Root).ReleaseVersion=="2.0.0-playtest.1","local .ssupdate swaps 1.0.0 -> 2.0.0-playtest.1");
+        lf.Engine().ReportHealth(HealthOutcome.Confirmed,null);
+        Check(!File.Exists(Path.Combine(lf.Root,"state","seq.json")),"local .ssupdate never mutates seq.json");
+        // Same/older version refused.
+        var lrepeat=svc.ApplyLocalPackage(pkg1,false,CancellationToken.None);
+        Check(lrepeat.Outcome==UpdateOutcome.Refused,"local .ssupdate refuses same version");
+        // Expected package SHA-256 mismatch refused.
+        var lSwapped=svc.ApplyLocalPackage(pkg1,true,CancellationToken.None,expectedVersion:"2.0.0-playtest.1",expectedPackageSha256:new string('0',64));
+        Check(lSwapped.Outcome==UpdateOutcome.Refused,"local .ssupdate refuses changed file hash on confirm");
+        // Replayed release-manifest comment refused.
+        var lpt2=BuildRelease(lf,"2.0.0-playtest.2",15);
+        string badCommentPkg=MakeLocalPackage(Path.Combine(lf.Base,"bad-comment.ssupdate"),signing,ZipOf(lf,"2.0.0-playtest.2"),"2.0.0-playtest.2",15,comment:"file:release-manifest.json seq:11");
+        Check(svc.ApplyLocalPackage(badCommentPkg,false,CancellationToken.None).Outcome==UpdateOutcome.Failed,"local .ssupdate refuses wrong comment domain");
+        // Unconfigured build refused.
+        Check(new UpdateService(lf.Root,UpdateConfig.From("","","",0),new FakeHttp(),lf.Engine()).ApplyLocalPackage(pkg1,false,CancellationToken.None).Outcome==UpdateOutcome.Refused,"unconfigured build refuses .ssupdate");
+        // Valid playtest.2 succeeds.
+        string pkg2=MakeLocalPackage(Path.Combine(lf.Base,"p2.ssupdate"),signing,ZipOf(lf,"2.0.0-playtest.2"),"2.0.0-playtest.2",15);
+        Check(svc.ApplyLocalPackage(pkg2,false,CancellationToken.None).Outcome==UpdateOutcome.Swapped && InstallRecord.Load(lf.Root).ReleaseVersion=="2.0.0-playtest.2","local .ssupdate swaps playtest.1 -> playtest.2");
+        Check(lf.Engine().StableReturnVersion()=="1.0.0","local .ssupdate preserves stable baseline");
+        // Too many entries rejected before ZipArchive enumeration.
+        string manyPkg=MakeLocalPackage(Path.Combine(lf.Base,"many.ssupdate"),signing,ZipOf(lf,"2.0.0-playtest.2"),"2.0.0-playtest.2",15,
+            extra:archive=>{ for(int i=0;i<10;i++) using(var s=archive.CreateEntry("e"+i+".txt").Open()) s.Write(new byte[]{1},0,1); });
+        RejectsBecause(()=>LocalUpdatePackage.ExtractAndVerify(manyPkg,new ManifestStore(lf.Root,cfg),Path.Combine(lf.Base,"out-many.zip")),"too many","outer .ssupdate with >8 entries rejected by EOCD check");
+        // Link at updates/<version> (for a newer version) refused without deleting outside target.
+        var lpt3=BuildRelease(lf,"2.0.0-playtest.3",15);
+        string pkg3=MakeLocalPackage(Path.Combine(lf.Base,"p3.ssupdate"),signing,ZipOf(lf,"2.0.0-playtest.3"),"2.0.0-playtest.3",15);
+        string outsideDir=Path.Combine(lf.Base,"outside-target"); Directory.CreateDirectory(outsideDir);
+        string sentinel=Path.Combine(outsideDir,"keep.txt"); File.WriteAllText(sentinel,"stay");
+        string verLink=Path.Combine(lf.Root,"updates","2.0.0-playtest.3");
+        FsOps.DeleteTree(verLink);
+        LinkDirectory(verLink,outsideDir);
+        var linkRes=svc.ApplyLocalPackage(pkg3,false,CancellationToken.None);
+        Check(linkRes.Outcome==UpdateOutcome.Failed && File.Exists(sentinel),"link at updates/<version> refused without mutating outside target");
+        if(Directory.Exists(verLink)) Directory.Delete(verLink);
+
+        // Path traversal entry inside .ssupdate refused.
+        string slipPkg=MakeLocalPackage(Path.Combine(lf.Base,"slip.ssupdate"),signing,ZipOf(lf,"2.0.0-playtest.2"),"2.0.0-playtest.2",15,
+            extra:archive=>{ using(var s=archive.CreateEntry("../evil.txt").Open()) s.Write(new byte[]{1},0,1); });
+        RejectsBecause(()=>LocalUpdatePackage.ExtractAndVerify(slipPkg,new ManifestStore(lf.Root,cfg),Path.Combine(lf.Base,"out.zip")),"unsafe","zip-slip entry inside .ssupdate refused");
+
+        // 6. Installer.CanUpgradeInPlace and StageFromDirectory.
+        var uf=NewFixture(temp,saveSchema:15);
+        Check(Installer.CanUpgradeInPlace(uf.Root,uf.App,"2.0.0-playtest.1",new string[0]),"CanUpgradeInPlace accepts valid newer install");
+        Check(!Installer.CanUpgradeInPlace(uf.Root,uf.App,"1.0.0",new string[0]),"CanUpgradeInPlace refuses same version");
+        Check(!Installer.CanUpgradeInPlace(uf.Root,uf.App,"0.9.0",new string[0]),"CanUpgradeInPlace refuses older version");
+        Check(!Installer.CanUpgradeInPlace(Path.Combine(temp,"fresh-empty"),Path.Combine(temp,"fresh-empty","app"),"2.0.0",new string[0]),"CanUpgradeInPlace returns false for fresh folder");
+        WriteRel(uf.Root,"app/.solostone-app","wrong-owner");
+        Check(!Installer.CanUpgradeInPlace(uf.Root,uf.App,"2.0.0-playtest.1",new string[0]),"CanUpgradeInPlace refuses mismatched ownership marker");
+        WriteRel(uf.Root,"app/.solostone-app",uf.Record.InstallId);
+        File.WriteAllText(Path.Combine(uf.Root,"install.pending.json"),"{}");
+        Check(!Installer.CanUpgradeInPlace(uf.Root,uf.App,"2.0.0-playtest.1",new string[0]),"CanUpgradeInPlace refuses pending install");
+        File.Delete(Path.Combine(uf.Root,"install.pending.json"));
+        string stagedDir=Path.Combine(uf.Base,"setup-stage");
+        WriteAppTree(stagedDir,"2.0.0-playtest.1",15,"plugin 2.0.0-playtest.1",new[]{"NewOnly.dll"},new[]{"BepInEx/plugins/newextra.dll"});
+        var ue=uf.Engine();
+        ue.StageFromDirectory(stagedDir,new LatestRelease { Version="2.0.0-playtest.1", SaveSchema=15 });
+        uf.Host.InApp=false;
+        var swapRes=ue.FinishSwap("2.0.0-playtest.1");
+        Check(swapRes.Outcome==UpdateOutcome.Swapped && InstallRecord.Load(uf.Root).ReleaseVersion=="2.0.0-playtest.1","StageFromDirectory + FinishSwap upgrades in place");
+        Check(File.ReadAllText(Path.Combine(uf.Client,"BepInEx","config","player.cfg"))=="player settings","in-place upgrade preserves player config");
+
+        // 7. ReturnToStable records Helper/HelperSha on initial journal and hands off cleanly when crashed mid-return.
+        var hf=NewFixture(temp,saveSchema:29);
+        var hPt1=BuildRelease(hf,"2.0.0-playtest.1",34);
+        var hEng=hf.Engine();
+        hEng.Stage(ZipOf(hf,"2.0.0-playtest.1"),hPt1);
+        hf.Host.InApp=false;
+        hEng.FinishSwap("2.0.0-playtest.1");
+        Check(hEng.JournalActive && hEng.Journal.Phase==SwapJournal.Swapped,"playtest swapped and awaiting health");
+        string hAppExe=Path.Combine(hf.App,"SoloStone.exe");
+        string hHelperExe=Path.Combine(hf.Root,"updates","undo-helper","SoloStone.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(hHelperExe));
+        File.Copy(hAppExe,hHelperExe,true);
+        string hExeHash=Hashes.FileHash(hAppExe);
+        // Abort before commit: must preserve prior Swapped journal (health/rollback state).
+        int hFailCount=0;
+        hEng.Fault=point=>{ if(point=="start:0" && hFailCount++==0) throw new IOException("simulated abort"); };
+        bool hThrew=false;
+        try { hEng.FinishReturnToStable("1.0.0"); } catch(IOException) { hThrew=true; }
+        hEng.Fault=null;
+        Check(hThrew && hEng.JournalActive && hEng.Journal.Phase==SwapJournal.Swapped && hEng.Journal.To=="2.0.0-playtest.1","aborted ReturnToStable preserves prior Swapped journal");
+        // Crash mid-return before commit: initial journal carries Helper/HelperSha so Resume() from App hands off instead of undoing in-process.
+        bool hCrashed=false;
+        hEng.Fault=point=>{ if(point=="start:0") throw new SimulatedCrash(); };
+        try { hEng.FinishReturnToStable("1.0.0"); } catch(SimulatedCrash) { hCrashed=true; }
+        hEng.Fault=null;
+        var midJournal=hEng.Journal;
+        Check(hCrashed && midJournal!=null && !string.IsNullOrEmpty(midJournal.Helper) && Safety.Same(midJournal.HelperSha,hExeHash),"ReturnToStable initial journal records Helper and HelperSha");
+        Check(midJournal.PreviousJournal!=null && midJournal.PreviousJournal.Phase==SwapJournal.Swapped,"ReturnToStable journal preserves prior Swapped journal for crash recovery");
+        hf.Host.InApp=true;
+        int hHandOffsBefore=hf.Host.HandOffs;
+        Check(hf.Engine().Resume()==ResumeOutcome.HandedOff && hf.Host.HandOffs==hHandOffsBefore+1 && Safety.Same(hf.Host.LastHelper,Path.Combine(hf.Root,"updates","undo-helper")),"Resume from App after mid-return crash hands off to Helper");
+        Check(hEng.JournalActive && hEng.Journal.Phase==SwapJournal.Swapped && hEng.Journal.To=="2.0.0-playtest.1","crash recovery undo restores prior Swapped journal");
+
+        // 8. Backups.Prune ignores unrestorable backup when choosing schema representative and keeps newly created backup on clock rollback.
+        var pf=NewFixture(temp);
+        var pBackups=new Backups(pf.Root);
+        string pCfg=Path.Combine(pf.Client,"BepInEx","config");
+        File.WriteAllText(Path.Combine(pf.Saves,"profile.xml"),ProfileXml(29));
+        string goodV29=pBackups.Create(pf.Saves,pCfg,"0.8.0");
+        string badCatalogV29=pBackups.Create(pf.Saves,pCfg,"0.8.1");
+        // Valid hash manifest, but un-restorable mixed layout (extra uncatalogued file in saves/).
+        WriteRel(pBackups.PathOf(badCatalogV29),"saves/profiles/orphan/profile.xml",ProfileXml(29));
+        File.WriteAllText(Path.Combine(pf.Saves,"profile.xml"),ProfileXml(34));
+        for(int i=1;i<=4;i++) pBackups.Create(pf.Saves,pCfg,"0.9.0-playtest."+i,requireProfile:false,pinned:null,suspendPrune:false,
+            usable:b=>{ try { return File.Exists(Path.Combine(pBackups.PathOf(b.Id),"saves","profile.xml")) && !Directory.Exists(Path.Combine(pBackups.PathOf(b.Id),"saves","profiles","orphan")); } catch { return false; } });
+        Check(Directory.Exists(pBackups.PathOf(goodV29)),"unrestorable newer v29 backup does not displace older restorable v29 backup");
+        // Simulate clock rollback: pre-existing backups with future timestamps must not prune the brand-new backup ID.
+        for(int i=1;i<=3;i++) {
+            string futureId="20990101T00000"+i+"000Z-0.9.0";
+            string futureDir=pBackups.PathOf(futureId);
+            Directory.CreateDirectory(Path.Combine(futureDir,"saves"));
+            File.WriteAllText(Path.Combine(futureDir,"saves","profile.xml"),ProfileXml(34));
+            var fm=new BackupManifest { Schema=1, Id=futureId, From="0.9.0", Utc="2099-01-01T00:00:0"+i+".000Z", SaveSchema=34,
+                Files=new Dictionary<string,string> { { "saves/profile.xml", Hashes.FileHash(Path.Combine(futureDir,"saves","profile.xml")) } } };
+            Atomic.Save(Path.Combine(futureDir,"backup.json"),fm);
+        }
+        string newlyCreated=pBackups.Create(pf.Saves,pCfg,"0.9.0-playtest.9");
+        Check(Directory.Exists(pBackups.PathOf(newlyCreated)),"newly created backup survives pruning even after clock rollback");
+
+        // 9. ReleaseScan detects smoke build marker.
+        Check(ReleaseScan.Found(System.Text.Encoding.ASCII.GetBytes("SOLOSTONE_SMOKE_BUILD"),ReleaseScan.LauncherTokens()).Length==1,"ReleaseScan rejects SOLOSTONE_SMOKE_BUILD marker");
     }
 }

@@ -200,6 +200,27 @@ dragging to Applications with:
 xattr -dr com.apple.quarantine /Applications/SoloStone.app
 ```
 
+## Private playtest builds
+
+For early playtests shared outside public GitHub Releases, always use numbered prerelease versions such as
+`0.9.0-playtest.1`, `0.9.0-playtest.2`, and so on (never reuse `0.9.0-playtest`). Numbered prereleases sort strictly
+in order and below the official `0.9.0` release.
+
+- **First jump (`SoloStone-Setup-<version>.exe`):** Running a newer Setup over an existing installation upgrades in
+  place (~5 seconds, no uninstall, no client recopy, no firewall prompt) and keeps a verified snapshot of the previous
+  public release plus its pre-playtest save backup until the player either clicks **Return to <version>** or updates
+  to the official release.
+- **Follow-up drops (`.ssupdate`):** Pack the release zip produced by `build.ps1` into a signed `.ssupdate` file so
+  playtesters can click **Install update from file…** in the launcher without running a new `.exe`:
+
+```sh
+python3 installer/pack_update.py prepare --zip SoloStone-0.9.0-playtest.2.zip --out /tmp/pkg
+minisign -Sm /tmp/pkg/package.json -s <signing.key> -t "file:package.json version:0.9.0-playtest.2"
+python3 installer/pack_update.py pack --zip SoloStone-0.9.0-playtest.2.zip \
+    --manifest /tmp/pkg/package.json --sig /tmp/pkg/package.json.minisig \
+    --out /tmp/pkg/SoloStone-0.9.0-playtest.2.ssupdate
+```
+
 ## Reproducing a release
 
 The release notes record the tool versions and the hash of every reference file that built the download. Our

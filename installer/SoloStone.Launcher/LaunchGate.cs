@@ -199,6 +199,7 @@ namespace SoloStone
         [DataMember(Name="testedVersion")] public string TestedVersion;
         [DataMember(Name="releaseVersion")] public string ReleaseVersion;
         [DataMember(Name="previousVersion")] public string PreviousVersion;
+        [DataMember(Name="stableReturnVersion", EmitDefaultValue=false)] public string StableReturnVersion;
         [DataMember(Name="verdict")] public Verdict Verdict;
         [DataMember(Name="updatesConfigured")] public bool UpdatesConfigured;
         [DataMember(Name="checkForUpdates")] public bool CheckForUpdates;
@@ -207,6 +208,8 @@ namespace SoloStone
         [DataMember(Name="heldVersion")] public string HeldVersion;
         [DataMember(Name="heldReason")] public string HeldReason;
         [DataMember(Name="journalPhase")] public string JournalPhase;
+        internal bool JournalActive { get; set; }
+        internal bool RestoreRecovered { get; set; }
         [DataMember(Name="backups")] public string[] Backups;
         internal string[] RetainedBackupIds;
         internal string RestoreRecoveryProblem { get; set; }
@@ -237,7 +240,9 @@ namespace SoloStone
             report.UpdateNote=engine.LastNote()?.Message;
             var held=engine.Held();
             report.HeldVersion=held?.Version; report.HeldReason=held?.Reason;
+            report.JournalActive=engine.JournalActive;
             report.JournalPhase=engine.Journal?.Phase; report.PreviousVersion=engine.PreviousVersion();
+            report.StableReturnVersion=engine.StableReturnVersion();
             report.Backups=engine.ListSaveBackups().Select(b=>b.Id).ToArray();
             report.RetainedBackupIds=new Backups(root).List().Select(b=>b.Id).ToArray();
             return report;
@@ -317,6 +322,60 @@ namespace SoloStone
             catch(OperationCanceledException) { throw; }
             catch(Exception e) when(e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException || e is System.Net.WebException || e is System.ComponentModel.Win32Exception) {
                 return new UpdateResult { Outcome=UpdateOutcome.Failed, Version=latest.Version, Message="The update did not install. The current version keeps working. "+Tls.Describe(e) };
+            }
+        }
+        public UpdateResult ApplyLocalPackage(string packagePath,bool acceptWarning,CancellationToken cancel,Action committing=null,string source=null,string expectedVersion=null,string expectedPackageSha256=null)
+            => ApplyLocalPackage(root,config,engine,packagePath,acceptWarning,cancel,committing,source,expectedVersion,expectedPackageSha256);
+        // Static and IHttp-free: applying a local .ssupdate package can never open a network connection.
+        public static UpdateResult ApplyLocalPackage(string root,UpdateConfig config,UpdateEngine engine,string packagePath,bool acceptWarning,CancellationToken cancel,Action committing=null,string source=null,string expectedVersion=null,string expectedPackageSha256=null) {
+            if(!config.Configured) return new UpdateResult { Outcome=UpdateOutcome.Refused, Message=UpdateConfig.NotConfigured };
+            if(engine.JournalActive && engine.Journal?.Phase!=SwapJournal.Swapped)
+                return new UpdateResult { Outcome=UpdateOutcome.Refused, Message="Another update is still finishing. Start SoloStone again." };
+            string installed;
+            try { installed=InstallRecord.Load(root).ReleaseVersion; }
+            catch(Exception e) when(e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException) {
+                return new UpdateResult { Outcome=UpdateOutcome.Failed, Message="The SoloStone installation could not be read." };
+            }
+            string tempZip=Path.Combine(root,"updates",".local-package.zip");
+            bool wroteTemp=false;
+            LatestRelease latest=null;
+            try {
+                Safety.NoLinks(packagePath);
+                if(string.IsNullOrWhiteSpace(packagePath) || !File.Exists(packagePath))
+                    throw new InvalidOperationException("That update file could not be found.");
+                string pkgHash=Hashes.FileHash(packagePath);
+                if(expectedPackageSha256!=null && !Safety.Same(pkgHash,expectedPackageSha256))
+                    return new UpdateResult { Outcome=UpdateOutcome.Refused, Message="The selected update file changed. Choose the file again to review and confirm." };
+                Safety.NoLinks(tempZip);
+                latest=LocalUpdatePackage.ExtractAndVerify(packagePath,new ManifestStore(root,config),tempZip,cancel);
+                wroteTemp=true;
+                if(expectedVersion!=null && latest.Version!=expectedVersion) {
+                    Atomic.Delete(tempZip); wroteTemp=false;
+                    return new UpdateResult { Outcome=UpdateOutcome.Refused, Version=latest.Version,
+                        Message="The selected update file no longer matches the version you confirmed. Choose the file again." };
+                }
+                if(!SemVer.Valid(installed) || !SemVer.Newer(latest.Version,installed)) {
+                    Atomic.Delete(tempZip); wroteTemp=false;
+                    return new UpdateResult { Outcome=UpdateOutcome.Refused, Version=latest.Version,
+                        Message="SoloStone "+installed+" is already up to date or newer than "+latest.Version+"." };
+                }
+                string assetZip=engine.AssetPath(latest.Version);
+                Safety.NoLinks(assetZip);
+                Directory.CreateDirectory(Path.GetDirectoryName(assetZip));
+                Atomic.Delete(assetZip);
+                File.Move(tempZip,assetZip);
+                wroteTemp=false;
+                engine.Stage(assetZip,latest,cancel);
+                var result=engine.Apply(latest,acceptWarning,cancel,committing,source);
+                if(result.Outcome==UpdateOutcome.NeedsConfirmation || result.Outcome==UpdateOutcome.NeedsClientUpgrade)
+                    result.PackageSha256=pkgHash;
+                return result;
+            }
+            catch(OperationCanceledException) { if(wroteTemp) Atomic.Delete(tempZip); throw; }
+            catch(Exception e) when(e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException || e is System.IO.InvalidDataException || e is System.ComponentModel.Win32Exception) {
+                if(wroteTemp) Atomic.Delete(tempZip);
+                string detail=e is InvalidOperationException?e.Message:e is System.IO.InvalidDataException?"The update file is damaged or not a valid update package.":"A file could not be read or written.";
+                return new UpdateResult { Outcome=UpdateOutcome.Failed, Version=latest?.Version, Message="The update did not install. The current version keeps working. "+detail };
             }
         }
     }

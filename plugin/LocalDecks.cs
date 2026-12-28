@@ -323,6 +323,8 @@ public static class LocalDecks
         && (legacyIds.Value.Contains(id) || IsAdmittedWildCard(id) || IsFreeLegacyCard(id));
     internal static IEnumerable<EngineCard> HallOfFameCollectionCards => LocalCardCatalog.Current
         .Where(card => card.Set == SabberStoneCore.Enums.CardSet.HOF && IsWildCollectionCard(card.Id));
+    internal static IEnumerable<EngineCard> ExpertLegacyCollectionCards => LocalCardCatalog.Current
+        .Where(card => card.Set == SabberStoneCore.Enums.CardSet.EXPERT1 && card.Rarity != SabberStoneCore.Enums.Rarity.FREE && IsWildCollectionCard(card.Id));
     public static bool IsLegalWildCard(string id) => id != null && !StoredClassicCard(id)
         && (IsWildCollectionCard(id) || LocalCardCatalog.IsStandardId(id));
     internal static bool WildEnabled => WildCards.Value.Length != 0;

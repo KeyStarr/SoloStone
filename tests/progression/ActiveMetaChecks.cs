@@ -115,8 +115,11 @@ internal static class ClassicWildChecks
         string root = RepoRoot.Find("data/npc/decks-v1.json") ?? throw new Exception("classic wild: repo root");
         IEnumerable<string> Ids(System.Text.Json.JsonElement deck) =>
             deck.GetProperty("cards").EnumerateArray().Select(row => row.GetProperty("id").GetString()!)
-                .Concat(deck.TryGetProperty("sideboards", out var boards) ? boards.EnumerateArray().SelectMany(board =>
-                    board.GetProperty("cards").EnumerateArray().Select(row => row.GetProperty("id").GetString()!)) : Enumerable.Empty<string>());
+                .Concat(deck.TryGetProperty("sideboards", out var boards) ? boards.EnumerateArray().SelectMany(board => {
+                    string owner = board.TryGetProperty("owner", out var o) ? o.GetString() : null;
+                    return board.GetProperty("cards").EnumerateArray().Select(row => row.GetProperty("id").GetString()!)
+                        .Where(id => owner == null || !LocalDecks.IsVirtualSideboardCard(owner, id));
+                }) : Enumerable.Empty<string>());
         foreach (var (file, key) in new[] { ("data/npc/decks-v1.json", "decks"), ("data/npc/casual-decks-v1.json", "decks"), ("data/shop/recipes-v1.json", "recipes") })
         {
             using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, file)));

@@ -37,6 +37,9 @@ namespace SabberStoneCore.Model.Snapshots
                 _recipes.Add(key, type);
                 _recipeKeys.Add(type, key);
             }
+            const string sigilFireThenRetireKey = "action/sigil-fire-then-retire/v1";
+            _recipes.Add(sigilFireThenRetireKey, Actions.SigilRules.FireThenRetireTaskType);
+            _recipeKeys.Add(Actions.SigilRules.FireThenRetireTaskType, sigilFireThenRetireKey);
             var seen = new HashSet<object>(ReferenceEquality.Instance);
             foreach (Card card in Cards.All.OrderBy(c => c.Id, StringComparer.Ordinal))
                 Visit(card, "card/" + card.Id + "/v1", seen);

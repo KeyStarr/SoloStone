@@ -44,9 +44,11 @@ public sealed class RunDeckSlot
     public int SlotId;
     public string CardId;
     public bool IsPassive;
+    public int Premium;
+    public bool ShouldSerializePremium() => Premium != 0;
     public List<string> EnchantmentIds = new List<string>();
 
     internal RunDeckSlot Copy() => new RunDeckSlot {
-        SlotId = SlotId, CardId = CardId, IsPassive = IsPassive, EnchantmentIds = EnchantmentIds.ToList()
+        SlotId = SlotId, CardId = CardId, IsPassive = IsPassive, Premium = Premium, EnchantmentIds = EnchantmentIds.ToList()
     };
 }

@@ -32,6 +32,8 @@ internal static partial class Program
             Check(sources.Length == (card == "CS3_035" ? 2 : 1)
                 && sources.All(id => match.Game.IdEntityDic[id].Card.Id == actual), "fixture must resolve " + actual);
             SogAssertPresentation(match, capture, sources);
+            Check(!SogHistory(capture).Any(x => x.HasMetaData && (int)x.MetaData.Type == (int)MetaDataType.SHOW_BIG_CARD),
+                "deck Start of Game card " + card + " must not emit loadout SHOW_BIG_CARD");
             if (card == "JAIL_800")
             {
                 int source = sources.Single();
@@ -67,6 +69,7 @@ internal static partial class Program
         SogOrderAndLifecycle();
         SogEngineParity();
         SogNoSourceBaseline();
+        SogLoadoutBigCard();
         Console.WriteLine("PASS Start of Game reveal history");
     }
 
@@ -732,6 +735,53 @@ internal static partial class Program
                     + " after=" + Convert.ToHexString(afterBytes) + " before=" + Convert.ToHexString(beforeBytes));
             }
         }
+    }
+
+    private static void SogLoadoutBigCard()
+    {
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, "mage", "mage", 4242) {
+            Encounter = new EncounterSpec {
+                PlayerHero = "HERO_08",
+                PlayerDeck = Enumerable.Repeat("CS2_182", 15).ToArray(),
+                PlayerLoadout = new[] { "PVPDR_SCH_Passive05", "LOOTA_828" },
+                NpcHero = "HERO_01",
+                NpcDeck = Enumerable.Repeat("CS2_120", 15).ToArray(),
+                NpcLoadout = new[] { "LOOTA_828", "PVPDR_SCH_Passive14" },
+                FirstPlayer = 1,
+                MissionId = 2663,
+            }
+        };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        int[] sources = SogResolvedSources(match);
+        Check(sources.Length == 4, "expected 4 resolved loadout sources, got " + sources.Length);
+        var history = SogHistory(capture);
+        var effects = history.Select((data, index) => (data, index)).Where(p => SogEffect(p.data)).ToArray();
+        Check(effects.Select(p => p.data.PowerStart.Source).SequenceEqual(sources),
+            "loadout Start of Game blocks must match engine resolution order");
+        foreach (var (data, index) in effects)
+        {
+            int source = data.PowerStart.Source;
+            Check(data.PowerStart.ShowInHistory && data.PowerStart.EffectIndex == -1,
+                "loadout Start of Game block must show in history with no custom spell slot");
+            var body = SogBody(history, index);
+            var historySource = body.TakeWhile(x => x.HasMetaData).SingleOrDefault(x => (int)x.MetaData.Type == 8);
+            Check(historySource != null && historySource.MetaData.Info.SequenceEqual(new[] { source }),
+                "loadout OVERRIDE_HISTORY must name source " + source);
+            var showBig = body.TakeWhile(x => x.HasMetaData)
+                .SingleOrDefault(x => (int)x.MetaData.Type == (int)MetaDataType.SHOW_BIG_CARD);
+            Check(showBig != null && showBig.MetaData.Data == 0
+                && showBig.MetaData.Info.SequenceEqual(new[] { source, 2200 }),
+                "loadout SHOW_BIG_CARD must display source " + source + " to both players for 2200ms");
+        }
+        int packetCount = capture.Packets.Count;
+        SogSendHistory(match, match.Game.PowerHistory.Last);
+        SogSendHistory(match, match.Game.PowerHistory.Full);
+        var resent = SogHistorySince(capture, packetCount);
+        Check(!resent.Any(SogEffect) && !resent.Any(x => x.HasMetaData && (int)x.MetaData.Type == (int)MetaDataType.SHOW_BIG_CARD),
+            "resend must not repeat loadout Start of Game block or SHOW_BIG_CARD");
+        capture.SerializeAll();
     }
 
     private static void SogSendHistory(NativeMatch match, List<EngineHistory.IPowerHistoryEntry> entries) =>

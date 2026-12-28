@@ -149,7 +149,7 @@ public sealed class RunEngine
     }
 
     public RunState StartDuels(string cls, string heroPower, string signatureTreasure, IReadOnlyList<string> startingDeck,
-        long seed, Func<string, int> cardSetOf = null, bool heroic = false)
+        long seed, Func<string, int> cardSetOf = null, bool heroic = false, IReadOnlyList<int> startingPremiums = null)
     {
         if (!Admission.IsReady && !AllowIncomplete)
             throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
@@ -168,7 +168,12 @@ public sealed class RunEngine
             HeroPower = heroPower, SignatureTreasure = signatureTreasure, Seed = seed,
             Status = RunStatus.Active, Difficulty = Difficulty, Heroic = heroic,
         };
-        foreach (string id in startingDeck) state.AddCard(id);
+        for (int i = 0; i < startingDeck.Count; i++)
+        {
+            int p = startingPremiums != null && i < startingPremiums.Count && startingPremiums[i] >= 0 && startingPremiums[i] <= 3
+                ? startingPremiums[i] : 0;
+            state.AddCard(startingDeck[i], false, p);
+        }
         if (!string.IsNullOrEmpty(signatureTreasure)) state.AddCard(signatureTreasure);
         return state;
     }

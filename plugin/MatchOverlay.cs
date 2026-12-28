@@ -1,6 +1,8 @@
 using System;
+using System.Reflection;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using HarmonyLib;
 using UnityEngine;
 
 // What the in-match IMGUI overlays share (NativeMatchTracker's deck tracker and attack counters, NativeTurnClock's turn
@@ -52,10 +54,35 @@ internal static class MatchOverlay
     internal enum Align { Left, Center, Right }
     private static readonly GUIContent content = new GUIContent();
 
-    internal static Vector2 Measure(string text, GUIStyle style) { content.text = text; return style.CalcSize(content); }
+    internal static Vector2 Measure(string text, GUIStyle style)
+    {
+        content.text = text;
+        if (fontState.InScope || !TrackerText.NeedsClientFont(LocalNativeText.ClientLocale())) return style.CalcSize(content);
+        return MeasureLocalized(style);
+    }
+
+    private static Vector2 MeasureLocalized(GUIStyle style)
+    {
+        Vector2 size = Vector2.zero;
+        WithLocalizedFont(() => size = style.CalcSize(content));
+        return size;
+    }
 
     // Measured and placed here, vertically centred: GUIStyle.alignment would need another Unity module.
     internal static void Text(Rect area, string text, GUIStyle style, Align align)
+    {
+        if (!fontState.InScope && TrackerText.NeedsClientFont(LocalNativeText.ClientLocale()))
+        {
+            TextLocalized(area, text, style, align);
+            return;
+        }
+        DrawText(area, text, style, align);
+    }
+
+    private static void TextLocalized(Rect area, string text, GUIStyle style, Align align) =>
+        WithLocalizedFont(() => DrawText(area, text, style, align));
+
+    private static void DrawText(Rect area, string text, GUIStyle style, Align align)
     {
         Vector2 size = Measure(text, style);
         float width = Mathf.Min(size.x, area.width);
@@ -85,6 +112,46 @@ internal static class MatchOverlay
         GUI.BeginGroup(area, noContent, clip = clip ?? new GUIStyle());
         try { GUI.DrawTexture(new Rect(-uv.x * width, -(1f - uv.y - uv.height) * height, width, height), texture, ScaleMode.StretchToFill); }
         finally { GUI.EndGroup(); }
+    }
+
+    private static readonly FieldInfo BarClock = AccessTools.Field(typeof(BnetBar), "m_currentTime");
+    private static readonly MethodInfo SkinFontGet = AccessTools.Method(typeof(GUISkin), "get_font", Type.EmptyTypes);
+    private static readonly MethodInfo SkinFontSet = AccessTools.Method(typeof(GUISkin), "set_font");
+    private static PropertyInfo fontDynamic;
+    private static readonly OverlayFontState fontState = new OverlayFontState();
+    private static bool CanSwapSkinFont => SkinFontGet != null && SkinFontSet != null && BarClock != null;
+
+    private static object FetchClientFont()
+    {
+        var bar = BnetBar.Get();
+        var clock = bar == null ? null : BarClock.GetValue(bar) as Component;
+        return ProfileFormKit.Font(clock);
+    }
+
+    private static bool IsLiveUnityObject(object candidate) => candidate is UnityEngine.Object live && live != null;
+
+    private static bool IsDynamicFont(object candidate)
+    {
+        if (fontDynamic == null) fontDynamic = AccessTools.Property(candidate.GetType(), "dynamic");
+        return fontDynamic != null && Equals(fontDynamic.GetValue(candidate, null), true);
+    }
+
+    internal static int FontVersion() =>
+        fontState.Version(LocalNativeText.ClientLocale(), FetchClientFont, IsLiveUnityObject, IsDynamicFont, CanSwapSkinFont);
+
+    internal static void WithLocalizedFont(Action action)
+    {
+        if (!TrackerText.NeedsClientFont(LocalNativeText.ClientLocale()) || !CanSwapSkinFont) { action(); return; }
+        var skin = GUI.skin;
+        if (skin == null) { action(); return; }
+        fontState.WithFont(
+            LocalNativeText.ClientLocale(),
+            FetchClientFont,
+            IsLiveUnityObject,
+            IsDynamicFont,
+            () => SkinFontGet.Invoke(skin, null),
+            font => SkinFontSet.Invoke(skin, new[] { font }),
+            action);
     }
 
     // A one-line label style from the skin's label: no wrap, no padding, clipped to its area.

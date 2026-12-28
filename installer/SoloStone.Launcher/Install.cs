@@ -129,6 +129,36 @@ namespace SoloStone
             if(!File.Exists(marker) || new FileInfo(marker).Length>64 || File.ReadAllText(marker).Trim()!=record.InstallId)
                 throw new InvalidOperationException("App ownership could not be verified. Uninstall stopped; existing content was preserved. " + RecoveryStep(root));
         }
+        // Returns true only when root holds a complete, owned installation strictly older than newVersion
+        // and safe to upgrade in place via UpdateEngine without overwriting files from Inno Setup.
+        public static bool CanUpgradeInPlace(string root,string app,string newVersion,IEnumerable<string> registered) {
+            if(!SemVer.Valid(newVersion)) return false;
+            root=Safety.Canonical(root); app=Safety.Canonical(app);
+            Safety.Destination(root,registered); Safety.NoLinks(app);
+            if(!Safety.Same(app,Path.Combine(root,"app"))) return false;
+            if(Directory.Exists(app)) Safety.Tree(app).ToArray();
+            string installPath=Path.Combine(root,"install.json");
+            string pendingPath=Path.Combine(root,"install.pending.json");
+            string pendingTmpPath=Path.Combine(root,"install.pending.json.tmp");
+            Safety.NoLinks(installPath); Safety.NoLinks(pendingPath); Safety.NoLinks(pendingTmpPath);
+            if(!File.Exists(installPath) || File.Exists(pendingPath) || File.Exists(pendingTmpPath)) return false;
+            InstallRecord record;
+            try { record=InstallRecord.Load(root); }
+            catch(InvalidOperationException) { return false; }
+            Safety.Destinations(record,registered);
+            string marker=Path.Combine(app,".solostone-app"); Safety.NoLinks(marker);
+            if(!File.Exists(marker) || new FileInfo(marker).Length>64 || File.ReadAllText(marker).Trim()!=record.InstallId)
+                return false;
+            if(!SemVer.Valid(record.ReleaseVersion) || !SemVer.Newer(newVersion,record.ReleaseVersion))
+                return false;
+            string journalPath=Path.Combine(root,"updates","journal.json");
+            Safety.NoLinks(journalPath);
+            if(File.Exists(journalPath)) {
+                var journal=Atomic.TryRead<SwapJournal>(journalPath);
+                if(journal==null || journal.Phase!=SwapJournal.Swapped) return false;
+            }
+            return true;
+        }
         // No install record: the player closed the wizard, or removed a partial copy. The app is still ours if it holds a verified bundle.
         static void AppOnlyOwned(string root,string app) {
             string incomplete="Installation is incomplete. " + RecoveryStep(root);

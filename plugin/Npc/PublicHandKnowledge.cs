@@ -51,7 +51,7 @@ internal static class PublicHandKnowledge
             string id = null, opaqueQuest = null;
             if (hand.EntryKind == HistoryHandEntryKind.Generated && quests.TryGetValue(hand.SourceId, out string quest)) {
                 var recipe = QuestValue.For(quest);
-                if (recipe != null && recipe.Reward != "TLC_426e") {
+                if (recipe != null && QuestValue.IsGuaranteedHandReward(recipe.Reward)) {
                     id = recipe.Reward;
                     if (id == "ICC_828t") opaqueQuest = quest;
                 }
@@ -110,7 +110,7 @@ internal static class PublicHandKnowledge
             if (packet is PowerHistoryTagChange tag) {
                 if (tag.Tag == GameTag.QUEST_PROGRESS && quests.TryGetValue(tag.EntityId, out var quest)
                     && quest.Recipe != null && quest.Total > 0 && tag.Value >= quest.Total
-                    && quest.Recipe.Reward != "TLC_426e"
+                    && QuestValue.IsGuaranteedHandReward(quest.Recipe.Reward)
                     && completed.Add(tag.EntityId)) pending.Enqueue((quest.Recipe.Reward, quest.Recipe.Id));
                 if (tag.Tag == GameTag.CONTROLLER || tag.Tag == GameTag.ZONE && tag.Value != (int)EngineZone.HAND) result.Remove(tag.EntityId);
             }

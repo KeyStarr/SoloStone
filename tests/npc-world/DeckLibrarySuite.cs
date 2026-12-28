@@ -309,6 +309,18 @@ internal static class DeckLibrarySuite
         Program.Require(wild.Admitted.Count() >= 18, "wild-decks-v1 admitted ranked decks");
         Program.Require(wild.Decks.Count(d => d.Admission == "casual") >= 6, "wild-decks-v1 casual meme decks");
         Program.Require(wild.Admitted.Select(d => d.Class).Distinct().Count() == 11, "wild-decks-v1 covers all 11 classes");
+        string recipesPath = System.IO.Path.Combine(AppContext.BaseDirectory, "data/shop/recipes-v1.json");
+        var shopById = new Dictionary<string, IDictionary<string, object>>(StringComparer.Ordinal);
+        var shopRoot = NpcWorldJson.Object(NpcWorldJson.Parse(System.IO.File.ReadAllText(recipesPath)));
+        foreach (var item in NpcWorldJson.List(shopRoot, "recipes"))
+        {
+            var r = NpcWorldJson.Object(item);
+            shopById[(string)r["id"]] = r;
+        }
+        string CardKey(IEnumerable<KeyValuePair<string, int>> rows) => string.Join(",",
+            rows.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + ":" + p.Value));
+        string SideboardKey(IEnumerable<KeyValuePair<string, string>> rows) => string.Join("|",
+            rows.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + p.Value));
         foreach (var entry in wild.Decks)
         {
             Program.Require(entry.IsWild && !entry.IsClassic, "wild deck prefix: " + entry.Id);
@@ -317,7 +329,44 @@ internal static class DeckLibrarySuite
             Program.Require(local.IsWild && local.Build().Count == LocalDecks.DeckSize(entry.ExpandedCardIds()), "wild deck builds expected card count: " + entry.Id);
             var plan = AutoDeckPlan.Derive(entry);
             Program.Require(plan != null && plan.DeckId == entry.Id, "wild deck derives AutoDeckPlan: " + entry.Id);
+            if (entry.Origin != null && entry.Origin.StartsWith("recipe:", StringComparison.Ordinal))
+            {
+                string rid = entry.Origin.Substring("recipe:".Length);
+                Program.Require(shopById.TryGetValue(rid, out var recipe), "missing Shop recipe for origin: " + entry.Id + " -> " + rid);
+                string npcCards = CardKey(entry.Cards.Select(c => new KeyValuePair<string, int>(c.Id, c.Count)));
+                string shopCards = CardKey(NpcWorldJson.List(recipe, "cards").Cast<object>().Select(NpcWorldJson.Object)
+                    .Select(c => new KeyValuePair<string, int>((string)c["id"], Convert.ToInt32(c["count"]))));
+                Program.Require(npcCards == shopCards, "origin card parity mismatch: " + entry.Id + " -> " + rid);
+                string npcSb = SideboardKey(entry.Sideboards.Select(b => new KeyValuePair<string, string>(b.Owner,
+                    CardKey(b.Cards.Select(c => new KeyValuePair<string, int>(c.Id, c.Count))))));
+                var shopSbList = recipe.ContainsKey("sideboards") ? NpcWorldJson.List(recipe, "sideboards") : new List<object>();
+                string shopSb = SideboardKey(shopSbList.Cast<object>().Select(NpcWorldJson.Object).Select(b =>
+                    new KeyValuePair<string, string>((string)b["owner"], CardKey(NpcWorldJson.List(b, "cards").Cast<object>()
+                        .Select(NpcWorldJson.Object).Select(c => new KeyValuePair<string, int>((string)c["id"], Convert.ToInt32(c["count"])))))));
+                Program.Require(npcSb == shopSb, "origin sideboard parity mismatch: " + entry.Id + " -> " + rid);
+            }
         }
+        // Phase 3 Wild AutoDeckPlan / CardRoleClassifier audit regressions.
+        Program.Require((CardRoleClassifier.Classify("CFM_637").Roles & CardRole.Development) == 0, "Patches excluded from Development");
+        Program.Require((CardRoleClassifier.Classify("TOY_330").Roles & CardRole.Development) == 0, "Zilliax excluded from Development");
+        foreach (string tutor in new[] { "FP1_004", "DRG_252", "GIL_580", "LOOT_033", "YOD_013" })
+            Program.Require((CardRoleClassifier.Classify(tutor).Roles & CardRole.Development) != 0, tutor + " retained as Development");
+        // Verify mulligan decisions keep Mad Scientist and toss Patches.
+        var mullEntry = new NpcDeckEntry("npc-wild-test-mull", 1, "Test", "MAGE", "HERO_08", "candidate:test", "admitted",
+            null, wild.Decks[0].Tags, null,
+            new[] { new NpcDeckCard("FP1_004", 2), new NpcDeckCard("CFM_637", 1) }
+                .Concat(Enumerable.Repeat("CS2_182", 27).GroupBy(x => x).Select(g => new NpcDeckCard(g.Key, 2))).ToArray(),
+            Array.Empty<NpcDeckSideboard>());
+        var mullPlan = AutoDeckPlan.Derive(mullEntry);
+        var mullOffer = new[] { new MulliganCard(1, "FP1_004", 2), new MulliganCard(2, "CFM_637", 1), new MulliganCard(3, "CS2_182", 4) };
+        var mullKept = new DeckPlanMulligan(mullPlan).Keep(new MulliganView(mullOffer, false, mullEntry.ExpandedCardIds(), CardClass.MAGE));
+        Program.Require(mullKept.Contains(1) && !mullKept.Contains(2), "mulligan keeps Mad Scientist (1) and tosses Patches (2), got: " + string.Join(",", mullKept));
+        Program.Require((CardRoleClassifier.Classify("AV_209").Roles & CardRole.Development) != 0, "Dreadprison Glaive included in Development");
+        Program.Require((CardRoleClassifier.Classify("REV_917").Roles & CardRole.Development) != 0, "Carving Chisel included in Development");
+        Program.Require((CardRoleClassifier.Classify("BAR_546").Roles & CardRole.Development) != 0, "Wildfire included in Development");
+        Program.Require((CardRoleClassifier.Classify("CS2_013").Roles & CardRole.Development) != 0, "Wild Growth included in Development");
+        Program.Require((CardRoleClassifier.Classify("JAM_013").Auto & AutoRole.ImmediateClear) == 0, "Jam Session not ImmediateClear");
+        Program.Require((CardRoleClassifier.Classify("WW_0700").Auto & AutoRole.ImmediateClear) != 0, "Reno Lone Ranger is ImmediateClear");
     }
 
     private static string Fingerprint(DeckPlan plan) => string.Join("|",

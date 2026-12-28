@@ -25,6 +25,7 @@ C	Assembly-CSharp	CardBackRewardData	.ctor	System.Void(System.Int32)
 C	Assembly-CSharp	CardHeroDbfRecord	.ctor	System.Void()
 C	Assembly-CSharp	CardListPopup+Info	.ctor	System.Void()
 C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean) | C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
+C	Assembly-CSharp	CardWithPremiumStatus	.ctor	System.Void(System.Int64,TAG_PREMIUM)
 C	Assembly-CSharp	CollectionDeck	.ctor	System.Void()
 C	Assembly-CSharp	CollectionManager+TemplateDeck	.ctor	System.Void()
 C	Assembly-CSharp	DbfLocValue	.ctor	System.Void()
@@ -242,15 +243,20 @@ F	Assembly-CSharp	AdventureDef	m_TextureOffset	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureDef	m_TextureTiling	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureDungeonCrawlDeckTray	m_deck	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_bossKillCounter	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_currentLoadoutState	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_dungeonCrawlData	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_dungeonCrawlDeckTray	AdventureDungeonCrawlDeckTray
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_heroHealth	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_isRunActive	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playMat	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playMat	AdventureDungeonCrawlPlayMat
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_playerHeroData	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_retireButton	*
 F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_nextBossPane	*
 F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_playButton	*
 F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_subsceneTransitionComplete	*
+F	Assembly-CSharp	AdventureDungeonCrawlRewardOption+OptionData	index	System.Int32
+F	Assembly-CSharp	AdventureDungeonCrawlRewardOption+OptionData	optionType	AdventureDungeonCrawlPlayMat+OptionType
 F	Assembly-CSharp	AdventureOptionWidget	m_databaseId	*
 F	Assembly-CSharp	AdventureSubDef	m_Texture	System.String
 F	Assembly-CSharp	AdventureSubDef	m_TextureOffset	UnityEngine.Vector2
@@ -310,6 +316,7 @@ F	Assembly-CSharp	BnetBar	m_menuButton	BnetBarMenuButton
 F	Assembly-CSharp	BnetBar	m_socialToastBone	UnityEngine.GameObject
 F	Assembly-CSharp	BnetBar	m_tutorialSkipButton	*
 F	Assembly-CSharp	BnetBar	m_tutorialSkipPopup	*
+F	Assembly-CSharp	BnetBarMenuButton	m_defaultBackground	*
 F	Assembly-CSharp	Board	m_BottomLeftBoardAssets	System.Collections.Generic.List`1<UnityEngine.GameObject>
 F	Assembly-CSharp	Board	m_BottomRightBoardAssets	System.Collections.Generic.List`1<UnityEngine.GameObject>
 F	Assembly-CSharp	Board	m_TopLeftBoardAssets	System.Collections.Generic.List`1<UnityEngine.GameObject>
@@ -390,6 +397,8 @@ F	Assembly-CSharp	CatalogNetworkPages	m_placements	*
 F	Assembly-CSharp	ChapterPageData	ScenarioRecords	System.Collections.Generic.List`1<ScenarioDbfRecord>
 F	Assembly-CSharp	CheckBox	m_check	UnityEngine.GameObject
 F	Assembly-CSharp	CheckBox	m_uberText	*
+F	Assembly-CSharp	ChestRewardDisplay	m_parent	UnityEngine.Transform
+F	Assembly-CSharp	ChestRewardDisplay	m_screenEffectsHandle	*
 F	Assembly-CSharp	ChoiceCardMgr	m_friendlyChoicesShown	*
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_cards	System.Collections.Generic.List`1<Card>
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_choiceDisplayType	ChoiceCardMgr+ChoiceState+ChoiceDisplayType
@@ -461,10 +470,14 @@ F	Assembly-CSharp	CraftingPendingTransaction	NormalCreateCount	System.Int32
 F	Assembly-CSharp	CraftingPendingTransaction	NormalDisenchantCount	System.Int32
 F	Assembly-CSharp	CraftingPendingTransaction	Premium	TAG_PREMIUM
 F	Assembly-CSharp	CraftingPendingTransaction	SignatureDisenchantCount	System.Int32
+F	Assembly-CSharp	CraftingUI	m_activeObject	*
 F	Assembly-CSharp	CraftingUI	m_buttonCreate	CreateButton
 F	Assembly-CSharp	CraftingUI	m_buttonDisenchant	DisenchantButton
 F	Assembly-CSharp	CraftingUI	m_craftValue	*
 F	Assembly-CSharp	CraftingUI	m_disenchantValue	*
+F	Assembly-CSharp	CraftingUI	m_soulboundDesc	*
+F	Assembly-CSharp	CraftingUI	m_soulboundNotification	UnityEngine.GameObject
+F	Assembly-CSharp	CraftingUI	m_soulboundTitle	*
 F	Assembly-CSharp	CurrencyManager	m_walletDataModel	*
 F	Assembly-CSharp	CurrencyManager+CurrencyCache	m_status	*
 F	Assembly-CSharp	DbfLocValue	m_locValues	*
@@ -532,6 +545,7 @@ F	Assembly-CSharp	DraftManager	m_inRewards	*
 F	Assembly-CSharp	DraftScene	m_arenaLandingPageWidget	*
 F	Assembly-CSharp	DropdownControl	m_button	UIBButton
 F	Assembly-CSharp	DungeonCrawlBossKillCounter	m_runNotCompleteBossWinsHeader	*
+F	Assembly-CSharp	EditableDeckTray	m_backArrow	UnityEngine.GameObject
 F	Assembly-CSharp	EditableDeckTray	m_doneButton	UIBButton
 F	Assembly-CSharp	EmoteHandler	m_DefaultEmotes	System.Collections.Generic.List`1<EmoteOption>
 F	Assembly-CSharp	EmoteHandler	m_SorryEmoteOverride	*
@@ -650,6 +664,7 @@ F	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary	m_itemData	*
 F	Assembly-CSharp	Hearthstone.UI.StateActionImplementation	<StateAction>k__BackingField	*
 F	Assembly-CSharp	Hearthstone.UI.VisualController	m_stateCollection	*
 F	Assembly-CSharp	Hearthstone.UI.WeakAssetReference	AssetString	System.String
+F	Assembly-CSharp	Hearthstone.UI.WidgetInstance	m_widgetTemplate	*
 F	Assembly-CSharp	HeroPickerButton	m_heroClassIcon	UnityEngine.GameObject
 F	Assembly-CSharp	HistoryItem	m_mainCardActor	Actor
 F	Assembly-CSharp	HistoryItemInitInfo	m_entity	Entity
@@ -759,6 +774,9 @@ F	Assembly-CSharp	PlatformSettings	s_input	InputCategory
 F	Assembly-CSharp	PlatformSettings	s_os	OSCategory
 F	Assembly-CSharp	PlatformSettings	s_screen	ScreenCategory
 F	Assembly-CSharp	Player	m_name	*
+F	Assembly-CSharp	PopupDisplayManagerBones	m_rewardChestBone_Box	UnityEngine.Transform
+F	Assembly-CSharp	PopupDisplayManagerBones	m_rewardChestBone_DungeonCrawl	UnityEngine.Transform
+F	Assembly-CSharp	PopupDisplayManagerBones	m_rewardChestBone_PlayMode	UnityEngine.Transform
 F	Assembly-CSharp	PowerProcessor	m_busyTaskList	*
 F	Assembly-CSharp	PowerProcessor	m_currentTaskList	*
 F	Assembly-CSharp	PowerProcessor	m_delayedRealTimeTasks	*
@@ -1005,6 +1023,7 @@ M	Assembly-CSharp	Actor	GetSpell	*
 M	Assembly-CSharp	Actor	IsColliderEnabled	System.Boolean()
 M	Assembly-CSharp	Actor	IsShown	System.Boolean()
 M	Assembly-CSharp	Actor	SetBlockTextComponentUpdate	System.Void(System.Boolean)
+M	Assembly-CSharp	Actor	SetEntityDef	System.Void(EntityDef)
 M	Assembly-CSharp	Actor	SetFullDef	System.Void(DefLoader+DisposableFullDef)
 M	Assembly-CSharp	Actor	SetPortraitMaterial	System.Void(UnityEngine.Material,System.Int32)
 M	Assembly-CSharp	Actor	SetPortraitTexture	System.Void(UnityEngine.Texture)
@@ -1048,12 +1067,15 @@ M	Assembly-CSharp	AdventureDataDbfRecord	get_StartingSubscene	Assets.AdventureDa
 M	Assembly-CSharp	AdventureDbfRecord	get_AdventureDefPrefab	System.String()
 M	Assembly-CSharp	AdventureDeckDbfRecord	get_DeckId	System.Int32()
 M	Assembly-CSharp	AdventureDef	Init	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	EnableBackButton	System.Void(System.Boolean)
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	EnablePlayButton	System.Void()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	Get	AdventureDungeonCrawlDisplay()
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	GoToHeroSelectSubscene	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	GoToNextLoadoutState	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	HandleRetireSuccessOrFail	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	InitializeFromGameSaveData	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnBackButtonPress	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnDeckTrayBigCardShown	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnDestroy	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnHeroPowerOptionSelected	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBack	*
@@ -1068,6 +1090,7 @@ M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpBossKillCounter	(System.Int3
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpDeckList	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpHeroPortrait	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	ShouldShowRunCompletedScreen	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	ShowMobileDeckTray	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay+PlayerHeroData	UpdateHeroDataFromHeroCardDbId	System.Void(System.Int32)
 M	Assembly-CSharp	AdventureDungeonCrawlPlayMat	EnablePlayButton	(System.Boolean)
 M	Assembly-CSharp	AdventureDungeonCrawlPlayMat	GetPlayMatState	AdventureDungeonCrawlPlayMat+PlayMatState()
@@ -1103,6 +1126,7 @@ M	Assembly-CSharp	AdventureUtils	SelectableHeroPowersAndDecksExistForAdventure	*
 M	Assembly-CSharp	AdventureUtils+FirstChapterFreePopupCompleteCallback	Invoke	System.Void()
 M	Assembly-CSharp	AlertPopup	ButtonPress	*
 M	Assembly-CSharp	AlertPopup	GetInfo	AlertPopup+PopupInfo()
+M	Assembly-CSharp	AlertPopup	GoBack	*
 M	Assembly-CSharp	AlertPopup	Hide	*
 M	Assembly-CSharp	AlertPopup	UpdateLayout	*
 M	Assembly-CSharp	AlertPopup+ResponseCallback	Invoke	System.Void(AlertPopup+Response,System.Object)
@@ -1132,6 +1156,7 @@ M	Assembly-CSharp	ArenaLandingPageManager	ToggleUndergroundState	*
 M	Assembly-CSharp	ArenaLandingPageManager	UpdateArenaRatingValues	*
 M	Assembly-CSharp	ArenaModeToggleButton	DetermineStartingState	*
 M	Assembly-CSharp	AssetLoader	Get	*
+M	Assembly-CSharp	AssetLoader	GetRuntimeAssetVariant	(AssetReference,Hearthstone.AssetVariantTags+Quality,System.Boolean)
 M	Assembly-CSharp	AssetLoader	InstantiatePrefab	*
 M	Assembly-CSharp	AssetLoader	IsRuntimeAssetVariantAvailable	*
 M	Assembly-CSharp	AssetLoader	LoadAsset	*
@@ -1166,13 +1191,17 @@ M	Assembly-CSharp	BnetBar	HandleEscapeKey	*
 M	Assembly-CSharp	BnetBar	HideGameMenu	System.Void()
 M	Assembly-CSharp	BnetBar	OnFriendButtonReleased	*
 M	Assembly-CSharp	BnetBar	OnSkipTutorialButtonClicked	*
+M	Assembly-CSharp	BnetBar	PositionBGGuideAndCurrencyFrame	*
 M	Assembly-CSharp	BnetBar	RefreshCurrency	System.Void()
 M	Assembly-CSharp	BnetBar	Start	*
 M	Assembly-CSharp	BnetBar	ToggleActive	System.Void(System.Boolean)
 M	Assembly-CSharp	BnetBar	TryGetRelevantCurrencyFrame	System.Boolean(CurrencyType,CurrencyFrame&)
 M	Assembly-CSharp	BnetBar	Update	*
 M	Assembly-CSharp	BnetBar	UpdateLayout	*
+M	Assembly-CSharp	BnetBarMenuButton	LockHighlight	System.Void(System.Boolean)
 M	Assembly-CSharp	BnetBarMenuButton	ShowGameMenuTooltip	(TooltipZone,System.String,System.String)
+M	Assembly-CSharp	BnetBarMenuButton	ShowGameMenuTooltip	*
+M	Assembly-CSharp	BnetBarMenuButton	Update	*
 M	Assembly-CSharp	BnetBarMenuButton	UpdateHighlight	()
 M	Assembly-CSharp	BnetBarMenuButton	UpdateHighlight	*
 M	Assembly-CSharp	BnetPresenceMgr	SetGameFieldBlob	*
@@ -1353,6 +1382,8 @@ M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	(System.String)
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	*
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	System.String(System.String)
 M	Assembly-CSharp	CardWithPremiumStatus	ConvertList	System.Collections.Generic.List`1<CardWithPremiumStatus>(System.Collections.Generic.List`1<System.Int64>)
+M	Assembly-CSharp	CardWithPremiumStatus	get_cardId	System.Int64()
+M	Assembly-CSharp	CardWithPremiumStatus	set_premium	System.Void(TAG_PREMIUM)
 M	Assembly-CSharp	CatalogNetworkPage	AddSection	System.Void(Network+ShopSection)
 M	Assembly-CSharp	CatalogNetworkPage	Clear	System.Void()
 M	Assembly-CSharp	CatalogNetworkPages	GetOrCreatePage	*
@@ -1360,6 +1391,9 @@ M	Assembly-CSharp	CatalogUtils	CanUpdateProductStatus	*
 M	Assembly-CSharp	CheckBox	IsChecked	System.Boolean()
 M	Assembly-CSharp	CheckBox	SetButtonText	System.Void(System.String)
 M	Assembly-CSharp	CheckBox	SetChecked	System.Void(System.Boolean)
+M	Assembly-CSharp	ChestRewardDisplay	RegisterDoneCallback	System.Void(System.Action)
+M	Assembly-CSharp	ChestRewardDisplay	ShowRewardBags	*
+M	Assembly-CSharp	ChestRewardDisplay	ShowRewards_Quest	System.Boolean(System.Collections.Generic.List`1<RewardData>,UnityEngine.Transform,System.String,System.String,System.Boolean,System.Int32)
 M	Assembly-CSharp	ChoiceCardMgr	Get	ChoiceCardMgr()
 M	Assembly-CSharp	ChoiceCardMgr	GetChoiceStateForPlayer	ChoiceCardMgr+ChoiceState(System.Int32)
 M	Assembly-CSharp	ChoiceCardMgr	GetFriendlyChoiceState	ChoiceCardMgr+ChoiceState()
@@ -1490,9 +1524,12 @@ M	Assembly-CSharp	CollectionDeckTray	InitializeRuneIndicatorVisual	System.Void(C
 M	Assembly-CSharp	CollectionDeckTray	OnBackOutOfContainerContents	*
 M	Assembly-CSharp	CollectionDeckTray	OnBackOutOfDeckContentsImpl	(System.Boolean)
 M	Assembly-CSharp	CollectionDeckTray	OnBackOutOfDeckContentsImpl	*
+M	Assembly-CSharp	CollectionDeckTray	OnCardCountUpdated	(System.Int32,System.Int32)
+M	Assembly-CSharp	CollectionDeckTray	OnCardCountUpdated	*
 M	Assembly-CSharp	CollectionDeckTray	OnCardManuallyAddedByUser_CheckSuggestions	System.Void(System.Collections.Generic.IEnumerable`1<EntityDef>)
 M	Assembly-CSharp	CollectionDeckTray	OnDeckCountUpdated	*
 M	Assembly-CSharp	CollectionDeckTray	RemoveCard	*
+M	Assembly-CSharp	CollectionDeckTray	UpdateDoneButtonText	*
 M	Assembly-CSharp	CollectionInputMgr	GrabCardTile	(DeckTrayDeckTileVisual,System.Boolean,InputMgr+OnCardDroppedCallback)
 M	Assembly-CSharp	CollectionInputMgr	GrabCardTile	*
 M	Assembly-CSharp	CollectionInputMgr	PasteDeckInEditModeFromShareableDeck	*
@@ -1573,9 +1610,11 @@ M	Assembly-CSharp	CosmeticCoinManager	RequestSetFavoriteCosmeticCoin	*
 M	Assembly-CSharp	CraftingButton	DisableButton	System.Void(System.String)
 M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM) | M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,EntityDef) | M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,System.Int32,EntityDef)
+M	Assembly-CSharp	CraftingManager	CancelCraftMode	System.Boolean()
 M	Assembly-CSharp	CraftingManager	EnterCraftMode	*
 M	Assembly-CSharp	CraftingManager	Get	CraftingManager()
 M	Assembly-CSharp	CraftingManager	GetCardValue	NetCache+CardValue(System.String,TAG_PREMIUM,CardValueDbfRecord&) | M	Assembly-CSharp	CraftingManager	GetCardValue	NetCache+CardValue(System.String,TAG_PREMIUM,System.Int32,CardValueDbfRecord&)
+M	Assembly-CSharp	CraftingManager	GetIsInCraftingMode	System.Boolean()
 M	Assembly-CSharp	CraftingManager	GetNumClientTransactions	System.Int32()
 M	Assembly-CSharp	CraftingManager	GetPendingClientTransaction	CraftingPendingTransaction()
 M	Assembly-CSharp	CraftingManager	GetShownCardInfo	System.Boolean(EntityDef&,TAG_PREMIUM&) | M	Assembly-CSharp	CraftingManager	GetShownCardInfo	System.Boolean(EntityDef&,TAG_PREMIUM&,System.Int32&)
@@ -1706,6 +1745,7 @@ M	Assembly-CSharp	DeckTray	GetCardsContent	DeckTrayCardListContent()
 M	Assembly-CSharp	DeckTray	GetCurrentContent	DeckTrayContent()
 M	Assembly-CSharp	DeckTray	GetCurrentContentType	DeckTray+DeckContentTypes()
 M	Assembly-CSharp	DeckTray	IsShowingDeckContents	System.Boolean()
+M	Assembly-CSharp	DeckTray	OnBackOutOfContainerContents	System.Boolean()
 M	Assembly-CSharp	DeckTray	SetTrayMode	System.Void(DeckTray+DeckContentTypes)
 M	Assembly-CSharp	DeckTrayCardBackContent	AnimateInCardBack	*
 M	Assembly-CSharp	DeckTrayCardBackContent	GrabCardBack	*
@@ -1922,6 +1962,8 @@ M	Assembly-CSharp	EntityBase	IsDormant	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsHero	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsSecret	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsWeapon	System.Boolean()
+M	Assembly-CSharp	EntityBase	SetTag	System.Void(GAME_TAG,System.Int32)
+M	Assembly-CSharp	EntityDef	Clone	EntityDef()
 M	Assembly-CSharp	EntityDef	GetFlavorText	System.String()
 M	Assembly-CSharp	EntityDef	GetName	System.String()
 M	Assembly-CSharp	EntityDef	GetReferencedTag	(System.Int32)
@@ -2105,6 +2147,7 @@ M	Assembly-CSharp	GameUtils	IsWildCard	*
 M	Assembly-CSharp	GameUtils	IsWildCard	System.Boolean(EntityDef)
 M	Assembly-CSharp	GameUtils	LoadGameObjectWithComponent	!!0(System.String)
 M	Assembly-CSharp	GameUtils	ReplayTraditionalTutorial	*
+M	Assembly-CSharp	GameUtils	SetParent	System.Void(UnityEngine.Component,UnityEngine.Component,System.Boolean)
 M	Assembly-CSharp	GameUtils	TranslateCardIdToDbId	System.Int32(System.String,System.Boolean)
 M	Assembly-CSharp	GameUtils	TranslateDbIdToCardId	System.String(System.Int32,System.Boolean)
 M	Assembly-CSharp	Gameplay	Get	Gameplay()
@@ -2411,11 +2454,14 @@ M	Assembly-CSharp	Hearthstone.UI.WidgetBehaviorState	get_Actions	System.Collecti
 M	Assembly-CSharp	Hearthstone.UI.WidgetBehaviorState	get_Name	System.String()
 M	Assembly-CSharp	Hearthstone.UI.WidgetBehaviorStateCollection	get_States	System.Collections.Generic.IList`1<Hearthstone.UI.WidgetBehaviorState>()
 M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	Create	Hearthstone.UI.WidgetInstance(System.String,System.Boolean,Hearthstone.UI.WidgetInstance+LoadingPolicy)
+M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	GetOrCreatePrefabInstance	()
 M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	add_WidgetLoadFailed	System.Void(System.Action)
 M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	get_Widget	Hearthstone.UI.WidgetTemplate()
 M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	remove_WidgetLoadFailed	System.Void(System.Action)
 M	Assembly-CSharp	Hearthstone.UI.WidgetTemplate	get_IsDesiredHidden	System.Boolean()
 M	Assembly-CSharp	Hearthstone.UI.WidgetTemplate	get_IsDesiredHiddenInHierarchy	System.Boolean()
+M	Assembly-CSharp	Hearthstone.UI.WidgetTransform	get_Rect	UnityEngine.Rect()
+M	Assembly-CSharp	Hearthstone.UI.WidgetTransform	set_Rect	System.Void(UnityEngine.Rect)
 M	Assembly-CSharp	HearthstoneCheckout	CancelCurrentTransaction	*
 M	Assembly-CSharp	HearthstoneCheckout	GetDependencies	*
 M	Assembly-CSharp	HearthstoneCheckout	GetPersonalizedShopData	*
@@ -2595,6 +2641,7 @@ M	Assembly-CSharp	NarrativeManager	Get	NarrativeManager()
 M	Assembly-CSharp	NarrativeManager	OnArenaRewardsShown	*
 M	Assembly-CSharp	Navigation	GoBack	System.Boolean()
 M	Assembly-CSharp	Navigation	Push	System.Void(Navigation+NavigateBackHandler)
+M	Assembly-CSharp	Navigation	PushUnique	System.Void(Navigation+NavigateBackHandler)
 M	Assembly-CSharp	Navigation	RemoveHandler	System.Boolean(Navigation+NavigateBackHandler)
 M	Assembly-CSharp	Navigation+NavigateBackHandler	Invoke	System.Boolean()
 M	Assembly-CSharp	NetCache	Get	*
@@ -2798,6 +2845,7 @@ M	Assembly-CSharp	Network	GetSaveArenaDeckResponse	*
 M	Assembly-CSharp	Network	IsLoggedIn	*
 M	Assembly-CSharp	Network	IsLoggedIn	System.Boolean()
 M	Assembly-CSharp	Network	MakeDraftChoice	*
+M	Assembly-CSharp	Network	MassDisenchant	()
 M	Assembly-CSharp	Network	MassDisenchant	*
 M	Assembly-CSharp	Network	MercenariesCollectionRequest	*
 M	Assembly-CSharp	Network	MercenariesMythicTreasureScalarsRequest	*
@@ -3031,6 +3079,7 @@ M	Assembly-CSharp	PegUI	RemoveInputCamera	System.Void(UnityEngine.Camera)
 M	Assembly-CSharp	PegUIElement	AddEventListener	System.Boolean(UIEventType,UIEvent+Handler)
 M	Assembly-CSharp	PegUIElement	ClearEventListeners	System.Void()
 M	Assembly-CSharp	PegUIElement	GetDragTolerance	UnityEngine.Vector3()
+M	Assembly-CSharp	PegUIElement	GetInteractionState	PegUIElement+InteractionState()
 M	Assembly-CSharp	PegUIElement	IsEnabled	(UIEventType)
 M	Assembly-CSharp	PegUIElement	IsEnabled	System.Boolean()
 M	Assembly-CSharp	PegUIElement	IsEnabled	System.Boolean(UIEventType)
@@ -3657,6 +3706,7 @@ M	UnityEngine.CoreModule	UnityEngine.Quaternion	op_Multiply	UnityEngine.Quaterni
 M	UnityEngine.CoreModule	UnityEngine.Quaternion	op_Multiply	UnityEngine.Vector3(UnityEngine.Quaternion,UnityEngine.Vector3)
 M	UnityEngine.CoreModule	UnityEngine.Rect	Contains	System.Boolean(UnityEngine.Vector2)
 M	UnityEngine.CoreModule	UnityEngine.Rect	MinMaxRect	UnityEngine.Rect(System.Single,System.Single,System.Single,System.Single)
+M	UnityEngine.CoreModule	UnityEngine.Rect	Overlaps	System.Boolean(UnityEngine.Rect)
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_center	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_height	System.Single()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_width	System.Single()
@@ -3813,8 +3863,10 @@ M	UnityEngine.IMGUIModule	UnityEngine.GUI	set_enabled	System.Void(System.Boolean
 M	UnityEngine.IMGUIModule	UnityEngine.GUI	set_matrix	System.Void(UnityEngine.Matrix4x4)
 M	UnityEngine.IMGUIModule	UnityEngine.GUIContent	set_text	System.Void(System.String)
 M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	get_button	UnityEngine.GUIStyle()
+M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	get_font	()
 M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	get_label	UnityEngine.GUIStyle()
 M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	get_textField	UnityEngine.GUIStyle()
+M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	set_font	*
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	CalcSize	UnityEngine.Vector2(UnityEngine.GUIContent)
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	get_fontSize	System.Int32()
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	get_normal	UnityEngine.GUIStyleState()
@@ -4085,12 +4137,17 @@ M	blizzard.bgsclient	PegasusUtil.RewardTrackXpChange	get_RewardTrackType	System.
 M	blizzard.bgsclient	PegasusUtil.SaveArenaDeckResponse	set_Decks	System.Void(PegasusUtil.DeckContents)
 P	*	PlayMakerFSM	Fsm	*
 P	*	UberText	Alignment	*
+P	*	UberText	CharacterSize	*
+P	*	UberText	FontSize	*
 P	*	UberText	GameStringLookup	*
 P	*	UberText	Height	*
+P	*	UberText	LineSpacing	*
+P	*	UberText	MinCharacterSize	*
 P	*	UberText	Outline	*
 P	*	UberText	OutlineSize	*
 P	*	UberText	RenderOnObject	*
 P	*	UberText	ResizeToFit	*
+P	*	UberText	ResizeToFitAndGrow	*
 P	*	UberText	Text	*
 P	*	UberText	TextColor	*
 P	*	UberText	Width	*
@@ -4115,6 +4172,7 @@ P	Assembly-CSharp	Hearthstone.Store.ProductDataService	ProductMap	*
 P	Assembly-CSharp	Hearthstone.Store.ProductInfo	Description	*
 P	Assembly-CSharp	Network+HistSubSpellStart	SourceEntityID	*
 P	Assembly-CSharp	Network+HistSubSpellStart	SpellPrefabGUID	*
+P	Assembly-CSharp	RewardPopups	ChestBones	*
 P	Assembly-CSharp	SetFilterItem	IconOffset	*
 P	Assembly-CSharp	ShopInitialization	Status	*
 P	Assembly-CSharp	ShopInitialization	StatusMessage	*
@@ -4150,7 +4208,10 @@ T	Assembly-CSharp	AdventureDungeonCrawlDisplay
 T	Assembly-CSharp	AdventureDungeonCrawlDisplay+PlayerHeroData		
 T	Assembly-CSharp	AdventureDungeonCrawlHeroPowerOption		
 T	Assembly-CSharp	AdventureDungeonCrawlPlayMat		
+T	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType		
 T	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState		
+T	Assembly-CSharp	AdventureDungeonCrawlRewardOption		
+T	Assembly-CSharp	AdventureDungeonCrawlRewardOption+OptionData		
 T	Assembly-CSharp	AdventureDungeonCrawlTreasureOption		
 T	Assembly-CSharp	AdventureGuestHeroesDbfRecord		
 T	Assembly-CSharp	AdventureHeroPowerDbfRecord		
@@ -4631,6 +4692,7 @@ T	Assembly-CSharp	PackOpeningDirector
 T	Assembly-CSharp	PaymentMethod		
 T	Assembly-CSharp	PegUI		
 T	Assembly-CSharp	PegUIElement		
+T	Assembly-CSharp	PegUIElement+InteractionState		
 T	Assembly-CSharp	PegUIElementProxy		
 T	Assembly-CSharp	PegasusPacket		
 T	Assembly-CSharp	PegasusScene		
@@ -4645,6 +4707,7 @@ T	Assembly-CSharp	PlayButton
 T	Assembly-CSharp	Player		
 T	Assembly-CSharp	Player+Side		
 T	Assembly-CSharp	PopupDisplayManager		
+T	Assembly-CSharp	PopupDisplayManagerBones		
 T	Assembly-CSharp	PowerProcessor		
 T	Assembly-CSharp	PowerQueue		
 T	Assembly-CSharp	PowerSource		
@@ -4982,6 +5045,11 @@ T	blizzard.bgsclient	PegasusUtil.MedalInfoData
 T	blizzard.bgsclient	PegasusUtil.ProductType		
 T	blizzard.bgsclient	PegasusUtil.RewardTrackXpChange		
 T	blizzard.bgsclient	PegasusUtil.SaveArenaDeckResponse		
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	LOOT	1
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	SHRINE_TREASURE	3
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	TREASURE	2
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	TREASURE_SATCHEL	6
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState	SHOWING_OPTIONS	1
 V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState	TRANSITIONING_FROM_PREV_STATE	2
 V	Assembly-CSharp	AdventureModeDbId	BONUS_CHALLENGE	6
 V	Assembly-CSharp	AlertPopup+PopupInfo+IconSet	None	2
@@ -4991,6 +5059,7 @@ V	Assembly-CSharp	AlertPopup+Response	OK	0
 V	Assembly-CSharp	AlertPopup+ResponseDisplay	CANCEL	3
 V	Assembly-CSharp	AlertPopup+ResponseDisplay	CONFIRM	2
 V	Assembly-CSharp	AlertPopup+ResponseDisplay	CONFIRM_CANCEL	4
+V	Assembly-CSharp	AlertPopup+ResponseDisplay	NONE	0
 V	Assembly-CSharp	AlertPopup+ResponseDisplay	OK	1
 V	Assembly-CSharp	Anchor	TOP_LEFT_XZ	11
 V	Assembly-CSharp	Anchor	TOP_RIGHT_XZ	13
@@ -5118,6 +5187,7 @@ V	Assembly-CSharp	GAME_TAG	SILENCE	339
 V	Assembly-CSharp	GAME_TAG	SPELLPOWER	192
 V	Assembly-CSharp	GAME_TAG	STEALTH	191
 V	Assembly-CSharp	GAME_TAG	STEP	19
+V	Assembly-CSharp	GAME_TAG	TAG_SCRIPT_DATA_NUM_1	2
 V	Assembly-CSharp	GAME_TAG	TAUNT	190
 V	Assembly-CSharp	GAME_TAG	TECH_LEVEL	1440
 V	Assembly-CSharp	GAME_TAG	TOURIST	3228
@@ -5174,6 +5244,7 @@ V	Assembly-CSharp	Notification+PopUpArrowDirection	Down	3
 V	Assembly-CSharp	NotificationManager+PopupTextType	BASIC	0
 V	Assembly-CSharp	OSCategory	PC	1
 V	Assembly-CSharp	PaymentMethod	VIRTUAL_CURRENCY	1
+V	Assembly-CSharp	PegUIElement+InteractionState	Over	2
 V	Assembly-CSharp	Player+Side	FRIENDLY	1
 V	Assembly-CSharp	Player+Side	OPPOSING	2
 V	Assembly-CSharp	PowerSource	ACPower	1

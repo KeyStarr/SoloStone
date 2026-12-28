@@ -1859,8 +1859,28 @@ internal static class Program
             && spec.PlayerStartingHealth == 20 && spec.NpcHero == highOpp.Hero && spec.NpcHeroPower == highOpp.HeroPower
             && spec.NpcStartingHealth == 40 && spec.NpcLoadout.Count == 2 && spec.NpcDeck.Count == highOpp.Deck.Count
             && spec.NpcArchetype == highOpp.Style && spec.MaxWins == 12 && spec.MissionId == 3466
+            && spec.PlayerDeckName == "Duels" && spec.PlayerDeckPremiums == null
             && spec.NpcPersonalityId == highOpp.PersonalityId && !string.IsNullOrEmpty(spec.NpcPersonalityId),
-            "duels matchmaker: ToSpec populates full Duels EncounterSpec, including the personality");
+            "duels matchmaker: ToSpec populates full Duels EncounterSpec, including deck name and personality");
+        var premList = new int[validDeck.Count];
+        premList[0] = 1;
+        RunState heroicRun = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, 9002, setOf, heroic: true, startingPremiums: premList);
+        EncounterSpec heroicSpec = highOpp.ToSpec(duels, heroicRun, engine);
+        Check(heroicSpec.PlayerDeckName == "Heroic Duels"
+            && heroicSpec.PlayerDeckPremiums != null && heroicSpec.PlayerDeckPremiums[0] == 1,
+            "duels matchmaker: ToSpec sets Heroic Duels name and preserves per-card deck premiums");
+
+        var yogg = DuelsOpponent.PreviewAdjustments("PVPDR_YOP_MageT1", 3, 4, 10, 0, 0);
+        Check(yogg.HasValue && yogg.Value.ScriptDataNum1 == 4 && yogg.Value.Cost == 6,
+            "duels scaling preview: Yogg-tastic Tasties reduces cost by completed matches");
+        var sidekick = DuelsOpponent.PreviewAdjustments("PVPDR_SCH_Active26", 3, 4, 2, 2, 4);
+        Check(sidekick.HasValue && sidekick.Value.ScriptDataNum1 == 3 && sidekick.Value.Atk == 5 && sidekick.Value.Health == 7,
+            "duels scaling preview: Loyal Sidekick adds +1/+1 per win");
+        var demonizer = DuelsOpponent.PreviewAdjustments("PVPDR_SCH_Warlockt5", 3, 4, 3, 4, 5);
+        Check(demonizer.HasValue && demonizer.Value.ScriptDataNum1 == 3 && demonizer.Value.Cost == 3 && demonizer.Value.Atk == 4 && demonizer.Value.Health == 5,
+            "duels scaling preview: Demonizer updates ScriptDataNum1 without mutating base stats");
+        Check(!DuelsOpponent.PreviewAdjustments("CS2_029", 3, 4, 4, 0, 0).HasValue,
+            "duels scaling preview: ordinary cards return null");
 
         // A persona without a personality is rejected: a Duels opponent must play like a ladder NPC.
         const string minimal = "{\"schema\":\"solostone.duels-opponents/1\",\"runId\":\"duels-test\",\"version\":1,"

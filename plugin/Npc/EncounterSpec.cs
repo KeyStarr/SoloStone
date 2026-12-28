@@ -12,6 +12,8 @@ public sealed class EncounterSpec
     // A hero skin the client shows for the encounter's hero (presentation only; the engine plays PlayerHero / NpcHero).
     public string PlayerHeroSkin, NpcHeroSkin;
     public IReadOnlyList<string> PlayerDeck;
+    public IReadOnlyList<int> PlayerDeckPremiums;
+    public string PlayerDeckName;
     public bool PlayerHasNoDeck;
     public int PlayerRunLastSlot;
     public IReadOnlyList<int> PlayerDeckSlotIds, PlayerPassiveSlotIds;

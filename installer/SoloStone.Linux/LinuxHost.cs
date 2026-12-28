@@ -265,6 +265,7 @@ namespace SoloStone
         public bool RunningFrom(string folder) => false;
         public void HandOffSwap(string stagedApp,string version,string source=null,bool acceptWarning=false) => throw new InvalidOperationException(NotYet);
         public void HandOffUndo(string helperFolder) => throw new InvalidOperationException(NotYet);
+        public void HandOffReturnToStable(string helperFolder,string version) => throw new InvalidOperationException(NotYet);
         internal const string NotYet="Updates are not available in the Linux launcher yet. Download the new release instead.";
     }
 }

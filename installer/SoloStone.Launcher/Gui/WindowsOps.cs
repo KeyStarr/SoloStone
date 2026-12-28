@@ -86,10 +86,12 @@ namespace SoloStone
         }
         public StatusReport Status()
             => StatusReport.Build(root, Engine(), TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
-        public void FinishRestore() => Engine().FinishRestore();
+        public bool FinishRestore() => Engine().FinishRestore();
         public UpdateStatus Check(CancellationToken cancel) => NewService().Check(cancel);
         public UpdateResult Apply(bool acceptWarning, CancellationToken cancel, string offeredVersion, Action committing, string source = null)
             => NewService().Apply(acceptWarning, cancel, offeredVersion, committing, source);
+        public UpdateResult ApplyLocalFile(string path, bool acceptWarning, CancellationToken cancel, Action committing, string source = null, string expectedVersion = null, string expectedPackageSha256 = null)
+            => UpdateService.ApplyLocalPackage(root, UpdateConfig.Compiled(), Engine(), path, acceptWarning, cancel, committing, source, expectedVersion, expectedPackageSha256);
         // The old process must load nothing more once the new release is in place, so it starts the new one and leaves at once.
         public void Restart() {
             GuiHost.ReleaseInstance();
@@ -115,7 +117,9 @@ namespace SoloStone
             }
             return result;
         }
-        public RestoreResult RestoreBackup(string id, bool rollback) => rollback ? Engine().RestoreRollbackBackup(id) : Engine().RestoreBackup(id);
+        public RollbackResult ReturnToStable() => Engine().ReturnToStable();
+        public RestoreResult RestoreBackup(string id, bool rollback, bool returnStable = false)
+            => returnStable ? Engine().RestoreStableBackup(id) : rollback ? Engine().RestoreRollbackBackup(id) : Engine().RestoreBackup(id);
         public BackupResult BackupSaves() => Engine().BackupSaves(InstallRecord.Load(root));
         public BackupResult BackupSavesToFile(string path) => Engine().BackupSavesToFile(InstallRecord.Load(root), path);
         public RestoreResult RestoreSavesFromFile(string path) => Engine().RestoreSavesFromFile(path);

@@ -40,7 +40,7 @@ namespace SoloStone
                 Application.ThreadException+=(sender,e)=>Ui.Message(Messages.Unexpected(e.Exception),MessageBoxIcon.Error);
                 // The shortcut (no arguments) and "launch" open the launcher window; with no install record it is the setup wizard.
                 if((options.Command=="launch" && options.Sandbox==null) || options.Command=="wizard") return GuiHost.Run(options);
-                if(options.Command=="finish-swap" || options.Command=="finish-undo") return Finish(options,GuiHost.RunHelper(options));
+                if(options.Command=="finish-swap" || options.Command=="finish-undo" || options.Command=="finish-return-stable") return Finish(options,GuiHost.RunHelper(options));
                 using(var window=new ProgressWindow(options)) { Application.Run(window); return Finish(options,window.Result); }
             } catch(Exception e) { string message=Friendly(e); if(options!=null) InstallerLog.Write(options.Root,options.Command+" failed: "+message); if(quiet) Console.Error.WriteLine(message); else Ui.Message(message,MessageBoxIcon.Error); return e is FirewallCancelledException?6:e is SetupBusyException?3:e is SetupOccupiedException?4:e is IOException || e is UnauthorizedAccessException?5:1; }
         }
@@ -69,6 +69,7 @@ namespace SoloStone
                         WindowsSandbox.Recover(o.Root);
                         return pending;
                     });
+                if(o.Command=="preflight" && o.AllowUpgrade && !string.IsNullOrEmpty(o.Version) && Installer.CanUpgradeInPlace(o.Root,o.App,o.Version,WindowsHost.RegisteredFolders())) return 10;
                 Installer.Preflight(o.Root,o.App,WindowsHost.RegisteredFolders(),o.Command=="preflight-uninstall"); return 0;
             }
             if(o.Command=="check-payload") return CheckPayload(o,o.App??bundle,progress);
@@ -84,7 +85,7 @@ namespace SoloStone
                 progress(o.Json?verdict.ToJson():verdict.Message); return 0;
             }
             var host=new WindowsUpdateHost(o.Root,o.SaveFolder);
-            if(o.Command=="finish-swap" || o.Command=="finish-undo") return FinishInHelper(o,host,progress);
+            if(o.Command=="finish-swap" || o.Command=="finish-undo" || o.Command=="finish-return-stable") return FinishInHelper(o,host,progress);
             // Keep the unelevated lifecycle lease while Windows system tools change firewall rules.
             using(var lease=OpenLease(o.Root, o.Command!="status" && o.Command!="settings")) {
                 var engine=new UpdateEngine(o.Root,host,progress);
@@ -146,6 +147,16 @@ namespace SoloStone
                     if(!o.DryRun) progress("Firewall rules verified."); return 0;
                 }
                 if(o.Command=="update") return RunUpdate(o,engine,progress);
+                if(o.Command=="update-file") return RunUpdateFile(o,engine,progress);
+                if(o.Command=="install-staged") return RunInstallStaged(o,engine,host,record,bundle,progress);
+                if(o.Command=="return-to-stable") {
+                    engine.FinishRestore();
+                    var result=engine.ReturnToStable();
+                    progress(result.Outcome==RollbackOutcome.SaveSchemaTooNew && result.BackupId!=null
+                        ? result.Message+" Run restore-backup --id "+result.BackupId+" --return-stable to continue."
+                        : result.Message);
+                    return result.Outcome==RollbackOutcome.Done?0:1;
+                }
                 if(o.Command=="upgrade-client") {
                     WindowsHost.RequireIdle(o.Root);
                     engine.FinishRestore(); // The client copy is replaced, so a pending restore must finish first.
@@ -187,6 +198,7 @@ namespace SoloStone
                 }
                 if(o.Command=="restore-backup") {
                     var restored=o.FilePath!=null?engine.RestoreSavesFromFile(o.FilePath)
+                        :o.ReturnStableBackup?engine.RestoreStableBackup(o.BackupId)
                         :o.RollbackBackup?engine.RestoreRollbackBackup(o.BackupId):engine.RestoreBackup(o.BackupId);
                     progress(restored.Message); return 0;
                 }
@@ -261,6 +273,37 @@ namespace SoloStone
             progress(result.Outcome==UpdateOutcome.NeedsClientUpgrade?result.Message+" Run update --source <folder> to continue.":result.Message);
             return result.Outcome==UpdateOutcome.Failed || result.Outcome==UpdateOutcome.Refused || result.Outcome==UpdateOutcome.NeedsConfirmation || result.Outcome==UpdateOutcome.NeedsClientUpgrade?1:0;
         }
+        static int RunUpdateFile(Options o,UpdateEngine engine,Action<string> progress) {
+            engine.FinishRestore();
+            var result=UpdateService.ApplyLocalPackage(o.Root,UpdateConfig.Compiled(),engine,o.FilePath,o.AcceptWarning,CancellationToken.None,source:o.Source);
+            progress(result.Outcome==UpdateOutcome.NeedsClientUpgrade?result.Message+" Run update-file --file "+FirewallPlan.Quote(o.FilePath)+" --source <folder> to continue.":result.Message);
+            return result.Outcome==UpdateOutcome.Swapped?0:1;
+        }
+        static int RunInstallStaged(Options o,UpdateEngine engine,WindowsUpdateHost host,InstallRecord record,string bundle,Action<string> progress,Func<string,bool> confirmWarning=null) {
+            string appDir=Path.Combine(o.Root,"app");
+            if(host.RunningFrom(appDir))
+                throw new InvalidOperationException("Run the new SoloStone setup file to upgrade in place.");
+            string fromDir=Safety.Canonical(bundle);
+            var info=ReleaseInfo.TryRead(fromDir);
+            if(info==null) throw new InvalidOperationException("The installer files are damaged or incomplete.");
+            if(!Installer.CanUpgradeInPlace(o.Root,appDir,info.Version,WindowsHost.RegisteredFolders()))
+                throw new InvalidOperationException("This installation cannot be upgraded in place right now. Close SoloStone and try again.");
+            var verdict=CheckClient.Run(o.Root,null,TestedClient.Compiled(),UpdateConfig.Compiled(),new ReleaseBindingCheck(),WindowsHost.IdleFailures(o.Root));
+            if(verdict.Kind==VerdictKind.Block) throw new InvalidOperationException(verdict.Message);
+            if(verdict.Kind==VerdictKind.Warning && !o.AcceptWarning) {
+                if(confirmWarning==null || !confirmWarning(verdict.Message))
+                    throw new InvalidOperationException(verdict.Message);
+                o.AcceptWarning=true;
+            }
+            engine.FinishRestore();
+            progress("Updating SoloStone from "+record.ReleaseVersion+" to "+info.Version+"…");
+            engine.StageFromDirectory(fromDir,new LatestRelease { Version=info.Version, SaveSchema=info.SaveSchema });
+            var res=engine.FinishSwap(info.Version);
+            progress(res.Message);
+            if(res.Outcome!=UpdateOutcome.Swapped) return 1;
+            if(!o.NoLaunch && !o.Quiet) o.StartAppAfter=true;
+            return 0;
+        }
         static int CheckPayload(Options o,string app,Action<string> progress) {
             var payload=Json.Read<Payload>(Path.Combine(app,"payload.json")); payload.Verify(Path.Combine(app,"payload"));
             string prefix=app.TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar;
@@ -307,12 +350,19 @@ namespace SoloStone
                 }
             }
             if(options.DeleteSaves && MessageBox.Show(this,"Permanently delete all saves in "+WindowsHost.SaveRoot+"?","Delete saves",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes) { Close(); return; }
+            if(options.Command=="install-staged" && !options.AcceptWarning && File.Exists(Path.Combine(options.Root,"install.json"))) {
+                var verdict=CheckClient.Run(options.Root,null,TestedClient.Compiled(),UpdateConfig.Compiled(),new ReleaseBindingCheck(),WindowsHost.IdleFailures(options.Root));
+                if(verdict.Kind==VerdictKind.Warning) {
+                    if(MessageBox.Show(this,verdict.Message+"\r\n\r\nContinue updating SoloStone?","SoloStone",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes) { Close(); return; }
+                    options.AcceptWarning=true;
+                }
+            }
             running=true;
             try { Result=await Task.Run(()=>Program.Execute(options,Progress)); }
             catch(Exception e) { status.Text=Program.Friendly(e); Result=1; }
             finally { running=false; bar.Style=ProgressBarStyle.Continuous; bar.Value=Result==0?100:0; close.Enabled=true; close.Focus(); }
-            // A helper that finished opens the launcher; one that failed stays, because nothing else can say why.
-            if(helper && Result==0) Close();
+            // A helper or in-place upgrade that finished opens the launcher; one that failed stays, because nothing else can say why.
+            if((helper || options.Command=="install-staged") && Result==0) Close();
         }
     }
 }

@@ -101,8 +101,11 @@ internal static class DrgNeutralProofA
         DragonsProof.Case("DRG_062", CardClass.MAGE, (game, p, card) =>
         {
             DragonsProof.Play(game, card);
-            var pool = Cards.RandomPool(game, PoolDestination.Deck, card, p);
-            DragonsProof.Check(p.DeckZone.All(e => e.Card.Id != "CS2_182" && pool.InClass(e.Card, CardClass.MAGE)),
+            // IsClassCard, not pool.InClass: a Mage Ranked spell transformed into the deck arrives
+            // already upgraded (e.g. BAR_305 -> BAR_305t2 at 10 mana), and its rank form is not a
+            // pool member even though it is a Mage card.
+            DragonsProof.Check(p.DeckZone.All(e => e.Card.Id != "CS2_182"
+                    && SabberStoneCore.Actions.CardClassRules.IsClassCard(e.Card, CardClass.MAGE)),
                 "Wyrmrest Purifier converts Neutral deck cards to Mage");
         });
 

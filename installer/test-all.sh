@@ -12,3 +12,4 @@ SOLOSTONE_REQUIRE_ALL=1 "$DOTNET" installer/out/gate/bin/SoloStone.Launcher.Test
 python3 -I installer/test_loader_inputs.py
 python3 -I installer/test_stage.py
 python3 -I installer/test_package_linux.py
+python3 -I installer/test_pack_update.py

@@ -21,6 +21,7 @@ internal static class SpellStartupGuardSmoke
             AttackAfterProposal();
             BannerStartupFaults();
             StaleAndReleasedOwners();
+            TriggerSpellReuse(log);
         }
         finally { harmony.UnpatchSelf(); }
         Console.WriteLine("PASS native spell startup guards under HarmonyX");
@@ -155,6 +156,56 @@ internal static class SpellStartupGuardSmoke
         }
     }
 
+    private static void TriggerSpellReuse(ManualLogSource log)
+    {
+        var card = new Card { Entity = new Entity { Name = "Diamond Spellstone" } };
+        var completed = new PowerTaskList { Completed = true };
+        var next = new PowerTaskList { Completed = false };
+        var spell = new Spell { m_taskList = completed };
+        // Simulate a prior ACTION that finished without transitioning back to NONE.
+        spell.ActivateState(FixtureState.Action);
+        Check(spell.State == FixtureState.Action && spell.m_finished, "prior ACTION remains stuck finished");
+        var effect = new CardEffect { m_spell = spell };
+        var controller = new TriggerSpellController();
+        controller.SetTaskList(next);
+
+        ClientBridge.OwnsLiveMatch = false;
+        controller.InvokeInitAndActivate(effect, card);
+        Check(!controller.Finished && spell.ForceDeactivates == 0 && spell.State == FixtureState.Action,
+            "without guard, second controller reusing completed ACTION never finishes");
+
+        ClientBridge.OwnsLiveMatch = true;
+        int beforeLogs = log.Messages.Count;
+        controller.InvokeInitAndActivate(effect, card);
+        Check(controller.Finished && spell.ForceDeactivates == 1 && spell.State == FixtureState.Action
+            && log.Messages.Count == beforeLogs + 1 && log.Messages.Last().Contains("TRIGGER_SPELL_RESET_ACTIVE")
+            && log.Messages.Last().Contains("Diamond Spellstone"),
+            "stale ACTION with completed task is force-deactivated and second controller finishes");
+
+        spell.m_taskList = null;
+        spell.ForceDeactivates = 0;
+        controller.InvokeInitAndActivate(effect, card);
+        Check(controller.Finished && spell.ForceDeactivates == 1 && spell.State == FixtureState.Action,
+            "stale ACTION with null task is force-deactivated and second controller finishes");
+
+        spell.m_taskList = new PowerTaskList { Completed = false };
+        spell.ForceDeactivates = 0;
+        controller.InvokeInitAndActivate(effect, card);
+        Check(!controller.Finished && spell.ForceDeactivates == 0 && spell.State == FixtureState.Action,
+            "active ACTION with incomplete task is never disturbed");
+
+        foreach (var otherState in new[] { FixtureState.Birth, FixtureState.Idle, FixtureState.Cancel, FixtureState.Death, FixtureState.None })
+        {
+            spell.ChangeStateImpl(otherState);
+            spell.m_finished = false;
+            spell.m_taskList = completed;
+            spell.ForceDeactivates = 0;
+            controller.InvokeInitAndActivate(effect, card);
+            Check(spell.ForceDeactivates == 0 && spell.State == FixtureState.Action && controller.Finished,
+                "non-ACTION state is never force-deactivated: " + otherState);
+        }
+    }
+
     private static IEnumerator Start(SpellController controller, out PowerProcessor processor, out PowerTaskList task)
     {
         ClientBridge.OwnsLiveMatch = true;
@@ -231,8 +282,10 @@ internal sealed class Entity
     internal bool Weapon;
     internal int Damage;
     internal Card Card;
+    internal string Name;
     internal TAG_ZONE Zone = TAG_ZONE.PLAY;
     public int GetEntityId() => Id;
+    public string GetName() => Name;
     public bool IsHero() => Hero;
     public bool IsWeapon() => Weapon;
     public int GetDamage() => Damage;
@@ -387,6 +440,23 @@ internal class AttackSpellController : SpellController
 }
 
 internal sealed class CutsceneAttackSpellController : AttackSpellController { }
+internal sealed class CardEffect { internal Spell m_spell; }
+internal sealed class TriggerSpellController : SpellController
+{
+    internal bool Finished;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void InitTriggerSpell(CardEffect effect, Card card) { }
+
+    internal void InvokeInitAndActivate(CardEffect effect, Card card)
+    {
+        Finished = false;
+        effect.m_spell.ClearCallbacks();
+        InitTriggerSpell(effect, card);
+        effect.m_spell.AddFinishedCallback(() => Finished = true);
+        effect.m_spell.ActivateState(FixtureState.Action);
+    }
+}
 internal enum AttackType { INVALID, REGULAR, PROPOSED, CANCELED, ONLY_ATTACKER }
 
 internal sealed class PowerTask
@@ -402,9 +472,11 @@ internal sealed class PowerTaskList
     internal bool IsSubSpell;
     internal AttackType Attack;
     internal PowerTaskList Origin;
+    internal bool Completed;
     internal List<PowerTask> Tasks = new List<PowerTask>();
     public AttackType GetAttackType() => Attack;
     public int GetId() => 524;
+    public bool IsComplete() => Completed;
     public PegasusGame.HistoryBlock.Type GetBlockType() => Block;
     public bool IsSubSpellTaskList() => IsSubSpell;
     public PowerTaskList GetOrigin() => Origin ?? this;

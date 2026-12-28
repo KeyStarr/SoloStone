@@ -34,18 +34,30 @@ ArchitecturesAllowed=x64compatible
 UninstallDisplayIcon={app}\SoloStone.exe
 CloseApplications=no
 RestartApplications=no
+Uninstallable=not IsUpgradeMode
 [Files]
-Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\*"; DestDir: "{code:GetInstallDir}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\SoloStone.exe"; Flags: dontcopy
 [Icons]
 ; No arguments: the launcher finds its own folder, opens the launcher window, or the setup window when no copy exists yet.
-Name: "{userprograms}\SoloStone"; Filename: "{app}\SoloStone.exe"
-Name: "{userdesktop}\SoloStone"; Filename: "{app}\SoloStone.exe"
+Name: "{userprograms}\SoloStone"; Filename: "{app}\SoloStone.exe"; Check: not IsUpgradeMode
+Name: "{userdesktop}\SoloStone"; Filename: "{app}\SoloStone.exe"; Check: not IsUpgradeMode
 [UninstallDelete]
 ; An update brings files that Inno never listed. This runs only after InitializeUninstall has verified ownership of {app} and the launcher has removed the copy and firewall rules.
 Type: filesandordirs; Name: "{app}"
 [Code]
-var SetupResult: Integer;
+var SetupResult: Integer; UpgradeMode: Boolean;
+function IsUpgradeMode: Boolean;
+begin
+  Result := UpgradeMode;
+end;
+function GetInstallDir(Param: String): String;
+begin
+  if UpgradeMode then
+    Result := ExpandConstant('{tmp}\upgrade-stage')
+  else
+    Result := ExpandConstant('{app}');
+end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := PageID = wpReady;
@@ -87,17 +99,21 @@ function GetRoot(Param: String): String;
 begin
   Result := ExtractFileDir(ExpandConstant('{app}'));
 end;
-// Exit codes come from SoloStone.exe's Program.Main (3 busy, 4 occupied, 5 unreadable folder, anything else = unsafe).
+// Exit codes come from SoloStone.exe's Program.Main (3 busy, 4 occupied, 5 unreadable folder, 10 in-place upgrade, anything else = unsafe).
 // Uninstall also reads 6 = firewall prompt cancelled.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
   Result := '';
+  UpgradeMode := False;
   ExtractTemporaryFile('SoloStone.exe');
   Code := 1;
   if not ExecAsOriginalUser(ExpandConstant('{tmp}\SoloStone.exe'),
-      'preflight --quiet --root "' + GetRoot('') + '" --app "' + ExpandConstant('{app}') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code)
-      or (Code <> 0) then
+      'preflight --quiet --root "' + GetRoot('') + '" --app "' + ExpandConstant('{app}') + '" --allow-upgrade --version "{#AppVersion}"', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+    Result := 'This installation folder is unsafe. See the installer log and resolve the reported problem before trying again.'
+  else if Code = 10 then
+    UpgradeMode := True
+  else if Code <> 0 then
     if Code = 3 then
       Result := 'SoloStone is finishing an update. Wait for its window to close, then run setup again.'
     else if Code = 4 then
@@ -106,7 +122,7 @@ begin
       Result := 'Couldn''t read the install folder. Close programs using it and try again.'
     else
       Result := 'This installation folder is unsafe. See the installer log and resolve the reported problem before trying again.';
-  if (Result = '') and FileExists(ExpandConstant('{app}\SoloStone.exe')) then begin
+  if (Result = '') and (not UpgradeMode) and FileExists(ExpandConstant('{app}\SoloStone.exe')) then begin
     try
       if GetSHA256OfFile(ExpandConstant('{app}\SoloStone.exe')) <> GetSHA256OfFile(ExpandConstant('{tmp}\SoloStone.exe')) then begin
         Log('Existing app executable differs from this installer; refusing overwrite.');
@@ -121,7 +137,21 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var Params: String; Source: String;
 begin
-  if (CurStep = ssPostInstall) and (ExpandConstant('{param:SKIPWIZARD|0}') <> '1') then begin
+  if (CurStep = ssPostInstall) and UpgradeMode then begin
+    Params := 'install-staged --root "' + GetRoot('') + '"';
+    if WizardSilent then Params := Params + ' --quiet';
+    if ExpandConstant('{param:ACCEPTWARNING|0}') = '1' then Params := Params + ' --accept-warning';
+    if (ExpandConstant('{param:SKIPWIZARD|0}') = '1') or WizardSilent then Params := Params + ' --no-launch';
+    if not WizardSilent then WizardForm.Hide;
+    try
+      if not ExecAsOriginalUser(ExpandConstant('{tmp}\upgrade-stage\SoloStone.exe'), Params, '', SW_SHOWNORMAL,
+          ewWaitUntilTerminated, SetupResult) then SetupResult := 1;
+    finally
+      if not WizardSilent then WizardForm.Show;
+    end;
+    if (SetupResult <> 0) and (not WizardSilent) then
+      MsgBox('SoloStone could not install the update, so your previous version and saves were kept. Close SoloStone and Hearthstone if they are open, then run setup again.', mbInformation, MB_OK);
+  end else if (CurStep = ssPostInstall) and (ExpandConstant('{param:SKIPWIZARD|0}') <> '1') then begin
     Source := ExpandConstant('{param:SOURCE|}');
     if Source <> '' then
       { A script names the Hearthstone folder: no window, same checks. }

@@ -24,6 +24,7 @@ jobs:
     outputs:
       mode: ${{ steps.check.outputs.mode }}
       manifest_changed: ${{ steps.check.outputs.manifest_changed }}
+      run_macos: ${{ steps.check.outputs.run_macos }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         if: github.event_name == 'pull_request'
@@ -39,27 +40,37 @@ jobs:
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "mode=full" >> "$GITHUB_OUTPUT"
             echo "manifest_changed=false" >> "$GITHUB_OUTPUT"
+            echo "run_macos=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA" 2>/dev/null || true
-          files="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
-          if [ -z "$files" ]; then
+          files_file="$(mktemp)"
+          trap 'rm -f "$files_file"' EXIT
+          git diff --no-renames --name-only -z "$BASE_SHA...$HEAD_SHA" > "$files_file"
+          if [ ! -s "$files_file" ]; then
             echo "mode=full" >> "$GITHUB_OUTPUT"
             echo "manifest_changed=false" >> "$GITHUB_OUTPUT"
+            echo "run_macos=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           mode="docs-or-manifest"
           manifest_changed="false"
-          while IFS= read -r path; do
+          run_macos="false"
+          while IFS= read -r -d '' path; do
             case "$path" in
               README.md|docs/*.md|github-pages/*) ;;
               release-manifest.json|release-manifest.json.minisig) manifest_changed="true" ;;
+              installer/*|plugin/ClientBindingRows.cs|plugin/*-bindings.txt|global.json|tests/run.py|.github/workflows/tests.yml)
+                mode="full"
+                run_macos="true"
+                ;;
               *) mode="full" ;;
             esac
-          done <<< "$files"
+          done < "$files_file"
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "manifest_changed=$manifest_changed" >> "$GITHUB_OUTPUT"
-          echo "Classified PR as mode=$mode manifest_changed=$manifest_changed"
+          echo "run_macos=$run_macos" >> "$GITHUB_OUTPUT"
+          echo "Classified PR as mode=$mode manifest_changed=$manifest_changed run_macos=$run_macos"
 
   shard:
     needs: classify
@@ -90,7 +101,12 @@ jobs:
 
   macos-launcher:
     needs: classify
-    if: needs.classify.outputs.mode == 'full'
+    # Runs on pushes to main, on manual dispatch, and on pull requests only when
+    # launcher/installer inputs change (see `classify`). Unrelated PRs skip it
+    # to avoid starving macos-latest queues; the `launcher` and `launcher-macos`
+    # suites still run on Ubuntu (shard 2) for every full PR, and launcher PRs
+    # still get the real-host build before merge.
+    if: needs.classify.outputs.mode == 'full' && needs.classify.outputs.run_macos == 'true'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -159,12 +175,20 @@ jobs:
           MACOS_RESULT: ${{ needs.macos-launcher.result }}
           SHARD_RESULT: ${{ needs.shard.result }}
           MANIFEST_RESULT: ${{ needs.verify-manifest.result }}
+          RUN_MACOS: ${{ needs.classify.outputs.run_macos }}
         run: |
           set -eu
           test "$CLASSIFY_RESULT" = "success" || { echo "::error::classify job did not succeed ($CLASSIFY_RESULT)"; exit 1; }
           if [ "$MODE" = "full" ]; then
             test "$SHARD_RESULT" = "success" || { echo "::error::shard matrix did not succeed ($SHARD_RESULT)"; exit 1; }
-            test "$MACOS_RESULT" = "success" || { echo "::error::macOS launcher checks did not succeed ($MACOS_RESULT)"; exit 1; }
+            if [ "$RUN_MACOS" = "true" ]; then
+              test "$MACOS_RESULT" = "success" || { echo "::error::macOS launcher checks did not succeed ($MACOS_RESULT)"; exit 1; }
+            elif [ "$RUN_MACOS" = "false" ]; then
+              test "$MACOS_RESULT" = "skipped" || { echo "::error::macos-launcher should be skipped when run_macos=false, got ($MACOS_RESULT)"; exit 1; }
+            else
+              echo "::error::unexpected classify run_macos '$RUN_MACOS'"
+              exit 1
+            fi
           elif [ "$MODE" != "docs-or-manifest" ]; then
             echo "::error::unexpected classify mode '$MODE'"
             exit 1
