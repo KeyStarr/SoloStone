@@ -372,6 +372,13 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         (Result?.Candidates ?? validation?.Leaders ?? planner?.Leaders ?? new KeyValuePair<BotAction, double>[0])
             .OrderByDescending(p => p.Value).ThenBy(p => p.Key.ToString(), StringComparer.Ordinal).Select(p => p.Key)
             .Concat(Lethal.Line.Take(1)).Concat(view.OrderedActions).Distinct().Take(3));
+    private DeckPlanEvaluator DecisionEvaluator()
+    {
+        var evaluator = DeckPlanEvaluator.ForProfile(pilot.Plan, pilot.Profile);
+        evaluator.SetOpponentEvidence(view.ReplyClass, (inputs?.OpponentPlayed ?? Enumerable.Empty<string>()).ToArray());
+        if (evaluator.TriggerValue) evaluator.SetTriggerEvidence(view.OwnEvidence, view.OpponentEvidence);
+        return evaluator;
+    }
     internal GoldenDecisionJob(GoldenPilot pilot, FairBotState view, GoldenContext context, GoldenPublicInputs inputs)
     {
         this.pilot = pilot; this.view = view; this.context = context; this.inputs = inputs ?? new GoldenPublicInputs();
@@ -390,7 +397,7 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         if (parallel == null) serialLethal = recheck == null ? (INodeJob)lethal : new LethalSequence(recheck, lethal);
         if (!pilot.CanReuse(view)) minimum = new BoundedFallbackJob(view, view.Actions,
             pilot.Profile.Fixes.On("doomed-minions"), requireUsableTemporaryAttack: true,
-            evaluator: new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes });
+            evaluator: DecisionEvaluator());
     }
     public void StepNode()
     {
@@ -417,7 +424,7 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         }
         if (planner == null) {
             var cached = pilot.Reuse(view);
-            if (cached != null) { interrupted = pilot.CachedInterrupted; Complete(cached, view.Evaluate(new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }), SearchStop.Exhausted, null); return; }
+            if (cached != null) { interrupted = pilot.CachedInterrupted; Complete(cached, view.Evaluate(DecisionEvaluator()), SearchStop.Exhausted, null); return; }
             if (cap <= (minimum?.Nodes ?? 0)) { Greedy(); return; }
             int basePlan = GoldenAblation.PlanNodesOverride > 0 ? GoldenAblation.PlanNodesOverride : pilot.Profile.Budget.PlanNodes;
             int allowance = Math.Min(basePlan, cap - (minimum?.Nodes ?? 0));
@@ -456,15 +463,16 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         if (planner?.Settled == true) { var done = planner.StopSearch(); Complete(done.Line, done.Value, done.Stop, done.Candidates); return Result; }
         parallel?.Stop();
         var line = Lethal.Outcome == LethalOutcome.Found ? Lethal.Line : pilot.Reuse(view);
-        if (line != null && line.Count > 0) { interrupted |= pilot.CachedInterrupted; Complete(line, view.Evaluate(new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }), stop, null); }
+        if (line != null && line.Count > 0) { interrupted |= pilot.CachedInterrupted; Complete(line, view.Evaluate(DecisionEvaluator()), stop, null); }
         else if (planner != null) {
             bool useMinimum = minimum != null && minimum.Nodes > 0 && !planner.HasEvaluatedAction;
             var best = planner.StopSearch();
             if (useMinimum) searchInfo.FallbackWhy = "minimum-answer:" + stop + ":planner-empty";
             Complete(useMinimum ? new[] { minimum.Result } : best.Line, best.Value, stop, useMinimum ? minimum.Compared : best.Candidates);
         } else {
+            var eval = DecisionEvaluator();
             searchInfo.FallbackWhy = (minimum != null && minimum.Nodes > 0 ? "minimum-answer:" : "first-legal:") + stop + ":no-planner";
-            Complete(new[] { minimum != null && minimum.Nodes > 0 ? minimum.Result : FallbackAction(view, new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }) }, view.Evaluate(new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }), stop, minimum?.Compared);
+            Complete(new[] { minimum != null && minimum.Nodes > 0 ? minimum.Result : FallbackAction(view, eval) }, view.Evaluate(eval), stop, minimum?.Compared);
             if (validation == null) Result = new GoldenDecision(Result.Action, Result.Value, Result.Nodes, Result.Depth, stop.ToString(),
                 minimum != null && minimum.Nodes > 0 ? null : stop == SearchStop.Clock ? "clock-cut" : "turn-nodes", Result.Candidates, "fallback") { SearchInfo = searchInfo };
         }
@@ -493,8 +501,9 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
     private void Greedy()
     {
         // Golden-only wrapper fills LocalBot's unscored-location gap.
+        var eval = DecisionEvaluator();
         searchInfo.FallbackWhy = (minimum != null ? "minimum-answer:" : "first-legal:") + "Nodes:turn-budget-spent";
-        Complete(new[] { minimum?.Result ?? FallbackAction(view, new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }) }, view.Evaluate(new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }), SearchStop.Nodes, minimum?.Compared);
+        Complete(new[] { minimum?.Result ?? FallbackAction(view, eval) }, view.Evaluate(eval), SearchStop.Nodes, minimum?.Compared);
     }
     private void Complete(IReadOnlyList<BotAction> line, double value, SearchStop stop, IEnumerable<KeyValuePair<BotAction, double>> candidates)
     {
@@ -504,7 +513,7 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
             line = trim?.Line ?? Lethal.Line; value = 1000000; pilot.MarkReplanned(); searchInfo.ValidationFallback = false; searchInfo.FallbackWhy = null;
         }
         if (line.Count == 0) searchInfo.FallbackWhy = "first-legal:" + stop + ":empty-line";
-        if (line.Count == 0) line = new[] { FallbackAction(view, new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }) };
+        if (line.Count == 0) line = new[] { FallbackAction(view, DecisionEvaluator()) };
         interrupted |= !pilot.PlanReused && (stop == SearchStop.Clock || stop == SearchStop.Nodes) || planner?.Result.Interrupted == true;
         // A forced pass has no alternative for validation to compare.
         if (!validated && interrupted && Lethal.Outcome != LethalOutcome.Found && value < 999000 && line[0].Type == PlayerTaskType.END_TURN

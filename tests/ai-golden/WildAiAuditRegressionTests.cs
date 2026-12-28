@@ -526,22 +526,153 @@ public static class WildAiAuditRegressionTests
     {
         var g = Fixture(CardClass.MAGE);
         g.Player2.BaseMana = 8; g.Player2.UsedMana = 0;
-        g.Player2.Hero.HeroPower = (HeroPower)Entity.FromCard(g.Player2, Cards.FromId("HERO_08bp"));
-        Entity.FromCard(g.Player2, Cards.FromId("CS2_029"), zone: g.Player2.HandZone); // Fireball
-        Entity.FromCard(g.Player2, Cards.FromId("CS2_173"), zone: g.Player2.HandZone); // Bluegill Charge 2/1
+        g.Player2.Hero.HeroPower = (HeroPower)Entity.FromCard(g.Player2, Cards.FromId("DS1h_292")); // Steady Shot (2 dmg)
+        Entity.FromCard(g.Player2, Cards.FromId("CS2_029"), zone: g.Player2.HandZone); // Fireball (6 dmg)
+        Entity.FromCard(g.Player2, Cards.FromId("CS2_173"), zone: g.Player2.HandZone); // Bluegill Charge (2 dmg)
         var gUncapped = g.CloneExact();
         var gCapped = g.CloneExact();
         Generic.AddEnchantmentBlock(gCapped, Cards.FromId("REV_504e"), gCapped.Player1.Hero, gCapped.Player1.Hero);
 
+        FairFacts Facts(Game game) => new FairFacts(game, game.Player1, 0, new Dictionary<string, int>());
         var eval1 = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
         var eval2 = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
         // Same evaluator in forward order (uncapped -> capped) and reversed order (capped -> uncapped).
-        double u1 = eval1.PublicIncomingDamage(View(gUncapped).Facts);
-        double c1 = eval1.PublicIncomingDamage(View(gCapped).Facts);
-        double c2 = eval2.PublicIncomingDamage(View(gCapped).Facts);
-        double u2 = eval2.PublicIncomingDamage(View(gUncapped).Facts);
-        Check(c1 < u1 && Math.Abs(c1 - c2) < 1e-6 && Math.Abs(u1 - u2) < 1e-6,
-            $"Solid Alibi caps PublicIncomingDamage and separates cache: u1={u1:F2} c1={c1:F2} u2={u2:F2} c2={c2:F2}");
+        double u1 = eval1.PublicIncomingDamage(Facts(gUncapped));
+        double c1 = eval1.PublicIncomingDamage(Facts(gCapped));
+        double c2 = eval2.PublicIncomingDamage(Facts(gCapped));
+        double u2 = eval2.PublicIncomingDamage(Facts(gUncapped));
+        Check(u1 == 10 && c1 == 3 && c2 == 3 && u2 == 10,
+            $"Solid Alibi caps PublicIncomingDamage (10 -> 3) and separates cache: u1={u1:F2} c1={c1:F2} u2={u2:F2} c2={c2:F2}");
+    }
+
+    public static void TestStageTwoHiddenSecretQuestReconstruction()
+    {
+        var secretOpts = new FairOptions { RemoveOpponentSecrets = true };
+
+        // SW_450 Stage 1 completed via Fire + Frost + hidden Arcane Secret (EX1_287), then Stage 2 plays public Fireball.
+        var gMage = Fixture(CardClass.MAGE);
+        gMage.Player2.BaseMana = 10; gMage.Player2.UsedMana = 0; gMage.CurrentPlayer = gMage.Player2;
+        Check(gMage.Process(PlayCardTask.Spell(gMage.Player2, Entity.FromCard(gMage.Player2, Cards.FromId("SW_450"), zone: gMage.Player2.HandZone))), "play SW_450");
+        Check(gMage.Process(PlayCardTask.SpellTarget(gMage.Player2, Entity.FromCard(gMage.Player2, Cards.FromId("CS2_029"), zone: gMage.Player2.HandZone), gMage.Player1.Hero)), "stage1 Fireball");
+        Check(gMage.Process(PlayCardTask.SpellTarget(gMage.Player2, Entity.FromCard(gMage.Player2, Cards.FromId("CS2_024"), zone: gMage.Player2.HandZone), gMage.Player1.Hero)), "stage1 Frostbolt");
+        Check(gMage.Process(PlayCardTask.Spell(gMage.Player2, Entity.FromCard(gMage.Player2, Cards.FromId("EX1_287"), zone: gMage.Player2.HandZone))), "stage1 hidden Arcane Secret");
+        var sw450t = gMage.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t");
+        gMage.Player2.BaseMana = 10; gMage.Player2.UsedMana = 0;
+        Check(gMage.Process(PlayCardTask.SpellTarget(gMage.Player2, Entity.FromCard(gMage.Player2, Cards.FromId("CS2_029"), zone: gMage.Player2.HandZone), gMage.Player1.Hero)), "stage2 Fireball");
+        Check(sw450t.QuestProgress == 1, "setup SW_450t progress=1");
+
+        var fairMage = FairBotState.Create(gMage, 1, 7, DeckStyle.Tempo, secretOpts);
+        var fairQ = fairMage.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t");
+        Check((fairQ[(GameTag)33075] & 1) == 1, "SW_450t reconstructed Stage 2 Fire bit after hidden Secret Stage 1");
+        var simDupFire = fairMage.FingerprintGame.CloneExact();
+        simDupFire.Player2.BaseMana = 10; simDupFire.Player2.UsedMana = 0;
+        Check(simDupFire.Process(PlayCardTask.SpellTarget(simDupFire.Player2, Entity.FromCard(simDupFire.Player2, Cards.FromId("CS2_029"), zone: simDupFire.Player2.HandZone), simDupFire.Player1.Hero)), "sim stage2 dup Fireball");
+        Check(simDupFire.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t").QuestProgress == 1, "SW_450t rejects dup Fireball after hidden Secret Stage 1");
+        var simFrost = fairMage.FingerprintGame.CloneExact();
+        simFrost.Player2.BaseMana = 10; simFrost.Player2.UsedMana = 0;
+        Check(simFrost.Process(PlayCardTask.SpellTarget(simFrost.Player2, Entity.FromCard(simFrost.Player2, Cards.FromId("CS2_024"), zone: simFrost.Player2.HandZone), simFrost.Player1.Hero)), "sim stage2 Frostbolt");
+        Check(simFrost.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t").QuestProgress == 2, "SW_450t advances on Frostbolt after hidden Secret Stage 1");
+
+        // SW_313 Stage 1 completed via two 1-cost minions + hidden 1-cost Secret (EX1_130), then Stage 2 plays public 1-cost EX1_008.
+        var gPal = Fixture(CardClass.PALADIN);
+        gPal.Player2.BaseMana = 10; gPal.Player2.UsedMana = 0; gPal.CurrentPlayer = gPal.Player2;
+        Check(gPal.Process(PlayCardTask.Spell(gPal.Player2, Entity.FromCard(gPal.Player2, Cards.FromId("SW_313"), zone: gPal.Player2.HandZone))), "play SW_313");
+        Check(gPal.Process(PlayCardTask.Minion(gPal.Player2, Entity.FromCard(gPal.Player2, Cards.FromId("EX1_008"), zone: gPal.Player2.HandZone), 0)), "stage1 EX1_008");
+        Check(gPal.Process(PlayCardTask.Minion(gPal.Player2, Entity.FromCard(gPal.Player2, Cards.FromId("CS2_168"), zone: gPal.Player2.HandZone), 1)), "stage1 CS2_168");
+        Check(gPal.Process(PlayCardTask.Spell(gPal.Player2, Entity.FromCard(gPal.Player2, Cards.FromId("EX1_130"), zone: gPal.Player2.HandZone))), "stage1 hidden 1m Secret");
+        var sw313t = gPal.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t");
+        Check(gPal.Process(PlayCardTask.Minion(gPal.Player2, Entity.FromCard(gPal.Player2, Cards.FromId("EX1_008"), zone: gPal.Player2.HandZone), 2)), "stage2 EX1_008");
+        Check(sw313t.QuestProgress == 1, "setup SW_313t progress=1");
+
+        var fairPal = FairBotState.Create(gPal, 1, 7, DeckStyle.Tempo, secretOpts);
+        var fairPalQ = fairPal.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t");
+        Check(fairPalQ[(GameTag)33070] == Cards.FromId("EX1_008").Identity, "SW_313t reconstructed Stage 2 EX1_008 identity after hidden Secret Stage 1");
+        var simDupPal = fairPal.FingerprintGame.CloneExact();
+        Check(simDupPal.Process(PlayCardTask.Minion(simDupPal.Player2, Entity.FromCard(simDupPal.Player2, Cards.FromId("EX1_008"), zone: simDupPal.Player2.HandZone), 3)), "sim stage2 dup EX1_008");
+        Check(simDupPal.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t").QuestProgress == 1, "SW_313t rejects dup EX1_008 after hidden Secret Stage 1");
+        var simNewPal = fairPal.FingerprintGame.CloneExact();
+        Check(simNewPal.Process(PlayCardTask.Minion(simNewPal.Player2, Entity.FromCard(simNewPal.Player2, Cards.FromId("CS2_168"), zone: simNewPal.Player2.HandZone), 3)), "sim stage2 CS2_168");
+        Check(simNewPal.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t").QuestProgress == 2, "SW_313t advances on CS2_168 after hidden Secret Stage 1");
+
+        // Zero leak check: completing SW_313 Stage 1 with two different hidden 1-cost Secrets yields identical fair fingerprint.
+        FairBotState PalStage2(string secretId)
+        {
+            var g = Fixture(CardClass.PALADIN);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            Check(g.Process(PlayCardTask.Spell(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("SW_313"), zone: g.Player2.HandZone))), "play SW_313");
+            Check(g.Process(PlayCardTask.Minion(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("EX1_008"), zone: g.Player2.HandZone), 0)), "s1 EX1_008");
+            Check(g.Process(PlayCardTask.Minion(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("CS2_168"), zone: g.Player2.HandZone), 1)), "s1 CS2_168");
+            Check(g.Process(PlayCardTask.Spell(g.Player2, Entity.FromCard(g.Player2, Cards.FromId(secretId), zone: g.Player2.HandZone))), "s1 secret " + secretId);
+            Check(g.Process(PlayCardTask.Minion(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("EX1_008"), zone: g.Player2.HandZone), 2)), "s2 EX1_008");
+            return FairBotState.Create(g, 1, 7, DeckStyle.Tempo, secretOpts);
+        }
+        var palA = PalStage2("EX1_130");
+        var palB = PalStage2("EX1_132");
+        Check(FairFingerprint(palA) == FairFingerprint(palB), "SW_313t fingerprint invariant to which hidden 1-cost Secret completed Stage 1");
+    }
+
+    public static void TestCounteredAndRepeatEventsExcludedFromQuestReconstruction()
+    {
+        var secretOpts = new FairOptions { RemoveOpponentSecrets = true };
+
+        // 1. TLC_229: Countered Beast (MAW_006 Objection!) followed by Murloc -> mask MUST be Murloc (32), NOT Beast (1).
+        var gTlc = Fixture(CardClass.SHAMAN);
+        gTlc.Player1.BaseMana = 10; gTlc.Player1.UsedMana = 0; gTlc.CurrentPlayer = gTlc.Player1;
+        var maw1 = Entity.FromCard(gTlc.Player1, Cards.FromId("MAW_006"), zone: gTlc.Player1.HandZone);
+        Check(gTlc.Process(PlayCardTask.Spell(gTlc.Player1, maw1)), "cast MAW_006 for TLC_229");
+        maw1.IsExhausted = false;
+        gTlc.Player2.BaseMana = 10; gTlc.Player2.UsedMana = 0; gTlc.CurrentPlayer = gTlc.Player2;
+        Check(gTlc.Process(PlayCardTask.Spell(gTlc.Player2, Entity.FromCard(gTlc.Player2, Cards.FromId("TLC_229"), zone: gTlc.Player2.HandZone))), "play TLC_229");
+        Check(gTlc.Process(PlayCardTask.Minion(gTlc.Player2, Entity.FromCard(gTlc.Player2, Cards.FromId("CS2_172"), zone: gTlc.Player2.HandZone), 0)), "play countered Beast");
+        Check(gTlc.Process(PlayCardTask.Minion(gTlc.Player2, Entity.FromCard(gTlc.Player2, Cards.FromId("EX1_506"), zone: gTlc.Player2.HandZone), 0)), "play Murloc");
+        var fairTlc = FairBotState.Create(gTlc, 1, 7, DeckStyle.Tempo, secretOpts);
+        int tlcMask = fairTlc.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229")[(GameTag)33060];
+        Check(tlcMask == 32, $"TLC_229 excluded countered Beast and kept Murloc mask 32, got {tlcMask}");
+
+        // 2. SW_433: Countered 2-cost minion (MAW_006 Objection!) followed by 3-cost minion -> mask MUST be 2, NOT 3.
+        var gPr = Fixture(CardClass.PRIEST);
+        gPr.Player1.BaseMana = 10; gPr.Player1.UsedMana = 0; gPr.CurrentPlayer = gPr.Player1;
+        var maw2 = Entity.FromCard(gPr.Player1, Cards.FromId("MAW_006"), zone: gPr.Player1.HandZone);
+        Check(gPr.Process(PlayCardTask.Spell(gPr.Player1, maw2)), "cast MAW_006 for SW_433");
+        maw2.IsExhausted = false;
+        gPr.Player2.BaseMana = 10; gPr.Player2.UsedMana = 0; gPr.CurrentPlayer = gPr.Player2;
+        Check(gPr.Process(PlayCardTask.Spell(gPr.Player2, Entity.FromCard(gPr.Player2, Cards.FromId("SW_433"), zone: gPr.Player2.HandZone))), "play SW_433");
+        Check(gPr.Process(PlayCardTask.Minion(gPr.Player2, Entity.FromCard(gPr.Player2, Cards.FromId("CS2_172"), zone: gPr.Player2.HandZone), 0)), "play countered 2m");
+        Check(gPr.Process(PlayCardTask.Minion(gPr.Player2, Entity.FromCard(gPr.Player2, Cards.FromId("CS2_122"), zone: gPr.Player2.HandZone), 0)), "play 3m");
+        var fairPr = FairBotState.Create(gPr, 1, 7, DeckStyle.Tempo, secretOpts);
+        int prMask = fairPr.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(prMask == 2, $"SW_433 excluded countered 2m and kept 3m mask 2, got {prMask}");
+
+        // 3. SW_450: Grey Sage Parrot (DED_515) repeating Fire (CS2_032) followed by Frostbolt -> mask MUST be Frost (2), NOT 3.
+        var gMg = Fixture(CardClass.MAGE);
+        gMg.Player2.BaseMana = 10; gMg.Player2.UsedMana = 0; gMg.CurrentPlayer = gMg.Player2;
+        Check(gMg.Process(PlayCardTask.Spell(gMg.Player2, Entity.FromCard(gMg.Player2, Cards.FromId("CS2_032"), zone: gMg.Player2.HandZone))), "cast Flamestrike before quest");
+        gMg.Player2.BaseMana = 10; gMg.Player2.UsedMana = 0;
+        Check(gMg.Process(PlayCardTask.Spell(gMg.Player2, Entity.FromCard(gMg.Player2, Cards.FromId("SW_450"), zone: gMg.Player2.HandZone))), "play SW_450");
+        Check(gMg.Process(PlayCardTask.Minion(gMg.Player2, Entity.FromCard(gMg.Player2, Cards.FromId("DED_515"), zone: gMg.Player2.HandZone), 0)), "play Grey Sage Parrot");
+        Check(gMg.Process(PlayCardTask.SpellTarget(gMg.Player2, Entity.FromCard(gMg.Player2, Cards.FromId("CS2_024"), zone: gMg.Player2.HandZone), gMg.Player1.Hero)), "cast Frostbolt");
+        var fairMg = FairBotState.Create(gMg, 1, 7, DeckStyle.Tempo, secretOpts);
+        int mgMask = fairMg.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450")[(GameTag)33075];
+        Check(mgMask == 2, $"SW_450 excluded Parrot repeat Fire and kept Frost mask 2, got {mgMask}");
+    }
+
+    public static void TestExhaustedGoldenPilotRespectsDoomedMinionsNightmare()
+    {
+        var g = Fixture();
+        g.Player1.BaseMana = 10; g.Player1.UsedMana = 0;
+        var yeti = Board(g, true, "CS2_182");
+        yeti.IsExhausted = true;
+        var nightmare = Entity.FromCard(g.Player1, Cards.FromId("DREAM_05"), zone: g.Player1.HandZone);
+        var baseProfile = NpcCatalog.All[0];
+        var profile = baseProfile.WithFixes(new AiFixes());
+        var pilot = new GoldenPilot(profile);
+        var view = View(g);
+        var ctx = new GoldenContext(g.Turn, 0, 19, profile);
+        pilot.Job(view, ctx);
+        pilot.ChargePlan(profile.Budget.TurnNodes);
+        var dec = pilot.Decide(view, ctx);
+        Check(dec.Action.Source != nightmare.Id,
+            "drained-budget GoldenPilot with doomed-minions did not cast Nightmare on exhausted Yeti, got: " + dec.Action);
     }
 
     public static void TestExhaustedLiveRunnerUsesBoundedFallbackWithoutUnbudgetedSims()

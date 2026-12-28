@@ -7605,7 +7605,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-shaman-big-muck",
       "Format": "Wild",
-      "Description": "Cheat out Neptulon the Tidehunter, Glugg the Gulper, and Walking Mountain with Eureka! and Muck Pools, then resurrect them with Ancestral Spirit."
+      "Description": "Cheat out Neptulon the Tidehunter, Glugg the Gulper, or Walking Mountain with Eureka!, transform minions upward with Muck Pools, and resurrect threats with Ancestral Spirit."
     },
     {
       "Id": "deck-wild-shaman-big-muck",
