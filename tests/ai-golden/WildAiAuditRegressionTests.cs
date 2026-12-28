@@ -780,10 +780,11 @@ public static class WildAiAuditRegressionTests
         cs.IsExhausted = false;
         gSpellReplay.Player2.BaseMana = 10; gSpellReplay.Player2.UsedMana = 0; gSpellReplay.CurrentPlayer = gSpellReplay.Player2;
         Check(gSpellReplay.Process(PlayCardTask.SpellTarget(gSpellReplay.Player2, spell, gSpellReplay.Player1.Hero)), "countered replay of 2m spell");
+        Check(gSpellReplay.Process(PlayCardTask.Minion(gSpellReplay.Player2, Entity.FromCard(gSpellReplay.Player2, Cards.FromId("CS2_122"), zone: gSpellReplay.Player2.HandZone), 0)), "play 3m after countered replay");
         var fairSpellReplay = FairBotState.Create(gSpellReplay.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
         Check(fairSpellReplay.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_433"), "sub7 SW_433 present");
         int srMask = fairSpellReplay.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
-        Check(srMask == 0, $"CloneExact countered replay of previously resolved 2m spell must not set SW_433 bit, got {srMask}");
+        Check(srMask == 2, $"CloneExact countered replay of previously resolved 2m spell + 3m play gives SW_433 mask 2, got {srMask}");
 
         // 8. Partial PowerHistory (CloneExact(history: true) + subsequent progress) preserves pre-fork progress (mask 3).
         var gPart = Fixture(CardClass.PRIEST);
@@ -796,6 +797,85 @@ public static class WildAiAuditRegressionTests
         Check(fairPart.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_433"), "sub8 SW_433 present");
         int partMask = fairPart.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
         Check(partMask == 3, $"partial PowerHistory after CloneExact(history: true) retains pre-fork 2m + post-fork 3m (mask 3), got {partMask}");
+
+        // 9. Combined bounce + CloneExact(history: true): suffix alignment picks the post-fork 3m replay (mask 2, not pre-fork 2m mask 1).
+        var gBounceFork = Fixture(CardClass.PRIEST);
+        gBounceFork.Player2.BaseMana = 10; gBounceFork.Player2.UsedMana = 0; gBounceFork.CurrentPlayer = gBounceFork.Player2;
+        var bfMinion = Entity.FromCard(gBounceFork.Player2, Cards.FromId("CS2_172"), zone: gBounceFork.Player2.HandZone); // 2m
+        Check(gBounceFork.Process(PlayCardTask.Minion(gBounceFork.Player2, bfMinion, 0)), "play 2m before bounce+fork");
+        gBounceFork.Player2.BoardZone.Remove((Minion)bfMinion);
+        gBounceFork.Player2.HandZone.Add(bfMinion);
+        bfMinion[GameTag.COST] = 3;
+        Check(gBounceFork.Process(PlayCardTask.Spell(gBounceFork.Player2, Entity.FromCard(gBounceFork.Player2, Cards.FromId("SW_433"), zone: gBounceFork.Player2.HandZone))), "play SW_433 before fork");
+        var gBounceForked = gBounceFork.CloneExact(history: true);
+        var bfReplay = gBounceForked.Player2.HandZone.Single(c => c.Id == bfMinion.Id);
+        Check(gBounceForked.Process(PlayCardTask.Minion(gBounceForked.Player2, bfReplay, 0)), "replay bounced minion at 3m after fork");
+        var fairBounceFork = FairBotState.Create(gBounceForked, 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairBounceFork.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_433"), "sub9 SW_433 present");
+        int bfMask = fairBounceFork.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(bfMask == 2, $"bounced minion replayed at 3m after CloneExact(history: true) gives SW_433 mask 2, got {bfMask}");
+
+        // 10. Cross-controller steal (DEEP_021 preserves entity ID) + Location activation under SW_433.
+        var gSteal = Fixture(CardClass.PRIEST);
+        gSteal.Player1.BaseMana = 10; gSteal.Player1.UsedMana = 0; gSteal.CurrentPlayer = gSteal.Player1;
+        var stolenTarget = Entity.FromCard(gSteal.Player1, Cards.FromId("CS2_122"), zone: gSteal.Player1.HandZone); // 3m
+        Check(gSteal.Process(PlayCardTask.Minion(gSteal.Player1, stolenTarget, 0)), "P1 plays 3m minion");
+        gSteal.Player2.BaseMana = 10; gSteal.Player2.UsedMana = 0; gSteal.CurrentPlayer = gSteal.Player2;
+        var swSteal = Entity.FromCard(gSteal.Player2, Cards.FromId("DEEP_021"), zone: gSteal.Player2.HandZone);
+        Check(gSteal.Process(PlayCardTask.SpellTarget(gSteal.Player2, swSteal, (ICharacter)stolenTarget)), "P2 casts DEEP_021");
+        Check(gSteal.Player2.HandZone.Any(c => c.Id == stolenTarget.Id), "DEEP_021 preserved entity ID in P2 hand");
+        Check(gSteal.Process(PlayCardTask.Spell(gSteal.Player2, Entity.FromCard(gSteal.Player2, Cards.FromId("SW_433"), zone: gSteal.Player2.HandZone))), "P2 plays SW_433");
+        var stolenInP2 = gSteal.Player2.HandZone.Single(c => c.Id == stolenTarget.Id);
+        Check(gSteal.Process(PlayCardTask.Minion(gSteal.Player2, stolenInP2, 0)), "P2 replays stolen 3m minion");
+        var fairSteal = FairBotState.Create(gSteal, 1, 7, DeckStyle.Tempo, secretOpts);
+        int stealMask = fairSteal.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(stealMask == 2, $"cross-controller DEEP_021 replay at 3m gives SW_433 mask 2, got {stealMask}");
+
+        var gLoc = Fixture(CardClass.PRIEST);
+        gLoc.Player2.BaseMana = 10; gLoc.Player2.UsedMana = 0; gLoc.CurrentPlayer = gLoc.Player2;
+        Check(gLoc.Process(PlayCardTask.Spell(gLoc.Player2, Entity.FromCard(gLoc.Player2, Cards.FromId("SW_433"), zone: gLoc.Player2.HandZone))), "play SW_433 for location");
+        var locCard = Entity.FromCard(gLoc.Player2, Cards.FromId("WON_103"), zone: gLoc.Player2.HandZone);
+        locCard[GameTag.COST] = 3;
+        Check(gLoc.Process(PlayCardTask.Any(gLoc.Player2, locCard)), "play 3m Location");
+        var locOpt = gLoc.Player2.Options().FirstOrDefault(o => o.PlayerTaskType == PlayerTaskType.ACTIVATE_LOCATION && o.Source?.Id == locCard.Id);
+        if (locOpt != null) Check(gLoc.Process(locOpt), "activate Location on board");
+        var fairLoc = FairBotState.Create(gLoc, 1, 7, DeckStyle.Tempo, secretOpts);
+        int locMask = fairLoc.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(locMask == 2, $"3m Location play + activation keeps SW_433 mask 2, got {locMask}");
+
+        // 11. SW_450 preserves publicly established school (Frost) after hidden Ice Block suppresses duplicate trigger (Stages 0 & 1).
+        var gMage0 = Fixture(CardClass.MAGE);
+        gMage0.Player2.BaseMana = 10; gMage0.Player2.UsedMana = 0; gMage0.CurrentPlayer = gMage0.Player2;
+        Check(gMage0.Process(PlayCardTask.Spell(gMage0.Player2, Entity.FromCard(gMage0.Player2, Cards.FromId("SW_450"), zone: gMage0.Player2.HandZone))), "play SW_450");
+        Check(gMage0.Process(PlayCardTask.Spell(gMage0.Player2, Entity.FromCard(gMage0.Player2, Cards.FromId("EX1_295"), zone: gMage0.Player2.HandZone))), "play hidden EX1_295");
+        Check(gMage0.Process(PlayCardTask.SpellTarget(gMage0.Player2, Entity.FromCard(gMage0.Player2, Cards.FromId("CS2_024"), zone: gMage0.Player2.HandZone), gMage0.Player1.Hero)), "play public CS2_024");
+        var fairMage0 = FairBotState.Create(gMage0, 1, 7, DeckStyle.Tempo, secretOpts);
+        var qMage0 = fairMage0.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450");
+        Check(qMage0[(GameTag)33075] == 2, $"SW_450 stage 0 retains public Frost bit (2) after hidden EX1_295, got {qMage0[(GameTag)33075]}");
+        var simMage0 = fairMage0.FingerprintGame.CloneExact();
+        simMage0.Player2.BaseMana = 10; simMage0.Player2.UsedMana = 0; simMage0.CurrentPlayer = simMage0.Player2;
+        Check(simMage0.Process(PlayCardTask.SpellTarget(simMage0.Player2, Entity.FromCard(simMage0.Player2, Cards.FromId("CS2_024"), zone: simMage0.Player2.HandZone), simMage0.Player1.Hero)), "sim second CS2_024 stage 0");
+        Check(simMage0.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450").QuestProgress == 1, "simulated second Frostbolt must not advance SW_450 stage 0");
+
+        var gMage1 = Fixture(CardClass.MAGE);
+        Entity.FromCard(gMage1.Player2, Cards.FromId("CS2_029"), zone: gMage1.Player2.DeckZone);
+        Entity.FromCard(gMage1.Player2, Cards.FromId("CS2_024"), zone: gMage1.Player2.DeckZone);
+        Entity.FromCard(gMage1.Player2, Cards.FromId("CS2_023"), zone: gMage1.Player2.DeckZone);
+        gMage1.Player2.BaseMana = 10; gMage1.Player2.UsedMana = 0; gMage1.CurrentPlayer = gMage1.Player2;
+        Check(gMage1.Process(PlayCardTask.Spell(gMage1.Player2, Entity.FromCard(gMage1.Player2, Cards.FromId("SW_450"), zone: gMage1.Player2.HandZone))), "play SW_450 for stage 1");
+        Check(gMage1.Process(PlayCardTask.SpellTarget(gMage1.Player2, Entity.FromCard(gMage1.Player2, Cards.FromId("CS2_029"), zone: gMage1.Player2.HandZone), gMage1.Player1.Hero)), "advance stage 0 Fire");
+        Check(gMage1.Process(PlayCardTask.SpellTarget(gMage1.Player2, Entity.FromCard(gMage1.Player2, Cards.FromId("CS2_024"), zone: gMage1.Player2.HandZone), gMage1.Player1.Hero)), "advance stage 0 Frost");
+        Check(gMage1.Process(PlayCardTask.Spell(gMage1.Player2, Entity.FromCard(gMage1.Player2, Cards.FromId("CS2_023"), zone: gMage1.Player2.HandZone))), "advance stage 0 Arcane");
+        gMage1.Player2.BaseMana = 10; gMage1.Player2.UsedMana = 0;
+        Check(gMage1.Process(PlayCardTask.Spell(gMage1.Player2, Entity.FromCard(gMage1.Player2, Cards.FromId("EX1_295"), zone: gMage1.Player2.HandZone))), "stage 1 hidden EX1_295");
+        Check(gMage1.Process(PlayCardTask.SpellTarget(gMage1.Player2, Entity.FromCard(gMage1.Player2, Cards.FromId("CS2_024"), zone: gMage1.Player2.HandZone), gMage1.Player1.Hero)), "stage 1 public CS2_024");
+        var fairMage1 = FairBotState.Create(gMage1, 1, 7, DeckStyle.Tempo, secretOpts);
+        var qMage1 = fairMage1.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t");
+        Check(qMage1[(GameTag)33075] == 2, $"SW_450t stage 1 retains public Frost bit (2) after hidden EX1_295, got {qMage1[(GameTag)33075]}");
+        var simMage1 = fairMage1.FingerprintGame.CloneExact();
+        simMage1.Player2.BaseMana = 10; simMage1.Player2.UsedMana = 0; simMage1.CurrentPlayer = simMage1.Player2;
+        Check(simMage1.Process(PlayCardTask.SpellTarget(simMage1.Player2, Entity.FromCard(simMage1.Player2, Cards.FromId("CS2_024"), zone: simMage1.Player2.HandZone), simMage1.Player1.Hero)), "sim second CS2_024 stage 1");
+        Check(simMage1.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t").QuestProgress == 1, "simulated second Frostbolt must not advance SW_450t stage 1");
     }
 
     public static void TestExhaustedLiveRunnerUsesBoundedFallbackWithoutUnbudgetedSims()
