@@ -31,7 +31,7 @@ internal sealed class TurnLine
     internal double SettledValue => ValueBeforeReply ?? Value;
     private string effectsKey, combatKey, attacksKey, survivorsKey, combatOutcomeKey;
     private bool? needsActualReplay;
-    internal bool NeedsActualReplay => needsActualReplay ?? (needsActualReplay = State.NeedsActualReplay).Value;
+    internal bool NeedsActualReplay => needsActualReplay ?? (needsActualReplay = State.MayNeedActualReplay).Value;
     private int[] handIds;
     private string handCommitment;
     internal string HandCommitment => handCommitment ?? (handCommitment = TurnPlannerJob.HandCommitment(
@@ -686,31 +686,33 @@ public sealed class TurnPlannerJob : INodeJob
         this.cap = Math.Max(1, cap); played = (publiclyPlayed ?? Enumerable.Empty<string>()).ToArray();
         evaluator.SetOpponentEvidence(state.ReplyClass, played);
         if (evaluator.TriggerValue) evaluator.SetTriggerEvidence(state.OwnEvidence, state.OpponentEvidence);
-        rootNeedsReplay = state.NeedsActualReplay || state.Facts.Own.Hand.Any(c => !c.Unknown && c.CardId == "TSC_032");
-        // The opponent model keeps its full strength R on every replan: a smaller allowance scores fewer
-        // finalists instead of a weaker reply, which would otherwise make late-turn overextension look safe.
-        int reserve = this.cap * 2 / 3, perLeaf = ReplyModel.SearchAllowance(profile.Budget.ReplyK, profile.Budget.ReplyR, rootNeedsReplay);
-        // An extra hold comparison is admitted like a normal finalist: search allowance, verification from the shared reserve.
-        perReplyAllowance = perLeaf;
-        // The two-thirds share buys reply search; settlement gets its own reservation from the remaining nodes.
-        replyLimit = Math.Min(profile.Budget.ReplyL, Math.Max(0, (reserve - 2) / (profile.Budget.ReplyK * profile.Budget.ReplyR + 3)));
-        replyLimit = Math.Min(replyLimit, Math.Max(0, (this.cap - 3) / perLeaf));
-        if (replyLimit == 0 && this.cap - 2 - perLeaf >= this.cap / 4) replyLimit = 1;
-        if (GoldenAblation.NoReply) replyLimit = 0;
-        // A pass and a real continuation must both receive the tier's full reply search.
-        if (comparePass && !GoldenAblation.NoReply && profile.Budget.ReplyL > 0) replyLimit = Math.Max(2, replyLimit);
-        replyNodes = replyLimit == 0 ? 0 : profile.Budget.ReplyR;
+        rootNeedsReplay = state.MayNeedActualReplay || state.Facts.Own.Hand.Any(c => !c.Unknown && c.CardId == "TSC_032");
         // Share a full longest-witness reservation across finalists; unused beam/sample nodes refill it.
         // Reserving the worst witness for every hand would erase master finalist diversity on quiet boards.
         // The hard scheduler cap can leave later replies unfinished; only completed replies enter ranking.
         verificationReserve = ReplyModel.VerificationAllowance(ReplyModel.WitnessLimit(profile.Budget.ReplyR, rootNeedsReplay));
+        // The opponent model keeps its full strength R on every replan: a smaller allowance scores fewer
+        // finalists instead of a weaker reply, which would otherwise make late-turn overextension look safe.
+        int reserve = this.cap * 2 / 3, perLeaf = ReplyModel.SearchAllowance(profile.Budget.ReplyK, profile.Budget.ReplyR, rootNeedsReplay);
+        int fitBudget = this.cap * 3 / 4 - verificationReserve - 2;
+        int initialBudget = rootNeedsReplay ? fitBudget : this.cap - 3;
+        // An extra hold comparison is admitted like a normal finalist: search allowance, verification from the shared reserve.
+        perReplyAllowance = perLeaf;
+        // The two-thirds share buys reply search; settlement gets its own reservation from the remaining nodes.
+        replyLimit = Math.Min(profile.Budget.ReplyL, Math.Max(0, (reserve - 2) / (profile.Budget.ReplyK * profile.Budget.ReplyR + 3)));
+        replyLimit = Math.Min(replyLimit, Math.Max(0, initialBudget / perLeaf));
+        if (replyLimit == 0 && (rootNeedsReplay ? perLeaf <= fitBudget : this.cap - 2 - perLeaf >= this.cap / 4)) replyLimit = 1;
+        if (GoldenAblation.NoReply) replyLimit = 0;
+        // A pass and a real continuation must both receive the tier's full reply search.
+        if (comparePass && !GoldenAblation.NoReply && profile.Budget.ReplyL > 0) replyLimit = Math.Max(2, replyLimit);
+        replyNodes = replyLimit == 0 ? 0 : profile.Budget.ReplyR;
         replyK = profile.Budget.ReplyK;
         // Pass validation and mistake pricing (firstAction) compare two arms: both keep the same samples at any cap.
         canRefit = !comparePass && firstAction == null && !GoldenAblation.NoReply && profile.Fixes.On("starved-replies");
         refit = canRefit && replyLimit < profile.Budget.ReplyL;
         if (refit && replyLimit < Math.Min(ComparisonFinalists, profile.Budget.ReplyL)) {
             // Plan the own beam's share as usual, three quarters at most for replies; a tier reply at this cap only prices the leader.
-            var fit = FitReplies(this.cap * 3 / 4 - verificationReserve - 2, profile.Budget, rootNeedsReplay);
+            var fit = FitReplies(fitBudget, profile.Budget, rootNeedsReplay);
             replyK = fit.K; replyLimit = fit.Finalists;
             perLeaf = perReplyAllowance = ReplyModel.SearchAllowance(replyK, profile.Budget.ReplyR, rootNeedsReplay);
             replyNodes = replyLimit == 0 ? 0 : profile.Budget.ReplyR;
@@ -783,6 +785,13 @@ public sealed class TurnPlannerJob : INodeJob
         leaves.Add(next); ObserveLeaf?.Invoke(next, "shortlisted");
         return true;
     }
+    private bool ShouldRefit()
+    {
+        if (refitted) return false;
+        if (refit) { refitted = true; return true; }
+        refitted = true;
+        return canRefit && !rootNeedsReplay && beam.ScoredLeaves.Any(n => n.NeedsActualReplay);
+    }
     public void StepNode()
     {
         if (IsDone) return;
@@ -794,8 +803,8 @@ public sealed class TurnPlannerJob : INodeJob
             beam.StepNode();
             if (beam.IsDone && beam.ScoredLeaves.Any(n => n.Value >= 999000)) { Finish(); return; }
         }
-        else if (!refitted && (refit || (canRefit && !rootNeedsReplay && beam.ScoredLeaves.Any(n => n.NeedsActualReplay)))) {
-            refitted = true; Refit();
+        else if (ShouldRefit()) {
+            Refit();
             if (replyLimit == 0) { Finish(); return; }
         }
         else if (replyLimit == 0) { Finish(); return; }

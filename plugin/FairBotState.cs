@@ -1913,7 +1913,7 @@ public sealed class FairBotState
                         int commonMask = -1;
                         for (int sub = 0; sub < subsetCount; sub++)
                         {
-                            int stage = 0, simMask = 0, hiddenInTarget = 0;
+                            int stage = 0, simMask = 0, hiddenInTarget = 0, uncertainIdx = -1;
                             bool uncertain = false;
                             for (int ei = 0; ei < events.Count; ei++)
                             {
@@ -1923,7 +1923,7 @@ public sealed class FairBotState
                                 if (!ev.Cast.DefinitionKnown)
                                 {
                                     // A hidden cast before the target stage boundary makes the boundary uncertain; omit conservatively.
-                                    if (stage < targetStage) { uncertain = true; break; }
+                                    if (stage < targetStage) { uncertain = true; uncertainIdx = ei; break; }
                                     hiddenInTarget++;
                                     continue;
                                 }
@@ -1932,7 +1932,51 @@ public sealed class FairBotState
                                 simMask |= 1 << idx;
                                 if (simMask == 7) { stage++; simMask = 0; }
                             }
-                            if (uncertain) { anyUncertain = true; break; }
+                            if (uncertain)
+                            {
+                                // Discard this subset if no completion of the remaining active events can reach (targetStage, q.QuestProgress).
+                                int reachable = 1 << (stage * 7 + simMask);
+                                for (int j = uncertainIdx; j < events.Count && reachable != 0; j++)
+                                {
+                                    var ej = events[j];
+                                    if (ej.Countered && (!counteredPos.TryGetValue(j, out int jBit) || (sub & (1 << jBit)) == 0)) continue;
+                                    int next = 0;
+                                    if (ej.Cast.DefinitionKnown)
+                                    {
+                                        int jIdx = Array.IndexOf(MageQuestSchools, ej.Cast.SpellSchool);
+                                        if (jIdx < 0) continue;
+                                        for (int st = 0; st < 21; st++)
+                                        {
+                                            if ((reachable & (1 << st)) == 0) continue;
+                                            int s = st / 7, m = st % 7;
+                                            int nm = m | (1 << jIdx), ns = s;
+                                            if (nm == 7) { ns++; nm = 0; }
+                                            if (ns <= targetStage) next |= 1 << (ns * 7 + nm);
+                                        }
+                                    }
+                                    else
+                                    {
+                                        next = reachable;
+                                        for (int st = 0; st < 21; st++)
+                                        {
+                                            if ((reachable & (1 << st)) == 0) continue;
+                                            int s = st / 7, m = st % 7;
+                                            for (int jIdx = 0; jIdx < 3; jIdx++)
+                                            {
+                                                int nm = m | (1 << jIdx), ns = s;
+                                                if (nm == 7) { ns++; nm = 0; }
+                                                if (ns <= targetStage) next |= 1 << (ns * 7 + nm);
+                                            }
+                                        }
+                                    }
+                                    reachable = next;
+                                }
+                                bool feasible = false;
+                                for (int m = 0; m < 7; m++)
+                                    if ((reachable & (1 << (targetStage * 7 + m))) != 0 && BitCount(m) == q.QuestProgress) { feasible = true; break; }
+                                if (feasible) { anyUncertain = true; break; }
+                                continue;
+                            }
                             int bits = BitCount(simMask);
                             if (stage == targetStage && bits <= q.QuestProgress && bits + hiddenInTarget >= q.QuestProgress)
                             {
@@ -2041,7 +2085,7 @@ public sealed class FairBotState
                         List<int> orderedFirst = null;
                         for (int sub = 0; sub < subsetCount; sub++)
                         {
-                            int stage = 0, hiddenInTarget = 0;
+                            int stage = 0, hiddenInTarget = 0, uncertainIdx = -1;
                             bool uncertain = false;
                             var simSeen = new List<int>(3);
                             for (int ei = 0; ei < events.Count; ei++)
@@ -2052,7 +2096,7 @@ public sealed class FairBotState
                                 if (!ev.Play.DefinitionKnown)
                                 {
                                     // A hidden 1-cost play before the target stage boundary makes the boundary uncertain; omit conservatively.
-                                    if (stage < targetStage) { uncertain = true; break; }
+                                    if (stage < targetStage) { uncertain = true; uncertainIdx = ei; break; }
                                     hiddenInTarget++;
                                     continue;
                                 }
@@ -2061,7 +2105,64 @@ public sealed class FairBotState
                                 simSeen.Add(identity);
                                 if (simSeen.Count == 3) { stage++; simSeen.Clear(); }
                             }
-                            if (uncertain) { anyUncertain = true; break; }
+                            if (uncertain)
+                            {
+                                // Discard this subset if no completion of the remaining active events can reach (targetStage, q.QuestProgress).
+                                var frontier = new Dictionary<string, (int Stage, int[] Seen, int Hidden)>();
+                                void AddState(Dictionary<string, (int Stage, int[] Seen, int Hidden)> dict, int s, int[] arr, int h)
+                                {
+                                    if (s > targetStage) return;
+                                    var sorted = arr.Length <= 1 ? arr : arr.OrderBy(x => x).ToArray();
+                                    string key = s + ":" + h + ":" + string.Join(",", sorted);
+                                    if (!dict.ContainsKey(key)) dict[key] = (s, sorted, h);
+                                }
+                                AddState(frontier, stage, simSeen.ToArray(), 0);
+                                bool feasible = false;
+                                bool overflowed = false;
+                                for (int j = uncertainIdx; j < events.Count && frontier.Count > 0; j++)
+                                {
+                                    var ej = events[j];
+                                    if (ej.Countered && (!counteredPos.TryGetValue(j, out int jBit) || (sub & (1 << jBit)) == 0)) continue;
+                                    var next = new Dictionary<string, (int Stage, int[] Seen, int Hidden)>();
+                                    if (!ej.Play.DefinitionKnown)
+                                    {
+                                        foreach (var st in frontier.Values)
+                                        {
+                                            AddState(next, st.Stage, st.Seen, st.Hidden);
+                                            if (st.Seen.Length + st.Hidden + 1 == 3)
+                                                AddState(next, st.Stage + 1, Array.Empty<int>(), 0);
+                                            else
+                                                AddState(next, st.Stage, st.Seen, st.Hidden + 1);
+                                        }
+                                    }
+                                    else
+                                    {
+                                        int jIdentity = ResolvedIdentity(ej.Play);
+                                        foreach (var st in frontier.Values)
+                                        {
+                                            if (Array.IndexOf(st.Seen, jIdentity) >= 0)
+                                            {
+                                                AddState(next, st.Stage, st.Seen, st.Hidden);
+                                            }
+                                            else
+                                            {
+                                                if (st.Seen.Length + st.Hidden + 1 == 3)
+                                                    AddState(next, st.Stage + 1, Array.Empty<int>(), 0);
+                                                else
+                                                    AddState(next, st.Stage, st.Seen.Append(jIdentity).ToArray(), st.Hidden);
+                                                if (st.Hidden > 0)
+                                                    AddState(next, st.Stage, st.Seen.Append(jIdentity).ToArray(), st.Hidden - 1);
+                                            }
+                                        }
+                                    }
+                                    frontier = next;
+                                    if (frontier.Count > 64) { overflowed = true; feasible = true; break; }
+                                }
+                                if (!overflowed)
+                                    feasible = frontier.Values.Any(st => st.Stage == targetStage && st.Seen.Length + st.Hidden == q.QuestProgress);
+                                if (feasible) { anyUncertain = true; break; }
+                                continue;
+                            }
                             if (stage == targetStage && simSeen.Count <= q.QuestProgress && simSeen.Count + hiddenInTarget >= q.QuestProgress)
                             {
                                 if (consistentCount == 0) { commonIds = new HashSet<int>(simSeen); orderedFirst = new List<int>(simSeen); }
@@ -2780,7 +2881,15 @@ public sealed class FairBotState
 #else
         false;
 #endif
+    internal bool HasPendingOwnOkaniChoice =>
+#if ENGINE_SOURCE
+        Bot.Choice?.Choices.Any(id => game.IdEntityDic.TryGetValue(id, out var ce)
+            && (ce.Card.Id == "TSC_032t" || ce.Card.Id == "TSC_032t2")) == true;
+#else
+        false;
+#endif
     internal bool NeedsActualReplay => HasOwnSecrets || HasOwnOkaniChoice;
+    internal bool MayNeedActualReplay => NeedsActualReplay || HasPendingOwnOkaniChoice;
     internal (FairBotState Actual, FairBotState Policy) SampleReplyRoots(IReadOnlyList<string> opponentHand, int seed,
         bool keepDeckOrder, bool searchPolicy)
     {
