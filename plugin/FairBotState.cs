@@ -243,8 +243,12 @@ public sealed class FairPlayer
     public readonly IReadOnlyList<string> PendingQuestRewards;
     // Entity -> publicly completed quest ID; never the hidden reward definition.
     public readonly IReadOnlyDictionary<int, string> OpaqueQuestRewards;
-    internal FairPlayer(EngineController player, bool own = false, IReadOnlyDictionary<int, string> opaqueRewards = null, HashSet<int> deckRoot = null)
+    // Unknown opponent hand counts at the moments this player's simulated WC_030 Battlecries resolved without a confirmed WC_030e hit.
+    public readonly IReadOnlyList<int> UnconfirmedMutanusUnknowns;
+    internal FairPlayer(EngineController player, bool own = false, IReadOnlyDictionary<int, string> opaqueRewards = null,
+        HashSet<int> deckRoot = null, IReadOnlyList<int> mutanusUnknowns = null)
     {
+        UnconfirmedMutanusUnknowns = mutanusUnknowns == null || mutanusUnknowns.Count == 0 ? NoIds : Array.AsReadOnly(mutanusUnknowns.ToArray());
         List<FairCard> added = null, upgraded = null;
         if (deckRoot != null)
             foreach (var c in player.DeckZone) {
@@ -375,13 +379,14 @@ public sealed class FairFacts
     // Derived public bounds belong to this immutable snapshot, including the reversed reply perspective.
     internal long? OwnThreatBound, OpponentThreatBound;
     internal FairFacts(EngineGame game, EngineController owner, int opponentSecrets, IReadOnlyDictionary<string, int> ownDeck,
-        IReadOnlyDictionary<int, string> opaqueRewards = null, Dictionary<int, HashSet<int>> deckRoots = null)
+        IReadOnlyDictionary<int, string> opaqueRewards = null, Dictionary<int, HashSet<int>> deckRoots = null,
+        IReadOnlyList<int> ownMutanus = null, IReadOnlyList<int> opponentMutanus = null)
     {
         Turn = game.Turn; CurrentPlayerId = game.CurrentPlayer.PlayerId;
         HashSet<int> ownRoot = null, opponentRoot = null;
         if (deckRoots != null) { deckRoots.TryGetValue(owner.PlayerId, out ownRoot); deckRoots.TryGetValue(owner.Opponent.PlayerId, out opponentRoot); }
-        Own = new FairPlayer(owner, true, opaqueRewards, ownRoot);
-        Opponent = new FairPlayer(owner.Opponent, false, opaqueRewards, opponentRoot);
+        Own = new FairPlayer(owner, true, opaqueRewards, ownRoot, ownMutanus);
+        Opponent = new FairPlayer(owner.Opponent, false, opaqueRewards, opponentRoot, opponentMutanus);
         OpponentSecretCount = opponentSecrets; OwnDeckKnowledge = ownDeck;
         HealingDoesDamage = owner.ControllerAuraEffects[GameTag.HEALING_DOES_DAMAGE] != 0;
 #if ENGINE_SOURCE
@@ -554,6 +559,8 @@ public sealed class FairBotState
     internal void ReportFault(SimulationFailureException error) =>
         FaultReporter?.Invoke("simulation-fault action=" + error.Action + " error=" + error.InnerException);
     private static readonly IReadOnlyDictionary<int, string> EmptyOpaqueRewards = new Dictionary<int, string>();
+    private static readonly int[] EmptyMutanus = Array.Empty<int>();
+    private int[] ownMutanusUnknowns = EmptyMutanus, opponentMutanusUnknowns = EmptyMutanus;
     private FairBotState InheritReporter(FairBotState state, IReadOnlyDictionary<int, int> ids = null)
     {
         state.FaultReporter = FaultReporter;
@@ -563,6 +570,16 @@ public sealed class FairBotState
         state.replySourceIds = ids == null ? replySourceIds : ids.ToDictionary(p => p.Value, p => p.Key);
         state.deckRoots = ids == null ? deckRoots : deckRoots?.ToDictionary(p => p.Key,
             p => new HashSet<int>(p.Value.Where(ids.ContainsKey).Select(id => ids[id])));
+        if (state.owner == owner)
+        {
+            state.ownMutanusUnknowns = ownMutanusUnknowns;
+            state.opponentMutanusUnknowns = opponentMutanusUnknowns;
+        }
+        else
+        {
+            state.ownMutanusUnknowns = opponentMutanusUnknowns;
+            state.opponentMutanusUnknowns = ownMutanusUnknowns;
+        }
         if (opaqueQuestRewards.Count == 0)
             state.opaqueQuestRewards = EmptyOpaqueRewards;
         else
@@ -1470,10 +1487,22 @@ public sealed class FairBotState
     // anchored to public PowerHistory PLAY/resumed-POWER -> QUEST_PROGRESS transitions (same public wire-protocol
     // pattern as PublicHandKnowledge.QuestRewards). Never reads hidden entity names/tags, countered plays/minions,
     // or non-player repeat casts, and aligns bounced/replayed entities by exact occurrence index.
+    private static bool IsSupportedTrackedQuest(string cid) =>
+        cid == "TLC_229" || cid == "SW_433" || cid == "SW_433t" || cid == "SW_433t2"
+        || cid == "SW_450" || cid == "SW_450t" || cid == "SW_450t2"
+        || cid == "SW_313" || cid == "SW_313t" || cid == "SW_313t2";
     private static void ReconstructPublicOpponentQuestProgress(EngineGame source, EngineGame copy, EngineController opp)
     {
         var quests = opp.SecretZone.ModernQuests;
         if (quests == null || quests.Count == 0) return;
+        var supportedQuests = quests.Where(q => q.QuestProgress > 0 && IsSupportedTrackedQuest(q.Card.Id)).ToArray();
+        if (supportedQuests.Length == 0) return;
+        if (copy.HistoryFacts.RecordCount > RootHistoryLimit || source.HistoryFacts.RecordCount > RootHistoryLimit)
+        {
+            HistoryLimitLog?.Invoke("fair-quest-reconstruction-limit facts=" + source.HistoryFacts.RecordCount
+                + " copy=" + copy.HistoryFacts.RecordCount);
+            return;
+        }
         var completedPlays = new HashSet<long>(copy.HistoryFacts.Query.Events<CardPlayCompletedFact>()
             .Where(f => f.ControllerId == opp.Id).Select(f => f.PlayId));
         var summonedPlayIds = new HashSet<long>(copy.HistoryFacts.Query.Events<MinionSummonedFact>()
@@ -1535,14 +1564,16 @@ public sealed class FairBotState
         // exact 1-to-1 bijection with HistoryFacts CardPlayedFact across both controllers while ignoring Location,
         // Starship, Rift, Hero Power, and EffectPlay blocks. Also track active quest stages to retain publicly
         // established duplicate spell schools for SW_450 after hidden Secrets.
-        var questIds = new HashSet<int>(quests.Where(q => q.QuestProgress > 0).Select(q => q.Id));
+        var questIds = new HashSet<int>(supportedQuests.Select(q => q.Id));
         var progressTriggers = new Dictionary<int, List<(int Source, int Occurrence)>>();
         var firstProgress = new Dictionary<int, int>();
         var lastProgress = new Dictionary<int, int>();
         var cardPlayOcc = new Dictionary<int, int>();
         var activeQuestStage = new HashSet<int>();
         var playsDuringQuest = new Dictionary<int, List<(int Source, int Occurrence)>>();
-        var fullPackets = source?.PowerHistory?.Full;
+        var allWireCardPlays = new List<(int Source, int Occurrence)>();
+        var rawPackets = source?.PowerHistory?.Full;
+        var fullPackets = rawPackets != null && rawPackets.Count <= RootPacketHistoryLimit ? rawPackets : null;
         if (fullPackets != null)
         {
             var playStack = new Stack<PlayBlockFrame>();
@@ -1592,6 +1623,7 @@ public sealed class FairBotState
                         cardPlayOcc[frame.Source] = occ + 1;
                         frame.Occ = occ;
                         frame.Committed = true;
+                        allWireCardPlays.Add((frame.Source, occ));
                         foreach (int qid in activeQuestStage)
                             playsDuringQuest[qid].Add((frame.Source, occ));
                     }
@@ -1603,8 +1635,6 @@ public sealed class FairBotState
                     else if (tc.Tag == GameTag.QUEST_PROGRESS && tc.Value > 0 && questIds.Contains(tc.EntityId))
                     {
                         if (!firstProgress.ContainsKey(tc.EntityId)) firstProgress[tc.EntityId] = tc.Value;
-                        if (activeQuestStage.Add(tc.EntityId))
-                            playsDuringQuest[tc.EntityId] = new List<(int, int)>();
                         int prev = lastProgress.TryGetValue(tc.EntityId, out int p) ? p : 0;
                         if (tc.Value <= prev) continue;
                         lastProgress[tc.EntityId] = tc.Value;
@@ -1642,7 +1672,7 @@ public sealed class FairBotState
         }
         bool HasInGraveyard(int dbfId) => opp.GraveyardZone.Any(c => c.Card.AssetId == dbfId);
 
-        foreach (var q in quests)
+        foreach (var q in supportedQuests)
         {
             if (q.QuestProgress <= 0) continue;
             string cid = q.Card.Id;
@@ -1761,17 +1791,6 @@ public sealed class FairBotState
                         int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
                         if (idx >= 0) mask |= 1 << idx;
                     }
-                    // Include publicly established duplicate schools cast during the active stage even when a
-                    // prior hidden Secret already satisfied that school and suppressed a second QUEST_PROGRESS trigger.
-                    if (playsDuringQuest.TryGetValue(q.Id, out var stagePlays))
-                    {
-                        foreach (var sp in stagePlays)
-                        {
-                            if (!TryGetCast(sp.Source, sp.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
-                            int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
-                            if (idx >= 0) mask |= 1 << idx;
-                        }
-                    }
                 }
                 else if (targetStage == 0)
                 {
@@ -1815,26 +1834,25 @@ public sealed class FairBotState
                         }
                     }
                 }
-                // Preserve individually confirmed current-stage triggers and public stage plays under partial PowerHistory.
-                if (!hasWireTriggers)
+                // Preserve individually confirmed current-stage triggers and all public stage plays
+                // (including plays before the first post-fork progress packet on an already-active stage).
+                if (!hasWireTriggers && triggers != null)
                 {
-                    if (triggers != null)
+                    foreach (var trig in triggers)
                     {
-                        foreach (var trig in triggers)
-                        {
-                            if (!TryGetCast(trig.Source, trig.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
-                            int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
-                            if (idx >= 0) mask |= 1 << idx;
-                        }
+                        if (!TryGetCast(trig.Source, trig.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
+                        int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                        if (idx >= 0) mask |= 1 << idx;
                     }
-                    if (playsDuringQuest.TryGetValue(q.Id, out var stagePlays))
+                }
+                if (fullPackets != null)
+                {
+                    var stagePlays = playsDuringQuest.TryGetValue(q.Id, out var seenStagePlays) ? seenStagePlays : allWireCardPlays;
+                    foreach (var sp in stagePlays)
                     {
-                        foreach (var sp in stagePlays)
-                        {
-                            if (!TryGetCast(sp.Source, sp.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
-                            int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
-                            if (idx >= 0) mask |= 1 << idx;
-                        }
+                        if (!TryGetCast(sp.Source, sp.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
+                        int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                        if (idx >= 0) mask |= 1 << idx;
                     }
                 }
                 if (mask != 0) q[(GameTag)33075] = mask;
@@ -2331,7 +2349,7 @@ public sealed class FairBotState
             [GameTag.CONTROLLER] = player.PlayerId, [GameTag.ZONE] = (int)EngineZone.REMOVEDFROMGAME }, fresh.Id);
     }
     private FairFacts facts;
-    public FairFacts Facts => facts ?? (facts = new FairFacts(game, Bot, opponentSecretCount, ownDeckKnowledge, opaqueQuestRewards, deckRoots));
+    public FairFacts Facts => facts ?? (facts = new FairFacts(game, Bot, opponentSecretCount, ownDeckKnowledge, opaqueQuestRewards, deckRoots, ownMutanusUnknowns, opponentMutanusUnknowns));
     public double Evaluate(IStateEvaluator evaluator) => evaluator == null ? Evaluate() : evaluator.Evaluate(Facts);
     // Each worker owns its lazy facts/options, game and RNG; callbacks drain on the pumping thread.
     // Fork on the thread that owns this state: tag arrays are shared copy-on-write, so a write during the fork would reach the fork.
@@ -2774,6 +2792,12 @@ public sealed class FairBotState
 #endif
         var player = clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2;
         var task = action.Resolve(player.Options());
+#if ENGINE_SOURCE
+        EngineMinion mutanus = task is PlayCardTask && task.Source is EngineMinion m && m.Card.Id == "WC_030"
+            && m.Controller == player && m.Zone == player.HandZone ? m : null;
+        int mutanusPreUnknown = mutanus != null ? player.Opponent.HandZone.Count(c => c is EngineUnknown) : 0;
+        long mutanusPreFacts = mutanus != null ? clone.HistoryFacts.RecordCount : 0;
+#endif
         try {
 #if ENGINE_SOURCE
         if (task.PlayerTaskType == PlayerTaskType.END_TURN)
@@ -2804,6 +2828,18 @@ public sealed class FairBotState
 #endif
         var result = WithGame(clone);
 #if ENGINE_SOURCE
+        if (mutanus != null && mutanusPreUnknown > 0)
+        {
+            bool summoned = clone.HistoryFacts.Query.Events<MinionSummonedFact>()
+                .Any(f => f.Sequence > mutanusPreFacts && f.EntityId == mutanus.Id);
+            bool confirmedHit = mutanus.AppliedEnchantments != null
+                && mutanus.AppliedEnchantments.Any(e => e.Card.Id == "WC_030e");
+            if (summoned && !confirmedHit)
+            {
+                if (player.PlayerId == owner) result.ownMutanusUnknowns = result.ownMutanusUnknowns.Append(mutanusPreUnknown).ToArray();
+                else result.opponentMutanusUnknowns = result.opponentMutanusUnknowns.Append(mutanusPreUnknown).ToArray();
+            }
+        }
         if (result.opaqueQuestRewards.Count != 0) {
             // A prior belongs to this hand residence, even if the actor returns or keeps its ID/definition.
             var retired = new HashSet<int>(clone.HistoryFacts.Query.Events<ResidenceChangedFact>()

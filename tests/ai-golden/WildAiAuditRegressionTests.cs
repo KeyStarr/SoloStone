@@ -708,13 +708,20 @@ public static class WildAiAuditRegressionTests
         int cntMask = fairCntCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229")[(GameTag)33060];
         Check(cntMask == 32, $"CloneExact TLC_229 excludes countered Beast and keeps Murloc 32, got {cntMask}");
 
-        // 3. Magnetic minion attached to friendly Mech qualifies even through CloneExact (empty PowerHistory) with no summon.
+        // 3. Magnetic minion attached to friendly Mech on a full board qualifies with NO MinionSummonedFact through CloneExact.
         var gMag = Fixture(CardClass.SHAMAN);
         gMag.Player2.BaseMana = 10; gMag.Player2.UsedMana = 0; gMag.CurrentPlayer = gMag.Player2;
-        Check(gMag.Process(PlayCardTask.Minion(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("GVG_093"), zone: gMag.Player2.HandZone), 0)), "play Mech host before quest");
+        Check(gMag.Process(PlayCardTask.Minion(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("GVG_093"), zone: gMag.Player2.HandZone), 0)), "play Mech host at slot 0");
+        for (int i = 0; i < 6; i++)
+            Entity.FromCard(gMag.Player2, Cards.FromId("CS2_182"), zone: gMag.Player2.BoardZone);
+        Check(gMag.Player2.BoardZone.Count == 7, "board filled to 7 minions before Magnetic play");
         Check(gMag.Process(PlayCardTask.Spell(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("TLC_229"), zone: gMag.Player2.HandZone))), "play TLC_229");
-        Check(gMag.Process(PlayCardTask.Any(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("BOT_035"), zone: gMag.Player2.HandZone), zonePosition: 0)), "attach Magnetic Venomizer");
-        Check(gMag.Player2.BoardZone.Count == 1, $"Magnetic attach produced no extra minion, got board count {gMag.Player2.BoardZone.Count}");
+        var venom = Entity.FromCard(gMag.Player2, Cards.FromId("BOT_035"), zone: gMag.Player2.HandZone);
+        Check(gMag.Process(PlayCardTask.Any(gMag.Player2, venom, zonePosition: 0)), "attach Magnetic Venomizer on full board");
+        Check(gMag.Player2.BoardZone.Count == 7, $"full-board Magnetic attach stays at 7 minions, got {gMag.Player2.BoardZone.Count}");
+        var magPlay = gMag.HistoryFacts.Query.Events<CardPlayedFact>().Last(f => f.EntityId == venom.Id);
+        Check(!gMag.HistoryFacts.Query.Events<MinionSummonedFact>().Any(f => f.FromPlayId == magPlay.PlayId),
+            "full-board Magnetic attach emitted no MinionSummonedFact");
         var fairMagCloned = FairBotState.Create(gMag.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
         Check(fairMagCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "TLC_229"), "sub3 TLC_229 present");
         var qMag = fairMagCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229");
@@ -923,6 +930,114 @@ public static class WildAiAuditRegressionTests
         var qPalPart = fairPalPart.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t");
         int[] palSeen = { qPalPart[(GameTag)33070], qPalPart[(GameTag)33071], qPalPart[(GameTag)33072] };
         Check(palSeen.Contains(squireCard.Identity), $"SW_313t partial PowerHistory retains post-fork Argent Squire identity {squireCard.Identity}, got [{string.Join(",", palSeen)}]");
+
+        // 14. Partial PowerHistory on SW_450t preserves public duplicate school played BEFORE the first post-fork progress packet.
+        var gPreDup = Fixture(CardClass.MAGE);
+        Entity.FromCard(gPreDup.Player2, Cards.FromId("CS2_029"), zone: gPreDup.Player2.DeckZone);
+        Entity.FromCard(gPreDup.Player2, Cards.FromId("CS2_024"), zone: gPreDup.Player2.DeckZone);
+        Entity.FromCard(gPreDup.Player2, Cards.FromId("CS2_023"), zone: gPreDup.Player2.DeckZone);
+        gPreDup.Player2.BaseMana = 10; gPreDup.Player2.UsedMana = 0; gPreDup.CurrentPlayer = gPreDup.Player2;
+        Check(gPreDup.Process(PlayCardTask.Spell(gPreDup.Player2, Entity.FromCard(gPreDup.Player2, Cards.FromId("SW_450"), zone: gPreDup.Player2.HandZone))), "pd play SW_450");
+        Check(gPreDup.Process(PlayCardTask.SpellTarget(gPreDup.Player2, Entity.FromCard(gPreDup.Player2, Cards.FromId("CS2_029"), zone: gPreDup.Player2.HandZone), gPreDup.Player1.Hero)), "pd stage0 Fire");
+        Check(gPreDup.Process(PlayCardTask.SpellTarget(gPreDup.Player2, Entity.FromCard(gPreDup.Player2, Cards.FromId("CS2_024"), zone: gPreDup.Player2.HandZone), gPreDup.Player1.Hero)), "pd stage0 Frost");
+        Check(gPreDup.Process(PlayCardTask.Spell(gPreDup.Player2, Entity.FromCard(gPreDup.Player2, Cards.FromId("CS2_023"), zone: gPreDup.Player2.HandZone))), "pd stage0 Arcane");
+        gPreDup.Player2.BaseMana = 10; gPreDup.Player2.UsedMana = 0;
+        Check(gPreDup.Process(PlayCardTask.Spell(gPreDup.Player2, Entity.FromCard(gPreDup.Player2, Cards.FromId("EX1_295"), zone: gPreDup.Player2.HandZone))), "pd stage1 hidden Ice Block");
+        var gPreDupFork = gPreDup.CloneExact(history: true);
+        gPreDupFork.Player2.BaseMana = 10; gPreDupFork.Player2.UsedMana = 0;
+        Check(gPreDupFork.Process(PlayCardTask.SpellTarget(gPreDupFork.Player2, Entity.FromCard(gPreDupFork.Player2, Cards.FromId("CS2_024"), zone: gPreDupFork.Player2.HandZone), gPreDupFork.Player1.Hero)), "pd post-fork duplicate Frostbolt");
+        Check(gPreDupFork.Process(PlayCardTask.SpellTarget(gPreDupFork.Player2, Entity.FromCard(gPreDupFork.Player2, Cards.FromId("CS2_029"), zone: gPreDupFork.Player2.HandZone), gPreDupFork.Player1.Hero)), "pd post-fork Fireball");
+        var fairPreDup = FairBotState.Create(gPreDupFork, 1, 7, DeckStyle.Tempo, secretOpts);
+        var qPreDup = fairPreDup.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t");
+        Check(qPreDup[(GameTag)33075] == 3, $"SW_450t partial PowerHistory retains pre-progress Frost + Fire (mask 3), got {qPreDup[(GameTag)33075]}");
+        var simPreDup = fairPreDup.FingerprintGame.CloneExact();
+        simPreDup.Player2.BaseMana = 10; simPreDup.Player2.UsedMana = 0; simPreDup.CurrentPlayer = simPreDup.Player2;
+        Check(simPreDup.Process(PlayCardTask.SpellTarget(simPreDup.Player2, Entity.FromCard(simPreDup.Player2, Cards.FromId("CS2_024"), zone: simPreDup.Player2.HandZone), simPreDup.Player1.Hero)), "sim second Frostbolt on pre-dup SW_450t");
+        Check(simPreDup.Player2.SecretZone.ModernQuests.SingleOrDefault(q => q.Card.Id == "SW_450t")?.QuestProgress == 2, "simulated second Frostbolt must keep SW_450t at QuestProgress 2");
+    }
+
+    public static void TestMutanusDisruptionPriorOnlyCreditsUnconfirmedBattlecryAgainstUnknowns()
+    {
+        var eval = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
+
+        // Case A: Mutanus already on board at root (no Battlecry played) gets NO prior even vs 3 unknown enemy cards.
+        var gBoard = Fixture(CardClass.SHAMAN);
+        Board(gBoard, true, "WC_030");
+        for (int i = 0; i < 3; i++) Entity.FromCard(gBoard.Player2, Cards.FromId("CS2_182"), zone: gBoard.Player2.HandZone);
+        var vBoard = View(gBoard);
+        Check(vBoard.Facts.Own.UnconfirmedMutanusUnknowns.Count == 0, "Case A: non-Battlecry WC_030 gets no Mutanus prior");
+
+        // Case B: Opponent holds ONLY a publicly known spell (0 unknowns) -> no prior.
+        var gKnownSpell = Fixture(CardClass.ROGUE);
+        gKnownSpell.Player2.BaseMana = 10; gKnownSpell.Player2.UsedMana = 0; gKnownSpell.CurrentPlayer = gKnownSpell.Player2;
+        var p2Spell = Entity.FromCard(gKnownSpell.Player2, Cards.FromId("CS2_024"), zone: gKnownSpell.Player2.HandZone);
+        gKnownSpell.Player1.BaseMana = 10; gKnownSpell.Player1.UsedMana = 0; gKnownSpell.CurrentPlayer = gKnownSpell.Player1;
+        // Put a known card into P2 hand via Lorewalker Cho? Simpler: bounce isn't for spells, use King Mukla Banana (EX1_014t)!
+        var mukla = Entity.FromCard(gKnownSpell.Player1, Cards.FromId("EX1_014"), zone: gKnownSpell.Player1.HandZone);
+        Check(gKnownSpell.Process(PlayCardTask.Minion(gKnownSpell.Player1, mukla, 0)), "play Mukla to give public Banana spells");
+        gKnownSpell.Player1.BaseMana = 10; gKnownSpell.Player1.UsedMana = 0;
+        var mutB = Entity.FromCard(gKnownSpell.Player1, Cards.FromId("WC_030"), zone: gKnownSpell.Player1.HandZone);
+        gKnownSpell.Player2.HandZone.Remove(p2Spell);
+        var vB = View(gKnownSpell);
+        Check(vB.Facts.Opponent.Hand.Count == 2 && vB.Facts.Opponent.Hand.All(c => !c.Unknown), "Case B setup: P2 holds 2 publicly known Banana spells");
+        var afterB = vB.Apply(vB.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == mutB.Id));
+        Check(afterB.Facts.Own.UnconfirmedMutanusUnknowns.Count == 0, "Case B: WC_030 vs only known spells gets no prior");
+
+        // Case C: Opponent hand is empty when WC_030 resolves, then draws unknown cards via Coldlight Oracle (EX1_050) -> no prior.
+        var gEmpty = Fixture(CardClass.SHAMAN);
+        gEmpty.Player1.BaseMana = 10; gEmpty.Player1.UsedMana = 0;
+        var mutC = Entity.FromCard(gEmpty.Player1, Cards.FromId("WC_030"), zone: gEmpty.Player1.HandZone);
+        var oraC = Entity.FromCard(gEmpty.Player1, Cards.FromId("EX1_050"), zone: gEmpty.Player1.HandZone);
+        for (int i = 0; i < 4; i++)
+        {
+            Entity.FromCard(gEmpty.Player1, Cards.FromId("CS2_182"), zone: gEmpty.Player1.DeckZone);
+            Entity.FromCard(gEmpty.Player2, Cards.FromId("CS2_182"), zone: gEmpty.Player2.DeckZone);
+        }
+        var vC = View(gEmpty);
+        var afterMutC = vC.Apply(vC.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == mutC.Id));
+        var afterOraC = afterMutC.Apply(afterMutC.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == oraC.Id));
+        Check(afterOraC.Facts.Opponent.Hand.Count == 2 && afterOraC.Facts.Own.UnconfirmedMutanusUnknowns.Count == 0,
+            "Case C: cards drawn after WC_030 resolved earn no Mutanus prior");
+
+        // Case D: Publicly known enemy minion hit by WC_030 (WC_030e attached) -> no double-counted prior even with unknown cards in hand.
+        var gHit = Fixture(CardClass.SHAMAN);
+        gHit.Player2.BaseMana = 10; gHit.Player2.UsedMana = 0; gHit.CurrentPlayer = gHit.Player2;
+        var p2Minion = Entity.FromCard(gHit.Player2, Cards.FromId("CS2_182"), zone: gHit.Player2.HandZone);
+        Check(gHit.Process(PlayCardTask.Minion(gHit.Player2, p2Minion, 0)), "P2 plays Yeti");
+        gHit.Player1.BaseMana = 10; gHit.Player1.UsedMana = 0; gHit.CurrentPlayer = gHit.Player1;
+        var sap = Entity.FromCard(gHit.Player1, Cards.FromId("EX1_581"), zone: gHit.Player1.HandZone);
+        Check(gHit.Process(PlayCardTask.SpellTarget(gHit.Player1, sap, (ICharacter)p2Minion)), "bounce Yeti so it is publicly known in P2 hand");
+        // Add an unknown spell so mutanusPreUnknown == 1 while WC_030 deterministically eats the known Yeti.
+        Entity.FromCard(gHit.Player2, Cards.FromId("CS2_024"), zone: gHit.Player2.HandZone);
+        var mutD = Entity.FromCard(gHit.Player1, Cards.FromId("WC_030"), zone: gHit.Player1.HandZone);
+        gHit.Player1.BaseMana = 10; gHit.Player1.UsedMana = 0;
+        var vD = View(gHit);
+        Check(vD.Facts.Opponent.Hand.Count == 2 && vD.Facts.Opponent.Hand.Count(c => !c.Unknown) == 1 && vD.Facts.Opponent.Hand.Count(c => c.Unknown) == 1,
+            "Case D setup: P2 holds 1 publicly known minion + 1 unknown card");
+        var afterD = vD.Apply(vD.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == mutD.Id));
+        Check(afterD.FingerprintGame.Player1.BoardZone.Single(m => m.Id == mutD.Id).AppliedEnchantments.Any(e => e.Card.Id == "WC_030e"),
+            "Case D: confirmed WC_030e hit attached");
+        Check(afterD.Facts.Own.UnconfirmedMutanusUnknowns.Count == 0, "Case D: confirmed WC_030e hit suppresses unconfirmed prior");
+
+        // Case E: 3 unknown enemy cards, no confirmed hit -> records [3], scores strictly higher than non-Battlecry WC_030, distinct public key.
+        var gUnk = Fixture(CardClass.SHAMAN);
+        gUnk.Player1.BaseMana = 10; gUnk.Player1.UsedMana = 0;
+        for (int i = 0; i < 3; i++) Entity.FromCard(gUnk.Player2, Cards.FromId("CS2_182"), zone: gUnk.Player2.HandZone);
+        var mutE = Entity.FromCard(gUnk.Player1, Cards.FromId("WC_030"), zone: gUnk.Player1.HandZone);
+        var vE = View(gUnk);
+        var afterE = vE.Apply(vE.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == mutE.Id));
+        Check(afterE.Facts.Own.UnconfirmedMutanusUnknowns.SequenceEqual(new[] { 3 }),
+            $"Case E: expected [3] unconfirmed unknowns, got [{string.Join(",", afterE.Facts.Own.UnconfirmedMutanusUnknowns)}]");
+        // Compare against identical root state with WC_030 already on board (no Battlecry).
+        var gBase = Fixture(CardClass.SHAMAN);
+        gBase.Player1.BaseMana = 10; gBase.Player1.UsedMana = 7;
+        for (int i = 0; i < 3; i++) Entity.FromCard(gBase.Player2, Cards.FromId("CS2_182"), zone: gBase.Player2.HandZone);
+        Board(gBase, true, "WC_030");
+        var vBase = View(gBase);
+        Check(afterE.Evaluate(eval) > vBase.Evaluate(eval) + 1.0,
+            $"Case E: unconfirmed Mutanus Battlecry ({afterE.Evaluate(eval):F2}) scores above non-Battlecry WC_030 ({vBase.Evaluate(eval):F2})");
+        Check(GoldenPublicKey.For(afterE) != GoldenPublicKey.For(vBase),
+            "Case E: GoldenPublicKey distinguishes unconfirmed Mutanus prior");
     }
 
     public static void TestBoundedFallbackReplacesWeakerLocationWithBetterLocation()

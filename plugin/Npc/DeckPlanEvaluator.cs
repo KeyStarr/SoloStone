@@ -92,7 +92,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
             + (ExtraCrystals(own, facts, !reversed || facts.CurrentPlayerId != own.PlayerId)
                 - ExtraCrystals(enemy, facts, !reversed && facts.CurrentPlayerId != enemy.PlayerId)) * k.Discount
             + (HeroPowerTerm(own, turn) - HeroPowerTerm(enemy, turn))
-            + DisruptorPrior(own, enemy)
+            + (MutanusPriorFor(own.UnconfirmedMutanusUnknowns, enemy.Class) - MutanusPriorFor(enemy.UnconfirmedMutanusUnknowns, own.Class))
             + Weapon(own.Weapon, enemy.Board, own.Board, w.EnemyLife * k.EnemyLife * Aggression(turn, int.MaxValue, int.MaxValue))
             - Weapon(enemy.Weapon, own.Board, enemy.Board, w.OwnLife * k.OwnLife)
             + secrets.Sum(Secret) + WaitingValue(own, enemy, hand, reversed && facts.CurrentPlayerId == own.PlayerId)
@@ -310,17 +310,15 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
             value += 2.5 * horizon * p.ImbueCount * (p.HeroPower.Cost <= 1 ? 1.25 : 1.0);
         return value;
     }
-    private double DisruptorPrior(FairPlayer own, FairPlayer enemy)
+    private static double MutanusPriorFor(IReadOnlyList<int> unknownCounts, CardClass victimClass)
     {
+        if (unknownCounts == null || unknownCounts.Count == 0) return 0;
+        var table = CardFrequencies.ForOrEmpty(victimClass);
+        double total = table.Sum(f => f.Weight);
+        double minionShare = total > 0 ? table.Where(f => Cards.FromId(f.CardId).Type == CardType.MINION).Sum(f => f.Weight) / total : 0.45;
         double value = 0;
-        // Fair public-class prior for Mutanus (WC_030) played this turn against unknown cards in opponent's hand.
-        if (enemy.Hand.Count > 0 && own.Board.Any(c => c.CardId == "WC_030" && Tag(c, GameTag.NUM_TURNS_IN_PLAY) <= 1)) {
-            var table = CardFrequencies.ForOrEmpty(enemy.Class);
-            double total = table.Sum(f => f.Weight);
-            double minionShare = total > 0 ? table.Where(f => Cards.FromId(f.CardId).Type == CardType.MINION).Sum(f => f.Weight) / total : 0.45;
-            double hit = 1.0 - Math.Pow(Math.Max(0, 1.0 - minionShare), enemy.Hand.Count);
-            value += 12.0 * hit;
-        }
+        for (int i = 0; i < unknownCounts.Count; i++)
+            value += 12.0 * (1.0 - Math.Pow(Math.Max(0, 1.0 - minionShare), unknownCounts[i]));
         return value;
     }
     private double Board(FairCard c)
@@ -723,6 +721,7 @@ public static class GoldenPublicKey
                 .Append(':').Append(string.Join(",", p.SecretEntityIds));
             if (p.PendingQuestRewards.Count > 0) b.Append(":quest-rewards:").Append(string.Join(",", p.PendingQuestRewards));
             if (p.ResurrectionHealth > 0) b.Append(":resurrection:").Append(p.ResurrectionHealth);
+            if (p.UnconfirmedMutanusUnknowns.Count > 0) b.Append(":mutanus:").Append(string.Join(",", p.UnconfirmedMutanusUnknowns));
             foreach (var reward in p.OpaqueQuestRewards.OrderBy(r => r.Key)) b.Append(":opaque-quest-reward:").Append(reward.Key).Append('=').Append(reward.Value);
             foreach (var zone in new[] { new[] { p.Hero, p.HeroPower, p.Weapon }, p.Board, p.Hand, p.Locations, p.Auras, p.Secrets }
                 .Concat(p.Quests.Count == 0 && p.QuestEffects.Count == 0 ? new IReadOnlyList<FairCard>[0]
