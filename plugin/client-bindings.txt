@@ -1717,6 +1717,7 @@ M	Assembly-CSharp	DeckTray	GetCardsContent	DeckTrayCardListContent()
 M	Assembly-CSharp	DeckTray	GetCurrentContent	DeckTrayContent()
 M	Assembly-CSharp	DeckTray	GetCurrentContentType	DeckTray+DeckContentTypes()
 M	Assembly-CSharp	DeckTray	IsShowingDeckContents	System.Boolean()
+M	Assembly-CSharp	DeckTray	OnBackOutOfContainerContents	System.Boolean()
 M	Assembly-CSharp	DeckTray	SetTrayMode	System.Void(DeckTray+DeckContentTypes)
 M	Assembly-CSharp	DeckTrayCardBackContent	AnimateInCardBack	*
 M	Assembly-CSharp	DeckTrayCardBackContent	GrabCardBack	*
@@ -2606,6 +2607,7 @@ M	Assembly-CSharp	NarrativeManager	Get	NarrativeManager()
 M	Assembly-CSharp	NarrativeManager	OnArenaRewardsShown	*
 M	Assembly-CSharp	Navigation	GoBack	System.Boolean()
 M	Assembly-CSharp	Navigation	Push	System.Void(Navigation+NavigateBackHandler)
+M	Assembly-CSharp	Navigation	PushUnique	System.Void(Navigation+NavigateBackHandler)
 M	Assembly-CSharp	Navigation	RemoveHandler	System.Boolean(Navigation+NavigateBackHandler)
 M	Assembly-CSharp	Navigation+NavigateBackHandler	Invoke	System.Boolean()
 M	Assembly-CSharp	NetCache	Get	*

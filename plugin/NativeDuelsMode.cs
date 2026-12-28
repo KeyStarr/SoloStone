@@ -745,15 +745,17 @@ internal static class NativeDuelsMode
                     LocalLadder.Profile?.SavePendingDuelsDraft(engine, draftHeroic, draftClass, draftHero, draftHeroPower, draftSignature, cards);
                     UIStatus.Get()?.AddInfo("Duels deck saved (" + cards.Count + "/" + definition.StartingDeckSize + "). Return to Duels to finish.");
                     log?.LogInfo("DUELS draft saved class=" + draftClass + " cards=" + cards.Count + "/" + definition.StartingDeckSize);
+                    return true;
                 }
                 catch (Exception error)
                 {
                     log?.LogError("DUELS draft save failed: " + error.Message);
                     UIStatus.Get()?.AddError("Could not save Duels deck draft: " + error.Message);
+                    return false;
                 }
-                NativeModesMenu.Open();
             },
             initialCards,
+            afterPause: () => NativeModesMenu.Open(),
             aborted: () => NativeModesMenu.Open());
     }
 
@@ -1378,7 +1380,9 @@ internal static class NativeDuelsMode
                     .Select(c => c.Id).ToList();
                 NativeDuelsDeck.Open(draftHero, draftClass, draftHeroPower, draftSignature, definition.StartingDeckSize, legalCards, definition.LegalSets,
                     cards => { StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards); Open(); },
-                    _ => NativeModesMenu.Open());
+                    _ => true,
+                    afterPause: () => NativeModesMenu.Open(),
+                    aborted: () => NativeModesMenu.Open());
             }
         }
         catch (Exception error)

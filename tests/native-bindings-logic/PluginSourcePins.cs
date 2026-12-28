@@ -147,6 +147,7 @@ internal static class PluginSourcePins
             failures.Add("the idle-kick guard must stay trivial and off (InactivePlayerKicker.Update calls it every frame, #185 review)");
         DeckImportPins(root, failures);
         ClientEnumManifestPins(root, failures);
+        DuelsUxPins(root, failures);
         RunModePins(root, failures);
         WeaponDurabilityAndHandPositionPins(root, failures);
         CollectionUiPins(root, failures);
@@ -775,5 +776,41 @@ internal static class PluginSourcePins
             "CollectionUtils+ViewMode", "EmoteType", "CollectionDeck+ChangeSource", "DeckRule+RuleType", "UIEventType" })
             if (!pinnedTypes.Contains(requiredType))
                 failures.Add("client-bindings.txt is missing V rows for fragile client enum: " + requiredType);
+    }
+
+    private static void DuelsUxPins(string root, List<string> failures)
+    {
+        static string Body(string source, string opening)
+        {
+            int start = source.IndexOf(opening, StringComparison.Ordinal);
+            int end = start < 0 ? -1 : source.IndexOf("\n    }", start, StringComparison.Ordinal);
+            return start < 0 || end < 0 ? "" : source.Substring(start, end - start);
+        }
+        string deck = File.ReadAllText(Path.Combine(root, "plugin/NativeDuelsDeck.cs"));
+        string mode = File.ReadAllText(Path.Combine(root, "plugin/NativeDuelsMode.cs"));
+        string update = Body(deck, "internal static void Update(");
+        int lend = update.IndexOf("LendCollection(cm);", StringComparison.Ordinal);
+        int restore = update.IndexOf("pendingInitialCards != null", StringComparison.Ordinal);
+        int filterOn = update.IndexOf("filteringActive = true;", StringComparison.Ordinal);
+        int enterEdit = update.IndexOf("EnterDeckEditForPVPDR", StringComparison.Ordinal);
+        if (lend < 0 || restore <= lend)
+            failures.Add("Duels deckbuilder must lend Season 1 cards before restoring saved draft slots");
+        if (filterOn < 0 || enterEdit <= filterOn)
+            failures.Add("Duels deckbuilder must enable collection filtering before entering edit mode");
+        string backOut = Body(deck, "private static bool BackOutPressed(");
+        if (!backOut.Contains("if (!opened || !IsTempDeck(activeDeck))", StringComparison.Ordinal)
+            || !backOut.Contains("Navigation.PushUnique(openedTray.OnBackOutOfContainerContents);", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder Back must abort before open and re-push navigation on failed draft save");
+        string pause = Body(deck, "private static bool TryPauseAndClose(");
+        int saveAt = pause.IndexOf("save(cards", StringComparison.Ordinal);
+        int closeAt = pause.IndexOf("Close();", StringComparison.Ordinal);
+        if (saveAt < 0 || closeAt <= saveAt || !pause.Contains("if (requireSave && !saved) return false;", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder must save draft before closing and keep editor open on save failure");
+        if (!Body(deck, "internal static void Open(").Contains("if (!craftingProtectionReady)", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder must refuse to open when crafting protection failed to install");
+        if (!mode.Contains("m_keyboardEscIsCancel = false", StringComparison.Ordinal)
+            || !mode.Contains("typeof(AlertPopup), \"GoBack\"", StringComparison.Ordinal)
+            || !mode.Contains("LocalProfile.IsDraftCompatible(definition, draft)", StringComparison.Ordinal))
+            failures.Add("Duels resume flow must preserve drafts on Escape/GoBack and validate saved drafts before opening");
     }
 }
