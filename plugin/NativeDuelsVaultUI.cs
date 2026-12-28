@@ -273,14 +273,6 @@ internal static class NativeDuelsVaultUI
         }
     }
 
-    private static bool NativeRetireButtonActive()
-    {
-        var display = AdventureDungeonCrawlDisplay.Get();
-        if (display == null) return false;
-        var nativeBtn = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_retireButton")?.GetValue(display) as GameObject;
-        return nativeBtn != null && nativeBtn.activeInHierarchy;
-    }
-
     private static bool DeckTrayShown()
     {
         var display = AdventureDungeonCrawlDisplay.Get();
@@ -297,7 +289,6 @@ internal static class NativeDuelsVaultUI
         && activeStatus == RunStatus.Active
         && !activeHasOffer
         && !retireButtonHiddenForPopup
-        && !NativeRetireButtonActive()
         && !DeckTrayShown()
         && DialogManager.Get()?.ShowingDialog() != true;
 
@@ -312,7 +303,7 @@ internal static class NativeDuelsVaultUI
     private static void EnsurePhoneRetireButton(Camera cam, Func<float, float, Vector2> at, Vector2 delta, Bounds vaultBounds)
     {
         if (!UniversalInputManager.UsePhoneUI || activeStatus != RunStatus.Active || activeHasOffer) return;
-        if (phoneRetireButton != null || NativeRetireButtonActive() || activePane == null) return;
+        if (phoneRetireButton != null || activePane == null) return;
         UIBButton clone = null;
         try
         {
@@ -352,11 +343,13 @@ internal static class NativeDuelsVaultUI
 
             Bounds positioned = VisibleBounds(clone.gameObject);
             MoveTo(buttonCam, clone.transform, positioned.center, desired);
+            Rect finalRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => NativeDuelsMode.RequestRetire());
             clone.gameObject.SetActive(false);
             phoneRetireButton = clone;
-            log?.LogInfo("DUELS phone retire button created label=" + label);
+            log?.LogInfo("DUELS phone retire button created label=" + label + " rect=" + finalRect.x.ToString("0") + ","
+                + finalRect.y.ToString("0") + "," + finalRect.width.ToString("0") + "x" + finalRect.height.ToString("0"));
         }
         catch (Exception error)
         {
