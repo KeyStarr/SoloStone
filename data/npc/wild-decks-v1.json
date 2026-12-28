@@ -13,13 +13,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "gold",
-          "legend"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -103,13 +103,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 3,
+        "powerTier": 5,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
           "bronze",
-          "platinum"
+          "silver"
         ]
       },
       "cards": [
@@ -198,8 +198,8 @@
         "annoyance": 1,
         "fun": 3,
         "bands": [
-          "bronze",
-          "platinum"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -291,13 +291,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 1,
         "annoyance": 0,
         "fun": 3,
         "bands": [
-          "bronze",
-          "gold"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -381,13 +381,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 2,
+        "powerTier": 4,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -471,7 +471,7 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 3,
+        "powerTier": 4,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 3,
@@ -557,13 +557,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 3,
+        "powerTier": 5,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
           "bronze",
-          "platinum"
+          "silver"
         ]
       },
       "cards": [
@@ -729,13 +729,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 4,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 3,
         "bands": [
-          "silver",
-          "legend"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -823,7 +823,7 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 3,
+        "powerTier": 4,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 4,
@@ -913,13 +913,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 3,
+        "powerTier": 5,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
           "bronze",
-          "platinum"
+          "silver"
         ]
       },
       "cards": [
@@ -1003,13 +1003,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 5,
         "bands": [
           "bronze",
-          "gold"
+          "platinum"
         ]
       },
       "cards": [
@@ -1097,13 +1097,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 2,
+        "powerTier": 5,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "silver"
         ]
       },
       "cards": [
@@ -1183,13 +1183,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 4,
         "bands": [
           "bronze",
-          "gold"
+          "platinum"
         ]
       },
       "cards": [
@@ -1286,8 +1286,8 @@
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "platinum"
         ]
       },
       "cards": [
@@ -1423,7 +1423,7 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 4,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 4,
@@ -1509,13 +1509,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 5,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
           "bronze",
-          "platinum"
+          "silver"
         ]
       },
       "cards": [
@@ -1599,13 +1599,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 1,
         "annoyance": 0,
         "fun": 4,
         "bands": [
-          "bronze",
-          "gold"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -1783,7 +1783,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "control",
-        "powerTier": 5,
+        "powerTier": 4,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 5,
@@ -1885,7 +1885,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 5,
+        "powerTier": 3,
         "pilotDifficulty": 4,
         "annoyance": 1,
         "fun": 5,
@@ -2061,7 +2061,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 5,
+        "powerTier": 4,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 5,
@@ -2241,13 +2241,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 4,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -2335,13 +2335,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "platinum"
         ]
       },
       "cards": [
@@ -2434,8 +2434,8 @@
         "annoyance": 0,
         "fun": 4,
         "bands": [
-          "bronze",
-          "platinum"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -2609,12 +2609,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "silver",
+          "platinum",
           "legend"
         ]
       },
@@ -2699,12 +2699,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "gold",
+          "platinum",
           "legend"
         ]
       },
@@ -2861,13 +2861,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 4,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 3,
         "bands": [
-          "silver",
-          "legend"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -2960,7 +2960,7 @@
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "gold",
+          "silver",
           "legend"
         ]
       },
@@ -3173,13 +3173,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 1,
+        "powerTier": 3,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "platinum",
-          "legend"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -3263,12 +3263,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 1,
+        "powerTier": 2,
         "pilotDifficulty": 3,
         "annoyance": 3,
         "fun": 5,
         "bands": [
-          "diamond",
+          "gold",
           "legend"
         ]
       },
@@ -3481,13 +3481,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "gold",
-          "legend"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -3643,13 +3643,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 5,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 4,
         "bands": [
           "bronze",
-          "gold"
+          "silver"
         ]
       },
       "cards": [
@@ -3737,13 +3737,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 1,
+        "powerTier": 3,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "platinum",
-          "legend"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -3827,13 +3827,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 2,
+        "powerTier": 4,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 3,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -3926,7 +3926,7 @@
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "silver",
+          "bronze",
           "platinum"
         ]
       },
@@ -4015,12 +4015,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 1,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "diamond",
+          "gold",
           "legend"
         ]
       },
@@ -4233,13 +4233,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 3,
         "bands": [
-          "bronze",
-          "platinum"
+          "gold",
+          "legend"
         ]
       },
       "cards": [
@@ -4434,7 +4434,7 @@
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "gold",
+          "silver",
           "legend"
         ]
       },
@@ -4647,13 +4647,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 4,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "silver",
-          "legend"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -4955,7 +4955,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "combo",
-        "powerTier": 3,
+        "powerTier": 4,
         "pilotDifficulty": 4,
         "annoyance": 3,
         "fun": 5,
@@ -5045,7 +5045,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
@@ -5135,7 +5135,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "combo",
-        "powerTier": 4,
+        "powerTier": 5,
         "pilotDifficulty": 4,
         "annoyance": 3,
         "fun": 5,
@@ -5225,7 +5225,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 5,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 4,
@@ -5413,7 +5413,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 5,
+        "powerTier": 4,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 5,
@@ -5508,8 +5508,8 @@
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "bronze",
-          "platinum"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -5598,8 +5598,8 @@
         "annoyance": 0,
         "fun": 4,
         "bands": [
-          "bronze",
-          "platinum"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -5683,13 +5683,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "combo",
-        "powerTier": 3,
+        "powerTier": 5,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "silver"
         ]
       },
       "cards": [
@@ -5773,13 +5773,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 3,
+        "powerTier": 4,
         "pilotDifficulty": 3,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -5863,13 +5863,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 3,
+        "powerTier": 5,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "silver"
         ]
       },
       "cards": [
@@ -5953,13 +5953,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "combo",
-        "powerTier": 3,
+        "powerTier": 4,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -6125,13 +6125,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 4,
         "bands": [
-          "bronze",
-          "gold"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -6359,7 +6359,7 @@
         "fun": 4,
         "bands": [
           "bronze",
-          "silver"
+          "gold"
         ]
       },
       "cards": [
@@ -6445,7 +6445,7 @@
         "fun": 5,
         "bands": [
           "bronze",
-          "platinum"
+          "gold"
         ]
       },
       "cards": [
@@ -6529,13 +6529,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 3,
         "bands": [
           "bronze",
-          "gold"
+          "platinum"
         ]
       },
       "cards": [
@@ -6615,7 +6615,7 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 3,
         "annoyance": 1,
         "fun": 5,
@@ -6847,13 +6847,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 3,
+        "powerTier": 4,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
           "bronze",
-          "platinum"
+          "gold"
         ]
       },
       "cards": [
@@ -7023,13 +7023,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 4,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
           "bronze",
-          "platinum"
+          "gold"
         ]
       },
       "cards": [
@@ -7113,13 +7113,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 4,
+        "powerTier": 5,
         "pilotDifficulty": 3,
         "annoyance": 1,
         "fun": 4,
         "bands": [
           "bronze",
-          "gold"
+          "silver"
         ]
       },
       "cards": [
@@ -7374,13 +7374,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
           "bronze",
-          "gold"
+          "platinum"
         ]
       },
       "cards": [
@@ -7460,13 +7460,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 1,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 5,
         "bands": [
-          "bronze",
-          "gold"
+          "platinum",
+          "legend"
         ]
       },
       "cards": [
@@ -7632,13 +7632,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 5,
+        "powerTier": 4,
         "pilotDifficulty": 3,
         "annoyance": 1,
         "fun": 5,
         "bands": [
           "bronze",
-          "silver"
+          "gold"
         ]
       },
       "cards": [
@@ -7718,13 +7718,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 5,
+        "powerTier": 3,
         "pilotDifficulty": 1,
         "annoyance": 0,
         "fun": 4,
         "bands": [
-          "bronze",
-          "silver"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -7891,12 +7891,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "silver",
+          "platinum",
           "legend"
         ]
       },
@@ -7982,7 +7982,7 @@
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "bronze",
+          "gold",
           "legend"
         ]
       },
@@ -8067,13 +8067,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "silver",
-          "diamond"
+          "gold",
+          "legend"
         ]
       },
       "cards": [
@@ -8157,12 +8157,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 3,
+        "powerTier": 1,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 3,
         "bands": [
-          "gold",
+          "platinum",
           "legend"
         ]
       },
@@ -8243,13 +8243,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
-          "diamond"
+          "gold",
+          "legend"
         ]
       },
       "cards": [
@@ -8337,13 +8337,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "bronze",
-          "platinum"
+          "silver",
+          "legend"
         ]
       },
       "cards": [
@@ -8423,7 +8423,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 1,
         "pilotDifficulty": 3,
         "annoyance": 1,
         "fun": 5,
@@ -8509,13 +8509,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 1,
+        "powerTier": 3,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "platinum",
-          "legend"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -8599,12 +8599,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "silver",
+          "platinum",
           "legend"
         ]
       },
@@ -8694,7 +8694,7 @@
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "silver",
+          "gold",
           "legend"
         ]
       },
@@ -8775,13 +8775,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
-          "diamond"
+          "silver",
+          "legend"
         ]
       },
       "cards": [
@@ -8861,7 +8861,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 2,
         "pilotDifficulty": 1,
         "annoyance": 0,
         "fun": 5,
@@ -8943,13 +8943,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 4,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "silver",
-          "legend"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -9025,12 +9025,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "silver",
+          "platinum",
           "legend"
         ]
       },
@@ -9115,13 +9115,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 0,
         "fun": 4,
         "bands": [
-          "bronze",
-          "diamond"
+          "gold",
+          "legend"
         ]
       },
       "cards": [
@@ -9201,7 +9201,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "control",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 5,
@@ -9291,13 +9291,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "combo",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 3,
         "fun": 3,
         "bands": [
-          "gold",
-          "legend"
+          "bronze",
+          "platinum"
         ]
       },
       "cards": [
@@ -9390,7 +9390,7 @@
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
+          "silver",
           "legend"
         ]
       },
@@ -9481,7 +9481,7 @@
         "fun": 5,
         "bands": [
           "bronze",
-          "diamond"
+          "platinum"
         ]
       },
       "cards": [
@@ -9570,7 +9570,7 @@
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "silver",
+          "gold",
           "legend"
         ]
       },
@@ -9651,13 +9651,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
-          "legend"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -9741,13 +9741,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
-          "diamond"
+          "silver",
+          "legend"
         ]
       },
       "cards": [
@@ -9921,12 +9921,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
+          "platinum",
           "legend"
         ]
       },
@@ -10011,13 +10011,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 2,
         "pilotDifficulty": 1,
         "annoyance": 0,
         "fun": 4,
         "bands": [
-          "bronze",
-          "gold"
+          "gold",
+          "legend"
         ]
       },
       "cards": [
@@ -10279,7 +10279,7 @@
         "fun": 5,
         "bands": [
           "bronze",
-          "diamond"
+          "platinum"
         ]
       },
       "cards": [
@@ -10359,13 +10359,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 1,
+        "powerTier": 3,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "platinum",
-          "legend"
+          "bronze",
+          "platinum"
         ]
       },
       "cards": [
@@ -10450,7 +10450,7 @@
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "silver",
+          "gold",
           "legend"
         ]
       },
@@ -10535,13 +10535,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 3,
+        "powerTier": 1,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "bronze",
-          "diamond"
+          "platinum",
+          "legend"
         ]
       },
       "cards": [
@@ -10715,12 +10715,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
+          "platinum",
           "legend"
         ]
       },
@@ -10805,12 +10805,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 3,
+        "powerTier": 1,
         "pilotDifficulty": 2,
         "annoyance": 3,
         "fun": 4,
         "bands": [
-          "gold",
+          "platinum",
           "legend"
         ]
       },
@@ -10907,12 +10907,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 1,
+        "powerTier": 2,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "platinum",
+          "silver",
           "legend"
         ]
       },
@@ -10993,13 +10993,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 1,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "bronze",
-          "diamond"
+          "platinum",
+          "legend"
         ]
       },
       "cards": [
@@ -11083,13 +11083,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 1,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
-          "diamond"
+          "platinum",
+          "legend"
         ]
       },
       "cards": [
@@ -11169,13 +11169,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 1,
         "annoyance": 2,
         "fun": 4,
         "bands": [
           "silver",
-          "legend"
+          "diamond"
         ]
       },
       "cards": [
@@ -11345,7 +11345,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 4,
+        "powerTier": 1,
         "pilotDifficulty": 1,
         "annoyance": 0,
         "fun": 5,
@@ -11439,7 +11439,7 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 1,
+        "powerTier": 2,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 5,
@@ -11605,13 +11605,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "silver",
-          "diamond"
+          "bronze",
+          "platinum"
         ]
       },
       "cards": [
@@ -11892,7 +11892,7 @@
         "fun": 5,
         "bands": [
           "gold",
-          "diamond"
+          "legend"
         ]
       },
       "cards": [
@@ -12040,13 +12040,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "bronze",
-          "diamond"
+          "silver",
+          "legend"
         ]
       },
       "cards": [
@@ -12158,7 +12158,7 @@
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "gold",
+          "platinum",
           "legend"
         ]
       },
@@ -12371,12 +12371,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 2,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "gold",
+          "platinum",
           "legend"
         ]
       },
@@ -12497,13 +12497,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "silver",
-          "diamond"
+          "gold",
+          "legend"
         ]
       },
       "cards": [
@@ -12614,13 +12614,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "combo",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 4,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "silver",
-          "diamond"
+          "gold",
+          "legend"
         ]
       },
       "cards": [
@@ -12927,7 +12927,7 @@
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "bronze",
+          "silver",
           "diamond"
         ]
       },
@@ -13056,7 +13056,7 @@
       "admission": "casual",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 4,
+        "powerTier": 3,
         "pilotDifficulty": 4,
         "annoyance": 2,
         "fun": 5,
@@ -13234,12 +13234,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 1,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 3,
         "fun": 5,
         "bands": [
-          "platinum",
+          "silver",
           "legend"
         ]
       },
@@ -13456,13 +13456,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 3,
         "fun": 5,
         "bands": [
           "bronze",
-          "diamond"
+          "platinum"
         ]
       },
       "cards": [
