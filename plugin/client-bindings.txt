@@ -768,6 +768,7 @@ F	Assembly-CSharp	PackOpeningDirector	m_massPackOpeningSummary	*
 F	Assembly-CSharp	PegUI	m_UICams	*
 F	Assembly-CSharp	PegUI	m_dragToleranceDpiAdjustmentFactor	*
 F	Assembly-CSharp	PlatformDependentValue`1	resolved	*
+F	Assembly-CSharp	PlatformDependentValue`1	result	*
 F	Assembly-CSharp	PlatformSettings	s_input	InputCategory
 F	Assembly-CSharp	PlatformSettings	s_os	OSCategory
 F	Assembly-CSharp	PlatformSettings	s_screen	ScreenCategory
@@ -2410,6 +2411,7 @@ M	Assembly-CSharp	Hearthstone.UI.PopupRoot	ApplyPopupRendering	(UnityEngine.Tran
 M	Assembly-CSharp	Hearthstone.UI.PopupRoot	ApplyPopupRendering	*
 M	Assembly-CSharp	Hearthstone.UI.PopupRoot	get_IsEnabled	System.Boolean()
 M	Assembly-CSharp	Hearthstone.UI.PopupRoot	get_PopupCamera	UnityEngine.Camera()
+M	Assembly-CSharp	Hearthstone.UI.PrefabInstance	LoadPrefab	(Hearthstone.UI.WeakAssetReference,System.Boolean)
 M	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary+ItemData	get_Name	System.String()
 M	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary+ItemData	get_Reference	System.String()
 M	Assembly-CSharp	Hearthstone.UI.StateAction	GetString	System.String(System.Int32)
@@ -2448,6 +2450,7 @@ M	Assembly-CSharp	Hearthstone.UI.WidgetBehaviorState	get_Actions	System.Collecti
 M	Assembly-CSharp	Hearthstone.UI.WidgetBehaviorState	get_Name	System.String()
 M	Assembly-CSharp	Hearthstone.UI.WidgetBehaviorStateCollection	get_States	System.Collections.Generic.IList`1<Hearthstone.UI.WidgetBehaviorState>()
 M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	Create	Hearthstone.UI.WidgetInstance(System.String,System.Boolean,Hearthstone.UI.WidgetInstance+LoadingPolicy)
+M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	GetOrCreatePrefabInstance	()
 M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	add_WidgetLoadFailed	System.Void(System.Action)
 M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	get_Widget	Hearthstone.UI.WidgetTemplate()
 M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	remove_WidgetLoadFailed	System.Void(System.Action)
@@ -4520,6 +4523,7 @@ T	Assembly-CSharp	Hearthstone.UI.IDataModel
 T	Assembly-CSharp	Hearthstone.UI.IDataModelProvider		
 T	Assembly-CSharp	Hearthstone.UI.PlaySoundClipStateAction		
 T	Assembly-CSharp	Hearthstone.UI.PopupRoot		
+T	Assembly-CSharp	Hearthstone.UI.PrefabInstance		
 T	Assembly-CSharp	Hearthstone.UI.Spawnable		
 T	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary		
 T	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary+ItemData		

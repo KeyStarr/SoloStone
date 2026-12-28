@@ -21,11 +21,90 @@ internal static class NativeDuelsLobbyUI
     private static int phoneFitRetries;
     private static Action onPlay;
     private static Action onBack;
+    private static readonly System.Reflection.FieldInfo PdvResolved = AccessTools.Field(typeof(PlatformDependentValue<bool>), "resolved");
+    private static readonly System.Reflection.FieldInfo PdvResult = AccessTools.Field(typeof(PlatformDependentValue<bool>), "result");
+    [ThreadStatic] private static bool forcingPcBanner;
 
     internal static bool IsOpen => widget != null;
     internal static GameObject RootObject => widget?.gameObject;
 
-    internal static void Initialize(ManualLogSource logger) => log = logger;
+    internal static void Initialize(Harmony harmony, ManualLogSource logger)
+    {
+        log = logger;
+        if (harmony == null || PdvResolved == null || PdvResult == null) return;
+        try
+        {
+            var getOrCreate = AccessTools.Method(typeof(WidgetInstance), "GetOrCreatePrefabInstance", Type.EmptyTypes);
+            var loadPrefab = AccessTools.Method(typeof(PrefabInstance), "LoadPrefab",
+                new[] { typeof(WeakAssetReference), typeof(bool) });
+            if (getOrCreate != null && loadPrefab != null)
+            {
+                harmony.Patch(getOrCreate,
+                    prefix: new HarmonyMethod(typeof(NativeDuelsLobbyUI), nameof(BeforeBannerPrefab)),
+                    finalizer: new HarmonyMethod(typeof(NativeDuelsLobbyUI), nameof(AfterBannerPrefab)));
+                harmony.Patch(loadPrefab,
+                    prefix: new HarmonyMethod(typeof(NativeDuelsLobbyUI), nameof(ForceSyncBannerLoad)));
+            }
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS lobby PC banner patch skipped: " + error.Message);
+        }
+    }
+
+    private struct BannerScopeState
+    {
+        internal bool Active;
+        internal bool Resolved;
+        internal bool Result;
+    }
+
+    private static bool IsDescendantOfLobby(Transform target)
+    {
+        if (target == null || widget == null) return false;
+        Transform root = widget.transform;
+        for (Transform cur = target; cur != null; cur = cur.parent)
+            if (cur == root) return true;
+        return false;
+    }
+
+    private static void BeforeBannerPrefab(WidgetInstance __instance, out BannerScopeState __state)
+    {
+        __state = default(BannerScopeState);
+        if (!IsOpen || __instance == null || __instance.name != "PvPDungeonRunRankBanner"
+            || !IsDescendantOfLobby(__instance.transform)) return;
+        var pdv = UniversalInputManager.UsePhoneUI;
+        if (pdv == null || !(bool)pdv) return;
+        __state = new BannerScopeState {
+            Active = true,
+            Resolved = (bool)PdvResolved.GetValue(pdv),
+            Result = (bool)PdvResult.GetValue(pdv),
+        };
+        PdvResolved.SetValue(pdv, true);
+        PdvResult.SetValue(pdv, false);
+        forcingPcBanner = true;
+    }
+
+    private static Exception AfterBannerPrefab(Exception __exception, BannerScopeState __state)
+    {
+        if (__state.Active)
+        {
+            forcingPcBanner = false;
+            var pdv = UniversalInputManager.UsePhoneUI;
+            if (pdv != null)
+            {
+                PdvResolved.SetValue(pdv, __state.Resolved);
+                PdvResult.SetValue(pdv, __state.Result);
+            }
+        }
+        return __exception;
+    }
+
+    private static void ForceSyncBannerLoad(ref bool loadSynchronously)
+    {
+        if (forcingPcBanner)
+            loadSynchronously = true;
+    }
 
     internal static void Show(int bestWins, int casualRating, int paidRating, Action playCallback, Action backCallback)
     {

@@ -155,7 +155,7 @@ internal static class NativeDuelsMode
         reportsDirectory = reportsDir;
         NativeDuelsDeck.Install(harmony, logger);
         NativeDuelsVaultUI.Initialize(logger);
-        NativeDuelsLobbyUI.Initialize(logger);
+        NativeDuelsLobbyUI.Initialize(harmony, logger);
         NativeDuelsEntryUI.Initialize(logger);
 
         NativeModesMenu.Add(new NativeModesMenu.Entry("PVPDR",
