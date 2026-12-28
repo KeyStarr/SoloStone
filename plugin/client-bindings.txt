@@ -2456,6 +2456,8 @@ M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	get_Widget	Hearthstone.UI.Widget
 M	Assembly-CSharp	Hearthstone.UI.WidgetInstance	remove_WidgetLoadFailed	System.Void(System.Action)
 M	Assembly-CSharp	Hearthstone.UI.WidgetTemplate	get_IsDesiredHidden	System.Boolean()
 M	Assembly-CSharp	Hearthstone.UI.WidgetTemplate	get_IsDesiredHiddenInHierarchy	System.Boolean()
+M	Assembly-CSharp	Hearthstone.UI.WidgetTransform	get_Rect	UnityEngine.Rect()
+M	Assembly-CSharp	Hearthstone.UI.WidgetTransform	set_Rect	System.Void(UnityEngine.Rect)
 M	Assembly-CSharp	HearthstoneCheckout	CancelCurrentTransaction	*
 M	Assembly-CSharp	HearthstoneCheckout	GetDependencies	*
 M	Assembly-CSharp	HearthstoneCheckout	GetPersonalizedShopData	*
@@ -4128,8 +4130,13 @@ M	blizzard.bgsclient	PegasusUtil.RewardTrackXpChange	get_RewardTrackType	System.
 M	blizzard.bgsclient	PegasusUtil.SaveArenaDeckResponse	set_Decks	System.Void(PegasusUtil.DeckContents)
 P	*	PlayMakerFSM	Fsm	*
 P	*	UberText	Alignment	*
+P	*	UberText	Bold	*
+P	*	UberText	CharacterSize	*
+P	*	UberText	FontSize	*
 P	*	UberText	GameStringLookup	*
 P	*	UberText	Height	*
+P	*	UberText	LineSpacing	*
+P	*	UberText	MinFontSize	*
 P	*	UberText	Outline	*
 P	*	UberText	OutlineSize	*
 P	*	UberText	RenderOnObject	*

@@ -13,6 +13,11 @@ internal static class NativeDuelsEntryUI
     private const string EntryPrefab = "PVPDREntryPopup.prefab:190ff07332827704098c58ab20d566a8";
     private static readonly Type UberTextType = GameTypes.ByName("UberText");
 
+    private static readonly string[] DescriptionStyleProperties = {
+        "FontSize", "MinFontSize", "CharacterSize", "LineSpacing",
+        "Width", "Height", "ResizeToFit", "WordWrap", "Bold", "Outline", "OutlineSize",
+    };
+
     private static ManualLogSource log;
     private static WidgetInstance widget;
     private static bool shown;
@@ -130,6 +135,7 @@ internal static class NativeDuelsEntryUI
                     t.gameObject.SetActive(false);
             }
 
+            MatchDescriptionStyle(widget.gameObject, "HeroiclDescription", "NormalDescription");
             SetDescription(widget.gameObject, "NormalDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_NORMAL", "Play a free run", "Free");
             SetDescription(widget.gameObject, "HeroiclDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_HEROIC", "Play for Arena rewards", entryFee + " Gold");
 
@@ -271,6 +277,35 @@ internal static class NativeDuelsEntryUI
         var callback = onChosen;
         Dismiss();
         callback?.Invoke(heroic);
+    }
+
+    private static void MatchDescriptionStyle(GameObject root, string sourceName, string targetName)
+    {
+        if (UberTextType == null || root == null) return;
+        Transform source = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == sourceName);
+        Transform target = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == targetName);
+        if (source == null || target == null) return;
+        Component sourceUt = source.GetComponent(UberTextType);
+        Component targetUt = target.GetComponent(UberTextType);
+        if (sourceUt == null || targetUt == null) return;
+
+        target.localScale = source.localScale;
+        WidgetTransform sourceWt = source.GetComponent<WidgetTransform>();
+        WidgetTransform targetWt = target.GetComponent<WidgetTransform>();
+        if (sourceWt != null && targetWt != null)
+        {
+            Rect srcRect = sourceWt.Rect;
+            Rect dstRect = targetWt.Rect;
+            Vector2 center = dstRect.center;
+            targetWt.Rect = new Rect(center.x - srcRect.width * 0.5f, center.y - srcRect.height * 0.5f, srcRect.width, srcRect.height);
+        }
+
+        foreach (string propName in DescriptionStyleProperties)
+        {
+            var prop = AccessTools.Property(UberTextType, propName);
+            if (prop != null && prop.CanRead && prop.CanWrite)
+                prop.SetValue(targetUt, prop.GetValue(sourceUt, null), null);
+        }
     }
 
     private static void SetDescription(GameObject root, string objectName, string locKey, string fallback, string costLine)
