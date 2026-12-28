@@ -2025,6 +2025,7 @@ internal static class RunProfileChecks
             Check(started.DeckSlots[0].Premium == 1 && started.DeckSlots[1].Premium == 2 && started.DeckSlots[2].Premium == 0,
                 "StartDuelsRun records per-card premiums on RunDeckSlot");
         }
+        string claimedReceiptId;
         using (var premReloaded = new LocalProfile(premRunPath))
         {
             RunState loaded = premReloaded.RunOf(def);
@@ -2034,12 +2035,21 @@ internal static class RunProfileChecks
             var unshown = premReloaded.UnshownRunRewards(def);
             Check(ended.Status == RunStatus.Retired && unshown.Count == 1,
                 "Retiring a 0-win Heroic run creates a receipt for atomic claim test");
-            premReloaded.MarkRunRewardsShownAndEndSeen(engine, unshown.Select(r => r.Id), true);
+            claimedReceiptId = unshown[0].Id;
+            premReloaded.MarkRunRewardsShownAndEndSeen(engine, new[] { claimedReceiptId }, true);
         }
         using (var claimedReloaded = new LocalProfile(premRunPath))
         {
             Check(claimedReloaded.UnshownRunRewards(def).Count == 0 && claimedReloaded.RunOf(def).RunEndSeen,
                 "MarkRunRewardsShownAndEndSeen marks receipt shown and RunEndSeen atomically across reload");
+        }
+        using (var stream = File.OpenRead(premRunPath))
+        {
+            var raw = (LocalProfileData)new XmlSerializer(typeof(LocalProfileData)).Deserialize(stream);
+            var slot = raw.Runs.Single(s => s.Definition == "duels-prof");
+            var receipt = slot.RunRewards.SingleOrDefault(r => r.Id == claimedReceiptId);
+            Check(receipt != null && receipt.Shown && slot.Run != null && slot.Run.RunEndSeen,
+                "Claimed receipt remains persisted with Shown=true alongside RunEndSeen=true");
         }
         Reject(() => {
             using var _ = new LocalProfile(Variant("duels-bad-slot-premium", d => {

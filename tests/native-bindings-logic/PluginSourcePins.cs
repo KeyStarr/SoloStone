@@ -856,16 +856,19 @@ internal static class PluginSourcePins
         if (deck.Contains("slot.GetCount(", StringComparison.Ordinal)
             || !deck.Contains("slot.SlotCount(", StringComparison.Ordinal))
             failures.Add("Duels deckbuilder must use NativeClientApi.SlotCount() instead of direct slot.GetCount()");
+        string modeUpdate = Body(mode, "internal static void Update(");
         if (!mode.Contains("internal static bool ShowingDuelsChest => chestActive && activeChestBone != null;", StringComparison.Ordinal)
             || !mode.Contains("ResetRewardPresentation()", StringComparison.Ordinal)
             || !mode.Contains("rewardPresentationGen++", StringComparison.Ordinal)
             || !mode.Contains("if (gen != rewardPresentationGen) return;", StringComparison.Ordinal)
-            || !mode.Contains("else if (chestActive)", StringComparison.Ordinal)
-            || !mode.Contains("if (activeChestBone == null)", StringComparison.Ordinal)
-            || !mode.Contains("chestBoxesSeen", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (activeChestDisplay == null && !boxesNow && !chestBoxesSeen && now - chestStartedAt > 12f)", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (chestOpenedAt > 0f && !chestBoxesSeen && !boxesNow && now - chestOpenedAt > 8f)", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (chestBoxesSeen && !boxesNow)", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (now - chestBoxesGoneAt > 10f)", StringComparison.Ordinal)
+            || !modeUpdate.Contains("if (activeChestBone == null)", StringComparison.Ordinal)
             || !Body(mode, "private static void AfterRewardSelected(").Contains("if (!IsDuelsAdventureActive || __instance == null) return;", StringComparison.Ordinal)
             || !mode.Contains("profile.UnshownRunRewards(definition).Count == 0)", StringComparison.Ordinal)
             || !mode.Contains("var primary = receipts.Count > 0 ? receipts[0] : null;", StringComparison.Ordinal))
-            failures.Add("Duels reward chest must guard the full chest lifecycle, invalidate stale callbacks, reset if bone disappears, disarm box timeout once shown, guard AfterRewardSelected, guard RunEndSeen, and present receipts one at a time");
+            failures.Add("Duels reward chest must guard the full chest lifecycle, invalidate stale callbacks, reset if bone disappears, disarm box timeout once shown, guard exit timeout, guard AfterRewardSelected, guard RunEndSeen, and present receipts one at a time");
     }
 }
