@@ -304,22 +304,29 @@ internal static class NativeDuelsEntryUI
         Component targetUt = target.GetComponent(UberTextType);
         if (sourceUt == null || targetUt == null) return;
 
-        target.localScale = source.localScale;
-        WidgetTransform sourceWt = source.GetComponent<WidgetTransform>();
-        WidgetTransform targetWt = target.GetComponent<WidgetTransform>();
-        if (sourceWt != null && targetWt != null)
+        try
         {
-            Rect srcRect = sourceWt.Rect;
-            Rect dstRect = targetWt.Rect;
-            Vector2 center = dstRect.center;
-            targetWt.Rect = new Rect(center.x - srcRect.width * 0.5f, center.y - srcRect.height * 0.5f, srcRect.width, srcRect.height);
-        }
+            target.localScale = source.localScale;
+            WidgetTransform sourceWt = source.GetComponent<WidgetTransform>();
+            WidgetTransform targetWt = target.GetComponent<WidgetTransform>();
+            if (sourceWt != null && targetWt != null)
+            {
+                Rect srcRect = sourceWt.Rect;
+                Rect dstRect = targetWt.Rect;
+                Vector2 center = dstRect.center;
+                targetWt.Rect = new Rect(center.x - srcRect.width * 0.5f, center.y - srcRect.height * 0.5f, srcRect.width, srcRect.height);
+            }
 
-        foreach (string propName in DescriptionStyleProperties)
+            foreach (string propName in DescriptionStyleProperties)
+            {
+                var prop = AccessTools.Property(UberTextType, propName);
+                if (prop != null && prop.CanRead && prop.CanWrite)
+                    prop.SetValue(targetUt, prop.GetValue(sourceUt, null), null);
+            }
+        }
+        catch (Exception error)
         {
-            var prop = AccessTools.Property(UberTextType, propName);
-            if (prop != null && prop.CanRead && prop.CanWrite)
-                prop.SetValue(targetUt, prop.GetValue(sourceUt, null), null);
+            log?.LogWarning("DUELS entry description style sync skipped: " + error.Message);
         }
     }
 
@@ -333,25 +340,15 @@ internal static class NativeDuelsEntryUI
         Component secondUt = second.GetComponent(UberTextType);
         if (firstUt == null || secondUt == null) return true;
 
-        PropertyInfo charSizeProp = AccessTools.Property(UberTextType, "CharacterSize");
-        PropertyInfo minCharSizeProp = AccessTools.Property(UberTextType, "MinCharacterSize");
-        PropertyInfo resizeProp = AccessTools.Property(UberTextType, "ResizeToFit");
-        PropertyInfo growProp = AccessTools.Property(UberTextType, "ResizeToFitAndGrow");
-        MethodInfo updateNow = AccessTools.Method(UberTextType, "UpdateNow", new[] { typeof(bool) });
-        if (charSizeProp == null || !charSizeProp.CanRead || !charSizeProp.CanWrite
-            || resizeProp == null || !resizeProp.CanRead || !resizeProp.CanWrite
-            || updateNow == null)
-            return true;
-
-        bool origResize = (bool)resizeProp.GetValue(firstUt, null);
-        bool hasGrow = growProp != null && growProp.CanRead && growProp.CanWrite;
-        bool origGrow = hasGrow && (bool)growProp.GetValue(firstUt, null);
-        if (!origResize && !origGrow) return true;
-
-        float maxSize = Convert.ToSingle(charSizeProp.GetValue(firstUt, null));
-        if (maxSize <= 0f) return true;
-        float rawMin = (minCharSizeProp != null && minCharSizeProp.CanRead) ? Convert.ToSingle(minCharSizeProp.GetValue(firstUt, null)) : 0f;
-        float minSize = rawMin > 0f ? Math.Min(rawMin, maxSize) : maxSize * 0.25f;
+        PropertyInfo charSizeProp = null;
+        PropertyInfo resizeProp = null;
+        PropertyInfo growProp = null;
+        MethodInfo updateNow = null;
+        bool origResize = false;
+        bool hasGrow = false;
+        bool origGrow = false;
+        float maxSize = 0f;
+        bool canRestore = false;
 
         void UpdateBoth()
         {
@@ -392,6 +389,7 @@ internal static class NativeDuelsEntryUI
                 if (!box.HasValue || !glyph.HasValue) return null;
                 Bounds b = box.Value;
                 Bounds g = glyph.Value;
+                if (b.size.x <= 0.001f && b.size.y <= 0.001f && b.size.z <= 0.001f) return null;
                 bool ok = AxisFits(g.min.x, g.max.x, b.min.x, b.max.x, b.size.x)
                     && AxisFits(g.min.y, g.max.y, b.min.y, b.max.y, b.size.y)
                     && AxisFits(g.min.z, g.max.z, b.min.z, b.max.z, b.size.z);
@@ -402,6 +400,27 @@ internal static class NativeDuelsEntryUI
 
         try
         {
+            charSizeProp = AccessTools.Property(UberTextType, "CharacterSize");
+            PropertyInfo minCharSizeProp = AccessTools.Property(UberTextType, "MinCharacterSize");
+            resizeProp = AccessTools.Property(UberTextType, "ResizeToFit");
+            growProp = AccessTools.Property(UberTextType, "ResizeToFitAndGrow");
+            updateNow = AccessTools.Method(UberTextType, "UpdateNow", new[] { typeof(bool) });
+            if (charSizeProp == null || !charSizeProp.CanRead || !charSizeProp.CanWrite
+                || resizeProp == null || !resizeProp.CanRead || !resizeProp.CanWrite
+                || updateNow == null)
+                return true;
+
+            origResize = (bool)resizeProp.GetValue(firstUt, null);
+            hasGrow = growProp != null && growProp.CanRead && growProp.CanWrite;
+            origGrow = hasGrow && (bool)growProp.GetValue(firstUt, null);
+            if (!origResize && !origGrow) return true;
+
+            maxSize = Convert.ToSingle(charSizeProp.GetValue(firstUt, null));
+            if (maxSize <= 0f) return true;
+            float rawMin = (minCharSizeProp != null && minCharSizeProp.CanRead) ? Convert.ToSingle(minCharSizeProp.GetValue(firstUt, null)) : 0f;
+            float minSize = rawMin > 0f ? Math.Min(rawMin, maxSize) : maxSize * 0.25f;
+            canRestore = true;
+
             resizeProp.SetValue(firstUt, false, null);
             resizeProp.SetValue(secondUt, false, null);
             if (hasGrow)
@@ -449,7 +468,10 @@ internal static class NativeDuelsEntryUI
         }
         catch (Exception error)
         {
-            try { Restore(); } catch { }
+            if (canRestore)
+            {
+                try { Restore(); } catch { }
+            }
             log?.LogWarning("DUELS entry description fit skipped: " + error.Message);
             return true;
         }
