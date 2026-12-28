@@ -1531,7 +1531,7 @@ namespace SabberStoneCore.Kettle
             _blocks.Pop();
             if (_blocks.Count > 0)
             {
-                _blocks.Peek().HasEffects = parentHadEffects || hadEntries;
+                _blocks.Peek().HasEffects = parentHadEffects;
                 _blocks.Peek().SawEntries = parentHadEntries || hadEntries;
             }
             Full.RemoveAt(startIndex);

@@ -18,21 +18,64 @@ internal static partial class Program
     {
         DiamondSpellstoneProgress();
         PearlSpellstoneProgress();
-        Console.WriteLine("PASS Spellstone progress history: inline charges, single upgrade TRIGGER, valid native admission");
+        JasperSpellstoneProgress();
+        RubySpellstoneProgress();
+        OnyxSpellstoneProgress();
+        SapphireSpellstoneProgress();
+        Console.WriteLine("PASS Spellstone progress history: all 6 families (12 tiers), inline wire TAG_CHANGE, single upgrade TRIGGER, no duplicate TARGET metadata, valid native admission");
     }
 
-    private static void DiamondSpellstoneProgress()
+    private static (NativeMatch Match, Capture Capture, IPlayable Stone, int StoneId) SetupSpellstone(string cardId)
     {
         var (match, capture) = AnimationMatch(botTurn: false);
         var game = match.Game;
         var owner = game.CurrentPlayer;
         foreach (var p in new[] { game.Player1, game.Player2 })
             foreach (var c in p.HandZone.ToArray()) p.SetasideZone.Add(p.HandZone.Remove(c));
-        var stone = EngineEntity.FromCard(owner, Cards.FromId("LOOT_507"), zone: owner.HandZone);
-        int stoneId = stone.Id;
-        var dummy = (Minion)EngineEntity.FromCard(owner, Cards.FromId("CS2_182"), zone: owner.BoardZone);
-        owner.MaxMana = 10;
+        var stone = EngineEntity.FromCard(owner, Cards.FromId(cardId), zone: owner.HandZone);
+        owner.BaseMana = 10;
         owner.UsedMana = 0;
+        FlushFieldHistory(match);
+        return (match, capture, stone, stone.Id);
+    }
+
+    private static void CheckInlineCharge(PowerHistoryData[] rows, IPlayable stone, int stoneId, int expectedCounter, string label)
+    {
+        Check(stone[GameTag.TAG_SCRIPT_DATA_NUM_1] == expectedCounter,
+            $"{label}: engine counter expected {expectedCounter}, got {stone[GameTag.TAG_SCRIPT_DATA_NUM_1]}");
+        Check(!rows.Any(r => r.HasPowerStart && r.PowerStart.Source == stoneId && r.PowerStart.Type == HistoryBlock.Type.TRIGGER),
+            $"{label}: partial charge must not emit TRIGGER block");
+        Check(rows.Any(r => r.HasTagChange && r.TagChange.Entity == stoneId
+                && r.TagChange.Tag == (int)GameTag.TAG_SCRIPT_DATA_NUM_1 && r.TagChange.Value == expectedCounter),
+            $"{label}: partial charge must retain wire TAG_CHANGE({stoneId}, TAG_SCRIPT_DATA_NUM_1, {expectedCounter})");
+    }
+
+    private static void CheckUpgradeTrigger(PowerHistoryData[] rows, IPlayable stone, int stoneId, string expectedNext, string label)
+    {
+        var triggers = rows.Where(r => r.HasPowerStart && r.PowerStart.Source == stoneId
+            && r.PowerStart.Type == HistoryBlock.Type.TRIGGER).ToArray();
+        Check(triggers.Length == 1, $"{label}: expected 1 TRIGGER block, got {triggers.Length}");
+        int at = Array.IndexOf(rows, triggers[0]);
+        var body = rows.Skip(at + 1).TakeWhile(r => !r.HasPowerEnd).ToArray();
+        Check(body.Any(r => r.HasChangeEntity && r.ChangeEntity.Entity == stoneId && r.ChangeEntity.Name == expectedNext),
+            $"{label}: expected CHANGE_ENTITY to {expectedNext}");
+        Check(stone.Id == stoneId && stone.Card.Id == expectedNext && stone[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0,
+            $"{label}: entity updated in place to {expectedNext}");
+    }
+
+    private static void FinishSpellstoneMatch(Capture capture, string label)
+    {
+        Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
+            .Select(p => (IReadOnlyList<PowerHistoryData>)p.List)).Count == 0, $"{label}: native admission");
+        capture.SerializeAll();
+    }
+
+    private static void DiamondSpellstoneProgress()
+    {
+        var (match, capture, stone, stoneId) = SetupSpellstone("LOOT_507");
+        var owner = match.Game.CurrentPlayer;
+        var dummy = (Minion)EngineEntity.FromCard(owner, Cards.FromId("CS2_182"), zone: owner.BoardZone);
+        var enemy = (Minion)EngineEntity.FromCard(owner.Opponent, Cards.FromId("CS2_182"), zone: owner.Opponent.BoardZone);
         FlushFieldHistory(match);
 
         for (int stage = 0; stage < 2; stage++)
@@ -40,75 +83,168 @@ internal static partial class Program
             string expectedNext = stage == 0 ? "LOOT_507t" : "LOOT_507t2";
             for (int cast = 1; cast <= 3; cast++)
             {
-                var coin = EngineEntity.FromCard(owner, Cards.FromId("GAME_005"), zone: owner.HandZone);
                 int cursor = capture.Packets.Count;
-                InvokeProcess(match, PlayCardTask.Any(owner, coin));
-                FlushFieldHistory(match);
-                var rows = capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray();
-                Check(stone[GameTag.TAG_SCRIPT_DATA_NUM_1] == cast,
-                    $"diamond stage {stage} cast {cast}: counter={stone[GameTag.TAG_SCRIPT_DATA_NUM_1]}");
-                Check(!rows.Any(r => r.HasPowerStart && r.PowerStart.Source == stoneId && r.PowerStart.Type == HistoryBlock.Type.TRIGGER),
-                    $"diamond stage {stage} cast {cast}: partial charge must not emit TRIGGER block");
+                if (stage == 0 && cast == 1)
+                {
+                    // Regression check (PowerHistory.UnwrapTagChangeOnlyBlock): unwrapping a nested
+                    // partial Spellstone progress block must not set parent HasEffects and cause
+                    // duplicate MetaDataType.TARGET entries in the enclosing targeted PLAY block.
+                    var smite = EngineEntity.FromCard(owner, Cards.FromId("CS1_130"), zone: owner.HandZone);
+                    InvokeProcess(match, PlayCardTask.Any(owner, smite, target: enemy));
+                    FlushFieldHistory(match);
+                    var smiteRows = capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray();
+                    CheckInlineCharge(smiteRows, stone, stoneId, cast, $"diamond stage {stage} targeted cast {cast}");
+                    var targetMeta = smiteRows.Where(r => r.HasMetaData && (int)r.MetaData.Type == (int)MetaDataType.TARGET).ToArray();
+                    Check(targetMeta.Length == 1 && targetMeta[0].MetaData.Info.SequenceEqual(new[] { enemy.Id }),
+                        $"diamond stage {stage} targeted cast: expected exactly 1 TARGET metadata for enemy {enemy.Id}, got {targetMeta.Length}");
+                }
+                else
+                {
+                    var coin = EngineEntity.FromCard(owner, Cards.FromId("GAME_005"), zone: owner.HandZone);
+                    InvokeProcess(match, PlayCardTask.Any(owner, coin));
+                    FlushFieldHistory(match);
+                    var rows = capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray();
+                    CheckInlineCharge(rows, stone, stoneId, cast, $"diamond stage {stage} cast {cast}");
+                }
             }
             var upgradeCoin = EngineEntity.FromCard(owner, Cards.FromId("GAME_005"), zone: owner.HandZone);
             int upCursor = capture.Packets.Count;
             InvokeProcess(match, PlayCardTask.Any(owner, upgradeCoin));
             FlushFieldHistory(match);
             var upRows = capture.HistorySnapshots(upCursor).SelectMany(p => p.List).ToArray();
-            var triggers = upRows.Where(r => r.HasPowerStart && r.PowerStart.Source == stoneId
-                && r.PowerStart.Type == HistoryBlock.Type.TRIGGER).ToArray();
-            Check(triggers.Length == 1, $"diamond stage {stage} upgrade: expected 1 TRIGGER block, got {triggers.Length}");
-            int at = Array.IndexOf(upRows, triggers[0]);
-            var body = upRows.Skip(at + 1).TakeWhile(r => !r.HasPowerEnd).ToArray();
-            Check(body.Any(r => r.HasChangeEntity && r.ChangeEntity.Entity == stoneId && r.ChangeEntity.Name == expectedNext),
-                $"diamond stage {stage} upgrade: expected CHANGE_ENTITY to {expectedNext}");
-            Check(stone.Id == stoneId && stone.Card.Id == expectedNext && stone[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0,
-                $"diamond stage {stage} upgrade: entity updated in place to {expectedNext}");
+            CheckUpgradeTrigger(upRows, stone, stoneId, expectedNext, $"diamond stage {stage} upgrade");
         }
 
         Check(dummy.Health > 0, "diamond test dummy untouched");
-        Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
-            .Select(p => (IReadOnlyList<PowerHistoryData>)p.List)).Count == 0, "diamond native admission");
-        capture.SerializeAll();
+        FinishSpellstoneMatch(capture, "diamond");
     }
 
     private static void PearlSpellstoneProgress()
     {
-        var (match, capture) = AnimationMatch(botTurn: false);
-        var game = match.Game;
-        var owner = game.CurrentPlayer;
-        foreach (var p in new[] { game.Player1, game.Player2 })
-            foreach (var c in p.HandZone.ToArray()) p.SetasideZone.Add(p.HandZone.Remove(c));
-        var stone = EngineEntity.FromCard(owner, Cards.FromId("LOOT_091"), zone: owner.HandZone);
-        int stoneId = stone.Id;
-        owner.Hero.Damage = 5;
-        FlushFieldHistory(match);
+        var (match, capture, stone, stoneId) = SetupSpellstone("LOOT_091");
+        var owner = match.Game.CurrentPlayer;
+        for (int stage = 0; stage < 2; stage++)
+        {
+            string expectedNext = stage == 0 ? "LOOT_091t1" : "LOOT_091t2";
+            owner.Hero.Damage = 5;
+            FlushFieldHistory(match);
 
-        int cursor = capture.Packets.Count;
-        HealingRules.Heal(owner.Hero, new[] { owner.Hero }, 2);
-        FlushFieldHistory(match);
-        var rows = capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray();
-        Check(stone[GameTag.TAG_SCRIPT_DATA_NUM_1] == 2,
-            $"pearl partial heal: expected counter 2, got {stone[GameTag.TAG_SCRIPT_DATA_NUM_1]}");
-        Check(!rows.Any(r => r.HasPowerStart && r.PowerStart.Source == stoneId && r.PowerStart.Type == HistoryBlock.Type.TRIGGER),
-            "pearl partial heal must not emit TRIGGER block");
+            int cursor = capture.Packets.Count;
+            HealingRules.Heal(owner.Hero, new[] { owner.Hero }, 2);
+            FlushFieldHistory(match);
+            CheckInlineCharge(capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray(),
+                stone, stoneId, 2, $"pearl stage {stage} partial heal");
 
-        int upCursor = capture.Packets.Count;
-        HealingRules.Heal(owner.Hero, new[] { owner.Hero }, 1);
-        FlushFieldHistory(match);
-        var upRows = capture.HistorySnapshots(upCursor).SelectMany(p => p.List).ToArray();
-        var triggers = upRows.Where(r => r.HasPowerStart && r.PowerStart.Source == stoneId
-            && r.PowerStart.Type == HistoryBlock.Type.TRIGGER).ToArray();
-        Check(triggers.Length == 1, $"pearl upgrade: expected 1 TRIGGER block, got {triggers.Length}");
-        int at = Array.IndexOf(upRows, triggers[0]);
-        var body = upRows.Skip(at + 1).TakeWhile(r => !r.HasPowerEnd).ToArray();
-        Check(body.Any(r => r.HasChangeEntity && r.ChangeEntity.Entity == stoneId && r.ChangeEntity.Name == "LOOT_091t1"),
-            "pearl upgrade: expected CHANGE_ENTITY to LOOT_091t1");
-        Check(stone.Id == stoneId && stone.Card.Id == "LOOT_091t1" && stone[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0,
-            "pearl upgrade: entity updated in place to LOOT_091t1");
+            int upCursor = capture.Packets.Count;
+            HealingRules.Heal(owner.Hero, new[] { owner.Hero }, 1);
+            FlushFieldHistory(match);
+            CheckUpgradeTrigger(capture.HistorySnapshots(upCursor).SelectMany(p => p.List).ToArray(),
+                stone, stoneId, expectedNext, $"pearl stage {stage} upgrade");
+        }
+        FinishSpellstoneMatch(capture, "pearl");
+    }
 
-        Check(NativeAdmission.ValidatePackets(capture.HistorySnapshots()
-            .Select(p => (IReadOnlyList<PowerHistoryData>)p.List)).Count == 0, "pearl native admission");
-        capture.SerializeAll();
+    private static void JasperSpellstoneProgress()
+    {
+        var (match, capture, stone, stoneId) = SetupSpellstone("LOOT_051");
+        var owner = match.Game.CurrentPlayer;
+        for (int stage = 0; stage < 2; stage++)
+        {
+            string expectedNext = stage == 0 ? "LOOT_051t1" : "LOOT_051t2";
+            int cursor = capture.Packets.Count;
+            owner.Hero.GainArmor(owner.Hero, 2);
+            FlushFieldHistory(match);
+            CheckInlineCharge(capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray(),
+                stone, stoneId, 2, $"jasper stage {stage} partial armor");
+
+            int upCursor = capture.Packets.Count;
+            owner.Hero.GainArmor(owner.Hero, 1);
+            FlushFieldHistory(match);
+            CheckUpgradeTrigger(capture.HistorySnapshots(upCursor).SelectMany(p => p.List).ToArray(),
+                stone, stoneId, expectedNext, $"jasper stage {stage} upgrade");
+        }
+        FinishSpellstoneMatch(capture, "jasper");
+    }
+
+    private static void RubySpellstoneProgress()
+    {
+        var (match, capture, stone, stoneId) = SetupSpellstone("LOOT_103");
+        var owner = match.Game.CurrentPlayer;
+        for (int stage = 0; stage < 2; stage++)
+        {
+            string expectedNext = stage == 0 ? "LOOT_103t1" : "LOOT_103t2";
+            var first = EngineEntity.FromCard(owner, Cards.FromId("UNG_809t1"), zone: owner.HandZone);
+            int cursor = capture.Packets.Count;
+            InvokeProcess(match, PlayCardTask.Any(owner, first, zonePosition: 0));
+            FlushFieldHistory(match);
+            CheckInlineCharge(capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray(),
+                stone, stoneId, 1, $"ruby stage {stage} partial elemental");
+
+            var second = EngineEntity.FromCard(owner, Cards.FromId("UNG_809t1"), zone: owner.HandZone);
+            int upCursor = capture.Packets.Count;
+            InvokeProcess(match, PlayCardTask.Any(owner, second, zonePosition: 0));
+            FlushFieldHistory(match);
+            CheckUpgradeTrigger(capture.HistorySnapshots(upCursor).SelectMany(p => p.List).ToArray(),
+                stone, stoneId, expectedNext, $"ruby stage {stage} upgrade");
+        }
+        FinishSpellstoneMatch(capture, "ruby");
+    }
+
+    private static void OnyxSpellstoneProgress()
+    {
+        var (match, capture, stone, stoneId) = SetupSpellstone("LOOT_503");
+        var owner = match.Game.CurrentPlayer;
+        for (int stage = 0; stage < 2; stage++)
+        {
+            string expectedNext = stage == 0 ? "LOOT_503t" : "LOOT_503t2";
+            owner.BaseMana = 10;
+            owner.UsedMana = 0;
+            for (int cast = 1; cast <= 2; cast++)
+            {
+                var dr = EngineEntity.FromCard(owner, Cards.FromId("EX1_096"), zone: owner.HandZone);
+                int cursor = capture.Packets.Count;
+                InvokeProcess(match, PlayCardTask.Any(owner, dr, zonePosition: 0));
+                FlushFieldHistory(match);
+                CheckInlineCharge(capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray(),
+                    stone, stoneId, cast, $"onyx stage {stage} deathrattle {cast}");
+            }
+            var upDr = EngineEntity.FromCard(owner, Cards.FromId("EX1_096"), zone: owner.HandZone);
+            int upCursor = capture.Packets.Count;
+            InvokeProcess(match, PlayCardTask.Any(owner, upDr, zonePosition: 0));
+            FlushFieldHistory(match);
+            CheckUpgradeTrigger(capture.HistorySnapshots(upCursor).SelectMany(p => p.List).ToArray(),
+                stone, stoneId, expectedNext, $"onyx stage {stage} upgrade");
+        }
+        FinishSpellstoneMatch(capture, "onyx");
+    }
+
+    private static void SapphireSpellstoneProgress()
+    {
+        var (match, capture, stone, stoneId) = SetupSpellstone("LOOT_064");
+        var owner = match.Game.CurrentPlayer;
+        for (int stage = 0; stage < 2; stage++)
+        {
+            string expectedNext = stage == 0 ? "LOOT_064t1" : "LOOT_064t2";
+            owner.BaseMana = 10;
+            owner.UsedMana = 0;
+            owner.OverloadLocked = 0;
+            owner.OverloadOwed = 0;
+            for (int cast = 1; cast <= 2; cast++)
+            {
+                var bolt = EngineEntity.FromCard(owner, Cards.FromId("EX1_238"), zone: owner.HandZone);
+                int cursor = capture.Packets.Count;
+                InvokeProcess(match, PlayCardTask.Any(owner, bolt, target: owner.Opponent.Hero));
+                FlushFieldHistory(match);
+                CheckInlineCharge(capture.HistorySnapshots(cursor).SelectMany(p => p.List).ToArray(),
+                    stone, stoneId, cast, $"sapphire stage {stage} overload {cast}");
+            }
+            var upBolt = EngineEntity.FromCard(owner, Cards.FromId("EX1_238"), zone: owner.HandZone);
+            int upCursor = capture.Packets.Count;
+            InvokeProcess(match, PlayCardTask.Any(owner, upBolt, target: owner.Opponent.Hero));
+            FlushFieldHistory(match);
+            CheckUpgradeTrigger(capture.HistorySnapshots(upCursor).SelectMany(p => p.List).ToArray(),
+                stone, stoneId, expectedNext, $"sapphire stage {stage} upgrade");
+        }
+        FinishSpellstoneMatch(capture, "sapphire");
     }
 }
