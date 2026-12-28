@@ -50,6 +50,8 @@ internal static class NativeDuelsMode
     private static bool chestActive;
     private static float chestStartedAt;
     private static float chestOpenedAt;
+    private static bool chestBoxesSeen;
+    private static float chestBoxesGoneAt;
     private static int rewardPresentationGen;
     private static UnityEngine.Transform activeChestBone;
     private static ChestRewardDisplay activeChestDisplay;
@@ -65,6 +67,8 @@ internal static class NativeDuelsMode
         activeChestDisplay = null;
         activeChestObject = null;
         chestOpenedAt = 0f;
+        chestBoxesSeen = false;
+        chestBoxesGoneAt = 0f;
         activeChestBone = null;
         chestActive = false;
         chestStartedAt = 0f;
@@ -314,12 +318,23 @@ internal static class NativeDuelsMode
             else if (chestActive)
             {
                 float now = UnityEngine.Time.realtimeSinceStartup;
+                bool boxesNow = RewardBoxesDisplay.Get() != null;
+                if (boxesNow)
+                {
+                    chestBoxesSeen = true;
+                    chestBoxesGoneAt = 0f;
+                }
                 if (activeChestBone == null)
                     TriggerChestFallback("chest bone destroyed");
-                else if (activeChestDisplay == null && RewardBoxesDisplay.Get() == null && now - chestStartedAt > 12f)
+                else if (activeChestDisplay == null && !boxesNow && !chestBoxesSeen && now - chestStartedAt > 12f)
                     TriggerChestFallback("chest prefab load timed out");
-                else if (chestOpenedAt > 0f && RewardBoxesDisplay.Get() == null && now - chestOpenedAt > 8f)
+                else if (chestOpenedAt > 0f && !chestBoxesSeen && !boxesNow && now - chestOpenedAt > 8f)
                     TriggerChestFallback("reward boxes failed to load");
+                else if (chestBoxesSeen && !boxesNow)
+                {
+                    if (chestBoxesGoneAt == 0f) chestBoxesGoneAt = now;
+                    else if (now - chestBoxesGoneAt > 10f) TriggerChestFallback("chest exit animation timed out");
+                }
             }
             if (pendingSettlement != null && UnityEngine.Time.realtimeSinceStartup >= nextSettlementRetryAt
                 && (!SceneMgr.IsInitialized() || !SceneMgr.Get().IsTransitioning()))
@@ -1860,6 +1875,8 @@ internal static class NativeDuelsMode
             chestActive = true;
             chestStartedAt = UnityEngine.Time.realtimeSinceStartup;
             chestOpenedAt = 0f;
+            chestBoxesSeen = false;
+            chestBoxesGoneAt = 0f;
             activeChestBone = bone;
             var request = new ChestLoadRequest {
                 Profile = profile, Run = run, ReceiptIds = receiptIds, MarkRunEnd = markRunEnd,
@@ -1902,12 +1919,22 @@ internal static class NativeDuelsMode
             TriggerChestFallback("chest prefab failed to load");
             return;
         }
-        activeChestObject = go;
-        activeChestDisplay = display;
-        display.RegisterDoneCallback(() => FinishDuelsRunEnd(request.Profile, request.Run, request.ReceiptIds, request.MarkRunEnd, request.Gen));
-        GameUtils.SetParent(display.m_parent.transform, activeChestBone);
-        if (!display.ShowRewards_Quest(request.Items, activeChestBone, request.Title, "Final record: " + request.Record, false, -1))
-            TriggerChestFallback("ShowRewards_Quest rejected rewards");
+        try
+        {
+            activeChestObject = go;
+            activeChestDisplay = display;
+            display.RegisterDoneCallback(() => FinishDuelsRunEnd(request.Profile, request.Run, request.ReceiptIds, request.MarkRunEnd, request.Gen));
+            GameUtils.SetParent(display.m_parent.transform, activeChestBone);
+            if (!display.ShowRewards_Quest(request.Items, activeChestBone, request.Title, "Final record: " + request.Record, false, -1))
+                TriggerChestFallback("ShowRewards_Quest rejected rewards");
+        }
+        catch (Exception error)
+        {
+            if (request.Gen == rewardPresentationGen)
+                TriggerChestFallback("chest init failed: " + error.Message);
+            else if (go != null)
+                UnityEngine.Object.Destroy(go);
+        }
     }
 
     private static bool BeforeRewardSelected(AdventureDungeonCrawlDisplay __instance, AdventureDungeonCrawlRewardOption.OptionData optionData)
@@ -1998,7 +2025,7 @@ internal static class NativeDuelsMode
 
     private static void AfterRewardSelected(AdventureDungeonCrawlDisplay __instance)
     {
-        if (__instance == null) return;
+        if (!IsDuelsAdventureActive || __instance == null) return;
         RunState current = pendingQuelDelarRun ?? LocalLadder.Profile?.RunOf(definition);
         if (pendingQuelDelarRefresh)
         {
@@ -2010,7 +2037,7 @@ internal static class NativeDuelsMode
                 UIStatus.Get()?.AddInfo("Quel'Delar forged and added to your deck!");
             }
         }
-        if (current != null)
+        if (current != null && (current.Status == RunStatus.Active || !current.RunEndSeen))
             RefreshDuelsDeckTrayCount(__instance, current);
     }
 

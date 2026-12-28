@@ -2009,15 +2009,19 @@ internal static class RunProfileChecks
         }
 
         string premRunPath = Variant("duels-slot-premiums", d => {
+            d.GoldBalance = Math.Max(d.GoldBalance, 500);
             var slot = d.Runs.Single(s => s.Definition == "duels-prof");
             slot.Run = null;
             slot.FightId = null;
             slot.PendingDuelsDraft = null;
+            slot.PendingHeroic = false;
+            slot.PendingHeroicHeroes = new List<string>();
+            slot.RunRewards = new List<LocalRunRewardReceipt>();
         });
         using (var premProfile = new LocalProfile(premRunPath))
         {
             RunState started = premProfile.StartDuelsRun(engine, "MAGE", "CS2_034", "CS2_023",
-                new[] { "CS2_024", "CS2_025", "CS2_029" }, 77, startingPremiums: new[] { 1, 2, 0 });
+                new[] { "CS2_024", "CS2_025", "CS2_029" }, 77, heroic: true, startingPremiums: new[] { 1, 2, 0 });
             Check(started.DeckSlots[0].Premium == 1 && started.DeckSlots[1].Premium == 2 && started.DeckSlots[2].Premium == 0,
                 "StartDuelsRun records per-card premiums on RunDeckSlot");
         }
@@ -2028,9 +2032,14 @@ internal static class RunProfileChecks
                 "RunDeckSlot.Premium persists across profile reload");
             RunState ended = premReloaded.RetireRun(engine);
             var unshown = premReloaded.UnshownRunRewards(def);
+            Check(ended.Status == RunStatus.Retired && unshown.Count == 1,
+                "Retiring a 0-win Heroic run creates a receipt for atomic claim test");
             premReloaded.MarkRunRewardsShownAndEndSeen(engine, unshown.Select(r => r.Id), true);
-            Check(premReloaded.UnshownRunRewards(def).Count == 0 && premReloaded.RunOf(def).RunEndSeen,
-                "MarkRunRewardsShownAndEndSeen marks receipts shown and RunEndSeen atomically");
+        }
+        using (var claimedReloaded = new LocalProfile(premRunPath))
+        {
+            Check(claimedReloaded.UnshownRunRewards(def).Count == 0 && claimedReloaded.RunOf(def).RunEndSeen,
+                "MarkRunRewardsShownAndEndSeen marks receipt shown and RunEndSeen atomically across reload");
         }
         Reject(() => {
             using var _ = new LocalProfile(Variant("duels-bad-slot-premium", d => {

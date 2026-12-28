@@ -374,75 +374,88 @@ internal static class NativeDuelsVaultUI
 
             Rect vaultRect = ScreenRect(cam, vaultBounds);
             Rect playRect = activePlayButton != null ? ScreenRect(cam, VisibleBounds(activePlayButton)) : Rect.zero;
-            Rect btnRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
             float margin = 8f * k;
-            float halfW = btnRect.width * 0.5f;
-            float halfH = btnRect.height * 0.5f;
+            bool hasVault = vaultRect.width > 1f && vaultRect.height > 1f;
+            bool hasPlay = playRect.width > 1f && playRect.height > 1f;
 
-            Rect CandidateRect(Vector2 center) => new Rect(center.x - halfW, center.y - halfH, btnRect.width, btnRect.height);
-            bool InViewport(Rect r) => r.xMin >= margin && r.xMax <= Screen.width - margin
-                && r.yMin >= margin && r.yMax <= Screen.height - margin;
-            Vector2 ClampToViewport(Vector2 center) => new Vector2(
-                Mathf.Clamp(center.x, margin + halfW, Mathf.Max(margin + halfW, Screen.width - margin - halfW)),
-                Mathf.Clamp(center.y, margin + halfH, Mathf.Max(margin + halfH, Screen.height - margin - halfH)));
-
-            Vector2 preferred = at(1545f, 340f) + delta;
-            float minX = vaultRect.width > 1f ? vaultRect.xMax + 24f * k + halfW : preferred.x;
-            float maxX = Screen.width - 52f * k - halfW;
-            if (minX <= maxX) preferred.x = Mathf.Clamp(preferred.x, minX, maxX);
-            if (playRect.height > 1f)
+            bool TryFindSpot(out Vector2 chosen)
             {
-                float minY = playRect.yMax + 24f * k + halfH;
-                float maxY = Screen.height - 110f * k - halfH;
-                if (minY <= maxY) preferred.y = Mathf.Clamp(preferred.y, minY, maxY);
-            }
+                Rect btnRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
+                float halfW = btnRect.width * 0.5f;
+                float halfH = btnRect.height * 0.5f;
+                Rect CandidateRect(Vector2 center) => new Rect(center.x - halfW, center.y - halfH, btnRect.width, btnRect.height);
+                bool InViewport(Rect r) => r.xMin >= margin && r.xMax <= Screen.width - margin
+                    && r.yMin >= margin && r.yMax <= Screen.height - margin;
+                Vector2 ClampToViewport(Vector2 center) => new Vector2(
+                    Mathf.Clamp(center.x, margin + halfW, Mathf.Max(margin + halfW, Screen.width - margin - halfW)),
+                    Mathf.Clamp(center.y, margin + halfH, Mathf.Max(margin + halfH, Screen.height - margin - halfH)));
 
-            Vector2[] candidates = {
-                preferred,
-                new Vector2(vaultRect.width > 1f ? vaultRect.xMin - 24f * k - halfW : preferred.x,
-                    vaultRect.height > 1f ? vaultRect.center.y : preferred.y),
-                new Vector2(Screen.width - 52f * k - halfW, Screen.height - 96f * k - halfH),
-                new Vector2(52f * k + halfW, 120f * k + halfH),
-            };
-            Vector2 desired = ClampToViewport(preferred);
-            bool picked = false;
-            foreach (Vector2 raw in candidates)
-            {
-                Rect r = CandidateRect(raw);
-                bool overlapsVault = vaultRect.width > 1f && vaultRect.height > 1f && r.Overlaps(vaultRect);
-                bool overlapsPlay = playRect.width > 1f && playRect.height > 1f && r.Overlaps(playRect);
-                if (InViewport(r) && !overlapsVault && !overlapsPlay)
+                Vector2 preferred = at(1545f, 340f) + delta;
+                float minX = hasVault ? vaultRect.xMax + 24f * k + halfW : preferred.x;
+                float maxX = Screen.width - 52f * k - halfW;
+                if (minX <= maxX) preferred.x = Mathf.Clamp(preferred.x, minX, maxX);
+                if (hasPlay)
                 {
-                    desired = raw;
-                    picked = true;
-                    break;
+                    float minY = playRect.yMax + 24f * k + halfH;
+                    float maxY = Screen.height - 110f * k - halfH;
+                    if (minY <= maxY) preferred.y = Mathf.Clamp(preferred.y, minY, maxY);
                 }
-            }
-            if (!picked)
-            {
+
+                Vector2[] candidates = {
+                    preferred,
+                    new Vector2(hasVault ? vaultRect.xMin - 24f * k - halfW : preferred.x,
+                        hasVault ? vaultRect.center.y : preferred.y),
+                    new Vector2(Screen.width - 52f * k - halfW, Screen.height - 96f * k - halfH),
+                    new Vector2(52f * k + halfW, 120f * k + halfH),
+                };
+                foreach (Vector2 raw in candidates)
+                {
+                    Rect r = CandidateRect(raw);
+                    if (InViewport(r) && (!hasVault || !r.Overlaps(vaultRect)) && (!hasPlay || !r.Overlaps(playRect)))
+                    {
+                        chosen = raw;
+                        return true;
+                    }
+                }
                 foreach (Vector2 raw in candidates)
                 {
                     Vector2 clamped = ClampToViewport(raw);
                     Rect r = CandidateRect(clamped);
-                    bool overlapsPlay = playRect.width > 1f && playRect.height > 1f && r.Overlaps(playRect);
-                    if (!overlapsPlay)
+                    if (InViewport(r) && (!hasVault || !r.Overlaps(vaultRect)) && (!hasPlay || !r.Overlaps(playRect)))
                     {
-                        desired = clamped;
-                        break;
+                        chosen = clamped;
+                        return true;
                     }
+                }
+                chosen = Vector2.zero;
+                return false;
+            }
+
+            if (!TryFindSpot(out Vector2 desired))
+            {
+                clone.transform.localScale *= 0.78f;
+                if (!TryFindSpot(out desired))
+                {
+                    UnityEngine.Object.Destroy(clone.gameObject);
+                    log?.LogWarning("DUELS phone retire button has no non-overlapping viewport spot; will retry");
+                    return false;
                 }
             }
 
             Bounds positioned = VisibleBounds(clone.gameObject);
             MoveTo(buttonCam, clone.transform, positioned.center, desired);
             Rect finalRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
+            bool finalOverlapsVault = hasVault && finalRect.Overlaps(vaultRect);
+            bool finalOverlapsPlay = hasPlay && finalRect.Overlaps(playRect);
             if (finalRect.width <= 1f || finalRect.height <= 1f
                 || finalRect.xMin < 0f || finalRect.xMax > Screen.width
-                || finalRect.yMin < 0f || finalRect.yMax > Screen.height)
+                || finalRect.yMin < 0f || finalRect.yMax > Screen.height
+                || finalOverlapsVault || finalOverlapsPlay)
             {
                 UnityEngine.Object.Destroy(clone.gameObject);
                 log?.LogWarning("DUELS phone retire button final bounds invalid (" + finalRect.x.ToString("0") + ","
-                    + finalRect.y.ToString("0") + "," + finalRect.width.ToString("0") + "x" + finalRect.height.ToString("0") + "); will retry");
+                    + finalRect.y.ToString("0") + "," + finalRect.width.ToString("0") + "x" + finalRect.height.ToString("0")
+                    + " vaultOverlap=" + finalOverlapsVault + " playOverlap=" + finalOverlapsPlay + "); will retry");
                 return false;
             }
             clone.SetEnabled(true);

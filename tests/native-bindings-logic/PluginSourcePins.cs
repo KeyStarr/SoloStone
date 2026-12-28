@@ -862,8 +862,10 @@ internal static class PluginSourcePins
             || !mode.Contains("if (gen != rewardPresentationGen) return;", StringComparison.Ordinal)
             || !mode.Contains("else if (chestActive)", StringComparison.Ordinal)
             || !mode.Contains("if (activeChestBone == null)", StringComparison.Ordinal)
+            || !mode.Contains("chestBoxesSeen", StringComparison.Ordinal)
+            || !Body(mode, "private static void AfterRewardSelected(").Contains("if (!IsDuelsAdventureActive || __instance == null) return;", StringComparison.Ordinal)
             || !mode.Contains("profile.UnshownRunRewards(definition).Count == 0)", StringComparison.Ordinal)
             || !mode.Contains("var primary = receipts.Count > 0 ? receipts[0] : null;", StringComparison.Ordinal))
-            failures.Add("Duels reward chest must guard the full chest lifecycle, invalidate stale callbacks, reset if bone disappears, guard RunEndSeen, and present receipts one at a time");
+            failures.Add("Duels reward chest must guard the full chest lifecycle, invalidate stale callbacks, reset if bone disappears, disarm box timeout once shown, guard AfterRewardSelected, guard RunEndSeen, and present receipts one at a time");
     }
 }
