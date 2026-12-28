@@ -1478,8 +1478,6 @@ public sealed class FairBotState
             int creatorId = ench[GameTag.CREATOR] > 0 ? ench[GameTag.CREATOR] : (ench.Creator?.Id ?? 0);
             if (creatorId > 0) magneticCreatorIds.Add(creatorId);
         }
-        var counteredSpellEntities = new HashSet<int>(copy.HistoryFacts.Query.Events<SpellCounteredFact>()
-            .Where(f => f.CasterControllerId == opp.Id).Select(f => f.SpellEntityId));
         var allPlays = copy.HistoryFacts.Query.Events<CardPlayedFact>()
             .Where(f => f.ControllerId == opp.Id).ToArray();
         var castStarts = copy.HistoryFacts.Query.Events<SpellCastFact>()
@@ -1487,8 +1485,23 @@ public sealed class FairBotState
             .GroupBy(f => f.CastId).ToDictionary(g => g.Key, g => g.First().Sequence);
         var allPlayerCasts = copy.HistoryFacts.Query.Events<SpellCastFact>()
             .Where(f => f.ControllerId == opp.Id && f.CasterKind == HistoryCastKind.Player && f.Outcome != HistoryCastOutcome.Started).ToArray();
-        var completedCastsByEntity = new HashSet<int>(allPlayerCasts
-            .Where(f => f.Outcome == HistoryCastOutcome.Completed).Select(f => f.EntityId));
+
+        // Pair each spell play chronologically with its own player cast outcome (handles bounced spells countered on replay).
+        var playSpellOutcome = new Dictionary<long, HistoryCastOutcome>();
+        int castCursor = 0;
+        foreach (var play in allPlays)
+        {
+            if (play.CardType != CardType.SPELL) continue;
+            while (castCursor < allPlayerCasts.Length)
+            {
+                var candidate = allPlayerCasts[castCursor];
+                long cStart = castStarts.TryGetValue(candidate.CastId, out long cs) ? cs : candidate.Sequence;
+                if (cStart < play.Sequence) { castCursor++; continue; }
+                playSpellOutcome[play.PlayId] = candidate.Outcome;
+                castCursor++;
+                break;
+            }
+        }
 
         bool IsQualifyingPlay(CardPlayedFact play)
         {
@@ -1499,16 +1512,18 @@ public sealed class FairBotState
                 return play.DefinitionKnown && Cards.FromAssetId(play.DbfId)[GameTag.MODULAR] != 0
                     && magneticCreatorIds.Contains(play.EntityId);
             }
-            if (play.CardType == CardType.SPELL && counteredSpellEntities.Contains(play.EntityId)
-                && !completedCastsByEntity.Contains(play.EntityId))
+            if (play.CardType == CardType.SPELL && playSpellOutcome.TryGetValue(play.PlayId, out var outcome)
+                && outcome != HistoryCastOutcome.Completed)
                 return false;
             return true;
         }
 
         // Map each quest entity ID -> sequence of public (Source, Occurrence) PLAY triggers (including resumed
         // suspended DecisionBattlecry POWER blocks per DecisionBattlecry.cs:89) that raised QUEST_PROGRESS.
+        // Also record the first observed QUEST_PROGRESS value so partial PowerHistory (e.g. after CloneExact) falls back cleanly.
         var questIds = new HashSet<int>(quests.Where(q => q.QuestProgress > 0).Select(q => q.Id));
         var progressTriggers = new Dictionary<int, List<(int Source, int Occurrence)>>();
+        var firstProgress = new Dictionary<int, int>();
         var lastProgress = new Dictionary<int, int>();
         var fullPackets = source?.PowerHistory?.Full;
         if (fullPackets != null)
@@ -1547,6 +1562,7 @@ public sealed class FairBotState
                 else if (packet is SabberStoneCore.Kettle.PowerHistoryTagChange tc
                     && tc.Tag == GameTag.QUEST_PROGRESS && tc.Value > 0 && questIds.Contains(tc.EntityId))
                 {
+                    if (!firstProgress.ContainsKey(tc.EntityId)) firstProgress[tc.EntityId] = tc.Value;
                     int prev = lastProgress.TryGetValue(tc.EntityId, out int p) ? p : 0;
                     if (tc.Value <= prev) continue;
                     lastProgress[tc.EntityId] = tc.Value;
@@ -1558,22 +1574,27 @@ public sealed class FairBotState
             }
         }
 
-        // Index all occurrences per entity ID so bounced/replayed cards resolve to their exact play/cast instance.
-        var playLists = allPlays.GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => g.ToList());
-        var castLists = allPlayerCasts.GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => g.ToList());
+        // Bridge wire (Source, Occurrence) -> Sequence using source facts ONLY, then read strictly from projected copy facts.
+        // This preserves always-public PaidCost on hidden Secrets (EntityId == 0 in projected history) without leaking definitions.
+        var projectedPlaysBySeq = allPlays.ToDictionary(f => f.Sequence);
+        var projectedCastsBySeq = allPlayerCasts.ToDictionary(f => f.Sequence);
+        var sourcePlaySeqs = source.HistoryFacts.Query.Events<CardPlayedFact>()
+            .Where(f => f.ControllerId == opp.Id)
+            .GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => g.Select(f => f.Sequence).ToList());
+        var sourceCastSeqs = source.HistoryFacts.Query.Events<SpellCastFact>()
+            .Where(f => f.ControllerId == opp.Id && f.CasterKind == HistoryCastKind.Player && f.Outcome != HistoryCastOutcome.Started)
+            .GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => g.Select(f => f.Sequence).ToList());
         bool TryGetPlay(int entityId, int occ, out CardPlayedFact fact)
         {
             fact = null;
-            if (!playLists.TryGetValue(entityId, out var list) || occ < 0 || occ >= list.Count) return false;
-            fact = list[occ];
-            return IsQualifyingPlay(fact);
+            if (!sourcePlaySeqs.TryGetValue(entityId, out var seqs) || occ < 0 || occ >= seqs.Count) return false;
+            return projectedPlaysBySeq.TryGetValue(seqs[occ], out fact) && IsQualifyingPlay(fact);
         }
         bool TryGetCast(int entityId, int occ, out SpellCastFact fact)
         {
             fact = null;
-            if (!castLists.TryGetValue(entityId, out var list) || occ < 0 || occ >= list.Count) return false;
-            fact = list[occ];
-            return fact.Outcome == HistoryCastOutcome.Completed;
+            if (!sourceCastSeqs.TryGetValue(entityId, out var seqs) || occ < 0 || occ >= seqs.Count) return false;
+            return projectedCastsBySeq.TryGetValue(seqs[occ], out fact) && fact.Outcome == HistoryCastOutcome.Completed;
         }
         bool HasInGraveyard(int dbfId) => opp.GraveyardZone.Any(c => c.Card.AssetId == dbfId);
 
@@ -1581,7 +1602,8 @@ public sealed class FairBotState
         {
             if (q.QuestProgress <= 0) continue;
             string cid = q.Card.Id;
-            bool hasWireTriggers = progressTriggers.TryGetValue(q.Id, out var triggers) && triggers.Count > 0;
+            bool hasWireTriggers = progressTriggers.TryGetValue(q.Id, out var triggers) && triggers.Count > 0
+                && firstProgress.TryGetValue(q.Id, out int fp) && fp == 1 && triggers.Count >= q.QuestProgress;
             long fallbackStart = allPlays.LastOrDefault(f => f.EntityId == q.Id)?.Sequence ?? 0;
 
             if (cid == "TLC_229")

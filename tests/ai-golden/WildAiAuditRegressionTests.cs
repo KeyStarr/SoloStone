@@ -689,6 +689,7 @@ public static class WildAiAuditRegressionTests
         gHidden.Player2.BaseMana = 10; gHidden.Player2.UsedMana = 0;
         Check(gHidden.Process(PlayCardTask.SpellTarget(gHidden.Player2, Entity.FromCard(gHidden.Player2, Cards.FromId("CS2_029"), zone: gHidden.Player2.HandZone), gHidden.Player1.Hero)), "s2 Fire");
         var fairHiddenCloned = FairBotState.Create(gHidden.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairHiddenCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_450t"), "sub1 SW_450t present");
         int hiddenMask = fairHiddenCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t")[(GameTag)33075];
         Check(hiddenMask == 0, $"CloneExact after hidden Secret Stage 1 omits uncertain SW_450t mask, got {hiddenMask}");
 
@@ -703,6 +704,7 @@ public static class WildAiAuditRegressionTests
         Check(gCnt.Process(PlayCardTask.Minion(gCnt.Player2, Entity.FromCard(gCnt.Player2, Cards.FromId("CS2_172"), zone: gCnt.Player2.HandZone), 0)), "countered Beast");
         Check(gCnt.Process(PlayCardTask.Minion(gCnt.Player2, Entity.FromCard(gCnt.Player2, Cards.FromId("EX1_506"), zone: gCnt.Player2.HandZone), 0)), "Murloc");
         var fairCntCloned = FairBotState.Create(gCnt.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairCntCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "TLC_229"), "sub2 TLC_229 present");
         int cntMask = fairCntCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229")[(GameTag)33060];
         Check(cntMask == 32, $"CloneExact TLC_229 excludes countered Beast and keeps Murloc 32, got {cntMask}");
 
@@ -713,6 +715,7 @@ public static class WildAiAuditRegressionTests
         Check(gMag.Process(PlayCardTask.Minion(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("GVG_093"), zone: gMag.Player2.HandZone), 0)), "play Mech host");
         Check(gMag.Process(PlayCardTask.Minion(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("BOT_035"), zone: gMag.Player2.HandZone), 0)), "attach Magnetic Venomizer");
         var fairMagCloned = FairBotState.Create(gMag.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairMagCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "TLC_229"), "sub3 TLC_229 present");
         var qMag = fairMagCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229");
         Check(qMag[(GameTag)33060] != 0, "CloneExact TLC_229 preserves Magnetic Mech race mask");
 
@@ -728,6 +731,7 @@ public static class WildAiAuditRegressionTests
         Check(gBounce.Process(PlayCardTask.Spell(gBounce.Player2, Entity.FromCard(gBounce.Player2, Cards.FromId("SW_433"), zone: gBounce.Player2.HandZone))), "play SW_433");
         Check(gBounce.Process(PlayCardTask.Minion(gBounce.Player2, m, 0)), "replay same entity at 3-cost");
         var fairBounce = FairBotState.Create(gBounce, 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairBounce.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_433"), "sub4 SW_433 present");
         int bounceMask = fairBounce.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
         Check(bounceMask == 2, $"bounced minion replayed at cost 3 gives SW_433 mask 2, got {bounceMask}");
 
@@ -742,35 +746,92 @@ public static class WildAiAuditRegressionTests
             Check(gSusp.Process(ChooseTask.Pick(gSusp.Player2, gSusp.Player2.Choice.Choices[0])), "pick Zephrys wish");
         Check(gSusp.Process(PlayCardTask.Minion(gSusp.Player2, Entity.FromCard(gSusp.Player2, Cards.FromId("CS2_122"), zone: gSusp.Player2.HandZone), 0)), "play 3m Raid Leader");
         var fairSusp = FairBotState.Create(gSusp, 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairSusp.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_433"), "sub5 SW_433 present");
         int suspMask = fairSusp.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
         Check(suspMask == 3, $"suspended Zephrys (2m) + normal 3m gives SW_433 mask 3, got {suspMask}");
+
+        // 6. Hidden 3-cost Secret advancing SW_433 keeps its always-public PaidCost bit (2) without leaking Secret identity.
+        FairBotState BuildHiddenCost(string secretId)
+        {
+            var g = Fixture(CardClass.PRIEST);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            Check(g.Process(PlayCardTask.Spell(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("SW_433"), zone: g.Player2.HandZone))), "play SW_433");
+            Check(g.Process(PlayCardTask.Spell(g.Player2, Entity.FromCard(g.Player2, Cards.FromId(secretId), zone: g.Player2.HandZone))), "play hidden 3m Secret " + secretId);
+            return FairBotState.Create(g, 1, 7, DeckStyle.Tempo, secretOpts);
+        }
+        var hs1 = BuildHiddenCost("EX1_295");
+        var hs2 = BuildHiddenCost("EX1_594");
+        Check(hs1.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_433"), "sub6 SW_433 present");
+        int hsMask = hs1.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(hsMask == 2, $"hidden 3-cost Secret preserves SW_433 3-cost bit 2, got {hsMask}");
+        Check(FairFingerprint(hs1) == FairFingerprint(hs2), "hidden 3-cost Secrets produce identical SW_433 fair fingerprint");
+
+        // 7. Spell resolved once before SW_433, returned to hand, then countered on replay: countered replay MUST NOT count under CloneExact.
+        var gSpellReplay = Fixture(CardClass.PRIEST);
+        gSpellReplay.Player2.BaseMana = 10; gSpellReplay.Player2.UsedMana = 0; gSpellReplay.CurrentPlayer = gSpellReplay.Player2;
+        var spell = Entity.FromCard(gSpellReplay.Player2, Cards.FromId("CS2_024"), zone: gSpellReplay.Player2.HandZone); // 2-cost spell
+        Check(gSpellReplay.Process(PlayCardTask.SpellTarget(gSpellReplay.Player2, spell, gSpellReplay.Player1.Hero)), "resolve 2m spell before quest");
+        gSpellReplay.Player2.GraveyardZone.Remove(spell);
+        gSpellReplay.Player2.HandZone.Add(spell);
+        Check(gSpellReplay.Process(PlayCardTask.Spell(gSpellReplay.Player2, Entity.FromCard(gSpellReplay.Player2, Cards.FromId("SW_433"), zone: gSpellReplay.Player2.HandZone))), "play SW_433");
+        gSpellReplay.Player1.BaseMana = 10; gSpellReplay.Player1.UsedMana = 0; gSpellReplay.CurrentPlayer = gSpellReplay.Player1;
+        var cs = Entity.FromCard(gSpellReplay.Player1, Cards.FromId("EX1_287"), zone: gSpellReplay.Player1.HandZone);
+        Check(gSpellReplay.Process(PlayCardTask.Spell(gSpellReplay.Player1, cs)), "cast Counterspell");
+        cs.IsExhausted = false;
+        gSpellReplay.Player2.BaseMana = 10; gSpellReplay.Player2.UsedMana = 0; gSpellReplay.CurrentPlayer = gSpellReplay.Player2;
+        Check(gSpellReplay.Process(PlayCardTask.SpellTarget(gSpellReplay.Player2, spell, gSpellReplay.Player1.Hero)), "countered replay of 2m spell");
+        var fairSpellReplay = FairBotState.Create(gSpellReplay.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairSpellReplay.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_433"), "sub7 SW_433 present");
+        int srMask = fairSpellReplay.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(srMask == 0, $"CloneExact countered replay of previously resolved 2m spell must not set SW_433 bit, got {srMask}");
+
+        // 8. Partial PowerHistory (CloneExact(history: true) + subsequent progress) preserves pre-fork progress (mask 3).
+        var gPart = Fixture(CardClass.PRIEST);
+        gPart.Player2.BaseMana = 10; gPart.Player2.UsedMana = 0; gPart.CurrentPlayer = gPart.Player2;
+        Check(gPart.Process(PlayCardTask.Spell(gPart.Player2, Entity.FromCard(gPart.Player2, Cards.FromId("SW_433"), zone: gPart.Player2.HandZone))), "play SW_433");
+        Check(gPart.Process(PlayCardTask.Minion(gPart.Player2, Entity.FromCard(gPart.Player2, Cards.FromId("CS2_172"), zone: gPart.Player2.HandZone), 0)), "play 2m before fork");
+        var gFork = gPart.CloneExact(history: true);
+        Check(gFork.Process(PlayCardTask.Minion(gFork.Player2, Entity.FromCard(gFork.Player2, Cards.FromId("CS2_122"), zone: gFork.Player2.HandZone), 0)), "play 3m after fork");
+        var fairPart = FairBotState.Create(gFork, 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairPart.FingerprintGame.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_433"), "sub8 SW_433 present");
+        int partMask = fairPart.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(partMask == 3, $"partial PowerHistory after CloneExact(history: true) retains pre-fork 2m + post-fork 3m (mask 3), got {partMask}");
     }
 
     public static void TestExhaustedLiveRunnerUsesBoundedFallbackWithoutUnbudgetedSims()
     {
         var baseProfile = NpcCatalog.All[0];
-        var tightBudget = new Budget(20, 4, 8, 1, 0, 160, 4);
+        var tightBudget = new Budget(200, 4, 8, 1, 0, 160, 4, false, 45, 60);
         var profile = new NpcProfile(baseProfile.Id, baseProfile.Version, baseProfile.DisplayName,
             baseProfile.DeckId, baseProfile.HeroSkin, baseProfile.CardBack, baseProfile.Personality,
             tightBudget, baseProfile.PlanId);
 
-        GoldenDecision RunPosition(Game g)
+        GoldenDecision RunPosition(Game g, out int fallbackCalls, out int fallbackSims)
         {
             var pilot = new GoldenPilot(profile);
             var view = pilot.Options.FairViewFactory(g, 1, 71, DeckStyle.Tempo);
             double now = 0; GoldenDecision result = null;
+            int calls = 0, sims = 0;
             NpcTurnRunner runner = null;
-            runner = new NpcTurnRunner(profile, "exhausted-live", () => now += 35,
+            runner = new NpcTurnRunner(profile, "exhausted-live", () => now += 0.01,
                 () => result == null, () => new GoldenContext(g.Turn, 1, 71, profile),
-                ctx => pilot.Begin(view, ctx),
+                ctx => new TurnNodesFallbackStub(view),
                 reason => {
-                    var chosen = BotDriver.BoundedFallback(view, view.Actions, () => runner.SpendFallbackNode());
-                    return new GoldenDecision(chosen, 0, 0, 1, "Clock", reason, null, "fallback");
+                    calls++;
+                    var chosen = BotDriver.BoundedFallback(view, view.Actions, () => {
+                        if (!runner.SpendFallbackNode()) return false;
+                        sims++; return true;
+                    });
+                    return new GoldenDecision(chosen, 0, sims, 1, "Nodes", reason, null, "fallback");
                 },
                 made => result = made, () => true);
             runner.Start();
             runner.RunSynchronously();
+            fallbackCalls = calls;
+            fallbackSims = sims;
             Check(result != null, "exhausted live runner completed decision");
+            Check(calls == 1 && sims > 0 && sims <= 10,
+                $"live fallback callback ran once within 10-node reserve (calls={calls}, sims={sims})");
             return result;
         }
 
@@ -779,7 +840,7 @@ public static class WildAiAuditRegressionTests
         gGood.Player1.UsedMana = 10;
         Board(gGood, true, "TTN_429");
         Board(gGood, false, "CS2_200");
-        var good = RunPosition(gGood);
+        var good = RunPosition(gGood, out _, out _);
         Check(good.Action.Type == PlayerTaskType.ACTIVATE_TITAN,
             "exhausted live runner activated beneficial Aman'Thul, got: " + good.Action);
 
@@ -789,8 +850,24 @@ public static class WildAiAuditRegressionTests
         var amitus = Board(gBad, true, "TTN_858");
         amitus[GameTag.TITAN_ABILITY_USED_1] = 1;
         amitus[GameTag.TITAN_ABILITY_USED_2] = 1;
-        var bad = RunPosition(gBad);
+        var bad = RunPosition(gBad, out _, out _);
         Check(bad.Action.Type == PlayerTaskType.END_TURN,
             "exhausted live runner skipped zero-value Amitus Pacified, got: " + bad.Action);
+    }
+
+    private sealed class TurnNodesFallbackStub : IGoldenDecisionJob
+    {
+        private readonly FairBotState view;
+        public bool IsDone { get; private set; }
+        public GoldenDecision Result { get; private set; }
+        public string LethalResult => "incomplete";
+        public bool PlanReused => false;
+        public TurnNodesFallbackStub(FairBotState view) { this.view = view; }
+        public void StepNode()
+        {
+            if (IsDone) return;
+            IsDone = true;
+            Result = new GoldenDecision(view.OrderedActions.First(), 0, 1, 0, "Nodes", "turn-nodes", null, "fallback");
+        }
     }
 }
