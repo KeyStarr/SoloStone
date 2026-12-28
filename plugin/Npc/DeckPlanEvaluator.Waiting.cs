@@ -41,10 +41,14 @@ public sealed partial class DeckPlanEvaluator
     {
         double breaker = 0, holds = 0; int mana = 0;
         bool hasSelfDmg = false, hasBigSpell = false, hasSkyla = false;
+        int minSelfDmgCost = int.MaxValue;
         for (int i = 0; i < hand.Count; i++) {
             if (hand[i].Unknown) continue;
             string cid = hand[i].CardId;
-            if (cid == "VAC_419" || cid == "VAC_404" || cid == "VAC_404t1" || cid == "VAC_404t2") hasSelfDmg = true;
+            if (cid == "VAC_419" || cid == "VAC_404" || cid == "VAC_404t1" || cid == "VAC_404t2") {
+                hasSelfDmg = true;
+                if (hand[i].Cost < minSelfDmgCost) minSelfDmgCost = hand[i].Cost;
+            }
             if (cid == "WORK_063") hasSkyla = true;
             if (hand[i].Type == CardType.SPELL && hand[i].Cost >= 6) hasBigSpell = true;
         }
@@ -66,7 +70,7 @@ public sealed partial class DeckPlanEvaluator
             else if (cid == "ULD_003" && own.BaseMana <= 4 && enemy.Board.Count == 0 && own.Hero.Health > 20)
                 holds += 18;
             // Self-damage redirect combo (Aranna): wait when self-damage cannot yet follow this turn (or close to fatigue).
-            else if (cid == "VAC_501" && (own.Mana < 6 && hasSelfDmg || !hasSelfDmg && own.DeckCount > 0 && own.DeckCount <= 5))
+            else if (cid == "VAC_501" && (hasSelfDmg && hand[i].Cost + minSelfDmgCost > own.Mana || !hasSelfDmg && own.DeckCount > 0 && own.DeckCount <= 5))
                 holds += 12;
         }
         // Keep a Coin/0-cost spell when holding Portalmancer Skyla and a big spell.

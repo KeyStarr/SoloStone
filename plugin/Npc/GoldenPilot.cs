@@ -481,9 +481,10 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
             || first.Type == PlayerTaskType.LAUNCH_STARSHIP)
         {
             double now = state.Evaluate(evaluator);
+            bool sawEndTurn = false;
             foreach (var action in actions)
             {
-                if (action.Type == PlayerTaskType.END_TURN) continue;
+                if (action.Type == PlayerTaskType.END_TURN) { sawEndTurn = true; continue; }
                 if (action.Type == PlayerTaskType.ACTIVATE_TITAN)
                 {
                     try { if (state.Apply(action).Evaluate(evaluator) > now + 1e-9) return action; }
@@ -503,7 +504,7 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
                     catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
                     continue;
                 }
-                return action;
+                if (!sawEndTurn) return action;
             }
             return actions.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN) ?? first;
         }

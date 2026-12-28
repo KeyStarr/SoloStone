@@ -313,4 +313,20 @@ public static class WildAiAuditRegressionTests
         var g = new Game(cfg); g.StartGame(); g.MainReady();
         Check(g.Player1.Hero.HeroPower.Cost == 1, "Even Shaman with 4+4 Zilliax starts with 1-cost Hero Power (got " + g.Player1.Hero.HeroPower.Cost + ")");
     }
+
+    public static void TestFallbackActionKeepsEndTurnCutoffAbovePenalizedHeal()
+    {
+        var eval = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
+        var g = Fixture(CardClass.PRIEST);
+        g.Player1.UsedMana = 8; // 2 mana left for Priest heal
+        g.Player2.Hero.Damage = 5;
+        Board(g, true, "TTN_858"); // Amitus with 1 zero-value Pacified left vs empty enemy board
+        var amitus = g.Player1.BoardZone[0];
+        amitus[GameTag.TITAN_ABILITY_USED_1] = 1;
+        amitus[GameTag.TITAN_ABILITY_USED_2] = 1;
+        var s = View(g);
+        var picked = GoldenDecisionJob.FallbackAction(s, eval);
+        Check(picked.Type == PlayerTaskType.END_TURN,
+            "FallbackAction stopped at END_TURN instead of penalized enemy heal, got: " + picked);
+    }
 }

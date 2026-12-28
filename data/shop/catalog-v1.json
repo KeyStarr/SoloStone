@@ -7429,7 +7429,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-dh-aranna-quest",
       "Format": "Wild",
-      "Description": "Pair Final Showdown with Aranna, Thrill Seeker to turn Priest self-damage like Acupuncture and Nightshade Tea into face burn and cheap Sauna Regulars."
+      "Description": "Pair Final Showdown with Aranna, Thrill Seeker to redirect Priest self-damage like Acupuncture and Nightshade Tea straight at the enemy hero."
     },
     {
       "Id": "deck-wild-dh-aranna-quest",
@@ -7605,7 +7605,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-shaman-big-muck",
       "Format": "Wild",
-      "Description": "Cheat out Neptulon the Tidehunter, Glugg the Gulper, and Walking Mountain with Eureka! and Muck Pools, then copy them with Ancestral Spirit."
+      "Description": "Cheat out Neptulon the Tidehunter, Glugg the Gulper, and Walking Mountain with Eureka! and Muck Pools, then resurrect them with Ancestral Spirit."
     },
     {
       "Id": "deck-wild-shaman-big-muck",

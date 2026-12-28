@@ -20522,9 +20522,9 @@
       "tag": "meta",
       "style": "tempo",
       "research": null,
-      "preview": "Pair Final Showdown with Aranna, Thrill Seeker to turn Priest self-damage like Acupuncture and Nightshade Tea into face burn and cheap Sauna Regulars.",
+      "preview": "Pair Final Showdown with Aranna, Thrill Seeker to redirect Priest self-damage like Acupuncture and Nightshade Tea straight at the enemy hero.",
       "guide": {
-        "strategy": "Complete Final Showdown rapidly with Spectral Sight, Glide, and Sigil of Time. With Aranna, Thrill Seeker on board, Acupuncture, Nightshade Tea, and Hot Coals burn the opponent instead of you.",
+        "strategy": "Complete Final Showdown rapidly with Spectral Sight, Glide, and Sigil of Time. With Aranna, Thrill Seeker on board, Acupuncture and Nightshade Tea burn the opponent instead of you.",
         "strategyCards": [
           "SW_039",
           "BT_491",
@@ -21798,9 +21798,9 @@
       "tag": "meta",
       "style": "midrange",
       "research": null,
-      "preview": "Cheat out Neptulon the Tidehunter, Glugg the Gulper, and Walking Mountain with Eureka! and Muck Pools, then copy them with Ancestral Spirit.",
+      "preview": "Cheat out Neptulon the Tidehunter, Glugg the Gulper, and Walking Mountain with Eureka! and Muck Pools, then resurrect them with Ancestral Spirit.",
       "guide": {
-        "strategy": "Clear early with Lightning Storm and Baking Soda Volcano while Prescience tutors threats. Cheat Neptulon the Tidehunter early via Eureka! and Ancestral Spirit.",
+        "strategy": "Clear early with Lightning Storm and Baking Soda Volcano while Prescience tutors threats. Cheat Neptulon the Tidehunter early via Eureka! and resurrect it with Ancestral Spirit.",
         "strategyCards": [
           "TOY_500",
           "RLK_553",
@@ -22060,7 +22060,7 @@
       "research": null,
       "preview": "Supercharge Discard Warlock with Caverns of Time's Chamber of Viscidus, Dark Bargain, and Cho'gall alongside Soul Barrage and Hand of Gul'dan.",
       "guide": {
-        "strategy": "Trigger discards with Malchezaar's Imp and Chamber of Viscidus to fire Soul Barrage and Fist of Jaraxxus. Refill discarded cards with Cho'gall.",
+        "strategy": "Cycle discards with Malchezaar's Imp drawing replacements after Chamber of Viscidus fires Soul Barrage and Fist of Jaraxxus. Refill discarded cards with Cho'gall.",
         "strategyCards": [
           "KAR_089",
           "WON_103",
@@ -22315,11 +22315,11 @@
       "research": null,
       "preview": "Lock opponents out by chaining Ice Block, Solid Alibi, Rewind, Potion of Illusion, and Grand Magister Rommath alongside E.T.C. and Zilliax Deluxe 3000.",
       "guide": {
-        "strategy": "Stall with Ice Block, Solid Alibi, and Blizzard while copying minions with Potion of Illusion. Loop Rewind and generated spells with Grand Magister Rommath.",
+        "strategy": "Stall with Ice Block, Solid Alibi, and Blizzard while generating extra spell copies with Rewind. Replay your generated spells once with Grand Magister Rommath.",
         "strategyCards": [
           "EX1_295",
           "REV_504",
-          "SCH_352",
+          "CORE_CS2_028",
           "ETC_532",
           "RLK_803"
         ],

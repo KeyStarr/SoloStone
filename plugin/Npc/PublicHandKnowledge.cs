@@ -51,7 +51,7 @@ internal static class PublicHandKnowledge
             string id = null, opaqueQuest = null;
             if (hand.EntryKind == HistoryHandEntryKind.Generated && quests.TryGetValue(hand.SourceId, out string quest)) {
                 var recipe = QuestValue.For(quest);
-                if (recipe != null && recipe.Reward != "TLC_426e") {
+                if (recipe != null && QuestValue.IsGuaranteedHandReward(recipe.Reward)) {
                     id = recipe.Reward;
                     if (id == "ICC_828t") opaqueQuest = quest;
                 }
