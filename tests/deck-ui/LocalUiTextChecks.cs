@@ -26,6 +26,7 @@ internal static class LocalUiTextChecks
         CheckHelpControls(check);
         CheckReportText(check, english);
         CheckCreditsControls(check, english, Read(prefix + "zhCN.json"));
+        CheckTrackerText(check);
         var files = assembly.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
         check(files.Contains(prefix + "zhCN.json"), "Chinese translations are embedded");
         foreach (string file in files)
@@ -319,6 +320,36 @@ internal static class LocalUiTextChecks
         }
         check(alphaChanged == 0 && outerChanged == 0 && greenPixels > 400 && darkPixels > 200 && asymPixels == 0,
             $"BugButtonIcon draws symmetric emerald beetle inside hole without touching outer frame or alpha (green={greenPixels}, dark={darkPixels}, outer={outerChanged}, alpha={alphaChanged}, asym={asymPixels})");
+    }
+
+    // The match trackers' lines: the English wording, then the same lines from the Chinese table.
+    private static void CheckTrackerText(Action<bool, string> check)
+    {
+        check(TrackerText.Deck == "Deck" && TrackerText.Opponent == "Opponent" && TrackerText.UnknownCard == "Unknown card"
+            && TrackerText.NoCardsSeen == "No cards seen yet" && TrackerText.Created == "Created", "English tracker labels");
+        check(TrackerText.StatsColumns.SequenceEqual(new[] { "Mulligan", "Drawn", "Played" }), "English tracker stats columns");
+        check(TrackerText.Counts(1, 25) == "1 card in hand  ·  25 in deck" && TrackerText.Counts(4, 0) == "4 cards in hand  ·  0 in deck",
+            "English tracker counts");
+        check(TrackerText.LeftUnseen(1) == "1 card left unseen" && TrackerText.LeftUnseen(2) == "2 cards left unseen", "English unseen cards");
+        check(TrackerText.WinRates(0, "S") == "Win rates start with your next game"
+            && TrackerText.WinRates(1, "S") == "Win rates over 1 game (S hides them)"
+            && TrackerText.WinRates(12, "S") == "Win rates over 12 games (S hides them)", "English win rate note");
+        check(TrackerText.NoGames == "No games yet"
+            && TrackerText.Against("Mage", 3, 1) == "vs Mage 3–1" && TrackerText.Against("", 3, 1) == null, "English deck record");
+        check(TrackerText.Kept(0, 0) == "Kept: never offered" && TrackerText.Kept(3, 5) == "Kept 3 of 5"
+            && TrackerText.MulliganWinRate("63%") == "Mulligan win rate 63%", "English mulligan guide");
+
+        LocalUiText.LocaleProvider = () => "zhCN";
+        try
+        {
+            check(TrackerText.Deck == "套牌" && TrackerText.Opponent == "对手" && TrackerText.UnknownCard == "未知卡牌"
+                && TrackerText.NoCardsSeen == "尚未看到卡牌" && TrackerText.Created == "衍生牌", "Chinese tracker labels");
+            check(TrackerText.StatsColumns.SequenceEqual(new[] { "起手", "抽到", "打出" }), "Chinese tracker stats columns");
+            check(TrackerText.Counts(1, 25) == "手牌 1 张  ·  牌库 25 张", "Chinese tracker counts");
+            check(TrackerText.WinRates(12, "S").Contains("12") && TrackerText.WinRates(12, "S").Contains("S"), "Chinese win rate note keeps its values");
+            check(TrackerText.Against("法师", 3, 1) == "对阵法师 3–1" && TrackerText.Kept(3, 5) == "5 次中保留 3 次", "Chinese record and mulligan guide");
+        }
+        finally { LocalUiText.LocaleProvider = null; }
     }
 
     private static void CheckCreditsControls(Action<bool, string> check, Dictionary<string, string> english, Dictionary<string, string> chinese)

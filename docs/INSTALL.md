@@ -208,7 +208,11 @@ The settings are saved in `BepInEx\config\solostone.plugin.cfg` in the copy.
 The game starts in English, or in a language your copy has if it has no English files. With Simplified Chinese
 (zhCN), the Change Profile and Report Bug buttons, save picker, save creation, Sandbox, Pace, NPC Difficulty
 and issue report screens use Chinese. This also covers the SoloStone Options and Tracker Options panels and the
-Help popup with the Discord invite. Other menus and the card text described under "Known issues" may remain in English.
+Help popup with the Discord invite, and the lines of the Deck Tracker, Opponent Tracker and Mulligan Guide. Other
+menus and the card text described under "Known issues" may remain in English.
+
+In every language, both trackers show card and class names, and the Attack Counter its label, as the game writes them.
+A card the game has no name for keeps its English one.
 
 To switch, open **Options**, then **SoloStone Options**, and press **Language: <name>**. It offers the next language
 your copy has files for; with only one, pressing it explains how to add another. The change applies the next time you

@@ -121,7 +121,6 @@ static partial class Program
 
         Check(DeckStatsText.Rate(0,0)=="–" && DeckStatsText.Rate(1,3)=="33%" && DeckStatsText.Rate(2,3)=="67%" && DeckStatsText.Rate(1,2)=="50%","rates are whole percents, a dash with no games");
         Check(DeckStatsText.Record(0,0)=="No games yet" && DeckStatsText.Record(12,7)=="12–7 · 63%","the record line");
-        Check(DeckStatsText.Against("DEMONHUNTER",new[]{3,1})=="vs Demon Hunter 3–1" && DeckStatsText.Against(null,new[]{1,1})==null,"the class record");
         Check(DeckStatsText.ClassName("DEATHKNIGHT")=="Death Knight" && DeckStatsText.ClassName("MAGE")=="Mage","class names as the game writes them");
         var even=DeckStatsText.Shade(1,2); var good=DeckStatsText.Shade(7,10); var bad=DeckStatsText.Shade(3,10);
         Check(even.All(c=>Math.Abs(c-1f)<.001f) && good[1]>good[0] && bad[0]>bad[1],"50% is white, above is green, below is red");

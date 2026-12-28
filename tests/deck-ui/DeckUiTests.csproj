@@ -6,6 +6,7 @@
     <Compile Include="../../plugin/LocalUiText.cs" Link="LocalUiText.cs" />
     <Compile Include="../../plugin/ProfileMenuRules.cs" Link="ProfileMenuRules.cs" />
     <Compile Include="../../plugin/SaveMenuText.cs" Link="SaveMenuText.cs" />
+    <Compile Include="../../plugin/TrackerText.cs" Link="TrackerText.cs" />
     <Compile Include="../../plugin/DeckGeometry.cs" Link="DeckGeometry.cs" />
     <Compile Include="../../plugin/PackFlipPolicy.cs" Link="PackFlipPolicy.cs" />
     <Compile Include="../../plugin/ButtonChromeRules.cs" Link="ButtonChromeRules.cs" />

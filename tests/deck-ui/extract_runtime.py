@@ -56,13 +56,13 @@ with Path(sys.argv[1]).open("a") as output:
         ("ClientBridge", ("RecoverSpecialMatchStart", "ReleaseMatch")),
         ("NativeRunModes", ("IsStarting", "InterruptFight", "GiveUpFight", "ResetFight")),
         ("NativeCoopMode", ("OwnsMatch", "RecoverStartFailure", "UpdateStartRecovery", "Leave", "TrySettleCoopWin")),
-        ("NativeMatchTracker", ("Tick",)),
+        ("NativeMatchTracker", ("Tick", "ClientName")),
     ):
         source = (plugin / (name + ".cs")).read_text()
         output.write(f"private static partial class {name} {{\n")
         for method in methods:
             declaration = re.search(
-                r"^    (?:private|internal) static (?:bool|void) " + method
+                r"^    (?:private|internal) static (?:bool|void|string) " + method
                 + r"\([^\n]*\)(?: =>.*?;|\n    \{.*?^    })", source, re.M | re.S)
             if declaration is None:
                 raise ValueError(f"Missing production match method: {name}.{method}")
