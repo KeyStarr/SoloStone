@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "libraryVersion": 2,
+  "libraryVersion": 3,
   "activeMeta": "wild",
   "decks": [
     {
@@ -2691,7 +2691,7 @@
     },
     {
       "id": "npc-wild-xl-blood-dk",
-      "version": 1,
+      "version": 2,
       "name": "XL Renathal Blood Control DK",
       "hero": "HERO_11",
       "class": "DEATHKNIGHT",
@@ -2774,23 +2774,11 @@
           "count": 2
         },
         {
-          "id": "BOT_548",
-          "count": 1
-        },
-        {
           "id": "FP1_030",
           "count": 1
         },
         {
-          "id": "RLK_067",
-          "count": 2
-        },
-        {
           "id": "RLK_071",
-          "count": 1
-        },
-        {
-          "id": "CORE_RLK_706",
           "count": 1
         },
         {
@@ -2802,8 +2790,64 @@
           "count": 2
         },
         {
-          "id": "CORE_RLK_506",
-          "count": 2
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
         }
       ]
     },
@@ -2903,7 +2947,7 @@
     },
     {
       "id": "npc-wild-xl-reno-cariel-paladin",
-      "version": 1,
+      "version": 2,
       "name": "XL Renathal Reno Cariel Paladin",
       "hero": "HERO_04",
       "class": "PALADIN",
@@ -2978,10 +3022,6 @@
           "count": 1
         },
         {
-          "id": "TRL_308",
-          "count": 1
-        },
-        {
           "id": "LOE_077",
           "count": 1
         },
@@ -2990,19 +3030,7 @@
           "count": 1
         },
         {
-          "id": "UNG_928",
-          "count": 1
-        },
-        {
-          "id": "EX1_050",
-          "count": 1
-        },
-        {
           "id": "LOOT_093",
-          "count": 1
-        },
-        {
-          "id": "LOE_017",
           "count": 1
         },
         {
@@ -3011,10 +3039,6 @@
         },
         {
           "id": "BOT_312",
-          "count": 1
-        },
-        {
-          "id": "BOT_548",
           "count": 1
         },
         {
@@ -3030,10 +3054,6 @@
           "count": 1
         },
         {
-          "id": "BRM_028",
-          "count": 1
-        },
-        {
           "id": "LOE_011",
           "count": 1
         },
@@ -3043,10 +3063,6 @@
         },
         {
           "id": "LOOT_516",
-          "count": 1
-        },
-        {
-          "id": "GVG_110",
           "count": 1
         },
         {
@@ -3066,20 +3082,84 @@
           "count": 1
         },
         {
-          "id": "GVG_113",
-          "count": 1
-        },
-        {
-          "id": "DMF_002",
-          "count": 1
-        },
-        {
-          "id": "OG_133",
-          "count": 1
-        },
-        {
           "id": "EX1_561",
           "count": 1
+        },
+        {
+          "id": "VAC_507",
+          "count": 1
+        },
+        {
+          "id": "VAC_460",
+          "count": 1
+        },
+        {
+          "id": "VAC_330",
+          "count": 1
+        },
+        {
+          "id": "TTN_858",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "VAC_955",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
         }
       ]
     },
@@ -3175,7 +3255,7 @@
     },
     {
       "id": "npc-wild-xl-reno-shudderwock-shaman",
-      "version": 1,
+      "version": 2,
       "name": "XL Renathal Shudderwock Reno",
       "hero": "HERO_02",
       "class": "SHAMAN",
@@ -3193,14 +3273,6 @@
         ]
       },
       "cards": [
-        {
-          "id": "LOE_018",
-          "count": 1
-        },
-        {
-          "id": "UNG_809",
-          "count": 1
-        },
         {
           "id": "TSC_908",
           "count": 1
@@ -3222,26 +3294,6 @@
           "count": 1
         },
         {
-          "id": "KAR_073",
-          "count": 1
-        },
-        {
-          "id": "GVG_038",
-          "count": 1
-        },
-        {
-          "id": "AT_052",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_012",
-          "count": 1
-        },
-        {
-          "id": "REV_018",
-          "count": 1
-        },
-        {
           "id": "CORE_EX1_259",
           "count": 1
         },
@@ -3251,18 +3303,6 @@
         },
         {
           "id": "LOE_077",
-          "count": 1
-        },
-        {
-          "id": "UNG_072",
-          "count": 1
-        },
-        {
-          "id": "UNG_928",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_007",
           "count": 1
         },
         {
@@ -3278,35 +3318,11 @@
           "count": 1
         },
         {
-          "id": "AT_047",
-          "count": 1
-        },
-        {
-          "id": "OG_024",
-          "count": 1
-        },
-        {
           "id": "FP1_030",
           "count": 1
         },
         {
-          "id": "BOT_548",
-          "count": 1
-        },
-        {
-          "id": "FP1_012",
-          "count": 1
-        },
-        {
-          "id": "GVG_069",
-          "count": 1
-        },
-        {
           "id": "ICC_481",
-          "count": 1
-        },
-        {
-          "id": "BRM_028",
           "count": 1
         },
         {
@@ -3326,10 +3342,6 @@
           "count": 1
         },
         {
-          "id": "GVG_110",
-          "count": 1
-        },
-        {
           "id": "WW_0700",
           "count": 1
         },
@@ -3338,26 +3350,130 @@
           "count": 1
         },
         {
-          "id": "DAL_047",
-          "count": 1
-        },
-        {
           "id": "GIL_820",
           "count": 1
         },
         {
-          "id": "DMF_002",
+          "id": "WORK_013",
           "count": 1
         },
         {
-          "id": "OG_133",
+          "id": "VAC_408",
           "count": 1
+        },
+        {
+          "id": "VAC_409",
+          "count": 1
+        },
+        {
+          "id": "TOY_501",
+          "count": 1
+        },
+        {
+          "id": "TTN_800",
+          "count": 1
+        },
+        {
+          "id": "WW_010",
+          "count": 1
+        },
+        {
+          "id": "NX2_009",
+          "count": 1
+        },
+        {
+          "id": "DED_509",
+          "count": 1
+        },
+        {
+          "id": "AV_266",
+          "count": 1
+        },
+        {
+          "id": "TOY_500",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
+          "count": 1
+        },
+        {
+          "id": "DAL_726",
+          "count": 1
+        },
+        {
+          "id": "TID_004",
+          "count": 1
+        },
+        {
+          "id": "AV_260",
+          "count": 1
+        },
+        {
+          "id": "YOP_032",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t6",
+              "count": 1
+            }
+          ]
         }
       ]
     },
     {
       "id": "npc-wild-xl-guff-ramp-druid",
-      "version": 1,
+      "version": 2,
       "name": "XL Renathal Guff Ramp Druid",
       "hero": "HERO_06",
       "class": "DRUID",
@@ -3380,47 +3496,27 @@
           "count": 2
         },
         {
-          "id": "CFM_602",
+          "id": "TSC_654",
           "count": 2
         },
         {
-          "id": "DED_002",
+          "id": "CORE_EX1_169",
           "count": 2
         },
         {
-          "id": "CORE_EX1_154",
+          "id": "SCH_427",
           "count": 2
         },
         {
-          "id": "RLK_222",
-          "count": 1
-        },
-        {
-          "id": "CORE_CFM_790",
+          "id": "VAC_508",
           "count": 2
         },
         {
-          "id": "TSC_908",
-          "count": 1
-        },
-        {
-          "id": "REV_018",
-          "count": 1
-        },
-        {
-          "id": "LOE_077",
-          "count": 1
-        },
-        {
-          "id": "CFM_713",
+          "id": "BOT_054",
           "count": 2
         },
         {
-          "id": "UNG_928",
-          "count": 2
-        },
-        {
-          "id": "LOOT_054",
+          "id": "VAC_949",
           "count": 2
         },
         {
@@ -3428,7 +3524,59 @@
           "count": 2
         },
         {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
           "id": "AV_205",
+          "count": 1
+        },
+        {
+          "id": "LOOT_054",
+          "count": 2
+        },
+        {
+          "id": "ICC_054",
+          "count": 2
+        },
+        {
+          "id": "VAC_907",
+          "count": 2
+        },
+        {
+          "id": "VAC_948",
+          "count": 2
+        },
+        {
+          "id": "ONY_021",
+          "count": 2
+        },
+        {
+          "id": "TTN_903",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
           "count": 1
         },
         {
@@ -3436,7 +3584,7 @@
           "count": 2
         },
         {
-          "id": "BOT_548",
+          "id": "WC_030",
           "count": 1
         },
         {
@@ -3444,48 +3592,44 @@
           "count": 1
         },
         {
-          "id": "ICC_054",
-          "count": 2
-        },
-        {
-          "id": "LOOT_516",
+          "id": "CFM_790",
           "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
         },
         {
-          "id": "ICC_832",
-          "count": 1
-        },
-        {
-          "id": "WC_030",
-          "count": 1
-        },
-        {
-          "id": "GVG_110",
-          "count": 1
-        },
-        {
-          "id": "GVG_113",
-          "count": 1
-        },
-        {
-          "id": "OG_133",
-          "count": 1
-        },
-        {
-          "id": "DMF_002",
-          "count": 1
-        },
-        {
-          "id": "EX1_561",
-          "count": 1
-        },
-        {
-          "id": "ICC_085",
-          "count": 2
-        },
-        {
-          "id": "OG_042",
-          "count": 1
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
         }
       ]
     },
@@ -3863,20 +4007,20 @@
     },
     {
       "id": "npc-wild-xl-reno-rokara-warrior",
-      "version": 1,
-      "name": "XL Renathal Reno Control Warrior",
+      "version": 2,
+      "name": "XL Renathal Hamm Reno Warrior",
       "hero": "HERO_01",
       "class": "WARRIOR",
       "origin": "recipe:wild-xl-reno-warrior",
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 4,
         "bands": [
-          "gold",
+          "diamond",
           "legend"
         ]
       },
@@ -3886,15 +4030,7 @@
           "count": 1
         },
         {
-          "id": "GIL_580",
-          "count": 1
-        },
-        {
           "id": "CORE_CS2_108",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_391",
           "count": 1
         },
         {
@@ -3902,15 +4038,7 @@
           "count": 1
         },
         {
-          "id": "EX1_402",
-          "count": 1
-        },
-        {
           "id": "CORE_EX1_606",
-          "count": 1
-        },
-        {
-          "id": "GIL_654",
           "count": 1
         },
         {
@@ -3930,59 +4058,7 @@
           "count": 1
         },
         {
-          "id": "LOOT_364",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_007",
-          "count": 1
-        },
-        {
           "id": "LOE_077",
-          "count": 1
-        },
-        {
-          "id": "UNG_072",
-          "count": 1
-        },
-        {
-          "id": "UNG_928",
-          "count": 1
-        },
-        {
-          "id": "CORE_OG_149",
-          "count": 1
-        },
-        {
-          "id": "FP1_021",
-          "count": 1
-        },
-        {
-          "id": "ICC_064",
-          "count": 1
-        },
-        {
-          "id": "GIL_803",
-          "count": 1
-        },
-        {
-          "id": "DAL_008",
-          "count": 1
-        },
-        {
-          "id": "EX1_407",
-          "count": 1
-        },
-        {
-          "id": "BOT_104",
-          "count": 1
-        },
-        {
-          "id": "BOT_406",
-          "count": 1
-        },
-        {
-          "id": "BOT_548",
           "count": 1
         },
         {
@@ -3990,11 +4066,7 @@
           "count": 1
         },
         {
-          "id": "GIL_547",
-          "count": 1
-        },
-        {
-          "id": "CFM_756",
+          "id": "EX1_407",
           "count": 1
         },
         {
@@ -4002,27 +4074,7 @@
           "count": 1
         },
         {
-          "id": "GVG_053",
-          "count": 1
-        },
-        {
-          "id": "BOT_218",
-          "count": 1
-        },
-        {
-          "id": "LOOT_516",
-          "count": 1
-        },
-        {
-          "id": "AV_202",
-          "count": 1
-        },
-        {
           "id": "WC_030",
-          "count": 1
-        },
-        {
-          "id": "GVG_110",
           "count": 1
         },
         {
@@ -4030,7 +4082,7 @@
           "count": 1
         },
         {
-          "id": "GVG_113",
+          "id": "AV_202",
           "count": 1
         },
         {
@@ -4038,8 +4090,136 @@
           "count": 1
         },
         {
-          "id": "DMF_002",
+          "id": "VAC_340",
           "count": 1
+        },
+        {
+          "id": "VAC_949",
+          "count": 1
+        },
+        {
+          "id": "VAC_948",
+          "count": 1
+        },
+        {
+          "id": "VAC_907",
+          "count": 1
+        },
+        {
+          "id": "VAC_518",
+          "count": 1
+        },
+        {
+          "id": "VAC_508",
+          "count": 1
+        },
+        {
+          "id": "DEEP_020",
+          "count": 1
+        },
+        {
+          "id": "WW_372",
+          "count": 1
+        },
+        {
+          "id": "TTN_811",
+          "count": 1
+        },
+        {
+          "id": "TTN_415",
+          "count": 1
+        },
+        {
+          "id": "YOG_502",
+          "count": 1
+        },
+        {
+          "id": "BT_117",
+          "count": 1
+        },
+        {
+          "id": "AV_108",
+          "count": 1
+        },
+        {
+          "id": "TTN_470",
+          "count": 1
+        },
+        {
+          "id": "TTN_753",
+          "count": 1
+        },
+        {
+          "id": "TOY_907",
+          "count": 1
+        },
+        {
+          "id": "SW_094",
+          "count": 1
+        },
+        {
+          "id": "TSC_940",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
+          "count": 1
+        },
+        {
+          "id": "YOD_022",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
         }
       ]
     },
@@ -4241,7 +4421,7 @@
     },
     {
       "id": "npc-wild-xl-reno-dawngrasp-mage",
-      "version": 1,
+      "version": 2,
       "name": "XL Renathal Reno Hero Mage",
       "hero": "HERO_08",
       "class": "MAGE",
@@ -4268,27 +4448,11 @@
           "count": 1
         },
         {
-          "id": "LOOT_231",
-          "count": 1
-        },
-        {
           "id": "TSC_908",
           "count": 1
         },
         {
           "id": "CORE_CS2_024",
-          "count": 1
-        },
-        {
-          "id": "UNG_941",
-          "count": 1
-        },
-        {
-          "id": "GVG_001",
-          "count": 1
-        },
-        {
-          "id": "FP1_004",
           "count": 1
         },
         {
@@ -4304,14 +4468,6 @@
           "count": 1
         },
         {
-          "id": "CORE_NEW1_021",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_012",
-          "count": 1
-        },
-        {
           "id": "REV_018",
           "count": 1
         },
@@ -4324,7 +4480,7 @@
           "count": 1
         },
         {
-          "id": "BT_003",
+          "id": "ULD_726",
           "count": 1
         },
         {
@@ -4336,10 +4492,6 @@
           "count": 1
         },
         {
-          "id": "EX1_612",
-          "count": 1
-        },
-        {
           "id": "LOE_077",
           "count": 1
         },
@@ -4348,23 +4500,7 @@
           "count": 1
         },
         {
-          "id": "BT_002",
-          "count": 1
-        },
-        {
-          "id": "DAL_558",
-          "count": 1
-        },
-        {
           "id": "FP1_030",
-          "count": 1
-        },
-        {
-          "id": "BOT_548",
-          "count": 1
-        },
-        {
-          "id": "FP1_012",
           "count": 1
         },
         {
@@ -4392,19 +4528,11 @@
           "count": 1
         },
         {
-          "id": "TRL_316",
-          "count": 1
-        },
-        {
           "id": "WC_030",
           "count": 1
         },
         {
           "id": "WW_0700",
-          "count": 1
-        },
-        {
-          "id": "DAL_609",
           "count": 1
         },
         {
@@ -4416,8 +4544,96 @@
           "count": 1
         },
         {
-          "id": "YOD_009",
+          "id": "RLK_803",
           "count": 1
+        },
+        {
+          "id": "TSC_087",
+          "count": 1
+        },
+        {
+          "id": "REV_504",
+          "count": 1
+        },
+        {
+          "id": "ETC_532",
+          "count": 1
+        },
+        {
+          "id": "ETC_205",
+          "count": 1
+        },
+        {
+          "id": "BAR_748",
+          "count": 1
+        },
+        {
+          "id": "SCH_352",
+          "count": 1
+        },
+        {
+          "id": "TTN_075",
+          "count": 1
+        },
+        {
+          "id": "WON_040",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
         }
       ]
     },
@@ -4513,7 +4729,7 @@
     },
     {
       "id": "npc-wild-xl-reno-tamsin-warlock",
-      "version": 1,
+      "version": 2,
       "name": "XL Renathal Reno Tamsin Warlock",
       "hero": "HERO_07",
       "class": "WARLOCK",
@@ -4560,14 +4776,6 @@
           "count": 1
         },
         {
-          "id": "CORE_NEW1_021",
-          "count": 1
-        },
-        {
-          "id": "DAL_606",
-          "count": 1
-        },
-        {
           "id": "REV_018",
           "count": 1
         },
@@ -4576,23 +4784,7 @@
           "count": 1
         },
         {
-          "id": "BT_307",
-          "count": 1
-        },
-        {
           "id": "LOE_077",
-          "count": 1
-        },
-        {
-          "id": "UNG_072",
-          "count": 1
-        },
-        {
-          "id": "UNG_928",
-          "count": 1
-        },
-        {
-          "id": "CAP_405",
           "count": 1
         },
         {
@@ -4604,39 +4796,7 @@
           "count": 1
         },
         {
-          "id": "DAL_558",
-          "count": 1
-        },
-        {
-          "id": "LOOT_420",
-          "count": 1
-        },
-        {
           "id": "FP1_030",
-          "count": 1
-        },
-        {
-          "id": "BOT_548",
-          "count": 1
-        },
-        {
-          "id": "FP1_012",
-          "count": 1
-        },
-        {
-          "id": "GVG_069",
-          "count": 1
-        },
-        {
-          "id": "LOOT_161",
-          "count": 1
-        },
-        {
-          "id": "BRM_028",
-          "count": 1
-        },
-        {
-          "id": "AV_316",
           "count": 1
         },
         {
@@ -4648,15 +4808,7 @@
           "count": 1
         },
         {
-          "id": "DAL_422",
-          "count": 1
-        },
-        {
           "id": "WC_030",
-          "count": 1
-        },
-        {
-          "id": "GVG_110",
           "count": 1
         },
         {
@@ -4668,19 +4820,7 @@
           "count": 1
         },
         {
-          "id": "GVG_113",
-          "count": 1
-        },
-        {
           "id": "CORE_LOOT_368",
-          "count": 1
-        },
-        {
-          "id": "DMF_002",
-          "count": 1
-        },
-        {
-          "id": "EX1_561",
           "count": 1
         },
         {
@@ -4688,8 +4828,120 @@
           "count": 1
         },
         {
-          "id": "OG_133",
+          "id": "AV_316",
           "count": 1
+        },
+        {
+          "id": "EX1_561",
+          "count": 1
+        },
+        {
+          "id": "TTN_960",
+          "count": 1
+        },
+        {
+          "id": "TTN_487",
+          "count": 1
+        },
+        {
+          "id": "ETC_085",
+          "count": 1
+        },
+        {
+          "id": "MIS_027",
+          "count": 1
+        },
+        {
+          "id": "VAC_951",
+          "count": 1
+        },
+        {
+          "id": "ULD_717",
+          "count": 1
+        },
+        {
+          "id": "WORK_007",
+          "count": 1
+        },
+        {
+          "id": "YOP_033",
+          "count": 1
+        },
+        {
+          "id": "VAC_941",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
+          "count": 1
+        },
+        {
+          "id": "LOOT_420",
+          "count": 1
+        },
+        {
+          "id": "BOT_222",
+          "count": 1
+        },
+        {
+          "id": "SCH_312",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
         }
       ]
     },
@@ -11174,6 +11426,2239 @@
         {
           "id": "AV_202",
           "count": 1
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-buttons-plague-dk",
+      "version": 2,
+      "name": "Buttons XL Plague Rainbow DK",
+      "hero": "HERO_11",
+      "class": "DEATHKNIGHT",
+      "origin": "recipe:npc-wild-buttons-plague-dk",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "control",
+        "powerTier": 2,
+        "pilotDifficulty": 3,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "gold",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "RLK_034",
+          "count": 2
+        },
+        {
+          "id": "TTN_454",
+          "count": 2
+        },
+        {
+          "id": "RLK_087",
+          "count": 2
+        },
+        {
+          "id": "TTN_455",
+          "count": 2
+        },
+        {
+          "id": "TTN_850",
+          "count": 1
+        },
+        {
+          "id": "WW_368",
+          "count": 2
+        },
+        {
+          "id": "YOG_512",
+          "count": 2
+        },
+        {
+          "id": "TOY_826",
+          "count": 2
+        },
+        {
+          "id": "DEEP_017",
+          "count": 2
+        },
+        {
+          "id": "DEEP_016",
+          "count": 2
+        },
+        {
+          "id": "WW_357",
+          "count": 1
+        },
+        {
+          "id": "WW_373",
+          "count": 1
+        },
+        {
+          "id": "TOY_829",
+          "count": 1
+        },
+        {
+          "id": "TTN_737",
+          "count": 1
+        },
+        {
+          "id": "RLK_708",
+          "count": 2
+        },
+        {
+          "id": "TTN_459",
+          "count": 2
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "VAC_437",
+          "count": 1
+        },
+        {
+          "id": "VAC_323",
+          "count": 2
+        },
+        {
+          "id": "VAC_305",
+          "count": 2
+        },
+        {
+          "id": "VAC_301",
+          "count": 1
+        },
+        {
+          "id": "WORK_030",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-zerg-dk",
+      "version": 2,
+      "name": "Kerrigan Zerg Swarm DK",
+      "hero": "HERO_11",
+      "class": "DEATHKNIGHT",
+      "origin": "recipe:npc-wild-zerg-dk",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "aggro",
+        "powerTier": 2,
+        "pilotDifficulty": 2,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "silver",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SC_000",
+          "count": 2
+        },
+        {
+          "id": "SC_001",
+          "count": 2
+        },
+        {
+          "id": "SC_010",
+          "count": 2
+        },
+        {
+          "id": "ETC_424",
+          "count": 2
+        },
+        {
+          "id": "RLK_503",
+          "count": 2
+        },
+        {
+          "id": "DEEP_017",
+          "count": 2
+        },
+        {
+          "id": "VAC_436",
+          "count": 2
+        },
+        {
+          "id": "VAC_514",
+          "count": 2
+        },
+        {
+          "id": "SC_002",
+          "count": 2
+        },
+        {
+          "id": "SC_003",
+          "count": 2
+        },
+        {
+          "id": "SC_015",
+          "count": 2
+        },
+        {
+          "id": "SC_018",
+          "count": 2
+        },
+        {
+          "id": "RLK_121",
+          "count": 2
+        },
+        {
+          "id": "RLK_707",
+          "count": 2
+        },
+        {
+          "id": "SC_004",
+          "count": 1
+        },
+        {
+          "id": "RLK_085",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-aranna-quest-dh",
+      "version": 2,
+      "name": "Aranna Questline DH",
+      "hero": "HERO_10",
+      "class": "DEMONHUNTER",
+      "origin": "recipe:npc-wild-aranna-quest-dh",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "tempo",
+        "powerTier": 1,
+        "pilotDifficulty": 4,
+        "annoyance": 3,
+        "fun": 5,
+        "bands": [
+          "gold",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SW_039",
+          "count": 1
+        },
+        {
+          "id": "VAC_501",
+          "count": 1
+        },
+        {
+          "id": "VAC_419",
+          "count": 2
+        },
+        {
+          "id": "VAC_404",
+          "count": 2
+        },
+        {
+          "id": "VAC_414",
+          "count": 2
+        },
+        {
+          "id": "VAC_512",
+          "count": 2
+        },
+        {
+          "id": "VAC_418",
+          "count": 2
+        },
+        {
+          "id": "REV_507",
+          "count": 2
+        },
+        {
+          "id": "BT_491",
+          "count": 2
+        },
+        {
+          "id": "DED_506",
+          "count": 2
+        },
+        {
+          "id": "YOG_401",
+          "count": 2
+        },
+        {
+          "id": "SCH_356",
+          "count": 2
+        },
+        {
+          "id": "BAR_328",
+          "count": 2
+        },
+        {
+          "id": "BT_035",
+          "count": 2
+        },
+        {
+          "id": "GDB_110",
+          "count": 2
+        },
+        {
+          "id": "SW_043",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-starship-dh",
+      "version": 2,
+      "name": "Exodar Starship DH",
+      "hero": "HERO_10",
+      "class": "DEMONHUNTER",
+      "origin": "recipe:npc-wild-starship-dh",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "control",
+        "powerTier": 3,
+        "pilotDifficulty": 3,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "bronze",
+          "diamond"
+        ]
+      },
+      "cards": [
+        {
+          "id": "YOP_001",
+          "count": 2
+        },
+        {
+          "id": "ETC_394",
+          "count": 2
+        },
+        {
+          "id": "RLK_209",
+          "count": 2
+        },
+        {
+          "id": "GDB_110",
+          "count": 2
+        },
+        {
+          "id": "BT_035",
+          "count": 2
+        },
+        {
+          "id": "BT_491",
+          "count": 2
+        },
+        {
+          "id": "GDB_105",
+          "count": 2
+        },
+        {
+          "id": "MIS_102",
+          "count": 2
+        },
+        {
+          "id": "GDB_474",
+          "count": 2
+        },
+        {
+          "id": "GDB_902",
+          "count": 2
+        },
+        {
+          "id": "GDB_100",
+          "count": 2
+        },
+        {
+          "id": "EDR_891",
+          "count": 2
+        },
+        {
+          "id": "BT_801",
+          "count": 2
+        },
+        {
+          "id": "GDB_120",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "AV_204",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t8",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-xl-dungar-druid",
+      "version": 2,
+      "name": "XL Dungar Ramp Druid",
+      "hero": "HERO_06",
+      "class": "DRUID",
+      "origin": "recipe:npc-wild-xl-dungar-druid",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "control",
+        "powerTier": 1,
+        "pilotDifficulty": 3,
+        "annoyance": 3,
+        "fun": 5,
+        "bands": [
+          "platinum",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "TSC_654",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_169",
+          "count": 2
+        },
+        {
+          "id": "SCH_427",
+          "count": 2
+        },
+        {
+          "id": "BOT_054",
+          "count": 2
+        },
+        {
+          "id": "VAC_508",
+          "count": 2
+        },
+        {
+          "id": "VAC_949",
+          "count": 2
+        },
+        {
+          "id": "LOOT_051",
+          "count": 2
+        },
+        {
+          "id": "CORE_OG_047",
+          "count": 2
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "AV_205",
+          "count": 1
+        },
+        {
+          "id": "LOOT_054",
+          "count": 2
+        },
+        {
+          "id": "ICC_054",
+          "count": 2
+        },
+        {
+          "id": "VAC_907",
+          "count": 2
+        },
+        {
+          "id": "VAC_948",
+          "count": 2
+        },
+        {
+          "id": "ONY_021",
+          "count": 2
+        },
+        {
+          "id": "WORK_043",
+          "count": 1
+        },
+        {
+          "id": "TTN_903",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "WW_822",
+          "count": 2
+        },
+        {
+          "id": "WW_819",
+          "count": 2
+        },
+        {
+          "id": "WW_826",
+          "count": 2
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-imbue-druid",
+      "version": 2,
+      "name": "Hamuul Imbue Nature Druid",
+      "hero": "HERO_06",
+      "class": "DRUID",
+      "origin": "recipe:npc-wild-imbue-druid",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "midrange",
+        "powerTier": 2,
+        "pilotDifficulty": 2,
+        "annoyance": 1,
+        "fun": 5,
+        "bands": [
+          "silver",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EDR_845",
+          "count": 1
+        },
+        {
+          "id": "EDR_852",
+          "count": 2
+        },
+        {
+          "id": "EDR_800",
+          "count": 2
+        },
+        {
+          "id": "EDR_860",
+          "count": 2
+        },
+        {
+          "id": "EDR_888",
+          "count": 1
+        },
+        {
+          "id": "FIR_921",
+          "count": 2
+        },
+        {
+          "id": "TOY_528",
+          "count": 2
+        },
+        {
+          "id": "AT_080",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_169",
+          "count": 2
+        },
+        {
+          "id": "VAC_508",
+          "count": 2
+        },
+        {
+          "id": "CS2_013",
+          "count": 2
+        },
+        {
+          "id": "BOT_054",
+          "count": 2
+        },
+        {
+          "id": "EDR_273",
+          "count": 2
+        },
+        {
+          "id": "EDR_270",
+          "count": 1
+        },
+        {
+          "id": "ICC_054",
+          "count": 2
+        },
+        {
+          "id": "TTN_903",
+          "count": 1
+        },
+        {
+          "id": "AV_205",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-xl-reno-leoroxx-hunter",
+      "version": 2,
+      "name": "XL Reno Leoroxx Hunter",
+      "hero": "HERO_05",
+      "class": "HUNTER",
+      "origin": "recipe:npc-wild-xl-reno-leoroxx-hunter",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "midrange",
+        "powerTier": 1,
+        "pilotDifficulty": 3,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "gold",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "CORE_DS1_184",
+          "count": 1
+        },
+        {
+          "id": "EX1_544",
+          "count": 1
+        },
+        {
+          "id": "VAC_408",
+          "count": 1
+        },
+        {
+          "id": "VAC_409",
+          "count": 1
+        },
+        {
+          "id": "VAC_412",
+          "count": 1
+        },
+        {
+          "id": "VAC_960",
+          "count": 1
+        },
+        {
+          "id": "VAC_961",
+          "count": 1
+        },
+        {
+          "id": "VAC_413",
+          "count": 1
+        },
+        {
+          "id": "VAC_415",
+          "count": 1
+        },
+        {
+          "id": "VAC_416",
+          "count": 1
+        },
+        {
+          "id": "BT_214",
+          "count": 1
+        },
+        {
+          "id": "TOY_357",
+          "count": 1
+        },
+        {
+          "id": "TSC_950",
+          "count": 1
+        },
+        {
+          "id": "WW_815",
+          "count": 1
+        },
+        {
+          "id": "TTN_092",
+          "count": 1
+        },
+        {
+          "id": "TOY_351",
+          "count": 1
+        },
+        {
+          "id": "ICC_052",
+          "count": 1
+        },
+        {
+          "id": "JAM_005",
+          "count": 1
+        },
+        {
+          "id": "EDR_226",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
+          "count": 1
+        },
+        {
+          "id": "VAC_955",
+          "count": 1
+        },
+        {
+          "id": "VAC_702",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "ICC_828",
+          "count": 1
+        },
+        {
+          "id": "ULD_152",
+          "count": 1
+        },
+        {
+          "id": "BAR_033",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-imbue-mage",
+      "version": 2,
+      "name": "Imbue Reckless Mage",
+      "hero": "HERO_08",
+      "class": "MAGE",
+      "origin": "recipe:npc-wild-imbue-mage",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "tempo",
+        "powerTier": 2,
+        "pilotDifficulty": 2,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "silver",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EDR_871",
+          "count": 2
+        },
+        {
+          "id": "EDR_519",
+          "count": 2
+        },
+        {
+          "id": "EDR_852",
+          "count": 2
+        },
+        {
+          "id": "EDR_800",
+          "count": 2
+        },
+        {
+          "id": "EDR_860",
+          "count": 2
+        },
+        {
+          "id": "FIR_921",
+          "count": 2
+        },
+        {
+          "id": "BAR_544",
+          "count": 2
+        },
+        {
+          "id": "BAR_546",
+          "count": 2
+        },
+        {
+          "id": "BAR_547",
+          "count": 1
+        },
+        {
+          "id": "TOY_528",
+          "count": 2
+        },
+        {
+          "id": "AT_080",
+          "count": 2
+        },
+        {
+          "id": "EX1_295",
+          "count": 2
+        },
+        {
+          "id": "REV_504",
+          "count": 2
+        },
+        {
+          "id": "ULD_726",
+          "count": 2
+        },
+        {
+          "id": "AV_200",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t95",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t98",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t6",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-skyla-big-spell-mage",
+      "version": 2,
+      "name": "Skyla Big Spell Mage",
+      "hero": "HERO_08",
+      "class": "MAGE",
+      "origin": "recipe:npc-wild-skyla-big-spell-mage",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "tempo",
+        "powerTier": 2,
+        "pilotDifficulty": 3,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "gold",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "WORK_063",
+          "count": 1
+        },
+        {
+          "id": "VAC_460",
+          "count": 2
+        },
+        {
+          "id": "VAC_330",
+          "count": 2
+        },
+        {
+          "id": "VAC_464",
+          "count": 1
+        },
+        {
+          "id": "WORK_006",
+          "count": 2
+        },
+        {
+          "id": "AV_284",
+          "count": 1
+        },
+        {
+          "id": "WON_040",
+          "count": 2
+        },
+        {
+          "id": "TTN_075",
+          "count": 1
+        },
+        {
+          "id": "EX1_295",
+          "count": 2
+        },
+        {
+          "id": "REV_504",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_028",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_032",
+          "count": 2
+        },
+        {
+          "id": "ULD_726",
+          "count": 2
+        },
+        {
+          "id": "DAL_577",
+          "count": 2
+        },
+        {
+          "id": "ETC_205",
+          "count": 2
+        },
+        {
+          "id": "AV_200",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-lynessa-libram-paladin",
+      "version": 2,
+      "name": "Lynessa Tourist Paladin",
+      "hero": "HERO_04",
+      "class": "PALADIN",
+      "origin": "recipe:npc-wild-lynessa-libram-paladin",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "combo",
+        "powerTier": 2,
+        "pilotDifficulty": 4,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "platinum",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "VAC_916",
+          "count": 2
+        },
+        {
+          "id": "ICC_038",
+          "count": 2
+        },
+        {
+          "id": "BOT_909",
+          "count": 2
+        },
+        {
+          "id": "BT_292",
+          "count": 2
+        },
+        {
+          "id": "VAC_460",
+          "count": 2
+        },
+        {
+          "id": "MAW_016",
+          "count": 2
+        },
+        {
+          "id": "VAC_330",
+          "count": 2
+        },
+        {
+          "id": "MIS_709",
+          "count": 2
+        },
+        {
+          "id": "ETC_318",
+          "count": 2
+        },
+        {
+          "id": "TTN_908",
+          "count": 2
+        },
+        {
+          "id": "YOG_509",
+          "count": 2
+        },
+        {
+          "id": "VAC_507",
+          "count": 1
+        },
+        {
+          "id": "VAC_923",
+          "count": 1
+        },
+        {
+          "id": "WW_336",
+          "count": 2
+        },
+        {
+          "id": "TTN_858",
+          "count": 1
+        },
+        {
+          "id": "AV_206",
+          "count": 1
+        },
+        {
+          "id": "BAR_873",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-xl-voljin-reno-priest",
+      "version": 2,
+      "name": "XL Vol'jin Reno Shadow Priest",
+      "hero": "HERO_09",
+      "class": "PRIEST",
+      "origin": "recipe:npc-wild-xl-voljin-reno-priest",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "control",
+        "powerTier": 1,
+        "pilotDifficulty": 4,
+        "annoyance": 3,
+        "fun": 5,
+        "bands": [
+          "diamond",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "GVG_009",
+          "count": 1
+        },
+        {
+          "id": "SW_446",
+          "count": 1
+        },
+        {
+          "id": "VAC_419",
+          "count": 1
+        },
+        {
+          "id": "JAM_022",
+          "count": 1
+        },
+        {
+          "id": "NX2_019",
+          "count": 1
+        },
+        {
+          "id": "AV_324",
+          "count": 1
+        },
+        {
+          "id": "ICC_802",
+          "count": 1
+        },
+        {
+          "id": "CS3_028",
+          "count": 1
+        },
+        {
+          "id": "CFM_790",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "YOP_032",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "REV_290",
+          "count": 1
+        },
+        {
+          "id": "REV_253",
+          "count": 1
+        },
+        {
+          "id": "YOP_006",
+          "count": 1
+        },
+        {
+          "id": "CS3_013",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "SW_448",
+          "count": 1
+        },
+        {
+          "id": "CFM_020",
+          "count": 1
+        },
+        {
+          "id": "TRL_258",
+          "count": 1
+        },
+        {
+          "id": "TOY_383",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "LOOT_008",
+          "count": 1
+        },
+        {
+          "id": "TTN_429",
+          "count": 1
+        },
+        {
+          "id": "ICC_830",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_197",
+          "count": 1
+        },
+        {
+          "id": "UNG_029",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "VAC_957",
+          "count": 1
+        },
+        {
+          "id": "VAC_960",
+          "count": 1
+        },
+        {
+          "id": "VAC_412",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "SW_444",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-quest-priest",
+      "version": 2,
+      "name": "Reach Equilibrium Quest Priest",
+      "hero": "HERO_09",
+      "class": "PRIEST",
+      "origin": "recipe:npc-wild-quest-priest",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "control",
+        "powerTier": 3,
+        "pilotDifficulty": 3,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "silver",
+          "diamond"
+        ]
+      },
+      "cards": [
+        {
+          "id": "TLC_817",
+          "count": 1
+        },
+        {
+          "id": "CS3_028",
+          "count": 2
+        },
+        {
+          "id": "NX2_019",
+          "count": 2
+        },
+        {
+          "id": "VAC_419",
+          "count": 2
+        },
+        {
+          "id": "TTN_430",
+          "count": 2
+        },
+        {
+          "id": "YOP_006",
+          "count": 2
+        },
+        {
+          "id": "TRL_258",
+          "count": 2
+        },
+        {
+          "id": "LOOT_008",
+          "count": 2
+        },
+        {
+          "id": "TTN_429",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS1_130",
+          "count": 2
+        },
+        {
+          "id": "EX1_197",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS1_112",
+          "count": 2
+        },
+        {
+          "id": "VAC_414",
+          "count": 2
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-maestra-thief-rogue",
+      "version": 2,
+      "name": "Maestra Velarok Reno Rogue",
+      "hero": "HERO_03",
+      "class": "ROGUE",
+      "origin": "recipe:npc-wild-maestra-thief-rogue",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "tempo",
+        "powerTier": 2,
+        "pilotDifficulty": 4,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "gold",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EX1_144",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_145",
+          "count": 1
+        },
+        {
+          "id": "TSC_916",
+          "count": 1
+        },
+        {
+          "id": "TTN_922",
+          "count": 1
+        },
+        {
+          "id": "SCH_305",
+          "count": 1
+        },
+        {
+          "id": "DMF_515",
+          "count": 1
+        },
+        {
+          "id": "VAC_336",
+          "count": 1
+        },
+        {
+          "id": "VAC_951",
+          "count": 1
+        },
+        {
+          "id": "WORK_007",
+          "count": 1
+        },
+        {
+          "id": "WW_364",
+          "count": 1
+        },
+        {
+          "id": "GIL_598",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "BAR_552",
+          "count": 1
+        },
+        {
+          "id": "VAC_460",
+          "count": 1
+        },
+        {
+          "id": "VAC_464",
+          "count": 1
+        },
+        {
+          "id": "WORK_004",
+          "count": 1
+        },
+        {
+          "id": "VAC_700",
+          "count": 1
+        },
+        {
+          "id": "EX1_613",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-big-shaman",
+      "version": 2,
+      "name": "Muck Pools Big Shaman",
+      "hero": "HERO_02",
+      "class": "SHAMAN",
+      "origin": "recipe:npc-wild-big-shaman",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "midrange",
+        "powerTier": 1,
+        "pilotDifficulty": 2,
+        "annoyance": 3,
+        "fun": 5,
+        "bands": [
+          "platinum",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "REV_923",
+          "count": 2
+        },
+        {
+          "id": "CS2_038",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_259",
+          "count": 2
+        },
+        {
+          "id": "DAL_009",
+          "count": 2
+        },
+        {
+          "id": "TOY_500",
+          "count": 2
+        },
+        {
+          "id": "RLK_553",
+          "count": 2
+        },
+        {
+          "id": "BOT_099",
+          "count": 2
+        },
+        {
+          "id": "RLK_911",
+          "count": 2
+        },
+        {
+          "id": "REV_517",
+          "count": 2
+        },
+        {
+          "id": "RLK_551",
+          "count": 2
+        },
+        {
+          "id": "WW_382",
+          "count": 2
+        },
+        {
+          "id": "TSC_639",
+          "count": 1
+        },
+        {
+          "id": "TID_712",
+          "count": 1
+        },
+        {
+          "id": "TTN_800",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_246",
+          "count": 2
+        },
+        {
+          "id": "NX2_009",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-won-even-shaman",
+      "version": 2,
+      "name": "Totally Totems Even Shaman",
+      "hero": "HERO_02",
+      "class": "SHAMAN",
+      "origin": "recipe:npc-wild-won-even-shaman",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "aggro",
+        "powerTier": 1,
+        "pilotDifficulty": 1,
+        "annoyance": 2,
+        "fun": 4,
+        "bands": [
+          "gold",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "GIL_692",
+          "count": 1
+        },
+        {
+          "id": "WON_091",
+          "count": 2
+        },
+        {
+          "id": "REV_921",
+          "count": 1
+        },
+        {
+          "id": "REV_838",
+          "count": 2
+        },
+        {
+          "id": "REV_917",
+          "count": 2
+        },
+        {
+          "id": "TSC_922",
+          "count": 2
+        },
+        {
+          "id": "ULD_413",
+          "count": 2
+        },
+        {
+          "id": "OG_028",
+          "count": 2
+        },
+        {
+          "id": "CFM_696",
+          "count": 2
+        },
+        {
+          "id": "AT_052",
+          "count": 2
+        },
+        {
+          "id": "GVG_038",
+          "count": 2
+        },
+        {
+          "id": "DAL_047",
+          "count": 2
+        },
+        {
+          "id": "OG_024",
+          "count": 2
+        },
+        {
+          "id": "WORK_011",
+          "count": 2
+        },
+        {
+          "id": "ULD_171",
+          "count": 2
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "TTN_800",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t95",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t98",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t6",
+              "count": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-won-discard-warlock",
+      "version": 2,
+      "name": "Viscidus Discard Warlock",
+      "hero": "HERO_07",
+      "class": "WARLOCK",
+      "origin": "recipe:npc-wild-won-discard-warlock",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "aggro",
+        "powerTier": 1,
+        "pilotDifficulty": 2,
+        "annoyance": 3,
+        "fun": 5,
+        "bands": [
+          "platinum",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "KAR_089",
+          "count": 2
+        },
+        {
+          "id": "WON_103",
+          "count": 2
+        },
+        {
+          "id": "WON_096",
+          "count": 2
+        },
+        {
+          "id": "WON_100",
+          "count": 2
+        },
+        {
+          "id": "WON_105",
+          "count": 1
+        },
+        {
+          "id": "RLK_534",
+          "count": 2
+        },
+        {
+          "id": "RLK_532",
+          "count": 2
+        },
+        {
+          "id": "BT_300",
+          "count": 2
+        },
+        {
+          "id": "BT_301",
+          "count": 2
+        },
+        {
+          "id": "AT_022",
+          "count": 2
+        },
+        {
+          "id": "AT_021",
+          "count": 2
+        },
+        {
+          "id": "KAR_205",
+          "count": 2
+        },
+        {
+          "id": "SCH_147",
+          "count": 2
+        },
+        {
+          "id": "ULD_163",
+          "count": 2
+        },
+        {
+          "id": "OG_109",
+          "count": 2
+        },
+        {
+          "id": "LOOT_014",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-terran-starship-warrior",
+      "version": 2,
+      "name": "Raynor Terran Starship Warrior",
+      "hero": "HERO_01",
+      "class": "WARRIOR",
+      "origin": "recipe:npc-wild-terran-starship-warrior",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "control",
+        "powerTier": 2,
+        "pilotDifficulty": 3,
+        "annoyance": 2,
+        "fun": 5,
+        "bands": [
+          "gold",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SC_400",
+          "count": 1
+        },
+        {
+          "id": "SC_401",
+          "count": 2
+        },
+        {
+          "id": "SC_403",
+          "count": 2
+        },
+        {
+          "id": "SC_406",
+          "count": 2
+        },
+        {
+          "id": "SC_408",
+          "count": 2
+        },
+        {
+          "id": "SC_410",
+          "count": 2
+        },
+        {
+          "id": "SC_411",
+          "count": 2
+        },
+        {
+          "id": "GDB_100",
+          "count": 2
+        },
+        {
+          "id": "GDB_120",
+          "count": 1
+        },
+        {
+          "id": "TTN_811",
+          "count": 1
+        },
+        {
+          "id": "TTN_415",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_606",
+          "count": 2
+        },
+        {
+          "id": "YOG_502",
+          "count": 2
+        },
+        {
+          "id": "BT_117",
+          "count": 2
+        },
+        {
+          "id": "AV_108",
+          "count": 2
+        },
+        {
+          "id": "TOY_907",
+          "count": 2
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
         }
       ]
     }

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "libraryVersion": 1,
+  "libraryVersion": 2,
   "clientBuild": "37.0.0.254477",
   "recipes": [
     {
@@ -11635,31 +11635,32 @@
     },
     {
       "id": "wild-xl-blood-dk",
-      "name": "Wild XL Renathal Blood DK",
+      "name": "Wild XL Blood Control DK",
       "format": "Wild",
       "class": "DEATHKNIGHT",
       "hero": "HERO_11",
-      "archetype": "Wild XL Renathal Blood DK",
+      "archetype": "Wild XL Blood Control DK",
       "role": "strong",
       "difficulty": "medium",
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "Start at 40 Health with Prince Renathal, climb past 60 with Vampiric Blood, clear everything with Corpse Explosion, and shred combos with Patchwerk.",
+      "preview": "Outlast Wild aggro with 40 Health, Blood Boil, Soulstealer, Kil'jaeden, Zilliax Deluxe 3000, and E.T.C., Band Manager tech.",
       "guide": {
-        "strategy": "Build Corpses early, survive aggro with Blood Boil and Corpse Explosion, and disrupt win conditions with Dirty Rat, Mutanus the Devourer, and Patchwerk while Mograine drains them.",
+        "strategy": "Clear early boards with Blood Boil, Corpse Explosion, and Soulstealer while stacking Health via Vampiric Blood. Close long games with Kil'jaeden, Zilliax Deluxe 3000, and The Ceaseless Expanse.",
         "strategyCards": [
-          "RLK_035",
-          "RLK_071",
-          "CORE_CFM_790",
           "RLK_730",
-          "WC_030"
+          "RLK_051",
+          "GDB_145",
+          "TOY_330",
+          "GDB_142"
         ],
-        "mulligan": "Keep Body Bagger, Heart Strike, Hematurge, and Chillfallen Baron to stockpile Corpses and answers.",
+        "mulligan": "Keep Heart Strike, Hematurge, and Vampiric Blood. Keep Asphyxiate against early threats.",
         "keepCards": [
-          "RLK_503",
           "RLK_034",
-          "CORE_RLK_066"
+          "CORE_RLK_066",
+          "RLK_051",
+          "CORE_RLK_087"
         ]
       },
       "cards": [
@@ -11728,23 +11729,11 @@
           "count": 2
         },
         {
-          "id": "BOT_548",
-          "count": 1
-        },
-        {
           "id": "FP1_030",
           "count": 1
         },
         {
-          "id": "RLK_067",
-          "count": 2
-        },
-        {
           "id": "RLK_071",
-          "count": 1
-        },
-        {
-          "id": "CORE_RLK_706",
           "count": 1
         },
         {
@@ -11756,18 +11745,73 @@
           "count": 2
         },
         {
-          "id": "CORE_RLK_506",
-          "count": 2
+          "id": "BOT_548",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
+          "count": 1
         }
       ],
-      "sideboards": [],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
       "source": {
         "site": "SoloStone Curated (Full Wild)",
         "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
-        "accessed": "2026-12-12",
-        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
         "deckCode": "npc:npc-wild-xl-blood-dk",
-        "changes": "Matches NPC list npc-wild-xl-blood-dk."
+        "changes": "Modernized 40-card XL list with sideboards, Tourists, Titans, and late-game Wild staples."
       }
     },
     {
@@ -11895,21 +11939,22 @@
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "40-HP Renathal Highlander Paladin featuring Lightforged Cariel's Immovable Object, both Renos, Zephrys, and High Priest Thekal.",
+      "preview": "Forty singleton answers backed by Lightforged Cariel, Reno, Lone Ranger, Amitus, Sunsapper Lynessa, E.T.C., and Zilliax Deluxe 3000.",
       "guide": {
-        "strategy": "Stabilize with Equality, Consecration, Zephrys the Great the Great, and Reno Jackson. Play Lightforged Cariel to halve incoming damage, clear boards with Reno, Lone Ranger, and grind out foes.",
+        "strategy": "Curve cleanly with Righteous Protector, Call to Arms, and Gorgonzormu while Coins from Oh, Manager! fuel Sunsapper Lynessa. Stabilize with Reno, Lone Ranger, Amitus, the Peacekeeper, and Zilliax Deluxe 3000.",
         "strategyCards": [
-          "AV_206",
-          "WW_0700",
-          "LOE_011",
-          "CORE_EX1_619",
-          "ULD_003"
+          "VAC_955",
+          "VAC_460",
+          "VAC_507",
+          "TTN_858",
+          "TOY_330"
         ],
-        "mulligan": "Keep Crystology, Righteous Protector, Zephrys the Great the Great, and Muster for Battle to smooth early turns.",
+        "mulligan": "Keep Righteous Protector, Zephrys the Great, and Oh, Manager!. Keep Equality against wide boards.",
         "keepCards": [
-          "BOT_909",
+          "CORE_ICC_038",
           "ULD_003",
-          "CORE_GVG_061"
+          "VAC_460",
+          "CORE_EX1_619"
         ]
       },
       "cards": [
@@ -11970,10 +12015,6 @@
           "count": 1
         },
         {
-          "id": "TRL_308",
-          "count": 1
-        },
-        {
           "id": "LOE_077",
           "count": 1
         },
@@ -11982,19 +12023,7 @@
           "count": 1
         },
         {
-          "id": "UNG_928",
-          "count": 1
-        },
-        {
-          "id": "EX1_050",
-          "count": 1
-        },
-        {
           "id": "LOOT_093",
-          "count": 1
-        },
-        {
-          "id": "LOE_017",
           "count": 1
         },
         {
@@ -12003,10 +12032,6 @@
         },
         {
           "id": "BOT_312",
-          "count": 1
-        },
-        {
-          "id": "BOT_548",
           "count": 1
         },
         {
@@ -12022,10 +12047,6 @@
           "count": 1
         },
         {
-          "id": "BRM_028",
-          "count": 1
-        },
-        {
           "id": "LOE_011",
           "count": 1
         },
@@ -12035,10 +12056,6 @@
         },
         {
           "id": "LOOT_516",
-          "count": 1
-        },
-        {
-          "id": "GVG_110",
           "count": 1
         },
         {
@@ -12058,30 +12075,93 @@
           "count": 1
         },
         {
-          "id": "GVG_113",
-          "count": 1
-        },
-        {
-          "id": "DMF_002",
-          "count": 1
-        },
-        {
-          "id": "OG_133",
-          "count": 1
-        },
-        {
           "id": "EX1_561",
+          "count": 1
+        },
+        {
+          "id": "VAC_507",
+          "count": 1
+        },
+        {
+          "id": "VAC_460",
+          "count": 1
+        },
+        {
+          "id": "VAC_330",
+          "count": 1
+        },
+        {
+          "id": "TTN_858",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "VAC_955",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
           "count": 1
         }
       ],
-      "sideboards": [],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
       "source": {
         "site": "SoloStone Curated (Full Wild)",
         "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
-        "accessed": "2026-12-12",
-        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
         "deckCode": "npc:npc-wild-xl-reno-cariel-paladin",
-        "changes": "Matches NPC list npc-wild-xl-reno-cariel-paladin."
+        "changes": "Modernized 40-card XL list with sideboards, Tourists, Titans, and late-game Wild staples."
       }
     },
     {
@@ -12204,32 +12284,25 @@
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "40-HP Highlander Shaman blending Shudderwock, Hagatha, both Renos, Zephrys, Mutanus, Astalor, and Loatheb into an endless Battlecry engine.",
+      "preview": "Highlander Battlecry toolbox pairing Turbulus, Birdwatching, Shudderblock, Golganneth, Doctor Holli'dae, and E.T.C. with Shudderwock.",
       "guide": {
-        "strategy": "Control the board with Devolve, Lightning Storm, and Walking Fountain. Disrupt hands with Dirty Rat and Mutanus the Devourer, then replay every Battlecry with Shudderwock.",
+        "strategy": "Buff your Battlecries with Turbulus and lock opponents out using Loatheb, Mutanus the Devourer, and Brilliant Macaw. Finish behind Shudderblock, Golganneth, the Thunderer, and Shudderwock.",
         "strategyCards": [
-          "GIL_820",
+          "WORK_013",
+          "FP1_030",
           "WC_030",
-          "CFM_696",
-          "CORE_CFM_790",
-          "CORE_EX1_259"
+          "TOY_501",
+          "GIL_820"
         ],
-        "mulligan": "Keep Zephrys the Great the Great, Devolve, Lightning Storm, and Astalor Bloodsworn to bridge into your midgame value.",
+        "mulligan": "Keep Zephrys the Great, Parrot Sanctuary, and Birdwatching. Keep Lightning Storm against aggro.",
         "keepCards": [
           "ULD_003",
-          "CFM_696",
-          "RLK_222"
+          "VAC_409",
+          "VAC_408",
+          "CORE_EX1_259"
         ]
       },
       "cards": [
-        {
-          "id": "LOE_018",
-          "count": 1
-        },
-        {
-          "id": "UNG_809",
-          "count": 1
-        },
         {
           "id": "TSC_908",
           "count": 1
@@ -12251,26 +12324,6 @@
           "count": 1
         },
         {
-          "id": "KAR_073",
-          "count": 1
-        },
-        {
-          "id": "GVG_038",
-          "count": 1
-        },
-        {
-          "id": "AT_052",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_012",
-          "count": 1
-        },
-        {
-          "id": "REV_018",
-          "count": 1
-        },
-        {
           "id": "CORE_EX1_259",
           "count": 1
         },
@@ -12280,18 +12333,6 @@
         },
         {
           "id": "LOE_077",
-          "count": 1
-        },
-        {
-          "id": "UNG_072",
-          "count": 1
-        },
-        {
-          "id": "UNG_928",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_007",
           "count": 1
         },
         {
@@ -12307,35 +12348,11 @@
           "count": 1
         },
         {
-          "id": "AT_047",
-          "count": 1
-        },
-        {
-          "id": "OG_024",
-          "count": 1
-        },
-        {
           "id": "FP1_030",
           "count": 1
         },
         {
-          "id": "BOT_548",
-          "count": 1
-        },
-        {
-          "id": "FP1_012",
-          "count": 1
-        },
-        {
-          "id": "GVG_069",
-          "count": 1
-        },
-        {
           "id": "ICC_481",
-          "count": 1
-        },
-        {
-          "id": "BRM_028",
           "count": 1
         },
         {
@@ -12355,10 +12372,6 @@
           "count": 1
         },
         {
-          "id": "GVG_110",
-          "count": 1
-        },
-        {
           "id": "WW_0700",
           "count": 1
         },
@@ -12367,30 +12380,133 @@
           "count": 1
         },
         {
-          "id": "DAL_047",
-          "count": 1
-        },
-        {
           "id": "GIL_820",
           "count": 1
         },
         {
-          "id": "DMF_002",
+          "id": "WORK_013",
           "count": 1
         },
         {
-          "id": "OG_133",
+          "id": "VAC_408",
+          "count": 1
+        },
+        {
+          "id": "VAC_409",
+          "count": 1
+        },
+        {
+          "id": "TOY_501",
+          "count": 1
+        },
+        {
+          "id": "TTN_800",
+          "count": 1
+        },
+        {
+          "id": "WW_010",
+          "count": 1
+        },
+        {
+          "id": "NX2_009",
+          "count": 1
+        },
+        {
+          "id": "DED_509",
+          "count": 1
+        },
+        {
+          "id": "AV_266",
+          "count": 1
+        },
+        {
+          "id": "TOY_500",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
+          "count": 1
+        },
+        {
+          "id": "DAL_726",
+          "count": 1
+        },
+        {
+          "id": "TID_004",
+          "count": 1
+        },
+        {
+          "id": "AV_260",
+          "count": 1
+        },
+        {
+          "id": "YOP_032",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
           "count": 1
         }
       ],
-      "sideboards": [],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t6",
+              "count": 1
+            }
+          ]
+        }
+      ],
       "source": {
         "site": "SoloStone Curated (Full Wild)",
         "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
-        "accessed": "2026-12-12",
-        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
         "deckCode": "npc:npc-wild-xl-reno-shudderwock-shaman",
-        "changes": "Matches NPC list npc-wild-xl-reno-shudderwock-shaman."
+        "changes": "Modernized 40-card XL list with sideboards, Tourists, Titans, and late-game Wild staples."
       }
     },
     {
@@ -12405,20 +12521,21 @@
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "Ramp to 20 Mana with Wildheart Guff and 40 Health with Prince Renathal, then bury opponents under Ultimate Infestation, Astalor, and N'Zoth.",
+      "preview": "Ramp past 10 Mana with Wildheart Guff and New Heights into Eonar, Unkilliax, Hydration Station, Yogg-Saron, Unleashed, and E.T.C.",
       "guide": {
-        "strategy": "Dig for Jade Blossom and Wildheart Guff with Moonlit Guidance. Stall aggro with Spreading Plague and Branching Paths, then overwhelm foes with 20-Mana Astalor Bloodsworn and N'Zoth turns.",
+        "strategy": "Accelerate Mana early with Trail Mix, New Heights, and Wildheart Guff while Spreading Plague stalls swarms. Loop Zilliax Deluxe 3000 with Hydration Station behind Eonar, the Life-Binder.",
         "strategyCards": [
+          "VAC_508",
+          "VAC_949",
           "AV_205",
-          "DED_002",
-          "RLK_222",
-          "CFM_713",
-          "LOOT_054"
+          "VAC_948",
+          "TTN_903"
         ],
-        "mulligan": "Keep Jade Blossom, Moonlit Guidance, Wrath, and Wildheart Guff to accelerate your mana.",
+        "mulligan": "Keep Aquatic Form, Trail Mix, and New Heights. Keep Wildheart Guff against slower decks.",
         "keepCards": [
-          "CFM_713",
-          "DED_002",
+          "TSC_654",
+          "VAC_508",
+          "VAC_949",
           "AV_205"
         ]
       },
@@ -12428,47 +12545,27 @@
           "count": 2
         },
         {
-          "id": "CFM_602",
+          "id": "TSC_654",
           "count": 2
         },
         {
-          "id": "DED_002",
+          "id": "CORE_EX1_169",
           "count": 2
         },
         {
-          "id": "CORE_EX1_154",
+          "id": "SCH_427",
           "count": 2
         },
         {
-          "id": "RLK_222",
-          "count": 1
-        },
-        {
-          "id": "CORE_CFM_790",
+          "id": "VAC_508",
           "count": 2
         },
         {
-          "id": "TSC_908",
-          "count": 1
-        },
-        {
-          "id": "REV_018",
-          "count": 1
-        },
-        {
-          "id": "LOE_077",
-          "count": 1
-        },
-        {
-          "id": "CFM_713",
+          "id": "BOT_054",
           "count": 2
         },
         {
-          "id": "UNG_928",
-          "count": 2
-        },
-        {
-          "id": "LOOT_054",
+          "id": "VAC_949",
           "count": 2
         },
         {
@@ -12476,7 +12573,59 @@
           "count": 2
         },
         {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
           "id": "AV_205",
+          "count": 1
+        },
+        {
+          "id": "LOOT_054",
+          "count": 2
+        },
+        {
+          "id": "ICC_054",
+          "count": 2
+        },
+        {
+          "id": "VAC_907",
+          "count": 2
+        },
+        {
+          "id": "VAC_948",
+          "count": 2
+        },
+        {
+          "id": "ONY_021",
+          "count": 2
+        },
+        {
+          "id": "TTN_903",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
           "count": 1
         },
         {
@@ -12484,7 +12633,7 @@
           "count": 2
         },
         {
-          "id": "BOT_548",
+          "id": "WC_030",
           "count": 1
         },
         {
@@ -12492,58 +12641,53 @@
           "count": 1
         },
         {
-          "id": "ICC_054",
-          "count": 2
-        },
-        {
-          "id": "LOOT_516",
-          "count": 1
-        },
-        {
-          "id": "ICC_832",
-          "count": 1
-        },
-        {
-          "id": "WC_030",
-          "count": 1
-        },
-        {
-          "id": "GVG_110",
-          "count": 1
-        },
-        {
-          "id": "GVG_113",
-          "count": 1
-        },
-        {
-          "id": "OG_133",
-          "count": 1
-        },
-        {
-          "id": "DMF_002",
-          "count": 1
-        },
-        {
-          "id": "EX1_561",
-          "count": 1
-        },
-        {
-          "id": "ICC_085",
-          "count": 2
-        },
-        {
-          "id": "OG_042",
+          "id": "CFM_790",
           "count": 1
         }
       ],
-      "sideboards": [],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
       "source": {
         "site": "SoloStone Curated (Full Wild)",
         "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
-        "accessed": "2026-12-12",
-        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
         "deckCode": "npc:npc-wild-xl-guff-ramp-druid",
-        "changes": "Matches NPC list npc-wild-xl-guff-ramp-druid."
+        "changes": "Modernized 40-card XL list with sideboards, Tourists, Titans, and late-game Wild staples."
       }
     },
     {
@@ -12994,31 +13138,32 @@
     },
     {
       "id": "wild-xl-reno-warrior",
-      "name": "Wild XL Reno Control Warrior",
+      "name": "Wild XL Hamm Reno Warrior",
       "format": "Wild",
       "class": "WARRIOR",
       "hero": "HERO_01",
-      "archetype": "Wild XL Reno Control Warrior",
+      "archetype": "Wild XL Hamm Reno Warrior",
       "role": "strong",
       "difficulty": "medium",
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "40-HP Highlander Warrior with both Renos, Shieldmaiden, and plenty of Armor and removal. Rokara and Dr. Boom close out long games.",
+      "preview": "Hamm, the Hungry unlocks Druid ramp and Hydration Station for Deepminer Brann, Boomboss Tho'grun, Odyn, and Zilliax Deluxe 3000.",
       "guide": {
-        "strategy": "Outlast aggro with Armor, Warpath, and Reno Jackson. Disrupt combo decks with Dirty Rat and Mutanus the Devourer, gain 5 Armor with Shieldmaiden, and close with Rokara or Dr. Boom.",
+        "strategy": "Ramp into Deepminer Brann with New Heights and Trail Mix, doubling Boomboss Tho'grun. Revive Zilliax Deluxe 3000 via Hydration Station and win late with Odyn, Prime Designate.",
         "strategyCards": [
-          "AV_202",
-          "BOT_238",
-          "WW_0700",
-          "GVG_053",
-          "GIL_654"
+          "DEEP_020",
+          "VAC_949",
+          "WW_372",
+          "VAC_948",
+          "TTN_811"
         ],
-        "mulligan": "Keep Town Crier, Shield Block, Zephrys the Great, and Death's Bite to control the early game.",
+        "mulligan": "Keep New Heights, Trail Mix, and Tortollan Traveler. Keep Shield Block against aggro.",
         "keepCards": [
-          "GIL_580",
-          "ULD_003",
-          "FP1_021"
+          "VAC_949",
+          "VAC_508",
+          "VAC_518",
+          "CORE_EX1_606"
         ]
       },
       "cards": [
@@ -13027,15 +13172,7 @@
           "count": 1
         },
         {
-          "id": "GIL_580",
-          "count": 1
-        },
-        {
           "id": "CORE_CS2_108",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_391",
           "count": 1
         },
         {
@@ -13043,15 +13180,7 @@
           "count": 1
         },
         {
-          "id": "EX1_402",
-          "count": 1
-        },
-        {
           "id": "CORE_EX1_606",
-          "count": 1
-        },
-        {
-          "id": "GIL_654",
           "count": 1
         },
         {
@@ -13071,59 +13200,7 @@
           "count": 1
         },
         {
-          "id": "LOOT_364",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_007",
-          "count": 1
-        },
-        {
           "id": "LOE_077",
-          "count": 1
-        },
-        {
-          "id": "UNG_072",
-          "count": 1
-        },
-        {
-          "id": "UNG_928",
-          "count": 1
-        },
-        {
-          "id": "CORE_OG_149",
-          "count": 1
-        },
-        {
-          "id": "FP1_021",
-          "count": 1
-        },
-        {
-          "id": "ICC_064",
-          "count": 1
-        },
-        {
-          "id": "GIL_803",
-          "count": 1
-        },
-        {
-          "id": "DAL_008",
-          "count": 1
-        },
-        {
-          "id": "EX1_407",
-          "count": 1
-        },
-        {
-          "id": "BOT_104",
-          "count": 1
-        },
-        {
-          "id": "BOT_406",
-          "count": 1
-        },
-        {
-          "id": "BOT_548",
           "count": 1
         },
         {
@@ -13131,11 +13208,7 @@
           "count": 1
         },
         {
-          "id": "GIL_547",
-          "count": 1
-        },
-        {
-          "id": "CFM_756",
+          "id": "EX1_407",
           "count": 1
         },
         {
@@ -13143,27 +13216,7 @@
           "count": 1
         },
         {
-          "id": "GVG_053",
-          "count": 1
-        },
-        {
-          "id": "BOT_218",
-          "count": 1
-        },
-        {
-          "id": "LOOT_516",
-          "count": 1
-        },
-        {
-          "id": "AV_202",
-          "count": 1
-        },
-        {
           "id": "WC_030",
-          "count": 1
-        },
-        {
-          "id": "GVG_110",
           "count": 1
         },
         {
@@ -13171,7 +13224,7 @@
           "count": 1
         },
         {
-          "id": "GVG_113",
+          "id": "AV_202",
           "count": 1
         },
         {
@@ -13179,18 +13232,145 @@
           "count": 1
         },
         {
-          "id": "DMF_002",
+          "id": "VAC_340",
+          "count": 1
+        },
+        {
+          "id": "VAC_949",
+          "count": 1
+        },
+        {
+          "id": "VAC_948",
+          "count": 1
+        },
+        {
+          "id": "VAC_907",
+          "count": 1
+        },
+        {
+          "id": "VAC_518",
+          "count": 1
+        },
+        {
+          "id": "VAC_508",
+          "count": 1
+        },
+        {
+          "id": "DEEP_020",
+          "count": 1
+        },
+        {
+          "id": "WW_372",
+          "count": 1
+        },
+        {
+          "id": "TTN_811",
+          "count": 1
+        },
+        {
+          "id": "TTN_415",
+          "count": 1
+        },
+        {
+          "id": "YOG_502",
+          "count": 1
+        },
+        {
+          "id": "BT_117",
+          "count": 1
+        },
+        {
+          "id": "AV_108",
+          "count": 1
+        },
+        {
+          "id": "TTN_470",
+          "count": 1
+        },
+        {
+          "id": "TTN_753",
+          "count": 1
+        },
+        {
+          "id": "TOY_907",
+          "count": 1
+        },
+        {
+          "id": "SW_094",
+          "count": 1
+        },
+        {
+          "id": "TSC_940",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
+          "count": 1
+        },
+        {
+          "id": "YOD_022",
           "count": 1
         }
       ],
-      "sideboards": [],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
       "source": {
         "site": "SoloStone Curated (Full Wild)",
         "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
-        "accessed": "2026-12-12",
-        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
         "deckCode": "npc:npc-wild-xl-reno-rokara-warrior",
-        "changes": "Matches NPC list npc-wild-xl-reno-rokara-warrior."
+        "changes": "Modernized 40-card XL list with sideboards, Tourists, Titans, and late-game Wild staples."
       }
     },
     {
@@ -13439,21 +13619,22 @@
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "40-HP Highlander Mage packing Magister Dawngrasp, Frost Lich Jaina, Reno Lone Ranger, The Amazing Reno, Luna's Pocket Galaxy, and Kalecgos.",
+      "preview": "Forty-card Highlander Mage chaining Ice Block, Solid Alibi, Rewind, Grand Magister Rommath, Norgannon, and E.T.C., Band Manager.",
       "guide": {
-        "strategy": "Survive behind Ice Block, Blizzard, and Reno Jackson. Cast spells from Fire, Frost, and Arcane schools to supercharge Magister Dawngrasp and overwhelm foes with Hero cards.",
+        "strategy": "Stall pressure with Solid Alibi, Ice Block, and Reno Jackson while discounting your minions with Luna's Pocket Galaxy. Replay generated spells using Grand Magister Rommath and Commander Sivara.",
         "strategyCards": [
-          "AV_200",
-          "WW_0700",
+          "REV_504",
           "EX1_295",
-          "CORE_CS2_028",
-          "LOE_011"
+          "LOE_011",
+          "BOT_257",
+          "RLK_803"
         ],
-        "mulligan": "Keep Mad Scientist, Zephrys the Great the Great, Primordial Glyph, and Doomsayer to reach your big Hero turns.",
+        "mulligan": "Keep Zephrys the Great, Solid Alibi, and Ancient Mysteries. Keep Ice Block against burn decks.",
         "keepCards": [
-          "FP1_004",
           "ULD_003",
-          "UNG_941"
+          "REV_504",
+          "ULD_726",
+          "EX1_295"
         ]
       },
       "cards": [
@@ -13466,27 +13647,11 @@
           "count": 1
         },
         {
-          "id": "LOOT_231",
-          "count": 1
-        },
-        {
           "id": "TSC_908",
           "count": 1
         },
         {
           "id": "CORE_CS2_024",
-          "count": 1
-        },
-        {
-          "id": "UNG_941",
-          "count": 1
-        },
-        {
-          "id": "GVG_001",
-          "count": 1
-        },
-        {
-          "id": "FP1_004",
           "count": 1
         },
         {
@@ -13502,14 +13667,6 @@
           "count": 1
         },
         {
-          "id": "CORE_NEW1_021",
-          "count": 1
-        },
-        {
-          "id": "CORE_EX1_012",
-          "count": 1
-        },
-        {
           "id": "REV_018",
           "count": 1
         },
@@ -13522,7 +13679,7 @@
           "count": 1
         },
         {
-          "id": "BT_003",
+          "id": "ULD_726",
           "count": 1
         },
         {
@@ -13534,10 +13691,6 @@
           "count": 1
         },
         {
-          "id": "EX1_612",
-          "count": 1
-        },
-        {
           "id": "LOE_077",
           "count": 1
         },
@@ -13546,23 +13699,7 @@
           "count": 1
         },
         {
-          "id": "BT_002",
-          "count": 1
-        },
-        {
-          "id": "DAL_558",
-          "count": 1
-        },
-        {
           "id": "FP1_030",
-          "count": 1
-        },
-        {
-          "id": "BOT_548",
-          "count": 1
-        },
-        {
-          "id": "FP1_012",
           "count": 1
         },
         {
@@ -13590,19 +13727,11 @@
           "count": 1
         },
         {
-          "id": "TRL_316",
-          "count": 1
-        },
-        {
           "id": "WC_030",
           "count": 1
         },
         {
           "id": "WW_0700",
-          "count": 1
-        },
-        {
-          "id": "DAL_609",
           "count": 1
         },
         {
@@ -13614,18 +13743,105 @@
           "count": 1
         },
         {
-          "id": "YOD_009",
+          "id": "RLK_803",
+          "count": 1
+        },
+        {
+          "id": "TSC_087",
+          "count": 1
+        },
+        {
+          "id": "REV_504",
+          "count": 1
+        },
+        {
+          "id": "ETC_532",
+          "count": 1
+        },
+        {
+          "id": "ETC_205",
+          "count": 1
+        },
+        {
+          "id": "BAR_748",
+          "count": 1
+        },
+        {
+          "id": "SCH_352",
+          "count": 1
+        },
+        {
+          "id": "TTN_075",
+          "count": 1
+        },
+        {
+          "id": "WON_040",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
           "count": 1
         }
       ],
-      "sideboards": [],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
       "source": {
         "site": "SoloStone Curated (Full Wild)",
         "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
-        "accessed": "2026-12-12",
-        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
         "deckCode": "npc:npc-wild-xl-reno-dawngrasp-mage",
-        "changes": "Matches NPC list npc-wild-xl-reno-dawngrasp-mage."
+        "changes": "Modernized 40-card XL list with sideboards, Tourists, Titans, and late-game Wild staples."
       }
     },
     {
@@ -13749,21 +13965,22 @@
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "40-HP Renathal Highlander Warlock combining Dreadlich Tamsin, Bloodreaver Gul'dan, Voidcaller Demons, both Renos, Zephrys, and Mutanus.",
+      "preview": "Forty-card Renolock anchored by Sargeras, Symphony of Sins, Loken, Kil'jaeden, Reno, Lone Ranger, E.T.C., and Zilliax Deluxe 3000.",
       "guide": {
-        "strategy": "Clear early boards with Defile, Hellfire, and Dreadlich Tamsin. Cheat out Voidlord with Voidcaller or Skull of the Man'ari, disrupt combos with Mutanus the Devourer, and close with Bloodreaver Gul'dan.",
+        "strategy": "Answer boards cleanly with Defile, Domino Effect, and Plague of Flames while Dreadlich Tamsin and Symphony of Sins build tempo. Close long games with Sargeras, the Destroyer and Kil'jaeden.",
         "strategyCards": [
-          "AV_316",
-          "ICC_831",
           "ICC_041",
-          "CORE_CS2_062",
-          "FP1_022"
+          "MIS_027",
+          "ETC_085",
+          "TTN_960",
+          "GDB_145"
         ],
-        "mulligan": "Keep Kobold Librarian, Defile, Zephrys the Great the Great, and Voidcaller to stabilize early.",
+        "mulligan": "Keep Defile, Zephrys the Great, and Kobold Librarian. Keep Domino Effect against wide boards.",
         "keepCards": [
-          "LOOT_014",
           "ICC_041",
-          "ULD_003"
+          "ULD_003",
+          "LOOT_014",
+          "MIS_027"
         ]
       },
       "cards": [
@@ -13796,14 +14013,6 @@
           "count": 1
         },
         {
-          "id": "CORE_NEW1_021",
-          "count": 1
-        },
-        {
-          "id": "DAL_606",
-          "count": 1
-        },
-        {
           "id": "REV_018",
           "count": 1
         },
@@ -13812,23 +14021,7 @@
           "count": 1
         },
         {
-          "id": "BT_307",
-          "count": 1
-        },
-        {
           "id": "LOE_077",
-          "count": 1
-        },
-        {
-          "id": "UNG_072",
-          "count": 1
-        },
-        {
-          "id": "UNG_928",
-          "count": 1
-        },
-        {
-          "id": "CAP_405",
           "count": 1
         },
         {
@@ -13840,39 +14033,7 @@
           "count": 1
         },
         {
-          "id": "DAL_558",
-          "count": 1
-        },
-        {
-          "id": "LOOT_420",
-          "count": 1
-        },
-        {
           "id": "FP1_030",
-          "count": 1
-        },
-        {
-          "id": "BOT_548",
-          "count": 1
-        },
-        {
-          "id": "FP1_012",
-          "count": 1
-        },
-        {
-          "id": "GVG_069",
-          "count": 1
-        },
-        {
-          "id": "LOOT_161",
-          "count": 1
-        },
-        {
-          "id": "BRM_028",
-          "count": 1
-        },
-        {
-          "id": "AV_316",
           "count": 1
         },
         {
@@ -13884,15 +14045,7 @@
           "count": 1
         },
         {
-          "id": "DAL_422",
-          "count": 1
-        },
-        {
           "id": "WC_030",
-          "count": 1
-        },
-        {
-          "id": "GVG_110",
           "count": 1
         },
         {
@@ -13904,19 +14057,7 @@
           "count": 1
         },
         {
-          "id": "GVG_113",
-          "count": 1
-        },
-        {
           "id": "CORE_LOOT_368",
-          "count": 1
-        },
-        {
-          "id": "DMF_002",
-          "count": 1
-        },
-        {
-          "id": "EX1_561",
           "count": 1
         },
         {
@@ -13924,18 +14065,129 @@
           "count": 1
         },
         {
-          "id": "OG_133",
+          "id": "AV_316",
+          "count": 1
+        },
+        {
+          "id": "EX1_561",
+          "count": 1
+        },
+        {
+          "id": "TTN_960",
+          "count": 1
+        },
+        {
+          "id": "TTN_487",
+          "count": 1
+        },
+        {
+          "id": "ETC_085",
+          "count": 1
+        },
+        {
+          "id": "MIS_027",
+          "count": 1
+        },
+        {
+          "id": "VAC_951",
+          "count": 1
+        },
+        {
+          "id": "ULD_717",
+          "count": 1
+        },
+        {
+          "id": "WORK_007",
+          "count": 1
+        },
+        {
+          "id": "YOP_033",
+          "count": 1
+        },
+        {
+          "id": "VAC_941",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
+          "count": 1
+        },
+        {
+          "id": "LOOT_420",
+          "count": 1
+        },
+        {
+          "id": "BOT_222",
+          "count": 1
+        },
+        {
+          "id": "SCH_312",
           "count": 1
         }
       ],
-      "sideboards": [],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
       "source": {
         "site": "SoloStone Curated (Full Wild)",
         "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/npc/wild-decks-v1.json",
-        "accessed": "2026-12-12",
-        "patch": "37.0.0.254477 (Wild Waves 1-6)",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
         "deckCode": "npc:npc-wild-xl-reno-tamsin-warlock",
-        "changes": "Matches NPC list npc-wild-xl-reno-tamsin-warlock."
+        "changes": "Modernized 40-card XL list with sideboards, Tourists, Titans, and late-game Wild staples."
       }
     },
     {
@@ -20071,6 +20323,2657 @@
         "patch": "37.0.0.254477 (Full Wild)",
         "deckCode": "curated-shop:wild-warrior-warptooth-pirates",
         "changes": "Standalone curated Full-Wild 2026 shop recipe (not a verbatim NPC list)."
+      }
+    },
+    {
+      "id": "wild-dk-buttons-plague",
+      "name": "Wild Buttons Plague DK",
+      "format": "Wild",
+      "class": "DEATHKNIGHT",
+      "hero": "HERO_11",
+      "archetype": "Wild Buttons Plague DK",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Buttons unlocks Shaman spells like Malted Magma and Razzle-Dazzler to power up Helya Plagues, Reska, The Primus, and Zilliax Deluxe 3000.",
+      "guide": {
+        "strategy": "Shuffle Plagues with Helya and Down with the Ship while Buttons tutors spells for Razzle-Dazzler. Swing games with Reska, the Pit Boss and The Primus.",
+        "strategyCards": [
+          "TTN_850",
+          "VAC_437",
+          "VAC_301",
+          "WW_373",
+          "TTN_737"
+        ],
+        "mulligan": "Keep Heart Strike, Down with the Ship, and Helya. Keep Malted Magma against aggro.",
+        "keepCards": [
+          "RLK_034",
+          "TTN_454",
+          "TTN_850",
+          "VAC_323"
+        ]
+      },
+      "cards": [
+        {
+          "id": "RLK_034",
+          "count": 2
+        },
+        {
+          "id": "TTN_454",
+          "count": 2
+        },
+        {
+          "id": "RLK_087",
+          "count": 2
+        },
+        {
+          "id": "TTN_455",
+          "count": 2
+        },
+        {
+          "id": "TTN_850",
+          "count": 1
+        },
+        {
+          "id": "WW_368",
+          "count": 2
+        },
+        {
+          "id": "YOG_512",
+          "count": 2
+        },
+        {
+          "id": "TOY_826",
+          "count": 2
+        },
+        {
+          "id": "DEEP_017",
+          "count": 2
+        },
+        {
+          "id": "DEEP_016",
+          "count": 2
+        },
+        {
+          "id": "WW_357",
+          "count": 1
+        },
+        {
+          "id": "WW_373",
+          "count": 1
+        },
+        {
+          "id": "TOY_829",
+          "count": 1
+        },
+        {
+          "id": "TTN_737",
+          "count": 1
+        },
+        {
+          "id": "RLK_708",
+          "count": 2
+        },
+        {
+          "id": "TTN_459",
+          "count": 2
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "VAC_437",
+          "count": 1
+        },
+        {
+          "id": "VAC_323",
+          "count": 2
+        },
+        {
+          "id": "VAC_305",
+          "count": 2
+        },
+        {
+          "id": "VAC_301",
+          "count": 1
+        },
+        {
+          "id": "WORK_030",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-dk-buttons-plague",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-dh-aranna-quest",
+      "name": "Wild Aranna Quest DH",
+      "format": "Wild",
+      "class": "DEMONHUNTER",
+      "hero": "HERO_10",
+      "archetype": "Wild Aranna Quest DH",
+      "role": "strong",
+      "difficulty": "hard",
+      "tag": "meta",
+      "style": "tempo",
+      "research": null,
+      "preview": "Pair Final Showdown with Aranna, Thrill Seeker to turn Priest self-damage like Acupuncture and Nightshade Tea into face burn and cheap Sauna Regulars.",
+      "guide": {
+        "strategy": "Complete Final Showdown rapidly with Spectral Sight, Glide, and Sigil of Time. With Aranna, Thrill Seeker on board, Acupuncture, Nightshade Tea, and Hot Coals burn the opponent instead of you.",
+        "strategyCards": [
+          "SW_039",
+          "BT_491",
+          "VAC_419",
+          "VAC_404"
+        ],
+        "mulligan": "Always keep Final Showdown. Keep Spectral Sight and Nightshade Tea for fast draw and early control.",
+        "keepCards": [
+          "SW_039",
+          "BT_491",
+          "VAC_404"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SW_039",
+          "count": 1
+        },
+        {
+          "id": "VAC_501",
+          "count": 1
+        },
+        {
+          "id": "VAC_419",
+          "count": 2
+        },
+        {
+          "id": "VAC_404",
+          "count": 2
+        },
+        {
+          "id": "VAC_414",
+          "count": 2
+        },
+        {
+          "id": "VAC_512",
+          "count": 2
+        },
+        {
+          "id": "VAC_418",
+          "count": 2
+        },
+        {
+          "id": "REV_507",
+          "count": 2
+        },
+        {
+          "id": "BT_491",
+          "count": 2
+        },
+        {
+          "id": "DED_506",
+          "count": 2
+        },
+        {
+          "id": "YOG_401",
+          "count": 2
+        },
+        {
+          "id": "SCH_356",
+          "count": 2
+        },
+        {
+          "id": "BAR_328",
+          "count": 2
+        },
+        {
+          "id": "BT_035",
+          "count": 2
+        },
+        {
+          "id": "GDB_110",
+          "count": 2
+        },
+        {
+          "id": "SW_043",
+          "count": 2
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-dh-aranna-quest",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-druid-xl-dungar",
+      "name": "Wild XL Dungar Druid",
+      "format": "Wild",
+      "class": "DRUID",
+      "hero": "HERO_06",
+      "archetype": "Wild XL Dungar Druid",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Sprint to 10 Mana with New Heights, Trail Mix, and Wildheart Guff to summon Eonar, Yogg-Saron, Unleashed, and Zilliax Deluxe 3000 off Travelmaster Dungar.",
+      "guide": {
+        "strategy": "Skip the midgame with Trail Mix, New Heights, and Wildheart Guff. Cheat out Eonar, the Life-Binder via Travelmaster Dungar, then revive taunts with Hydration Station.",
+        "strategyCards": [
+          "VAC_949",
+          "AV_205",
+          "WORK_043",
+          "TTN_903",
+          "VAC_948"
+        ],
+        "mulligan": "Keep Aquatic Form, Trail Mix, and New Heights. Keep Wildheart Guff on the Coin.",
+        "keepCards": [
+          "TSC_654",
+          "VAC_508",
+          "VAC_949",
+          "AV_205"
+        ]
+      },
+      "cards": [
+        {
+          "id": "TSC_654",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_169",
+          "count": 2
+        },
+        {
+          "id": "SCH_427",
+          "count": 2
+        },
+        {
+          "id": "BOT_054",
+          "count": 2
+        },
+        {
+          "id": "VAC_508",
+          "count": 2
+        },
+        {
+          "id": "VAC_949",
+          "count": 2
+        },
+        {
+          "id": "LOOT_051",
+          "count": 2
+        },
+        {
+          "id": "CORE_OG_047",
+          "count": 2
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "AV_205",
+          "count": 1
+        },
+        {
+          "id": "LOOT_054",
+          "count": 2
+        },
+        {
+          "id": "ICC_054",
+          "count": 2
+        },
+        {
+          "id": "VAC_907",
+          "count": 2
+        },
+        {
+          "id": "VAC_948",
+          "count": 2
+        },
+        {
+          "id": "ONY_021",
+          "count": 2
+        },
+        {
+          "id": "WORK_043",
+          "count": 1
+        },
+        {
+          "id": "TTN_903",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "WW_822",
+          "count": 2
+        },
+        {
+          "id": "WW_819",
+          "count": 2
+        },
+        {
+          "id": "WW_826",
+          "count": 2
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-druid-xl-dungar",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-druid-imbue-wild",
+      "name": "Wild Imbue Nature Druid",
+      "format": "Wild",
+      "class": "DRUID",
+      "hero": "HERO_06",
+      "archetype": "Wild Imbue Nature Druid",
+      "role": "fun",
+      "difficulty": "easy",
+      "tag": "fan",
+      "style": "midrange",
+      "research": null,
+      "preview": "Hamuul Runetotem turns every Nature spell into an Imbue trigger, powering up Sing-Along Buddy and Garrison Commander for massive Plant Golems.",
+      "guide": {
+        "strategy": "Grow your Hero Power every turn with Hamuul Runetotem, Bitterbloom Knight, and Nature spells. Double-summon huge Golems with Sing-Along Buddy and Garrison Commander, backed by Malorne the Waywatcher.",
+        "strategyCards": [
+          "EDR_845",
+          "EDR_852",
+          "TOY_528",
+          "AT_080",
+          "EDR_888"
+        ],
+        "mulligan": "Keep Symbiosis, Bitterbloom Knight, and Wild Growth. Keep Trail Mix to curve into Flutterwing Guardian.",
+        "keepCards": [
+          "EDR_273",
+          "EDR_852",
+          "CS2_013",
+          "VAC_508"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EDR_845",
+          "count": 1
+        },
+        {
+          "id": "EDR_852",
+          "count": 2
+        },
+        {
+          "id": "EDR_800",
+          "count": 2
+        },
+        {
+          "id": "EDR_860",
+          "count": 2
+        },
+        {
+          "id": "EDR_888",
+          "count": 1
+        },
+        {
+          "id": "FIR_921",
+          "count": 2
+        },
+        {
+          "id": "TOY_528",
+          "count": 2
+        },
+        {
+          "id": "AT_080",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_169",
+          "count": 2
+        },
+        {
+          "id": "VAC_508",
+          "count": 2
+        },
+        {
+          "id": "CS2_013",
+          "count": 2
+        },
+        {
+          "id": "BOT_054",
+          "count": 2
+        },
+        {
+          "id": "EDR_273",
+          "count": 2
+        },
+        {
+          "id": "EDR_270",
+          "count": 1
+        },
+        {
+          "id": "ICC_054",
+          "count": 2
+        },
+        {
+          "id": "TTN_903",
+          "count": 1
+        },
+        {
+          "id": "AV_205",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-druid-imbue-wild",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-hunter-xl-reno-leoroxx",
+      "name": "Wild XL Reno Leoroxx Hunter",
+      "format": "Wild",
+      "class": "HUNTER",
+      "hero": "HERO_05",
+      "archetype": "Wild XL Reno Leoroxx Hunter",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "midrange",
+      "research": null,
+      "preview": "Forty singleton Hunter toolbox featuring Ranger Gilly, Birdwatching, Aggramar, Hydralodon, King Plush, Beastmaster Leoroxx, and E.T.C.",
+      "guide": {
+        "strategy": "Control boards with Catch of the Day, Theldurin the Lost, and Aggramar, the Avenger. Finish late with Beastmaster Leoroxx and King Plush.",
+        "strategyCards": [
+          "VAC_412",
+          "WW_815",
+          "TTN_092",
+          "BT_214",
+          "TOY_357"
+        ],
+        "mulligan": "Keep Tracking, Catch of the Day, and Zephrys the Great. Keep Birdwatching against slower decks.",
+        "keepCards": [
+          "CORE_DS1_184",
+          "VAC_412",
+          "ULD_003",
+          "VAC_408"
+        ]
+      },
+      "cards": [
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "CORE_DS1_184",
+          "count": 1
+        },
+        {
+          "id": "EX1_544",
+          "count": 1
+        },
+        {
+          "id": "VAC_408",
+          "count": 1
+        },
+        {
+          "id": "VAC_409",
+          "count": 1
+        },
+        {
+          "id": "VAC_412",
+          "count": 1
+        },
+        {
+          "id": "VAC_960",
+          "count": 1
+        },
+        {
+          "id": "VAC_961",
+          "count": 1
+        },
+        {
+          "id": "VAC_413",
+          "count": 1
+        },
+        {
+          "id": "VAC_415",
+          "count": 1
+        },
+        {
+          "id": "VAC_416",
+          "count": 1
+        },
+        {
+          "id": "BT_214",
+          "count": 1
+        },
+        {
+          "id": "TOY_357",
+          "count": 1
+        },
+        {
+          "id": "TSC_950",
+          "count": 1
+        },
+        {
+          "id": "WW_815",
+          "count": 1
+        },
+        {
+          "id": "TTN_092",
+          "count": 1
+        },
+        {
+          "id": "TOY_351",
+          "count": 1
+        },
+        {
+          "id": "ICC_052",
+          "count": 1
+        },
+        {
+          "id": "JAM_005",
+          "count": 1
+        },
+        {
+          "id": "EDR_226",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
+          "count": 1
+        },
+        {
+          "id": "VAC_955",
+          "count": 1
+        },
+        {
+          "id": "VAC_702",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "ICC_828",
+          "count": 1
+        },
+        {
+          "id": "ULD_152",
+          "count": 1
+        },
+        {
+          "id": "BAR_033",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-hunter-xl-reno-leoroxx",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-mage-imbue-wild",
+      "name": "Wild Imbue Hero Power Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Imbue Hero Power Mage",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "tempo",
+      "research": null,
+      "preview": "Stack Imbue Hero Power upgrades with Spirit Gatherer and Wisprider, then unleash Reckless Apprentice and Mordresh Fire Eye across the whole board.",
+      "guide": {
+        "strategy": "Boost your Hero Power early with Spirit Gatherer, Bitterbloom Knight, and Wildfire. Double up Wisps via Sing-Along Buddy and finish huge swings with Reckless Apprentice and Mordresh Fire Eye.",
+        "strategyCards": [
+          "EDR_871",
+          "BAR_546",
+          "TOY_528",
+          "BAR_544",
+          "BAR_547"
+        ],
+        "mulligan": "Keep Wildfire, Spirit Gatherer, and Bitterbloom Knight. Keep Ancient Mysteries against aggro.",
+        "keepCards": [
+          "BAR_546",
+          "EDR_871",
+          "EDR_852",
+          "ULD_726"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EDR_871",
+          "count": 2
+        },
+        {
+          "id": "EDR_519",
+          "count": 2
+        },
+        {
+          "id": "EDR_852",
+          "count": 2
+        },
+        {
+          "id": "EDR_800",
+          "count": 2
+        },
+        {
+          "id": "EDR_860",
+          "count": 2
+        },
+        {
+          "id": "FIR_921",
+          "count": 2
+        },
+        {
+          "id": "BAR_544",
+          "count": 2
+        },
+        {
+          "id": "BAR_546",
+          "count": 2
+        },
+        {
+          "id": "BAR_547",
+          "count": 1
+        },
+        {
+          "id": "TOY_528",
+          "count": 2
+        },
+        {
+          "id": "AT_080",
+          "count": 2
+        },
+        {
+          "id": "EX1_295",
+          "count": 2
+        },
+        {
+          "id": "REV_504",
+          "count": 2
+        },
+        {
+          "id": "ULD_726",
+          "count": 2
+        },
+        {
+          "id": "AV_200",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t95",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t98",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t6",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-mage-imbue-wild",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-mage-skyla-big-spell",
+      "name": "Wild Skyla Big Spell Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Skyla Big Spell Mage",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "tempo",
+      "research": null,
+      "preview": "Portalmancer Skyla swaps a Coin from Oh, Manager! or Metal Detector with Disco at the End of Time or The Ceaseless Expanse for massive early swings.",
+      "guide": {
+        "strategy": "Generate Coins with Oh, Manager! and Metal Detector while Solid Alibi stalls. Play Portalmancer Skyla to unleash Disco at the End of Time and Norgannon early.",
+        "strategyCards": [
+          "VAC_460",
+          "VAC_330",
+          "WORK_063",
+          "WON_040",
+          "TTN_075"
+        ],
+        "mulligan": "Keep Oh, Manager!, Metal Detector, and Portalmancer Skyla. Keep Solid Alibi against aggro.",
+        "keepCards": [
+          "VAC_460",
+          "VAC_330",
+          "WORK_063",
+          "REV_504"
+        ]
+      },
+      "cards": [
+        {
+          "id": "WORK_063",
+          "count": 1
+        },
+        {
+          "id": "VAC_460",
+          "count": 2
+        },
+        {
+          "id": "VAC_330",
+          "count": 2
+        },
+        {
+          "id": "VAC_464",
+          "count": 1
+        },
+        {
+          "id": "WORK_006",
+          "count": 2
+        },
+        {
+          "id": "AV_284",
+          "count": 1
+        },
+        {
+          "id": "WON_040",
+          "count": 2
+        },
+        {
+          "id": "TTN_075",
+          "count": 1
+        },
+        {
+          "id": "EX1_295",
+          "count": 2
+        },
+        {
+          "id": "REV_504",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_028",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_032",
+          "count": 2
+        },
+        {
+          "id": "ULD_726",
+          "count": 2
+        },
+        {
+          "id": "DAL_577",
+          "count": 2
+        },
+        {
+          "id": "ETC_205",
+          "count": 2
+        },
+        {
+          "id": "AV_200",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-mage-skyla-big-spell",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-priest-quest-equilibrium",
+      "name": "Wild Reach Equilibrium Priest",
+      "format": "Wild",
+      "class": "PRIEST",
+      "hero": "HERO_09",
+      "archetype": "Wild Reach Equilibrium Priest",
+      "role": "fun",
+      "difficulty": "medium",
+      "tag": "fan",
+      "style": "control",
+      "research": null,
+      "preview": "Complete both halves of Reach Equilibrium using Wild Holy and Shadow spells, backed by Aman'Thul, Psychic Scream, and Zilliax Deluxe 3000.",
+      "guide": {
+        "strategy": "Advance Reach Equilibrium with Holy Smite, Mind Sear, and Hot Coals while Psychic Scream clears boards. Win late with Aman'Thul and Zilliax Deluxe 3000.",
+        "strategyCards": [
+          "TLC_817",
+          "CORE_CS1_130",
+          "NX2_019",
+          "TTN_429",
+          "TOY_330"
+        ],
+        "mulligan": "Always keep Reach Equilibrium. Keep Mind Sear, Holy Smite, and Thrive in the Shadows.",
+        "keepCards": [
+          "TLC_817",
+          "NX2_019",
+          "CORE_CS1_130",
+          "CS3_028"
+        ]
+      },
+      "cards": [
+        {
+          "id": "TLC_817",
+          "count": 1
+        },
+        {
+          "id": "CS3_028",
+          "count": 2
+        },
+        {
+          "id": "NX2_019",
+          "count": 2
+        },
+        {
+          "id": "VAC_419",
+          "count": 2
+        },
+        {
+          "id": "TTN_430",
+          "count": 2
+        },
+        {
+          "id": "YOP_006",
+          "count": 2
+        },
+        {
+          "id": "TRL_258",
+          "count": 2
+        },
+        {
+          "id": "LOOT_008",
+          "count": 2
+        },
+        {
+          "id": "TTN_429",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS1_130",
+          "count": 2
+        },
+        {
+          "id": "EX1_197",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS1_112",
+          "count": 2
+        },
+        {
+          "id": "VAC_414",
+          "count": 2
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-priest-quest-equilibrium",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-rogue-maestra-velarok",
+      "name": "Wild Maestra Velarok Rogue",
+      "format": "Wild",
+      "class": "ROGUE",
+      "hero": "HERO_03",
+      "archetype": "Wild Maestra Velarok Rogue",
+      "role": "strong",
+      "difficulty": "hard",
+      "tag": "meta",
+      "style": "tempo",
+      "research": null,
+      "preview": "Highlander Thief Rogue unlocking Warlock cards via Maestra, Mask Merchant to activate Velarok Windblade, Tess Greymane, Reno, and E.T.C.",
+      "guide": {
+        "strategy": "Activate Velarok Windblade with Agency Espionage and Deadline, then replay cards via Tess Greymane. Use Shadowstep on Reno, Lone Ranger for control.",
+        "strategyCards": [
+          "WW_364",
+          "WORK_004",
+          "GIL_598",
+          "EX1_144",
+          "WW_0700"
+        ],
+        "mulligan": "Keep Velarok Windblade, Gone Fishin', and Zephrys the Great. Keep Shadowstep with early Battlecries.",
+        "keepCards": [
+          "WW_364",
+          "TSC_916",
+          "ULD_003"
+        ]
+      },
+      "cards": [
+        {
+          "id": "EX1_144",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_145",
+          "count": 1
+        },
+        {
+          "id": "TSC_916",
+          "count": 1
+        },
+        {
+          "id": "TTN_922",
+          "count": 1
+        },
+        {
+          "id": "SCH_305",
+          "count": 1
+        },
+        {
+          "id": "DMF_515",
+          "count": 1
+        },
+        {
+          "id": "VAC_336",
+          "count": 1
+        },
+        {
+          "id": "VAC_951",
+          "count": 1
+        },
+        {
+          "id": "WORK_007",
+          "count": 1
+        },
+        {
+          "id": "WW_364",
+          "count": 1
+        },
+        {
+          "id": "GIL_598",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "BAR_552",
+          "count": 1
+        },
+        {
+          "id": "VAC_460",
+          "count": 1
+        },
+        {
+          "id": "VAC_464",
+          "count": 1
+        },
+        {
+          "id": "WORK_004",
+          "count": 1
+        },
+        {
+          "id": "VAC_700",
+          "count": 1
+        },
+        {
+          "id": "EX1_613",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-rogue-maestra-velarok",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-shaman-big-muck",
+      "name": "Wild Big Shaman",
+      "format": "Wild",
+      "class": "SHAMAN",
+      "hero": "HERO_02",
+      "archetype": "Wild Big Shaman",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "midrange",
+      "research": null,
+      "preview": "Cheat out Neptulon the Tidehunter, Glugg the Gulper, and Walking Mountain with Eureka! and Muck Pools, then copy them with Ancestral Spirit.",
+      "guide": {
+        "strategy": "Clear early with Lightning Storm and Baking Soda Volcano while Prescience tutors threats. Cheat Neptulon the Tidehunter early via Eureka! and Ancestral Spirit.",
+        "strategyCards": [
+          "TOY_500",
+          "RLK_553",
+          "TID_712",
+          "BOT_099",
+          "CS2_038"
+        ],
+        "mulligan": "Keep Prescience, Lightning Storm, and Eureka!. Keep Muck Pools to transform discounted minions.",
+        "keepCards": [
+          "RLK_553",
+          "CORE_EX1_259",
+          "BOT_099",
+          "REV_923"
+        ]
+      },
+      "cards": [
+        {
+          "id": "REV_923",
+          "count": 2
+        },
+        {
+          "id": "CS2_038",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_259",
+          "count": 2
+        },
+        {
+          "id": "DAL_009",
+          "count": 2
+        },
+        {
+          "id": "TOY_500",
+          "count": 2
+        },
+        {
+          "id": "RLK_553",
+          "count": 2
+        },
+        {
+          "id": "BOT_099",
+          "count": 2
+        },
+        {
+          "id": "RLK_911",
+          "count": 2
+        },
+        {
+          "id": "REV_517",
+          "count": 2
+        },
+        {
+          "id": "RLK_551",
+          "count": 2
+        },
+        {
+          "id": "WW_382",
+          "count": 2
+        },
+        {
+          "id": "TSC_639",
+          "count": 1
+        },
+        {
+          "id": "TID_712",
+          "count": 1
+        },
+        {
+          "id": "TTN_800",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_246",
+          "count": 2
+        },
+        {
+          "id": "NX2_009",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-shaman-big-muck",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-shaman-won-even-totem",
+      "name": "Wild Totally Totems Even Shaman",
+      "format": "Wild",
+      "class": "SHAMAN",
+      "hero": "HERO_02",
+      "archetype": "Wild Totally Totems Even Shaman",
+      "role": "strong",
+      "difficulty": "easy",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Pair Genn Greymane with Caverns of Time's Totally Totems, Carving Chisel, The Stonewright, and zero-cost Gigantotems to overwhelm boards fast.",
+      "guide": {
+        "strategy": "Flood boards with Carving Chisel and Totally Totems. Buff them with Anchored Totem and The Stonewright before slamming Thing from Below and Gigantotem.",
+        "strategyCards": [
+          "WON_091",
+          "REV_917",
+          "REV_921",
+          "REV_838",
+          "TSC_922"
+        ],
+        "mulligan": "Keep Carving Chisel, Anchored Totem, and Hydration Totem. Keep Totally Totems on the Coin.",
+        "keepCards": [
+          "REV_917",
+          "TSC_922",
+          "WORK_011",
+          "WON_091"
+        ]
+      },
+      "cards": [
+        {
+          "id": "GIL_692",
+          "count": 1
+        },
+        {
+          "id": "WON_091",
+          "count": 2
+        },
+        {
+          "id": "REV_921",
+          "count": 1
+        },
+        {
+          "id": "REV_838",
+          "count": 2
+        },
+        {
+          "id": "REV_917",
+          "count": 2
+        },
+        {
+          "id": "TSC_922",
+          "count": 2
+        },
+        {
+          "id": "ULD_413",
+          "count": 2
+        },
+        {
+          "id": "OG_028",
+          "count": 2
+        },
+        {
+          "id": "CFM_696",
+          "count": 2
+        },
+        {
+          "id": "AT_052",
+          "count": 2
+        },
+        {
+          "id": "GVG_038",
+          "count": 2
+        },
+        {
+          "id": "DAL_047",
+          "count": 2
+        },
+        {
+          "id": "OG_024",
+          "count": 2
+        },
+        {
+          "id": "WORK_011",
+          "count": 2
+        },
+        {
+          "id": "ULD_171",
+          "count": 2
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "TTN_800",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t95",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t98",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t6",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-shaman-won-even-totem",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-warlock-won-discard",
+      "name": "Wild Viscidus Discard Warlock",
+      "format": "Wild",
+      "class": "WARLOCK",
+      "hero": "HERO_07",
+      "archetype": "Wild Viscidus Discard Warlock",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "aggro",
+      "research": null,
+      "preview": "Supercharge Discard Warlock with Caverns of Time's Chamber of Viscidus, Dark Bargain, and Cho'gall alongside Soul Barrage and Hand of Gul'dan.",
+      "guide": {
+        "strategy": "Trigger discards with Malchezaar's Imp and Chamber of Viscidus to fire Soul Barrage and Fist of Jaraxxus. Refill discarded cards with Cho'gall.",
+        "strategyCards": [
+          "KAR_089",
+          "WON_103",
+          "RLK_534",
+          "AT_022",
+          "WON_105"
+        ],
+        "mulligan": "Keep Malchezaar's Imp, Tiny Knight of Evil, and Chamber of Viscidus. Keep Darkshire Librarian on curve.",
+        "keepCards": [
+          "KAR_089",
+          "AT_021",
+          "WON_103",
+          "OG_109"
+        ]
+      },
+      "cards": [
+        {
+          "id": "KAR_089",
+          "count": 2
+        },
+        {
+          "id": "WON_103",
+          "count": 2
+        },
+        {
+          "id": "WON_096",
+          "count": 2
+        },
+        {
+          "id": "WON_100",
+          "count": 2
+        },
+        {
+          "id": "WON_105",
+          "count": 1
+        },
+        {
+          "id": "RLK_534",
+          "count": 2
+        },
+        {
+          "id": "RLK_532",
+          "count": 2
+        },
+        {
+          "id": "BT_300",
+          "count": 2
+        },
+        {
+          "id": "BT_301",
+          "count": 2
+        },
+        {
+          "id": "AT_022",
+          "count": 2
+        },
+        {
+          "id": "AT_021",
+          "count": 2
+        },
+        {
+          "id": "KAR_205",
+          "count": 2
+        },
+        {
+          "id": "SCH_147",
+          "count": 2
+        },
+        {
+          "id": "ULD_163",
+          "count": 2
+        },
+        {
+          "id": "OG_109",
+          "count": 2
+        },
+        {
+          "id": "LOOT_014",
+          "count": 1
+        }
+      ],
+      "sideboards": [],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-warlock-won-discard",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-warrior-terran-starship",
+      "name": "Wild Terran Starship Warrior",
+      "format": "Wild",
+      "class": "WARRIOR",
+      "hero": "HERO_01",
+      "archetype": "Wild Terran Starship Warrior",
+      "role": "strong",
+      "difficulty": "medium",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Stack Yamato Cannon and Arkonite Defense Crystal Starship pieces, stabilize with Odyn and Zilliax Deluxe 3000, then relaunch every ship with Jim Raynor.",
+      "guide": {
+        "strategy": "Build massive Starships using Starport, Yamato Cannon, and Arkonite Defense Crystal while SCV discounts the launch. Sweep boards with Sanitize and Shield Shatter, then relaunch your fleet with Jim Raynor.",
+        "strategyCards": [
+          "SC_403",
+          "SC_406",
+          "GDB_100",
+          "SC_401",
+          "SC_400"
+        ],
+        "mulligan": "Keep SCV, Starport, and Concussive Shells. Keep Shield Block against aggressive decks.",
+        "keepCards": [
+          "SC_401",
+          "SC_403",
+          "SC_411",
+          "CORE_EX1_606"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SC_400",
+          "count": 1
+        },
+        {
+          "id": "SC_401",
+          "count": 2
+        },
+        {
+          "id": "SC_403",
+          "count": 2
+        },
+        {
+          "id": "SC_406",
+          "count": 2
+        },
+        {
+          "id": "SC_408",
+          "count": 2
+        },
+        {
+          "id": "SC_410",
+          "count": 2
+        },
+        {
+          "id": "SC_411",
+          "count": 2
+        },
+        {
+          "id": "GDB_100",
+          "count": 2
+        },
+        {
+          "id": "GDB_120",
+          "count": 1
+        },
+        {
+          "id": "TTN_811",
+          "count": 1
+        },
+        {
+          "id": "TTN_415",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_606",
+          "count": 2
+        },
+        {
+          "id": "YOG_502",
+          "count": 2
+        },
+        {
+          "id": "BT_117",
+          "count": 2
+        },
+        {
+          "id": "AV_108",
+          "count": 2
+        },
+        {
+          "id": "TOY_907",
+          "count": 2
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-warrior-terran-starship",
+        "changes": "Modern Full-Wild 2026 refresh."
+      }
+    },
+    {
+      "id": "wild-mage-hostage-rommath",
+      "name": "Wild Hostage Rommath Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Hostage Rommath Mage",
+      "role": "strong",
+      "difficulty": "hard",
+      "tag": "meta",
+      "style": "control",
+      "research": null,
+      "preview": "Lock opponents out by chaining Ice Block, Solid Alibi, Rewind, Potion of Illusion, and Grand Magister Rommath alongside E.T.C. and Zilliax Deluxe 3000.",
+      "guide": {
+        "strategy": "Stall with Ice Block, Solid Alibi, and Blizzard while copying spells with Potion of Illusion. Loop Rewind and Potion of Illusion with Grand Magister Rommath.",
+        "strategyCards": [
+          "EX1_295",
+          "REV_504",
+          "SCH_352",
+          "ETC_532",
+          "RLK_803"
+        ],
+        "mulligan": "Keep Ancient Mysteries, Ice Block, and Solid Alibi. Keep Volume Up against slower matchups.",
+        "keepCards": [
+          "ULD_726",
+          "EX1_295",
+          "REV_504",
+          "ETC_205"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ULD_726",
+          "count": 2
+        },
+        {
+          "id": "EX1_295",
+          "count": 2
+        },
+        {
+          "id": "REV_504",
+          "count": 2
+        },
+        {
+          "id": "ETC_532",
+          "count": 2
+        },
+        {
+          "id": "ETC_205",
+          "count": 2
+        },
+        {
+          "id": "SCH_352",
+          "count": 2
+        },
+        {
+          "id": "TSC_087",
+          "count": 1
+        },
+        {
+          "id": "RLK_803",
+          "count": 1
+        },
+        {
+          "id": "AV_200",
+          "count": 1
+        },
+        {
+          "id": "BAR_748",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_028",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 2
+        },
+        {
+          "id": "DAL_577",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 2
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "TTN_075",
+          "count": 1
+        },
+        {
+          "id": "WON_040",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-mage-hostage-rommath",
+        "changes": "Shop-only high-skill Wild favorite (deliberately excluded from ranked NPC queue)."
+      }
+    },
+    {
+      "id": "wild-mage-reno-lpg",
+      "name": "Wild Reno LPG Mage",
+      "format": "Wild",
+      "class": "MAGE",
+      "hero": "HERO_08",
+      "archetype": "Wild Reno LPG Mage",
+      "role": "fun",
+      "difficulty": "hard",
+      "tag": "fan",
+      "style": "control",
+      "research": null,
+      "preview": "Cast Luna's Pocket Galaxy to reduce every giant, Titan, and Highlander threat in your deck to 1 Mana for explosive Wild turns.",
+      "guide": {
+        "strategy": "Survive early turns with Solid Alibi, Ice Block, and Reno Jackson until Luna's Pocket Galaxy drops. Follow up with 1-Mana Norgannon, Yogg-Saron, Unleashed, Alexstrasza, and The Ceaseless Expanse.",
+        "strategyCards": [
+          "BOT_257",
+          "LOE_011",
+          "TTN_075",
+          "YOG_516",
+          "GDB_142"
+        ],
+        "mulligan": "Keep Zephrys the Great, Ancient Mysteries, and Luna's Pocket Galaxy. Keep Solid Alibi against aggro.",
+        "keepCards": [
+          "ULD_003",
+          "ULD_726",
+          "BOT_257",
+          "REV_504"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BOT_257",
+          "count": 1
+        },
+        {
+          "id": "LOE_011",
+          "count": 1
+        },
+        {
+          "id": "WW_0700",
+          "count": 1
+        },
+        {
+          "id": "ULD_003",
+          "count": 1
+        },
+        {
+          "id": "REV_018",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "TTN_075",
+          "count": 1
+        },
+        {
+          "id": "YOG_516",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
+          "count": 1
+        },
+        {
+          "id": "EX1_561",
+          "count": 1
+        },
+        {
+          "id": "AV_200",
+          "count": 1
+        },
+        {
+          "id": "BAR_748",
+          "count": 1
+        },
+        {
+          "id": "RLK_803",
+          "count": 1
+        },
+        {
+          "id": "TSC_087",
+          "count": 1
+        },
+        {
+          "id": "EX1_295",
+          "count": 1
+        },
+        {
+          "id": "REV_504",
+          "count": 1
+        },
+        {
+          "id": "ULD_726",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_028",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_032",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 1
+        },
+        {
+          "id": "DAL_577",
+          "count": 1
+        },
+        {
+          "id": "ETC_532",
+          "count": 1
+        },
+        {
+          "id": "ETC_205",
+          "count": 1
+        },
+        {
+          "id": "SCH_352",
+          "count": 1
+        },
+        {
+          "id": "WON_040",
+          "count": 1
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 1
+        },
+        {
+          "id": "LOE_077",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "BG31_BOB",
+          "count": 1
+        },
+        {
+          "id": "VAC_702",
+          "count": 1
+        },
+        {
+          "id": "VAC_955",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 1
+        },
+        {
+          "id": "CORE_LOOT_101",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_024",
+          "count": 1
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t97",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-mage-reno-lpg",
+        "changes": "Shop-only high-roll Wild classic."
+      }
+    },
+    {
+      "id": "wild-warlock-elwynn-boar",
+      "name": "Wild Elwynn Boar Warlock",
+      "format": "Wild",
+      "class": "WARLOCK",
+      "hero": "HERO_07",
+      "archetype": "Wild Elwynn Boar Warlock",
+      "role": "fun",
+      "difficulty": "hard",
+      "tag": "fan",
+      "style": "combo",
+      "research": null,
+      "preview": "Copy, sacrifice, and resurrect seven Elwynn Boars using Shallow Grave, Plague of Flames, and Tamsin's Phylactery to equip the Sword of a Thousand Truths.",
+      "guide": {
+        "strategy": "Cycle fast with Kobold Librarian, Tour Guide, and Backfire. Multiply Elwynn Boar deaths using Shallow Grave, Dark Pact, and Tamsin's Phylactery.",
+        "strategyCards": [
+          "LOOT_014",
+          "SW_075",
+          "RLK_536",
+          "LOOT_017",
+          "AV_317"
+        ],
+        "mulligan": "Keep Elwynn Boar, Kobold Librarian, and Tour Guide. Keep Defile against early minion swarms.",
+        "keepCards": [
+          "SW_075",
+          "LOOT_014",
+          "SCH_312",
+          "ICC_041"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SW_075",
+          "count": 2
+        },
+        {
+          "id": "AV_317",
+          "count": 1
+        },
+        {
+          "id": "RLK_536",
+          "count": 2
+        },
+        {
+          "id": "LOOT_017",
+          "count": 2
+        },
+        {
+          "id": "ULD_717",
+          "count": 2
+        },
+        {
+          "id": "BOT_222",
+          "count": 2
+        },
+        {
+          "id": "LOOT_014",
+          "count": 2
+        },
+        {
+          "id": "SCH_312",
+          "count": 2
+        },
+        {
+          "id": "YOP_033",
+          "count": 2
+        },
+        {
+          "id": "ICC_041",
+          "count": 2
+        },
+        {
+          "id": "MIS_027",
+          "count": 2
+        },
+        {
+          "id": "VAC_951",
+          "count": 2
+        },
+        {
+          "id": "WORK_007",
+          "count": 2
+        },
+        {
+          "id": "TTN_960",
+          "count": 1
+        },
+        {
+          "id": "ETC_085",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "LOOT_043",
+          "count": 1
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-warlock-elwynn-boar",
+        "changes": "Shop-only Wild combo favorite (excluded from ranked NPC queue)."
+      }
+    },
+    {
+      "id": "wild-warrior-dead-mans-hand",
+      "name": "Wild Dead Man's Hand Warrior",
+      "format": "Wild",
+      "class": "WARRIOR",
+      "hero": "HERO_01",
+      "archetype": "Wild Dead Man's Hand Warrior",
+      "role": "fun",
+      "difficulty": "hard",
+      "tag": "fan",
+      "style": "control",
+      "research": null,
+      "preview": "Go infinite with Dead Man's Hand, Coldlight Oracle, and Risky Skipper while Odyn, Khaz'goroth, Kil'jaeden, and E.T.C. close out endless attrition games.",
+      "guide": {
+        "strategy": "Clear with Risky Skipper, Armorsmith, and Brawl while cycling cards. Shuffle Coldlight Oracle, Shield Block, and Bring It On! via Dead Man's Hand.",
+        "strategyCards": [
+          "YOD_022",
+          "EX1_402",
+          "EX1_050",
+          "ICC_837",
+          "ICC_091"
+        ],
+        "mulligan": "Keep Shield Block, Risky Skipper, and Armorsmith. Keep Bladestorm against wide boards.",
+        "keepCards": [
+          "CORE_EX1_606",
+          "YOD_022",
+          "EX1_402",
+          "BT_117"
+        ]
+      },
+      "cards": [
+        {
+          "id": "ICC_091",
+          "count": 2
+        },
+        {
+          "id": "EX1_050",
+          "count": 2
+        },
+        {
+          "id": "ICC_837",
+          "count": 2
+        },
+        {
+          "id": "YOD_022",
+          "count": 2
+        },
+        {
+          "id": "EX1_402",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_606",
+          "count": 2
+        },
+        {
+          "id": "EX1_407",
+          "count": 2
+        },
+        {
+          "id": "BT_117",
+          "count": 2
+        },
+        {
+          "id": "YOG_502",
+          "count": 2
+        },
+        {
+          "id": "AV_108",
+          "count": 2
+        },
+        {
+          "id": "TOY_907",
+          "count": 2
+        },
+        {
+          "id": "TTN_811",
+          "count": 1
+        },
+        {
+          "id": "TTN_415",
+          "count": 1
+        },
+        {
+          "id": "ETC_080",
+          "count": 1
+        },
+        {
+          "id": "TOY_330",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        },
+        {
+          "id": "GDB_145",
+          "count": 1
+        },
+        {
+          "id": "EX1_410",
+          "count": 2
+        }
+      ],
+      "sideboards": [
+        {
+          "owner": "ETC_080",
+          "cards": [
+            {
+              "id": "DRG_069",
+              "count": 1
+            },
+            {
+              "id": "REV_946",
+              "count": 1
+            },
+            {
+              "id": "REV_238",
+              "count": 1
+            }
+          ]
+        },
+        {
+          "owner": "TOY_330",
+          "cards": [
+            {
+              "id": "TOY_330t96",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t99",
+              "count": 1
+            },
+            {
+              "id": "TOY_330t5",
+              "count": 1
+            }
+          ]
+        }
+      ],
+      "source": {
+        "site": "SoloStone Curated (Full Wild)",
+        "url": "https://github.com/KeyStarr/SoloStone/blob/main/data/shop/recipes-v1.json",
+        "accessed": "2026-12-28",
+        "patch": "37.0.0.254477 (Full Wild Polish)",
+        "deckCode": "curated-shop:wild-warrior-dead-mans-hand",
+        "changes": "Shop-only iconic Wild infinite-fatigue classic."
       }
     }
   ]
