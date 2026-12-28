@@ -458,6 +458,18 @@ public sealed partial class LocalProfile
         return 0;
     });
 
+    internal static bool IsDraftCompatible(RunDefinition definition, LocalDuelsDraft draft)
+    {
+        if (definition == null || draft == null) return false;
+        RunClassStart cls = definition.Classes.FirstOrDefault(c =>
+            c != null && string.Equals(c.Class, draft.Class, StringComparison.Ordinal)
+            && string.Equals(c.Hero, draft.Hero, StringComparison.Ordinal));
+        if (cls == null) return false;
+        if (cls.HeroPowers == null || !cls.HeroPowers.Contains(draft.HeroPower, StringComparer.Ordinal)) return false;
+        if (cls.SignatureTreasures == null || !cls.SignatureTreasures.Contains(draft.SignatureTreasure, StringComparer.Ordinal)) return false;
+        return true;
+    }
+
     internal void ClearPendingDuelsDraft(RunDefinition definition) => CommitChange(next =>
     {
         RequireIdle(next);

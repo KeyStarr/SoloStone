@@ -23,6 +23,7 @@ internal static class NativeDuelsDeck
     private static ManualLogSource log;
     private static Action<IReadOnlyList<string>> onConfirmed;
     private static Action<IReadOnlyList<string>> onPaused;
+    private static Action onAborted;
     private static string activeHero;
     private static string activeClass;
     private static string activeHeroPower;
@@ -75,16 +76,23 @@ internal static class NativeDuelsDeck
         TryPatch(harmony, typeof(CollectibleDisplay), "OnCraftingModeButtonReleased", prefix: nameof(BlockCraftingInDuels));
         TryPatch(harmony, typeof(CollectibleDisplay), "ShowCraftingTray", prefix: nameof(BlockCraftingInDuels));
         TryPatch(harmony, typeof(CollectionManagerDisplay), "ShowCraftingTray", prefix: nameof(BlockCraftingInDuels));
-        // Allow right-click / long-press card inspection via CraftingManager.EnterCraftMode, but keep it strictly view-only.
+        // Allow right-click / long-press card inspection via CraftingManager.EnterCraftMode only if every
+        // view-only crafting guard patches cleanly; otherwise fail closed by blocking EnterCraftMode.
+        bool inspectGuardsOk = true;
         try { harmony.Patch(NativeClientApi.CanCraftMethod, prefix: new HarmonyMethod(typeof(NativeDuelsDeck), nameof(BlockCanCraftInDuels))); }
-        catch (Exception error) { log?.LogWarning("DUELS deck: patch CanCraft skipped: " + error.Message); }
+        catch (Exception error) { inspectGuardsOk = false; log?.LogWarning("DUELS deck: patch CanCraft skipped: " + error.Message); }
         try { harmony.Patch(NativeClientApi.CanUpgradeMethod, prefix: new HarmonyMethod(typeof(NativeDuelsDeck), nameof(BlockCanCraftInDuels))); }
-        catch (Exception error) { log?.LogWarning("DUELS deck: patch CanUpgrade skipped: " + error.Message); }
-        TryPatch(harmony, typeof(CraftingUI), "DoCreate", prefix: nameof(BlockCraftActionInDuels), args: new[] { typeof(bool) });
-        TryPatch(harmony, typeof(CraftingUI), "DoDisenchant", prefix: nameof(BlockCraftActionInDuels));
-        TryPatch(harmony, typeof(UpgradeToGoldenPopup), "HandleEvent", prefix: nameof(BlockCraftActionInDuels), args: new[] { typeof(string) });
-        TryPatch(harmony, typeof(CraftingManager), "TellServerAboutWhatUserDid", prefix: nameof(BlockCraftActionInDuels));
-        TryPatch(harmony, typeof(CraftingUI), "UpdateCraftingButtonsAndSoulboundText", postfix: nameof(HideCraftingButtonsInDuels));
+        catch (Exception error) { inspectGuardsOk = false; log?.LogWarning("DUELS deck: patch CanUpgrade skipped: " + error.Message); }
+        inspectGuardsOk &= TryPatch(harmony, typeof(CraftingUI), "DoCreate", prefix: nameof(BlockCraftActionInDuels), args: new[] { typeof(bool) });
+        inspectGuardsOk &= TryPatch(harmony, typeof(CraftingUI), "DoDisenchant", prefix: nameof(BlockCraftActionInDuels));
+        inspectGuardsOk &= TryPatch(harmony, typeof(UpgradeToGoldenPopup), "HandleEvent", prefix: nameof(BlockCraftActionInDuels), args: new[] { typeof(string) });
+        inspectGuardsOk &= TryPatch(harmony, typeof(CraftingManager), "TellServerAboutWhatUserDid", prefix: nameof(BlockCraftActionInDuels));
+        inspectGuardsOk &= TryPatch(harmony, typeof(CraftingUI), "UpdateCraftingButtonsAndSoulboundText", postfix: nameof(HideCraftingButtonsInDuels));
+        if (!inspectGuardsOk)
+        {
+            log?.LogWarning("DUELS deck: view-only crafting guards incomplete; blocking EnterCraftMode");
+            TryPatch(harmony, typeof(CraftingManager), "EnterCraftMode", prefix: nameof(BlockCraftingInDuels));
+        }
         TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelper", prefix: nameof(NoDeckHelper));
         TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelpButtonIfNeeded", prefix: nameof(NoDeckHelper));
         TryPatch(harmony, typeof(DeckOptionsMenu), "Show", prefix: nameof(NoDeckOptions));
@@ -139,7 +147,7 @@ internal static class NativeDuelsDeck
     internal static void Open(string heroId, string heroClass, string heroPowerId, string signatureTreasure, int startingDeckSize,
         IEnumerable<string> legalCardIds, IEnumerable<int> seasonSets,
         Action<IReadOnlyList<string>> confirmed, Action<IReadOnlyList<string>> paused,
-        IEnumerable<string> initialCards = null)
+        IEnumerable<string> initialCards = null, Action aborted = null)
     {
         activeHero = heroId;
         activeClass = heroClass;
@@ -151,6 +159,7 @@ internal static class NativeDuelsDeck
         legalSetIds = (seasonSets ?? Enumerable.Empty<int>()).Distinct().ToArray();
         onConfirmed = confirmed;
         onPaused = paused;
+        onAborted = aborted;
         StepActive = true;
         opening = true;
         opened = false;
@@ -196,6 +205,7 @@ internal static class NativeDuelsDeck
         activeDeck = null;
         eligibleCards = null;
         pendingInitialCards = null;
+        onAborted = null;
     }
 
     private static List<string> CollectCards(CollectionDeck deck)
@@ -218,14 +228,23 @@ internal static class NativeDuelsDeck
         pause?.Invoke(cards ?? new List<string>());
     }
 
+    private static void AbortWithoutSaving()
+    {
+        Action abort = onAborted;
+        Close();
+        abort?.Invoke();
+    }
+
     internal static void Update()
     {
         if (!StepActive || !SceneMgr.IsInitialized()) return;
         SceneMgr.Mode mode = SceneMgr.Get().GetMode();
         if (mode != SceneMgr.Mode.COLLECTIONMANAGER)
         {
-            if (opened || (!SceneMgr.Get().IsTransitioning() && mode != SceneMgr.Mode.ADVENTURE))
-                PauseAndClose(opened ? CollectCards(activeDeck) : pendingInitialCards);
+            if (opened)
+                PauseAndClose(CollectCards(activeDeck));
+            else if (!SceneMgr.Get().IsTransitioning() && mode != SceneMgr.Mode.ADVENTURE)
+                AbortWithoutSaving();
             return;
         }
         if (opened)
@@ -252,6 +271,9 @@ internal static class NativeDuelsDeck
         opening = false;
         try
         {
+            // Lend Season 1 cards BEFORE populating restored slots so CollectionDeck.AddCard sees them as owned.
+            LendCollection(cm);
+
             var deck = CreateTempDeck();
             var baseDeck = CreateTempDeck();
             foreach (var d in new[] { deck, baseDeck })
@@ -272,23 +294,21 @@ internal static class NativeDuelsDeck
                         added++;
                     }
                 }
-                pendingInitialCards = null;
             }
             PutDeckMap(cm, "m_decks", deck);
             PutDeckMap(cm, "m_baseDecks", baseDeck);
             activeDeck = deck;
 
-            LendCollection(cm);
-            opened = true;
             openedTray = tray;
-            lastDeckReady = CurrentCardCount >= requiredDeckSize;
-
             AccessTools.Method(typeof(CollectionDeckTray), "EnterEditDeckModeForTavernBrawl")?.Invoke(tray, new object[] { deck, true });
             var enterMethod = AccessTools.Method(typeof(CollectionDeckTray), "EnterDeckEditForPVPDR");
             if (enterMethod != null) enterMethod.Invoke(tray, new object[] { deck });
             else tray.SetTrayMode(CollectionDeckTray.DeckContentTypes.Cards);
             display.SetViewMode(CollectionUtils.ViewMode.CARDS);
             AccessTools.Method(typeof(CollectionManagerDisplay), "FilterBySearchText")?.Invoke(display, new object[] { "" });
+            opened = true;
+            pendingInitialCards = null;
+            lastDeckReady = CurrentCardCount >= requiredDeckSize;
             tray.UpdateDoneButtonText();
             UpdateDuelsPlate(tray);
             log?.LogInfo("DUELS deck: PVPDR deckbuilder opened (" + lentCards.Count + " season cards lent for this screen)");
@@ -296,7 +316,7 @@ internal static class NativeDuelsDeck
         catch (Exception error)
         {
             log?.LogError("DUELS deck: open failed: " + error);
-            PauseAndClose(pendingInitialCards);
+            AbortWithoutSaving();
         }
     }
 
@@ -668,19 +688,21 @@ internal static class NativeDuelsDeck
         }
     }
 
-    private static void TryPatch(Harmony harmony, Type type, string method, string prefix = null, string postfix = null, Type[] args = null)
+    private static bool TryPatch(Harmony harmony, Type type, string method, string prefix = null, string postfix = null, Type[] args = null)
     {
         try
         {
             var target = args == null ? AccessTools.Method(type, method) : AccessTools.Method(type, method, args);
-            if (target == null) { log?.LogWarning("DUELS deck: missing " + type.Name + "." + method); return; }
+            if (target == null) { log?.LogWarning("DUELS deck: missing " + type.Name + "." + method); return false; }
             harmony.Patch(target,
                 prefix: prefix == null ? null : new HarmonyMethod(typeof(NativeDuelsDeck), prefix),
                 postfix: postfix == null ? null : new HarmonyMethod(typeof(NativeDuelsDeck), postfix));
+            return true;
         }
         catch (Exception error)
         {
             log?.LogWarning("DUELS deck: patch " + type.Name + "." + method + " skipped: " + error.Message);
+            return false;
         }
     }
 }

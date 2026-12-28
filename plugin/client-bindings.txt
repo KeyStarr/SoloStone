@@ -1106,6 +1106,7 @@ M	Assembly-CSharp	AdventureUtils	SelectableHeroPowersAndDecksExistForAdventure	*
 M	Assembly-CSharp	AdventureUtils+FirstChapterFreePopupCompleteCallback	Invoke	System.Void()
 M	Assembly-CSharp	AlertPopup	ButtonPress	*
 M	Assembly-CSharp	AlertPopup	GetInfo	AlertPopup+PopupInfo()
+M	Assembly-CSharp	AlertPopup	GoBack	*
 M	Assembly-CSharp	AlertPopup	Hide	*
 M	Assembly-CSharp	AlertPopup	UpdateLayout	*
 M	Assembly-CSharp	AlertPopup+ResponseCallback	Invoke	System.Void(AlertPopup+Response,System.Object)
@@ -1582,6 +1583,7 @@ M	Assembly-CSharp	CraftingButton	DisableButton	System.Void(System.String)
 M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM) | M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,EntityDef) | M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,System.Int32,EntityDef)
 M	Assembly-CSharp	CraftingManager	CancelCraftMode	System.Boolean()
+M	Assembly-CSharp	CraftingManager	EnterCraftMode	*
 M	Assembly-CSharp	CraftingManager	Get	CraftingManager()
 M	Assembly-CSharp	CraftingManager	GetCardValue	NetCache+CardValue(System.String,TAG_PREMIUM,CardValueDbfRecord&) | M	Assembly-CSharp	CraftingManager	GetCardValue	NetCache+CardValue(System.String,TAG_PREMIUM,System.Int32,CardValueDbfRecord&)
 M	Assembly-CSharp	CraftingManager	GetIsInCraftingMode	System.Boolean()

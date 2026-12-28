@@ -41,7 +41,7 @@ internal static class NativeDuelsMode
     private static bool lobbyPending;
     private static bool resumeDraftPopupPending;
     private static bool resumeDraftPopupOpen;
-    private static bool dismissingResumePopup;
+    private static AlertPopup resumeDraftDialog;
     private static bool rewardPopupOpen;
 
     // Active Duels fight staged into ClientBridge / NativeMatch.
@@ -129,6 +129,7 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(GameModeIcon), "SetText", prefix: nameof(OverrideGameModeIconText));
         TryPatch(harmony, typeof(GameModeIcon), "ShowXMarks", prefix: nameof(OverrideGameModeIconXMarks));
         TryPatch(harmony, typeof(BnetBar), "HandleEscapeKey", prefix: nameof(BeforeEscape));
+        TryPatch(harmony, typeof(AlertPopup), "GoBack", prefix: nameof(ResumePopupGoBack));
     }
 
     internal static void Open(bool showLobby = true)
@@ -143,7 +144,7 @@ internal static class NativeDuelsMode
         openingDuelsAt = UnityEngine.Time.realtimeSinceStartup;
         resumeDraftPopupPending = false;
         resumeDraftPopupOpen = false;
-        dismissingResumePopup = false;
+        resumeDraftDialog = null;
         LocalProfile profile = LocalLadder.Profile;
         RunState run = profile?.RunOf(definition);
         if (run != null && run.Status == RunStatus.Active)
@@ -711,8 +712,9 @@ internal static class NativeDuelsMode
 
     private static void OpenDuelsDeckbuilder(IEnumerable<string> initialCards = null)
     {
+        if (!Enum.TryParse(draftClass, out CardClass heroClass))
+            throw new InvalidOperationException("Unsupported Duels class: " + draftClass);
         var legalSets = new HashSet<int>(definition.LegalSets);
-        CardClass heroClass = (CardClass)Enum.Parse(typeof(CardClass), draftClass);
         var legalCards = EngineCards.All
             .Where(c => c.Collectible && c.Implemented && c.Type != CardType.HERO
                 && LocalDecks.IsAllowedInDeck(c, heroClass)
@@ -751,7 +753,8 @@ internal static class NativeDuelsMode
                 }
                 NativeModesMenu.Open();
             },
-            initialCards);
+            initialCards,
+            aborted: () => NativeModesMenu.Open());
     }
 
     private static bool SuppressBossIntro(AdventureDungeonCrawlPlayMat __instance, ref IEnumerator __result)
@@ -816,6 +819,22 @@ internal static class NativeDuelsMode
         }
     }
 
+    private static void DismissResumePopupWithoutClearing()
+    {
+        AlertPopup popup = resumeDraftDialog;
+        resumeDraftPopupOpen = false;
+        resumeDraftDialog = null;
+        try { if (popup != null) popup.Hide(); } catch { }
+        NativeModesMenu.Open();
+    }
+
+    private static bool ResumePopupGoBack(AlertPopup __instance)
+    {
+        if (!resumeDraftPopupOpen || __instance == null || !ReferenceEquals(__instance, resumeDraftDialog)) return true;
+        DismissResumePopupWithoutClearing();
+        return false;
+    }
+
     [HarmonyPriority(Priority.Last)]
     private static bool BeforeEscape(ref bool __result, bool __runOriginal)
     {
@@ -823,8 +842,9 @@ internal static class NativeDuelsMode
         if (!IsDuelsAdventureActive) return true;
         if (resumeDraftPopupOpen)
         {
-            dismissingResumePopup = true;
-            return true;
+            DismissResumePopupWithoutClearing();
+            __result = true;
+            return false;
         }
         if (DialogManager.Get()?.ShowingDialog() == true
             || GameMenu.Get()?.GameMenuIsShown() == true
@@ -1073,6 +1093,13 @@ internal static class NativeDuelsMode
         if (resumeDraftPopupPending && !resumeDraftPopupOpen && (run == null || run.Status != RunStatus.Active))
         {
             LocalDuelsDraft draft = profile.PendingDuelsDraftOf(definition);
+            if (draft != null && (!LocalProfile.IsDraftCompatible(definition, draft) || !Enum.TryParse(draft.Class, out CardClass _)))
+            {
+                log?.LogWarning("DUELS ignoring stale/incompatible saved draft class=" + draft.Class + " hero=" + draft.Hero);
+                try { profile.ClearPendingDuelsDraft(definition); }
+                catch (Exception error) { log?.LogWarning("DUELS clear stale draft failed: " + error.Message); }
+                draft = null;
+            }
             if (draft == null)
             {
                 resumeDraftPopupPending = false;
@@ -1083,51 +1110,63 @@ internal static class NativeDuelsMode
             {
                 resumeDraftPopupPending = false;
                 resumeDraftPopupOpen = true;
-                dismissingResumePopup = false;
+                resumeDraftDialog = null;
                 string classLabel = FormatClassName(draft.Class);
-                dm.ShowPopup(new AlertPopup.PopupInfo {
+                var info = new AlertPopup.PopupInfo {
                     m_headerText = "Resume Duels Deck",
                     m_text = "Continue building your " + classLabel + " deck (" + draft.Cards.Count + "/" + definition.StartingDeckSize + " cards)?",
                     m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
+                    m_keyboardEscIsCancel = false,
                     m_confirmText = "Resume",
                     m_cancelText = draft.Heroic ? "Change Hero" : "New Draft",
                     m_responseCallback = (response, __) => {
                         resumeDraftPopupOpen = false;
-                        if (dismissingResumePopup)
+                        try
                         {
-                            dismissingResumePopup = false;
-                            NativeModesMenu.Open();
-                            return;
-                        }
-                        if (response == AlertPopup.Response.CONFIRM)
-                        {
-                            draftHeroic = draft.Heroic;
-                            draftClass = draft.Class;
-                            draftHero = draft.Hero;
-                            draftHeroPower = draft.HeroPower;
-                            draftSignature = draft.SignatureTreasure;
-                            OpenDuelsDeckbuilder(draft.Cards);
-                        }
-                        else
-                        {
-                            try { profile.ClearPendingDuelsDraft(definition); }
-                            catch (Exception error) { log?.LogWarning("DUELS clear draft failed: " + error.Message); }
-                            draftClass = null;
-                            draftHero = null;
-                            draftHeroPower = null;
-                            draftSignature = null;
-                            if (draft.Heroic || profile.HasPendingHeroicDuels(definition))
+                            if (response == AlertPopup.Response.CONFIRM)
                             {
-                                draftHeroic = true;
-                                lobbyPending = false;
+                                draftHeroic = draft.Heroic;
+                                draftClass = draft.Class;
+                                draftHero = draft.Hero;
+                                draftHeroPower = draft.HeroPower;
+                                draftSignature = draft.SignatureTreasure;
+                                OpenDuelsDeckbuilder(draft.Cards);
                             }
                             else
                             {
-                                draftHeroic = false;
-                                lobbyPending = true;
+                                try { profile.ClearPendingDuelsDraft(definition); }
+                                catch (Exception error) { log?.LogWarning("DUELS clear draft failed: " + error.Message); }
+                                draftClass = null;
+                                draftHero = null;
+                                draftHeroPower = null;
+                                draftSignature = null;
+                                if (draft.Heroic || profile.HasPendingHeroicDuels(definition))
+                                {
+                                    draftHeroic = true;
+                                    lobbyPending = false;
+                                }
+                                else
+                                {
+                                    draftHeroic = false;
+                                    lobbyPending = true;
+                                }
                             }
                         }
+                        catch (Exception error)
+                        {
+                            log?.LogError("DUELS resume draft callback failed: " + error);
+                            UIStatus.Get()?.AddError("Could not resume Duels deck: " + error.Message);
+                            NativeModesMenu.Open();
+                        }
+                        finally
+                        {
+                            resumeDraftDialog = null;
+                        }
                     },
+                };
+                dm.ShowPopup(info, (dialog, _) => {
+                    resumeDraftDialog = dialog as AlertPopup;
+                    return true;
                 });
                 return;
             }

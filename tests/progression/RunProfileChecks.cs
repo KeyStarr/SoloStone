@@ -1923,5 +1923,24 @@ internal static class RunProfileChecks
                 };
             }));
         }, "ValidateRuns rejects incomplete pending Duels draft loadout");
+
+        Check(LocalProfile.IsDraftCompatible(def, new LocalDuelsDraft {
+            Class = "MAGE", Hero = def.Classes.Single(c => c.Class == "MAGE").Hero,
+            HeroPower = "CS2_034", SignatureTreasure = "CS2_023", Cards = new List<string> { "CS2_024" }
+        }), "IsDraftCompatible accepts valid saved Duels draft");
+        Check(!LocalProfile.IsDraftCompatible(def, new LocalDuelsDraft {
+            Class = "OBSOLETE_CLASS", Hero = "HERO_08", HeroPower = "CS2_034", SignatureTreasure = "CS2_023"
+        }), "IsDraftCompatible rejects obsolete/unknown class");
+        Check(!LocalProfile.IsDraftCompatible(def, new LocalDuelsDraft {
+            Class = "MAGE", Hero = "WRONG_HERO", HeroPower = "CS2_034", SignatureTreasure = "CS2_023"
+        }), "IsDraftCompatible rejects mismatched hero");
+        Check(!LocalProfile.IsDraftCompatible(def, new LocalDuelsDraft {
+            Class = "MAGE", Hero = def.Classes.Single(c => c.Class == "MAGE").Hero,
+            HeroPower = "BAD_HP", SignatureTreasure = "CS2_023"
+        }), "IsDraftCompatible rejects obsolete hero power");
+        Check(!LocalProfile.IsDraftCompatible(def, new LocalDuelsDraft {
+            Class = "MAGE", Hero = def.Classes.Single(c => c.Class == "MAGE").Hero,
+            HeroPower = "CS2_034", SignatureTreasure = "BAD_SIG"
+        }), "IsDraftCompatible rejects obsolete signature treasure");
     }
 }
