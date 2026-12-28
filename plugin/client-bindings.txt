@@ -1480,7 +1480,6 @@ M	Assembly-CSharp	CollectionDeckBoxVisual	ShowDeleteButton	System.Void(System.Bo
 M	Assembly-CSharp	CollectionDeckBoxVisual	UpdateInvalidCardCountIndicator	*
 M	Assembly-CSharp	CollectionDeckInfo	SetupHeroPowerForHero	(System.String,System.String,TAG_PREMIUM)
 M	Assembly-CSharp	CollectionDeckInfo	SetupHeroPowerForHero	*
-M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM)
 M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM) | M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionDeckSlot	GetEntityDef	EntityDef()
 M	Assembly-CSharp	CollectionDeckSlot	SetCount	System.Void(System.Int32,TAG_PREMIUM) | M	Assembly-CSharp	CollectionDeckSlot	SetCount	System.Void(System.Int32,TAG_PREMIUM,System.Int32)

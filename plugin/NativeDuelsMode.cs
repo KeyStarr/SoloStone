@@ -47,10 +47,19 @@ internal static class NativeDuelsMode
     private static int resumeDraftGeneration;
     private static AlertPopup resumeDraftDialog;
     private static bool rewardPopupOpen;
+    private static bool chestActive;
+    private static float chestStartedAt;
     private static UnityEngine.Transform activeChestBone;
 
-    internal static bool ShowingDuelsChest => activeChestBone != null && RewardBoxesDisplay.Get() != null
-        && activeChestBone.GetComponentInChildren<ChestRewardDisplay>(true) != null;
+    internal static bool ShowingDuelsChest => chestActive && activeChestBone != null;
+
+    private static void ResetRewardPresentation()
+    {
+        chestActive = false;
+        chestStartedAt = 0f;
+        activeChestBone = null;
+        rewardPopupOpen = false;
+    }
 
     // Active Duels fight staged into ClientBridge / NativeMatch.
     private static string activeFightId;
@@ -158,6 +167,7 @@ internal static class NativeDuelsMode
         NativeDuelsEntryUI.Dismiss();
         NativeDuelsLobbyUI.Dismiss();
         NativeDuelsVaultUI.Clear();
+        ResetRewardPresentation();
         openingDuels = true;
         openingDuelsAt = UnityEngine.Time.realtimeSinceStartup;
         resumeDraftGeneration++;
@@ -207,6 +217,18 @@ internal static class NativeDuelsMode
         NativeDuelsEntryUI.Update();
         if (Enabled && LocalLadder.Profile != null)
         {
+            if ((chestActive || rewardPopupOpen) && !IsDuelsAdventureActive && !openingDuels
+                && (!SceneMgr.IsInitialized() || !SceneMgr.Get().IsTransitionNowOrPending()))
+            {
+                ResetRewardPresentation();
+            }
+            else if (chestActive && activeChestBone != null && RewardBoxesDisplay.Get() == null
+                && UnityEngine.Time.realtimeSinceStartup - chestStartedAt > 5f
+                && activeChestBone.GetComponentInChildren<ChestRewardDisplay>(true) == null)
+            {
+                log?.LogWarning("DUELS chest display did not appear; resetting reward presentation state.");
+                ResetRewardPresentation();
+            }
             if (pendingSettlement != null && UnityEngine.Time.realtimeSinceStartup >= nextSettlementRetryAt
                 && (!SceneMgr.IsInitialized() || !SceneMgr.Get().IsTransitioning()))
             {
@@ -233,14 +255,20 @@ internal static class NativeDuelsMode
         ReportFightStartFailure(error, reopenIfOutsideAdventure: true);
     }
 
-    private static void ReportFightStartFailure(Exception error, bool reopenIfOutsideAdventure)
+    private static void FailActiveFight(string failId = null)
     {
-        log?.LogError("DUELS fight start failed: " + error?.Message);
-        failedFightId = activeFightId;
+        string id = failId ?? activeFightId;
+        if (id != null) failedFightId = id;
         activeFightId = null;
         activeFightMatch = null;
         fightSettled = false;
         FlushFailedStart();
+    }
+
+    private static void ReportFightStartFailure(Exception error, bool reopenIfOutsideAdventure)
+    {
+        log?.LogError("DUELS fight start failed: " + error?.Message);
+        FailActiveFight();
         UIStatus.Get()?.AddError("Could not start Duels match. Select Play to try again.");
         AdventureDungeonCrawlDisplay.Get()?.EnablePlayButton();
         if (reopenIfOutsideAdventure && SceneMgr.IsInitialized()
@@ -262,11 +290,7 @@ internal static class NativeDuelsMode
         }
         if (match.Game?.State == SabberStoneCore.Enums.State.COMPLETE) return false;
         log?.LogWarning("DUELS fight interrupted id=" + activeFightId + " leftGameplay=" + leftGameplay + " disconnected=" + disconnected);
-        failedFightId = activeFightId;
-        activeFightId = null;
-        activeFightMatch = null;
-        fightSettled = false;
-        FlushFailedStart();
+        FailActiveFight();
         return true;
     }
 
@@ -374,16 +398,18 @@ internal static class NativeDuelsMode
     {
         if (activeFightId == null || fightSettled || match == null || !ReferenceEquals(match, activeFightMatch)) return;
         if (match.Game?.State != State.COMPLETE) return;
-        var outcome = MatchOutcome.From(match.Game, match.HumanConceded);
-        RunFightResult result = outcome.Result == "Won" ? RunFightResult.Won
-            : outcome.Result == "Lost" ? RunFightResult.Lost
-            : RunFightResult.Tied;
-        pendingSettlement = (activeFightId, result, match.HumanConceded);
-        if (TryFlushPendingSettlement())
-            fightSettled = true;
+        if (pendingSettlement == null || pendingSettlement.Value.FightId != activeFightId)
+        {
+            var outcome = MatchOutcome.From(match.Game, match.HumanConceded);
+            RunFightResult result = outcome.Result == "Won" ? RunFightResult.Won
+                : outcome.Result == "Lost" ? RunFightResult.Lost
+                : RunFightResult.Tied;
+            pendingSettlement = (activeFightId, result, match.HumanConceded);
+        }
+        TryFlushPendingSettlement(refreshOnDeferred: false);
     }
 
-    private static bool TryFlushPendingSettlement()
+    private static bool TryFlushPendingSettlement(bool refreshOnDeferred = true)
     {
         if (!(pendingSettlement is { } pending)) return true;
         LocalProfile profile = LocalLadder.Profile;
@@ -393,11 +419,17 @@ internal static class NativeDuelsMode
             RunState updated = profile.ResolveRunFight(engine, pending.FightId, pending.Result, out _,
                 conceded: pending.Conceded);
             pendingSettlement = null;
+            bool matchedActiveFight = activeFightId == pending.FightId;
+            if (matchedActiveFight)
+                fightSettled = true;
             if (updated != null && updated.Status != RunStatus.Active)
                 NativeCrafting.RefreshProfileDust(profile);
             log?.LogInfo("DUELS fight settled id=" + pending.FightId + " result=" + pending.Result
-                + " record=" + updated.BossesDefeated + "-" + updated.Losses + " status=" + updated.Status);
+                + " record=" + updated?.BossesDefeated + "-" + updated?.Losses + " status=" + updated?.Status);
             LocalLadder.RewardPresentationComplete();
+            if (refreshOnDeferred && !matchedActiveFight && activeFightId == null && IsDuelsAdventureActive
+                && SceneMgr.IsInitialized() && !SceneMgr.Get().IsTransitionNowOrPending())
+                Open(showLobby: false);
             return true;
         }
         catch (Exception error)
@@ -452,7 +484,18 @@ internal static class NativeDuelsMode
         EnsureLoaded();
         LocalProfile profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
         if (OwnsMatch) throw new InvalidOperationException("A Duels fight is already staged.");
-        if (!TryFlushPendingSettlement()) throw new InvalidOperationException("The last Duels match result has not finished saving yet.");
+        bool hadPendingSettlement = pendingSettlement != null;
+        if (!TryFlushPendingSettlement(refreshOnDeferred: false))
+            throw new InvalidOperationException("The last Duels match result has not finished saving yet.");
+        if (hadPendingSettlement)
+        {
+            RunState settledRun = profile.RunOf(definition);
+            if (settledRun == null || settledRun.Status != RunStatus.Active || settledRun.Offer != null)
+            {
+                Open(showLobby: false);
+                return;
+            }
+        }
         if (!FlushFailedStart()) throw new InvalidOperationException("The last Duels fight is still marked on the save.");
 
         LocalDuelsFight fight = profile.BeginDuelsFight(engine, matchmaker);
@@ -523,11 +566,7 @@ internal static class NativeDuelsMode
         }
         catch
         {
-            failedFightId = fight.Id;
-            activeFightId = null;
-            activeFightMatch = null;
-            fightSettled = false;
-            FlushFailedStart();
+            FailActiveFight(fight.Id);
             throw;
         }
     }
@@ -924,11 +963,19 @@ internal static class NativeDuelsMode
             __result = true;
             return false;
         }
+        if (ShowingDuelsChest)
+        {
+            if (RewardBoxesDisplay.Get() == null)
+            {
+                __result = true;
+                return false;
+            }
+            return true;
+        }
         if (DialogManager.Get()?.ShowingDialog() == true
             || GameMenu.Get()?.GameMenuIsShown() == true
             || OptionsMenu.Get()?.IsShown() == true
             || SoundOptionsMenu.Get()?.IsShown() == true
-            || ShowingDuelsChest
             || UniversalInputManager.Get()?.IsTextInputActive() == true)
             return true;
         if (NativeDuelsEntryUI.IsOpen)
@@ -1266,31 +1313,48 @@ internal static class NativeDuelsMode
             if (receipts.Count > 0 || needsRunEnd)
             {
                 rewardPopupOpen = true;
-                var ids = receipts.Select(r => r.Id).ToList();
-                bool heroic = receipts.Count > 0 ? receipts.Any(r => r.Heroic) : (run != null && run.Heroic);
-                int wins = receipts.Count > 0 ? receipts.Max(r => r.BossesDefeated) : (run?.BossesDefeated ?? 0);
-                int losses = receipts.Count > 0 ? receipts.Max(r => r.Losses) : (run?.Losses ?? 0);
-                string status = receipts.Count > 0 ? receipts.Last().Status : (run?.Status.ToString() ?? "Lost");
-                int rating = heroic ? profile.DuelsPaidRating(definition) : profile.DuelsCasualRating(definition);
-                string modeName = heroic ? "Heroic Duel" : "Casual Duel";
+                var primary = receipts.Count > 0 ? receipts[0] : null;
+                var shownReceipts = primary != null ? new[] { primary } : Array.Empty<LocalRunRewardReceipt>();
+                var ids = primary != null ? new List<string> { primary.Id } : new List<string>();
+                bool markRunEnd = needsRunEnd && receipts.Count <= 1;
+                bool matchesRun = primary != null && run != null && run.Status != RunStatus.Active
+                    && receipts.Count == 1
+                    && string.Equals(primary.Class, run.Class, StringComparison.Ordinal)
+                    && string.Equals(primary.Status, run.Status.ToString(), StringComparison.Ordinal)
+                    && primary.BossesDefeated == run.BossesDefeated;
+                bool hasKnownMode = primary == null || primary.Heroic || matchesRun;
+                bool heroic = primary != null ? (primary.Heroic || (matchesRun && run.Heroic)) : (run != null && run.Heroic);
+                int wins = primary != null ? primary.BossesDefeated : (run?.BossesDefeated ?? 0);
+                bool hasKnownLosses = primary == null || primary.Losses > 0 || matchesRun;
+                int losses = primary != null ? (primary.Losses > 0 ? primary.Losses : (matchesRun ? run.Losses : 0)) : (run?.Losses ?? 0);
+                string status = primary != null ? primary.Status : (run?.Status.ToString() ?? "Lost");
+                string modeName = hasKnownMode ? (heroic ? "Heroic Duel" : "Casual Duel") : "Duels";
                 string header = modeName + (status == "Retired" ? " Retired" : " Complete!");
-                string body = wins + (wins == 1 ? " Win" : " Wins") + " – " + losses + (losses == 1 ? " Loss" : " Losses")
-                    + "\n" + (heroic ? "Heroic Rating: " : "Casual Rating: ") + rating
-                    + "\n\n" + (receipts.Count > 0 ? "Your Vault is ready to open!" : "0 wins — no rewards earned this run.");
+                string recordText = hasKnownLosses
+                    ? wins + (wins == 1 ? " Win" : " Wins") + " – " + losses + (losses == 1 ? " Loss" : " Losses")
+                    : wins + (wins == 1 ? " Win" : " Wins");
+                string shortRecord = hasKnownLosses ? wins + "-" + losses : wins + (wins == 1 ? " Win" : " Wins");
+                string ratingLine = hasKnownMode
+                    ? "\n" + (heroic ? "Heroic Rating: " : "Casual Rating: ")
+                        + (heroic ? profile.DuelsPaidRating(definition) : profile.DuelsCasualRating(definition))
+                    : "";
+                string body = recordText + ratingLine
+                    + "\n\n" + (primary != null ? "Your Vault is ready to open!" : "0 wins — no rewards earned this run.");
                 NativeCrafting.RefreshProfileDust(profile);
-                dm.ShowUniquePopup(new AlertPopup.PopupInfo {
+                bool queued = dm.ShowUniquePopup(new AlertPopup.PopupInfo {
                     m_id = "SoloStone.Duels.RunEnd",
                     m_headerText = header,
                     m_text = body,
                     m_responseDisplay = AlertPopup.ResponseDisplay.OK,
-                    m_okText = receipts.Count > 0 ? "Open Vault" : "Continue",
+                    m_okText = primary != null ? "Open Vault" : "Continue",
                     m_responseCallback = (_, __) => {
-                        if (receipts.Count > 0)
-                            OpenDuelsRewardChest(profile, run, receipts, ids, header, wins + "-" + losses);
+                        if (primary != null)
+                            OpenDuelsRewardChest(profile, run, shownReceipts, ids, markRunEnd, header, shortRecord);
                         else
-                            FinishDuelsRunEnd(profile, run, ids);
+                            FinishDuelsRunEnd(profile, run, ids, markRunEnd);
                     },
                 });
+                if (!queued) rewardPopupOpen = false;
                 return;
             }
         }
@@ -1547,10 +1611,9 @@ internal static class NativeDuelsMode
         catch { return false; }
     }
 
-    private static void FinishDuelsRunEnd(LocalProfile profile, RunState run, List<string> receiptIds)
+    private static void FinishDuelsRunEnd(LocalProfile profile, RunState run, List<string> receiptIds, bool markRunEnd)
     {
-        activeChestBone = null;
-        rewardPopupOpen = false;
+        ResetRewardPresentation();
         try
         {
             if (receiptIds != null && receiptIds.Count > 0)
@@ -1559,7 +1622,7 @@ internal static class NativeDuelsMode
         catch (Exception error) { log?.LogWarning("DUELS mark rewards shown failed: " + error.Message); }
         try
         {
-            if (run != null && run.Status != RunStatus.Active && !run.RunEndSeen)
+            if (markRunEnd && run != null && run.Status != RunStatus.Active && !run.RunEndSeen)
                 profile.MarkRunEndSeen(engine);
         }
         catch (Exception error) { log?.LogWarning("DUELS mark run end seen failed: " + error.Message); }
@@ -1568,7 +1631,7 @@ internal static class NativeDuelsMode
     }
 
     private static void OpenDuelsRewardChest(LocalProfile profile, RunState run, IReadOnlyList<LocalRunRewardReceipt> receipts,
-        List<string> receiptIds, string title, string record)
+        List<string> receiptIds, bool markRunEnd, string title, string record)
     {
         int gold = receipts.Sum(r => r.Gold);
         int dust = receipts.Sum(r => r.Dust);
@@ -1580,14 +1643,15 @@ internal static class NativeDuelsMode
             if (gold > 0) parts.Add(gold + " Gold");
             if (dust > 0) parts.Add(dust + " Arcane Dust");
             string body = "Final record: " + record + "\n\nRewards earned:\n" + string.Join("  •  ", parts);
-            DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
+            bool queued = DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
                 m_id = "SoloStone.Duels.RunEndFallback",
                 m_headerText = title,
                 m_text = body,
                 m_responseDisplay = AlertPopup.ResponseDisplay.OK,
                 m_okText = "Claim",
-                m_responseCallback = (_, __) => FinishDuelsRunEnd(profile, run, receiptIds),
-            });
+                m_responseCallback = (_, __) => FinishDuelsRunEnd(profile, run, receiptIds, markRunEnd),
+            }) == true;
+            if (!queued) rewardPopupOpen = false;
         }
         try
         {
@@ -1612,12 +1676,16 @@ internal static class NativeDuelsMode
                 Fallback();
                 return;
             }
+            chestActive = true;
+            chestStartedAt = UnityEngine.Time.realtimeSinceStartup;
             activeChestBone = bone;
             RewardUtils.ShowQuestChestReward(title, "Final record: " + record, items, bone,
-                () => FinishDuelsRunEnd(profile, run, receiptIds));
+                () => FinishDuelsRunEnd(profile, run, receiptIds, markRunEnd));
         }
         catch (Exception error)
         {
+            chestActive = false;
+            chestStartedAt = 0f;
             activeChestBone = null;
             log?.LogWarning("DUELS chest display failed: " + error.Message);
             Fallback();

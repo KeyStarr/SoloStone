@@ -293,7 +293,7 @@ internal static class NativeDuelsDeck
             if (!seen.Add(slot.CardID)) continue;
             int best = 0;
             for (int p = 3; p >= 1; p--)
-                if (slot.GetCount((TAG_PREMIUM)p) > 0) { best = p; break; }
+                if (slot.SlotCount((TAG_PREMIUM)p) > 0) { best = p; break; }
             premiums.Add(best);
         }
         return premiums;

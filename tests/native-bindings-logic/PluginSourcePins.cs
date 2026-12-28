@@ -837,5 +837,21 @@ internal static class PluginSourcePins
             || !deck.Contains("DuelsCardCountDisplay", StringComparison.Ordinal)
             || !vault.Contains("TraySliderIsAnimating()", StringComparison.Ordinal))
             failures.Add("Duels UX polish pins missing (start failure recovery, settlement retry, scaling preview, reward chest, Phone continue text, 15-card counter, or tray animation guard)");
+        string flushSettlement = Body(mode, "private static bool TryFlushPendingSettlement(");
+        if (!flushSettlement.Contains("bool matchedActiveFight = activeFightId == pending.FightId;", StringComparison.Ordinal)
+            || !flushSettlement.Contains("fightSettled = true;", StringComparison.Ordinal)
+            || !flushSettlement.Contains("Open(showLobby: false);", StringComparison.Ordinal))
+            failures.Add("Duels TryFlushPendingSettlement must set fightSettled on matching active fight and refresh Adventure after deferred settlement");
+        string failFight = Body(mode, "private static void FailActiveFight(");
+        if (!failFight.Contains("if (id != null) failedFightId = id;", StringComparison.Ordinal)
+            || !Body(mode, "private static void ReportFightStartFailure(").Contains("FailActiveFight();", StringComparison.Ordinal))
+            failures.Add("Duels failed-start cleanup must preserve existing failedFightId via FailActiveFight");
+        if (deck.Contains("slot.GetCount(", StringComparison.Ordinal)
+            || !deck.Contains("slot.SlotCount(", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder must use NativeClientApi.SlotCount() instead of direct slot.GetCount()");
+        if (!mode.Contains("internal static bool ShowingDuelsChest => chestActive && activeChestBone != null;", StringComparison.Ordinal)
+            || !mode.Contains("ResetRewardPresentation()", StringComparison.Ordinal)
+            || !mode.Contains("var primary = receipts.Count > 0 ? receipts[0] : null;", StringComparison.Ordinal))
+            failures.Add("Duels reward chest must guard the full chest lifecycle, reset on teardown, and present receipts one at a time");
     }
 }
