@@ -30,6 +30,8 @@ public sealed class FairOptions
 #endif
     // Reply views only: the simulated replier's opponent is the bot, whose Secrets the bot itself placed and knows.
     internal bool KeepOpponentSecrets;
+    // Reply outcome replay only: preserve the bot's own already-known Blademaster Okani choice (masked in policy search).
+    internal bool KeepOpponentOkaniChoice;
     // Reply views only, own-deck-value: keep the simulated deck orders, so a card the line added is not sorted to the top by its new id.
     internal bool KeepDeckOrder;
     // AiFixes "carried-cards" (golden factory): the owner's own stored payload that its own hand/board host displays by
@@ -998,17 +1000,32 @@ public sealed class FairBotState
         // shortcut: fair search scores guesses as misses, model belief outcomes when search needs this accuracy.
         foreach (var actor in copy.IdEntityDic.Values) actor.NativeTags.Remove(SabberStoneCore.Actions.DiscoverRealRules.CorrectAnswer);
         SabberStoneCore.Actions.DiscoverRealRules.RedactSuspiciousOffers(copy);
-        foreach (var actor in copy.IdEntityDic.Values.Where(e => e.Controller.PlayerId != owner))
+        int viewerEntityId = (copy.Player1.PlayerId == owner ? copy.Player1 : copy.Player2).Id;
+        bool ViewerKnowsOkaniChoice(IPlayable okani)
         {
-            actor.NativeTags.Remove((GameTag)31091); // Blademaster Okani (TSC_032) secret counter choice.
-            foreach (var tag in actor.NativeTags.Keys.Where(tag => SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag)
-                || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag)
-                || (SabberStoneCore.Actions.QuestRules.IsInternalTag(tag) && tag != (GameTag)33067)
-                || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag)).ToArray())
-                actor.NativeTags.Remove(tag);
+            if (okani == null) return false;
+            if (options != null && options.KeepOpponentOkaniChoice) return true;
+            var lastPlay = source.HistoryFacts.Query.Events<CardPlayedFact>()
+                .LastOrDefault(f => f.EntityId == okani.Id && f.DefinitionKnown && f.DbfId == 72007);
+            if (lastPlay != null) return lastPlay.ControllerId == viewerEntityId;
+            if (source.HistoryFacts.Query.Events<ControlChangedFact>().Any(f => f.EntityId == okani.Id)
+                || source.HistoryFacts.Query.Events<MinionFormChangedFact>().Any(f => f.NewEntityId == okani.Id))
+                return false;
+            return okani.Controller.Id == viewerEntityId;
+        }
+        foreach (var actor in copy.IdEntityDic.Values)
+        {
+            if (actor is IPlayable okani && !ViewerKnowsOkaniChoice(okani))
+                actor.NativeTags.Remove((GameTag)31091); // Blademaster Okani (TSC_032) secret counter choice.
+            if (actor.Controller.PlayerId != owner)
+                foreach (var tag in actor.NativeTags.Keys.Where(tag => SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag)
+                    || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag)
+                    || (SabberStoneCore.Actions.QuestRules.IsInternalTag(tag) && tag != (GameTag)33067)
+                    || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag)).ToArray())
+                    actor.NativeTags.Remove(tag);
         }
         foreach (var ench in copy.IdEntityDic.Values.OfType<Enchantment>()
-            .Where(e => e.Controller.PlayerId != owner && e.Card.Id == "TSC_032e3"))
+            .Where(e => e.Card.Id == "TSC_032e3" && !ViewerKnowsOkaniChoice(e.Target as IPlayable ?? e.Creator as IPlayable)))
         {
             ench.NativeTags.Remove(GameTag.TAG_SCRIPT_DATA_NUM_1);
             ench.NativeTags.Remove(GameTag.TAG_SCRIPT_DATA_NUM_2);
@@ -1683,6 +1700,7 @@ public sealed class FairBotState
                 && (confirmedProgress || fact.Outcome == HistoryCastOutcome.Completed);
         }
         bool HasInGraveyard(int dbfId) => opp.GraveyardZone.Any(c => c.Card.AssetId == dbfId);
+        int BitCount(int m) { int c = 0; while (m != 0) { m &= m - 1; c++; } return c; }
 
         foreach (var q in supportedQuests)
         {
@@ -1751,6 +1769,22 @@ public sealed class FairBotState
                         if (play.Sequence <= fallbackStart || play.EntityId == q.Id || !IsQualifyingPlay(play)) continue;
                         int idx = Array.IndexOf(stageCosts[0], play.PaidCost);
                         if (idx >= 0) mask |= 1 << idx;
+                    }
+                    // On packet-free CloneExact(), recover unambiguous countered-spell cost bits (e.g. Okani-countered spell advancing SW_433).
+                    int missing = q.QuestProgress - BitCount(mask);
+                    if (missing > 0)
+                    {
+                        var counteredBits = new HashSet<int>();
+                        foreach (var play in allPlays)
+                        {
+                            if (play.Sequence <= fallbackStart || play.EntityId == q.Id || play.CardType != CardType.SPELL) continue;
+                            if (!completedPlaySeq.ContainsKey(play.PlayId)) continue;
+                            if (!playSpellCast.TryGetValue(play.PlayId, out var sc) || sc.Outcome != HistoryCastOutcome.Countered) continue;
+                            int idx = Array.IndexOf(stageCosts[0], play.PaidCost);
+                            if (idx >= 0 && (mask & (1 << idx)) == 0) counteredBits.Add(1 << idx);
+                        }
+                        if (counteredBits.Count == missing)
+                            foreach (int bit in counteredBits) mask |= bit;
                     }
                 }
                 else
@@ -1823,6 +1857,24 @@ public sealed class FairBotState
                         if (castSeq <= fallbackStart) continue;
                         int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
                         if (idx >= 0) mask |= 1 << idx;
+                    }
+                    // On packet-free CloneExact(), recover unambiguous public countered-spell school bits when no hidden completed cast exists.
+                    bool hasHiddenCompleted = allPlayerCasts.Any(c => c.Outcome == HistoryCastOutcome.Completed && !c.DefinitionKnown
+                        && (castStarts.TryGetValue(c.CastId, out long hcs) ? hcs : c.Sequence) > fallbackStart);
+                    int missing = q.QuestProgress - BitCount(mask);
+                    if (!hasHiddenCompleted && missing > 0)
+                    {
+                        var counteredBits = new HashSet<int>();
+                        foreach (var cast in allPlayerCasts)
+                        {
+                            if (cast.Outcome != HistoryCastOutcome.Countered || !cast.DefinitionKnown) continue;
+                            long castSeq = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
+                            if (castSeq <= fallbackStart) continue;
+                            int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                            if (idx >= 0 && (mask & (1 << idx)) == 0) counteredBits.Add(1 << idx);
+                        }
+                        if (counteredBits.Count == missing)
+                            foreach (int bit in counteredBits) mask |= bit;
                     }
                 }
                 else
@@ -2643,13 +2695,19 @@ public sealed class FairBotState
         return ProjectReply(game.Clone(logging:false, resetRandomSeed:false, history:false), sampleSecrets, keepDeckOrder, sampledBranchIds);
 #endif
     }
+    private bool HasOwnOkaniChoice =>
+#if ENGINE_SOURCE
+        game.IdEntityDic.Values.Any(e => e is IPlayable && e[(GameTag)31091] != 0);
+#else
+        false;
+#endif
     internal (FairBotState Actual, FairBotState Policy) SampleReplyRoots(IReadOnlyList<string> opponentHand, int seed,
         bool keepDeckOrder, bool searchPolicy)
     {
         var actual = DeterminizedGame(opponentHand, seed, out var branches);
         EngineGame policy = null;
         // Fork before either perspective masks actors or replaces the actual known Secrets with a policy belief.
-        if (searchPolicy && HasOwnSecrets)
+        if (searchPolicy && (HasOwnSecrets || HasOwnOkaniChoice))
 #if ENGINE_SOURCE
             policy = actual.CloneExact();
 #else
@@ -2676,6 +2734,7 @@ public sealed class FairBotState
         // Secret left on the bot's side is the bot's own: keep it when the root kept own Secrets (golden path).
         var reply = CreateCore(clone, enemy.PlayerId, 0, style,
             new FairOptions { RemoveOpponentSecrets = !ownSecrets, KeepOpponentSecrets = ownSecrets,
+                KeepOpponentOkaniChoice = !sampleSecrets && HasOwnOkaniChoice,
                 MaterializeOwnDeckTriggers = materializeOwnDeckTriggers, KeepDeckOrder = keepDeckOrder }, true, branches, out var ids);
         InheritReporter(reply, ids);
 #if ENGINE_SOURCE

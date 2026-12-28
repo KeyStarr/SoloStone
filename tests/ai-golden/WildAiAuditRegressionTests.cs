@@ -1050,17 +1050,39 @@ public static class WildAiAuditRegressionTests
             raw = g;
             return FairBotState.Create(g, 1, 7, DeckStyle.Tempo, secretOpts);
         }
-        var fairOk433 = RunOkaniQuest("SW_433", out _);
-        int okSw433 = fairOk433.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
-        Check(okSw433 == 1, $"Okani-countered Frostbolt preserves SW_433=1 (got {okSw433})");
-        var fairOkQ = RunOkaniQuest("SW_450", out _);
-        int okSw450 = fairOkQ.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450")[(GameTag)33075];
-        Check(okSw450 == 2, $"Okani-countered Frostbolt preserves SW_450=2 (got {okSw450})");
-        var simOkQ = fairOkQ.FingerprintGame.CloneExact();
-        simOkQ.Player2.BaseMana = 10; simOkQ.Player2.UsedMana = 0; simOkQ.CurrentPlayer = simOkQ.Player2;
-        Check(simOkQ.Process(PlayCardTask.SpellTarget(simOkQ.Player2, Entity.FromCard(simOkQ.Player2, Cards.FromId("CS2_024"), zone: simOkQ.Player2.HandZone), simOkQ.Player1.Hero)), "okq sim duplicate Frostbolt");
-        Check(simOkQ.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450").QuestProgress == 1,
-            "simulated duplicate Frostbolt after Okani-countered Frostbolt keeps SW_450 at QuestProgress 1");
+        var fairOk433 = RunOkaniQuest("SW_433", out var rawOk433);
+        foreach (var fv in new[] { fairOk433, FairBotState.Create(rawOk433.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts) })
+        {
+            int okSw433 = fv.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+            Check(okSw433 == 1, $"Okani-countered Frostbolt preserves SW_433=1 (got {okSw433})");
+        }
+        var fairOkQ = RunOkaniQuest("SW_450", out var rawOk450);
+        foreach (var fv in new[] { fairOkQ, FairBotState.Create(rawOk450.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts) })
+        {
+            int okSw450 = fv.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450")[(GameTag)33075];
+            Check(okSw450 == 2, $"Okani-countered Frostbolt preserves SW_450=2 (got {okSw450})");
+            var simOkQ = fv.FingerprintGame.CloneExact();
+            simOkQ.Player2.BaseMana = 10; simOkQ.Player2.UsedMana = 0; simOkQ.CurrentPlayer = simOkQ.Player2;
+            Check(simOkQ.Process(PlayCardTask.SpellTarget(simOkQ.Player2, Entity.FromCard(simOkQ.Player2, Cards.FromId("CS2_024"), zone: simOkQ.Player2.HandZone), simOkQ.Player1.Hero)), "okq sim duplicate Frostbolt");
+            Check(simOkQ.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450").QuestProgress == 1,
+                "simulated duplicate Frostbolt after Okani-countered Frostbolt keeps SW_450 at QuestProgress 1");
+        }
+
+        // Hidden completed Secret + Counterspell-countered Fireball under SW_450 on packet-free CloneExact must NOT attribute Fireball.
+        var gHiddenCnt = Fixture(CardClass.MAGE);
+        gHiddenCnt.Player2.BaseMana = 10; gHiddenCnt.Player2.UsedMana = 0; gHiddenCnt.CurrentPlayer = gHiddenCnt.Player2;
+        Check(gHiddenCnt.Process(PlayCardTask.Spell(gHiddenCnt.Player2, Entity.FromCard(gHiddenCnt.Player2, Cards.FromId("SW_450"), zone: gHiddenCnt.Player2.HandZone))), "hc P2 SW_450");
+        gHiddenCnt.Player1.BaseMana = 10; gHiddenCnt.Player1.UsedMana = 0; gHiddenCnt.CurrentPlayer = gHiddenCnt.Player1;
+        var csHc = Entity.FromCard(gHiddenCnt.Player1, Cards.FromId("EX1_287"), zone: gHiddenCnt.Player1.HandZone);
+        Check(gHiddenCnt.Process(PlayCardTask.Spell(gHiddenCnt.Player1, csHc)), "hc P1 Counterspell");
+        csHc.IsExhausted = false;
+        gHiddenCnt.Player2.BaseMana = 10; gHiddenCnt.Player2.UsedMana = 0; gHiddenCnt.CurrentPlayer = gHiddenCnt.Player2;
+        Check(gHiddenCnt.Process(PlayCardTask.SpellTarget(gHiddenCnt.Player2, Entity.FromCard(gHiddenCnt.Player2, Cards.FromId("CS2_029"), zone: gHiddenCnt.Player2.HandZone), gHiddenCnt.Player1.Hero)), "hc countered Fireball");
+        gHiddenCnt.Player2.BaseMana = 10; gHiddenCnt.Player2.UsedMana = 0;
+        Check(gHiddenCnt.Process(PlayCardTask.Spell(gHiddenCnt.Player2, Entity.FromCard(gHiddenCnt.Player2, Cards.FromId("EX1_295"), zone: gHiddenCnt.Player2.HandZone))), "hc hidden Ice Block");
+        var fairHc = FairBotState.Create(gHiddenCnt.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        int hcMask = fairHc.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450")[(GameTag)33075];
+        Check(hcMask == 0, $"Counterspell Fireball + hidden Ice Block on CloneExact keeps SW_450 mask 0, got {hcMask}");
     }
 
     public static void TestOkaniSecretChoiceRedactedForOpponent()
@@ -1091,6 +1113,50 @@ public static class WildAiAuditRegressionTests
         Check(afterM1.Facts.Own.UnconfirmedMutanusUnknowns.SequenceEqual(new[] { 3 })
             && afterM2.Facts.Own.UnconfirmedMutanusUnknowns.SequenceEqual(new[] { 3 }),
             "Okani secret choice does not leak into Mutanus disruption credit");
+
+        // Stolen opposing Okani (e.g. Sylvanas EX1_016) still has opponent provenance and MUST be redacted.
+        FairBotState BuildStolenOkani(string pickCardId)
+        {
+            var g = Fixture(CardClass.MAGE);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            var ok = Entity.FromCard(g.Player2, Cards.FromId("TSC_032"), zone: g.Player2.HandZone);
+            Check(g.Process(PlayCardTask.Minion(g.Player2, ok, 0)), "steal: P2 plays Okani");
+            var dec = g.GetPendingDecisions().Single(d => d.ControllerId == g.Player2.Id);
+            var pick = dec.Options.Single(o => g.IdEntityDic[o.EntityId].Card.Id == pickCardId).OptionId;
+            Check(g.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(dec.Id, dec.ControllerId, new[] { pick }), out var okErr), "steal: P2 picks " + pickCardId + ": " + okErr);
+            g.Player1.BaseMana = 10; g.Player1.UsedMana = 0; g.CurrentPlayer = g.Player1;
+            var syl = Board(g, true, "EX1_016");
+            syl.ToBeDestroyed = true;
+            g.DeathProcessingAndAuraUpdate();
+            Check(g.Player1.BoardZone.Any(m => m.Id == ok.Id), "steal: P1 now controls opposing Okani");
+            return FairBotState.Create(g, 1, 7, DeckStyle.Tempo);
+        }
+        var stolenMin = BuildStolenOkani("TSC_032t");
+        var stolenSpl = BuildStolenOkani("TSC_032t2");
+        Check(FairFingerprint(stolenMin) == FairFingerprint(stolenSpl), "stolen Okani minion vs spell choice identical FairFingerprint");
+        Check(GoldenPublicKey.For(stolenMin) == GoldenPublicKey.For(stolenSpl), "stolen Okani minion vs spell choice identical GoldenPublicKey");
+        Check(stolenMin.FingerprintGame.Player1.BoardZone.Single(m => m.Card.Id == "TSC_032")[(GameTag)31091] == 0, "stolen Okani tag 31091 redacted");
+        Check(!stolenMin.FingerprintGame.IdEntityDic.Values.OfType<Enchantment>().Any(e => e.Card.Id == "TSC_032e3" && e[GameTag.TAG_SCRIPT_DATA_NUM_1] != 0),
+            "stolen Okani TSC_032e3 payload redacted");
+
+        // Reply projection: bot's own Okani choice stays hidden in opponent Policy search, preserved in Actual outcome replay.
+        var gOwnOk = Fixture(CardClass.MAGE);
+        gOwnOk.Player1.BaseMana = 10; gOwnOk.Player1.UsedMana = 0; gOwnOk.CurrentPlayer = gOwnOk.Player1;
+        var ownOk = Entity.FromCard(gOwnOk.Player1, Cards.FromId("TSC_032"), zone: gOwnOk.Player1.HandZone);
+        Check(gOwnOk.Process(PlayCardTask.Minion(gOwnOk.Player1, ownOk, 0)), "reply: P1 plays own Okani");
+        var decOwn = gOwnOk.GetPendingDecisions().Single(d => d.ControllerId == gOwnOk.Player1.Id);
+        var ownPick = decOwn.Options.Single(o => gOwnOk.IdEntityDic[o.EntityId].Card.Id == "TSC_032t2").OptionId;
+        Check(gOwnOk.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(decOwn.Id, decOwn.ControllerId, new[] { ownPick }), out var ownErr), "reply: P1 picks Counter Spell: " + ownErr);
+        Entity.FromCard(gOwnOk.Player2, Cards.FromId("CS2_024"), zone: gOwnOk.Player2.HandZone);
+        var ownReplyEnd = FairBotState.Create(gOwnOk, 1, 7, DeckStyle.Tempo, new FairOptions { MaterializeOwnDeckTriggers = true }).ForReplyEndTurn();
+        int unkCount = ownReplyEnd.Facts.Opponent.Hand.Count(c => c.Unknown);
+        var (actualReply, policyReply) = ownReplyEnd.SampleReplyRoots(Enumerable.Repeat("CS2_024", unkCount).ToArray(), 7, false, searchPolicy: true);
+        Check(policyReply != null && policyReply.FingerprintGame.Player1.BoardZone.Single(m => m.Card.Id == "TSC_032")[(GameTag)31091] == 0,
+            "Policy reply masks bot's own Okani choice");
+        Check(actualReply.FingerprintGame.Player1.BoardZone.Single(m => m.Card.Id == "TSC_032")[(GameTag)31091] == 2,
+            "Actual reply preserves bot's own Okani choice (2)");
+        var afterFrost = actualReply.Apply(actualReply.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Target == actualReply.FingerprintGame.Player1.Hero.Id));
+        Check(afterFrost.FingerprintGame.Player1.Hero.Damage == 0, "Actual reply Okani countered opponent Frostbolt (0 hero damage)");
     }
 
     public static void TestHighMaxManaThreatForecastUsesOpponentCap()
