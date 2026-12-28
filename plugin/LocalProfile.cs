@@ -408,6 +408,8 @@ public sealed class LocalProfileData
     public bool ShouldSerializeMonsterHuntFeatUnlocks() => MonsterHuntFeatUnlocks?.Count > 0;
     public List<LocalSoloBrawlFeatUnlock> SoloBrawlFeatUnlocks = new List<LocalSoloBrawlFeatUnlock>();
     public bool ShouldSerializeSoloBrawlFeatUnlocks() => SoloBrawlFeatUnlocks?.Count > 0;
+    public int DoomBestFriends;
+    public bool ShouldSerializeDoomBestFriends() => DoomBestFriends > 0;
     public List<LocalDalaranHeistFeatUnlock> DalaranHeistFeatUnlocks = new List<LocalDalaranHeistFeatUnlock>();
     public bool ShouldSerializeDalaranHeistFeatUnlocks() => DalaranHeistFeatUnlocks?.Count > 0;
     public List<LocalTombsOfTerrorFeatUnlock> TombsOfTerrorFeatUnlocks = new List<LocalTombsOfTerrorFeatUnlock>();
@@ -794,7 +796,12 @@ public sealed partial class LocalProfile : IDisposable
     // V33 adds timed Blackrock runs and four feats that V32 rejects. Every V32 save upgrades with a .v32.bak backup.
     // V34: Duels runs persist Heroic/PendingHeroic/ratings/BestRunWins, 0-win Heroic reward receipts, and relaxed
     // active-run lists that V33 rejects on load; every V33 save upgrades with a .v33.bak backup.
-    private const int CurrentVersion = 34;
+    // V35: Doom in the Tomb (Weeks 1 & 2) adds six timed/clear Solo Brawl feats and cross-run DoomBestFriends (0..20)
+    // that V34 rejects on load; every V34 save upgrades with a .v34.bak backup.
+    private const int CurrentVersion = 35;
+    internal const int MaxDoomBestFriends = 20;
+    internal const string BestFriendForeverCardId = "TB_TempleOutrun_Lender";
+    internal static bool IsDoomMode(string id) => id == "doom-in-the-tomb-1" || id == "doom-in-the-tomb-2";
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -1028,7 +1035,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == 34 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -2664,6 +2671,7 @@ public sealed partial class LocalProfile : IDisposable
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         SoloBrawlFeatUnlocks = source.SoloBrawlFeatUnlocks.Select(row => new LocalSoloBrawlFeatUnlock {
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
+        DoomBestFriends = source.DoomBestFriends,
         DalaranHeistFeatUnlocks = source.DalaranHeistFeatUnlocks.Select(row => new LocalDalaranHeistFeatUnlock {
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         TombsOfTerrorFeatUnlocks = source.TombsOfTerrorFeatUnlocks.Select(row => new LocalTombsOfTerrorFeatUnlock {

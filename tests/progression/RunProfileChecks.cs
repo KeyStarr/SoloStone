@@ -1643,8 +1643,8 @@ internal static class RunProfileChecks
             upgraded.GrantGoldForTest(10);
         }
         var v34Xml = XDocument.Load(v33Path);
-        Check(LocalProfile.SaveVersion == 34 && v34Xml.Root.Element("Version").Value == "34" && goldBeforeUpgrade == 123,
-            "V33 profile upgrades cleanly to V34 without losing gold");
+        Check(LocalProfile.SaveVersion >= 34 && v34Xml.Root.Element("Version").Value == LocalProfile.SaveVersion.ToString() && goldBeforeUpgrade == 123,
+            "V33 profile upgrades cleanly to current version without losing gold");
 
         // 2. 12-boss unclipped payout & XP, plus Heroic Duels RecoverInterrupted() loss settlement and 3-loss payout.
         const string duelsJson = @"{

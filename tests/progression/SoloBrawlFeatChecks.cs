@@ -195,6 +195,72 @@ internal static class SoloBrawlFeatChecks
         }
         finally { LocalProfile.RunClock = savedClock; }
 
-        Console.WriteLine("PASS Solo Brawl feats: League Revived, Blackrock Crash, timed runs, card back 19 and V25->V27 Elise upgrade");
+        // Doom in the Tomb (Weeks 1 & 2): independent active runs, exact 40/60-min boundaries,
+        // Best Friend Forever cross-week/cross-hero persistence (cap 20, isolated from non-Doom), and V34->V35 upgrade.
+        var doom1Def = RunDefinition.Parse(File.ReadAllText(Path.Combine(RepoRoot.Find("data/runs/doom-in-the-tomb-1-v1.json"), "data/runs/doom-in-the-tomb-1-v1.json")));
+        var doom2Def = RunDefinition.Parse(File.ReadAllText(Path.Combine(RepoRoot.Find("data/runs/doom-in-the-tomb-2-v1.json"), "data/runs/doom-in-the-tomb-2-v1.json")));
+        var doom1Engine = new RunEngine(RunAdmission.Evaluate(doom1Def, _ => true, _ => true));
+        var doom2Engine = new RunEngine(RunAdmission.Evaluate(doom2Def, _ => true, _ => true));
+        string doomPath = Path.Combine(root, "doom-in-the-tomb-feats.xml");
+        try
+        {
+            var t0 = new DateTimeOffset(2026, 12, 28, 12, 0, 0, TimeSpan.Zero);
+            LocalProfile.RunClock = () => t0;
+            using (var doomProfile = new LocalProfile(doomPath))
+            {
+                // Independent simultaneous active runs on Week 1 (Boom) and Week 2 (Elise).
+                var s1 = doomProfile.StartRun(doom1Engine, "WARRIOR", "TB_TempleOutrun_BoomH", 101);
+                var s2 = doomProfile.StartRun(doom2Engine, "DRUID", "TB_TempleOutrun_Elise", 202);
+                Check(s1.Status == RunStatus.Active && s2.Status == RunStatus.Active
+                    && s1.NextBoss == "ichabod" && s2.NextBoss == "pillager-drasar",
+                    "Doom Week 1 and Week 2 maintain independent active runs and boss routes");
+
+                // Week 1 clear at 2401s (40m 1s): gets 60-min feat, NOT 40-min feat.
+                LocalProfile.RunClock = () => t0.AddSeconds(2401);
+                while (s1.Status == RunStatus.Active)
+                    s1 = s1.Offer != null ? doomProfile.ChooseRunReward(doom1Engine, 0)
+                        : doomProfile.ResolveRunFight(doom1Engine, doomProfile.BeginRunFight(doom1Engine).Id, RunFightResult.Won);
+                Check(s1.Status == RunStatus.Won && s1.CompletedSeconds == 2401, "Doom Week 1 records exact completion seconds");
+                Check(Earned(doomProfile).SetEquals(new[] {
+                    SoloBrawlAchievements.DoomWeek1, SoloBrawlAchievements.DoomWeek1Under60 }),
+                    "2401s Week 1 clear grants Week 1 Clear + 60-min feat only (not 40-min)");
+
+                // Week 2 clear at 2400s (exact 40m boundary): gets Week 2 Clear + 60-min + 40-min.
+                LocalProfile.RunClock = () => t0.AddSeconds(2400);
+                while (s2.Status == RunStatus.Active)
+                    s2 = s2.Offer != null ? doomProfile.ChooseRunReward(doom2Engine, 0)
+                        : doomProfile.ResolveRunFight(doom2Engine, doomProfile.BeginRunFight(doom2Engine).Id, RunFightResult.Won);
+                Check(s2.Status == RunStatus.Won && s2.CompletedSeconds == 2400, "Doom Week 2 records exact completion seconds");
+                Check(Earned(doomProfile).SetEquals(new[] {
+                    SoloBrawlAchievements.DoomWeek1, SoloBrawlAchievements.DoomWeek1Under60,
+                    SoloBrawlAchievements.DoomWeek2, SoloBrawlAchievements.DoomWeek2Under60, SoloBrawlAchievements.DoomWeek2Under40 }),
+                    "2400s Week 2 clear grants Week 2 Clear + 60-min + 40-min feats");
+
+                // Best Friend Forever persistence (shared across Week 1 & Week 2 and heroes, capped at 20, isolated from Blackrock).
+                doomProfile.CommitChange(next => { next.DoomBestFriends = 25; return 0; });
+                var s1b = doomProfile.StartRun(doom1Engine, "PRIEST", "TB_TempleOutrun_LazulH", 303);
+                var s2b = doomProfile.StartRun(doom2Engine, "MAGE", "TB_TempleOutrun_Reno", 404);
+                var brcRun = doomProfile.StartRun(brcEngine, "WARRIOR", "TB_EVILBRM_BoomH", 505);
+                Check(s1b.Deck.Count(id => id == LocalProfile.BestFriendForeverCardId) == LocalProfile.MaxDoomBestFriends,
+                    "Doom Week 1 caps injected Best Friend Forever copies at 20");
+                Check(s2b.Deck.Count(id => id == LocalProfile.BestFriendForeverCardId) == LocalProfile.MaxDoomBestFriends,
+                    "Doom Week 2 shares persisted Best Friend Forever copies across weeks and heroes");
+                Check(brcRun.Deck.Count(id => id == LocalProfile.BestFriendForeverCardId) == 0,
+                    "Best Friend Forever persistence never leaks into non-Doom adventures");
+            }
+
+            // V34 -> V35 upgrade creates .v34.bak cleanly.
+            var v34Data = LocalProfile.ReadFile(doomPath);
+            v34Data.Version = 34;
+            string v34Path = Path.Combine(root, "doom-v34-upgrade.xml");
+            using (var output = File.Create(v34Path))
+                new System.Xml.Serialization.XmlSerializer(typeof(LocalProfileData)).Serialize(output, v34Data);
+            using (var upgraded = new LocalProfile(v34Path))
+                Check(LocalProfile.ReadFile(v34Path).Version == LocalProfile.SaveVersion && File.Exists(v34Path + ".v34.bak"),
+                    "V34 profile upgrades cleanly to V35 with .v34.bak backup");
+        }
+        finally { LocalProfile.RunClock = savedClock; }
+
+        Console.WriteLine("PASS Solo Brawl feats: League Revived, Blackrock Crash, Doom in the Tomb (Weeks 1 & 2), timed runs, BFF persistence, and V34->V35 upgrade");
     }
 }

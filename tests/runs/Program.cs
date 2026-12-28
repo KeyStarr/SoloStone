@@ -71,6 +71,7 @@ internal static class Program
         MonsterHuntFrameworkRules();
         LeagueRevivalRunRules(shipped.Single(d => d.Id == "loe-revival"));
         BlackrockCrashRunRules(shipped.Single(d => d.Id == "blackrock-crash"));
+        DoomInTheTombRunRules(shipped.Single(d => d.Id == "doom-in-the-tomb-1"), shipped.Single(d => d.Id == "doom-in-the-tomb-2"));
         ChapterRouting(shipped);
         ChooserRouting(shipped);
         DuelsSeason0Rules();
@@ -1542,6 +1543,48 @@ internal static class Program
         Check(run.Status == RunStatus.Won && run.Defeated.Count == 8, "blackrock-crash: Round 8 win completes the 8-boss run");
         Check(brc.EarnedCardBacks(cls => cls == "WARRIOR" ? 1 : 0).SequenceEqual(new[] { 19 }),
             "blackrock-crash: firstClear awards Ragnaros card back (19) on single-class clear");
+    }
+
+    private static void DoomInTheTombRunRules(RunDefinition week1, RunDefinition week2)
+    {
+        var adm1 = RunAdmission.Evaluate(week1, Playable, Labelled);
+        var adm2 = RunAdmission.Evaluate(week2, Playable, Labelled);
+        Check(adm1.IsReady, "doom-in-the-tomb-1: full admission passes (" + string.Join("; ", adm1.Problems()) + ")");
+        Check(adm2.IsReady, "doom-in-the-tomb-2: full admission passes (" + string.Join("; ", adm2.Problems()) + ")");
+        Check(week1.Rounds.Count == 8 && week1.Classes.Count == 5 && week1.Bosses.Count == 8,
+            "doom-in-the-tomb-1: 8 rounds, 5 E.V.I.L. heroes, 8 bosses");
+        Check(week2.Rounds.Count == 8 && week2.Classes.Count == 9 && week2.Bosses.Count == 8,
+            "doom-in-the-tomb-2: 8 rounds, 9 heroes (5 E.V.I.L. + 4 Explorers), 8 bosses");
+        Check(week1.Client.Adventure == 598 && week1.Client.Scenario == 3529 && week1.Client.Wing == 2358,
+            "doom-in-the-tomb-1: native client shell ids (598/3529/2358)");
+        Check(week2.Client.CloneAdventureFrom == 598 && week2.Client.Scenario == 3530,
+            "doom-in-the-tomb-2: cloned shell ids from 598 with scenario 3530");
+
+        string[] w1Bosses = { "ichabod", "isiset", "setesh", "totally-normal-jar", "colossus-of-the-sun", "ammunae", "dark-ritualist-zafarr", "headless-horseman" };
+        string[] w2Bosses = { "pillager-drasar", "kham", "trap-room", "octosari", "lich-bazhial", "kasmut", "sothis", "headless-horseman" };
+        int[] expectedHealth = { 20, 20, 25, 25, 30, 30, 35, 40 };
+        int[] expectedSquashlings = { 0, 0, 1, 1, 1, 1, 2, 2 };
+
+        void PlayRoute(RunDefinition def, RunAdmission adm, string cls, string hero, string[] bosses, string label)
+        {
+            var engine = new RunEngine(adm);
+            var run = engine.Start(cls, hero, 42);
+            for (int i = 0; i < bosses.Length; i++)
+            {
+                Check(run.NextBoss == bosses[i], $"{label} round {i + 1}: expected boss {bosses[i]}, got {run.NextBoss}");
+                var spec = engine.NextEncounter(run).ToSpec(def);
+                Check(spec.PlayerStartingHealth == expectedHealth[i], $"{label} round {i + 1}: player health {expectedHealth[i]}");
+                int squashlings = spec.NpcBoard?.Count(id => id == "TB_HeadlessHorseman_002") ?? 0;
+                Check(squashlings == expectedSquashlings[i], $"{label} round {i + 1}: expected {expectedSquashlings[i]} Squashling(s), got {squashlings}");
+                Check(spec.FirstPlayer == 1 && !spec.NpcCoin, $"{label} round {i + 1}: player first, no boss Coin");
+                engine.ResolveFight(run, RunFightResult.Won);
+                while (run.Offer != null) engine.Choose(run, 0);
+            }
+            Check(run.Status == RunStatus.Won && run.Defeated.Count == 8, $"{label}: Round 8 win completes the 8-boss run");
+        }
+
+        PlayRoute(week1, adm1, "WARRIOR", "TB_TempleOutrun_BoomH", w1Bosses, "doom-in-the-tomb-1");
+        PlayRoute(week2, adm2, "DRUID", "TB_TempleOutrun_Elise", w2Bosses, "doom-in-the-tomb-2");
     }
 
     private static void ChapterRouting(List<RunDefinition> shipped)
