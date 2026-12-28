@@ -685,7 +685,7 @@ public sealed class TurnPlannerJob : INodeJob
         if (evaluator.TriggerValue) evaluator.SetTriggerEvidence(state.OwnEvidence, state.OpponentEvidence);
         // The opponent model keeps its full strength R on every replan: a smaller allowance scores fewer
         // finalists instead of a weaker reply, which would otherwise make late-turn overextension look safe.
-        int reserve = this.cap * 2 / 3, perLeaf = ReplyModel.SearchAllowance(profile.Budget.ReplyK, profile.Budget.ReplyR, state.HasOwnSecrets);
+        int reserve = this.cap * 2 / 3, perLeaf = ReplyModel.SearchAllowance(profile.Budget.ReplyK, profile.Budget.ReplyR, state.NeedsActualReplay);
         // An extra hold comparison is admitted like a normal finalist: search allowance, verification from the shared reserve.
         perReplyAllowance = perLeaf;
         // The two-thirds share buys reply search; settlement gets its own reservation from the remaining nodes.
@@ -699,15 +699,15 @@ public sealed class TurnPlannerJob : INodeJob
         // Share a full longest-witness reservation across finalists; unused beam/sample nodes refill it.
         // Reserving the worst witness for every hand would erase master finalist diversity on quiet boards.
         // The hard scheduler cap can leave later replies unfinished; only completed replies enter ranking.
-        verificationReserve = ReplyModel.VerificationAllowance(ReplyModel.WitnessLimit(profile.Budget.ReplyR, state.HasOwnSecrets));
+        verificationReserve = ReplyModel.VerificationAllowance(ReplyModel.WitnessLimit(profile.Budget.ReplyR, state.NeedsActualReplay));
         replyK = profile.Budget.ReplyK;
         // Pass validation and mistake pricing (firstAction) compare two arms: both keep the same samples at any cap.
         refit = !comparePass && firstAction == null && !GoldenAblation.NoReply && profile.Fixes.On("starved-replies") && replyLimit < profile.Budget.ReplyL;
         if (refit && replyLimit < Math.Min(ComparisonFinalists, profile.Budget.ReplyL)) {
             // Plan the own beam's share as usual, three quarters at most for replies; a tier reply at this cap only prices the leader.
-            var fit = FitReplies(this.cap * 3 / 4 - verificationReserve - 2, profile.Budget, state.HasOwnSecrets);
+            var fit = FitReplies(this.cap * 3 / 4 - verificationReserve - 2, profile.Budget, state.NeedsActualReplay);
             replyK = fit.K; replyLimit = fit.Finalists;
-            perLeaf = perReplyAllowance = ReplyModel.SearchAllowance(replyK, profile.Budget.ReplyR, state.HasOwnSecrets);
+            perLeaf = perReplyAllowance = ReplyModel.SearchAllowance(replyK, profile.Budget.ReplyR, state.NeedsActualReplay);
             replyNodes = replyLimit == 0 ? 0 : profile.Budget.ReplyR;
         }
         normalReplyLimit = replyLimit;
@@ -722,7 +722,7 @@ public sealed class TurnPlannerJob : INodeJob
         beam = new TurnBeam(state, score, own, GoldenAblation.OwnBeamWidth > 0 ? GoldenAblation.OwnBeamWidth : profile.Budget.OwnBeamWidth, false, evaluator, inputs, profile.Budget.Dedupe,
             profile.Budget.Brain != null && profile.Budget.Brain.Prune, firstAction, heldSources,
             (normalReplyLimit > 2 || soulPyre && normalReplyLimit == 2
-                || refit && this.cap >= (soulPyre ? 2 : 3) * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, state.HasOwnSecrets) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"), profile.Arena);
+                || refit && this.cap >= (soulPyre ? 2 : 3) * ReplyModel.SearchAllowance(MinReplySamples, profile.Budget.ReplyR, state.NeedsActualReplay) + verificationReserve + 2) && profile.Fixes.On("survival-scoring"), profile.Fixes.On("attack-allocation"), profile.Fixes.On("face-tiebreak"), profile.Arena);
         Result = new PlannedTurn { Value = state.Evaluate(evaluator), Stop = SearchStop.Nodes };
     }
     // Fewer samples of an unchanged reply beat no reply: K4/R160 agreed with K14 on the diagnosed position, and K1 swung
@@ -744,9 +744,9 @@ public sealed class TurnPlannerJob : INodeJob
         bool choice = beam.ScoredLeaves.Skip(1).Any(), acts = beam.ScoredLeaves.Any(n => n.Actions.Any(a => a.Type != PlayerTaskType.END_TURN));
         if (replyK == budget.ReplyK && normalReplyLimit >= Math.Min(ComparisonFinalists, budget.ReplyL) && choice && acts) return;
         // This step counts in steps, so a beam that used exactly its share leaves the planned replies.
-        var fit = choice && acts ? FitReplies(cap - steps - verificationReserve, budget, root.HasOwnSecrets) : (K: budget.ReplyK, Finalists: 0);
+        var fit = choice && acts ? FitReplies(cap - steps - verificationReserve, budget, root.NeedsActualReplay) : (K: budget.ReplyK, Finalists: 0);
         replyK = fit.K;
-        perReplyAllowance = ReplyModel.SearchAllowance(replyK, budget.ReplyR, root.HasOwnSecrets);
+        perReplyAllowance = ReplyModel.SearchAllowance(replyK, budget.ReplyR, root.NeedsActualReplay);
         normalReplyLimit = replyLimit = fit.Finalists;
         replyNodes = replyLimit == 0 ? 0 : budget.ReplyR;
     }
@@ -872,7 +872,7 @@ public sealed class TurnPlannerJob : INodeJob
                     // shared reserve (NodeAllowance adds a per-sample worst-case witness since 4a1a88d4, ~2.5x at master).
                     // An unadmitted, never-priced line must not stay a finalist.
                     if (index >= normalReplyLimit && cap - steps < finalist.RebuildNodes +
-                        ReplyModel.SearchAllowance(replyK, replyNodes, root.HasOwnSecrets)) {
+                        ReplyModel.SearchAllowance(replyK, replyNodes, root.NeedsActualReplay)) {
                         leaves.RemoveAt(index); StartSurvivalOverrides();
                         return;
                     }
@@ -1169,7 +1169,7 @@ public sealed class TurnPlannerJob : INodeJob
     private SpareSpells spare;
     private IEnumerable<bool> ScoreSpare(TurnLine line)
     {
-        if (cap - steps < ReplyModel.NodeAllowance(replyK, replyNodes, root.HasOwnSecrets)) { yield return false; yield break; }
+        if (cap - steps < ReplyModel.NodeAllowance(replyK, replyNodes, root.NeedsActualReplay)) { yield return false; yield break; }
         foreach (bool done in ScoreReplies(line)) yield return done;
     }
     // Often the search already scored the turn that stops after the draw. Otherwise the cap ends this scoring: the turn stays as it is.

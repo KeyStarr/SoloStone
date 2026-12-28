@@ -1000,35 +1000,63 @@ public sealed class FairBotState
         // shortcut: fair search scores guesses as misses, model belief outcomes when search needs this accuracy.
         foreach (var actor in copy.IdEntityDic.Values) actor.NativeTags.Remove(SabberStoneCore.Actions.DiscoverRealRules.CorrectAnswer);
         SabberStoneCore.Actions.DiscoverRealRules.RedactSuspiciousOffers(copy);
-        int viewerEntityId = (copy.Player1.PlayerId == owner ? copy.Player1 : copy.Player2).Id;
-        bool ViewerKnowsOkaniChoice(IPlayable okani)
+        // Check for Okani secret-choice tags/enchantments first so non-Okani games incur zero history-scan overhead.
+        if (!(options != null && options.KeepOpponentOkaniChoice))
         {
-            if (okani == null) return false;
-            if (options != null && options.KeepOpponentOkaniChoice) return true;
-            var lastPlay = source.HistoryFacts.Query.Events<CardPlayedFact>()
-                .LastOrDefault(f => f.EntityId == okani.Id && f.DefinitionKnown && f.DbfId == 72007);
-            if (lastPlay != null) return lastPlay.ControllerId == viewerEntityId;
-            if (source.HistoryFacts.Query.Events<ControlChangedFact>().Any(f => f.EntityId == okani.Id)
-                || source.HistoryFacts.Query.Events<MinionFormChangedFact>().Any(f => f.NewEntityId == okani.Id))
-                return false;
-            return okani.Controller.Id == viewerEntityId;
+            List<IPlayable> okaniActors = null;
+            List<Enchantment> okaniEnchs = null;
+            foreach (var actor in copy.IdEntityDic.Values)
+            {
+                if (actor is IPlayable p && p.NativeTags.TryGetValue((GameTag)31091, out int ov) && ov != 0)
+                    (okaniActors ?? (okaniActors = new List<IPlayable>())).Add(p);
+                if (actor is Enchantment e && e.Card.Id == "TSC_032e3")
+                    (okaniEnchs ?? (okaniEnchs = new List<Enchantment>())).Add(e);
+            }
+            if (okaniActors != null || okaniEnchs != null)
+            {
+                int viewerEntityId = (copy.Player1.PlayerId == owner ? copy.Player1 : copy.Player2).Id;
+                var okaniPlayController = new Dictionary<int, int>();
+                foreach (var pf in source.HistoryFacts.Query.Events<CardPlayedFact>())
+                    if (pf.DefinitionKnown && pf.DbfId == 72007) okaniPlayController[pf.EntityId] = pf.ControllerId;
+                bool KnowsCreatorId(int creatorId) => creatorId > 0
+                    && okaniPlayController.TryGetValue(creatorId, out int cid) && cid == viewerEntityId;
+                bool ViewerKnowsOkaniChoice(IPlayable okani)
+                {
+                    if (okani == null) return false;
+                    if (KnowsCreatorId(okani.Id)) return true;
+                    if (okani.AppliedEnchantments != null)
+                        foreach (var e in okani.AppliedEnchantments)
+                            if (e.Card.Id == "TSC_032e3")
+                            {
+                                int creatorId = e[GameTag.CREATOR] > 0 ? e[GameTag.CREATOR] : (e.Creator?.Id ?? 0);
+                                if (KnowsCreatorId(creatorId)) return true;
+                            }
+                    // Unknown provenance (e.g. copied by Shadow Clone DMF_513) defaults to redacted.
+                    return false;
+                }
+                if (okaniActors != null)
+                    foreach (var p in okaniActors)
+                        if (!ViewerKnowsOkaniChoice(p)) p.NativeTags.Remove((GameTag)31091);
+                if (okaniEnchs != null)
+                    foreach (var e in okaniEnchs)
+                    {
+                        int creatorId = e[GameTag.CREATOR] > 0 ? e[GameTag.CREATOR] : (e.Creator?.Id ?? 0);
+                        if (!KnowsCreatorId(creatorId) && !ViewerKnowsOkaniChoice(e.Target as IPlayable))
+                        {
+                            e.NativeTags.Remove(GameTag.TAG_SCRIPT_DATA_NUM_1);
+                            e.NativeTags.Remove(GameTag.TAG_SCRIPT_DATA_NUM_2);
+                        }
+                    }
+            }
         }
         foreach (var actor in copy.IdEntityDic.Values)
         {
-            if (actor is IPlayable okani && !ViewerKnowsOkaniChoice(okani))
-                actor.NativeTags.Remove((GameTag)31091); // Blademaster Okani (TSC_032) secret counter choice.
             if (actor.Controller.PlayerId != owner)
                 foreach (var tag in actor.NativeTags.Keys.Where(tag => SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag)
                     || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag)
                     || (SabberStoneCore.Actions.QuestRules.IsInternalTag(tag) && tag != (GameTag)33067)
                     || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag)).ToArray())
                     actor.NativeTags.Remove(tag);
-        }
-        foreach (var ench in copy.IdEntityDic.Values.OfType<Enchantment>()
-            .Where(e => e.Card.Id == "TSC_032e3" && !ViewerKnowsOkaniChoice(e.Target as IPlayable ?? e.Creator as IPlayable)))
-        {
-            ench.NativeTags.Remove(GameTag.TAG_SCRIPT_DATA_NUM_1);
-            ench.NativeTags.Remove(GameTag.TAG_SCRIPT_DATA_NUM_2);
         }
         // Opponent controllers store Hunter Questline tracking tags (33070..33077) and RepeatDepthTag (33079); preserve 33066.
         var oppController = copy.Player1.PlayerId == owner ? copy.Player2 : copy.Player1;
@@ -1793,15 +1821,34 @@ public sealed class FairBotState
                     if (stage1Start > 0)
                     {
                         int stage = 0;
+                        long currentStageStart = stage1Start;
                         foreach (var play in allPlays)
                         {
                             if (play.Sequence <= stage1Start || play.EntityId == q.Id || !IsQualifyingPlay(play)) continue;
                             int idx = Array.IndexOf(stageCosts[stage], play.PaidCost);
                             if (idx < 0) continue;
                             mask |= 1 << idx;
-                            if (stage < targetStage && mask == (1 << stageCosts[stage].Length) - 1) { stage++; mask = 0; }
+                            if (stage < targetStage && mask == (1 << stageCosts[stage].Length) - 1) { stage++; mask = 0; currentStageStart = play.Sequence; }
                         }
                         if (stage != targetStage) mask = 0;
+                        else
+                        {
+                            int missing = q.QuestProgress - BitCount(mask);
+                            if (missing > 0)
+                            {
+                                var counteredBits = new HashSet<int>();
+                                foreach (var play in allPlays)
+                                {
+                                    if (play.Sequence <= currentStageStart || play.EntityId == q.Id || play.CardType != CardType.SPELL) continue;
+                                    if (!completedPlaySeq.ContainsKey(play.PlayId)) continue;
+                                    if (!playSpellCast.TryGetValue(play.PlayId, out var sc) || sc.Outcome != HistoryCastOutcome.Countered) continue;
+                                    int idx = Array.IndexOf(stageCosts[targetStage], play.PaidCost);
+                                    if (idx >= 0 && (mask & (1 << idx)) == 0) counteredBits.Add(1 << idx);
+                                }
+                                if (counteredBits.Count == missing)
+                                    foreach (int bit in counteredBits) mask |= bit;
+                            }
+                        }
                     }
                     else if (!HasInGraveyard(64349))
                     {
@@ -1888,14 +1935,37 @@ public sealed class FairBotState
                         if (stageCasts.All(c => c.DefinitionKnown))
                         {
                             int stage = 0;
+                            long currentStageStart = stage1Start;
                             foreach (var cast in stageCasts)
                             {
                                 int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
                                 if (idx < 0) continue;
                                 mask |= 1 << idx;
-                                if (stage < targetStage && mask == 7) { stage++; mask = 0; }
+                                if (stage < targetStage && mask == 7)
+                                {
+                                    stage++; mask = 0;
+                                    currentStageStart = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
+                                }
                             }
                             if (stage != targetStage) mask = 0;
+                            else
+                            {
+                                int missing = q.QuestProgress - BitCount(mask);
+                                if (missing > 0)
+                                {
+                                    var counteredBits = new HashSet<int>();
+                                    foreach (var cast in allPlayerCasts)
+                                    {
+                                        if (cast.Outcome != HistoryCastOutcome.Countered || !cast.DefinitionKnown) continue;
+                                        long castSeq = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
+                                        if (castSeq <= currentStageStart) continue;
+                                        int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                                        if (idx >= 0 && (mask & (1 << idx)) == 0) counteredBits.Add(1 << idx);
+                                    }
+                                    if (counteredBits.Count == missing)
+                                        foreach (int bit in counteredBits) mask |= bit;
+                                }
+                            }
                         }
                     }
                     else if (!HasInGraveyard(64488))
@@ -1974,6 +2044,24 @@ public sealed class FairBotState
                 {
                     foreach (var play in allPlays)
                         if (play.Sequence > fallbackStart && IsQualifyingPlay(play)) TryAdd(play);
+                    bool hasHidden1Cost = allPlays.Any(p => p.Sequence > fallbackStart && p.EntityId != q.Id
+                        && p.PaidCost == 1 && !p.DefinitionKnown && IsQualifyingPlay(p));
+                    int missing = slotCap - seen.Count;
+                    if (!hasHidden1Cost && missing > 0)
+                    {
+                        var counteredIds = new HashSet<int>();
+                        foreach (var play in allPlays)
+                        {
+                            if (play.Sequence <= fallbackStart || play.EntityId == q.Id || play.PaidCost != 1 || !play.DefinitionKnown || play.CardType != CardType.SPELL) continue;
+                            if (!completedPlaySeq.ContainsKey(play.PlayId)) continue;
+                            if (!playSpellCast.TryGetValue(play.PlayId, out var sc) || sc.Outcome != HistoryCastOutcome.Countered) continue;
+                            int identity = ResolvedIdentity(play);
+                            if (!seen.Contains(identity)) counteredIds.Add(identity);
+                        }
+                        if (counteredIds.Count == missing)
+                            foreach (int identity in counteredIds)
+                                if (seen.Count < slotCap) seen.Add(identity);
+                    }
                 }
                 else
                 {
@@ -1985,15 +2073,35 @@ public sealed class FairBotState
                         if (stagePlays.All(p => p.DefinitionKnown))
                         {
                             int stage = 0;
+                            long currentStageStart = stage1Start;
                             foreach (var play in stagePlays)
                             {
                                 int identity = ResolvedIdentity(play);
                                 if (seen.Contains(identity)) continue;
                                 seen.Add(identity);
-                                if (stage < targetStage && seen.Count == 3) { stage++; seen.Clear(); }
+                                if (stage < targetStage && seen.Count == 3) { stage++; seen.Clear(); currentStageStart = play.Sequence; }
                             }
                             if (stage != targetStage) seen.Clear();
-                            else if (seen.Count > slotCap) seen.RemoveRange(slotCap, seen.Count - slotCap);
+                            else
+                            {
+                                if (seen.Count > slotCap) seen.RemoveRange(slotCap, seen.Count - slotCap);
+                                int missing = slotCap - seen.Count;
+                                if (missing > 0)
+                                {
+                                    var counteredIds = new HashSet<int>();
+                                    foreach (var play in allPlays)
+                                    {
+                                        if (play.Sequence <= currentStageStart || play.EntityId == q.Id || play.PaidCost != 1 || !play.DefinitionKnown || play.CardType != CardType.SPELL) continue;
+                                        if (!completedPlaySeq.ContainsKey(play.PlayId)) continue;
+                                        if (!playSpellCast.TryGetValue(play.PlayId, out var sc) || sc.Outcome != HistoryCastOutcome.Countered) continue;
+                                        int identity = ResolvedIdentity(play);
+                                        if (!seen.Contains(identity)) counteredIds.Add(identity);
+                                    }
+                                    if (counteredIds.Count == missing)
+                                        foreach (int identity in counteredIds)
+                                            if (seen.Count < slotCap) seen.Add(identity);
+                                }
+                            }
                         }
                     }
                     else if (!HasInGraveyard(64308))
@@ -2695,19 +2803,20 @@ public sealed class FairBotState
         return ProjectReply(game.Clone(logging:false, resetRandomSeed:false, history:false), sampleSecrets, keepDeckOrder, sampledBranchIds);
 #endif
     }
-    private bool HasOwnOkaniChoice =>
+    internal bool HasOwnOkaniChoice =>
 #if ENGINE_SOURCE
         game.IdEntityDic.Values.Any(e => e is IPlayable && e[(GameTag)31091] != 0);
 #else
         false;
 #endif
+    internal bool NeedsActualReplay => HasOwnSecrets || HasOwnOkaniChoice;
     internal (FairBotState Actual, FairBotState Policy) SampleReplyRoots(IReadOnlyList<string> opponentHand, int seed,
         bool keepDeckOrder, bool searchPolicy)
     {
         var actual = DeterminizedGame(opponentHand, seed, out var branches);
         EngineGame policy = null;
         // Fork before either perspective masks actors or replaces the actual known Secrets with a policy belief.
-        if (searchPolicy && (HasOwnSecrets || HasOwnOkaniChoice))
+        if (searchPolicy && NeedsActualReplay)
 #if ENGINE_SOURCE
             policy = actual.CloneExact();
 #else
