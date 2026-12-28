@@ -21,7 +21,8 @@ internal static class NativeDuelsDeck
     }
 
     private static ManualLogSource log;
-    private static Action<IReadOnlyList<string>> onConfirmed;
+    private static Func<IReadOnlyList<string>, bool> onConfirmed;
+    private static Action onAfterConfirm;
     private static Func<IReadOnlyList<string>, bool> onSaveDraft;
     private static Action onAfterPause;
     private static Action onAborted;
@@ -77,9 +78,11 @@ internal static class NativeDuelsDeck
         TryPatch(harmony, typeof(CollectionDeckTray), "DoneButtonPress", prefix: nameof(DonePressed));
         TryPatch(harmony, typeof(CollectionDeckTray), "OnBackOutOfContainerContents", prefix: nameof(BackOutPressed));
         TryPatch(harmony, typeof(CollectionDeckTray), "UpdateDoneButtonText", postfix: nameof(UpdateDuelsDoneButton));
-        TryPatch(harmony, typeof(CollectibleDisplay), "OnCraftingModeButtonReleased", prefix: nameof(BlockCraftingInDuels));
-        TryPatch(harmony, typeof(CollectibleDisplay), "ShowCraftingTray", prefix: nameof(BlockCraftingInDuels));
-        TryPatch(harmony, typeof(CollectionManagerDisplay), "ShowCraftingTray", prefix: nameof(BlockCraftingInDuels));
+        bool trayGuardsOk = true;
+        trayGuardsOk &= TryPatch(harmony, typeof(CollectibleDisplay), "OnCraftingModeButtonReleased", prefix: nameof(BlockCraftingInDuels));
+        trayGuardsOk &= TryPatch(harmony, typeof(CollectibleDisplay), "ShowCraftingTray", prefix: nameof(BlockCraftingInDuels));
+        trayGuardsOk &= TryPatch(harmony, typeof(CollectionManagerDisplay), "ShowCraftingTray", prefix: nameof(BlockCraftingInDuels));
+        trayGuardsOk &= TryPatch(harmony, typeof(Network), "MassDisenchant", prefix: nameof(BlockMassDisenchantInDuels), args: Type.EmptyTypes);
         // Allow right-click / long-press card inspection via CraftingManager.EnterCraftMode only if every
         // view-only crafting guard patches cleanly; otherwise fail closed by blocking EnterCraftMode.
         bool inspectGuardsOk = true;
@@ -92,14 +95,15 @@ internal static class NativeDuelsDeck
         inspectGuardsOk &= TryPatch(harmony, typeof(UpgradeToGoldenPopup), "HandleEvent", prefix: nameof(BlockCraftActionInDuels), args: new[] { typeof(string) });
         inspectGuardsOk &= TryPatch(harmony, typeof(CraftingManager), "TellServerAboutWhatUserDid", prefix: nameof(BlockCraftActionInDuels));
         inspectGuardsOk &= TryPatch(harmony, typeof(CraftingUI), "UpdateCraftingButtonsAndSoulboundText", postfix: nameof(HideCraftingButtonsInDuels));
-        craftingProtectionReady = inspectGuardsOk;
+        bool cardGuardsOk = inspectGuardsOk;
         if (!inspectGuardsOk)
         {
             log?.LogWarning("DUELS deck: view-only crafting guards incomplete; blocking EnterCraftMode");
-            craftingProtectionReady = TryPatch(harmony, typeof(CraftingManager), "EnterCraftMode", prefix: nameof(BlockCraftingInDuels));
-            if (!craftingProtectionReady)
-                log?.LogError("DUELS deck: crafting protection unavailable; refusing Duels deckbuilder");
+            cardGuardsOk = TryPatch(harmony, typeof(CraftingManager), "EnterCraftMode", prefix: nameof(BlockCraftingInDuels));
         }
+        craftingProtectionReady = trayGuardsOk && cardGuardsOk;
+        if (!craftingProtectionReady)
+            log?.LogError("DUELS deck: crafting protection unavailable; refusing Duels deckbuilder");
         TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelper", prefix: nameof(NoDeckHelper));
         TryPatch(harmony, typeof(DeckTrayCardListContent), "ShowDeckHelpButtonIfNeeded", prefix: nameof(NoDeckHelper));
         TryPatch(harmony, typeof(DeckOptionsMenu), "Show", prefix: nameof(NoDeckOptions));
@@ -153,8 +157,8 @@ internal static class NativeDuelsDeck
 
     internal static void Open(string heroId, string heroClass, string heroPowerId, string signatureTreasure, int startingDeckSize,
         IEnumerable<string> legalCardIds, IEnumerable<int> seasonSets,
-        Action<IReadOnlyList<string>> confirmed, Func<IReadOnlyList<string>, bool> saveDraft,
-        IEnumerable<string> initialCards = null, Action afterPause = null, Action aborted = null)
+        Func<IReadOnlyList<string>, bool> confirmRun, Func<IReadOnlyList<string>, bool> saveDraft,
+        IEnumerable<string> initialCards = null, Action afterConfirm = null, Action afterPause = null, Action aborted = null)
     {
         if (!craftingProtectionReady)
         {
@@ -171,7 +175,8 @@ internal static class NativeDuelsDeck
         eligibleCards = new HashSet<string>(legalCardIds ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
         pendingInitialCards = initialCards == null ? null : initialCards.Where(id => !string.IsNullOrEmpty(id)).Distinct(StringComparer.Ordinal).ToList();
         legalSetIds = (seasonSets ?? Enumerable.Empty<int>()).Distinct().ToArray();
-        onConfirmed = confirmed;
+        onConfirmed = confirmRun;
+        onAfterConfirm = afterConfirm;
         onSaveDraft = saveDraft;
         onAfterPause = afterPause;
         onAborted = aborted;
@@ -222,6 +227,8 @@ internal static class NativeDuelsDeck
         activeDeck = null;
         eligibleCards = null;
         pendingInitialCards = null;
+        onConfirmed = null;
+        onAfterConfirm = null;
         onSaveDraft = null;
         onAfterPause = null;
         onAborted = null;
@@ -496,6 +503,9 @@ internal static class NativeDuelsDeck
 
     private static bool BlockCraftActionInDuels() => !StepActive;
 
+    [HarmonyPriority(Priority.First)]
+    private static bool BlockMassDisenchantInDuels() => !StepActive;
+
     [HarmonyPriority(Priority.Last)]
     private static void HideCraftingButtonsInDuels(CraftingUI __instance)
     {
@@ -698,9 +708,21 @@ internal static class NativeDuelsDeck
         var cards = CollectCards(editing);
         if (cards.Count >= requiredDeckSize)
         {
-            Action<IReadOnlyList<string>> confirm = onConfirmed;
+            Func<IReadOnlyList<string>, bool> confirm = onConfirmed;
+            Action after = onAfterConfirm;
+            bool started = true;
+            if (confirm != null)
+            {
+                try { started = confirm(cards.Take(requiredDeckSize).ToList()); }
+                catch (Exception error)
+                {
+                    log?.LogError("DUELS deck: confirm run threw: " + error.Message);
+                    started = false;
+                }
+            }
+            if (!started) return false;
             Close();
-            confirm?.Invoke(cards.Take(requiredDeckSize).ToList());
+            after?.Invoke();
             return false;
         }
         log?.LogInfo("DUELS deck: pausing incomplete draft (" + cards.Count + "/" + requiredDeckSize + ")");

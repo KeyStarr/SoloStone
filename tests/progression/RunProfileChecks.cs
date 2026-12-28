@@ -1942,5 +1942,26 @@ internal static class RunProfileChecks
             Class = "MAGE", Hero = def.Classes.Single(c => c.Class == "MAGE").Hero,
             HeroPower = "CS2_034", SignatureTreasure = "BAD_SIG"
         }), "IsDraftCompatible rejects obsolete signature treasure");
+
+        string staleRunPath = Variant("draft-stale-active-run", d => {
+            var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+            slot.PendingDuelsDraft = null;
+            if (slot.Run == null)
+                slot.Run = new LocalRunRecord {
+                    DefinitionVersion = 999, Class = "MAGE", Hero = "HERO_08", Status = "Active", NextDeckSlotId = 1
+                };
+            else
+            {
+                slot.Run.DefinitionVersion = 999;
+                slot.Run.Status = "Active";
+            }
+        });
+        using (var stale = new LocalProfile(staleRunPath))
+        {
+            Reject(() => stale.SavePendingDuelsDraft(engine, false, "MAGE",
+                def.Classes.Single(c => c.Class == "MAGE").Hero, "CS2_034", "CS2_023", new[] { "CS2_024" }),
+                "SavePendingDuelsDraft refuses when stored run has Status=Active even with mismatched DefinitionVersion");
+            Check(!stale.HasPendingDuelsDraft(def), "HasPendingDuelsDraft is false while stored run has Status=Active");
+        }
     }
 }

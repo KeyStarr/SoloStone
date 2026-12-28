@@ -2811,6 +2811,7 @@ M	Assembly-CSharp	Network	GetSaveArenaDeckResponse	*
 M	Assembly-CSharp	Network	IsLoggedIn	*
 M	Assembly-CSharp	Network	IsLoggedIn	System.Boolean()
 M	Assembly-CSharp	Network	MakeDraftChoice	*
+M	Assembly-CSharp	Network	MassDisenchant	()
 M	Assembly-CSharp	Network	MassDisenchant	*
 M	Assembly-CSharp	Network	MercenariesCollectionRequest	*
 M	Assembly-CSharp	Network	MercenariesMythicTreasureScalarsRequest	*

@@ -728,21 +728,25 @@ internal static class NativeDuelsMode
                 try
                 {
                     StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards, heroic: draftHeroic);
+                    return true;
                 }
                 catch (Exception error)
                 {
                     log?.LogError("DUELS start run failed: " + error);
                     UIStatus.Get()?.AddError("Could not start Duels run: " + error.Message);
-                }
-                finally
-                {
-                    Open(showLobby: false);
+                    return false;
                 }
             },
             cards => {
                 try
                 {
-                    LocalLadder.Profile?.SavePendingDuelsDraft(engine, draftHeroic, draftClass, draftHero, draftHeroPower, draftSignature, cards);
+                    LocalProfile profile = LocalLadder.Profile;
+                    if (profile == null)
+                    {
+                        UIStatus.Get()?.AddError("Could not save Duels deck draft: no save is loaded.");
+                        return false;
+                    }
+                    profile.SavePendingDuelsDraft(engine, draftHeroic, draftClass, draftHero, draftHeroPower, draftSignature, cards);
                     UIStatus.Get()?.AddInfo("Duels deck saved (" + cards.Count + "/" + definition.StartingDeckSize + "). Return to Duels to finish.");
                     log?.LogInfo("DUELS draft saved class=" + draftClass + " cards=" + cards.Count + "/" + definition.StartingDeckSize);
                     return true;
@@ -755,6 +759,7 @@ internal static class NativeDuelsMode
                 }
             },
             initialCards,
+            afterConfirm: () => Open(showLobby: false),
             afterPause: () => NativeModesMenu.Open(),
             aborted: () => NativeModesMenu.Open());
     }
@@ -928,14 +933,16 @@ internal static class NativeDuelsMode
         LocalProfile profile = LocalLadder.Profile;
         RunState run = profile?.RunOf(definition);
         if (run == null || run.Status != RunStatus.Active) return;
-        NativeDuelsVaultUI.SetRetireButtonVisible(false);
-        DialogManager.Get().ShowPopup(new AlertPopup.PopupInfo {
+        bool queued = DialogManager.Get().ShowUniquePopup(new AlertPopup.PopupInfo {
+            m_id = "SoloStone.Duels.Retire",
             m_headerText = NativeStrings.Get("GLUE_ADVENTURE_DUNGEON_CRAWL_RETIRE_CONFIRMATION_HEADER", "Retire Run?"),
             m_text = NativeStrings.Get("GLUE_ADVENTURE_DUNGEON_CRAWL_RETIRE_CONFIRMATION_BODY", "Are you sure you want to retire this run?"),
             m_showAlertIcon = true,
             m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
             m_responseCallback = (response, _) => HandleExternalRetirePopupResponse(display, response),
         });
+        if (queued)
+            NativeDuelsVaultUI.SetRetireButtonVisible(false);
     }
 
     private static void HandleExternalRetirePopupResponse(AdventureDungeonCrawlDisplay display, AlertPopup.Response response)
@@ -1110,11 +1117,9 @@ internal static class NativeDuelsMode
             }
             else
             {
-                resumeDraftPopupPending = false;
-                resumeDraftPopupOpen = true;
-                resumeDraftDialog = null;
                 string classLabel = FormatClassName(draft.Class);
                 var info = new AlertPopup.PopupInfo {
+                    m_id = "SoloStone.Duels.ResumeDraft",
                     m_headerText = "Resume Duels Deck",
                     m_text = "Continue building your " + classLabel + " deck (" + draft.Cards.Count + "/" + definition.StartingDeckSize + " cards)?",
                     m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
@@ -1166,10 +1171,15 @@ internal static class NativeDuelsMode
                         }
                     },
                 };
-                dm.ShowPopup(info, (dialog, _) => {
+                if (dm.ShowUniquePopup(info, (dialog, _) => {
                     resumeDraftDialog = dialog as AlertPopup;
                     return true;
-                });
+                }))
+                {
+                    resumeDraftPopupPending = false;
+                    resumeDraftPopupOpen = true;
+                    resumeDraftDialog = null;
+                }
                 return;
             }
         }
@@ -1379,8 +1389,9 @@ internal static class NativeDuelsMode
                         && legalSets.Contains((int)c.Set))
                     .Select(c => c.Id).ToList();
                 NativeDuelsDeck.Open(draftHero, draftClass, draftHeroPower, draftSignature, definition.StartingDeckSize, legalCards, definition.LegalSets,
-                    cards => { StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards); Open(); },
+                    cards => { StartRunWithDeck(draftClass, draftHeroPower, draftSignature, cards); return true; },
                     _ => true,
+                    afterConfirm: () => Open(),
                     afterPause: () => NativeModesMenu.Open(),
                     aborted: () => NativeModesMenu.Open());
             }

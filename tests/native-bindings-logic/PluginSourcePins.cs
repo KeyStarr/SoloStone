@@ -806,11 +806,19 @@ internal static class PluginSourcePins
         int closeAt = pause.IndexOf("Close();", StringComparison.Ordinal);
         if (saveAt < 0 || closeAt <= saveAt || !pause.Contains("if (requireSave && !saved) return false;", StringComparison.Ordinal))
             failures.Add("Duels deckbuilder must save draft before closing and keep editor open on save failure");
-        if (!Body(deck, "internal static void Open(").Contains("if (!craftingProtectionReady)", StringComparison.Ordinal))
-            failures.Add("Duels deckbuilder must refuse to open when crafting protection failed to install");
+        if (!Body(deck, "internal static void Open(").Contains("if (!craftingProtectionReady)", StringComparison.Ordinal)
+            || !deck.Contains("\"MassDisenchant\"", StringComparison.Ordinal)
+            || !deck.Contains("craftingProtectionReady = trayGuardsOk && cardGuardsOk;", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder must guard MassDisenchant and require all tray and card crafting guards");
+        string done = Body(deck, "private static bool DonePressed(");
+        int confirmAt = done.IndexOf("confirm(cards", StringComparison.Ordinal);
+        int doneCloseAt = done.IndexOf("Close();", StringComparison.Ordinal);
+        if (confirmAt < 0 || doneCloseAt <= confirmAt || !done.Contains("if (!started) return false;", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder DonePressed must commit StartRunWithDeck before closing");
         if (!mode.Contains("m_keyboardEscIsCancel = false", StringComparison.Ordinal)
             || !mode.Contains("typeof(AlertPopup), \"GoBack\"", StringComparison.Ordinal)
-            || !mode.Contains("LocalProfile.IsDraftCompatible(definition, draft)", StringComparison.Ordinal))
-            failures.Add("Duels resume flow must preserve drafts on Escape/GoBack and validate saved drafts before opening");
+            || !mode.Contains("LocalProfile.IsDraftCompatible(definition, draft)", StringComparison.Ordinal)
+            || !mode.Contains("ShowUniquePopup(", StringComparison.Ordinal))
+            failures.Add("Duels resume flow must preserve drafts on Escape/GoBack, validate drafts, and use ShowUniquePopup");
     }
 }

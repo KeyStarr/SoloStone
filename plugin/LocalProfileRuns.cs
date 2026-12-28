@@ -407,8 +407,7 @@ public sealed partial class LocalProfile
         if (definition == null) return false;
         LocalRunSlot slot = VisibleSlot(definition);
         if (slot?.PendingDuelsDraft == null) return false;
-        RunState run = slot.Run == null ? null : Usable(definition, slot);
-        return run == null || run.Status != RunStatus.Active;
+        return slot.Run == null || slot.Run.Status != "Active";
     }
 
     internal LocalDuelsDraft PendingDuelsDraftOf(RunDefinition definition)
@@ -430,8 +429,7 @@ public sealed partial class LocalProfile
     {
         RequireIdle(next);
         LocalRunSlot slot = Slot(next, engine.Definition, true);
-        RunState current = slot.Run == null ? null : Usable(engine.Definition, slot);
-        if (current != null && current.Status == RunStatus.Active)
+        if (slot.Run != null && slot.Run.Status == "Active")
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
         if (string.IsNullOrWhiteSpace(cls) || string.IsNullOrWhiteSpace(hero)
             || string.IsNullOrWhiteSpace(heroPower) || string.IsNullOrWhiteSpace(signatureTreasure))
