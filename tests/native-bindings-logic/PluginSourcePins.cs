@@ -851,7 +851,11 @@ internal static class PluginSourcePins
             failures.Add("Duels deckbuilder must use NativeClientApi.SlotCount() instead of direct slot.GetCount()");
         if (!mode.Contains("internal static bool ShowingDuelsChest => chestActive && activeChestBone != null;", StringComparison.Ordinal)
             || !mode.Contains("ResetRewardPresentation()", StringComparison.Ordinal)
+            || !mode.Contains("rewardPresentationGen++", StringComparison.Ordinal)
+            || !mode.Contains("if (gen != rewardPresentationGen) return;", StringComparison.Ordinal)
+            || !mode.Contains("chestActive && (activeChestBone == null", StringComparison.Ordinal)
+            || !mode.Contains("profile.UnshownRunRewards(definition).Count == 0)", StringComparison.Ordinal)
             || !mode.Contains("var primary = receipts.Count > 0 ? receipts[0] : null;", StringComparison.Ordinal))
-            failures.Add("Duels reward chest must guard the full chest lifecycle, reset on teardown, and present receipts one at a time");
+            failures.Add("Duels reward chest must guard the full chest lifecycle, invalidate stale callbacks, reset if bone disappears, guard RunEndSeen, and present receipts one at a time");
     }
 }

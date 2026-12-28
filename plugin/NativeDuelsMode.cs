@@ -49,12 +49,14 @@ internal static class NativeDuelsMode
     private static bool rewardPopupOpen;
     private static bool chestActive;
     private static float chestStartedAt;
+    private static int rewardPresentationGen;
     private static UnityEngine.Transform activeChestBone;
 
     internal static bool ShowingDuelsChest => chestActive && activeChestBone != null;
 
     private static void ResetRewardPresentation()
     {
+        rewardPresentationGen++;
         chestActive = false;
         chestStartedAt = 0f;
         activeChestBone = null;
@@ -222,11 +224,12 @@ internal static class NativeDuelsMode
             {
                 ResetRewardPresentation();
             }
-            else if (chestActive && activeChestBone != null && RewardBoxesDisplay.Get() == null
-                && UnityEngine.Time.realtimeSinceStartup - chestStartedAt > 5f
-                && activeChestBone.GetComponentInChildren<ChestRewardDisplay>(true) == null)
+            else if (chestActive && (activeChestBone == null
+                || (RewardBoxesDisplay.Get() == null
+                    && UnityEngine.Time.realtimeSinceStartup - chestStartedAt > 5f
+                    && activeChestBone.GetComponentInChildren<ChestRewardDisplay>(true) == null)))
             {
-                log?.LogWarning("DUELS chest display did not appear; resetting reward presentation state.");
+                log?.LogWarning("DUELS chest display unavailable or disappeared; resetting reward presentation state.");
                 ResetRewardPresentation();
             }
             if (pendingSettlement != null && UnityEngine.Time.realtimeSinceStartup >= nextSettlementRetryAt
@@ -377,7 +380,8 @@ internal static class NativeDuelsMode
                         profile.ChooseRunReward(engine, write.Index);
                     break;
                 case RunWriteKind.RunEndSeen:
-                    if (run != null && run.Status != RunStatus.Active && !run.RunEndSeen)
+                    if (run != null && run.Status != RunStatus.Active && !run.RunEndSeen
+                        && profile.UnshownRunRewards(definition).Count == 0)
                         profile.MarkRunEndSeen(engine);
                     break;
                 case RunWriteKind.Retire:
@@ -1341,6 +1345,7 @@ internal static class NativeDuelsMode
                 string body = recordText + ratingLine
                     + "\n\n" + (primary != null ? "Your Vault is ready to open!" : "0 wins — no rewards earned this run.");
                 NativeCrafting.RefreshProfileDust(profile);
+                int gen = rewardPresentationGen;
                 bool queued = dm.ShowUniquePopup(new AlertPopup.PopupInfo {
                     m_id = "SoloStone.Duels.RunEnd",
                     m_headerText = header,
@@ -1348,10 +1353,11 @@ internal static class NativeDuelsMode
                     m_responseDisplay = AlertPopup.ResponseDisplay.OK,
                     m_okText = primary != null ? "Open Vault" : "Continue",
                     m_responseCallback = (_, __) => {
+                        if (gen != rewardPresentationGen) return;
                         if (primary != null)
-                            OpenDuelsRewardChest(profile, run, shownReceipts, ids, markRunEnd, header, shortRecord);
+                            OpenDuelsRewardChest(profile, run, shownReceipts, ids, markRunEnd, header, shortRecord, gen);
                         else
-                            FinishDuelsRunEnd(profile, run, ids, markRunEnd);
+                            FinishDuelsRunEnd(profile, run, ids, markRunEnd, gen);
                     },
                 });
                 if (!queued) rewardPopupOpen = false;
@@ -1611,8 +1617,9 @@ internal static class NativeDuelsMode
         catch { return false; }
     }
 
-    private static void FinishDuelsRunEnd(LocalProfile profile, RunState run, List<string> receiptIds, bool markRunEnd)
+    private static void FinishDuelsRunEnd(LocalProfile profile, RunState run, List<string> receiptIds, bool markRunEnd, int gen)
     {
+        if (gen != rewardPresentationGen) return;
         ResetRewardPresentation();
         try
         {
@@ -1631,8 +1638,9 @@ internal static class NativeDuelsMode
     }
 
     private static void OpenDuelsRewardChest(LocalProfile profile, RunState run, IReadOnlyList<LocalRunRewardReceipt> receipts,
-        List<string> receiptIds, bool markRunEnd, string title, string record)
+        List<string> receiptIds, bool markRunEnd, string title, string record, int gen)
     {
+        if (gen != rewardPresentationGen) return;
         int gold = receipts.Sum(r => r.Gold);
         int dust = receipts.Sum(r => r.Dust);
         int packs = receipts.Sum(r => r.PackTypes.Count);
@@ -1649,9 +1657,9 @@ internal static class NativeDuelsMode
                 m_text = body,
                 m_responseDisplay = AlertPopup.ResponseDisplay.OK,
                 m_okText = "Claim",
-                m_responseCallback = (_, __) => FinishDuelsRunEnd(profile, run, receiptIds, markRunEnd),
+                m_responseCallback = (_, __) => FinishDuelsRunEnd(profile, run, receiptIds, markRunEnd, gen),
             }) == true;
-            if (!queued) rewardPopupOpen = false;
+            if (!queued) ResetRewardPresentation();
         }
         try
         {
@@ -1680,7 +1688,7 @@ internal static class NativeDuelsMode
             chestStartedAt = UnityEngine.Time.realtimeSinceStartup;
             activeChestBone = bone;
             RewardUtils.ShowQuestChestReward(title, "Final record: " + record, items, bone,
-                () => FinishDuelsRunEnd(profile, run, receiptIds, markRunEnd));
+                () => FinishDuelsRunEnd(profile, run, receiptIds, markRunEnd, gen));
         }
         catch (Exception error)
         {
