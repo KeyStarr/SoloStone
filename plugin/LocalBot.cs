@@ -82,6 +82,8 @@ public static class LocalBot
         }
 #if ENGINE_SOURCE
         if (task is ActivateOldGodTask || task is ActivateTitanTask || task is LaunchStarshipTask) return 30;
+        if (task.PlayerTaskType == PlayerTaskType.FORGE_CARD) return 10;
+        if (task.PlayerTaskType == PlayerTaskType.TRADE_CARD) return -4;
         if (task.PlayerTaskType == PlayerTaskType.ACTIVATE_LOCATION)
         {
             if (id == "TLC_446t1") return 45.0 - task.ActionTarget.Cost;

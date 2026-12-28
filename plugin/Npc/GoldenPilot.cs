@@ -468,11 +468,21 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         if (first.Type == PlayerTaskType.END_TURN)
         {
             double now = state.Evaluate(evaluator);
+            foreach (var titan in actions.Where(a => a.Type == PlayerTaskType.ACTIVATE_TITAN))
+            {
+                try { if (state.Apply(titan).Evaluate(evaluator) >= now) return titan; }
+                catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
+            }
             foreach (var location in actions.Where(a => a.Type == PlayerTaskType.ACTIVATE_LOCATION))
             {
                 // The spent durability point (3 per point in the evaluator) is the price of acting, not a loss.
                 try { if (state.Apply(location).Evaluate(evaluator) + 3 >= now) return location; }
                 // Debug engines wrap the fair view's refusal in TaskException; keep every former NotSupported skip too.
+                catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
+            }
+            foreach (var starship in actions.Where(a => a.Type == PlayerTaskType.LAUNCH_STARSHIP))
+            {
+                try { if (state.Apply(starship).Evaluate(evaluator) > now) return starship; }
                 catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
             }
         }

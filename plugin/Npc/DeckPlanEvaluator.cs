@@ -229,7 +229,8 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
 #if ENGINE_SOURCE
         useful.AddRange(state.Actions.Where(a => a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_LOCATION
             || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_TITAN
-            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.LAUNCH_STARSHIP));
+            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.LAUNCH_STARSHIP
+            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.FORGE_CARD));
 #endif
         // Spending must not look better than keeping a card whose only effect expires unused; 10 exceeds any mana saved.
         int wasted = state.WastesTemporaryAttack ? 10 : 0;
@@ -240,6 +241,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
             || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_LOCATION
             || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_TITAN
             || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.LAUNCH_STARSHIP
+            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.FORGE_CARD
 #endif
             ).Select(a => a.Source).Distinct().Count() * 2;
     }
@@ -263,6 +265,9 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     private double HandCard(FairCard card)
     {
         double generic = 2 + Math.Min(8, Math.Max(card.Cost, Cards.FromId(card.CardId).Cost)) * W.Hand;
+#if ENGINE_SOURCE
+        if (Cards.FromId(card.CardId)[GameTag.FORGED] != 0) generic += 6.0;
+#endif
         if (DeathHeld && card.Held != null) return Math.Max(generic, HeldValue(card, true));
         // A held attack weapon promises the same charges as an equipped one, but still costs mana to equip.
         if (card.Type == CardType.WEAPON && card.Attack > 0)
