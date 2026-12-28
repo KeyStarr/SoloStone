@@ -701,9 +701,14 @@ internal static class PluginSourcePins
             "ShowList?.Invoke(display, null)",
             "NativeCashInRank.SelectedFormat()",
             "CanCashInRank(",
-            "GetSelectedCollectionDeck()" })
+            "GetSelectedCollectionDeck()",
+            "Click(clone, rewardsWidget)",
+            "return live != null && ReferenceEquals(element.Handle, live);",
+            "PlacePhonePlank(clone, buttonCamera, anchor, target.Value, \"\")" })
             if (!chest.Contains(required, StringComparison.Ordinal))
                 failures.Add("NativeChestRewards lost a required guard or kit call: " + required);
+        if (chest.Contains("FindFirstObjectByType", StringComparison.Ordinal) || chest.Contains("FindObjectOfType", StringComparison.Ordinal))
+            failures.Add("NativeChestRewards must not fall back to a global RankedPlayDisplay lookup");
         foreach (string forbidden in new[] {
             "LabelWidthScale", "PlateWidthScale", "ScaleRect(ButtonTextField", "new Vector3(1.4f" })
             if (chest.Contains(forbidden, StringComparison.Ordinal))
@@ -717,6 +722,7 @@ internal static class PluginSourcePins
             failures.Add("NativeUiTree must name NativeChestRewards.Button");
         foreach (string row in new[] {
             "F\tAssembly-CSharp\tRankedPlayDisplay\tm_rewardsContainerWidget",
+            "F\tAssembly-CSharp\tRankedPlayDisplay\tm_rankedMedalWidget",
             "F\tAssembly-CSharp\tRankedPlayDisplay\tm_isDesiredHidden",
             "F\tAssembly-CSharp\tDeckPickerTrayDisplay\tm_rankedPlayDisplay",
             "M\tAssembly-CSharp\tRankedPlayDisplay\tHideChestTooltip" })

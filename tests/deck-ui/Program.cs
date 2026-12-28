@@ -333,6 +333,32 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1920x1080", 1.5f) })
         "off-screen chest returns null " + label);
 }
 
+// Measured 1280x800 Gold 10 3D reward chest fixtures (Desktop and Phone) plus fallback-obstacle enforcement.
+{
+    var dChest = new DeckRect(954.1f, 584.4f, 142.1f, 151.1f);
+    var dBack = new DeckRect(1070.9f, 45.5f, 69.6f, 35.3f);
+    var dPlay = new DeckRect(894f, 61f, 149f, 130f);
+    var dColl = new DeckRect(357.4f, 52.6f, 211.5f, 37.8f);
+    var dMedalInflated = new DeckRect(820f, 570f, 150f, 165f); // inflated glow overlapping slot 1 edge
+    var dSlot1 = ChestRewardsLayout.Place(dChest, 1280, 800, new[] { dBack, dPlay, dColl }, out int dGot1, new[] { dMedalInflated });
+    Check(dSlot1.HasValue && dGot1 == 1, "Desktop 1280x800 ignores inflated fallback obstacles for slot 1");
+    var dBlock1 = new DeckRect(dChest.X + dChest.Width * .25f, dSlot1!.Value.Y, dChest.Width * .5f, 4f);
+    var dBelow = new DeckRect(dChest.X, dChest.Y - 40f, dChest.Width, 38f); // blocks slot 2
+    var dFallback = ChestRewardsLayout.Place(dChest, 1280, 800, new[] { dBlock1, dBack, dPlay, dColl }, out int dGotFb, new[] { dBelow });
+    Check(dFallback.HasValue && dGotFb != 1 && dGotFb != 2 && !OptionsPaceLayout.Overlap(dFallback.Value, dBelow),
+        "Desktop fallback slots skip fallback obstacles");
+
+    var pChest = new DeckRect(548.1f, 206.8f, 168.5f, 179.8f);
+    var pBack = new DeckRect(8.5f, 55.4f, 152.1f, 91.9f);
+    var pPlay = new DeckRect(907f, 136f, 201f, 172f);
+    var pMedalInflated = new DeckRect(530f, 235f, 195f, 200f);
+    var pSlot1 = ChestRewardsLayout.Place(pChest, 1280, 800, new[] { pBack, pPlay }, out int pGot1, new[] { pMedalInflated });
+    Check(pSlot1.HasValue && pGot1 == 1
+        && Math.Abs((pSlot1.Value.X + pSlot1.Value.Width / 2f) - (pChest.X + pChest.Width / 2f)) < .01f
+        && pSlot1.Value.Width * .94f <= pChest.Width,
+        "Phone 1280x800 centers slot 1 inside chest width despite inflated medal fallback obstacle");
+}
+
 // Phone picker screenshot at 1280x720, with the selected deck panel open.
 {
     DeckRect Box(float left, float top, float width, float height) => new DeckRect(left, 720 - top - height, width, height);

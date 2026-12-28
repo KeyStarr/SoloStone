@@ -176,7 +176,8 @@ internal static class ChestRewardsLayout
     internal const float MinAspect = 2.8f, MaxAspect = 4.4f;
     internal const float GapShare = .14f, MarginShare = .06f, ScreenMarginShare = .008f;
 
-    internal static DeckRect? Place(DeckRect chest, float screenWidth, float screenHeight, IEnumerable<DeckRect> obstacles, out int slot)
+    internal static DeckRect? Place(DeckRect chest, float screenWidth, float screenHeight, IEnumerable<DeckRect> obstacles,
+        out int slot, IEnumerable<DeckRect> fallbackObstacles = null)
     {
         slot = 0;
         if (chest.Width <= 0 || chest.Height <= 0 || screenWidth <= 0 || screenHeight <= 0) return null;
@@ -185,6 +186,7 @@ internal static class ChestRewardsLayout
         float gap = height * GapShare, margin = height * MarginShare, edge = Math.Min(screenWidth, screenHeight) * ScreenMarginShare;
         float cx = chest.X + chest.Width / 2f, cy = chest.Y + chest.Height / 2f;
         var live = (obstacles ?? Enumerable.Empty<DeckRect>()).Where(rect => rect.Width > 0 && rect.Height > 0).ToArray();
+        var fallbackLive = (fallbackObstacles ?? Enumerable.Empty<DeckRect>()).Where(rect => rect.Width > 0 && rect.Height > 0).ToArray();
         var candidates = new[]
         {
             new DeckRect(cx - width / 2f, chest.Y + chest.Height * .02f, width, height),
@@ -200,6 +202,7 @@ internal static class ChestRewardsLayout
                 || candidate.Y + candidate.Height > screenHeight - edge) continue;
             var padded = new DeckRect(candidate.X - margin, candidate.Y - margin, candidate.Width + 2f * margin, candidate.Height + 2f * margin);
             if (live.Any(rect => OptionsPaceLayout.Overlap(padded, rect))) continue;
+            if (i > 0 && fallbackLive.Any(rect => OptionsPaceLayout.Overlap(padded, rect))) continue;
             slot = i + 1;
             return candidate;
         }

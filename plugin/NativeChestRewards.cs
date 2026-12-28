@@ -18,9 +18,12 @@ internal static class NativeChestRewards
     private const float OpenCooldownSeconds = 0.75f;
 
     private static readonly FieldInfo RankedDisplayField = AccessTools.Field(typeof(DeckPickerTrayDisplay), "m_rankedPlayDisplay");
+    private static readonly FieldInfo HeroActorField = (FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_heroActor");
     private static readonly FieldInfo PlayField = (FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_playButton");
+    private static readonly FieldInfo PowerField = (FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_heroPowerContainer");
     private static readonly FieldInfo FormatField = (FieldInfo)NativeShop.UiBinding("DeckPickerTrayDisplay", "m_switchFormatButton");
     private static readonly FieldInfo RewardsContainerField = AccessTools.Field(typeof(RankedPlayDisplay), "m_rewardsContainerWidget");
+    private static readonly FieldInfo RankedMedalField = AccessTools.Field(typeof(RankedPlayDisplay), "m_rankedMedalWidget");
     private static readonly FieldInfo IsShowingRewardsListField = AccessTools.Field(typeof(RankedPlayDisplay), "m_isShowingRewardsList");
     private static readonly FieldInfo DesiredHiddenField = AccessTools.Field(typeof(RankedPlayDisplay), "m_isDesiredHidden");
     private static readonly MethodInfo ShowList = AccessTools.Method(typeof(RankedPlayDisplay), "ShowRankedRewardList");
@@ -46,7 +49,11 @@ internal static class NativeChestRewards
     internal static void Initialize(ManualLogSource logger)
     {
         log = logger;
-        UiRules.ChestRewardsControlAllowed = element => ReferenceEquals(element.Handle, Button);
+        UiRules.ChestRewardsControlAllowed = element =>
+        {
+            UIBButton live = Button;
+            return live != null && ReferenceEquals(element.Handle, live);
+        };
     }
 
     internal static void Update(DeckPickerTrayDisplay tray)
@@ -98,7 +105,8 @@ internal static class NativeChestRewards
         { Hide("chest bounds unknown"); return; }
 
         var obstacles = GatherObstacles(tray, phone);
-        DeckRect? target = ChestRewardsLayout.Place(ToDeckRect(chestRect), Screen.width, Screen.height, obstacles, out int step);
+        var fallbackObstacles = GatherFallbackObstacles(tray, display, phone);
+        DeckRect? target = ChestRewardsLayout.Place(ToDeckRect(chestRect), Screen.width, Screen.height, obstacles, out int step, fallbackObstacles);
         if (!target.HasValue)
         {
             Hide("no free slot");
@@ -145,14 +153,15 @@ internal static class NativeChestRewards
                 anchor.SetParent(parent, false);
                 anchor.position = NativeUiTree.UnprojectPoint(anchorScreen, buttonCamera, buttonPass);
                 // Bring the template plank to screen scale first so FitOrThrow measures real-size text.
-                if (!NativeButtonKit.PlacePhonePlank(clone, buttonCamera, anchor, target.Value, text))
+                // Use an empty label key for the priming pass so the post-fit PlacePhonePlank invalidates the cache.
+                if (!NativeButtonKit.PlacePhonePlank(clone, buttonCamera, anchor, target.Value, ""))
                     throw new InvalidOperationException(ObjectId + " initial placement failed");
                 if (!NativeButtonKit.FitOrThrow(clone, text).Sliced)
                     throw new InvalidOperationException(ObjectId + " plank is not 3-sliced");
                 if (!NativeButtonKit.PlacePhonePlank(clone, buttonCamera, anchor, target.Value, text))
                     throw new InvalidOperationException(ObjectId + " fitted placement failed");
                 clone.SetEnabled(true);
-                clone.AddEventListener(UIEventType.RELEASE, _ => Click());
+                clone.AddEventListener(UIEventType.RELEASE, _ => Click(clone, rewardsWidget));
                 button = clone;
                 depthAnchor = anchor;
                 sourceWidget = rewardsWidget;
@@ -234,21 +243,26 @@ internal static class NativeChestRewards
         return Mathf.Max(buttonCamera.nearClipPlane + 0.1f, frontDepth - Mathf.Clamp(frontDepth * 0.02f, 0.1f, 0.5f));
     }
 
-    private static void Click()
+    private static void Click(UIBButton clicked, Widget expectedWidget)
     {
         try
         {
             DeckPickerTrayDisplay tray = lastTray;
-            if (button == null || !button.gameObject.activeInHierarchy || tray == null || tray.GetSelectedCollectionDeck() == null) return;
+            if (clicked == null || !ReferenceEquals(clicked, button) || !clicked.gameObject.activeInHierarchy) return;
+            if (expectedWidget == null || !ReferenceEquals(expectedWidget, sourceWidget) || !expectedWidget.gameObject.activeInHierarchy) return;
+            if (tray == null || SceneMgr.Get().IsTransitioning() || tray.GetSelectedCollectionDeck() == null) return;
             if (!NativeUIProbe.PickerCanStart || NativeMatchmaking.Visible || tray.IsModeSwitchShowing || NativeDeckPickerGuide.Open
                 || UniversalInputManager.Get()?.IsDialogActive() == true || NativeCashInRank.ShowingSeasonBoxes) return;
+            if (UniversalInputManager.UsePhoneUI && NativePhonePicker.IsSliding(tray)) return;
             string format = NativeCashInRank.SelectedFormat();
             LocalProfile profile = NativeUIProbe.RewardProfile;
             if (format == null || profile == null || !profile.CanCashInRank(format)) return;
             RankedPlayDisplay display = RankedDisplay(tray);
-            if (display == null || !display.gameObject.activeInHierarchy || IsShowingRewardsList(display)) return;
+            if (display == null || !display.gameObject.activeInHierarchy) return;
+            if (DesiredHiddenField?.GetValue(display) is bool hidden && hidden) return;
+            if (IsShowingRewardsList(display)) return;
 
-            button.gameObject.SetActive(false);
+            clicked.gameObject.SetActive(false);
 #if !SOLOSTONE_RELEASE
             placed = false;
 #endif
@@ -262,7 +276,7 @@ internal static class NativeChestRewards
     }
 
     private static RankedPlayDisplay RankedDisplay(DeckPickerTrayDisplay tray) =>
-        RankedDisplayField?.GetValue(tray) as RankedPlayDisplay ?? UnityEngine.Object.FindFirstObjectByType<RankedPlayDisplay>();
+        tray == null ? null : RankedDisplayField?.GetValue(tray) as RankedPlayDisplay;
 
     private static bool IsShowingRewardsList(RankedPlayDisplay display) =>
         display != null && IsShowingRewardsListField != null && (bool)IsShowingRewardsListField.GetValue(display);
@@ -308,6 +322,7 @@ internal static class NativeChestRewards
         object[] targets = phone
             ? new object[] {
                 PlayField?.GetValue(tray),
+                tray.m_backButton,
                 NativeRematchUI.Button,
                 NativeDeckPickerGuide.Button }
             : new object[] {
@@ -317,6 +332,29 @@ internal static class NativeChestRewards
                 FormatField?.GetValue(tray),
                 NativeRematchUI.Button,
                 NativeDeckPickerGuide.Button };
+        foreach (object item in targets)
+        {
+            GameObject go = item as GameObject ?? (item as Component)?.gameObject;
+            if (go == null || !go.activeInHierarchy) continue;
+            Rect rect = ObstacleRect(go);
+            if (rect.width > 0 && rect.height > 0) list.Add(ToDeckRect(rect));
+        }
+        return list;
+    }
+
+    // Decorative/3D widgets whose bounds can extend slightly past their visual edge:
+    // excluded from slot 1 (anchored inside the chest's own caption band), enforced on fallback slots 2..5.
+    private static List<DeckRect> GatherFallbackObstacles(DeckPickerTrayDisplay tray, RankedPlayDisplay display, bool phone)
+    {
+        var list = new List<DeckRect>();
+        object[] targets = phone
+            ? new object[] {
+                RankedMedalField?.GetValue(display),
+                HeroActorField?.GetValue(tray) }
+            : new object[] {
+                RankedMedalField?.GetValue(display),
+                HeroActorField?.GetValue(tray),
+                PowerField?.GetValue(tray) };
         foreach (object item in targets)
         {
             GameObject go = item as GameObject ?? (item as Component)?.gameObject;
@@ -441,10 +479,13 @@ internal static class NativeChestRewards
                 Rect other = ObstacleRect(go);
                 if (other.width > 0 && other.height > 0 && mine.Overlaps(other)) overlaps.Add(name);
             }
+            Against("medal", RankedMedalField?.GetValue(display));
+            Against("heroActor", HeroActorField?.GetValue(tray));
             Against("play", PlayField?.GetValue(tray));
             Against("back", tray.m_backButton);
             Against("collection", tray.m_collectionButton);
             Against("format", FormatField?.GetValue(tray));
+            Against("heroPower", PowerField?.GetValue(tray));
             Against("rematch", NativeRematchUI.Button);
             Against("guide", NativeDeckPickerGuide.Button);
             node["overlaps"] = overlaps;

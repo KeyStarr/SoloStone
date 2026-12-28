@@ -779,6 +779,7 @@ F	Assembly-CSharp	RankedMedal	m_widget	*
 F	Assembly-CSharp	RankedPlayDisplay	m_isDesiredHidden	*
 F	Assembly-CSharp	RankedPlayDisplay	m_isShowingRewardsList	*
 F	Assembly-CSharp	RankedPlayDisplay	m_rankedChestDataModel	*
+F	Assembly-CSharp	RankedPlayDisplay	m_rankedMedalWidget	*
 F	Assembly-CSharp	RankedPlayDisplay	m_rankedRewardListWidget	*
 F	Assembly-CSharp	RankedPlayDisplay	m_rewardsContainerWidget	*
 F	Assembly-CSharp	RankedRewardDisplay	m_debugClickCatcher	PegUIElement
