@@ -987,6 +987,31 @@ public static class WildAiAuditRegressionTests
             Check(simFm.Player2.SecretZone.ModernQuests.Any(q => q.Card.Id == "SW_313t"),
                 "SW_313 completes to SW_313t after 2 distinct post-Faceless 1-cost cards");
         }
+
+        // 16. SW_313 tracks transformed identity by Incarnation even after Psychic Scream zeros projected entity IDs.
+        var gScream = Fixture(CardClass.PALADIN);
+        gScream.Player1.BaseMana = 10; gScream.Player1.UsedMana = 0; gScream.CurrentPlayer = gScream.Player1;
+        var p1Raider = Entity.FromCard(gScream.Player1, Cards.FromId("CS2_168"), zone: gScream.Player1.HandZone);
+        Check(gScream.Process(PlayCardTask.Minion(gScream.Player1, p1Raider, 0)), "ps P1 plays Murloc Raider");
+        gScream.Player2.BaseMana = 10; gScream.Player2.UsedMana = 0; gScream.CurrentPlayer = gScream.Player2;
+        Check(gScream.Process(PlayCardTask.Spell(gScream.Player2, Entity.FromCard(gScream.Player2, Cards.FromId("SW_313"), zone: gScream.Player2.HandZone))), "ps P2 plays SW_313");
+        var psFaceless = Entity.FromCard(gScream.Player2, Cards.FromId("EX1_564"), zone: gScream.Player2.HandZone);
+        psFaceless[GameTag.COST] = 1;
+        Check(gScream.Process(PlayCardTask.MinionTarget(gScream.Player2, psFaceless, (ICharacter)p1Raider)), "ps P2 plays 1m Faceless copying P1 Raider");
+        gScream.Player1.BaseMana = 10; gScream.Player1.UsedMana = 0; gScream.CurrentPlayer = gScream.Player1;
+        Check(gScream.Process(PlayCardTask.Spell(gScream.Player1, Entity.FromCard(gScream.Player1, Cards.FromId("LOOT_008"), zone: gScream.Player1.HandZone))), "ps P1 casts Psychic Scream");
+        foreach (var src in new[] { gScream, gScream.CloneExact() })
+        {
+            var fairPs = FairBotState.Create(src, 1, 7, DeckStyle.Tempo, secretOpts);
+            var qPs = fairPs.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313");
+            Check(qPs[(GameTag)33070] == p1Raider.Card.Identity && qPs[(GameTag)33071] == 0,
+                $"SW_313 post-Psychic-Scream tracks Raider ({p1Raider.Card.Identity}) by incarnation, got [{qPs[(GameTag)33070]},{qPs[(GameTag)33071]}]");
+            var simPs = fairPs.FingerprintGame.CloneExact();
+            simPs.Player2.BaseMana = 10; simPs.Player2.UsedMana = 0; simPs.CurrentPlayer = simPs.Player2;
+            Check(simPs.Process(PlayCardTask.Minion(simPs.Player2, Entity.FromCard(simPs.Player2, Cards.FromId("CS2_168"), zone: simPs.Player2.HandZone), 0)), "ps sim another Raider");
+            Check(simPs.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313").QuestProgress == 1,
+                "post-Psychic-Scream Raider replay must keep SW_313 at QuestProgress 1");
+        }
     }
 
     public static void TestMutanusDisruptionPriorOnlyCreditsUnconfirmedBattlecryAgainstUnknowns()
@@ -1130,6 +1155,35 @@ public static class WildAiAuditRegressionTests
         while (!jLegacyGood.IsDone) jLegacyGood.StepNode();
         Check(jLegacyGood.Result.Type == PlayerTaskType.ACTIVATE_LOCATION && jLegacyGood.Result.Target == mGood32.Id,
             $"Legacy fallback accepts beneficial 3/2 Great Hall, got: {jLegacyGood.Result}");
+
+        // Part E: pilot-created view with evaluator == null (live FastFinish.Fallback path) uses pilot's DeckPlanEvaluator credit (2.0, not 3.0).
+        var pilot = new GoldenPilot(NpcCatalog.All[0]);
+        var pilotView = pilot.Options.FairViewFactory(gNoop, 1, 71, DeckStyle.Tempo);
+        var jPilot = new BoundedFallbackJob(pilotView, pilotView.Actions, evaluator: null);
+        while (!jPilot.IsDone) jPilot.StepNode();
+        Check(jPilot.Result.Type == PlayerTaskType.END_TURN,
+            $"Pilot-view fallback with evaluator == null rejects unchanged 3/3 Great Hall, got: {jPilot.Result}");
+
+        // Part F: Underfel Rift (TLC_446t1) uses ACTIVATE_LOCATION without spending durability, so losing discard must NOT beat END_TURN.
+        var gRift = Fixture(CardClass.WARLOCK);
+        gRift.Player1.UsedMana = 10;
+        var rift = Board(gRift, true, "TLC_446t1");
+        for (int i = 0; i < 5; i++) Board(gRift, true, "CS2_182");
+        var discardable = Entity.FromCard(gRift.Player1, Cards.FromId("EX1_572"), zone: gRift.Player1.HandZone);
+        var sRift = View(gRift);
+        Check(sRift.Actions.Any(a => a.Type == PlayerTaskType.ACTIVATE_LOCATION && a.Source == rift.Id && a.Target == discardable.Id),
+            "Part F setup: Underfel Rift ACTIVATE_LOCATION action is legal");
+        // Huge location scale (5.0 => fake credit would be 10.0) + hand scale (1.4 => strictly losing discard) proves zero credit when no durability is spent.
+        var highLocEval = new DeckPlanEvaluator(DeckPlans.DragonWarrior,
+            new BrainOptions(new Dictionary<string, double> { ["location"] = 5.0, ["hand"] = 1.4 }));
+        var jRift = new BoundedFallbackJob(sRift, sRift.Actions, evaluator: highLocEval);
+        while (!jRift.IsDone) jRift.StepNode();
+        double riftPass = sRift.Evaluate(highLocEval);
+        double riftScore = jRift.Compared.First(c => c.Key.Type == PlayerTaskType.ACTIVATE_LOCATION && c.Key.Source == rift.Id).Value;
+        Check(riftScore < riftPass && riftScore + 10.0 > riftPass,
+            $"Part F setup: riftScore={riftScore:F2} must be below pass={riftPass:F2} and within fake 10.0 credit");
+        Check(jRift.Result.Type == PlayerTaskType.END_TURN,
+            $"Underfel Rift losing discard must not receive fake durability credit, got: {jRift.Result}");
     }
 
     public static void TestExhaustedLiveRunnerUsesBoundedFallbackWithoutUnbudgetedSims()

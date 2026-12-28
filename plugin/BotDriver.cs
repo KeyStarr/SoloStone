@@ -369,10 +369,17 @@ internal sealed class BoundedFallbackJob : INodeJob
             compared.Add(new KeyValuePair<BotAction, double>(action, score));
             if (action.Type == PlayerTaskType.ACTIVATE_LOCATION)
             {
-                // The spent durability point (2 * k.Location in DeckPlanEvaluator, 3.0 in legacy Evaluate) is the price of acting, not a loss.
-                double locationCredit = evaluator != null ? evaluator.LocationDurabilityCredit : 3.0;
+                var effectiveEval = (IStateEvaluator)evaluator ?? state.FallbackEvaluator;
+                double perDurability = effectiveEval is DeckPlanEvaluator dpe ? dpe.LocationDurabilityCredit
+                    : effectiveEval != null ? 0.0 : 3.0;
+                var beforeLoc = state.Facts.Own.Locations.FirstOrDefault(l => l.EntityId == action.Source);
+                int afterDur = beforeLoc == null ? 0
+                    : (next.Facts.Own.Locations.FirstOrDefault(l => l.EntityId == action.Source)?.Durability ?? 0);
+                int spentDur = beforeLoc != null ? Math.Max(0, beforeLoc.Durability - afterDur) : 0;
+                double locationCredit = spentDur > 0 ? spentDur * perDurability : 0;
+                // Only real locations that actually spend durability receive the durability refund; Underfel Rift spends none.
                 bool better = Result?.Type == PlayerTaskType.END_TURN ? score + locationCredit > passValue + 1e-9
-                    : Result?.Type == PlayerTaskType.ACTIVATE_LOCATION ? score > value
+                    : Result?.Type == PlayerTaskType.ACTIVATE_LOCATION && locationCredit > 0 ? score > value
                     : score > Math.Max(passValue, value);
                 if (better) { Result = action; value = score; }
                 return;

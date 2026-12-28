@@ -599,6 +599,7 @@ public sealed class FairBotState
     private Dictionary<int, HashSet<int>> deckRoots;
     private IStateEvaluator fallbackEvaluator;
     // The search-free policies (BoundedFallbackJob, FastFinish) value a state here, so a clock cut plays by the same rules as the search.
+    internal IStateEvaluator FallbackEvaluator => fallbackEvaluator;
     internal bool FallbackUsesEvaluator => fallbackEvaluator != null;
     internal double FallbackValue(bool zeroDoomed = false) => fallbackEvaluator != null ? fallbackEvaluator.Evaluate(Facts) : Evaluate(zeroDoomed);
     private readonly EngineGame game;
@@ -1506,8 +1507,9 @@ public sealed class FairBotState
         var completedPlaySeq = copy.HistoryFacts.Query.Events<CardPlayCompletedFact>()
             .Where(f => f.ControllerId == opp.Id)
             .GroupBy(f => f.PlayId).ToDictionary(g => g.Key, g => g.Max(x => x.Sequence));
-        var summonedPlayIds = new HashSet<long>(copy.HistoryFacts.Query.Events<MinionSummonedFact>()
-            .Where(f => f.FromPlayId > 0).Select(f => f.FromPlayId));
+        var summonIncarnationByPlayId = copy.HistoryFacts.Query.Events<MinionSummonedFact>()
+            .Where(f => f.FromPlayId > 0)
+            .GroupBy(f => f.FromPlayId).ToDictionary(g => g.Key, g => g.First().Incarnation);
         var magneticCreatorIds = new HashSet<int>();
         foreach (var ench in copy.IdEntityDic.Values.OfType<Enchantment>())
         {
@@ -1549,7 +1551,7 @@ public sealed class FairBotState
             if (play == null || !completedPlaySeq.ContainsKey(play.PlayId)) return false;
             if (play.CardType == CardType.MINION)
             {
-                if (summonedPlayIds.Contains(play.PlayId)) return true;
+                if (summonIncarnationByPlayId.ContainsKey(play.PlayId)) return true;
                 return play.DefinitionKnown && Cards.FromAssetId(play.DbfId)[GameTag.MODULAR] != 0
                     && magneticCreatorIds.Contains(play.EntityId);
             }
@@ -1876,15 +1878,19 @@ public sealed class FairBotState
                 int ResolvedIdentity(CardPlayedFact play)
                 {
                     int curId = play.EntityId;
+                    long curInc = summonIncarnationByPlayId.TryGetValue(play.PlayId, out long inc) ? inc : 0;
                     int dbfId = play.DbfId;
-                    if (curId > 0 && completedPlaySeq.TryGetValue(play.PlayId, out long endSeq))
+                    if ((curId > 0 || curInc > 0) && completedPlaySeq.TryGetValue(play.PlayId, out long endSeq))
                     {
                         foreach (var fc in formChanges)
                         {
                             if (fc.Sequence <= play.Sequence || fc.Sequence >= endSeq) continue;
-                            if (fc.OldEntityId == curId)
+                            bool match = (curInc > 0 && fc.OldIncarnation == curInc)
+                                || (curInc == 0 && curId > 0 && fc.OldEntityId == curId);
+                            if (match)
                             {
                                 curId = fc.NewEntityId;
+                                curInc = fc.NewIncarnation;
                                 if (fc.NewDefinition != null && fc.NewDefinition.DbfId > 0) dbfId = fc.NewDefinition.DbfId;
                             }
                         }
