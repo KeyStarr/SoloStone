@@ -1790,65 +1790,55 @@ public sealed class FairBotState
                         if (idx >= 0) mask |= 1 << idx;
                     }
                 }
-                else if (targetStage == 0)
-                {
-                    foreach (var play in allPlays)
-                    {
-                        if (play.Sequence <= fallbackStart || play.EntityId == q.Id || !IsQualifyingPlay(play)) continue;
-                        int idx = Array.IndexOf(stageCosts[0], play.PaidCost);
-                        if (idx >= 0) mask |= 1 << idx;
-                    }
-                    // On packet-free CloneExact(), recover unambiguous countered-spell cost bits (e.g. Okani-countered spell advancing SW_433).
-                    int missing = q.QuestProgress - BitCount(mask);
-                    if (missing > 0)
-                    {
-                        var counteredBits = new HashSet<int>();
-                        foreach (var play in allPlays)
-                        {
-                            if (play.Sequence <= fallbackStart || play.EntityId == q.Id || play.CardType != CardType.SPELL) continue;
-                            if (!completedPlaySeq.ContainsKey(play.PlayId)) continue;
-                            if (!playSpellCast.TryGetValue(play.PlayId, out var sc) || sc.Outcome != HistoryCastOutcome.Countered) continue;
-                            int idx = Array.IndexOf(stageCosts[0], play.PaidCost);
-                            if (idx >= 0 && (mask & (1 << idx)) == 0) counteredBits.Add(1 << idx);
-                        }
-                        if (counteredBits.Count == missing)
-                            foreach (int bit in counteredBits) mask |= bit;
-                    }
-                }
                 else
                 {
-                    long stage1Start = allPlays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == 64349)?.Sequence ?? 0;
-                    if (stage1Start > 0)
+                    long startSeq = targetStage == 0 ? fallbackStart : (allPlays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == 64349)?.Sequence ?? 0);
+                    if (targetStage == 0 || startSeq > 0)
                     {
-                        int stage = 0;
-                        long currentStageStart = stage1Start;
+                        var events = new List<(CardPlayedFact Play, bool Countered)>();
+                        var counteredPos = new Dictionary<int, int>();
+                        var counteredIdx = new List<int>();
                         foreach (var play in allPlays)
                         {
-                            if (play.Sequence <= stage1Start || play.EntityId == q.Id || !IsQualifyingPlay(play)) continue;
-                            int idx = Array.IndexOf(stageCosts[stage], play.PaidCost);
-                            if (idx < 0) continue;
-                            mask |= 1 << idx;
-                            if (stage < targetStage && mask == (1 << stageCosts[stage].Length) - 1) { stage++; mask = 0; currentStageStart = play.Sequence; }
-                        }
-                        if (stage != targetStage) mask = 0;
-                        else
-                        {
-                            int missing = q.QuestProgress - BitCount(mask);
-                            if (missing > 0)
+                            if (play.Sequence <= startSeq || play.EntityId == q.Id) continue;
+                            bool qualifying = IsQualifyingPlay(play);
+                            bool countered = !qualifying && play.CardType == CardType.SPELL
+                                && completedPlaySeq.ContainsKey(play.PlayId)
+                                && playSpellCast.TryGetValue(play.PlayId, out var sc) && sc.Outcome == HistoryCastOutcome.Countered;
+                            if (!qualifying && !countered) continue;
+                            int ei = events.Count;
+                            events.Add((play, countered));
+                            if (countered)
                             {
-                                var counteredBits = new HashSet<int>();
-                                foreach (var play in allPlays)
-                                {
-                                    if (play.Sequence <= currentStageStart || play.EntityId == q.Id || play.CardType != CardType.SPELL) continue;
-                                    if (!completedPlaySeq.ContainsKey(play.PlayId)) continue;
-                                    if (!playSpellCast.TryGetValue(play.PlayId, out var sc) || sc.Outcome != HistoryCastOutcome.Countered) continue;
-                                    int idx = Array.IndexOf(stageCosts[targetStage], play.PaidCost);
-                                    if (idx >= 0 && (mask & (1 << idx)) == 0) counteredBits.Add(1 << idx);
-                                }
-                                if (counteredBits.Count == missing)
-                                    foreach (int bit in counteredBits) mask |= bit;
+                                bool relevant = false;
+                                for (int s = 0; s <= targetStage; s++)
+                                    if (Array.IndexOf(stageCosts[s], play.PaidCost) >= 0) { relevant = true; break; }
+                                if (relevant) { counteredPos[ei] = counteredIdx.Count; counteredIdx.Add(ei); }
                             }
                         }
+                        int subsetCount = counteredIdx.Count <= 10 ? (1 << counteredIdx.Count) : 1;
+                        int consistentCount = 0;
+                        int commonMask = -1;
+                        for (int sub = 0; sub < subsetCount; sub++)
+                        {
+                            int stage = 0, simMask = 0;
+                            for (int ei = 0; ei < events.Count; ei++)
+                            {
+                                var ev = events[ei];
+                                if (ev.Countered && (!counteredPos.TryGetValue(ei, out int bitIdx) || (sub & (1 << bitIdx)) == 0)) continue;
+                                if (stage > targetStage) break;
+                                int idx = Array.IndexOf(stageCosts[stage], ev.Play.PaidCost);
+                                if (idx < 0) continue;
+                                simMask |= 1 << idx;
+                                if (simMask == (1 << stageCosts[stage].Length) - 1) { stage++; simMask = 0; }
+                            }
+                            if (stage == targetStage && BitCount(simMask) == q.QuestProgress)
+                            {
+                                commonMask = consistentCount == 0 ? simMask : (commonMask & simMask);
+                                consistentCount++;
+                            }
+                        }
+                        if (consistentCount > 0) mask = commonMask;
                     }
                     else if (!HasInGraveyard(64349))
                     {
@@ -1895,78 +1885,62 @@ public sealed class FairBotState
                         if (idx >= 0) mask |= 1 << idx;
                     }
                 }
-                else if (targetStage == 0)
-                {
-                    foreach (var cast in allPlayerCasts)
-                    {
-                        if (cast.Outcome != HistoryCastOutcome.Completed || !cast.DefinitionKnown) continue;
-                        long castSeq = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
-                        if (castSeq <= fallbackStart) continue;
-                        int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
-                        if (idx >= 0) mask |= 1 << idx;
-                    }
-                    // On packet-free CloneExact(), recover unambiguous public countered-spell school bits when no hidden completed cast exists.
-                    bool hasHiddenCompleted = allPlayerCasts.Any(c => c.Outcome == HistoryCastOutcome.Completed && !c.DefinitionKnown
-                        && (castStarts.TryGetValue(c.CastId, out long hcs) ? hcs : c.Sequence) > fallbackStart);
-                    int missing = q.QuestProgress - BitCount(mask);
-                    if (!hasHiddenCompleted && missing > 0)
-                    {
-                        var counteredBits = new HashSet<int>();
-                        foreach (var cast in allPlayerCasts)
-                        {
-                            if (cast.Outcome != HistoryCastOutcome.Countered || !cast.DefinitionKnown) continue;
-                            long castSeq = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
-                            if (castSeq <= fallbackStart) continue;
-                            int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
-                            if (idx >= 0 && (mask & (1 << idx)) == 0) counteredBits.Add(1 << idx);
-                        }
-                        if (counteredBits.Count == missing)
-                            foreach (int bit in counteredBits) mask |= bit;
-                    }
-                }
                 else
                 {
-                    long stage1Start = allPlays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == 64488)?.Sequence ?? 0;
-                    if (stage1Start > 0)
+                    long startSeq = targetStage == 0 ? fallbackStart : (allPlays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == 64488)?.Sequence ?? 0);
+                    if (targetStage == 0 || startSeq > 0)
                     {
-                        var stageCasts = allPlayerCasts.Where(c => c.Outcome == HistoryCastOutcome.Completed
-                            && (castStarts.TryGetValue(c.CastId, out long cs) ? cs : c.Sequence) > stage1Start).ToArray();
-                        // Any hidden cast after Stage 1 started makes the stage boundary uncertain; omit conservatively.
-                        if (stageCasts.All(c => c.DefinitionKnown))
+                        var events = new List<(SpellCastFact Cast, bool Countered)>();
+                        var counteredPos = new Dictionary<int, int>();
+                        var counteredIdx = new List<int>();
+                        foreach (var cast in allPlayerCasts)
                         {
-                            int stage = 0;
-                            long currentStageStart = stage1Start;
-                            foreach (var cast in stageCasts)
+                            if (cast.Outcome != HistoryCastOutcome.Completed && cast.Outcome != HistoryCastOutcome.Countered) continue;
+                            long castSeq = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
+                            if (castSeq <= startSeq) continue;
+                            bool countered = cast.Outcome == HistoryCastOutcome.Countered;
+                            int ei = events.Count;
+                            events.Add((cast, countered));
+                            if (countered && (!cast.DefinitionKnown || Array.IndexOf(MageQuestSchools, cast.SpellSchool) >= 0))
                             {
-                                int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
-                                if (idx < 0) continue;
-                                mask |= 1 << idx;
-                                if (stage < targetStage && mask == 7)
-                                {
-                                    stage++; mask = 0;
-                                    currentStageStart = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
-                                }
-                            }
-                            if (stage != targetStage) mask = 0;
-                            else
-                            {
-                                int missing = q.QuestProgress - BitCount(mask);
-                                if (missing > 0)
-                                {
-                                    var counteredBits = new HashSet<int>();
-                                    foreach (var cast in allPlayerCasts)
-                                    {
-                                        if (cast.Outcome != HistoryCastOutcome.Countered || !cast.DefinitionKnown) continue;
-                                        long castSeq = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
-                                        if (castSeq <= currentStageStart) continue;
-                                        int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
-                                        if (idx >= 0 && (mask & (1 << idx)) == 0) counteredBits.Add(1 << idx);
-                                    }
-                                    if (counteredBits.Count == missing)
-                                        foreach (int bit in counteredBits) mask |= bit;
-                                }
+                                counteredPos[ei] = counteredIdx.Count;
+                                counteredIdx.Add(ei);
                             }
                         }
+                        int subsetCount = counteredIdx.Count <= 10 ? (1 << counteredIdx.Count) : 1;
+                        bool anyUncertain = false;
+                        int consistentCount = 0;
+                        int commonMask = -1;
+                        for (int sub = 0; sub < subsetCount; sub++)
+                        {
+                            int stage = 0, simMask = 0, hiddenInTarget = 0;
+                            bool uncertain = false;
+                            for (int ei = 0; ei < events.Count; ei++)
+                            {
+                                var ev = events[ei];
+                                if (ev.Countered && (!counteredPos.TryGetValue(ei, out int bitIdx) || (sub & (1 << bitIdx)) == 0)) continue;
+                                if (stage > targetStage) break;
+                                if (!ev.Cast.DefinitionKnown)
+                                {
+                                    // A hidden cast before the target stage boundary makes the boundary uncertain; omit conservatively.
+                                    if (stage < targetStage) { uncertain = true; break; }
+                                    hiddenInTarget++;
+                                    continue;
+                                }
+                                int idx = Array.IndexOf(MageQuestSchools, ev.Cast.SpellSchool);
+                                if (idx < 0) continue;
+                                simMask |= 1 << idx;
+                                if (simMask == 7) { stage++; simMask = 0; }
+                            }
+                            if (uncertain) { anyUncertain = true; break; }
+                            int bits = BitCount(simMask);
+                            if (stage == targetStage && bits <= q.QuestProgress && bits + hiddenInTarget >= q.QuestProgress)
+                            {
+                                commonMask = consistentCount == 0 ? simMask : (commonMask & simMask);
+                                consistentCount++;
+                            }
+                        }
+                        if (!anyUncertain && consistentCount > 0) mask = commonMask;
                     }
                     else if (!HasInGraveyard(64488))
                     {
@@ -2040,68 +2014,65 @@ public sealed class FairBotState
                     foreach (var trig in triggers)
                         if (TryGetPlay(trig.Source, trig.Occurrence, out var play, confirmedProgress: true)) TryAdd(play);
                 }
-                else if (targetStage == 0)
-                {
-                    foreach (var play in allPlays)
-                        if (play.Sequence > fallbackStart && IsQualifyingPlay(play)) TryAdd(play);
-                    bool hasHidden1Cost = allPlays.Any(p => p.Sequence > fallbackStart && p.EntityId != q.Id
-                        && p.PaidCost == 1 && !p.DefinitionKnown && IsQualifyingPlay(p));
-                    int missing = slotCap - seen.Count;
-                    if (!hasHidden1Cost && missing > 0)
-                    {
-                        var counteredIds = new HashSet<int>();
-                        foreach (var play in allPlays)
-                        {
-                            if (play.Sequence <= fallbackStart || play.EntityId == q.Id || play.PaidCost != 1 || !play.DefinitionKnown || play.CardType != CardType.SPELL) continue;
-                            if (!completedPlaySeq.ContainsKey(play.PlayId)) continue;
-                            if (!playSpellCast.TryGetValue(play.PlayId, out var sc) || sc.Outcome != HistoryCastOutcome.Countered) continue;
-                            int identity = ResolvedIdentity(play);
-                            if (!seen.Contains(identity)) counteredIds.Add(identity);
-                        }
-                        if (counteredIds.Count == missing)
-                            foreach (int identity in counteredIds)
-                                if (seen.Count < slotCap) seen.Add(identity);
-                    }
-                }
                 else
                 {
-                    long stage1Start = allPlays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == 64308)?.Sequence ?? 0;
-                    if (stage1Start > 0)
+                    long startSeq = targetStage == 0 ? fallbackStart : (allPlays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == 64308)?.Sequence ?? 0);
+                    if (targetStage == 0 || startSeq > 0)
                     {
-                        var stagePlays = allPlays.Where(p => p.Sequence > stage1Start && p.EntityId != q.Id && p.PaidCost == 1 && IsQualifyingPlay(p)).ToArray();
-                        // Any hidden 1-cost play after Stage 1 started makes the stage boundary uncertain; omit conservatively.
-                        if (stagePlays.All(p => p.DefinitionKnown))
+                        var events = new List<(CardPlayedFact Play, bool Countered)>();
+                        var counteredPos = new Dictionary<int, int>();
+                        var counteredIdx = new List<int>();
+                        foreach (var play in allPlays)
                         {
-                            int stage = 0;
-                            long currentStageStart = stage1Start;
-                            foreach (var play in stagePlays)
+                            if (play.Sequence <= startSeq || play.EntityId == q.Id || play.PaidCost != 1) continue;
+                            bool qualifying = IsQualifyingPlay(play);
+                            bool countered = !qualifying && play.CardType == CardType.SPELL
+                                && completedPlaySeq.ContainsKey(play.PlayId)
+                                && playSpellCast.TryGetValue(play.PlayId, out var sc) && sc.Outcome == HistoryCastOutcome.Countered;
+                            if (!qualifying && !countered) continue;
+                            int ei = events.Count;
+                            events.Add((play, countered));
+                            if (countered) { counteredPos[ei] = counteredIdx.Count; counteredIdx.Add(ei); }
+                        }
+                        int subsetCount = counteredIdx.Count <= 10 ? (1 << counteredIdx.Count) : 1;
+                        bool anyUncertain = false;
+                        int consistentCount = 0;
+                        HashSet<int> commonIds = null;
+                        List<int> orderedFirst = null;
+                        for (int sub = 0; sub < subsetCount; sub++)
+                        {
+                            int stage = 0, hiddenInTarget = 0;
+                            bool uncertain = false;
+                            var simSeen = new List<int>(3);
+                            for (int ei = 0; ei < events.Count; ei++)
                             {
-                                int identity = ResolvedIdentity(play);
-                                if (seen.Contains(identity)) continue;
-                                seen.Add(identity);
-                                if (stage < targetStage && seen.Count == 3) { stage++; seen.Clear(); currentStageStart = play.Sequence; }
-                            }
-                            if (stage != targetStage) seen.Clear();
-                            else
-                            {
-                                if (seen.Count > slotCap) seen.RemoveRange(slotCap, seen.Count - slotCap);
-                                int missing = slotCap - seen.Count;
-                                if (missing > 0)
+                                var ev = events[ei];
+                                if (ev.Countered && (!counteredPos.TryGetValue(ei, out int bitIdx) || (sub & (1 << bitIdx)) == 0)) continue;
+                                if (stage > targetStage) break;
+                                if (!ev.Play.DefinitionKnown)
                                 {
-                                    var counteredIds = new HashSet<int>();
-                                    foreach (var play in allPlays)
-                                    {
-                                        if (play.Sequence <= currentStageStart || play.EntityId == q.Id || play.PaidCost != 1 || !play.DefinitionKnown || play.CardType != CardType.SPELL) continue;
-                                        if (!completedPlaySeq.ContainsKey(play.PlayId)) continue;
-                                        if (!playSpellCast.TryGetValue(play.PlayId, out var sc) || sc.Outcome != HistoryCastOutcome.Countered) continue;
-                                        int identity = ResolvedIdentity(play);
-                                        if (!seen.Contains(identity)) counteredIds.Add(identity);
-                                    }
-                                    if (counteredIds.Count == missing)
-                                        foreach (int identity in counteredIds)
-                                            if (seen.Count < slotCap) seen.Add(identity);
+                                    // A hidden 1-cost play before the target stage boundary makes the boundary uncertain; omit conservatively.
+                                    if (stage < targetStage) { uncertain = true; break; }
+                                    hiddenInTarget++;
+                                    continue;
                                 }
+                                int identity = ResolvedIdentity(ev.Play);
+                                if (simSeen.Contains(identity)) continue;
+                                simSeen.Add(identity);
+                                if (simSeen.Count == 3) { stage++; simSeen.Clear(); }
                             }
+                            if (uncertain) { anyUncertain = true; break; }
+                            if (stage == targetStage && simSeen.Count <= q.QuestProgress && simSeen.Count + hiddenInTarget >= q.QuestProgress)
+                            {
+                                if (consistentCount == 0) { commonIds = new HashSet<int>(simSeen); orderedFirst = new List<int>(simSeen); }
+                                else commonIds.IntersectWith(simSeen);
+                                consistentCount++;
+                            }
+                        }
+                        if (!anyUncertain && consistentCount > 0 && commonIds != null)
+                        {
+                            foreach (int id in orderedFirst)
+                                if (commonIds.Contains(id) && seen.Count < slotCap) seen.Add(id);
                         }
                     }
                     else if (!HasInGraveyard(64308))
@@ -2805,7 +2776,7 @@ public sealed class FairBotState
     }
     internal bool HasOwnOkaniChoice =>
 #if ENGINE_SOURCE
-        game.IdEntityDic.Values.Any(e => e is IPlayable && e[(GameTag)31091] != 0);
+        Bot.BoardZone.Interactable.Any(m => m.Card.Id == "TSC_032" && !m.IsSilenced && !m.IsDead && m[(GameTag)31091] != 0);
 #else
         false;
 #endif

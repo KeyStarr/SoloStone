@@ -905,6 +905,41 @@ public static class WildAiAuditRegressionTests
         Check(simMage1.Process(PlayCardTask.SpellTarget(simMage1.Player2, Entity.FromCard(simMage1.Player2, Cards.FromId("CS2_024"), zone: simMage1.Player2.HandZone), simMage1.Player1.Hero)), "sim second CS2_024 stage 1");
         Check(simMage1.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t").QuestProgress == 1, "simulated second Frostbolt must not advance SW_450t stage 1");
 
+        // Packet-free CloneExact() also retains SW_450t Frost bit after post-boundary hidden Secret.
+        var fairMage1Exact = FairBotState.Create(gMage1.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        var qMage1Exact = fairMage1Exact.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t");
+        Check(qMage1Exact[(GameTag)33075] == 2, $"SW_450t packet-free CloneExact retains public Frost bit (2) after hidden EX1_295, got {qMage1Exact[(GameTag)33075]}");
+
+        // Packet-free CloneExact() retains SW_313t public 1-cost minion after post-boundary hidden 1-cost Secret,
+        // and omits when a hidden 1-cost Secret occurred before the Stage 1 boundary.
+        var gPal1Exact = Fixture(CardClass.PALADIN);
+        gPal1Exact.Player2.BaseMana = 10; gPal1Exact.Player2.UsedMana = 0; gPal1Exact.CurrentPlayer = gPal1Exact.Player2;
+        Check(gPal1Exact.Process(PlayCardTask.Spell(gPal1Exact.Player2, Entity.FromCard(gPal1Exact.Player2, Cards.FromId("SW_313"), zone: gPal1Exact.Player2.HandZone))), "p1x SW_313");
+        Check(gPal1Exact.Process(PlayCardTask.Minion(gPal1Exact.Player2, Entity.FromCard(gPal1Exact.Player2, Cards.FromId("CS2_168"), zone: gPal1Exact.Player2.HandZone), 0)), "p1x s0 raider");
+        Check(gPal1Exact.Process(PlayCardTask.Minion(gPal1Exact.Player2, Entity.FromCard(gPal1Exact.Player2, Cards.FromId("EX1_029"), zone: gPal1Exact.Player2.HandZone), 0)), "p1x s0 leper");
+        Check(gPal1Exact.Process(PlayCardTask.Minion(gPal1Exact.Player2, Entity.FromCard(gPal1Exact.Player2, Cards.FromId("EX1_008"), zone: gPal1Exact.Player2.HandZone), 0)), "p1x s0 squire");
+        gPal1Exact.Player2.BaseMana = 10; gPal1Exact.Player2.UsedMana = 0;
+        Check(gPal1Exact.Process(PlayCardTask.Spell(gPal1Exact.Player2, Entity.FromCard(gPal1Exact.Player2, Cards.FromId("EX1_130"), zone: gPal1Exact.Player2.HandZone))), "p1x s1 hidden Noble Sacrifice");
+        var p1xRaider = Cards.FromId("CS2_168");
+        Check(gPal1Exact.Process(PlayCardTask.Minion(gPal1Exact.Player2, Entity.FromCard(gPal1Exact.Player2, p1xRaider, zone: gPal1Exact.Player2.HandZone), 0)), "p1x s1 public raider");
+        var fairPal1Exact = FairBotState.Create(gPal1Exact.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        var qPal1Exact = fairPal1Exact.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t");
+        Check(qPal1Exact[(GameTag)33070] == p1xRaider.Identity,
+            $"SW_313t packet-free CloneExact retains public CS2_168 ({p1xRaider.Identity}) after hidden EX1_130, got {qPal1Exact[(GameTag)33070]}");
+
+        var gPal0Hidden = Fixture(CardClass.PALADIN);
+        gPal0Hidden.Player2.BaseMana = 10; gPal0Hidden.Player2.UsedMana = 0; gPal0Hidden.CurrentPlayer = gPal0Hidden.Player2;
+        Check(gPal0Hidden.Process(PlayCardTask.Spell(gPal0Hidden.Player2, Entity.FromCard(gPal0Hidden.Player2, Cards.FromId("SW_313"), zone: gPal0Hidden.Player2.HandZone))), "p0h SW_313");
+        Check(gPal0Hidden.Process(PlayCardTask.Minion(gPal0Hidden.Player2, Entity.FromCard(gPal0Hidden.Player2, Cards.FromId("CS2_168"), zone: gPal0Hidden.Player2.HandZone), 0)), "p0h s0 raider");
+        Check(gPal0Hidden.Process(PlayCardTask.Minion(gPal0Hidden.Player2, Entity.FromCard(gPal0Hidden.Player2, Cards.FromId("EX1_029"), zone: gPal0Hidden.Player2.HandZone), 0)), "p0h s0 leper");
+        Check(gPal0Hidden.Process(PlayCardTask.Spell(gPal0Hidden.Player2, Entity.FromCard(gPal0Hidden.Player2, Cards.FromId("EX1_130"), zone: gPal0Hidden.Player2.HandZone))), "p0h s0 hidden Noble Sacrifice");
+        gPal0Hidden.Player2.BaseMana = 10; gPal0Hidden.Player2.UsedMana = 0;
+        Check(gPal0Hidden.Process(PlayCardTask.Minion(gPal0Hidden.Player2, Entity.FromCard(gPal0Hidden.Player2, Cards.FromId("CS2_168"), zone: gPal0Hidden.Player2.HandZone), 0)), "p0h s1 raider");
+        var fairPal0Hidden = FairBotState.Create(gPal0Hidden.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        var qPal0Hidden = fairPal0Hidden.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t");
+        Check(qPal0Hidden[(GameTag)33070] == 0,
+            $"SW_313t packet-free CloneExact omits slot when hidden 1-cost Secret preceded Stage 1 boundary, got {qPal0Hidden[(GameTag)33070]}");
+
         // 12. Cross-board summon (JAIL_461 played onto opposing board) preserves SW_433 cost bit.
         var gCross = Fixture(CardClass.PRIEST);
         gCross.Player2.BaseMana = 10; gCross.Player2.UsedMana = 0; gCross.CurrentPlayer = gCross.Player2;
@@ -1130,6 +1165,73 @@ public static class WildAiAuditRegressionTests
         Check(simOkp.Process(PlayCardTask.Spell(simOkp.Player2, Entity.FromCard(simOkp.Player2, mirrorImg, zone: simOkp.Player2.HandZone))), "okp sim dup Mirror Image");
         Check(simOkp.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313").QuestProgress == 1,
             "simulated duplicate Mirror Image on SW_313 stays at QuestProgress 1");
+
+        // 19. Packet-free CloneExact() earlier-stage Okani-countered spell completion (Mage SW_450t, Priest SW_433t, Paladin SW_313t).
+        Game BuildMageS0Okani(string s1SpellId)
+        {
+            var g = Fixture(CardClass.MAGE);
+            Entity.FromCard(g.Player2, Cards.FromId("CS2_029"), zone: g.Player2.DeckZone);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            Check(g.Process(PlayCardTask.Spell(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("SW_450"), zone: g.Player2.HandZone))), "ms0 SW_450");
+            Check(g.Process(PlayCardTask.SpellTarget(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("CS2_029"), zone: g.Player2.HandZone), g.Player1.Hero)), "ms0 Fire");
+            Check(g.Process(PlayCardTask.Spell(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("CS2_023"), zone: g.Player2.HandZone))), "ms0 Arcane");
+            g.Player1.BaseMana = 10; g.Player1.UsedMana = 0; g.CurrentPlayer = g.Player1;
+            var ok = Entity.FromCard(g.Player1, Cards.FromId("TSC_032"), zone: g.Player1.HandZone);
+            Check(g.Process(PlayCardTask.Minion(g.Player1, ok, 0)), "ms0 P1 Okani");
+            var dec = g.GetPendingDecisions().Single(d => d.ControllerId == g.Player1.Id);
+            var pick = dec.Options.Single(o => g.IdEntityDic[o.EntityId].Card.Id == "TSC_032t2").OptionId;
+            Check(g.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(dec.Id, dec.ControllerId, new[] { pick }), out var err), "ms0 pick Counter Spell: " + err);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            Check(g.Process(PlayCardTask.SpellTarget(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("CS2_024"), zone: g.Player2.HandZone), g.Player1.Hero)), "ms0 Okani-countered Frostbolt");
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0;
+            Check(g.Process(PlayCardTask.SpellTarget(g.Player2, Entity.FromCard(g.Player2, Cards.FromId(s1SpellId), zone: g.Player2.HandZone), g.Player1.Hero)), "ms0 s1 " + s1SpellId);
+            return g;
+        }
+        var fairMs0Fire = FairBotState.Create(BuildMageS0Okani("CS2_029").CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairMs0Fire.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t")[(GameTag)33075] == 1,
+            "SW_450t packet-free CloneExact recovers Stage 1 Fire (1) after Okani-countered Stage 0 Frostbolt");
+        var fairMs0Frost = FairBotState.Create(BuildMageS0Okani("CS2_024").CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(fairMs0Frost.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t")[(GameTag)33075] == 2,
+            "SW_450t packet-free CloneExact recovers Stage 1 Frost (2) after Okani-countered Stage 0 Frostbolt");
+
+        var gPrS0Ok = Fixture(CardClass.PRIEST);
+        gPrS0Ok.Player2.BaseMana = 10; gPrS0Ok.Player2.UsedMana = 0; gPrS0Ok.CurrentPlayer = gPrS0Ok.Player2;
+        Check(gPrS0Ok.Process(PlayCardTask.Spell(gPrS0Ok.Player2, Entity.FromCard(gPrS0Ok.Player2, Cards.FromId("SW_433"), zone: gPrS0Ok.Player2.HandZone))), "ps0 SW_433");
+        Check(gPrS0Ok.Process(PlayCardTask.Minion(gPrS0Ok.Player2, Entity.FromCard(gPrS0Ok.Player2, Cards.FromId("CS2_172"), zone: gPrS0Ok.Player2.HandZone), 0)), "ps0 2m");
+        Check(gPrS0Ok.Process(PlayCardTask.Minion(gPrS0Ok.Player2, Entity.FromCard(gPrS0Ok.Player2, Cards.FromId("CS2_122"), zone: gPrS0Ok.Player2.HandZone), 0)), "ps0 3m");
+        gPrS0Ok.Player1.BaseMana = 10; gPrS0Ok.Player1.UsedMana = 0; gPrS0Ok.CurrentPlayer = gPrS0Ok.Player1;
+        var okPrS0 = Entity.FromCard(gPrS0Ok.Player1, Cards.FromId("TSC_032"), zone: gPrS0Ok.Player1.HandZone);
+        Check(gPrS0Ok.Process(PlayCardTask.Minion(gPrS0Ok.Player1, okPrS0, 0)), "ps0 P1 Okani");
+        var decPrS0 = gPrS0Ok.GetPendingDecisions().Single(d => d.ControllerId == gPrS0Ok.Player1.Id);
+        var pickPrS0 = decPrS0.Options.Single(o => gPrS0Ok.IdEntityDic[o.EntityId].Card.Id == "TSC_032t2").OptionId;
+        Check(gPrS0Ok.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(decPrS0.Id, decPrS0.ControllerId, new[] { pickPrS0 }), out var prS0Err), "ps0 pick Counter Spell: " + prS0Err);
+        gPrS0Ok.Player2.BaseMana = 10; gPrS0Ok.Player2.UsedMana = 0; gPrS0Ok.CurrentPlayer = gPrS0Ok.Player2;
+        Check(gPrS0Ok.Process(PlayCardTask.SpellTarget(gPrS0Ok.Player2, Entity.FromCard(gPrS0Ok.Player2, Cards.FromId("CS2_029"), zone: gPrS0Ok.Player2.HandZone), gPrS0Ok.Player1.Hero)), "ps0 Okani-countered 4m Fireball");
+        gPrS0Ok.Player2.BaseMana = 10; gPrS0Ok.Player2.UsedMana = 0;
+        Check(gPrS0Ok.Process(PlayCardTask.Minion(gPrS0Ok.Player2, Entity.FromCard(gPrS0Ok.Player2, Cards.FromId("CS2_187"), zone: gPrS0Ok.Player2.HandZone), 0)), "ps0 s1 5m");
+        var fairPrS0 = FairBotState.Create(gPrS0Ok.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        int prS0Mask = fairPrS0.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433t")[(GameTag)33075];
+        Check(prS0Mask == 1, $"SW_433t packet-free CloneExact recovers Stage 1 5m bit (1) after Okani-countered Stage 0 4m spell, got {prS0Mask}");
+
+        var gPalS0Ok = Fixture(CardClass.PALADIN);
+        gPalS0Ok.Player2.BaseMana = 10; gPalS0Ok.Player2.UsedMana = 0; gPalS0Ok.CurrentPlayer = gPalS0Ok.Player2;
+        Check(gPalS0Ok.Process(PlayCardTask.Spell(gPalS0Ok.Player2, Entity.FromCard(gPalS0Ok.Player2, Cards.FromId("SW_313"), zone: gPalS0Ok.Player2.HandZone))), "pls0 SW_313");
+        Check(gPalS0Ok.Process(PlayCardTask.Minion(gPalS0Ok.Player2, Entity.FromCard(gPalS0Ok.Player2, Cards.FromId("CS2_168"), zone: gPalS0Ok.Player2.HandZone), 0)), "pls0 1m A");
+        Check(gPalS0Ok.Process(PlayCardTask.Minion(gPalS0Ok.Player2, Entity.FromCard(gPalS0Ok.Player2, Cards.FromId("EX1_029"), zone: gPalS0Ok.Player2.HandZone), 0)), "pls0 1m B");
+        gPalS0Ok.Player1.BaseMana = 10; gPalS0Ok.Player1.UsedMana = 0; gPalS0Ok.CurrentPlayer = gPalS0Ok.Player1;
+        var okPalS0 = Entity.FromCard(gPalS0Ok.Player1, Cards.FromId("TSC_032"), zone: gPalS0Ok.Player1.HandZone);
+        Check(gPalS0Ok.Process(PlayCardTask.Minion(gPalS0Ok.Player1, okPalS0, 0)), "pls0 P1 Okani");
+        var decPalS0 = gPalS0Ok.GetPendingDecisions().Single(d => d.ControllerId == gPalS0Ok.Player1.Id);
+        var pickPalS0 = decPalS0.Options.Single(o => gPalS0Ok.IdEntityDic[o.EntityId].Card.Id == "TSC_032t2").OptionId;
+        Check(gPalS0Ok.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(decPalS0.Id, decPalS0.ControllerId, new[] { pickPalS0 }), out var palS0Err), "pls0 pick Counter Spell: " + palS0Err);
+        gPalS0Ok.Player2.BaseMana = 10; gPalS0Ok.Player2.UsedMana = 0; gPalS0Ok.CurrentPlayer = gPalS0Ok.Player2;
+        Check(gPalS0Ok.Process(PlayCardTask.Spell(gPalS0Ok.Player2, Entity.FromCard(gPalS0Ok.Player2, Cards.FromId("CS2_027"), zone: gPalS0Ok.Player2.HandZone))), "pls0 Okani-countered 1m C");
+        var palS1D = Cards.FromId("EX1_008");
+        Check(gPalS0Ok.Process(PlayCardTask.Minion(gPalS0Ok.Player2, Entity.FromCard(gPalS0Ok.Player2, palS1D, zone: gPalS0Ok.Player2.HandZone), 0)), "pls0 s1 1m D");
+        var fairPalS0 = FairBotState.Create(gPalS0Ok.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        int palS0Slot = fairPalS0.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t")[(GameTag)33070];
+        Check(palS0Slot == palS1D.Identity,
+            $"SW_313t packet-free CloneExact recovers Stage 1 1m D ({palS1D.Identity}) after Okani-countered Stage 0 1m spell, got {palS0Slot}");
     }
 
     public static void TestOkaniSecretChoiceRedactedForOpponent()
@@ -1212,6 +1314,39 @@ public static class WildAiAuditRegressionTests
         var plannerJob = TurnPlanner.Job(ownOkView, NpcCatalog.All[0], DeckPlans.DragonWarrior, 7, 1200);
         while (!plannerJob.IsDone) plannerJob.StepNode();
         Check(plannerJob.Result != null, "TurnPlannerJob completed cleanly with NeedsActualReplay");
+
+        // Silenced and dead Okani retaining tag 31091 do NOT trigger HasOwnOkaniChoice.
+        var gOkSil = gOwnOk.CloneExact();
+        gOkSil.Player1.BoardZone.Single(m => m.Card.Id == "TSC_032")[GameTag.SILENCED] = 1;
+        var silView = FairBotState.Create(gOkSil, 1, 7, DeckStyle.Tempo, new FairOptions { MaterializeOwnDeckTriggers = true });
+        Check(!silView.HasOwnOkaniChoice, "silenced Okani must not set HasOwnOkaniChoice");
+        var gOkDead = gOwnOk.CloneExact();
+        var deadOkani = gOkDead.Player1.BoardZone.Single(m => m.Card.Id == "TSC_032");
+        gOkDead.Player1.BoardZone.Remove(deadOkani);
+        gOkDead.Player1.GraveyardZone.Add(deadOkani);
+        deadOkani[GameTag.ZONE] = (int)SabberStoneCore.Enums.Zone.GRAVEYARD;
+        deadOkani[GameTag.DAMAGE] = deadOkani.Health;
+        var deadView = FairBotState.Create(gOkDead, 1, 7, DeckStyle.Tempo, new FairOptions { MaterializeOwnDeckTriggers = true });
+        Check(!deadView.HasOwnOkaniChoice, "dead Okani in graveyard must not set HasOwnOkaniChoice");
+
+        // TurnLine caches NeedsActualReplay across Release() when Okani is played from hand.
+        var gOkHand = Fixture(CardClass.MAGE);
+        gOkHand.Player1.BaseMana = 10; gOkHand.Player1.UsedMana = 0; gOkHand.CurrentPlayer = gOkHand.Player1;
+        Entity.FromCard(gOkHand.Player1, Cards.FromId("TSC_032"), zone: gOkHand.Player1.HandZone);
+        var okHandRoot = FairBotState.Create(gOkHand, 1, 7, DeckStyle.Tempo, new FairOptions { MaterializeOwnDeckTriggers = true });
+        Check(!okHandRoot.NeedsActualReplay, "root with Okani in hand starts NeedsActualReplay=false");
+        var playOkAction = okHandRoot.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD);
+        var afterPlayOk = okHandRoot.Apply(playOkAction);
+        var chooseOkAction = afterPlayOk.Actions.First();
+        var afterChooseOk = afterPlayOk.Apply(chooseOkAction);
+        var passLine = new TurnLine { State = okHandRoot };
+        var okLine = new TurnLine { State = afterChooseOk, Origin = passLine, Actions = new List<BotAction> { playOkAction, chooseOkAction } };
+        okLine.Release();
+        Check(!passLine.NeedsActualReplay && okLine.NeedsActualReplay,
+            "TurnLine caches NeedsActualReplay=true across Release() after playing Okani");
+        var okHandJob = TurnPlanner.Job(okHandRoot, NpcCatalog.All[0], DeckPlans.DragonWarrior, 7, 1200);
+        while (!okHandJob.IsDone) okHandJob.StepNode();
+        Check(okHandJob.Result != null, "TurnPlannerJob completed cleanly when Okani starts in hand");
 
         // Shadow Clone (DMF_513) copying opposing Okani leaves unknown provenance -> MUST be redacted.
         FairBotState BuildShadowClonedOkani(string pickCardId)
