@@ -195,4 +195,122 @@ public static class WildAiAuditRegressionTests
         double qVal = eval.QuestAssets(f.Own, f.Own.Hand, true);
         Check(qVal > 10, "ULD_724 retains strong feasibility with Priest HP: " + qVal);
     }
+
+    public static void TestOpponentQuestInternalTagsRedacted()
+    {
+        var g1 = Fixture(CardClass.WARRIOR);
+        var q1 = (Spell)Entity.FromCard(g1.Player2, Cards.FromId("SW_313"), zone: g1.Player2.SecretZone);
+        q1.QuestProgress = 1;
+        q1[(GameTag)33070] = 64001; // secret played-card id
+        q1[(GameTag)33071] = 64002;
+
+        var g2 = Fixture(CardClass.WARRIOR);
+        var q2 = (Spell)Entity.FromCard(g2.Player2, Cards.FromId("SW_313"), zone: g2.Player2.SecretZone);
+        q2.QuestProgress = 1;
+        q2[(GameTag)33070] = 99991;
+        q2[(GameTag)33071] = 99992;
+
+        var v1 = FairBotState.Create(g1, 1, 7, DeckStyle.Tempo);
+        var v2 = FairBotState.Create(g2, 1, 7, DeckStyle.Tempo);
+        Check(!v1.Facts.Opponent.Quests[0].Tags.ContainsKey((GameTag)33070), "opponent SW_313 tag 33070 redacted");
+        Check(GoldenPublicKey.For(v1) == GoldenPublicKey.For(v2), "GoldenPublicKey invariant to opponent private quest tracking tags");
+
+        var g3 = Fixture(CardClass.WARRIOR);
+        var q3 = (Spell)Entity.FromCard(g3.Player2, Cards.FromId("SW_039"), zone: g3.Player2.SecretZone);
+        q3[(GameTag)33070] = 55;
+        var v3 = FairBotState.Create(g3, 1, 7, DeckStyle.Tempo);
+        Check(!v3.Facts.Opponent.Quests[0].Tags.ContainsKey((GameTag)33070), "opponent SW_039 drawn entity tag redacted");
+    }
+
+    public static void TestGuaranteedHandRewardFilter()
+    {
+        Check(!QuestValue.IsGuaranteedHandReward("ULD_724p"), "Uldum HP not guaranteed hand reward");
+        Check(!QuestValue.IsGuaranteedHandReward("SW_052t"), "Rogue random Spy Gizmo stage not guaranteed hand reward");
+        Check(!QuestValue.IsGuaranteedHandReward("SW_028t"), "Intermediate Stormwind stage not guaranteed hand reward");
+        Check(!QuestValue.IsGuaranteedHandReward("TLC_426e"), "TLC_426e not guaranteed hand reward");
+        Check(QuestValue.IsGuaranteedHandReward("SW_028t5"), "Final Stormwind reward is guaranteed hand reward");
+        Check(QuestValue.IsGuaranteedHandReward("TLC_817t3"), "TLC_817t3 is guaranteed hand reward");
+    }
+
+    public static void TestSolidAlibiPreservesFullBlockerDamageInThreatSearch()
+    {
+        var g = Fixture(CardClass.MAGE);
+        var taunt = Board(g, true, "CS2_182"); taunt[GameTag.ATK] = 0; taunt.BaseHealth = 5; taunt[GameTag.TAUNT] = 1;
+        var a1 = Board(g, false, "CS2_182"); a1[GameTag.ATK] = 6; a1.BaseHealth = 6; a1.IsExhausted = false;
+        var a2 = Board(g, false, "CS2_182"); a2[GameTag.ATK] = 6; a2.BaseHealth = 6; a2.IsExhausted = false;
+        Generic.AddEnchantmentBlock(g, Cards.FromId("REV_504e"), g.Player1.Hero, g.Player1.Hero);
+        var f = View(g).Facts;
+        long dmg = DeckPlanEvaluator.PublicFaceDamage(f.Own, f.Opponent, f.CurrentPlayerId);
+        Check(dmg == 1, "Solid Alibi with 5-HP Taunt vs two 6/6s allows 1 face damage (got " + dmg + ")");
+    }
+
+    public static void TestExtraCrystalsMonotonicThroughCapAndAboveTwenty()
+    {
+        var g19 = Fixture(CardClass.DRUID); g19.Turn = 24; g19.Player1[GameTag.MAXRESOURCES] = 20; g19.Player1.BaseMana = 19;
+        var g20 = Fixture(CardClass.DRUID); g20.Turn = 24; g20.Player1[GameTag.MAXRESOURCES] = 20; g20.Player1.BaseMana = 20;
+        var g23 = Fixture(CardClass.DRUID); g23.Turn = 24; g23.Player1[GameTag.MAXRESOURCES] = 23; g23.Player1.BaseMana = 23;
+        double e19 = DeckPlanEvaluator.ExtraCrystals(View(g19).Facts.Own, View(g19).Facts, false);
+        double e20 = DeckPlanEvaluator.ExtraCrystals(View(g20).Facts.Own, View(g20).Facts, false);
+        double e23 = DeckPlanEvaluator.ExtraCrystals(View(g23).Facts.Own, View(g23).Facts, false);
+        Check(e20 > e19 && e23 > e20, $"ExtraCrystals monotonic through caps: 19={e19:F1} 20={e20:F1} 23={e23:F1}");
+        Check(View(g23).Facts.Own.MaxMana == 23, "MaxMana preserves values above 20");
+    }
+
+    public static void TestGoldenPublicKeyIncludesNewFields()
+    {
+        var g = Fixture(CardClass.DRUID);
+        string k0 = GoldenPublicKey.For(View(g));
+        g.Player1[GameTag.MAXRESOURCES] = 20;
+        string kMax = GoldenPublicKey.For(View(g));
+        Check(kMax != k0, "GoldenPublicKey distinguishes MaxMana");
+        g.Player1[GameTag.IMBUE] = 2;
+        string kImb = GoldenPublicKey.For(View(g));
+        Check(kImb != kMax, "GoldenPublicKey distinguishes ImbueCount");
+        Generic.AddEnchantmentBlock(g, Cards.FromId("REV_504e"), g.Player1.Hero, g.Player1.Hero);
+        string kCap = GoldenPublicKey.For(View(g));
+        Check(kCap != kImb, "GoldenPublicKey distinguishes HeroDamageCappedToOne");
+    }
+
+    public static void TestFallbackActionGuardsZeroValueTitanWhenOrderedFirst()
+    {
+        var eval = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
+        var gBad = Fixture(CardClass.PALADIN);
+        gBad.Player1.UsedMana = 10;
+        var amitus = Board(gBad, true, "TTN_858"); // Pacified on empty enemy board
+        amitus[GameTag.TITAN_ABILITY_USED_1] = 1;
+        amitus[GameTag.TITAN_ABILITY_USED_2] = 1;
+        var sBad = View(gBad);
+        Check(sBad.OrderedActions.First().Type == PlayerTaskType.ACTIVATE_TITAN, "setup: Titan ordered first");
+        Check(GoldenDecisionJob.FallbackAction(sBad, eval).Type == PlayerTaskType.END_TURN,
+            "FallbackAction skips zero-value Amitus Pacified on empty board even when ordered first");
+
+        var gGood = Fixture(CardClass.PRIEST);
+        gGood.Player1.UsedMana = 10;
+        Board(gGood, true, "TTN_429"); // Aman'Thul vs enemy minion
+        Board(gGood, false, "CS2_200");
+        var sGood = View(gGood);
+        Check(GoldenDecisionJob.FallbackAction(sGood, eval).Type == PlayerTaskType.ACTIVATE_TITAN,
+            "FallbackAction still activates beneficial ready Titan");
+    }
+
+    public static void TestEvenShamanZilliaxKeepsGennActive()
+    {
+        var main = Enumerable.Repeat("WON_091", 2).Concat(Enumerable.Repeat("REV_838", 2))
+            .Concat(Enumerable.Repeat("REV_917", 2)).Concat(Enumerable.Repeat("TSC_922", 2))
+            .Concat(Enumerable.Repeat("ULD_413", 2)).Concat(Enumerable.Repeat("OG_028", 2))
+            .Concat(Enumerable.Repeat("CFM_696", 2)).Concat(Enumerable.Repeat("AT_052", 2))
+            .Concat(Enumerable.Repeat("GVG_038", 2)).Concat(Enumerable.Repeat("DAL_047", 2))
+            .Concat(Enumerable.Repeat("OG_024", 2)).Concat(Enumerable.Repeat("WORK_011", 2))
+            .Concat(Enumerable.Repeat("ULD_171", 2)).Concat(new[] { "GIL_692", "REV_921", "TOY_330", "TTN_800" }).ToArray();
+        var cfg = new GameConfig {
+            FormatType = FormatType.FT_WILD,
+            Player1HeroClass = CardClass.SHAMAN, Player2HeroClass = CardClass.WARRIOR,
+            Player1Deck = main.Select(Cards.FromId).ToList(),
+            Player2Deck = Enumerable.Repeat("CS2_182", 30).Select(Cards.FromId).ToList(),
+            Player1Sideboards = new Dictionary<string, string[]> { ["TOY_330"] = new[] { "TOY_330t97", "TOY_330t98", "TOY_330t6" } },
+            StartPlayer = 1, Shuffle = false, SkipMulligan = true, History = true, RandomSeed = 11
+        };
+        var g = new Game(cfg); g.StartGame(); g.MainReady();
+        Check(g.Player1.Hero.HeroPower.Cost == 1, "Even Shaman with 4+4 Zilliax starts with 1-cost Hero Power (got " + g.Player1.Hero.HeroPower.Cost + ")");
+    }
 }

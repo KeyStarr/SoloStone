@@ -11435,7 +11435,7 @@
       "name": "Buttons XL Plague Rainbow DK",
       "hero": "HERO_11",
       "class": "DEATHKNIGHT",
-      "origin": "recipe:npc-wild-buttons-plague-dk",
+      "origin": "recipe:wild-dk-buttons-plague",
       "admission": "admitted",
       "tags": {
         "archetype": "control",
@@ -11601,7 +11601,7 @@
       "name": "Kerrigan Zerg Swarm DK",
       "hero": "HERO_11",
       "class": "DEATHKNIGHT",
-      "origin": "recipe:npc-wild-zerg-dk",
+      "origin": "recipe:wild-dk-zerg-swarm",
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
@@ -11687,7 +11687,7 @@
       "name": "Aranna Questline DH",
       "hero": "HERO_10",
       "class": "DEMONHUNTER",
-      "origin": "recipe:npc-wild-aranna-quest-dh",
+      "origin": "recipe:wild-dh-aranna-quest",
       "admission": "casual",
       "tags": {
         "archetype": "tempo",
@@ -11750,7 +11750,7 @@
           "count": 2
         },
         {
-          "id": "BAR_328",
+          "id": "SW_041",
           "count": 2
         },
         {
@@ -11773,7 +11773,7 @@
       "name": "Exodar Starship DH",
       "hero": "HERO_10",
       "class": "DEMONHUNTER",
-      "origin": "recipe:npc-wild-starship-dh",
+      "origin": "recipe:wild-dh-deathrattle-starship",
       "admission": "admitted",
       "tags": {
         "archetype": "control",
@@ -11882,7 +11882,7 @@
       "name": "XL Dungar Ramp Druid",
       "hero": "HERO_06",
       "class": "DRUID",
-      "origin": "recipe:npc-wild-xl-dungar-druid",
+      "origin": "recipe:wild-druid-xl-dungar",
       "admission": "admitted",
       "tags": {
         "archetype": "control",
@@ -12036,7 +12036,7 @@
       "name": "Hamuul Imbue Nature Druid",
       "hero": "HERO_06",
       "class": "DRUID",
-      "origin": "recipe:npc-wild-imbue-druid",
+      "origin": "recipe:wild-druid-imbue-wild",
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
@@ -12149,7 +12149,7 @@
       "name": "XL Reno Leoroxx Hunter",
       "hero": "HERO_05",
       "class": "HUNTER",
-      "origin": "recipe:npc-wild-xl-reno-leoroxx-hunter",
+      "origin": "recipe:wild-hunter-xl-reno-leoroxx",
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
@@ -12367,7 +12367,7 @@
       "name": "Imbue Reckless Mage",
       "hero": "HERO_08",
       "class": "MAGE",
-      "origin": "recipe:npc-wild-imbue-mage",
+      "origin": "recipe:wild-mage-imbue-wild",
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
@@ -12493,7 +12493,7 @@
       "name": "Skyla Big Spell Mage",
       "hero": "HERO_08",
       "class": "MAGE",
-      "origin": "recipe:npc-wild-skyla-big-spell-mage",
+      "origin": "recipe:wild-mage-skyla-big-spell",
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
@@ -12610,7 +12610,7 @@
       "name": "Lynessa Tourist Paladin",
       "hero": "HERO_04",
       "class": "PALADIN",
-      "origin": "recipe:npc-wild-lynessa-libram-paladin",
+      "origin": "recipe:wild-paladin-lynessa-tourist",
       "admission": "admitted",
       "tags": {
         "archetype": "combo",
@@ -12700,7 +12700,7 @@
       "name": "XL Vol'jin Reno Shadow Priest",
       "hero": "HERO_09",
       "class": "PRIEST",
-      "origin": "recipe:npc-wild-xl-voljin-reno-priest",
+      "origin": "recipe:wild-priest-xl-reno-shadow",
       "admission": "admitted",
       "tags": {
         "archetype": "control",
@@ -12918,7 +12918,7 @@
       "name": "Reach Equilibrium Quest Priest",
       "hero": "HERO_09",
       "class": "PRIEST",
-      "origin": "recipe:npc-wild-quest-priest",
+      "origin": "recipe:wild-priest-quest-equilibrium",
       "admission": "admitted",
       "tags": {
         "archetype": "control",
@@ -13052,7 +13052,7 @@
       "name": "Maestra Velarok Reno Rogue",
       "hero": "HERO_03",
       "class": "ROGUE",
-      "origin": "recipe:npc-wild-maestra-thief-rogue",
+      "origin": "recipe:wild-rogue-maestra-velarok",
       "admission": "casual",
       "tags": {
         "archetype": "tempo",
@@ -13230,7 +13230,7 @@
       "name": "Muck Pools Big Shaman",
       "hero": "HERO_02",
       "class": "SHAMAN",
-      "origin": "recipe:npc-wild-big-shaman",
+      "origin": "recipe:wild-shaman-big-muck",
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
@@ -13343,7 +13343,7 @@
       "name": "Totally Totems Even Shaman",
       "hero": "HERO_02",
       "class": "SHAMAN",
-      "origin": "recipe:npc-wild-won-even-shaman",
+      "origin": "recipe:wild-shaman-won-even-totem",
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
@@ -13431,7 +13431,7 @@
           "owner": "TOY_330",
           "cards": [
             {
-              "id": "TOY_330t95",
+              "id": "TOY_330t97",
               "count": 1
             },
             {
@@ -13452,7 +13452,7 @@
       "name": "Viscidus Discard Warlock",
       "hero": "HERO_07",
       "class": "WARLOCK",
-      "origin": "recipe:npc-wild-won-discard-warlock",
+      "origin": "recipe:wild-warlock-won-discard",
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
@@ -13538,7 +13538,7 @@
       "name": "Raynor Terran Starship Warrior",
       "hero": "HERO_01",
       "class": "WARRIOR",
-      "origin": "recipe:npc-wild-terran-starship-warrior",
+      "origin": "recipe:wild-warrior-terran-starship",
       "admission": "admitted",
       "tags": {
         "archetype": "control",

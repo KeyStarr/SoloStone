@@ -470,31 +470,42 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         // A pending pass comparison returns null; the live runner slices its independent reserve.
         return Result;
     }
-    // Location override only when activating evaluates no worse than ending (some locations hurt the owner).
+    // Guard Titan, Location, and Starship activations against detrimental/zero-value outcomes even when ordered first.
     internal static BotAction FallbackAction(FairBotState state, DeckPlanEvaluator evaluator)
     {
         var actions = state.OrderedActions; var first = actions.First();
 #if ENGINE_SOURCE
-        if (first.Type == PlayerTaskType.END_TURN)
+        if (first.Type == PlayerTaskType.END_TURN
+            || first.Type == PlayerTaskType.ACTIVATE_TITAN
+            || first.Type == PlayerTaskType.ACTIVATE_LOCATION
+            || first.Type == PlayerTaskType.LAUNCH_STARSHIP)
         {
             double now = state.Evaluate(evaluator);
-            foreach (var titan in actions.Where(a => a.Type == PlayerTaskType.ACTIVATE_TITAN))
+            foreach (var action in actions)
             {
-                try { if (state.Apply(titan).Evaluate(evaluator) > now + 1e-9) return titan; }
-                catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
+                if (action.Type == PlayerTaskType.END_TURN) continue;
+                if (action.Type == PlayerTaskType.ACTIVATE_TITAN)
+                {
+                    try { if (state.Apply(action).Evaluate(evaluator) > now + 1e-9) return action; }
+                    catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
+                    continue;
+                }
+                if (action.Type == PlayerTaskType.ACTIVATE_LOCATION)
+                {
+                    // The spent durability point (2 per point in the evaluator) is the price of acting, not a loss.
+                    try { if (state.Apply(action).Evaluate(evaluator) + 2 >= now) return action; }
+                    catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
+                    continue;
+                }
+                if (action.Type == PlayerTaskType.LAUNCH_STARSHIP)
+                {
+                    try { if (state.Apply(action).Evaluate(evaluator) > now) return action; }
+                    catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
+                    continue;
+                }
+                return action;
             }
-            foreach (var location in actions.Where(a => a.Type == PlayerTaskType.ACTIVATE_LOCATION))
-            {
-                // The spent durability point (2 per point in the evaluator) is the price of acting, not a loss.
-                try { if (state.Apply(location).Evaluate(evaluator) + 2 >= now) return location; }
-                // Debug engines wrap the fair view's refusal in TaskException; keep every former NotSupported skip too.
-                catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
-            }
-            foreach (var starship in actions.Where(a => a.Type == PlayerTaskType.LAUNCH_STARSHIP))
-            {
-                try { if (state.Apply(starship).Evaluate(evaluator) > now) return starship; }
-                catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
-            }
+            return actions.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN) ?? first;
         }
 #endif
         return first;

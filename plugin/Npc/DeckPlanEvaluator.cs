@@ -451,8 +451,9 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         int maxMana = Math.Max(10, own.MaxMana);
         int next = fromNextTurn ? 1 : 0, normal = (facts.Turn + (facts.CurrentPlayerId == own.PlayerId ? 1 : 0)) / 2 + next;
         double value = 0, weight = CrystalTurn;
-        for (int crystals = own.BaseMana + next; crystals < maxMana || normal < 10; crystals++, normal++, weight *= CrystalFade)
-            value += weight * (Math.Min(maxMana, crystals) - Math.Min(10, normal));
+        // Fixed 10-turn projection keeps comparison monotonic through maxMana (never drops to 0 at cap).
+        for (int i = 0; i < 10; i++, weight *= CrystalFade)
+            value += weight * (Math.Min(maxMana, own.BaseMana + next + i) - Math.Min(10, normal + i));
         return value;
     }
     // Cheap public-board screen, not a proof against cards in hand or arbitrary triggers.
@@ -558,9 +559,9 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         for (int i = 0; i < enemy.Board.Count; i++) {
             var c = enemy.Board[i]; int hits = ThreatCount(c, active);
             int hitDmg = own.HeroDamageCappedToOne ? Math.Min(1, c.Attack) : c.Attack;
-            for (int j = 0; j < hits; j++) search.Add(hitDmg, !c.CantAttackHeroes && !(active && c.RushOnly));
+            for (int j = 0; j < hits; j++) search.Add(c.Attack, hitDmg, !c.CantAttackHeroes && !(active && c.RushOnly));
         }
-        for (int i = 0; i < heroHits; i++) search.Add(heroHitDmg, !hero.CantAttackHeroes);
+        for (int i = 0; i < heroHits; i++) search.Add(attack, heroHitDmg, !hero.CantAttackHeroes);
         // Maximize remaining face attacks over blocker allocations. Ignoring retaliation/trigger deaths
         // overestimates threat, which is safe for the survival screen (including repeated Windfury hits).
         long maximum = search.Search(0, 0, search.Health[0], search.Shield[0], face);
@@ -592,14 +593,14 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
                 Health[blockerCount] = c.Health; Shield[blockerCount++] = c.DivineShield;
             }
         }
-        internal void Add(int damage, bool face)
+        internal void Add(int damage, int faceDamage, bool face)
         {
             // Preserve the old Face/Damage ordering and interchangeable-hit pruning without LINQ.
             int i = attackCount++;
-            while (i > 0 && (attacks[i - 1].Face && !face || attacks[i - 1].Face == face && attacks[i - 1].Damage > damage)) {
+            while (i > 0 && (attacks[i - 1].Face && !face || attacks[i - 1].Face == face && (attacks[i - 1].Damage > damage || attacks[i - 1].Damage == damage && attacks[i - 1].FaceDamage > faceDamage))) {
                 attacks[i] = attacks[i - 1]; i--;
             }
-            attacks[i] = new ThreatAttack(damage, face);
+            attacks[i] = new ThreatAttack(damage, faceDamage, face);
         }
         private int Slot(ulong used, int blocker, long health, bool shield)
         {
@@ -628,11 +629,11 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
                 if (++transitions > TransitionLimit) { Capped = true; return remainingFace; }
                 if ((used & (1UL << i)) != 0) continue;
                 // Identical unused hits are interchangeable, including Windfury charges.
-                if (i > 0 && attacks[i].Damage == attacks[i-1].Damage && attacks[i].Face == attacks[i-1].Face
-                    && (used & (1UL << (i-1))) == 0) continue;
+                if (i > 0 && attacks[i].Damage == attacks[i-1].Damage && attacks[i].FaceDamage == attacks[i-1].FaceDamage
+                    && attacks[i].Face == attacks[i-1].Face && (used & (1UL << (i-1))) == 0) continue;
                 best = Math.Max(best, Search(used | (1UL << i), blocker,
                     shield ? health : health - attacks[i].Damage, false,
-                    remainingFace - (attacks[i].Face ? attacks[i].Damage : 0)));
+                    remainingFace - (attacks[i].Face ? attacks[i].FaceDamage : 0)));
                 if (Capped || best == remainingFace) break;
             }
             // Descendants may have occupied our original empty slot.
@@ -649,9 +650,9 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     }
     private readonly struct ThreatAttack
     {
-        internal readonly int Damage;
+        internal readonly int Damage, FaceDamage;
         internal readonly bool Face;
-        internal ThreatAttack(int damage, bool face) { Damage = damage; Face = face; }
+        internal ThreatAttack(int damage, int faceDamage, bool face) { Damage = damage; FaceDamage = faceDamage; Face = face; }
     }
     private double Weapon(FairCard weapon, IReadOnlyList<FairCard> targets, IReadOnlyList<FairCard> friendly, double faceValue)
     {
@@ -707,7 +708,7 @@ public static class GoldenPublicKey
         b.Append(f.Turn).Append('|').Append(f.CurrentPlayerId).Append('|').Append(f.DistinctFriendlyCharactersDamagedThisTurn)
             .Append('|').Append(f.OpponentSecretCount);
         foreach (var p in new[] { f.Own, f.Opponent }) {
-            b.Append('|').Append(p.PlayerId).Append(':').Append(p.Mana).Append(':').Append(p.BaseMana).Append(':').Append(p.DeckCount).Append(':').Append((int)p.PlayState)
+            b.Append('|').Append(p.PlayerId).Append(':').Append(p.Mana).Append(':').Append(p.BaseMana).Append(':').Append(p.MaxMana).Append(':').Append(p.ImbueCount).Append(':').Append(p.HeroDamageCappedToOne ? 1 : 0).Append(':').Append(p.DeckCount).Append(':').Append((int)p.PlayState)
                 .Append(':').Append(p.OverloadOwed).Append(':').Append(p.OverloadLocked)
                 .Append(':').Append(string.Join(",", p.SecretEntityIds));
             if (p.PendingQuestRewards.Count > 0) b.Append(":quest-rewards:").Append(string.Join(",", p.PendingQuestRewards));

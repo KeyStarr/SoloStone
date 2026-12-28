@@ -104,6 +104,11 @@ internal static class QuestValue
     internal static Recipe For(string id) { Recipe recipe; return id != null && byId.TryGetValue(id, out recipe) ? recipe : null; }
     internal static bool IsQuest(string id) => id != null && (Cards.FromId(id).IsQuest || Cards.FromId(id)[(GameTag)1192] != 0);
     internal static bool IsReward(string id) => id != null && rewards.Contains(id);
+    // Only fixed cards placed into the hand on completion (never Uldum Hero Powers, intermediate stages, or random Spy Gizmos).
+    internal static bool IsGuaranteedHandReward(string id) => IsReward(id)
+        && id != "TLC_426e"
+        && !id.StartsWith("ULD_", StringComparison.Ordinal)
+        && !(id.StartsWith("SW_", StringComparison.Ordinal) && byId.ContainsKey(id));
     internal static bool IsPlayerEffect(string id) => id == "TLC_426e" || id == "TLC_631e"
         || id == "TLC_229t14e" || id == "TLC_513e2" || id == "UNG_067t1e"
         || id == "SW_031t7e" || id == "SW_039t2e" || id == "SW_091t5"

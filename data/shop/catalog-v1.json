@@ -7539,7 +7539,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-mage-skyla-big-spell",
       "Format": "Wild",
-      "Description": "Portalmancer Skyla swaps a Coin from Oh, Manager! or Metal Detector with Disco at the End of Time or The Ceaseless Expanse for massive early swings."
+      "Description": "Portalmancer Skyla swaps a Coin from Oh, Manager! or Metal Detector with Disco at the End of Time or Flamestrike for massive early swings."
     },
     {
       "Id": "deck-wild-mage-skyla-big-spell",
@@ -7737,7 +7737,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-warlock-elwynn-boar",
       "Format": "Wild",
-      "Description": "Copy, sacrifice, and resurrect seven Elwynn Boars using Shallow Grave, Plague of Flames, and Tamsin's Phylactery to equip the Sword of a Thousand Truths."
+      "Description": "Duplicate, bounce, and resurrect ten Elwynn Boars using Celestial Projectionist, Ravenous Kraken, Carnivorous Cubicle, and Habeas Corpses for the Sword of a Thousand Truths."
     },
     {
       "Id": "deck-wild-warlock-elwynn-boar",

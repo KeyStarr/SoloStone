@@ -110,7 +110,7 @@ internal static class PublicHandKnowledge
             if (packet is PowerHistoryTagChange tag) {
                 if (tag.Tag == GameTag.QUEST_PROGRESS && quests.TryGetValue(tag.EntityId, out var quest)
                     && quest.Recipe != null && quest.Total > 0 && tag.Value >= quest.Total
-                    && quest.Recipe.Reward != "TLC_426e"
+                    && QuestValue.IsGuaranteedHandReward(quest.Recipe.Reward)
                     && completed.Add(tag.EntityId)) pending.Enqueue((quest.Recipe.Reward, quest.Recipe.Id));
                 if (tag.Tag == GameTag.CONTROLLER || tag.Tag == GameTag.ZONE && tag.Value != (int)EngineZone.HAND) result.Remove(tag.EntityId);
             }

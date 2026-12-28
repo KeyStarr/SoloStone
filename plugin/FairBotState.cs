@@ -258,7 +258,7 @@ public sealed class FairPlayer
             .Where(c => opaqueRewards.ContainsKey(c.Id)).ToDictionary(c => c.Id, c => opaqueRewards[c.Id]));
         PlayerId = player.PlayerId; Mana = player.RemainingMana; BaseMana = player.BaseMana;
 #if ENGINE_SOURCE
-        MaxMana = player[GameTag.MAXRESOURCES] > 0 ? Math.Min(20, player[GameTag.MAXRESOURCES]) : 10;
+        MaxMana = player[GameTag.MAXRESOURCES] > 0 ? Math.Min(99, player[GameTag.MAXRESOURCES]) : 10;
         ImbueCount = player[GameTag.IMBUE];
         HeroDamageCappedToOne = player.Hero.AppliedEnchantments != null && player.Hero.AppliedEnchantments.Any(e => e.Card.Id == "REV_504e");
 #else
@@ -981,7 +981,10 @@ public sealed class FairBotState
         foreach (var actor in copy.IdEntityDic.Values) actor.NativeTags.Remove(SabberStoneCore.Actions.DiscoverRealRules.CorrectAnswer);
         SabberStoneCore.Actions.DiscoverRealRules.RedactSuspiciousOffers(copy);
         foreach (var actor in copy.IdEntityDic.Values.Where(e => e.Controller.PlayerId != owner))
-            foreach (var tag in actor.NativeTags.Keys.Where(tag => SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag) || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag) || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag)).ToArray())
+            foreach (var tag in actor.NativeTags.Keys.Where(tag => SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag)
+                || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag)
+                || SabberStoneCore.Actions.QuestRules.IsInternalTag(tag)
+                || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag)).ToArray())
                 actor.NativeTags.Remove(tag);
         // Redact private draw entity IDs on opponent-owned Acrobatics / Stiltstepper markers.
         if (!exact)

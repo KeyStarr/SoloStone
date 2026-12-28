@@ -20588,7 +20588,7 @@
           "count": 2
         },
         {
-          "id": "BAR_328",
+          "id": "SW_041",
           "count": 2
         },
         {
@@ -21313,15 +21313,15 @@
       "tag": "fan",
       "style": "tempo",
       "research": null,
-      "preview": "Portalmancer Skyla swaps a Coin from Oh, Manager! or Metal Detector with Disco at the End of Time or The Ceaseless Expanse for massive early swings.",
+      "preview": "Portalmancer Skyla swaps a Coin from Oh, Manager! or Metal Detector with Disco at the End of Time or Flamestrike for massive early swings.",
       "guide": {
-        "strategy": "Generate Coins with Oh, Manager! and Metal Detector while Solid Alibi stalls. Play Portalmancer Skyla to unleash Disco at the End of Time and Norgannon early.",
+        "strategy": "Generate Coins with Oh, Manager! and Metal Detector while Solid Alibi stalls. Play Portalmancer Skyla to unleash Disco at the End of Time and Flamestrike early.",
         "strategyCards": [
           "VAC_460",
           "VAC_330",
           "WORK_063",
           "WON_040",
-          "TTN_075"
+          "CORE_CS2_032"
         ],
         "mulligan": "Keep Oh, Manager!, Metal Detector, and Portalmancer Skyla. Keep Solid Alibi against aggro.",
         "keepCards": [
@@ -21451,7 +21451,7 @@
       "research": null,
       "preview": "Complete both halves of Reach Equilibrium using Wild Holy and Shadow spells, backed by Aman'Thul, Psychic Scream, and Zilliax Deluxe 3000.",
       "guide": {
-        "strategy": "Advance Reach Equilibrium with Holy Smite, Mind Sear, and Hot Coals while Psychic Scream clears boards. Win late with Aman'Thul and Zilliax Deluxe 3000.",
+        "strategy": "Advance Reach Equilibrium with Holy Smite, Mind Sear, and Thrive in the Shadows while Psychic Scream clears boards. Win late with Aman'Thul and Zilliax Deluxe 3000.",
         "strategyCards": [
           "TLC_817",
           "CORE_CS1_130",
@@ -21604,13 +21604,13 @@
       "research": null,
       "preview": "Highlander Thief Rogue unlocking Warlock cards via Maestra, Mask Merchant to activate Velarok Windblade, Tess Greymane, Reno, and E.T.C.",
       "guide": {
-        "strategy": "Activate Velarok Windblade with Agency Espionage and Deadline, then replay cards via Tess Greymane. Use Shadowstep on Reno, Lone Ranger for control.",
+        "strategy": "Activate Velarok Windblade with Agency Espionage and Deadline, then replay cards via Tess Greymane. Use Shadowstep on Reno Jackson for control.",
         "strategyCards": [
           "WW_364",
           "WORK_004",
           "GIL_598",
           "EX1_144",
-          "WW_0700"
+          "LOE_011"
         ],
         "mulligan": "Keep Velarok Windblade, Gone Fishin', and Zephrys the Great. Keep Shadowstep with early Battlecries.",
         "keepCards": [
@@ -22023,7 +22023,7 @@
           "owner": "TOY_330",
           "cards": [
             {
-              "id": "TOY_330t95",
+              "id": "TOY_330t97",
               "count": 1
             },
             {
@@ -22315,7 +22315,7 @@
       "research": null,
       "preview": "Lock opponents out by chaining Ice Block, Solid Alibi, Rewind, Potion of Illusion, and Grand Magister Rommath alongside E.T.C. and Zilliax Deluxe 3000.",
       "guide": {
-        "strategy": "Stall with Ice Block, Solid Alibi, and Blizzard while copying spells with Potion of Illusion. Loop Rewind and Potion of Illusion with Grand Magister Rommath.",
+        "strategy": "Stall with Ice Block, Solid Alibi, and Blizzard while copying minions with Potion of Illusion. Loop Rewind and generated spells with Grand Magister Rommath.",
         "strategyCards": [
           "EX1_295",
           "REV_504",
@@ -22707,15 +22707,15 @@
       "tag": "fan",
       "style": "combo",
       "research": null,
-      "preview": "Copy, sacrifice, and resurrect seven Elwynn Boars using Shallow Grave, Plague of Flames, and Tamsin's Phylactery to equip the Sword of a Thousand Truths.",
+      "preview": "Duplicate, bounce, and resurrect ten Elwynn Boars using Celestial Projectionist, Ravenous Kraken, Carnivorous Cubicle, and Habeas Corpses for the Sword of a Thousand Truths.",
       "guide": {
-        "strategy": "Cycle fast with Kobold Librarian, Tour Guide, and Backfire. Multiply Elwynn Boar deaths using Shallow Grave, Dark Pact, and Tamsin's Phylactery.",
+        "strategy": "Cycle with Kobold Librarian and Backfire. Multiply Elwynn Boar deaths using Celestial Projectionist, Ravenous Kraken, Carnivorous Cubicle, and Habeas Corpses.",
         "strategyCards": [
           "LOOT_014",
+          "YOP_033",
           "SW_075",
-          "RLK_536",
-          "LOOT_017",
-          "AV_317"
+          "TTN_742",
+          "TTN_754"
         ],
         "mulligan": "Keep Elwynn Boar, Kobold Librarian, and Tour Guide. Keep Defile against early minion swarms.",
         "keepCards": [
@@ -22731,23 +22731,31 @@
           "count": 2
         },
         {
-          "id": "AV_317",
-          "count": 1
-        },
-        {
-          "id": "RLK_536",
+          "id": "TTN_742",
           "count": 2
         },
         {
-          "id": "LOOT_017",
+          "id": "EX1_049",
+          "count": 2
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "TTN_754",
+          "count": 2
+        },
+        {
+          "id": "WORK_042",
+          "count": 2
+        },
+        {
+          "id": "MAW_002",
           "count": 2
         },
         {
           "id": "ULD_717",
-          "count": 2
-        },
-        {
-          "id": "BOT_222",
           "count": 2
         },
         {
@@ -22772,11 +22780,7 @@
         },
         {
           "id": "VAC_951",
-          "count": 2
-        },
-        {
-          "id": "WORK_007",
-          "count": 2
+          "count": 1
         },
         {
           "id": "TTN_960",
@@ -22792,10 +22796,6 @@
         },
         {
           "id": "GDB_142",
-          "count": 1
-        },
-        {
-          "id": "LOOT_043",
           "count": 1
         }
       ],
