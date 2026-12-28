@@ -19,7 +19,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.ExcludeFromLegacyRandomPools = true;
             card.SetPlayRequirements(new Dictionary<PlayReq, int> { { PlayReq.REQ_TARGET_TO_PLAY, 0 } });
             card.Power = new Power {
-                Aura = new AdaptiveCostEffect(p => KindredRules.HandDiscount(p, 2)),
+                Aura = new AdaptiveCostEffect(p => KindredRules.HandDiscount(p, p.Card.EffectValue("cost:2", 2))),
                 PowerTask = ComplexTask.Create(new DamageTask(5, EntityType.TARGET), new ArmorTask(5))
             };
         }

@@ -75,6 +75,8 @@ namespace SabberStoneCore.Auras
 
 		protected bool On = true;
 		protected IEffect[] Effects;
+		// The card editor changes an aura's stat/cost effects in place; this exposes the array to that refresh.
+		internal IEffect[] EditableEffects => Effects;
 
 		public readonly Game Game;
 		public readonly AuraType Type;

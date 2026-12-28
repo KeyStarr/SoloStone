@@ -32,14 +32,17 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			in IPlayable target,
 			in TaskStack stack = null)
 		{
-			if (Amount < 1) return TaskState.STOP;
+			int amount = source is IPlayable sourceCard
+				? sourceCard.Card.EffectValue("heal:" + Amount, Amount)
+				: Amount;
+			if (amount < 1) return TaskState.STOP;
 
 			var playable = source as IPlayable;
 			//System.Collections.Generic.List<IPlayable> entities = IncludeTask.GetEntities(Type, in controller, source, target, stack?.Playables);
 			//entities.ForEach(p =>
 			var entities = IncludeTask.GetEntities(Type, in controller, playable, target, stack?.Playables);
             if (game.History) game.PowerHistory.HealTargetRange(entities, Type);
-            SabberStoneCore.Actions.HealingRules.Heal(playable, System.Linq.Enumerable.OfType<ICharacter>(entities), Amount);
+            SabberStoneCore.Actions.HealingRules.Heal(playable, System.Linq.Enumerable.OfType<ICharacter>(entities), amount);
 
 			return TaskState.COMPLETE;
 		}

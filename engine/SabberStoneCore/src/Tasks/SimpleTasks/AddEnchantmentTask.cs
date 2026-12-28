@@ -32,6 +32,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			_useEntityId = useEntityId;
 		}
 
+		/// <summary>The enchantment definition applied, and whether its numbers come from the runtime stack.</summary>
+		public Card EnchantmentCard => _enchantmentCard;
+		public bool UsesScriptTag => _useScriptTag;
+
 		public override TaskState Process(in Game game, in Controller controller, in IEntity source,
 			in IPlayable target,
 			in TaskStack stack = null)

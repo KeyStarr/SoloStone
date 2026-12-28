@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System.Collections.Generic;
+using System.Globalization;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -49,8 +50,13 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			in IPlayable target,
 			in TaskStack stack = null)
 		{
-			if (Amount < 1 && RandAmount < 1
-				&& !(Amount == 0 && SpellDmg && source is Spell && SpellDamageRules.Amount((IPlayable)source, 0) > 0))
+			// A card script's fixed damage amount may have a player edit. Look it up by the shipped amount the script
+			// used, so an edited "Deal 2 damage" still scales with Spell Damage and other modifiers normally.
+			int baseAmount = source is IPlayable sourceCard
+				? sourceCard.Card.EffectValue("damage:" + Amount.ToString(CultureInfo.InvariantCulture), Amount)
+				: Amount;
+			if (baseAmount < 1 && RandAmount < 1
+				&& !(baseAmount == 0 && SpellDmg && source is Spell && SpellDamageRules.Amount((IPlayable)source, 0) > 0))
 				return TaskState.STOP;
 
 			IList<IPlayable> entities = IncludeTask.GetEntities(Type, in controller, source, target, stack?.Playables);
@@ -86,7 +92,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					game.OnRandomHappened(true);
 				}
 
-				int amount = Amount + randAmount;
+				int amount = baseAmount + randAmount;
 
 				game.Log(LogLevel.WARNING, BlockType.ACTION, "DamageTask",
 					!game.Logging ? "" : $"Amount is {amount} damage of {source}.");

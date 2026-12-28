@@ -18,7 +18,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.ExcludeFromLegacyRandomPools = true;
             card.PoweredUpWhen(LargeDeck);
             card.Power = new Power {
-                Aura = new AdaptiveCostEffect(p => -2, EffectOperator.ADD, new SelfCondition(LargeDeck)),
+                Aura = new AdaptiveCostEffect(p => -p.Card.EffectValue("cost:2", 2), EffectOperator.ADD,
+                    new SelfCondition(LargeDeck)),
                 PowerTask = new CustomTask((g, c, s, t, stack) => {
                     for (int i = 0; i < 2; i++)
                     {
@@ -29,7 +30,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
             };
         }
         private static bool LargeDeck(IPlayable source) =>
-            source.Controller.DeckZone.Count >= 25;
+            source.Controller.DeckZone.Count >= source.Card.EffectValue("deck:25", 25);
 
     }
 }

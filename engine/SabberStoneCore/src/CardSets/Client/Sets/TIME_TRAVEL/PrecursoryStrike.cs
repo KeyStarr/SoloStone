@@ -29,6 +29,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         }
 
         private static bool HoldingExpensiveMinion(IPlayable source) => source.Controller.HandZone
-            .Any(e => e.Id != source.Id && e.Card.Type == CardType.MINION && e.Cost >= 5);
+            .Any(e => e.Id != source.Id && e.Card.Type == CardType.MINION
+                && e.Cost >= source.Card.EffectValue("minioncost:5", 5));
     }
 }

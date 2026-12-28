@@ -13,7 +13,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power {
-                Aura = new AdaptiveCostEffect(p => p.Controller.Opponent.BoardZone.CountExceptUntouchables),
+                Aura = new AdaptiveCostEffect(p => p.Controller.Opponent.BoardZone.CountExceptUntouchables
+                    * p.Card.EffectValue("costper:1", 1)),
                 PowerTask = new DrawTask(2)
             };
         }
