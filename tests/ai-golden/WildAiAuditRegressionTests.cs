@@ -924,12 +924,20 @@ public static class WildAiAuditRegressionTests
         gPalPart.Player2.BaseMana = 10; gPalPart.Player2.UsedMana = 0;
         Check(gPalPart.Process(PlayCardTask.Minion(gPalPart.Player2, Entity.FromCard(gPalPart.Player2, Cards.FromId("CS2_168"), zone: gPalPart.Player2.HandZone), 0)), "pp stage1 Murloc Raider before fork");
         var gPalForked = gPalPart.CloneExact(history: true);
+        var raiderCard = Cards.FromId("CS2_168");
         var squireCard = Cards.FromId("EX1_008");
+        Check(gPalForked.Process(PlayCardTask.Minion(gPalForked.Player2, Entity.FromCard(gPalForked.Player2, raiderCard, zone: gPalForked.Player2.HandZone), 0)), "pp stage1 duplicate Murloc Raider after fork");
         Check(gPalForked.Process(PlayCardTask.Minion(gPalForked.Player2, Entity.FromCard(gPalForked.Player2, squireCard, zone: gPalForked.Player2.HandZone), 0)), "pp stage1 Argent Squire after fork");
         var fairPalPart = FairBotState.Create(gPalForked, 1, 7, DeckStyle.Tempo, secretOpts);
         var qPalPart = fairPalPart.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313t");
         int[] palSeen = { qPalPart[(GameTag)33070], qPalPart[(GameTag)33071], qPalPart[(GameTag)33072] };
-        Check(palSeen.Contains(squireCard.Identity), $"SW_313t partial PowerHistory retains post-fork Argent Squire identity {squireCard.Identity}, got [{string.Join(",", palSeen)}]");
+        Check(palSeen.Contains(raiderCard.Identity) && palSeen.Contains(squireCard.Identity),
+            $"SW_313t partial PowerHistory retains duplicate Raider ({raiderCard.Identity}) + Squire ({squireCard.Identity}), got [{string.Join(",", palSeen)}]");
+        var simPalPart = fairPalPart.FingerprintGame.CloneExact();
+        simPalPart.Player2.BaseMana = 10; simPalPart.Player2.UsedMana = 0; simPalPart.CurrentPlayer = simPalPart.Player2;
+        Check(simPalPart.Process(PlayCardTask.Minion(simPalPart.Player2, Entity.FromCard(simPalPart.Player2, raiderCard, zone: simPalPart.Player2.HandZone), 0)), "sim another Murloc Raider on SW_313t");
+        Check(simPalPart.Player2.SecretZone.ModernQuests.SingleOrDefault(q => q.Card.Id == "SW_313t")?.QuestProgress == 2,
+            "simulated duplicate Murloc Raider must keep SW_313t at QuestProgress 2");
 
         // 14. Partial PowerHistory on SW_450t preserves public duplicate school played BEFORE the first post-fork progress packet.
         var gPreDup = Fixture(CardClass.MAGE);
@@ -1043,17 +1051,36 @@ public static class WildAiAuditRegressionTests
     public static void TestBoundedFallbackReplacesWeakerLocationWithBetterLocation()
     {
         var eval = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
+        // Part A: ineffective Great Hall activation on an unchanged 3/3 must NOT beat END_TURN.
+        var gNoop = Fixture(CardClass.PALADIN);
+        gNoop.Player1.UsedMana = 10;
+        Board(gNoop, true, "CS2_125"); // 3/3 Taunt Ironfur Grizzly only
+        var noopLoc = Entity.FromCard(gNoop.Player1, Cards.FromId("REV_983"), zone: gNoop.Player1.BoardZone);
+        noopLoc[GameTag.DURABILITY] = 2;
+        var sNoop = View(gNoop);
+        var jNoop = new BoundedFallbackJob(sNoop, sNoop.Actions, evaluator: eval);
+        while (!jNoop.IsDone) jNoop.StepNode();
+        Check(jNoop.Result.Type == PlayerTaskType.END_TURN,
+            $"Great Hall fallback rejects unchanged 3/3 in favor of END_TURN, got: {jNoop.Result}");
+
+        // Part B: weaker beneficial 3/2 (CANT_ATTACK, placed first) is replaced by stronger 3/2 (placed second), both below passValue.
         var g = Fixture(CardClass.PALADIN);
         g.Player1.UsedMana = 10;
-        var m33 = Board(g, true, "CS2_125"); // 3/3 Taunt Ironfur Grizzly (placed first)
-        var m32 = Board(g, true, "CS2_172"); // 3/2 Bloodfen Raptor (placed second)
+        var mWeak = Board(g, true, "CS2_172"); // 3/2 Bloodfen Raptor, passive non-attacker (placed first)
+        mWeak[GameTag.CANT_ATTACK] = 1;
+        var mStrong = Board(g, true, "CS2_172"); // 3/2 Bloodfen Raptor (placed second)
         var loc = Entity.FromCard(g.Player1, Cards.FromId("REV_983"), zone: g.Player1.BoardZone);
         loc[GameTag.DURABILITY] = 2;
         var s = View(g);
         var job = new BoundedFallbackJob(s, s.Actions, evaluator: eval);
         while (!job.IsDone) job.StepNode();
-        Check(job.Result.Type == PlayerTaskType.ACTIVATE_LOCATION && job.Result.Target == m32.Id,
-            $"Great Hall fallback picks 3/2 ({m32.Id}) over earlier 3/3 ({m33.Id}), got: {job.Result}");
+        double passScore = s.Evaluate(eval);
+        double weakScore = job.Compared.First(c => c.Key.Type == PlayerTaskType.ACTIVATE_LOCATION && c.Key.Target == mWeak.Id).Value;
+        double strongScore = job.Compared.First(c => c.Key.Type == PlayerTaskType.ACTIVATE_LOCATION && c.Key.Target == mStrong.Id).Value;
+        Check(weakScore < passScore && weakScore + 2 > passScore && strongScore < passScore && strongScore > weakScore,
+            $"Great Hall setup scores pass={passScore:F2}, weak={weakScore:F2}, strong={strongScore:F2}");
+        Check(job.Result.Type == PlayerTaskType.ACTIVATE_LOCATION && job.Result.Target == mStrong.Id,
+            $"Great Hall fallback replaces weaker 3/2 ({mWeak.Id}) with stronger 3/2 ({mStrong.Id}), got: {job.Result}");
     }
 
     public static void TestExhaustedLiveRunnerUsesBoundedFallbackWithoutUnbudgetedSims()

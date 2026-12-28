@@ -1777,6 +1777,16 @@ public sealed class FairBotState
                         if (idx >= 0) mask |= 1 << idx;
                     }
                 }
+                if (fullPackets != null)
+                {
+                    var stagePlays = playsDuringQuest.TryGetValue(q.Id, out var seenStagePlays) ? seenStagePlays : allWireCardPlays;
+                    foreach (var sp in stagePlays)
+                    {
+                        if (!TryGetPlay(sp.Source, sp.Occurrence, out var play) || play.EntityId == q.Id) continue;
+                        int idx = Array.IndexOf(stageCosts[targetStage], play.PaidCost);
+                        if (idx >= 0) mask |= 1 << idx;
+                    }
+                }
                 if (mask != 0) q[(GameTag)33075] = mask;
             }
             else if (cid == "SW_450" || cid == "SW_450t" || cid == "SW_450t2")
@@ -1908,6 +1918,12 @@ public sealed class FairBotState
                 {
                     foreach (var trig in triggers)
                         if (TryGetPlay(trig.Source, trig.Occurrence, out var play)) TryAdd(play);
+                }
+                if (fullPackets != null)
+                {
+                    var stagePlays = playsDuringQuest.TryGetValue(q.Id, out var seenStagePlays) ? seenStagePlays : allWireCardPlays;
+                    foreach (var sp in stagePlays)
+                        if (TryGetPlay(sp.Source, sp.Occurrence, out var play)) TryAdd(play);
                 }
                 for (int i = 0; i < seen.Count; i++) q[(GameTag)(33070 + i)] = seen[i];
             }
