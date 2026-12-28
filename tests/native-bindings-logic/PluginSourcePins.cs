@@ -717,7 +717,6 @@ internal static class PluginSourcePins
             failures.Add("NativeUiTree must name NativeChestRewards.Button");
         foreach (string row in new[] {
             "F\tAssembly-CSharp\tRankedPlayDisplay\tm_rewardsContainerWidget",
-            "F\tAssembly-CSharp\tRankedPlayDisplay\tm_rankedMedalWidget",
             "F\tAssembly-CSharp\tRankedPlayDisplay\tm_isDesiredHidden",
             "F\tAssembly-CSharp\tDeckPickerTrayDisplay\tm_rankedPlayDisplay",
             "M\tAssembly-CSharp\tRankedPlayDisplay\tHideChestTooltip" })

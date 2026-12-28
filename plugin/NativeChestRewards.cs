@@ -18,12 +18,9 @@ internal static class NativeChestRewards
     private const float OpenCooldownSeconds = 0.75f;
 
     private static readonly FieldInfo RankedDisplayField = AccessTools.Field(typeof(DeckPickerTrayDisplay), "m_rankedPlayDisplay");
-    private static readonly FieldInfo HeroActorField = (FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_heroActor");
     private static readonly FieldInfo PlayField = (FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_playButton");
-    private static readonly FieldInfo PowerField = (FieldInfo)NativeShop.UiBinding("AbsDeckPickerTrayDisplay", "m_heroPowerContainer");
     private static readonly FieldInfo FormatField = (FieldInfo)NativeShop.UiBinding("DeckPickerTrayDisplay", "m_switchFormatButton");
     private static readonly FieldInfo RewardsContainerField = AccessTools.Field(typeof(RankedPlayDisplay), "m_rewardsContainerWidget");
-    private static readonly FieldInfo RankedMedalField = AccessTools.Field(typeof(RankedPlayDisplay), "m_rankedMedalWidget");
     private static readonly FieldInfo IsShowingRewardsListField = AccessTools.Field(typeof(RankedPlayDisplay), "m_isShowingRewardsList");
     private static readonly FieldInfo DesiredHiddenField = AccessTools.Field(typeof(RankedPlayDisplay), "m_isDesiredHidden");
     private static readonly MethodInfo ShowList = AccessTools.Method(typeof(RankedPlayDisplay), "ShowRankedRewardList");
@@ -100,7 +97,7 @@ internal static class NativeChestRewards
         if (!MeasureChest(rewardsWidget.transform, camera, pass, out Rect chestRect, out float frontDepth))
         { Hide("chest bounds unknown"); return; }
 
-        var obstacles = GatherObstacles(tray, display, phone);
+        var obstacles = GatherObstacles(tray, phone);
         DeckRect? target = ChestRewardsLayout.Place(ToDeckRect(chestRect), Screen.width, Screen.height, obstacles, out int step);
         if (!target.HasValue)
         {
@@ -305,24 +302,19 @@ internal static class NativeChestRewards
         return any && rect.width > 0 && rect.height > 0 && frontDepth < float.MaxValue && frontDepth > 0;
     }
 
-    private static List<DeckRect> GatherObstacles(DeckPickerTrayDisplay tray, RankedPlayDisplay display, bool phone)
+    private static List<DeckRect> GatherObstacles(DeckPickerTrayDisplay tray, bool phone)
     {
         var list = new List<DeckRect>();
         object[] targets = phone
             ? new object[] {
-                RankedMedalField?.GetValue(display),
                 PlayField?.GetValue(tray),
-                HeroActorField?.GetValue(tray),
                 NativeRematchUI.Button,
                 NativeDeckPickerGuide.Button }
             : new object[] {
-                RankedMedalField?.GetValue(display),
-                HeroActorField?.GetValue(tray),
                 PlayField?.GetValue(tray),
                 tray.m_backButton,
                 tray.m_collectionButton,
                 FormatField?.GetValue(tray),
-                PowerField?.GetValue(tray),
                 NativeRematchUI.Button,
                 NativeDeckPickerGuide.Button };
         foreach (object item in targets)
@@ -449,13 +441,10 @@ internal static class NativeChestRewards
                 Rect other = ObstacleRect(go);
                 if (other.width > 0 && other.height > 0 && mine.Overlaps(other)) overlaps.Add(name);
             }
-            Against("medal", RankedMedalField?.GetValue(display));
-            Against("heroActor", HeroActorField?.GetValue(tray));
             Against("play", PlayField?.GetValue(tray));
             Against("back", tray.m_backButton);
             Against("collection", tray.m_collectionButton);
             Against("format", FormatField?.GetValue(tray));
-            Against("heroPower", PowerField?.GetValue(tray));
             Against("rematch", NativeRematchUI.Button);
             Against("guide", NativeDeckPickerGuide.Button);
             node["overlaps"] = overlaps;

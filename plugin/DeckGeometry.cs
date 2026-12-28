@@ -171,7 +171,7 @@ internal static class PhoneHubButtonLayout
 // then falls back below, above, right, and left of the chest if any neighbour or screen edge blocks a slot.
 internal static class ChestRewardsLayout
 {
-    internal const float WidthScale = .96f, HeightShare = .25f;
+    internal const float WidthScale = 1.04f, HeightShare = .25f;
     internal const float MinHeightShare = .034f, MaxHeightShare = .048f;
     internal const float MinAspect = 2.8f, MaxAspect = 4.4f;
     internal const float GapShare = .14f, MarginShare = .06f, ScreenMarginShare = .008f;
