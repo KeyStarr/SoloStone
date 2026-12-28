@@ -1610,7 +1610,7 @@ public sealed class FairBotState
                 else if (packet is SabberStoneCore.Kettle.PowerHistoryFullEntity fe)
                 {
                     if (fe.Entity != null && questIds.Contains(fe.Entity.Id)
-                        && fe.Entity.Tags.TryGetValue(GameTag.ZONE, out int z) && z == (int)Zone.SECRET
+                        && fe.Entity.Tags.TryGetValue(GameTag.ZONE, out int z) && z == (int)EngineZone.SECRET
                         && activeQuestStage.Add(fe.Entity.Id))
                     {
                         playsDuringQuest[fe.Entity.Id] = new List<(int, int)>();
@@ -1630,7 +1630,7 @@ public sealed class FairBotState
                         foreach (int qid in activeQuestStage)
                             playsDuringQuest[qid].Add((frame.Source, occ));
                     }
-                    else if (tc.Tag == GameTag.ZONE && tc.Value == (int)Zone.SECRET && questIds.Contains(tc.EntityId))
+                    else if (tc.Tag == GameTag.ZONE && tc.Value == (int)EngineZone.SECRET && questIds.Contains(tc.EntityId))
                     {
                         if (activeQuestStage.Add(tc.EntityId))
                             playsDuringQuest[tc.EntityId] = new List<(int, int)>();
