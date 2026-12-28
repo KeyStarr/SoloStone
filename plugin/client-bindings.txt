@@ -663,6 +663,7 @@ F	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary	m_itemData	*
 F	Assembly-CSharp	Hearthstone.UI.StateActionImplementation	<StateAction>k__BackingField	*
 F	Assembly-CSharp	Hearthstone.UI.VisualController	m_stateCollection	*
 F	Assembly-CSharp	Hearthstone.UI.WeakAssetReference	AssetString	System.String
+F	Assembly-CSharp	Hearthstone.UI.WidgetInstance	m_widgetTemplate	*
 F	Assembly-CSharp	HeroPickerButton	m_heroClassIcon	UnityEngine.GameObject
 F	Assembly-CSharp	HistoryItem	m_mainCardActor	Actor
 F	Assembly-CSharp	HistoryItemInitInfo	m_entity	Entity
@@ -768,7 +769,6 @@ F	Assembly-CSharp	PackOpeningDirector	m_massPackOpeningSummary	*
 F	Assembly-CSharp	PegUI	m_UICams	*
 F	Assembly-CSharp	PegUI	m_dragToleranceDpiAdjustmentFactor	*
 F	Assembly-CSharp	PlatformDependentValue`1	resolved	*
-F	Assembly-CSharp	PlatformDependentValue`1	result	*
 F	Assembly-CSharp	PlatformSettings	s_input	InputCategory
 F	Assembly-CSharp	PlatformSettings	s_os	OSCategory
 F	Assembly-CSharp	PlatformSettings	s_screen	ScreenCategory
@@ -1152,6 +1152,7 @@ M	Assembly-CSharp	ArenaLandingPageManager	ToggleUndergroundState	*
 M	Assembly-CSharp	ArenaLandingPageManager	UpdateArenaRatingValues	*
 M	Assembly-CSharp	ArenaModeToggleButton	DetermineStartingState	*
 M	Assembly-CSharp	AssetLoader	Get	*
+M	Assembly-CSharp	AssetLoader	GetRuntimeAssetVariant	*
 M	Assembly-CSharp	AssetLoader	InstantiatePrefab	*
 M	Assembly-CSharp	AssetLoader	IsRuntimeAssetVariantAvailable	*
 M	Assembly-CSharp	AssetLoader	LoadAsset	*
@@ -2411,7 +2412,6 @@ M	Assembly-CSharp	Hearthstone.UI.PopupRoot	ApplyPopupRendering	(UnityEngine.Tran
 M	Assembly-CSharp	Hearthstone.UI.PopupRoot	ApplyPopupRendering	*
 M	Assembly-CSharp	Hearthstone.UI.PopupRoot	get_IsEnabled	System.Boolean()
 M	Assembly-CSharp	Hearthstone.UI.PopupRoot	get_PopupCamera	UnityEngine.Camera()
-M	Assembly-CSharp	Hearthstone.UI.PrefabInstance	LoadPrefab	(Hearthstone.UI.WeakAssetReference,System.Boolean)
 M	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary+ItemData	get_Name	System.String()
 M	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary+ItemData	get_Reference	System.String()
 M	Assembly-CSharp	Hearthstone.UI.StateAction	GetString	System.String(System.Int32)
@@ -4523,7 +4523,6 @@ T	Assembly-CSharp	Hearthstone.UI.IDataModel
 T	Assembly-CSharp	Hearthstone.UI.IDataModelProvider		
 T	Assembly-CSharp	Hearthstone.UI.PlaySoundClipStateAction		
 T	Assembly-CSharp	Hearthstone.UI.PopupRoot		
-T	Assembly-CSharp	Hearthstone.UI.PrefabInstance		
 T	Assembly-CSharp	Hearthstone.UI.Spawnable		
 T	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary		
 T	Assembly-CSharp	Hearthstone.UI.SpawnableLibrary+ItemData		

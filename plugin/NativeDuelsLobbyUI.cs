@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
 using BepInEx.Logging;
 using HarmonyLib;
 using Hearthstone.DataModels;
@@ -21,9 +24,9 @@ internal static class NativeDuelsLobbyUI
     private static int phoneFitRetries;
     private static Action onPlay;
     private static Action onBack;
-    private static readonly System.Reflection.FieldInfo PdvResolved = AccessTools.Field(typeof(PlatformDependentValue<bool>), "resolved");
-    private static readonly System.Reflection.FieldInfo PdvResult = AccessTools.Field(typeof(PlatformDependentValue<bool>), "result");
-    [ThreadStatic] private static bool forcingPcBanner;
+    private static readonly FieldInfo WidgetTemplateField = AccessTools.Field(typeof(WidgetInstance), "m_widgetTemplate");
+    private static FieldInfo assetRefGuidField;
+    private static volatile string lobbyBannerGuid;
 
     internal static bool IsOpen => widget != null;
     internal static GameObject RootObject => widget?.gameObject;
@@ -31,32 +34,36 @@ internal static class NativeDuelsLobbyUI
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
     {
         log = logger;
-        if (harmony == null || PdvResolved == null || PdvResult == null) return;
+        if (harmony == null || WidgetTemplateField == null) return;
+        MethodInfo getVariant = typeof(AssetLoader).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
+            .SingleOrDefault(m => m.Name == "GetRuntimeAssetVariant"
+                && m.GetParameters().Length == 3
+                && m.GetParameters()[0].ParameterType.Name == "AssetReference"
+                && m.GetParameters()[1].ParameterType.IsEnum
+                && m.GetParameters()[2].ParameterType == typeof(bool));
+        assetRefGuidField = getVariant != null ? AccessTools.Field(getVariant.GetParameters()[0].ParameterType, "guid") : null;
+        MethodInfo getOrCreate = AccessTools.Method(typeof(WidgetInstance), "GetOrCreatePrefabInstance", Type.EmptyTypes);
+        if (getVariant == null || assetRefGuidField == null || getOrCreate == null)
+        {
+            log?.LogWarning("DUELS lobby PC banner patch skipped: required method or field not found");
+            return;
+        }
+        MethodInfo transpiler = AccessTools.Method(typeof(NativeDuelsLobbyUI), nameof(ForcePcBannerVariant));
+        bool variantPatched = false;
         try
         {
-            var getOrCreate = AccessTools.Method(typeof(WidgetInstance), "GetOrCreatePrefabInstance", Type.EmptyTypes);
-            var loadPrefab = AccessTools.Method(typeof(PrefabInstance), "LoadPrefab",
-                new[] { typeof(WeakAssetReference), typeof(bool) });
-            if (getOrCreate != null && loadPrefab != null)
-            {
-                harmony.Patch(getOrCreate,
-                    prefix: new HarmonyMethod(typeof(NativeDuelsLobbyUI), nameof(BeforeBannerPrefab)),
-                    finalizer: new HarmonyMethod(typeof(NativeDuelsLobbyUI), nameof(AfterBannerPrefab)));
-                harmony.Patch(loadPrefab,
-                    prefix: new HarmonyMethod(typeof(NativeDuelsLobbyUI), nameof(ForceSyncBannerLoad)));
-            }
+            harmony.Patch(getVariant, transpiler: new HarmonyMethod(transpiler));
+            variantPatched = true;
+            harmony.Patch(getOrCreate, prefix: new HarmonyMethod(typeof(NativeDuelsLobbyUI), nameof(BeforeBannerPrefab)));
         }
         catch (Exception error)
         {
+            if (variantPatched)
+            {
+                try { harmony.Unpatch(getVariant, transpiler); } catch { }
+            }
             log?.LogWarning("DUELS lobby PC banner patch skipped: " + error.Message);
         }
-    }
-
-    private struct BannerScopeState
-    {
-        internal bool Active;
-        internal bool Resolved;
-        internal bool Result;
     }
 
     private static bool IsDescendantOfLobby(Transform target)
@@ -68,42 +75,61 @@ internal static class NativeDuelsLobbyUI
         return false;
     }
 
-    private static void BeforeBannerPrefab(WidgetInstance __instance, out BannerScopeState __state)
+    private static string ExtractAssetGuid(string assetString)
     {
-        __state = default(BannerScopeState);
+        if (string.IsNullOrWhiteSpace(assetString)) return null;
+        string trimmed = assetString.Trim();
+        int sep = trimmed.LastIndexOf(':');
+        return sep >= 0 ? trimmed.Substring(sep + 1).Trim() : trimmed;
+    }
+
+    private static void BeforeBannerPrefab(WidgetInstance __instance)
+    {
         if (!IsOpen || __instance == null || __instance.name != "PvPDungeonRunRankBanner"
             || !IsDescendantOfLobby(__instance.transform)) return;
-        var pdv = UniversalInputManager.UsePhoneUI;
-        if (pdv == null || !(bool)pdv) return;
-        __state = new BannerScopeState {
-            Active = true,
-            Resolved = (bool)PdvResolved.GetValue(pdv),
-            Result = (bool)PdvResult.GetValue(pdv),
-        };
-        PdvResolved.SetValue(pdv, true);
-        PdvResult.SetValue(pdv, false);
-        forcingPcBanner = true;
+        if (!UniversalInputManager.UsePhoneUI) return;
+        WeakAssetReference template = (WeakAssetReference)WidgetTemplateField.GetValue(__instance);
+        string guid = ExtractAssetGuid(template.AssetString);
+        if (!string.IsNullOrEmpty(guid))
+            lobbyBannerGuid = guid;
     }
 
-    private static Exception AfterBannerPrefab(Exception __exception, BannerScopeState __state)
+    private static IEnumerable<CodeInstruction> ForcePcBannerVariant(IEnumerable<CodeInstruction> instructions)
     {
-        if (__state.Active)
+        FieldInfo usePhoneField = AccessTools.Field(typeof(UniversalInputManager), "UsePhoneUI");
+        MethodInfo overrideMethod = AccessTools.Method(typeof(NativeDuelsLobbyUI), nameof(UsePhoneVariantFor));
+        if (usePhoneField == null || overrideMethod == null)
+            throw new InvalidOperationException("Missing UsePhoneUI field or UsePhoneVariantFor method");
+
+        var code = new List<CodeInstruction>(instructions);
+        int matches = 0;
+        for (int i = 0; i < code.Count - 1; i++)
         {
-            forcingPcBanner = false;
-            var pdv = UniversalInputManager.UsePhoneUI;
-            if (pdv != null)
+            if (code[i].opcode == OpCodes.Ldsfld
+                && code[i].operand is FieldInfo field && field == usePhoneField
+                && code[i + 1].opcode == OpCodes.Call
+                && code[i + 1].operand is MethodInfo method
+                && method.Name == "op_Implicit"
+                && method.DeclaringType == typeof(PlatformDependentValue<bool>))
             {
-                PdvResolved.SetValue(pdv, __state.Resolved);
-                PdvResult.SetValue(pdv, __state.Result);
+                code.Insert(i + 2, new CodeInstruction(OpCodes.Ldarg_1));
+                code.Insert(i + 3, new CodeInstruction(OpCodes.Call, overrideMethod));
+                matches++;
+                i += 3;
             }
         }
-        return __exception;
+        if (matches != 1)
+            throw new InvalidOperationException("Expected 1 UsePhoneUI read in AssetLoader.GetRuntimeAssetVariant, found " + matches);
+        return code;
     }
 
-    private static void ForceSyncBannerLoad(ref bool loadSynchronously)
+    private static bool UsePhoneVariantFor(bool usePhone, object assetRef)
     {
-        if (forcingPcBanner)
-            loadSynchronously = true;
+        if (!usePhone || assetRef == null) return usePhone;
+        string targetGuid = lobbyBannerGuid;
+        if (string.IsNullOrEmpty(targetGuid)) return true;
+        string guid = assetRefGuidField?.GetValue(assetRef) as string;
+        return !string.Equals(guid, targetGuid, StringComparison.OrdinalIgnoreCase);
     }
 
     internal static void Show(int bestWins, int casualRating, int paidRating, Action playCallback, Action backCallback)
@@ -144,7 +170,11 @@ internal static class NativeDuelsLobbyUI
 
     internal static void Update()
     {
-        if (widget == null) return;
+        if (widget == null)
+        {
+            if (lobbyBannerGuid != null) lobbyBannerGuid = null;
+            return;
+        }
         if (!NativeDuelsMode.IsDuelsAdventureActive || !SceneMgr.IsInitialized() || SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE)
         {
             Dismiss();
@@ -200,6 +230,7 @@ internal static class NativeDuelsLobbyUI
 
     internal static void Dismiss()
     {
+        lobbyBannerGuid = null;
         shown = false;
         wired = false;
         phoneFitted = false;
