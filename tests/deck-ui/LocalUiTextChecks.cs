@@ -409,6 +409,23 @@ internal static class LocalUiTextChecks
         check(threw && ReferenceEquals(skinFont, original) && !state.InScope,
             "OverlayFontState restores skin font and depth after exception");
 
+        // Setter mutation followed by throw (as GUISkin.set_font can throw in Apply/SetDefaultFont after writing m_Font).
+        bool throwOnApply = true, actionRan = false;
+        object seenAfterSetterThrow = null;
+        int setterCalls = 0;
+        state.WithFont("zhCN", () => fontA, f => ReferenceEquals(f, fontA) ? liveA : liveB, _ => true,
+            () => skinFont,
+            f =>
+            {
+                setterCalls++;
+                skinFont = f;
+                if (throwOnApply) { throwOnApply = false; throw new InvalidOperationException("apply failed"); }
+            },
+            () => { actionRan = true; seenAfterSetterThrow = skinFont; });
+        check(actionRan && setterCalls == 2 && ReferenceEquals(seenAfterSetterThrow, original)
+            && ReferenceEquals(skinFont, original) && !state.InScope,
+            "OverlayFontState restores skin font immediately if setter mutates then throws");
+
         // Destroyed-font recovery: drop dead font, handle null/throwing/non-dynamic fallbacks, then advance version.
         liveA = false;
         check(state.Version("zhCN", () => null, f => ReferenceEquals(f, fontA) ? liveA : liveB, _ => true, true) == 0,

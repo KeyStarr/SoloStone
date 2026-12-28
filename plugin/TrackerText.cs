@@ -94,7 +94,7 @@ internal sealed class OverlayFontState
     internal void WithFont(string locale, Func<object> fetch, Func<object, bool> isLive, Func<object, bool> isDynamic,
         Func<object> getSkinFont, Action<object> setSkinFont, Action action)
     {
-        bool applied = false;
+        bool restore = false;
         object previous = null;
         if (depth == 0 && getSkinFont != null && setSkinFont != null
             && Version(locale, fetch, isLive, isDynamic, true) > 0 && font != null)
@@ -104,18 +104,26 @@ internal sealed class OverlayFontState
                 previous = getSkinFont();
                 if (!ReferenceEquals(previous, font))
                 {
+                    restore = true;
                     setSkinFont(font);
-                    applied = true;
                 }
             }
-            catch (Exception) { applied = false; }
+            catch (Exception)
+            {
+                if (restore)
+                {
+                    restore = false;
+                    try { setSkinFont(previous); }
+                    catch (Exception) { }
+                }
+            }
         }
         depth++;
         try { action(); }
         finally
         {
             depth--;
-            if (applied)
+            if (restore)
             {
                 try { setSkinFont(previous); }
                 catch (Exception) { }

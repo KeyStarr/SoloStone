@@ -2256,7 +2256,7 @@ using (var imgui = new PEReader(File.OpenRead(Path.Combine(gameReferences, "Unit
             .GetMethods().Select(imguiMetadata.GetMethodDefinition)
             .SingleOrDefault(m => imguiMetadata.GetString(m.Name) == accessor);
         if (method.Equals(default(MethodDefinition)) || method.RelativeVirtualAddress == 0
-            || (method.Attributes & MethodAttributes.Public) == 0)
+            || (method.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public)
             failures.Add("UnityEngine.GUISkin." + accessor + " must be a public method with a body for CJK/Thai IMGUI font borrowing");
     }
 }

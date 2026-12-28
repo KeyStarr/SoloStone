@@ -58,6 +58,11 @@ internal static class MatchOverlay
     {
         content.text = text;
         if (fontState.InScope || !TrackerText.NeedsClientFont(LocalNativeText.ClientLocale())) return style.CalcSize(content);
+        return MeasureLocalized(style);
+    }
+
+    private static Vector2 MeasureLocalized(GUIStyle style)
+    {
         Vector2 size = Vector2.zero;
         WithLocalizedFont(() => size = style.CalcSize(content));
         return size;
@@ -68,11 +73,14 @@ internal static class MatchOverlay
     {
         if (!fontState.InScope && TrackerText.NeedsClientFont(LocalNativeText.ClientLocale()))
         {
-            WithLocalizedFont(() => DrawText(area, text, style, align));
+            TextLocalized(area, text, style, align);
             return;
         }
         DrawText(area, text, style, align);
     }
+
+    private static void TextLocalized(Rect area, string text, GUIStyle style, Align align) =>
+        WithLocalizedFont(() => DrawText(area, text, style, align));
 
     private static void DrawText(Rect area, string text, GUIStyle style, Align align)
     {
