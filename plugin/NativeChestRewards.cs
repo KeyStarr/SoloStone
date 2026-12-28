@@ -105,7 +105,7 @@ internal static class NativeChestRewards
         { Hide("chest bounds unknown"); return; }
 
         var obstacles = GatherObstacles(tray, phone);
-        var fallbackObstacles = GatherFallbackObstacles(tray, display, phone);
+        var fallbackObstacles = GatherFallbackObstacles(tray, display);
         DeckRect? target = ChestRewardsLayout.Place(ToDeckRect(chestRect), Screen.width, Screen.height, obstacles, out int step, fallbackObstacles);
         if (!target.HasValue)
         {
@@ -261,6 +261,7 @@ internal static class NativeChestRewards
             if (display == null || !display.gameObject.activeInHierarchy) return;
             if (DesiredHiddenField?.GetValue(display) is bool hidden && hidden) return;
             if (IsShowingRewardsList(display)) return;
+            if (!ReferenceEquals(expectedWidget, RewardsContainerField?.GetValue(display))) return;
 
             clicked.gameObject.SetActive(false);
 #if !SOLOSTONE_RELEASE
@@ -344,17 +345,13 @@ internal static class NativeChestRewards
 
     // Decorative/3D widgets whose bounds can extend slightly past their visual edge:
     // excluded from slot 1 (anchored inside the chest's own caption band), enforced on fallback slots 2..5.
-    private static List<DeckRect> GatherFallbackObstacles(DeckPickerTrayDisplay tray, RankedPlayDisplay display, bool phone)
+    private static List<DeckRect> GatherFallbackObstacles(DeckPickerTrayDisplay tray, RankedPlayDisplay display)
     {
         var list = new List<DeckRect>();
-        object[] targets = phone
-            ? new object[] {
-                RankedMedalField?.GetValue(display),
-                HeroActorField?.GetValue(tray) }
-            : new object[] {
-                RankedMedalField?.GetValue(display),
-                HeroActorField?.GetValue(tray),
-                PowerField?.GetValue(tray) };
+        object[] targets = {
+            RankedMedalField?.GetValue(display),
+            HeroActorField?.GetValue(tray),
+            PowerField?.GetValue(tray) };
         foreach (object item in targets)
         {
             GameObject go = item as GameObject ?? (item as Component)?.gameObject;

@@ -357,6 +357,11 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1920x1080", 1.5f) })
         && Math.Abs((pSlot1.Value.X + pSlot1.Value.Width / 2f) - (pChest.X + pChest.Width / 2f)) < .01f
         && pSlot1.Value.Width * .94f <= pChest.Width,
         "Phone 1280x800 centers slot 1 inside chest width despite inflated medal fallback obstacle");
+    var pBlock1 = new DeckRect(pChest.X + pChest.Width * .25f, pSlot1!.Value.Y, pChest.Width * .5f, 4f);
+    var pBelow = new DeckRect(pChest.X, pChest.Y - 40f, pChest.Width, 38f); // hero power blocking slot 2
+    var pFallback = ChestRewardsLayout.Place(pChest, 1280, 800, new[] { pBlock1, pBack, pPlay }, out int pGotFb, new[] { pBelow });
+    Check(pFallback.HasValue && pGotFb != 1 && pGotFb != 2 && !OptionsPaceLayout.Overlap(pFallback.Value, pBelow),
+        "Phone fallback slots skip hero power fallback obstacle");
 }
 
 // Phone picker screenshot at 1280x720, with the selected deck panel open.
