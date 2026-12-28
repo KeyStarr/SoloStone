@@ -35,32 +35,43 @@ internal static class NativeDuelsLobbyUI
     {
         log = logger;
         if (harmony == null || WidgetTemplateField == null) return;
-        MethodInfo getVariant = typeof(AssetLoader).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
-            .SingleOrDefault(m => m.Name == "GetRuntimeAssetVariant"
-                && m.GetParameters().Length == 3
-                && m.GetParameters()[0].ParameterType.Name == "AssetReference"
-                && m.GetParameters()[1].ParameterType.IsEnum
-                && m.GetParameters()[2].ParameterType == typeof(bool));
-        assetRefGuidField = getVariant != null ? AccessTools.Field(getVariant.GetParameters()[0].ParameterType, "guid") : null;
-        MethodInfo getOrCreate = AccessTools.Method(typeof(WidgetInstance), "GetOrCreatePrefabInstance", Type.EmptyTypes);
-        if (getVariant == null || assetRefGuidField == null || getOrCreate == null)
-        {
-            log?.LogWarning("DUELS lobby PC banner patch skipped: required method or field not found");
-            return;
-        }
+        MethodInfo getVariant = null;
+        MethodInfo getOrCreate = null;
         MethodInfo transpiler = AccessTools.Method(typeof(NativeDuelsLobbyUI), nameof(ForcePcBannerVariant));
-        bool variantPatched = false;
+        MethodInfo prefix = AccessTools.Method(typeof(NativeDuelsLobbyUI), nameof(BeforeBannerPrefab));
+        bool attemptedVariant = false;
+        bool attemptedGetOrCreate = false;
         try
         {
+            getVariant = typeof(AssetLoader).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
+                .SingleOrDefault(m => m.Name == "GetRuntimeAssetVariant"
+                    && m.GetParameters().Length == 3
+                    && m.GetParameters()[0].ParameterType.FullName == "AssetReference"
+                    && m.GetParameters()[1].ParameterType.FullName == "Hearthstone.AssetVariantTags+Quality"
+                    && m.GetParameters()[2].ParameterType == typeof(bool));
+            assetRefGuidField = getVariant != null ? AccessTools.Field(getVariant.GetParameters()[0].ParameterType, "guid") : null;
+            getOrCreate = AccessTools.Method(typeof(WidgetInstance), "GetOrCreatePrefabInstance", Type.EmptyTypes);
+            if (getVariant == null || assetRefGuidField == null || getOrCreate == null || transpiler == null || prefix == null)
+            {
+                log?.LogWarning("DUELS lobby PC banner patch skipped: required method or field not found");
+                return;
+            }
+            attemptedVariant = true;
             harmony.Patch(getVariant, transpiler: new HarmonyMethod(transpiler));
-            variantPatched = true;
-            harmony.Patch(getOrCreate, prefix: new HarmonyMethod(typeof(NativeDuelsLobbyUI), nameof(BeforeBannerPrefab)));
+            attemptedGetOrCreate = true;
+            harmony.Patch(getOrCreate, prefix: new HarmonyMethod(prefix));
         }
         catch (Exception error)
         {
-            if (variantPatched)
+            if (attemptedGetOrCreate && getOrCreate != null && prefix != null)
             {
-                try { harmony.Unpatch(getVariant, transpiler); } catch { }
+                try { harmony.Unpatch(getOrCreate, prefix); }
+                catch (Exception unpatchError) { log?.LogWarning("DUELS lobby PC banner prefix rollback failed: " + unpatchError.Message); }
+            }
+            if (attemptedVariant && getVariant != null && transpiler != null)
+            {
+                try { harmony.Unpatch(getVariant, transpiler); }
+                catch (Exception unpatchError) { log?.LogWarning("DUELS lobby PC banner transpiler rollback failed: " + unpatchError.Message); }
             }
             log?.LogWarning("DUELS lobby PC banner patch skipped: " + error.Message);
         }

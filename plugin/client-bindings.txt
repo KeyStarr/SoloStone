@@ -1152,7 +1152,7 @@ M	Assembly-CSharp	ArenaLandingPageManager	ToggleUndergroundState	*
 M	Assembly-CSharp	ArenaLandingPageManager	UpdateArenaRatingValues	*
 M	Assembly-CSharp	ArenaModeToggleButton	DetermineStartingState	*
 M	Assembly-CSharp	AssetLoader	Get	*
-M	Assembly-CSharp	AssetLoader	GetRuntimeAssetVariant	*
+M	Assembly-CSharp	AssetLoader	GetRuntimeAssetVariant	(AssetReference,Hearthstone.AssetVariantTags+Quality,System.Boolean)
 M	Assembly-CSharp	AssetLoader	InstantiatePrefab	*
 M	Assembly-CSharp	AssetLoader	IsRuntimeAssetVariantAvailable	*
 M	Assembly-CSharp	AssetLoader	LoadAsset	*

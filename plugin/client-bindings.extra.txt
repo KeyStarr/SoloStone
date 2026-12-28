@@ -779,7 +779,7 @@ site NativeDuelsDeck.PatchAllOverloads | Patch | (target not known from the IL) 
 site NativeDuelsDeck.Close | Method | (unknown type) # Remove(long) on CollectionManager.m_decks and m_baseDecks maps
 site NativeDuelsDeck.HideCraftingButtonsInDuels | Property | (unknown type) # UberText.Text on CraftingUI.m_soulboundTitle and m_soulboundDesc (outside references/game)
 site NativeDuelsDeck.PutDeckMap | Method | (unknown type) # set_Item on CollectionManager.m_decks and m_baseDecks maps
-row M AssetLoader GetRuntimeAssetVariant # NativeDuelsLobbyUI.Initialize overrides UsePhoneUI only for the Duels lobby PC rank banner
+row M AssetLoader GetRuntimeAssetVariant (AssetReference,Hearthstone.AssetVariantTags+Quality,System.Boolean) # NativeDuelsLobbyUI.Initialize overrides UsePhoneUI only for the Duels lobby PC rank banner
 site NativeDuelsLobbyUI.Initialize | Enumerate | AssetLoader.(members chosen at run time) # row above: 3-argument GetRuntimeAssetVariant overload
 site NativeDuelsLobbyUI.Initialize | Field | (unknown type) # AssetReference.guid (outside references/game); identifies the lobby rank banner asset
 site NativeDuelsLobbyUI.Initialize | Patch | (target not known from the IL) # transpiles AssetLoader.GetRuntimeAssetVariant and prefixes WidgetInstance.GetOrCreatePrefabInstance
