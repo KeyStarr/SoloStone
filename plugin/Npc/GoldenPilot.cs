@@ -60,9 +60,10 @@ public sealed class GoldenPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
         Plan = plan ?? DeckPlans.ForId(profile.PlanId) ?? throw new ArgumentException("Unknown deck plan.");
         this.mulligan = mulligan;
         Options = new DriverOptions { Rewind = KeepRewind, FairViewFactory = (game, owner, seed, style) => {
+            var fallbackEval = DeckPlanEvaluator.ForFallback(Plan, Profile);
             var fairOptions = new FairOptions {
                 RemoveOpponentSecrets = true, ShowOwnCarriedCards = Profile.Fixes.On("carried-cards"), ShowPublicCaptures = Profile.Fixes.On("death-value") && Profile.Fixes.On("death-held"),
-                FallbackEvaluator = DeckPlanEvaluator.ForFallback(Plan, Profile),
+                FallbackEvaluator = fallbackEval,
 #if ENGINE_SOURCE
                 TrackOwnDeck = true, MaterializeOwnDeckTriggers = true, Observations = deckObservations
 #endif
@@ -89,6 +90,11 @@ public sealed class GoldenPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
                 }
             }
             factoryInputs = new GoldenPublicInputs(played, source, offers);
+            if (fallbackEval != null)
+            {
+                fallbackEval.SetOpponentEvidence(factoryView.ReplyClass, played);
+                if (fallbackEval.TriggerValue) fallbackEval.SetTriggerEvidence(factoryView.OwnEvidence, factoryView.OpponentEvidence);
+            }
 #endif
             return factoryView;
         }};

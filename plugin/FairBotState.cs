@@ -1460,42 +1460,88 @@ public sealed class FairBotState
     };
     private static readonly int[] MageQuestSchools = { 2, 3, 1 }; // Fire, Frost, Arcane (StormwindModules).
     // Rebuild publicly observable opponent quest tracking strictly from qualifying projected fair-history events
-    // anchored to public PowerHistory PLAY->QUEST_PROGRESS transitions (same public wire-protocol pattern as
-    // PublicHandKnowledge.QuestRewards). Never reads hidden entity names/tags, countered plays, or repeat casts.
+    // anchored to public PowerHistory PLAY/resumed-POWER -> QUEST_PROGRESS transitions (same public wire-protocol
+    // pattern as PublicHandKnowledge.QuestRewards). Never reads hidden entity names/tags, countered plays/minions,
+    // or non-player repeat casts, and aligns bounced/replayed entities by exact occurrence index.
     private static void ReconstructPublicOpponentQuestProgress(EngineGame source, EngineGame copy, EngineController opp)
     {
         var quests = opp.SecretZone.ModernQuests;
         if (quests == null || quests.Count == 0) return;
         var completedPlays = new HashSet<long>(copy.HistoryFacts.Query.Events<CardPlayCompletedFact>()
             .Where(f => f.ControllerId == opp.Id).Select(f => f.PlayId));
-        var plays = copy.HistoryFacts.Query.Events<CardPlayedFact>()
-            .Where(f => f.ControllerId == opp.Id && completedPlays.Contains(f.PlayId)).ToArray();
+        var summonedPlayIds = new HashSet<long>(copy.HistoryFacts.Query.Events<MinionSummonedFact>()
+            .Where(f => f.ControllerId == opp.Id && f.FromPlayId > 0).Select(f => f.FromPlayId));
+        var magneticCreatorIds = new HashSet<int>();
+        foreach (var ench in copy.IdEntityDic.Values.OfType<Enchantment>())
+        {
+            if (ench.Controller != opp) continue;
+            int creatorId = ench[GameTag.CREATOR] > 0 ? ench[GameTag.CREATOR] : (ench.Creator?.Id ?? 0);
+            if (creatorId > 0) magneticCreatorIds.Add(creatorId);
+        }
+        var counteredSpellEntities = new HashSet<int>(copy.HistoryFacts.Query.Events<SpellCounteredFact>()
+            .Where(f => f.CasterControllerId == opp.Id).Select(f => f.SpellEntityId));
+        var allPlays = copy.HistoryFacts.Query.Events<CardPlayedFact>()
+            .Where(f => f.ControllerId == opp.Id).ToArray();
         var castStarts = copy.HistoryFacts.Query.Events<SpellCastFact>()
             .Where(f => f.ControllerId == opp.Id && f.Outcome == HistoryCastOutcome.Started)
             .GroupBy(f => f.CastId).ToDictionary(g => g.Key, g => g.First().Sequence);
-        var casts = copy.HistoryFacts.Query.Events<SpellCastFact>()
-            .Where(f => f.ControllerId == opp.Id && f.Outcome == HistoryCastOutcome.Completed && f.CasterKind == HistoryCastKind.Player).ToArray();
+        var allPlayerCasts = copy.HistoryFacts.Query.Events<SpellCastFact>()
+            .Where(f => f.ControllerId == opp.Id && f.CasterKind == HistoryCastKind.Player && f.Outcome != HistoryCastOutcome.Started).ToArray();
+        var completedCastsByEntity = new HashSet<int>(allPlayerCasts
+            .Where(f => f.Outcome == HistoryCastOutcome.Completed).Select(f => f.EntityId));
 
-        // Map each quest entity ID -> sequence of public PLAY source entity IDs that increased QUEST_PROGRESS.
+        bool IsQualifyingPlay(CardPlayedFact play)
+        {
+            if (play == null || !completedPlays.Contains(play.PlayId)) return false;
+            if (play.CardType == CardType.MINION)
+            {
+                if (summonedPlayIds.Contains(play.PlayId)) return true;
+                return play.DefinitionKnown && Cards.FromAssetId(play.DbfId)[GameTag.MODULAR] != 0
+                    && magneticCreatorIds.Contains(play.EntityId);
+            }
+            if (play.CardType == CardType.SPELL && counteredSpellEntities.Contains(play.EntityId)
+                && !completedCastsByEntity.Contains(play.EntityId))
+                return false;
+            return true;
+        }
+
+        // Map each quest entity ID -> sequence of public (Source, Occurrence) PLAY triggers (including resumed
+        // suspended DecisionBattlecry POWER blocks per DecisionBattlecry.cs:89) that raised QUEST_PROGRESS.
         var questIds = new HashSet<int>(quests.Where(q => q.QuestProgress > 0).Select(q => q.Id));
-        var progressSources = new Dictionary<int, List<int>>();
+        var progressTriggers = new Dictionary<int, List<(int Source, int Occurrence)>>();
         var lastProgress = new Dictionary<int, int>();
         var fullPackets = source?.PowerHistory?.Full;
         if (fullPackets != null)
         {
-            var playStack = new Stack<int>();
-            var isPlayBlock = new Stack<bool>();
+            var playOcc = new Dictionary<int, int>();
+            var playStack = new Stack<(int Source, int Occurrence)>();
+            var isPlayOrResume = new Stack<bool>();
             foreach (var packet in fullPackets)
             {
                 if (packet is SabberStoneCore.Kettle.PowerHistoryBlockStart bs)
                 {
-                    bool isPlay = bs.BlockType == BlockType.PLAY;
-                    isPlayBlock.Push(isPlay);
-                    if (isPlay) playStack.Push(bs.Source);
+                    if (bs.BlockType == BlockType.PLAY)
+                    {
+                        int occ = playOcc.TryGetValue(bs.Source, out int n) ? n : 0;
+                        playOcc[bs.Source] = occ + 1;
+                        playStack.Push((bs.Source, occ));
+                        isPlayOrResume.Push(true);
+                    }
+                    else if (bs.BlockType == BlockType.POWER && playStack.Count == 0
+                        && playOcc.TryGetValue(bs.Source, out int prevOcc) && prevOcc > 0)
+                    {
+                        // Resumed suspended DecisionBattlecry emits a top-level POWER block for the original play source.
+                        playStack.Push((bs.Source, prevOcc - 1));
+                        isPlayOrResume.Push(true);
+                    }
+                    else
+                    {
+                        isPlayOrResume.Push(false);
+                    }
                 }
                 else if (packet is SabberStoneCore.Kettle.PowerHistoryBlockEnd)
                 {
-                    if (isPlayBlock.Count > 0 && isPlayBlock.Pop() && playStack.Count > 0)
+                    if (isPlayOrResume.Count > 0 && isPlayOrResume.Pop() && playStack.Count > 0)
                         playStack.Pop();
                 }
                 else if (packet is SabberStoneCore.Kettle.PowerHistoryTagChange tc
@@ -1505,25 +1551,38 @@ public sealed class FairBotState
                     if (tc.Value <= prev) continue;
                     lastProgress[tc.EntityId] = tc.Value;
                     if (playStack.Count == 0) continue;
-                    if (!progressSources.TryGetValue(tc.EntityId, out var list))
-                        progressSources[tc.EntityId] = list = new List<int>();
+                    if (!progressTriggers.TryGetValue(tc.EntityId, out var list))
+                        progressTriggers[tc.EntityId] = list = new List<(int, int)>();
                     list.Add(playStack.Peek());
                 }
             }
         }
 
-        // Index projected facts per entity ID as ordered queues so replayed/bounced entities consume in order.
-        Dictionary<int, Queue<CardPlayedFact>> PlayQueues() =>
-            plays.GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => new Queue<CardPlayedFact>(g));
-        Dictionary<int, Queue<SpellCastFact>> CastQueues() =>
-            casts.GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => new Queue<SpellCastFact>(g));
+        // Index all occurrences per entity ID so bounced/replayed cards resolve to their exact play/cast instance.
+        var playLists = allPlays.GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => g.ToList());
+        var castLists = allPlayerCasts.GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => g.ToList());
+        bool TryGetPlay(int entityId, int occ, out CardPlayedFact fact)
+        {
+            fact = null;
+            if (!playLists.TryGetValue(entityId, out var list) || occ < 0 || occ >= list.Count) return false;
+            fact = list[occ];
+            return IsQualifyingPlay(fact);
+        }
+        bool TryGetCast(int entityId, int occ, out SpellCastFact fact)
+        {
+            fact = null;
+            if (!castLists.TryGetValue(entityId, out var list) || occ < 0 || occ >= list.Count) return false;
+            fact = list[occ];
+            return fact.Outcome == HistoryCastOutcome.Completed;
+        }
+        bool HasInGraveyard(int dbfId) => opp.GraveyardZone.Any(c => c.Card.AssetId == dbfId);
 
         foreach (var q in quests)
         {
             if (q.QuestProgress <= 0) continue;
             string cid = q.Card.Id;
-            bool hasWireTriggers = progressSources.TryGetValue(q.Id, out var triggers) && triggers.Count > 0;
-            long fallbackStart = plays.LastOrDefault(f => f.EntityId == q.Id)?.Sequence ?? 0;
+            bool hasWireTriggers = progressTriggers.TryGetValue(q.Id, out var triggers) && triggers.Count > 0;
+            long fallbackStart = allPlays.LastOrDefault(f => f.EntityId == q.Id)?.Sequence ?? 0;
 
             if (cid == "TLC_229")
             {
@@ -1553,71 +1612,127 @@ public sealed class FairBotState
                 }
                 if (hasWireTriggers)
                 {
-                    var queues = PlayQueues();
-                    foreach (int src in triggers)
-                        if (queues.TryGetValue(src, out var queue) && queue.Count > 0) TryAdd(queue.Dequeue());
+                    foreach (var trig in triggers)
+                        if (TryGetPlay(trig.Source, trig.Occurrence, out var play)) TryAdd(play);
                 }
                 else
                 {
-                    foreach (var play in plays)
-                        if (play.Sequence > fallbackStart) TryAdd(play);
+                    foreach (var play in allPlays)
+                        if (play.Sequence > fallbackStart && IsQualifyingPlay(play)) TryAdd(play);
                 }
                 for (int i = 0; i < masks.Count; i++) q[(GameTag)(33060 + i)] = masks[i];
             }
             else if (cid == "SW_433" || cid == "SW_433t" || cid == "SW_433t2")
             {
-                int[] costs = cid == "SW_433" ? new[] { 2, 3, 4 } : cid == "SW_433t" ? new[] { 5, 6 } : new[] { 7, 8 };
+                int targetStage = cid == "SW_433" ? 0 : cid == "SW_433t" ? 1 : 2;
+                int[][] stageCosts = { new[] { 2, 3, 4 }, new[] { 5, 6 }, new[] { 7, 8 } };
                 int mask = 0;
                 if (hasWireTriggers)
                 {
-                    var queues = PlayQueues();
-                    foreach (int src in triggers)
+                    foreach (var trig in triggers)
                     {
-                        if (!queues.TryGetValue(src, out var queue) || queue.Count == 0) continue;
-                        int idx = Array.IndexOf(costs, queue.Dequeue().PaidCost);
+                        if (!TryGetPlay(trig.Source, trig.Occurrence, out var play)) continue;
+                        int idx = Array.IndexOf(stageCosts[targetStage], play.PaidCost);
+                        if (idx >= 0) mask |= 1 << idx;
+                    }
+                }
+                else if (targetStage == 0)
+                {
+                    foreach (var play in allPlays)
+                    {
+                        if (play.Sequence <= fallbackStart || play.EntityId == q.Id || !IsQualifyingPlay(play)) continue;
+                        int idx = Array.IndexOf(stageCosts[0], play.PaidCost);
                         if (idx >= 0) mask |= 1 << idx;
                     }
                 }
                 else
                 {
-                    foreach (var play in plays)
+                    long stage1Start = allPlays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == 64349)?.Sequence ?? 0;
+                    if (stage1Start > 0)
                     {
-                        if (play.Sequence <= fallbackStart || play.EntityId == q.Id) continue;
-                        int idx = Array.IndexOf(costs, play.PaidCost);
-                        if (idx >= 0) mask |= 1 << idx;
+                        int stage = 0;
+                        foreach (var play in allPlays)
+                        {
+                            if (play.Sequence <= stage1Start || play.EntityId == q.Id || !IsQualifyingPlay(play)) continue;
+                            int idx = Array.IndexOf(stageCosts[stage], play.PaidCost);
+                            if (idx < 0) continue;
+                            mask |= 1 << idx;
+                            if (stage < targetStage && mask == (1 << stageCosts[stage].Length) - 1) { stage++; mask = 0; }
+                        }
+                        if (stage != targetStage) mask = 0;
+                    }
+                    else if (!HasInGraveyard(64349))
+                    {
+                        foreach (var play in allPlays)
+                        {
+                            if (play.EntityId == q.Id || !IsQualifyingPlay(play)) continue;
+                            int idx = Array.IndexOf(stageCosts[targetStage], play.PaidCost);
+                            if (idx >= 0) mask |= 1 << idx;
+                        }
                     }
                 }
                 if (mask != 0) q[(GameTag)33075] = mask;
             }
             else if (cid == "SW_450" || cid == "SW_450t" || cid == "SW_450t2")
             {
+                int targetStage = cid == "SW_450" ? 0 : cid == "SW_450t" ? 1 : 2;
                 int mask = 0;
                 if (hasWireTriggers)
                 {
-                    var queues = CastQueues();
-                    foreach (int src in triggers)
+                    foreach (var trig in triggers)
                     {
-                        if (!queues.TryGetValue(src, out var queue) || queue.Count == 0) continue;
-                        var cast = queue.Dequeue();
-                        if (!cast.DefinitionKnown) continue;
+                        if (!TryGetCast(trig.Source, trig.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
+                        int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                        if (idx >= 0) mask |= 1 << idx;
+                    }
+                }
+                else if (targetStage == 0)
+                {
+                    foreach (var cast in allPlayerCasts)
+                    {
+                        if (cast.Outcome != HistoryCastOutcome.Completed || !cast.DefinitionKnown) continue;
+                        long castSeq = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
+                        if (castSeq <= fallbackStart) continue;
                         int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
                         if (idx >= 0) mask |= 1 << idx;
                     }
                 }
                 else
                 {
-                    foreach (var cast in casts)
+                    long stage1Start = allPlays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == 64488)?.Sequence ?? 0;
+                    if (stage1Start > 0)
                     {
-                        long castSeq = castStarts.TryGetValue(cast.CastId, out long cs) ? cs : cast.Sequence;
-                        if (castSeq <= fallbackStart || !cast.DefinitionKnown) continue;
-                        int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
-                        if (idx >= 0) mask |= 1 << idx;
+                        var stageCasts = allPlayerCasts.Where(c => c.Outcome == HistoryCastOutcome.Completed
+                            && (castStarts.TryGetValue(c.CastId, out long cs) ? cs : c.Sequence) > stage1Start).ToArray();
+                        // Any hidden cast after Stage 1 started makes the stage boundary uncertain; omit conservatively.
+                        if (stageCasts.All(c => c.DefinitionKnown))
+                        {
+                            int stage = 0;
+                            foreach (var cast in stageCasts)
+                            {
+                                int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                                if (idx < 0) continue;
+                                mask |= 1 << idx;
+                                if (stage < targetStage && mask == 7) { stage++; mask = 0; }
+                            }
+                            if (stage != targetStage) mask = 0;
+                        }
+                    }
+                    else if (!HasInGraveyard(64488))
+                    {
+                        foreach (var cast in allPlayerCasts)
+                        {
+                            if (cast.Outcome != HistoryCastOutcome.Completed || !cast.DefinitionKnown) continue;
+                            int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                            if (idx >= 0) mask |= 1 << idx;
+                        }
                     }
                 }
                 if (mask != 0) q[(GameTag)33075] = mask;
             }
             else if (cid == "SW_313" || cid == "SW_313t" || cid == "SW_313t2")
             {
+                int targetStage = cid == "SW_313" ? 0 : cid == "SW_313t" ? 1 : 2;
                 var seen = new List<int>(3);
                 void TryAdd(CardPlayedFact play)
                 {
@@ -1627,14 +1742,39 @@ public sealed class FairBotState
                 }
                 if (hasWireTriggers)
                 {
-                    var queues = PlayQueues();
-                    foreach (int src in triggers)
-                        if (queues.TryGetValue(src, out var queue) && queue.Count > 0) TryAdd(queue.Dequeue());
+                    foreach (var trig in triggers)
+                        if (TryGetPlay(trig.Source, trig.Occurrence, out var play)) TryAdd(play);
+                }
+                else if (targetStage == 0)
+                {
+                    foreach (var play in allPlays)
+                        if (play.Sequence > fallbackStart && IsQualifyingPlay(play)) TryAdd(play);
                 }
                 else
                 {
-                    foreach (var play in plays)
-                        if (play.Sequence > fallbackStart) TryAdd(play);
+                    long stage1Start = allPlays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == 64308)?.Sequence ?? 0;
+                    if (stage1Start > 0)
+                    {
+                        var stagePlays = allPlays.Where(p => p.Sequence > stage1Start && p.EntityId != q.Id && p.PaidCost == 1 && IsQualifyingPlay(p)).ToArray();
+                        // Any hidden 1-cost play after Stage 1 started makes the stage boundary uncertain; omit conservatively.
+                        if (stagePlays.All(p => p.DefinitionKnown))
+                        {
+                            int stage = 0;
+                            foreach (var play in stagePlays)
+                            {
+                                int identity = Cards.FromAssetId(play.DbfId).Identity;
+                                if (seen.Contains(identity)) continue;
+                                seen.Add(identity);
+                                if (stage < targetStage && seen.Count == 3) { stage++; seen.Clear(); }
+                            }
+                            if (stage != targetStage) seen.Clear();
+                        }
+                    }
+                    else if (!HasInGraveyard(64308))
+                    {
+                        foreach (var play in allPlays)
+                            if (IsQualifyingPlay(play)) TryAdd(play);
+                    }
                 }
                 for (int i = 0; i < seen.Count; i++) q[(GameTag)(33070 + i)] = seen[i];
             }

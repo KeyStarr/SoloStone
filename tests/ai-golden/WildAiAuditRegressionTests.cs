@@ -675,6 +675,77 @@ public static class WildAiAuditRegressionTests
             "drained-budget GoldenPilot with doomed-minions did not cast Nightmare on exhausted Yeti, got: " + dec.Action);
     }
 
+    public static void TestCloneExactQuestEdgeCasesAndSuspendedBattlecry()
+    {
+        var secretOpts = new FairOptions { RemoveOpponentSecrets = true };
+
+        // 1. Empty PowerHistory (CloneExact) after hidden Secret completed Stage 1: conservatively omits Stage 2 mask.
+        var gHidden = Fixture(CardClass.MAGE);
+        gHidden.Player2.BaseMana = 10; gHidden.Player2.UsedMana = 0; gHidden.CurrentPlayer = gHidden.Player2;
+        Check(gHidden.Process(PlayCardTask.Spell(gHidden.Player2, Entity.FromCard(gHidden.Player2, Cards.FromId("SW_450"), zone: gHidden.Player2.HandZone))), "play SW_450");
+        Check(gHidden.Process(PlayCardTask.SpellTarget(gHidden.Player2, Entity.FromCard(gHidden.Player2, Cards.FromId("CS2_029"), zone: gHidden.Player2.HandZone), gHidden.Player1.Hero)), "s1 Fire");
+        Check(gHidden.Process(PlayCardTask.SpellTarget(gHidden.Player2, Entity.FromCard(gHidden.Player2, Cards.FromId("CS2_024"), zone: gHidden.Player2.HandZone), gHidden.Player1.Hero)), "s1 Frost");
+        Check(gHidden.Process(PlayCardTask.Spell(gHidden.Player2, Entity.FromCard(gHidden.Player2, Cards.FromId("EX1_287"), zone: gHidden.Player2.HandZone))), "s1 hidden Arcane");
+        gHidden.Player2.BaseMana = 10; gHidden.Player2.UsedMana = 0;
+        Check(gHidden.Process(PlayCardTask.SpellTarget(gHidden.Player2, Entity.FromCard(gHidden.Player2, Cards.FromId("CS2_029"), zone: gHidden.Player2.HandZone), gHidden.Player1.Hero)), "s2 Fire");
+        var fairHiddenCloned = FairBotState.Create(gHidden.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        int hiddenMask = fairHiddenCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450t")[(GameTag)33075];
+        Check(hiddenMask == 0, $"CloneExact after hidden Secret Stage 1 omits uncertain SW_450t mask, got {hiddenMask}");
+
+        // 2. Empty PowerHistory (CloneExact) after countered minion (MAW_006 Objection!) still excludes countered minion.
+        var gCnt = Fixture(CardClass.SHAMAN);
+        gCnt.Player1.BaseMana = 10; gCnt.Player1.UsedMana = 0; gCnt.CurrentPlayer = gCnt.Player1;
+        var maw = Entity.FromCard(gCnt.Player1, Cards.FromId("MAW_006"), zone: gCnt.Player1.HandZone);
+        Check(gCnt.Process(PlayCardTask.Spell(gCnt.Player1, maw)), "cast MAW_006");
+        maw.IsExhausted = false;
+        gCnt.Player2.BaseMana = 10; gCnt.Player2.UsedMana = 0; gCnt.CurrentPlayer = gCnt.Player2;
+        Check(gCnt.Process(PlayCardTask.Spell(gCnt.Player2, Entity.FromCard(gCnt.Player2, Cards.FromId("TLC_229"), zone: gCnt.Player2.HandZone))), "play TLC_229");
+        Check(gCnt.Process(PlayCardTask.Minion(gCnt.Player2, Entity.FromCard(gCnt.Player2, Cards.FromId("CS2_172"), zone: gCnt.Player2.HandZone), 0)), "countered Beast");
+        Check(gCnt.Process(PlayCardTask.Minion(gCnt.Player2, Entity.FromCard(gCnt.Player2, Cards.FromId("EX1_506"), zone: gCnt.Player2.HandZone), 0)), "Murloc");
+        var fairCntCloned = FairBotState.Create(gCnt.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        int cntMask = fairCntCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229")[(GameTag)33060];
+        Check(cntMask == 32, $"CloneExact TLC_229 excludes countered Beast and keeps Murloc 32, got {cntMask}");
+
+        // 3. Magnetic minion attached to friendly Mech qualifies even through CloneExact (empty PowerHistory).
+        var gMag = Fixture(CardClass.SHAMAN);
+        gMag.Player2.BaseMana = 10; gMag.Player2.UsedMana = 0; gMag.CurrentPlayer = gMag.Player2;
+        Check(gMag.Process(PlayCardTask.Spell(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("TLC_229"), zone: gMag.Player2.HandZone))), "play TLC_229");
+        Check(gMag.Process(PlayCardTask.Minion(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("GVG_093"), zone: gMag.Player2.HandZone), 0)), "play Mech host");
+        Check(gMag.Process(PlayCardTask.Minion(gMag.Player2, Entity.FromCard(gMag.Player2, Cards.FromId("BOT_035"), zone: gMag.Player2.HandZone), 0)), "attach Magnetic Venomizer");
+        var fairMagCloned = FairBotState.Create(gMag.CloneExact(), 1, 7, DeckStyle.Tempo, secretOpts);
+        var qMag = fairMagCloned.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229");
+        Check(qMag[(GameTag)33060] != 0, "CloneExact TLC_229 preserves Magnetic Mech race mask");
+
+        // 4. Bounced minion replayed at different cost under SW_433 uses exact occurrence index (cost 3, not cost 2).
+        var gBounce = Fixture(CardClass.PRIEST);
+        gBounce.Player2.BaseMana = 10; gBounce.Player2.UsedMana = 0; gBounce.CurrentPlayer = gBounce.Player2;
+        var m = Entity.FromCard(gBounce.Player2, Cards.FromId("CS2_172"), zone: gBounce.Player2.HandZone); // 2-cost
+        Check(gBounce.Process(PlayCardTask.Minion(gBounce.Player2, m, 0)), "play 2-cost before quest");
+        gBounce.Player2.BoardZone.Remove((Minion)m);
+        gBounce.Player2.HandZone.Add(m);
+        m[GameTag.COST] = 3;
+        gBounce.Player2.BaseMana = 10; gBounce.Player2.UsedMana = 0;
+        Check(gBounce.Process(PlayCardTask.Spell(gBounce.Player2, Entity.FromCard(gBounce.Player2, Cards.FromId("SW_433"), zone: gBounce.Player2.HandZone))), "play SW_433");
+        Check(gBounce.Process(PlayCardTask.Minion(gBounce.Player2, m, 0)), "replay same entity at 3-cost");
+        var fairBounce = FairBotState.Create(gBounce, 1, 7, DeckStyle.Tempo, secretOpts);
+        int bounceMask = fairBounce.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(bounceMask == 2, $"bounced minion replayed at cost 3 gives SW_433 mask 2, got {bounceMask}");
+
+        // 5. Suspended Battlecry (Zephrys 2-cost) followed by normal 3-cost play preserves BOTH bits (mask 3).
+        var gSusp = Fixture(CardClass.PRIEST);
+        gSusp.Player2.BaseMana = 10; gSusp.Player2.UsedMana = 0; gSusp.CurrentPlayer = gSusp.Player2;
+        Entity.FromCard(gSusp.Player2, Cards.FromId("CS2_182"), zone: gSusp.Player2.DeckZone); // singleton deck for Zephrys
+        Check(gSusp.Process(PlayCardTask.Spell(gSusp.Player2, Entity.FromCard(gSusp.Player2, Cards.FromId("SW_433"), zone: gSusp.Player2.HandZone))), "play SW_433");
+        var zeph = Entity.FromCard(gSusp.Player2, Cards.FromId("ULD_003"), zone: gSusp.Player2.HandZone);
+        Check(gSusp.Process(PlayCardTask.Minion(gSusp.Player2, zeph, 0)), "play Zephrys (2m)");
+        if (gSusp.Player2.Choice != null)
+            Check(gSusp.Process(ChooseTask.Pick(gSusp.Player2, gSusp.Player2.Choice.Choices[0])), "pick Zephrys wish");
+        Check(gSusp.Process(PlayCardTask.Minion(gSusp.Player2, Entity.FromCard(gSusp.Player2, Cards.FromId("CS2_122"), zone: gSusp.Player2.HandZone), 0)), "play 3m Raid Leader");
+        var fairSusp = FairBotState.Create(gSusp, 1, 7, DeckStyle.Tempo, secretOpts);
+        int suspMask = fairSusp.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(suspMask == 3, $"suspended Zephrys (2m) + normal 3m gives SW_433 mask 3, got {suspMask}");
+    }
+
     public static void TestExhaustedLiveRunnerUsesBoundedFallbackWithoutUnbudgetedSims()
     {
         var baseProfile = NpcCatalog.All[0];
@@ -685,17 +756,16 @@ public static class WildAiAuditRegressionTests
 
         GoldenDecision RunPosition(Game g)
         {
-            var view = View(g);
             var pilot = new GoldenPilot(profile);
+            var view = pilot.Options.FairViewFactory(g, 1, 71, DeckStyle.Tempo);
             double now = 0; GoldenDecision result = null;
             NpcTurnRunner runner = null;
             runner = new NpcTurnRunner(profile, "exhausted-live", () => now += 35,
                 () => result == null, () => new GoldenContext(g.Turn, 1, 71, profile),
                 ctx => pilot.Begin(view, ctx),
                 reason => {
-                    var job = new BoundedFallbackJob(view, view.Actions, evaluator: new DeckPlanEvaluator(pilot.Plan, profile.Budget.Brain) { DeathFixes = profile.Fixes });
-                    while (!job.IsDone && runner.SpendFallbackNode()) job.StepNode();
-                    return new GoldenDecision(job.Result, 0, job.Nodes, 1, "Clock", reason, job.Compared);
+                    var chosen = BotDriver.BoundedFallback(view, view.Actions, () => runner.SpendFallbackNode());
+                    return new GoldenDecision(chosen, 0, 0, 1, "Clock", reason, null, "fallback");
                 },
                 made => result = made, () => true);
             runner.Start();
