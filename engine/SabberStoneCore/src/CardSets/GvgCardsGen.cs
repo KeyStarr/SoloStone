@@ -686,7 +686,7 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.DEATH)
 				{
 					TriggerActivation = TriggerActivation.HAND,
-					TriggerSource = TriggerSource.FRIENDLY,
+					TriggerSource = TriggerSource.MINIONS,
 					SingleTask = new AddEnchantmentTask("GVG_063a", EntityType.SOURCE)
 				}
 			}));
@@ -2441,7 +2441,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.DEATH)
 				{
-					TriggerSource = TriggerSource.ENEMY,
+					TriggerSource = TriggerSource.OP_MINIONS,
 					SingleTask = new SummonTask("EX1_029")
 				}
 			}));

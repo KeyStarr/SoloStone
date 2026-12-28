@@ -1192,7 +1192,7 @@ namespace SabberStoneCore.CardSets.Standard
 					.SetTask(ComplexTask.Create(
 						new CopyTask(EntityType.TARGET, Zone.DECK, addToStack: true),
 						new AddEnchantmentTask("TRL_502e", EntityType.STACK)))
-					.SetSource(TriggerSource.FRIENDLY)
+					.SetSource(TriggerSource.MINIONS)
 					.GetTrigger())
 			}));
 
@@ -1862,7 +1862,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = TriggerLibrary.SpiritTrigger(TriggerBuilder.Type(TriggerType.DEATH)
 					.SetTask(ComplexTask.BuffRandomMinion(EntityType.HAND, "TRL_251e"))
-					.SetSource(TriggerSource.FRIENDLY)
+					.SetSource(TriggerSource.MINIONS)
 					.GetTrigger())
 			}));
 
@@ -1918,7 +1918,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = TriggerBuilder.Type(TriggerType.DEATH)
 					.SetTask(new DamageTask(2, EntityType.OP_HERO))
-					.SetSource(TriggerSource.FRIENDLY)
+					.SetSource(TriggerSource.MINIONS)
 					.GetTrigger()
 			}));
 
