@@ -29,6 +29,10 @@ Security problems go to [SECURITY.md](SECURITY.md), not here.
    rules from `main`. The owner reviews changes to `.github/` and to the scanner files ([CODEOWNERS](CODEOWNERS)).
 5. A maintainer reviews it, and it is squash-merged into `main`.
 
+Commit under your own name and an email you are happy to have public, with no AI/LLM author identities,
+`Co-Authored-By:` or session trailers, or AI/LLM sign-off / "Generated with ..." footers in commits or pull request
+descriptions (see [docs/GIT.md](../docs/GIT.md)).
+
 Do not include Hearthstone files, libraries, art, sound or decompiled code, in any form. A pull request that does is
 closed, and the files must be removed from your branch history.
 

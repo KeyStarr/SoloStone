@@ -36,7 +36,9 @@ How SoloStone's branches and commits are named, and how a change gets into `main
   deadlocked on their own pull requests).
 - A pull request is **squash-merged**: one commit on `main` per pull request. The pull request title becomes the commit
   subject, so write it as a commit subject (below).
-- Commit under one identity per person, with an email that person is happy to have public.
+- Commit under one identity per person, with an email that person is happy to have public. Do not include AI/LLM author
+  identities, `Co-Authored-By:` or session trailers, or AI/LLM sign-off / "Generated with ..." footers in commits or pull
+  request descriptions.
 
 ## Commits
 

@@ -28,8 +28,9 @@ For people and coding agents alike. Be direct and brief.
 - Open a pull request. A maintainer reviews it, CI (`tests`, `scan`) must be green, and it is squash-merged.
   Run the scan before you push: `python3 tools/release_scan.py --source . --skip-git --allow-no-private-config --strict --trust-public-rules --public-rules tools/release_scan.public.json`.
 - Contributions to `plugin/` and `installer/` come with the permission in `LICENSE-ADDITIONAL-PERMISSION.md`; see [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
-- Commit under your own name and an email you are happy to have public. Never rewrite published history, force-push,
-  or skip the checks (`--no-verify`).
+- Commit under your own name and an email you are happy to have public. Do not include AI/LLM author identities,
+  `Co-Authored-By:` or session trailers, or AI/LLM sign-off / "Generated with ..." footers in commits or pull request
+  descriptions. Never rewrite published history, force-push, or skip the checks (`--no-verify`).
 
 ## Hard rules
 
