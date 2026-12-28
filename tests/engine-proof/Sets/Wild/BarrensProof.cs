@@ -599,6 +599,70 @@ internal static class BarrensProof
         int hp = g.Player2.Hero.Health;
         Play(g, chieftain, g.Player2.Hero);
         Check(g.Player2.Hero.Health == hp - 2, "BAR_040 deals 2 damage with another Murloc");
+
+        // BAR_848 Lilypad Lurker: transform an enemy minion into a Frog on the enemy's board.
+        {
+            var g848 = NewGame(p1: CardClass.SHAMAN);
+            Play(g848, PutInHand(g848.Player1, "CS2_042"), g848.Player2.Hero); // Fire Elemental
+            Check(g848.Player1.NumElementalsPlayedThisTurn > 0, "BAR_848 precondition: elemental played this turn");
+            var playedElemental = g848.Player1.BoardZone.FirstOrDefault(m => m.Card.Id == "CS2_042");
+            Check(playedElemental != null, "BAR_848 precondition: Fire Elemental on board");
+            playedElemental.Destroy();
+            g848.DeathProcessingAndAuraUpdate();
+            Check(g848.Player1.BoardZone.Count == 0, "BAR_848 precondition: board cleared so only Lurker remains");
+
+            g848.Process(EndTurnTask.Any(g848.Player1));
+            g848.Process(EndTurnTask.Any(g848.Player2));
+            g848.DeathProcessingAndAuraUpdate();
+            Check(g848.Player1.NumElementalsPlayedLastTurn > 0, "BAR_848 precondition: elemental played last turn");
+            g848.Player1.BaseMana = 10;
+            g848.Player1.UsedMana = 0;
+
+            var victim = Summon(g848.Player2, "CS2_182"); // 4/5
+            var attacker = Summon(g848.Player2, "CS2_120"); // 2/3
+            int victimId = victim.Id;
+            Play(g848, PutInHand(g848.Player1, "BAR_848"), victim);
+
+            Check(g848.Player1.BoardZone.Count == 1 && g848.Player1.BoardZone.Single().Card.Id == "BAR_848",
+                $"BAR_848 stays only on caster board (caster=[{string.Join(",", g848.Player1.BoardZone.Select(m => m.Card.Id))}])");
+            Check(!g848.Player1.BoardZone.Any(m => m.Card.Id == "hexfrog"), "BAR_848 does not spawn hexfrog on caster board");
+            var frog = g848.Player2.BoardZone.FirstOrDefault(m => m.Card.Id == "hexfrog");
+            Check(frog != null, "BAR_848 spawns hexfrog on opponent board");
+            Check(frog.AttackDamage == 0 && frog.Health == 1 && frog.HasTaunt, "BAR_848 frog is 0/1 Taunt");
+            Check(!g848.Player2.BoardZone.Any(m => m.Id == victimId), "BAR_848 removes original enemy minion from opponent board");
+            Check(g848.Player2.BoardZone.All(m => m.Zone.Type == Zone.PLAY),
+                $"BAR_848 leaves no SETASIDE ghost on opponent board (zones=[{string.Join(",", g848.Player2.BoardZone.Select(m => m.Card.Id + ":" + m.Zone.Type))}])");
+            Check(g848.Player2.BoardZone.Any(m => m.Id == attacker.Id), "BAR_848 leaves other enemy minion on opponent board");
+
+            g848.Process(EndTurnTask.Any(g848.Player1));
+            g848.DeathProcessingAndAuraUpdate();
+            Check(g848.CurrentPlayer == g848.Player2, "BAR_848 test: opponent's turn after ending");
+            var options = g848.Player2.Options().ToArray();
+            var invalidAttacks = options.Where(t =>
+            {
+                if (t.PlayerTaskType != PlayerTaskType.MINION_ATTACK && t.PlayerTaskType != PlayerTaskType.HERO_ATTACK)
+                    return false;
+                if (!(t.Source is ICharacter sourceChar) || !sourceChar.CanAttack)
+                    return true;
+                // Heroes have no Zone (null by design); only minion targets must be in PLAY.
+                if (t.Target is Minion targetMinion && (targetMinion.Zone == null || targetMinion.Zone.Type != Zone.PLAY))
+                    return true;
+                return t.Source is Minion sourceMinion && (sourceMinion.Zone == null || sourceMinion.Zone.Type != Zone.PLAY);
+            }).ToArray();
+            Check(invalidAttacks.Length == 0,
+                $"BAR_848 opponent Options() has no invalid attacks ({string.Join(";", invalidAttacks.Select(t => t.ToString()))})");
+            Check(!options.Any(t => t.Source?.Id == victimId || t.Target?.Id == victimId),
+                "BAR_848 opponent Options() does not reference transformed minion");
+            Check(!options.Any(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK && t.Source?.Id == frog.Id),
+                "BAR_848 opponent Options() offers no attack from 0-attack frog");
+
+            var legalAttack = options.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK
+                    && t.Source?.Id == attacker.Id && t.Target?.Id == g848.Player1.Hero.Id)
+                ?? options.FirstOrDefault(t => t.PlayerTaskType == PlayerTaskType.MINION_ATTACK && t.Source?.Id == attacker.Id);
+            Check(legalAttack != null, "BAR_848 opponent Options() offers attack from other enemy minion");
+            Check(g848.Process(legalAttack), "BAR_848 opponent's legal attack executes cleanly");
+            g848.DeathProcessingAndAuraUpdate();
+        }
     }
 
     private static void TestWarlockCards()
