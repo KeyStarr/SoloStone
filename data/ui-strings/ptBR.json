@@ -90,6 +90,7 @@
   "pace.summary.retail": "0,4x recompensas e EXP: perto do jogo atual com cerca de 2 h/dia.",
   "pace.summary.standard-2x": "Escalada estilo atual, 2x recompensas e EXP de classe.",
   "pace.tip": "{0}\nEstimativa: um deck meta específico comprado na loja por um novato (mediana).\nInclui taxa de receita e cópias Essenciais bloqueadas; só ouro e pó de partidas, sem bônus únicos.\nExclui pré-requisitos obtidos só por brinde.\n50% vitórias, 6 partidas/hora; o pó vale metade em ouro.\nMude depois em Opções > Ritmo; o progresso é mantido.",
+  "ranked.chest.rewards": "Resgatar",
   "report.app.fallback": "seu gerenciador de arquivos",
   "report.app.macos": "Finder",
   "report.app.windows": "Explorador",

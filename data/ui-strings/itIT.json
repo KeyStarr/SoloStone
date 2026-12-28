@@ -90,6 +90,7 @@
   "pace.summary.retail": "Premi e PE classe 0,4x: vicino al gioco ufficiale gratuito a ~2 h/giorno.",
   "pace.summary.standard-2x": "Ladder ufficiale, premi e PE classe 2x.",
   "pace.tip": "{0}\nStima: un mazzo meta specifico acquistato in negozio da un nuovo giocatore (mediana).\nInclude costo ricetta e carte Principali bloccate; solo oro e polvere delle partite, niente premi una tantum.\nEsclude le carte prerequisito ottenibili solo in regalo.\n50% vittorie, 6 partite/h; la polvere vale la metà dell'oro.\nCambiabile in Opzioni > Ritmo; i progressi restano salvati.",
+  "ranked.chest.rewards": "Riscatta",
   "report.app.fallback": "il tuo file manager",
   "report.app.macos": "Finder",
   "report.app.windows": "Esplora file",

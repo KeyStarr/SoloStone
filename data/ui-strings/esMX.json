@@ -90,6 +90,7 @@
   "pace.summary.retail": "0.4x recompensas y EXP: cerca del juego actual con unas 2 h diarias.",
   "pace.summary.standard-2x": "Escalera estilo actual, 2x recompensas y EXP de clase.",
   "pace.tip": "{0}\nEstimación: un mazo meta específico comprado en la tienda por un jugador nuevo (mediana).\nIncluye costo de receta y copias Esenciales bloqueadas; solo oro y polvo de juegos, sin regalos únicos.\nExcluye cartas previas obtenidas solo por regalo.\n50% victorias, 6 juegos/hora; el polvo vale la mitad en oro.\nCámbialo luego en Opciones > Ritmo; se guarda tu progreso.",
+  "ranked.chest.rewards": "Cobrar",
   "report.app.fallback": "tu administrador de archivos",
   "report.app.macos": "Finder",
   "report.app.windows": "Explorador",

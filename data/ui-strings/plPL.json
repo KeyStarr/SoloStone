@@ -90,6 +90,7 @@
   "pace.summary.retail": "Nagrody i PD klas 0,4x: blisko darmowej gry na żywo przy ok. 2 godz. dziennie.",
   "pace.summary.standard-2x": "Drabinka jak w oryginale, 2x nagrody za mecze i PD klas.",
   "pace.tip": "{0}\nSzacunek talii: jedna wybrana talia mety kupiona w sklepie przez nowego gracza (mediana).\nObejmuje koszt receptury i zablokowane kopie z Zestawu bazowego; tylko złoto/pył z meczów.\nBez kart wymagających jednorazowego przyznania.\n50% wygranych, 6 gier/godz.; pył liczony jako połowa złota.\nZmienisz później w Opcje > Tempo; postępy zostają.",
+  "ranked.chest.rewards": "Odbierz",
   "report.app.fallback": "menedżerze plików",
   "report.app.macos": "Finderze",
   "report.app.windows": "Eksploratorze",

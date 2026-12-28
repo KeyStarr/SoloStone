@@ -90,6 +90,7 @@
   "pace.summary.retail": "0,4x Matchbelohnung und Klassen-EP: nah am kostenlosen Tempo im Live-Spiel bei ca. 2 Std./Tag.",
   "pace.summary.standard-2x": "Ladder wie im Live-Spiel, 2x Matchbelohnung und Klassen-EP.",
   "pace.tip": "{0}\nDeck-Schätzung: ein konkretes Meta-Deck aus dem Shop für neue Spieler (Median).\nEnthält Rezeptkosten & gesperrte Kern-Karten; nur Match-Gold/Staub, keine Einmalboni.\nOhne Karten, die nur über Geschenke freigeschaltet werden.\n50 % Siegrate, 6 Partien/Std.; Staub zählt halb so viel wie Gold.\nSpäter unter Optionen > Tempo änderbar; Fortschritt bleibt erhalten.",
+  "ranked.chest.rewards": "Einlösen",
   "report.app.fallback": "dein Dateimanager",
   "report.app.macos": "Finder",
   "report.app.windows": "Explorer",
