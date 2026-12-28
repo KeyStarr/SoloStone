@@ -1768,32 +1768,46 @@ internal static class RunProfileChecks
         }
         Mutate(heroicPath, data => data.Runs.Single(s => s.Definition == "duels-prof").PaidRating = 1200);
         int prevRating = 1200;
-        for (int loss = 1; loss <= 3; loss++)
+        var prevResolver = LocalProfile.DuelsDefinitionResolver;
+        LocalProfile.DuelsDefinitionResolver = id => id == def.Id ? def : null;
+        try
         {
-            using (var profile = new LocalProfile(heroicPath))
+            for (int loss = 1; loss <= 3; loss++)
             {
-                profile.BeginDuelsFight(engine, matchmaker);
-            }
-            using (var profile = new LocalProfile(heroicPath))
-            {
-                profile.RecoverInterrupted();
-                int nextRating = profile.DuelsPaidRating(def);
-                var run = profile.RunOf(def);
-                Check(run.Losses == loss && nextRating < prevRating && !profile.RunFightUnderway(def),
-                    "Heroic Duels RecoverInterrupted settles loss " + loss + " and lowers PaidRating");
-                prevRating = nextRating;
-                if (loss < 3)
+                using (var profile = new LocalProfile(heroicPath))
                 {
-                    Check(run.Status == RunStatus.Active && profile.UnshownRunRewards(def).Count == 0,
-                        "Heroic Duels run stays active before 3 losses");
+                    var cur = profile.RunOf(def);
+                    while (cur.Offer != null) cur = profile.ChooseRunReward(engine, 0);
+                    profile.BeginDuelsFight(engine, matchmaker);
                 }
-                else
+                using (var profile = new LocalProfile(heroicPath))
                 {
-                    var receipt = profile.UnshownRunRewards(def).Single();
-                    Check(run.Status == RunStatus.Lost && receipt.BossesDefeated == 0 && receipt.Status == "Lost",
-                        "Heroic Duels 3rd interrupted loss ends run as Lost and pays 0-win Heroic recovery receipt");
+                    profile.RecoverInterrupted();
+                    int nextRating = profile.DuelsPaidRating(def);
+                    var run = profile.RunOf(def);
+                    Check(run.Losses == loss && nextRating < prevRating && !profile.RunFightUnderway(def),
+                        "Heroic Duels RecoverInterrupted settles loss " + loss + " and lowers PaidRating");
+                    prevRating = nextRating;
+                    if (loss < 3)
+                    {
+                        Check(run.Status == RunStatus.Active && profile.UnshownRunRewards(def).Count == 0,
+                            "Heroic Duels run stays active before 3 losses");
+                        if (loss == 1 && def.RewardsOnLoss)
+                            Check(run.Offer != null,
+                                "Heroic Duels interrupted loss 1 generates its post-loss reward offer");
+                    }
+                    else
+                    {
+                        var receipt = profile.UnshownRunRewards(def).Single();
+                        Check(run.Status == RunStatus.Lost && receipt.BossesDefeated == 0 && receipt.Status == "Lost",
+                            "Heroic Duels 3rd interrupted loss ends run as Lost and pays 0-win Heroic recovery receipt");
+                    }
                 }
             }
+        }
+        finally
+        {
+            LocalProfile.DuelsDefinitionResolver = prevResolver;
         }
 
         // 3. ValidateRuns rejects negative Duels ratings/wins, inconsistent PendingHeroic*, and non-Duels 0-boss receipts.

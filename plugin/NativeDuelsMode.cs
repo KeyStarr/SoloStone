@@ -55,6 +55,11 @@ internal static class NativeDuelsMode
     private static int continuedFrame = -1;
     private static int endScreenSaveAttempts;
     private static string failedFightId;
+    private static (string FightId, RunFightResult Result, bool Conceded)? pendingSettlement;
+    private static float nextSettlementRetryAt;
+    private static (RunWriteKind Kind, int Index)? committedRewardWrite;
+    private static bool pendingQuelDelarRefresh;
+    private static RunState pendingQuelDelarRun;
 
     internal static bool Enabled
     {
@@ -118,6 +123,7 @@ internal static class NativeDuelsMode
         harmony.Patch(AccessTools.PropertyGetter(typeof(AdventureDataDbfRecord), nameof(AdventureDataDbfRecord.DungeonCrawlIsRetireSupported)),
             postfix: new HarmonyMethod(typeof(NativeDuelsMode), nameof(RetireSupported)));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnRetirePopupResponse", prefix: nameof(RetireAnswered));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnRewardOptionSelected", prefix: nameof(BeforeRewardSelected), postfix: nameof(AfterRewardSelected));
         TryPatch(harmony, typeof(AdventureDungeonCrawlPlayMat), "PlayNextBossAnimations", prefix: nameof(SuppressBossIntro));
         TryPatch(harmony, typeof(AbsDeckPickerTrayDisplay), "OnPlayGameButtonReleased", prefix: nameof(HeroPickerConfirmed));
         TryPatch(harmony, typeof(GameMgr), "FindGameWithHero", prefix: nameof(FindGameWithHero));
@@ -193,6 +199,12 @@ internal static class NativeDuelsMode
         NativeDuelsEntryUI.Update();
         if (Enabled && LocalLadder.Profile != null)
         {
+            if (pendingSettlement != null && UnityEngine.Time.realtimeSinceStartup >= nextSettlementRetryAt
+                && (!SceneMgr.IsInitialized() || !SceneMgr.Get().IsTransitioning()))
+            {
+                nextSettlementRetryAt = UnityEngine.Time.realtimeSinceStartup + 2f;
+                TryFlushPendingSettlement();
+            }
             RunState run = LocalLadder.Profile.RunOf(definition);
             NativeDuelsVaultUI.Update(run);
             SyncInMatchBanner(run);
@@ -210,14 +222,21 @@ internal static class NativeDuelsMode
     internal static void RecoverStartFailure(NativeMatch match, Exception error)
     {
         if (!IsStarting(match)) return;
+        ReportFightStartFailure(error, reopenIfOutsideAdventure: true);
+    }
+
+    private static void ReportFightStartFailure(Exception error, bool reopenIfOutsideAdventure)
+    {
         log?.LogError("DUELS fight start failed: " + error?.Message);
         failedFightId = activeFightId;
         activeFightId = null;
         activeFightMatch = null;
         fightSettled = false;
         FlushFailedStart();
-        UIStatus.Get()?.AddError("Could not start Duels match: " + error?.Message);
-        if (SceneMgr.IsInitialized() && (SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE || SceneMgr.Get().IsTransitionNowOrPending()))
+        UIStatus.Get()?.AddError("Could not start Duels match. Select Play to try again.");
+        AdventureDungeonCrawlDisplay.Get()?.EnablePlayButton();
+        if (reopenIfOutsideAdventure && SceneMgr.IsInitialized()
+            && (SceneMgr.Get().GetMode() != SceneMgr.Mode.ADVENTURE || SceneMgr.Get().IsTransitionNowOrPending()))
             Open(showLobby: false);
     }
 
@@ -315,6 +334,11 @@ internal static class NativeDuelsMode
             {
                 case RunWriteKind.ChooseLoot:
                 case RunWriteKind.ChooseTreasure:
+                    if (committedRewardWrite is { } committed && committed.Kind == write.Kind && committed.Index == write.Index)
+                    {
+                        committedRewardWrite = null;
+                        return true;
+                    }
                     bool loot = write.Kind == RunWriteKind.ChooseLoot;
                     if (run?.Offer != null && (run.Offer.Kind == RunRewardKind.Loot) == loot && write.Index >= 0 && write.Index < run.Offer.Options.Count)
                         profile.ChooseRunReward(engine, write.Index);
@@ -341,26 +365,36 @@ internal static class NativeDuelsMode
     {
         if (activeFightId == null || fightSettled || match == null || !ReferenceEquals(match, activeFightMatch)) return;
         if (match.Game?.State != State.COMPLETE) return;
+        var outcome = MatchOutcome.From(match.Game, match.HumanConceded);
+        RunFightResult result = outcome.Result == "Won" ? RunFightResult.Won
+            : outcome.Result == "Lost" ? RunFightResult.Lost
+            : RunFightResult.Tied;
+        pendingSettlement = (activeFightId, result, match.HumanConceded);
+        if (TryFlushPendingSettlement())
+            fightSettled = true;
+    }
+
+    private static bool TryFlushPendingSettlement()
+    {
+        if (!(pendingSettlement is { } pending)) return true;
+        LocalProfile profile = LocalLadder.Profile;
+        if (profile == null) return false;
         try
         {
-            var outcome = MatchOutcome.From(match.Game, match.HumanConceded);
-            RunFightResult result = outcome.Result == "Won" ? RunFightResult.Won
-                : outcome.Result == "Lost" ? RunFightResult.Lost
-                : RunFightResult.Tied;
-            LocalProfile profile = LocalLadder.Profile;
-            if (profile == null) return;
-            RunState updated = profile.ResolveRunFight(engine, activeFightId, result, out _,
-                conceded: match.HumanConceded);
-            fightSettled = true;
+            RunState updated = profile.ResolveRunFight(engine, pending.FightId, pending.Result, out _,
+                conceded: pending.Conceded);
+            pendingSettlement = null;
             if (updated != null && updated.Status != RunStatus.Active)
                 NativeCrafting.RefreshProfileDust(profile);
-            log?.LogInfo("DUELS fight settled id=" + activeFightId + " result=" + result
+            log?.LogInfo("DUELS fight settled id=" + pending.FightId + " result=" + pending.Result
                 + " record=" + updated.BossesDefeated + "-" + updated.Losses + " status=" + updated.Status);
             LocalLadder.RewardPresentationComplete();
+            return true;
         }
         catch (Exception error)
         {
             log?.LogError("DUELS settle failed (will retry): " + error);
+            return false;
         }
     }
 
@@ -409,6 +443,7 @@ internal static class NativeDuelsMode
         EnsureLoaded();
         LocalProfile profile = LocalLadder.Profile ?? throw new InvalidOperationException("No save is loaded.");
         if (OwnsMatch) throw new InvalidOperationException("A Duels fight is already staged.");
+        if (!TryFlushPendingSettlement()) throw new InvalidOperationException("The last Duels match result has not finished saving yet.");
         if (!FlushFailedStart()) throw new InvalidOperationException("The last Duels fight is still marked on the save.");
 
         LocalDuelsFight fight = profile.BeginDuelsFight(engine, matchmaker);
@@ -1037,7 +1072,7 @@ internal static class NativeDuelsMode
         }
         catch (Exception error)
         {
-            log?.LogError("DUELS match start failed: " + error);
+            ReportFightStartFailure(error, reopenIfOutsideAdventure: false);
             return false;
         }
     }
@@ -1366,6 +1401,79 @@ internal static class NativeDuelsMode
         catch { return false; }
     }
 
+    private static bool BeforeRewardSelected(AdventureDungeonCrawlDisplay __instance, AdventureDungeonCrawlRewardOption.OptionData optionData)
+    {
+        committedRewardWrite = null;
+        pendingQuelDelarRefresh = false;
+        pendingQuelDelarRun = null;
+        if (!IsDuelsAdventureActive || __instance == null || optionData == null) return true;
+        if (optionData.optionType == AdventureDungeonCrawlPlayMat.OptionType.TREASURE_SATCHEL
+            || optionData.optionType == AdventureDungeonCrawlPlayMat.OptionType.SHRINE_TREASURE) return true;
+        var playMat = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_playMat")?.GetValue(__instance) as AdventureDungeonCrawlPlayMat;
+        if (playMat == null || playMat.GetPlayMatState() != AdventureDungeonCrawlPlayMat.PlayMatState.SHOWING_OPTIONS) return true;
+        if (!GameSaveDataManager.Get().IsDataReady((GameSaveKeyId)definition.Client.ServerKey)) return true;
+        bool isLoot = optionData.optionType == AdventureDungeonCrawlPlayMat.OptionType.LOOT;
+        if (!isLoot && optionData.optionType != AdventureDungeonCrawlPlayMat.OptionType.TREASURE) return true;
+        LocalProfile profile = LocalLadder.Profile;
+        RunState run = profile?.RunOf(definition);
+        if (profile == null || run?.Offer == null || (run.Offer.Kind == RunRewardKind.Loot) != isLoot
+            || optionData.index < 0 || optionData.index >= run.Offer.Options.Count) return true;
+        bool hadQuelDelar = HasQuelDelar(run);
+        try
+        {
+            RunState updated = profile.ChooseRunReward(engine, optionData.index);
+            committedRewardWrite = (isLoot ? RunWriteKind.ChooseLoot : RunWriteKind.ChooseTreasure, optionData.index);
+            if (!hadQuelDelar && HasQuelDelar(updated))
+            {
+                pendingQuelDelarRefresh = true;
+                pendingQuelDelarRun = updated;
+            }
+            return true;
+        }
+        catch (Exception error)
+        {
+            log?.LogError("DUELS reward choice failed: " + error.Message);
+            UIStatus.Get()?.AddError("Could not save reward choice; please try again.");
+            return false;
+        }
+    }
+
+    private static void AfterRewardSelected(AdventureDungeonCrawlDisplay __instance)
+    {
+        if (!pendingQuelDelarRefresh) return;
+        RunState updated = pendingQuelDelarRun;
+        pendingQuelDelarRefresh = false;
+        pendingQuelDelarRun = null;
+        if (__instance == null || updated == null) return;
+        RebuildDuelsDeckTray(__instance, updated);
+        UIStatus.Get()?.AddInfo("Quel'Delar forged and added to your deck!");
+    }
+
+    private static bool HasQuelDelar(RunState run) =>
+        run?.Deck != null && (run.Deck.Contains("PVPDR_SCH_Active25") || run.Deck.Contains("LOOTA_842"));
+
+    private static void RebuildDuelsDeckTray(AdventureDungeonCrawlDisplay display, RunState run)
+    {
+        try
+        {
+            var convert = AccessTools.Method(typeof(CardWithPremiumStatus), "ConvertList", new[] { typeof(List<long>) });
+            var setUp = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetUpDeckList");
+            if (convert == null || setUp == null) return;
+            var ids = new List<long>();
+            foreach (string id in run.Deck.Concat(run.Passives))
+            {
+                int dbf = FindCard(id)?.AssetId ?? 0;
+                if (dbf > 0) ids.Add(dbf);
+            }
+            object converted = convert.Invoke(null, new object[] { ids });
+            setUp.Invoke(display, new object[] { converted, true, true, null, null, null, null });
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS deck tray rebuild failed: " + error.Message);
+        }
+    }
+
     private static bool EndScreenContinue()
     {
         if (continuedFrame == UnityEngine.Time.frameCount) return false;
@@ -1382,10 +1490,9 @@ internal static class NativeDuelsMode
             }
             if (!fightSettled)
             {
-                log?.LogError("DUELS end screen settlement failed after " + endScreenSaveAttempts + " attempts; returning to Duels.");
-                UIStatus.Get()?.AddError("Could not save Duels result after 3 attempts; returning to Duels.");
-                failedFightId = activeFightId;
-                FlushFailedStart();
+                log?.LogError("DUELS end screen settlement failed after " + endScreenSaveAttempts + " attempts; keeping pending result for retry.");
+                UIStatus.Get()?.AddError("Could not save Duels result yet; will retry automatically before your next match.");
+                nextSettlementRetryAt = UnityEngine.Time.realtimeSinceStartup + 2f;
             }
         }
         LocalLadder.RewardPresentationComplete();
@@ -1460,6 +1567,7 @@ internal static class NativeDuelsMode
             string oppJson = ReadEmbedded(OpponentsResource);
             if (defJson == null || oppJson == null) return;
             definition = RunDefinition.Parse(defJson);
+            LocalProfile.DuelsDefinitionResolver = id => id == definition?.Id ? definition : null;
             opponentCatalog = DuelsOpponentCatalog.Parse(oppJson);
             var legalSets = new HashSet<int>(definition.LegalSets);
             Func<string, IEnumerable<string>> seasonClassCards = cls =>
