@@ -3209,7 +3209,11 @@ namespace SabberStoneCore.CardSets.Standard
 				Trigger = new Trigger(TriggerType.SHUFFLE_INTO_DECK)
 				{
 					TriggerSource = TriggerSource.FRIENDLY_EVENT_SOURCE,
-					SingleTask = new CopyTask(EntityType.TARGET, Zone.DECK)
+					SingleTask = ComplexTask.Create(
+						// The copy goes into the deck the card went into.
+						new ConditionTask(EntityType.TARGET, RelaCondition.IsFriendly),
+						ComplexTask.True(new CopyTask(EntityType.TARGET, Zone.DECK)),
+						ComplexTask.False(new CopyTask(EntityType.TARGET, Zone.DECK, toOpponent: true)))
 				}
 			}));
 

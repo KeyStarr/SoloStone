@@ -714,7 +714,7 @@ internal static class WondersProof
         Add(g5b.Player2, "CS2_182");
         PlayCard(g5b, p5b, Add(p5b, "WON_078"));
         g5b.Process(ChooseTask.Pick(p5b, p5b.Choice.Choices[0]));
-        Ok(g5b.Player2.DeckZone.Count == 1 && p5b.DeckZone.Count == 1 && g5b.HistoryFacts.Query.Shuffles().Any(),
+        Ok(g5b.Player2.DeckZone.Count == 2 && p5b.DeckZone.Count == 0 && g5b.HistoryFacts.Query.Shuffles().Any(),
             $"fix5: Jade Telegram fired ShuffleIntoDeck + Elekk (oppDeck={g5b.Player2.DeckZone.Count}, ownDeck={p5b.DeckZone.Count})");
 
         var g5c = Fixture(110, CardClass.WARRIOR);
@@ -723,8 +723,8 @@ internal static class WondersProof
         ClearDeck(g5c.Player2);
         PutMinion(p5c, "BOT_559");
         PlayCard(g5c, p5c, Add(p5c, "WON_115"));
-        Ok(g5c.Player2.DeckZone.Count(c => c.Card.Id == "BOT_511t") == 1
-            && p5c.DeckZone.Count(c => c.Card.Id == "BOT_511t") == 1
+        Ok(g5c.Player2.DeckZone.Count(c => c.Card.Id == "BOT_511t") == 2
+            && p5c.DeckZone.Count(c => c.Card.Id == "BOT_511t") == 0
             && g5c.HistoryFacts.Query.Shuffles().Any(),
             $"fix5: Blast from the Past fired ShuffleIntoDeck + Elekk (oppBombs={g5c.Player2.DeckZone.Count(c => c.Card.Id == "BOT_511t")}, ownBombs={p5c.DeckZone.Count(c => c.Card.Id == "BOT_511t")})");
 
