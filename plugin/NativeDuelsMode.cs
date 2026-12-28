@@ -38,6 +38,8 @@ internal static class NativeDuelsMode
     private static string draftHeroPower;
     private static string draftSignature;
     private const string ResumeDraftPopupId = "SoloStone.Duels.ResumeDraft";
+    private const string ConfirmDiscardPopupId = "SoloStone.Duels.ConfirmDiscardDraft";
+    private static bool resumeGoBackPatched;
     private static bool draftHeroic;
     private static bool lobbyPending;
     private static bool resumeDraftPopupPending;
@@ -131,7 +133,7 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(GameModeIcon), "SetText", prefix: nameof(OverrideGameModeIconText));
         TryPatch(harmony, typeof(GameModeIcon), "ShowXMarks", prefix: nameof(OverrideGameModeIconXMarks));
         TryPatch(harmony, typeof(BnetBar), "HandleEscapeKey", prefix: nameof(BeforeEscape));
-        TryPatch(harmony, typeof(AlertPopup), "GoBack", prefix: nameof(ResumePopupGoBack));
+        resumeGoBackPatched = TryPatch(harmony, typeof(AlertPopup), "GoBack", prefix: nameof(ResumePopupGoBack));
     }
 
     internal static void Open(bool showLobby = true)
@@ -1160,32 +1162,31 @@ internal static class NativeDuelsMode
                                 draftSignature = draft.SignatureTreasure;
                                 OpenDuelsDeckbuilder(draft.Cards);
                             }
+                            else if (resumeGoBackPatched)
+                            {
+                                ClearDraftAndResetToEntry(profile, draft);
+                            }
                             else
                             {
-                                try
+                                var confirmInfo = new AlertPopup.PopupInfo {
+                                    m_id = ConfirmDiscardPopupId,
+                                    m_headerText = "Discard Saved Deck?",
+                                    m_text = "Discard your saved " + classLabel + " deck (" + draft.Cards.Count + "/" + definition.StartingDeckSize + " cards)?",
+                                    m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
+                                    m_keyboardEscIsCancel = false,
+                                    m_confirmText = "Discard",
+                                    m_cancelText = "Keep",
+                                    m_responseCallback = (confirmResponse, ___) => {
+                                        if (confirmResponse == AlertPopup.Response.CONFIRM)
+                                            ClearDraftAndResetToEntry(profile, draft);
+                                        else
+                                            NativeModesMenu.Open();
+                                    },
+                                };
+                                if (!dm.ShowUniquePopup(confirmInfo))
                                 {
-                                    profile.ClearPendingDuelsDraft(definition);
-                                }
-                                catch (Exception error)
-                                {
-                                    log?.LogError("DUELS clear draft failed: " + error.Message);
-                                    UIStatus.Get()?.AddError("Could not discard saved Duels deck: " + error.Message);
                                     resumeDraftPopupPending = true;
-                                    return;
-                                }
-                                draftClass = null;
-                                draftHero = null;
-                                draftHeroPower = null;
-                                draftSignature = null;
-                                if (draft.Heroic || profile.HasPendingHeroicDuels(definition))
-                                {
-                                    draftHeroic = true;
-                                    lobbyPending = false;
-                                }
-                                else
-                                {
-                                    draftHeroic = false;
-                                    lobbyPending = true;
+                                    NativeModesMenu.Open();
                                 }
                             }
                         }
@@ -1651,19 +1652,50 @@ internal static class NativeDuelsMode
     private static int CardSetOf(string id) => (int)EngineCards.FromId(id).Set;
     private static string CardIdFromDbf(int dbfId) => EngineCards.FromAssetId(dbfId)?.Id;
 
-    private static void TryPatch(Harmony harmony, System.Type type, string method, string prefix = null, string postfix = null)
+    private static void ClearDraftAndResetToEntry(LocalProfile profile, LocalDuelsDraft draft)
+    {
+        try
+        {
+            profile.ClearPendingDuelsDraft(definition);
+        }
+        catch (Exception error)
+        {
+            log?.LogError("DUELS clear draft failed: " + error.Message);
+            UIStatus.Get()?.AddError("Could not discard saved Duels deck: " + error.Message);
+            resumeDraftPopupPending = true;
+            return;
+        }
+        draftClass = null;
+        draftHero = null;
+        draftHeroPower = null;
+        draftSignature = null;
+        if (draft.Heroic || profile.HasPendingHeroicDuels(definition))
+        {
+            draftHeroic = true;
+            lobbyPending = false;
+        }
+        else
+        {
+            draftHeroic = false;
+            lobbyPending = true;
+        }
+    }
+
+    private static bool TryPatch(Harmony harmony, System.Type type, string method, string prefix = null, string postfix = null)
     {
         try
         {
             var target = AccessTools.Method(type, method);
-            if (target == null) { log?.LogWarning("DUELS: missing " + type.Name + "." + method); return; }
+            if (target == null) { log?.LogWarning("DUELS: missing " + type.Name + "." + method); return false; }
             harmony.Patch(target,
                 prefix: prefix == null ? null : new HarmonyMethod(typeof(NativeDuelsMode), prefix),
                 postfix: postfix == null ? null : new HarmonyMethod(typeof(NativeDuelsMode), postfix));
+            return true;
         }
         catch (Exception error)
         {
             log?.LogWarning("DUELS: patch " + type.Name + "." + method + " skipped: " + error.Message);
+            return false;
         }
     }
 }
