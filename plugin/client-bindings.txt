@@ -242,6 +242,7 @@ F	Assembly-CSharp	AdventureDef	m_TextureOffset	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureDef	m_TextureTiling	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureDungeonCrawlDeckTray	m_deck	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_bossKillCounter	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_currentLoadoutState	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_dungeonCrawlDeckTray	AdventureDungeonCrawlDeckTray
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_heroHealth	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_isRunActive	*
@@ -252,6 +253,8 @@ F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_retireButton	*
 F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_nextBossPane	*
 F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_playButton	*
 F	Assembly-CSharp	AdventureDungeonCrawlPlayMat	m_subsceneTransitionComplete	*
+F	Assembly-CSharp	AdventureDungeonCrawlRewardOption+OptionData	index	System.Int32
+F	Assembly-CSharp	AdventureDungeonCrawlRewardOption+OptionData	optionType	AdventureDungeonCrawlPlayMat+OptionType
 F	Assembly-CSharp	AdventureOptionWidget	m_databaseId	*
 F	Assembly-CSharp	AdventureSubDef	m_Texture	System.String
 F	Assembly-CSharp	AdventureSubDef	m_TextureOffset	UnityEngine.Vector2
@@ -765,6 +768,9 @@ F	Assembly-CSharp	PlatformSettings	s_input	InputCategory
 F	Assembly-CSharp	PlatformSettings	s_os	OSCategory
 F	Assembly-CSharp	PlatformSettings	s_screen	ScreenCategory
 F	Assembly-CSharp	Player	m_name	*
+F	Assembly-CSharp	PopupDisplayManagerBones	m_rewardChestBone_Box	UnityEngine.Transform
+F	Assembly-CSharp	PopupDisplayManagerBones	m_rewardChestBone_DungeonCrawl	UnityEngine.Transform
+F	Assembly-CSharp	PopupDisplayManagerBones	m_rewardChestBone_PlayMode	UnityEngine.Transform
 F	Assembly-CSharp	PowerProcessor	m_busyTaskList	*
 F	Assembly-CSharp	PowerProcessor	m_currentTaskList	*
 F	Assembly-CSharp	PowerProcessor	m_delayedRealTimeTasks	*
@@ -1008,6 +1014,7 @@ M	Assembly-CSharp	Actor	GetSpell	*
 M	Assembly-CSharp	Actor	IsColliderEnabled	System.Boolean()
 M	Assembly-CSharp	Actor	IsShown	System.Boolean()
 M	Assembly-CSharp	Actor	SetBlockTextComponentUpdate	System.Void(System.Boolean)
+M	Assembly-CSharp	Actor	SetEntityDef	System.Void(EntityDef)
 M	Assembly-CSharp	Actor	SetFullDef	System.Void(DefLoader+DisposableFullDef)
 M	Assembly-CSharp	Actor	SetPortraitMaterial	System.Void(UnityEngine.Material,System.Int32)
 M	Assembly-CSharp	Actor	SetPortraitTexture	System.Void(UnityEngine.Texture)
@@ -1051,12 +1058,15 @@ M	Assembly-CSharp	AdventureDataDbfRecord	get_StartingSubscene	Assets.AdventureDa
 M	Assembly-CSharp	AdventureDbfRecord	get_AdventureDefPrefab	System.String()
 M	Assembly-CSharp	AdventureDeckDbfRecord	get_DeckId	System.Int32()
 M	Assembly-CSharp	AdventureDef	Init	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	EnableBackButton	System.Void(System.Boolean)
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	EnablePlayButton	System.Void()
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	Get	AdventureDungeonCrawlDisplay()
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	GoToHeroSelectSubscene	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	GoToNextLoadoutState	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	HandleRetireSuccessOrFail	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	InitializeFromGameSaveData	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnBackButtonPress	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnDeckTrayBigCardShown	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnDestroy	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnHeroPowerOptionSelected	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	OnNavigateBack	*
@@ -1470,6 +1480,7 @@ M	Assembly-CSharp	CollectionDeckBoxVisual	ShowDeleteButton	System.Void(System.Bo
 M	Assembly-CSharp	CollectionDeckBoxVisual	UpdateInvalidCardCountIndicator	*
 M	Assembly-CSharp	CollectionDeckInfo	SetupHeroPowerForHero	(System.String,System.String,TAG_PREMIUM)
 M	Assembly-CSharp	CollectionDeckInfo	SetupHeroPowerForHero	*
+M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM)
 M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM) | M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionDeckSlot	GetEntityDef	EntityDef()
 M	Assembly-CSharp	CollectionDeckSlot	SetCount	System.Void(System.Int32,TAG_PREMIUM) | M	Assembly-CSharp	CollectionDeckSlot	SetCount	System.Void(System.Int32,TAG_PREMIUM,System.Int32)
@@ -1498,6 +1509,8 @@ M	Assembly-CSharp	CollectionDeckTray	InitializeRuneIndicatorVisual	System.Void(C
 M	Assembly-CSharp	CollectionDeckTray	OnBackOutOfContainerContents	*
 M	Assembly-CSharp	CollectionDeckTray	OnBackOutOfDeckContentsImpl	(System.Boolean)
 M	Assembly-CSharp	CollectionDeckTray	OnBackOutOfDeckContentsImpl	*
+M	Assembly-CSharp	CollectionDeckTray	OnCardCountUpdated	(System.Int32,System.Int32)
+M	Assembly-CSharp	CollectionDeckTray	OnCardCountUpdated	*
 M	Assembly-CSharp	CollectionDeckTray	OnCardManuallyAddedByUser_CheckSuggestions	System.Void(System.Collections.Generic.IEnumerable`1<EntityDef>)
 M	Assembly-CSharp	CollectionDeckTray	OnDeckCountUpdated	*
 M	Assembly-CSharp	CollectionDeckTray	RemoveCard	*
@@ -1934,6 +1947,8 @@ M	Assembly-CSharp	EntityBase	IsDormant	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsHero	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsSecret	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsWeapon	System.Boolean()
+M	Assembly-CSharp	EntityBase	SetTag	System.Void(GAME_TAG,System.Int32)
+M	Assembly-CSharp	EntityDef	Clone	EntityDef()
 M	Assembly-CSharp	EntityDef	GetFlavorText	System.String()
 M	Assembly-CSharp	EntityDef	GetName	System.String()
 M	Assembly-CSharp	EntityDef	GetReferencedTag	(System.Int32)
@@ -4129,6 +4144,7 @@ P	Assembly-CSharp	Hearthstone.Store.ProductDataService	ProductMap	*
 P	Assembly-CSharp	Hearthstone.Store.ProductInfo	Description	*
 P	Assembly-CSharp	Network+HistSubSpellStart	SourceEntityID	*
 P	Assembly-CSharp	Network+HistSubSpellStart	SpellPrefabGUID	*
+P	Assembly-CSharp	RewardPopups	ChestBones	*
 P	Assembly-CSharp	SetFilterItem	IconOffset	*
 P	Assembly-CSharp	ShopInitialization	Status	*
 P	Assembly-CSharp	ShopInitialization	StatusMessage	*
@@ -4164,7 +4180,10 @@ T	Assembly-CSharp	AdventureDungeonCrawlDisplay
 T	Assembly-CSharp	AdventureDungeonCrawlDisplay+PlayerHeroData		
 T	Assembly-CSharp	AdventureDungeonCrawlHeroPowerOption		
 T	Assembly-CSharp	AdventureDungeonCrawlPlayMat		
+T	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType		
 T	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState		
+T	Assembly-CSharp	AdventureDungeonCrawlRewardOption		
+T	Assembly-CSharp	AdventureDungeonCrawlRewardOption+OptionData		
 T	Assembly-CSharp	AdventureDungeonCrawlTreasureOption		
 T	Assembly-CSharp	AdventureGuestHeroesDbfRecord		
 T	Assembly-CSharp	AdventureHeroPowerDbfRecord		
@@ -4660,6 +4679,7 @@ T	Assembly-CSharp	PlayButton
 T	Assembly-CSharp	Player		
 T	Assembly-CSharp	Player+Side		
 T	Assembly-CSharp	PopupDisplayManager		
+T	Assembly-CSharp	PopupDisplayManagerBones		
 T	Assembly-CSharp	PowerProcessor		
 T	Assembly-CSharp	PowerQueue		
 T	Assembly-CSharp	PowerSource		
@@ -4997,6 +5017,11 @@ T	blizzard.bgsclient	PegasusUtil.MedalInfoData
 T	blizzard.bgsclient	PegasusUtil.ProductType		
 T	blizzard.bgsclient	PegasusUtil.RewardTrackXpChange		
 T	blizzard.bgsclient	PegasusUtil.SaveArenaDeckResponse		
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	LOOT	1
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	SHRINE_TREASURE	3
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	TREASURE	2
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	TREASURE_SATCHEL	6
+V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState	SHOWING_OPTIONS	1
 V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState	TRANSITIONING_FROM_PREV_STATE	2
 V	Assembly-CSharp	AdventureModeDbId	BONUS_CHALLENGE	6
 V	Assembly-CSharp	AlertPopup+PopupInfo+IconSet	None	2
@@ -5134,6 +5159,7 @@ V	Assembly-CSharp	GAME_TAG	SILENCE	339
 V	Assembly-CSharp	GAME_TAG	SPELLPOWER	192
 V	Assembly-CSharp	GAME_TAG	STEALTH	191
 V	Assembly-CSharp	GAME_TAG	STEP	19
+V	Assembly-CSharp	GAME_TAG	TAG_SCRIPT_DATA_NUM_1	2
 V	Assembly-CSharp	GAME_TAG	TAUNT	190
 V	Assembly-CSharp	GAME_TAG	TECH_LEVEL	1440
 V	Assembly-CSharp	GAME_TAG	TOURIST	3228

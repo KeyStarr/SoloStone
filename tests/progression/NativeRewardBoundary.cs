@@ -134,6 +134,7 @@ internal static partial class NativeRewardBoundary
         internal static class Object { internal static void Destroy(GameObject obj) => obj.Destroyed = true; }
     }
     private static class NativeCashInRank { internal static bool ShowingSeasonBoxes; }
+    private static class NativeDuelsMode { internal static bool ShowingDuelsChest; }
     private sealed class RewardBoxesDisplay
     {
         internal static RewardBoxesDisplay Current;

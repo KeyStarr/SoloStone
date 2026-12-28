@@ -1768,8 +1768,8 @@ internal static class RunProfileChecks
         }
         Mutate(heroicPath, data => data.Runs.Single(s => s.Definition == "duels-prof").PaidRating = 1200);
         int prevRating = 1200;
-        var prevResolver = LocalProfile.DuelsDefinitionResolver;
-        LocalProfile.DuelsDefinitionResolver = id => id == def.Id ? def : null;
+        var prevResolver = LocalProfile.DuelsEngineResolver;
+        LocalProfile.DuelsEngineResolver = id => id == def.Id ? engine : null;
         try
         {
             for (int loss = 1; loss <= 3; loss++)
@@ -1792,7 +1792,7 @@ internal static class RunProfileChecks
                     {
                         Check(run.Status == RunStatus.Active && profile.UnshownRunRewards(def).Count == 0,
                             "Heroic Duels run stays active before 3 losses");
-                        if (loss == 1 && def.RewardsOnLoss)
+                        if (loss == 1 && def.RewardOnLoss)
                             Check(run.Offer != null,
                                 "Heroic Duels interrupted loss 1 generates its post-loss reward offer");
                     }
@@ -1808,7 +1808,7 @@ internal static class RunProfileChecks
         }
         finally
         {
-            LocalProfile.DuelsDefinitionResolver = prevResolver;
+            LocalProfile.DuelsEngineResolver = prevResolver;
         }
 
         // 3. ValidateRuns rejects negative Duels ratings/wins, inconsistent PendingHeroic*, and non-Duels 0-boss receipts.

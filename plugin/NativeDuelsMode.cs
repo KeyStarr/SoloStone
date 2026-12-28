@@ -103,6 +103,7 @@ internal static class NativeDuelsMode
             () => "Build a 15-card deck, pick a Hero Power and Signature Treasure, and battle to 12 wins.",
             () => Enabled, () => Open(showLobby: true)));
 
+        LocalProfile.DuelsEngineResolver = id => { EnsureLoaded(); return id == definition?.Id ? engine : null; };
         TryPatch(harmony, typeof(AdventureConfig), "OnAdventureSceneAwake", postfix: nameof(AdventureSceneAwake));
         TryPatch(harmony, typeof(AdventureConfig), "GetMission", postfix: nameof(GetDuelsMission));
         TryPatch(harmony, typeof(AdventureConfig), "GetMissionToPlay", postfix: nameof(GetDuelsMission));
@@ -1628,7 +1629,7 @@ internal static class NativeDuelsMode
         committedRewardWrite = null;
         pendingQuelDelarRefresh = false;
         pendingQuelDelarRun = null;
-        if (!IsDuelsAdventureActive || __instance == null || optionData == null) return true;
+        if (!IsDuelsAdventureActive || __instance == null) return true;
         if (optionData.optionType == AdventureDungeonCrawlPlayMat.OptionType.TREASURE_SATCHEL
             || optionData.optionType == AdventureDungeonCrawlPlayMat.OptionType.SHRINE_TREASURE) return true;
         var playMat = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_playMat")?.GetValue(__instance) as AdventureDungeonCrawlPlayMat;
@@ -1678,16 +1679,15 @@ internal static class NativeDuelsMode
     {
         try
         {
-            var convert = AccessTools.Method(typeof(CardWithPremiumStatus), "ConvertList", new[] { typeof(List<long>) });
             var setUp = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetUpDeckList");
-            if (convert == null || setUp == null) return;
+            if (setUp == null) return;
             var ids = new List<long>();
             foreach (string id in run.Deck.Concat(run.Passives))
             {
                 int dbf = FindCard(id)?.AssetId ?? 0;
                 if (dbf > 0) ids.Add(dbf);
             }
-            object converted = convert.Invoke(null, new object[] { ids });
+            var converted = CardWithPremiumStatus.ConvertList(ids);
             setUp.Invoke(display, new object[] { converted, true, true, null, null, null, null });
         }
         catch (Exception error)
@@ -1789,7 +1789,7 @@ internal static class NativeDuelsMode
             string oppJson = ReadEmbedded(OpponentsResource);
             if (defJson == null || oppJson == null) return;
             definition = RunDefinition.Parse(defJson);
-            LocalProfile.DuelsDefinitionResolver = id => id == definition?.Id ? definition : null;
+            LocalProfile.DuelsEngineResolver = id => id == definition?.Id ? engine : null;
             opponentCatalog = DuelsOpponentCatalog.Parse(oppJson);
             var legalSets = new HashSet<int>(definition.LegalSets);
             Func<string, IEnumerable<string>> seasonClassCards = cls =>

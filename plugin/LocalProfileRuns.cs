@@ -745,43 +745,21 @@ public sealed partial class LocalProfile
         return Math.Max(0, rating - loss);
     }
 
-    internal static Func<string, RunDefinition> DuelsDefinitionResolver;
-
-    private static RunDefinition ResolveDuelsDefinition(string id)
-    {
-        if (string.IsNullOrEmpty(id)) return null;
-        try
-        {
-            RunDefinition resolved = DuelsDefinitionResolver?.Invoke(id);
-            if (resolved != null) return resolved;
-        }
-        catch { }
-        try
-        {
-            if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = EmbeddedJson.Parse;
-            string resource = id == "duels-s1" ? "SoloStone.Duels.duels-s1-v1.json" : "SoloStone.Duels." + id + "-v1.json";
-            using (var stream = typeof(LocalProfile).Assembly.GetManifestResourceStream(resource))
-            {
-                if (stream == null) return null;
-                using (var reader = new System.IO.StreamReader(stream))
-                    return RunDefinition.Parse(reader.ReadToEnd());
-            }
-        }
-        catch { return null; }
-    }
+    internal static Func<string, RunEngine> DuelsEngineResolver;
 
     static partial void RecoverInterruptedHeroicDuels(LocalProfileData replay, LocalRunSlot slot)
     {
-        RunDefinition def = ResolveDuelsDefinition(slot.Definition);
-        if (def != null && slot.Run.DefinitionVersion == def.Version)
+        RunEngine duelsEngine = null;
+        try { duelsEngine = DuelsEngineResolver?.Invoke(slot.Definition); }
+        catch { }
+        if (duelsEngine != null && slot.Run.DefinitionVersion == duelsEngine.Definition.Version)
         {
             try
             {
-                RunState state = Usable(def, slot);
+                RunState state = Usable(duelsEngine.Definition, slot);
                 if (state != null && state.Status == RunStatus.Active)
                 {
-                    var engine = new RunEngine(def);
-                    engine.ResolveFight(state, RunFightResult.Lost);
+                    duelsEngine.ResolveFight(state, RunFightResult.Lost);
                     slot.PaidRating = UpdateDuelsRating(slot.PaidRating, won: false);
                     slot.Run = ToRecord(state);
                     if (state.Status != RunStatus.Active)
