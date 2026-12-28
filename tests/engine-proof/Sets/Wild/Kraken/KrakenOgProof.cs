@@ -647,7 +647,9 @@ internal static class KrakenOgProof
         Core2026Proof.Check(p.Choice != null && p.Choice.Choices.Count == 3,
             "A Light in the Darkness offers 3 Discover choices");
         var offers = p.Choice.Choices.Select(i => g.IdEntityDic[i].Card).ToArray();
-        Core2026Proof.Check(offers.All(c => c.Type == CardType.MINION && c.Class == CardClass.PALADIN)
+        // IsClassCard, not Class: a multi-class Paladin minion (e.g. Cool Ghoul, JAM_007)
+        // reports its primary class (Death Knight) while still counting as a Paladin card.
+        Core2026Proof.Check(offers.All(c => c.Type == CardType.MINION && CardClassRules.IsClassCard(c, CardClass.PALADIN))
             && offers.Select(c => c.Identity).Distinct().Count() == 3, "Discover offers 3 distinct Paladin minions");
         var pickedCard = offers[0];
         // Osk changes identity on entering hand. Predict the exact form without
