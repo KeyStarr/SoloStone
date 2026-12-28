@@ -33,6 +33,11 @@ internal static class NativeDuelsVaultUI
     private static RunStatus activeStatus;
     private static bool activeHasOffer;
     private static bool retireButtonHiddenForPopup;
+    private static bool phoneRetireReady;
+    private static int phoneRetireRetries;
+    private static Camera lastVaultCam;
+    private static Bounds lastVaultBounds;
+    private static Vector2 lastVaultDelta;
     private static WidgetInstance vaultWidget;
     private static WidgetInstance livesWidget;
     private static GameObject livesLabelObject;
@@ -62,6 +67,11 @@ internal static class NativeDuelsVaultUI
         activeStatus = RunStatus.Active;
         activeHasOffer = false;
         retireButtonHiddenForPopup = false;
+        phoneRetireReady = false;
+        phoneRetireRetries = 0;
+        lastVaultCam = null;
+        lastVaultBounds = default(Bounds);
+        lastVaultDelta = Vector2.zero;
         lobbyModel = null;
         hiddenDungeonObjects.Clear();
         DestroyWidget(ref vaultWidget);
@@ -113,6 +123,14 @@ internal static class NativeDuelsVaultUI
         if (shown)
         {
             TryLayout();
+            if (laidOut && !phoneRetireReady && phoneRetireRetries < 10 && lastVaultCam != null)
+            {
+                phoneRetireRetries++;
+                float k = Screen.height / 1080f;
+                float xOff = (Screen.width - 1920f * k) * 0.5f;
+                Func<float, float, Vector2> at = (x, y) => new Vector2(xOff + x * k, Screen.height - y * k);
+                phoneRetireReady = EnsurePhoneRetireButton(lastVaultCam, at, lastVaultDelta, lastVaultBounds);
+            }
             SyncPhoneRetireVisibility();
         }
     }
@@ -263,7 +281,10 @@ internal static class NativeDuelsVaultUI
                 AccessTools.Method(FsmType, "SendEvent", new[] { typeof(string) })?.Invoke(entrance, new object[] { VaultEntranceEvent });
                 AccessTools.Method(AnimatorType, "Update", new[] { typeof(float) })?.Invoke(animator, new object[] { 0f });
             }
-            EnsurePhoneRetireButton(cam, at, delta, vb);
+            lastVaultCam = cam;
+            lastVaultBounds = vb;
+            lastVaultDelta = delta;
+            phoneRetireReady = EnsurePhoneRetireButton(cam, at, delta, vb);
             laidOut = true;
             log?.LogInfo("DUELS vault UI laid out (wins=" + activeWins + ", losses=" + activeLosses + ")");
         }
@@ -300,10 +321,11 @@ internal static class NativeDuelsVaultUI
             phoneRetireButton.gameObject.SetActive(want);
     }
 
-    private static void EnsurePhoneRetireButton(Camera cam, Func<float, float, Vector2> at, Vector2 delta, Bounds vaultBounds)
+    private static bool EnsurePhoneRetireButton(Camera cam, Func<float, float, Vector2> at, Vector2 delta, Bounds vaultBounds)
     {
-        if (!UniversalInputManager.UsePhoneUI || activeStatus != RunStatus.Active || activeHasOffer) return;
-        if (phoneRetireButton != null || activePane == null) return;
+        if (!UniversalInputManager.UsePhoneUI || activeStatus != RunStatus.Active || activeHasOffer) return true;
+        if (phoneRetireButton != null) return true;
+        if (activePane == null) return false;
         UIBButton clone = null;
         try
         {
@@ -313,6 +335,7 @@ internal static class NativeDuelsVaultUI
             clone.ClearEventListeners();
             clone.BubbleUpEvent = "";
             SetLayerRecursive(clone.gameObject, activePane.layer);
+            clone.gameObject.SetActive(true);
             string label = NativeStrings.Get("GLUE_ADVENTURE_DUNGEON_CRAWL_RETIRE_BUTTON", "Retire");
             Camera buttonCam = NativeUiTree.CameraOf(clone.gameObject) ?? cam;
             NativeButtonKit.FitPhonePlank(clone, buttonCam, label);
@@ -321,11 +344,14 @@ internal static class NativeDuelsVaultUI
             float k = Screen.height / 1080f;
             float targetHeight = 76f * k;
             Rect initial = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
-            if (initial.height > 0.01f)
+            if (initial.height <= 0.01f)
             {
-                float scale = Mathf.Clamp(targetHeight / initial.height, 0.05f, 100f);
-                clone.transform.localScale *= scale;
+                UnityEngine.Object.Destroy(clone.gameObject);
+                log?.LogWarning("DUELS phone retire button bounds empty; will retry");
+                return false;
             }
+            float scale = Mathf.Clamp(targetHeight / initial.height, 0.05f, 100f);
+            clone.transform.localScale *= scale;
 
             Rect vaultRect = ScreenRect(cam, vaultBounds);
             Rect playRect = activePlayButton != null ? ScreenRect(cam, VisibleBounds(activePlayButton)) : Rect.zero;
@@ -344,17 +370,25 @@ internal static class NativeDuelsVaultUI
             Bounds positioned = VisibleBounds(clone.gameObject);
             MoveTo(buttonCam, clone.transform, positioned.center, desired);
             Rect finalRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
+            if (finalRect.height <= 1f)
+            {
+                UnityEngine.Object.Destroy(clone.gameObject);
+                log?.LogWarning("DUELS phone retire button final bounds empty; will retry");
+                return false;
+            }
             clone.SetEnabled(true);
             clone.AddEventListener(UIEventType.RELEASE, _ => NativeDuelsMode.RequestRetire());
             clone.gameObject.SetActive(false);
             phoneRetireButton = clone;
             log?.LogInfo("DUELS phone retire button created label=" + label + " rect=" + finalRect.x.ToString("0") + ","
                 + finalRect.y.ToString("0") + "," + finalRect.width.ToString("0") + "x" + finalRect.height.ToString("0"));
+            return true;
         }
         catch (Exception error)
         {
             if (clone != null) UnityEngine.Object.Destroy(clone.gameObject);
             log?.LogWarning("DUELS phone retire button failed: " + error.Message);
+            return false;
         }
     }
 

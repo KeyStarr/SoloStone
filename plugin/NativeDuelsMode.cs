@@ -37,10 +37,12 @@ internal static class NativeDuelsMode
     private static string draftHero;
     private static string draftHeroPower;
     private static string draftSignature;
+    private const string ResumeDraftPopupId = "SoloStone.Duels.ResumeDraft";
     private static bool draftHeroic;
     private static bool lobbyPending;
     private static bool resumeDraftPopupPending;
     private static bool resumeDraftPopupOpen;
+    private static int resumeDraftGeneration;
     private static AlertPopup resumeDraftDialog;
     private static bool rewardPopupOpen;
 
@@ -142,9 +144,11 @@ internal static class NativeDuelsMode
         NativeDuelsVaultUI.Clear();
         openingDuels = true;
         openingDuelsAt = UnityEngine.Time.realtimeSinceStartup;
+        resumeDraftGeneration++;
         resumeDraftPopupPending = false;
         resumeDraftPopupOpen = false;
         resumeDraftDialog = null;
+        try { DialogManager.Get()?.RemoveUniquePopupRequestFromQueue(ResumeDraftPopupId); } catch { }
         LocalProfile profile = LocalLadder.Profile;
         RunState run = profile?.RunOf(definition);
         if (run != null && run.Status == RunStatus.Active)
@@ -390,7 +394,10 @@ internal static class NativeDuelsMode
         draftSignature = null;
         lobbyPending = false;
         if (GameSaveDataManager.Get() != null)
-            Serve((GameSaveKeyId)definition.Client.ServerKey, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
+        {
+            try { Serve((GameSaveKeyId)definition.Client.ServerKey, GameSaveDataManager.Get().ApplyGameSaveDataUpdate); }
+            catch (Exception error) { log?.LogWarning("DUELS serve after start skipped (scene reload will refresh): " + error.Message); }
+        }
         log?.LogInfo("DUELS run started heroic=" + state.Heroic + " class=" + cls + " hp=" + heroPower + " sig=" + signatureTreasure + " seed=" + state.Seed);
         return state;
     }
@@ -828,9 +835,11 @@ internal static class NativeDuelsMode
 
     private static void DismissResumePopupWithoutClearing()
     {
+        resumeDraftGeneration++;
         AlertPopup popup = resumeDraftDialog;
         resumeDraftPopupOpen = false;
         resumeDraftDialog = null;
+        try { DialogManager.Get()?.RemoveUniquePopupRequestFromQueue(ResumeDraftPopupId); } catch { }
         try { if (popup != null) popup.Hide(); } catch { }
         NativeModesMenu.Open();
     }
@@ -1117,9 +1126,12 @@ internal static class NativeDuelsMode
             }
             else
             {
+                int gen = ++resumeDraftGeneration;
+                resumeDraftPopupOpen = true;
+                resumeDraftDialog = null;
                 string classLabel = FormatClassName(draft.Class);
                 var info = new AlertPopup.PopupInfo {
-                    m_id = "SoloStone.Duels.ResumeDraft",
+                    m_id = ResumeDraftPopupId,
                     m_headerText = "Resume Duels Deck",
                     m_text = "Continue building your " + classLabel + " deck (" + draft.Cards.Count + "/" + definition.StartingDeckSize + " cards)?",
                     m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
@@ -1127,6 +1139,7 @@ internal static class NativeDuelsMode
                     m_confirmText = "Resume",
                     m_cancelText = draft.Heroic ? "Change Hero" : "New Draft",
                     m_responseCallback = (response, __) => {
+                        if (gen != resumeDraftGeneration) return;
                         resumeDraftPopupOpen = false;
                         try
                         {
@@ -1141,8 +1154,17 @@ internal static class NativeDuelsMode
                             }
                             else
                             {
-                                try { profile.ClearPendingDuelsDraft(definition); }
-                                catch (Exception error) { log?.LogWarning("DUELS clear draft failed: " + error.Message); }
+                                try
+                                {
+                                    profile.ClearPendingDuelsDraft(definition);
+                                }
+                                catch (Exception error)
+                                {
+                                    log?.LogError("DUELS clear draft failed: " + error.Message);
+                                    UIStatus.Get()?.AddError("Could not discard saved Duels deck: " + error.Message);
+                                    resumeDraftPopupPending = true;
+                                    return;
+                                }
                                 draftClass = null;
                                 draftHero = null;
                                 draftHeroPower = null;
@@ -1167,17 +1189,23 @@ internal static class NativeDuelsMode
                         }
                         finally
                         {
-                            resumeDraftDialog = null;
+                            if (gen == resumeDraftGeneration)
+                                resumeDraftDialog = null;
                         }
                     },
                 };
-                if (dm.ShowUniquePopup(info, (dialog, _) => {
+                bool queued = dm.ShowUniquePopup(info, (dialog, _) => {
+                    if (gen != resumeDraftGeneration || !resumeDraftPopupOpen) return false;
                     resumeDraftDialog = dialog as AlertPopup;
                     return true;
-                }))
+                });
+                if (queued)
                 {
                     resumeDraftPopupPending = false;
-                    resumeDraftPopupOpen = true;
+                }
+                else
+                {
+                    resumeDraftPopupOpen = false;
                     resumeDraftDialog = null;
                 }
                 return;
