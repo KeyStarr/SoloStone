@@ -21,6 +21,7 @@ internal static class SpellStartupGuardSmoke
             AttackAfterProposal();
             BannerStartupFaults();
             StaleAndReleasedOwners();
+            TriggerSpellReuse(log);
         }
         finally { harmony.UnpatchSelf(); }
         Console.WriteLine("PASS native spell startup guards under HarmonyX");
@@ -155,6 +156,45 @@ internal static class SpellStartupGuardSmoke
         }
     }
 
+    private static void TriggerSpellReuse(ManualLogSource log)
+    {
+        var card = new Card { Entity = new Entity { Name = "Diamond Spellstone" } };
+        var completed = new PowerTaskList { Completed = true };
+        var next = new PowerTaskList { Completed = false };
+        var spell = new Spell { m_taskList = completed };
+        spell.ChangeStateImpl(FixtureState.Power);
+        var effect = new CardEffect { m_spell = spell };
+        var controller = new TriggerSpellController();
+        controller.SetTaskList(next);
+
+        ClientBridge.OwnsLiveMatch = false;
+        Check(!controller.InvokeInitAndActivate(effect, card) && spell.ForceDeactivates == 0 && spell.State == FixtureState.Power,
+            "without guard, re-entering an active cached trigger spell fails to restart");
+
+        ClientBridge.OwnsLiveMatch = true;
+        int beforeLogs = log.Messages.Count;
+        Check(controller.InvokeInitAndActivate(effect, card) && spell.ForceDeactivates == 1 && spell.State == FixtureState.Power
+            && log.Messages.Count == beforeLogs + 1 && log.Messages.Last().Contains("TRIGGER_SPELL_RESET_ACTIVE")
+            && log.Messages.Last().Contains("Diamond Spellstone"),
+            "active cached spell with completed task is force-deactivated before reuse");
+
+        spell.m_taskList = null;
+        spell.ForceDeactivates = 0;
+        Check(controller.InvokeInitAndActivate(effect, card) && spell.ForceDeactivates == 1 && spell.State == FixtureState.Power,
+            "active cached spell with null task is force-deactivated before reuse");
+
+        spell.m_taskList = new PowerTaskList { Completed = false };
+        spell.ForceDeactivates = 0;
+        Check(!controller.InvokeInitAndActivate(effect, card) && spell.ForceDeactivates == 0 && spell.State == FixtureState.Power,
+            "active cached spell with incomplete task is never disturbed");
+
+        spell.ChangeStateImpl(FixtureState.None);
+        spell.m_taskList = completed;
+        spell.ForceDeactivates = 0;
+        Check(controller.InvokeInitAndActivate(effect, card) && spell.ForceDeactivates == 0 && spell.State == FixtureState.Power,
+            "inactive cached spell is never force-deactivated");
+    }
+
     private static IEnumerator Start(SpellController controller, out PowerProcessor processor, out PowerTaskList task)
     {
         ClientBridge.OwnsLiveMatch = true;
@@ -231,8 +271,10 @@ internal sealed class Entity
     internal bool Weapon;
     internal int Damage;
     internal Card Card;
+    internal string Name;
     internal TAG_ZONE Zone = TAG_ZONE.PLAY;
     public int GetEntityId() => Id;
+    public string GetName() => Name;
     public bool IsHero() => Hero;
     public bool IsWeapon() => Weapon;
     public int GetDamage() => Damage;
@@ -387,6 +429,18 @@ internal class AttackSpellController : SpellController
 }
 
 internal sealed class CutsceneAttackSpellController : AttackSpellController { }
+internal sealed class CardEffect { internal Spell m_spell; }
+internal sealed class TriggerSpellController : SpellController
+{
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void InitTriggerSpell(CardEffect effect, Card card) { }
+
+    internal bool InvokeInitAndActivate(CardEffect effect, Card card)
+    {
+        InitTriggerSpell(effect, card);
+        return effect.m_spell.ActivateState(FixtureState.Power);
+    }
+}
 internal enum AttackType { INVALID, REGULAR, PROPOSED, CANCELED, ONLY_ATTACKER }
 
 internal sealed class PowerTask
@@ -402,9 +456,11 @@ internal sealed class PowerTaskList
     internal bool IsSubSpell;
     internal AttackType Attack;
     internal PowerTaskList Origin;
+    internal bool Completed;
     internal List<PowerTask> Tasks = new List<PowerTask>();
     public AttackType GetAttackType() => Attack;
     public int GetId() => 524;
+    public bool IsComplete() => Completed;
     public PegasusGame.HistoryBlock.Type GetBlockType() => Block;
     public bool IsSubSpellTaskList() => IsSubSpell;
     public PowerTaskList GetOrigin() => Origin ?? this;

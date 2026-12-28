@@ -977,16 +977,7 @@ namespace SabberStoneCore.CardSets
 				{
 					TriggerSource = TriggerSource.HERO,
 					TriggerActivation = TriggerActivation.HAND,
-					SingleTask = ComplexTask.Create(
-						new GetGameTagTask(GameTag.TAG_SCRIPT_DATA_NUM_1, EntityType.SOURCE),
-						new GetEventNumberTask(1),
-						new MathNumberIndexTask(0, 1, MathOperation.ADD),
-						new SetGameTagNumberTask(GameTag.TAG_SCRIPT_DATA_NUM_1, EntityType.SOURCE),
-						new GetGameTagTask(GameTag.TAG_SCRIPT_DATA_NUM_2, EntityType.SOURCE, 0, 1),
-						new NumberConditionTask(RelaSign.GEQ),
-						new FlagTask(true, ComplexTask.Create(
-							new SetGameTagTask(GameTag.TAG_SCRIPT_DATA_NUM_1, 0, EntityType.SOURCE),
-							new ChangeEntityTask("LOOT_091t1"))))
+					SingleTask = ComplexTask.ProgressSpellStoneUpdateUsingEventNumber("LOOT_091t1")
 				}
 			}));
 
@@ -1118,16 +1109,7 @@ namespace SabberStoneCore.CardSets
 				{
 					TriggerSource = TriggerSource.HERO,
 					TriggerActivation = TriggerActivation.HAND,
-					SingleTask = ComplexTask.Create(
-						new GetGameTagTask(GameTag.TAG_SCRIPT_DATA_NUM_1, EntityType.SOURCE),
-						new GetEventNumberTask(1),
-						new MathNumberIndexTask(0, 1, MathOperation.ADD),
-						new SetGameTagNumberTask(GameTag.TAG_SCRIPT_DATA_NUM_1, EntityType.SOURCE),
-						new GetGameTagTask(GameTag.TAG_SCRIPT_DATA_NUM_2, EntityType.SOURCE, 0, 1),
-						new NumberConditionTask(RelaSign.GEQ),
-						new FlagTask(true, ComplexTask.Create(
-							new SetGameTagTask(GameTag.TAG_SCRIPT_DATA_NUM_1, 0, EntityType.SOURCE),
-							new ChangeEntityTask("LOOT_091t2"))))
+					SingleTask = ComplexTask.ProgressSpellStoneUpdateUsingEventNumber("LOOT_091t2")
 				}
 			}));
 

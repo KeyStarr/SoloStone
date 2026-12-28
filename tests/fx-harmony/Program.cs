@@ -41,9 +41,19 @@ internal sealed class InputManager
 internal sealed class Spell
 {
     private FixtureState m_activeStateType;
+    internal PowerTaskList m_taskList;
+    internal int ForceDeactivates;
     internal FixtureState State => m_activeStateType;
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void ChangeStateImpl(FixtureState state) { m_activeStateType = state; }
+    public bool IsActive() => m_activeStateType != FixtureState.None;
+    public void ForceDeactivate() { ForceDeactivates++; m_activeStateType = FixtureState.None; }
+    public bool ActivateState(FixtureState state)
+    {
+        if (m_activeStateType == state && state != FixtureState.None) return false;
+        m_activeStateType = state;
+        return true;
+    }
 }
 
 internal static class NativeTestControl { internal static bool DiagnosticsEnabled; }
@@ -135,7 +145,7 @@ internal partial class NativeFxTelemetry
     }
 }
 
-internal enum FixtureState { Power = 3 }
+internal enum FixtureState { None = 0, Power = 3 }
 internal struct FixtureAssetReference { internal string Guid; }
 internal static class FxFixture
 {

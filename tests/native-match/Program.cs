@@ -239,6 +239,7 @@ internal static partial class Program
         if (args.Contains("--pet-likes-only")) { PetLikesAndTreats(); return; }
         if (GroupProofs.TryRun(args, allowUnmatched: true)) return;
         PlayerTurnTimerTests();
+        SpellstoneProgressHistory();
         LossRewardParticipationNative();
         RewindPresentationTags();
         CoinFlipTests();
@@ -307,6 +308,7 @@ internal static partial class Program
         }
         if (args.Contains("--enchant-visibility-only")) { NativeMatch.ClockFreeBot = true; EnchantmentVisibilityHistory(); return; }
         if (args.Contains("--board-position-only")) { NativeMatch.ClockFreeBot = true; BoardPositionContract(); return; }
+        if (args.Contains("--spellstone-progress-only")) { NativeMatch.ClockFreeBot = true; SpellstoneProgressHistory(); return; }
         if (args.Contains("--hand-text-only")) { HandTextCounters(); return; }
         if (args.Contains("--terminal-spell-only")) { TerminalDiscoverSpellLifecycle(); return; }
         if (args.Contains("--discover-only")) { DiscoverSpellLifecycle(args.ElementAtOrDefault(1)); TerminalDiscoverSpellLifecycle(); return; }

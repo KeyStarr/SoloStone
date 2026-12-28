@@ -2,6 +2,7 @@ using System.IO;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Model.Snapshots;
@@ -26,6 +27,7 @@ internal static class BatchCardGameplayProof
         DeckPatchesTransformTrigger();
         MalorneDeathSelection();
         FullBoardDiamondSpellstone();
+        SpellstoneProgressHistoryProof();
         ReplayedMalorneDeathrattle();
         RemainingDeathrattleConsumers();
         UndatakahSkipsGrantedDeathrattle();
@@ -266,6 +268,58 @@ internal static class BatchCardGameplayProof
         PlayEntity(game, owner, spellstone);
         Core2026Proof.Check(owner.BoardZone.IsFull && game.IdEntityDic.Count == entities && owner.SetasideZone.Count == setaside,
             "Diamond Spellstone on a full board creates no zoneless minion or set-aside Choose One entities");
+    }
+
+    private static void SpellstoneProgressHistoryProof()
+    {
+        var game = QuestLifecycleProof.Fixture(history: true);
+        var owner = game.Player1;
+        var stone = Add(owner, "LOOT_507");
+        int stoneId = stone.Id;
+        for (int stage = 0; stage < 2; stage++)
+        {
+            string expectedNext = stage == 0 ? "LOOT_507t" : "LOOT_507t2";
+            for (int cast = 1; cast <= 3; cast++)
+            {
+                int cursor = game.PowerHistory.Full.Count;
+                Play(game, owner, "GAME_005");
+                var slice = game.PowerHistory.Full.Skip(cursor).ToArray();
+                Core2026Proof.Check(stone[GameTag.TAG_SCRIPT_DATA_NUM_1] == cast,
+                    $"diamond stage {stage} cast {cast}: expected counter {cast}");
+                Core2026Proof.Check(!slice.OfType<PowerHistoryBlockStart>().Any(b => b.Source == stoneId && b.BlockType == BlockType.TRIGGER),
+                    $"diamond stage {stage} cast {cast}: partial charge emits no TRIGGER block");
+            }
+            int upCursor = game.PowerHistory.Full.Count;
+            Play(game, owner, "GAME_005");
+            var upSlice = game.PowerHistory.Full.Skip(upCursor).ToArray();
+            var triggers = upSlice.OfType<PowerHistoryBlockStart>().Where(b => b.Source == stoneId && b.BlockType == BlockType.TRIGGER).ToArray();
+            Core2026Proof.Check(triggers.Length == 1, $"diamond stage {stage} upgrade: expected 1 TRIGGER block");
+            Core2026Proof.Check(upSlice.OfType<PowerHistoryChangeEntity>().Any(c => c.Entity.Id == stoneId && c.CardId == expectedNext),
+                $"diamond stage {stage} upgrade: emits CHANGE_ENTITY to {expectedNext}");
+            Core2026Proof.Check(stone.Id == stoneId && stone.Card.Id == expectedNext && stone[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0,
+                $"diamond stage {stage} upgrade: updates entity in place to {expectedNext}");
+        }
+
+        var pearlGame = QuestLifecycleProof.Fixture(history: true);
+        var pearlOwner = pearlGame.Player1;
+        var pearl = Add(pearlOwner, "LOOT_091");
+        int pearlId = pearl.Id;
+        pearlOwner.Hero.Damage = 5;
+        int pCursor = pearlGame.PowerHistory.Full.Count;
+        HealingRules.Heal(pearlOwner.Hero, new[] { pearlOwner.Hero }, 2);
+        var pSlice = pearlGame.PowerHistory.Full.Skip(pCursor).ToArray();
+        Core2026Proof.Check(pearl[GameTag.TAG_SCRIPT_DATA_NUM_1] == 2
+            && !pSlice.OfType<PowerHistoryBlockStart>().Any(b => b.Source == pearlId && b.BlockType == BlockType.TRIGGER),
+            "pearl partial heal updates counter inline without TRIGGER block");
+
+        int pUpCursor = pearlGame.PowerHistory.Full.Count;
+        HealingRules.Heal(pearlOwner.Hero, new[] { pearlOwner.Hero }, 1);
+        var pUpSlice = pearlGame.PowerHistory.Full.Skip(pUpCursor).ToArray();
+        var pTriggers = pUpSlice.OfType<PowerHistoryBlockStart>().Where(b => b.Source == pearlId && b.BlockType == BlockType.TRIGGER).ToArray();
+        Core2026Proof.Check(pTriggers.Length == 1
+            && pUpSlice.OfType<PowerHistoryChangeEntity>().Any(c => c.Entity.Id == pearlId && c.CardId == "LOOT_091t1")
+            && pearl.Id == pearlId && pearl.Card.Id == "LOOT_091t1" && pearl[GameTag.TAG_SCRIPT_DATA_NUM_1] == 0,
+            "pearl upgrade emits 1 TRIGGER block with CHANGE_ENTITY to LOOT_091t1");
     }
 
     private static void ReplayedMalorneDeathrattle()

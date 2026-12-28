@@ -9,7 +9,8 @@ using HarmonyLib;
 internal static class NativeSpellStartupGuard
 {
     private static readonly HashSet<PowerTaskList> recovering = new HashSet<PowerTaskList>();
-    private static MethodInfo finishController, isCardBusy, moveNext;
+    private static MethodInfo finishController, isCardBusy, moveNext, spellIsActive, spellForceDeactivate;
+    private static FieldInfo cardEffectSpell, spellTaskList;
     private static ManualLogSource log;
 
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
@@ -34,6 +35,39 @@ internal static class NativeSpellStartupGuard
             harmony.Patch(wait, postfix: new HarmonyMethod(typeof(NativeSpellStartupGuard), nameof(AfterCreateTaskIterator)));
         }
         catch (Exception error) { log?.LogWarning("SPELL_STARTUP_GUARD_INSTALL_FAILED " + error); }
+
+        try
+        {
+            var initTrigger = AccessTools.DeclaredMethod(typeof(TriggerSpellController), "InitTriggerSpell",
+                new[] { typeof(CardEffect), typeof(Card) });
+            cardEffectSpell = AccessTools.Field(typeof(CardEffect), "m_spell");
+            spellTaskList = AccessTools.Field(typeof(Spell), "m_taskList");
+            spellIsActive = AccessTools.Method(typeof(Spell), "IsActive", Type.EmptyTypes);
+            spellForceDeactivate = AccessTools.Method(typeof(Spell), "ForceDeactivate", Type.EmptyTypes);
+            if (initTrigger == null) throw new MissingMethodException(typeof(TriggerSpellController).Name, "InitTriggerSpell");
+            if (cardEffectSpell == null) throw new MissingFieldException(typeof(CardEffect).Name, "m_spell");
+            if (spellTaskList == null) throw new MissingFieldException(typeof(Spell).Name, "m_taskList");
+            if (spellIsActive?.ReturnType != typeof(bool)) throw new MissingMethodException(typeof(Spell).Name, "IsActive");
+            if (spellForceDeactivate == null) throw new MissingMethodException(typeof(Spell).Name, "ForceDeactivate");
+            harmony.Patch(initTrigger, prefix: new HarmonyMethod(typeof(NativeSpellStartupGuard), nameof(BeforeInitTriggerSpell)));
+        }
+        catch (Exception error) { log?.LogWarning("TRIGGER_SPELL_REUSE_GUARD_INSTALL_FAILED " + error); }
+    }
+
+    // A cached CardEffect.m_spell left in ACTION (e.g. rapid triggers firing on the same hand card)
+    // ignores a second ActivateState(ACTION) and deadlocks TriggerSpellController forever.
+    private static void BeforeInitTriggerSpell(TriggerSpellController __instance, CardEffect __0, Card __1)
+    {
+        if (!ClientBridge.OwnsLiveMatch || __0 == null) return;
+        var spell = cardEffectSpell.GetValue(__0);
+        if (spell == null || spell.Equals(null)) return;
+        if (!(bool)spellIsActive.Invoke(spell, null)) return;
+        var prevTask = spellTaskList.GetValue(spell) as PowerTaskList;
+        if (prevTask != null && !prevTask.IsComplete()) return;
+        spellForceDeactivate.Invoke(spell, null);
+        log?.LogWarning("TRIGGER_SPELL_RESET_ACTIVE card=" + (__1?.GetEntity()?.GetName() ?? "?")
+            + " task=" + (__instance?.GetPowerTaskList()?.GetId().ToString() ?? "?")
+            + " prevTask=" + (prevTask?.GetId().ToString() ?? "none"));
     }
 
     private static bool BeforeAttackDeathVisual(AttackSpellController __instance, Card __0)
