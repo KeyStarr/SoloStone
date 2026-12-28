@@ -151,7 +151,8 @@ public static class WildAiFoundationsTests
         var state = View(g);
         Check(state.Actions.Any(a => a.Type == PlayerTaskType.ACTIVATE_TITAN && a.Source == titan.Id),
             "ready Titan exposes ACTIVATE_TITAN");
-        var pick = GoldenDecisionJob.FallbackAction(state, Eval());
-        Check(pick.Type == PlayerTaskType.ACTIVATE_TITAN, "FallbackAction activates Titan instead of END_TURN: " + pick);
+        var job = new BoundedFallbackJob(state, state.Actions, evaluator: Eval());
+        while (!job.IsDone) job.StepNode();
+        Check(job.Result.Type == PlayerTaskType.ACTIVATE_TITAN, "BoundedFallbackJob activates Titan instead of END_TURN: " + job.Result);
     }
 }

@@ -126,7 +126,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
             if (hold.Condition == HoldCondition.AuraForTimeways && enabled) value += (hold.Bonus + w.ActiveAura) * k.Holds;
             if (hold.Condition == HoldCondition.RefillAfterClear && own.Board.Count >= 3) value += hold.Bonus * k.Holds;
             if (hold.Condition == HoldCondition.ThreatOrLethal && !enemy.Board.Any(c => c.Attack >= 5 || c.Health >= 5)) value += hold.Bonus * k.Holds;
-            if (hold.Condition == HoldCondition.BurnReserve && enemy.Board.Count > 0
+            if (hold.Condition == HoldCondition.BurnReserve
                 && !own.Quests.Any(q => q.CardId.StartsWith("SW_322", StringComparison.Ordinal))
                 && !own.QuestEffects.Any(e => e.CardId == "SW_322e2"))
                 value += hold.Bonus * held.Length * k.Holds;
@@ -297,13 +297,17 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         return generic;
     }
     private static int AuraTicks(FairCard c) => Math.Max(0, Tag(c, GameTag.QUEST_PROGRESS_TOTAL) - Tag(c, GameTag.QUEST_PROGRESS));
+    private static readonly HashSet<string> ImbueHeroPowerIds = new HashSet<string>(StringComparer.Ordinal) {
+        "EDR_847p", "EDR_850p", "EDR_851p", "EDR_445p", "EDR_448p", "EDR_449p", "END_000p", "END_003p"
+    };
     private double HeroPowerTerm(FairPlayer p, int turn)
     {
         double horizon = Math.Max(1.0, Math.Min(4.0, (19 - turn) / 3.0));
         double value = 0;
         int dmg = Tag(p.Hero, GameTag.HEROPOWER_DAMAGE);
         if (dmg > 0) value += 2.2 * horizon * dmg;
-        if (p.ImbueCount > 0) value += 2.5 * horizon * p.ImbueCount * (p.HeroPower != null && p.HeroPower.Cost <= 1 ? 1.25 : 1.0);
+        if (p.ImbueCount > 0 && p.HeroPower != null && ImbueHeroPowerIds.Contains(p.HeroPower.CardId))
+            value += 2.5 * horizon * p.ImbueCount * (p.HeroPower.Cost <= 1 ? 1.25 : 1.0);
         return value;
     }
     private double DisruptorPrior(FairPlayer own, FairPlayer enemy)
@@ -488,9 +492,11 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         int spellPower = enemy.Board.Sum(c => Math.Max(0, Tag(c, GameTag.SPELLPOWER)));
         bool heroPower = !active || !enemy.HeroPower.Exhausted, boardSlot = enemy.Board.Count < 7;
         var known = enemy.Hand.Where(c => !c.Unknown).ToArray();
+        bool cappedToOne = f.Own.HeroDamageCappedToOne;
         // The allowance reads only these public inputs. One cached value per distinct input keeps per-line
         // margin work at board allocation plus O(hand) key building (see TurnBeam.SetAttackMargin).
         string allowanceKey = string.Join("|", (int)enemy.Class, mana, unknown, spellPower, boardSlot ? 1 : 0,
+            cappedToOne ? 1 : 0,
             heroPower ? enemy.HeroPower.CardId + ":" + enemy.HeroPower.Cost : "-",
             string.Join(",", known.Select(c => c.CardId + ":" + c.Cost + ":" + c.Attack)));
         if (!incomingAllowance.TryGetValue(allowanceKey, out double allowance)) {
@@ -504,6 +510,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
                 incomingHands[key] = samples;
             }
             int powerDamage = heroPower ? CardFrequencies.FaceDamage(enemy.HeroPower.CardId) : 0;
+            if (cappedToOne && powerDamage > 0) powerDamage = 1;
             foreach (var sample in samples) {
                 var items = known.Select(c => new { c.CardId, c.Cost, c.Attack })
                     .Concat(sample.Cards.Select(id => new { CardId = id, Cost = Cards.FromId(id).Cost, Attack = Cards.FromId(id).ATK }));
@@ -517,8 +524,11 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
                         burn = CardFrequencies.FaceDamage(item.CardId);
                         incomingBurn[item.CardId] = burn;
                     }
-                    double damage = burn + (burn > 0 && card.Type == CardType.SPELL ? spellPower : 0)
-                        + (card.Charge && boardSlot ? Math.Max(0, item.Attack) * (card.Windfury ? 2 : 1) : 0);
+                    double burnDamage = burn + (burn > 0 && card.Type == CardType.SPELL ? spellPower : 0);
+                    if (cappedToOne && burnDamage > 0) burnDamage = 1;
+                    int chargeHit = card.Charge && boardSlot ? Math.Max(0, item.Attack) : 0;
+                    if (cappedToOne && chargeHit > 0) chargeHit = 1;
+                    double damage = burnDamage + chargeHit * (card.Windfury ? 2 : 1);
                     int cost = Math.Max(0, item.Cost);
                     for (int m = mana; m >= cost; m--) best[m] = Math.Max(best[m], best[m - cost] + damage);
                 }

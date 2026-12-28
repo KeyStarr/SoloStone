@@ -8649,8 +8649,8 @@
       "guide": {
         "strategy": "Stack Armor with Armorsmith for Shield Slam. Clear wide boards with Brawl and Baron Geddon, then finish with Alexstrasza into Grommash Hellscream plus Cruel Taskmaster.",
         "strategyCards": [
-          "VAN_EX1_410",
           "VAN_EX1_402",
+          "VAN_EX1_410",
           "VAN_EX1_407",
           "VAN_EX1_561",
           "VAN_EX1_414"
@@ -8873,8 +8873,8 @@
       "guide": {
         "strategy": "Control early boards with Backstab, SI:7 Agent, and Deadly Poison. Chain Preparation and cheap spells with Gadgetzan Auctioneer, then close with Leeroy Jenkins, Shadowstep, and Cold Blood.",
         "strategyCards": [
-          "VAN_EX1_095",
           "VAN_EX1_145",
+          "VAN_EX1_095",
           "VAN_EX1_116",
           "VAN_EX1_144",
           "VAN_CS2_073"
@@ -8983,10 +8983,10 @@
       "guide": {
         "strategy": "Neutralize big threats with Aldor Peacekeeper and sweep boards using Equality with Wild Pyromancer or Consecration. Stabilize with Truesilver Champion and Lay on Hands, then win with Tirion Fordring.",
         "strategyCards": [
+          "VAN_EX1_382",
           "VAN_EX1_619",
           "VAN_NEW1_020",
           "VAN_CS2_093",
-          "VAN_EX1_382",
           "VAN_EX1_383"
         ],
         "mulligan": "Keep Wild Pyromancer, Aldor Peacekeeper, Truesilver Champion, and Consecration. Keep Equality against big minion decks. Return late-game Legendaries.",
@@ -9097,9 +9097,9 @@
       "guide": {
         "strategy": "Curve out with Beasts and buff them with Houndmaster. Pair Starving Buzzard with Unleash the Hounds to draw deeply, then close with Savannah Highmane and Kill Command.",
         "strategyCards": [
+          "VAN_DS1_070",
           "VAN_CS2_237",
           "VAN_EX1_538",
-          "VAN_DS1_070",
           "VAN_EX1_534",
           "VAN_EX1_539"
         ],
@@ -9205,9 +9205,9 @@
         "strategyCards": [
           "VAN_EX1_169",
           "VAN_CS2_013",
+          "VAN_NEW1_008",
           "VAN_EX1_571",
-          "VAN_CS2_011",
-          "VAN_NEW1_008"
+          "VAN_CS2_011"
         ],
         "mulligan": "Keep Innervate, Wild Growth, Wrath, and Harvest Golem. Keep Chillwind Yeti with ramp. Return Force of Nature and Savage Roar.",
         "keepCards": [
@@ -9415,8 +9415,8 @@
       "guide": {
         "strategy": "Cycle aggressively and lock enemy boards with Frost Nova plus Doomsayer, Blizzard, and Ice Block. Set the opponent to fifteen health with Alexstrasza, then burn them with Fireball.",
         "strategyCards": [
-          "VAN_NEW1_021",
           "VAN_CS2_026",
+          "VAN_NEW1_021",
           "VAN_EX1_295",
           "VAN_EX1_561",
           "VAN_CS2_029"
@@ -9526,8 +9526,8 @@
         "strategy": "Pair Circle of Healing with Injured Blademaster or Auchenai Soulpriest to swing the board. Grind value with Northshire Cleric, Thoughtsteal, Cabal Shadow Priest, and Sylvanas Windrunner.",
         "strategyCards": [
           "VAN_EX1_621",
-          "VAN_EX1_591",
           "VAN_CS2_181",
+          "VAN_EX1_591",
           "VAN_EX1_091",
           "VAN_EX1_016"
         ],
@@ -9635,9 +9635,9 @@
       "guide": {
         "strategy": "Tap early for turn four Twilight Drake and Mountain Giant. Taunt Ancient Watcher and Molten Giant, clear with Shadowflame, or close with Lord Jaraxxus and Leeroy Jenkins.",
         "strategyCards": [
+          "VAN_EX1_043",
           "VAN_EX1_105",
           "VAN_EX1_620",
-          "VAN_EX1_043",
           "VAN_EX1_303",
           "VAN_EX1_323"
         ],
@@ -9747,8 +9747,8 @@
         "strategyCards": [
           "VAN_CS2_013",
           "VAN_EX1_164",
-          "VAN_EX1_178",
           "VAN_NEW1_008",
+          "VAN_EX1_178",
           "VAN_EX1_573"
         ],
         "mulligan": "Keep Innervate, Wild Growth, Wrath, and Harvest Golem. Keep Keeper of the Grove or Chillwind Yeti with ramp. Return Ancient of War and Ragnaros.",
@@ -9851,11 +9851,11 @@
       "guide": {
         "strategy": "Push steady damage with Leper Gnome, Wolfrider, and Hero Power. Chain Explosive Trap and Freezing Trap to fuel Eaglehorn Bow charges, then burn down with Arcane Golem and Kill Command.",
         "strategyCards": [
-          "VAN_EX1_536",
           "VAN_EX1_610",
           "VAN_EX1_611",
-          "VAN_EX1_539",
-          "VAN_EX1_089"
+          "VAN_EX1_536",
+          "VAN_EX1_089",
+          "VAN_EX1_539"
         ],
         "mulligan": "Keep Leper Gnome, Abusive Sergeant, Explosive Trap, and Eaglehorn Bow. Keep Animal Companion and Freezing Trap on curve. Return Arcane Golem.",
         "keepCards": [
@@ -10065,8 +10065,8 @@
           "GVG_013",
           "GVG_002",
           "GVG_102",
-          "GVG_110",
-          "BOT_548"
+          "BOT_548",
+          "GVG_110"
         ],
         "mulligan": "Keep Cogmaster, Snowchugger, Annoy-o-Tron, and Flamecannon. Keep Tinkertown Technician with an early Mech.",
         "keepCards": [
@@ -10171,9 +10171,9 @@
       "guide": {
         "strategy": "Fight for early board with Muster for Battle and Avenge. Play Mysterious Challenger on turn 5 to pull every Secret, then close with Sunkeeper Tarim and Dr. Boom.",
         "strategyCards": [
-          "AT_079",
-          "FP1_020",
           "CORE_GVG_061",
+          "FP1_020",
+          "AT_079",
           "UNG_015",
           "GVG_110"
         ],
@@ -10288,10 +10288,10 @@
       "guide": {
         "strategy": "Survive early pressure with Kobold Librarian and Defile. Cheat Doomguard or Voidlord via Voidcaller or Skull of the Man'ari, copy them with Carnivorous Cube, then play Bloodreaver Gul'dan.",
         "strategyCards": [
+          "ICC_041",
           "FP1_022",
           "LOOT_420",
           "LOOT_161",
-          "ICC_041",
           "ICC_831"
         ],
         "mulligan": "Keep Kobold Librarian, Defile, and Voidcaller. Keep Skull of the Man'ari against slower opponents.",
@@ -10397,10 +10397,10 @@
       "guide": {
         "strategy": "Ramp with Jade Blossom and defend with Spreading Plague. Play Malfurion the Pestilent, shuffle Jade Idol late to avoid fatigue, and refill with Ultimate Infestation.",
         "strategyCards": [
-          "CFM_602",
           "CFM_713",
           "ICC_054",
           "ICC_832",
+          "CFM_602",
           "ICC_085"
         ],
         "mulligan": "Keep Jade Blossom, Lesser Jasper Spellstone, and Oaken Summons. Keep Spreading Plague against aggressive decks.",
@@ -10617,9 +10617,9 @@
         "strategyCards": [
           "LOE_018",
           "CORE_AT_052",
+          "CFM_717",
           "GVG_038",
-          "BRM_011",
-          "CFM_717"
+          "BRM_011"
         ],
         "mulligan": "Keep Tunnel Trogg, Totem Golem, Whirling Zap-o-matic, and Jade Claws.",
         "keepCards": [
@@ -10829,11 +10829,11 @@
       "guide": {
         "strategy": "Clear boards with Lightbomb and Psychic Scream. Stabilize with Reno Jackson and Zephrys the Great, then finish with Shadowreaper Anduin.",
         "strategyCards": [
+          "GVG_008",
+          "LOOT_008",
           "LOE_011",
           "ULD_003",
-          "ICC_830",
-          "GVG_008",
-          "LOOT_008"
+          "ICC_830"
         ],
         "mulligan": "Keep Potion of Madness, Shadow Visions, Zephrys the Great, and Reno Jackson against aggro.",
         "keepCards": [
@@ -10990,10 +10990,10 @@
       "guide": {
         "strategy": "Cheat Wandering Monster and Secrets with Mad Scientist and Cloaked Huntress. Extend Eaglehorn Bow charges and outlast anyone with Deathstalker Rexxar.",
         "strategyCards": [
+          "LOOT_079",
           "FP1_004",
           "KAR_006",
           "EX1_536",
-          "LOOT_079",
           "ICC_828"
         ],
         "mulligan": "Keep Alleycat, Candleshot, Mad Scientist, and Cloaked Huntress.",
@@ -11099,9 +11099,9 @@
       "guide": {
         "strategy": "Pressure every turn with your upgraded 2-Attack Hero Power, Battlefiend, and Pirates. Lock out board clears with Mana Burn or Loatheb, then close with Zilliax.",
         "strategyCards": [
+          "CORE_BT_351",
           "BT_753",
           "FP1_030",
-          "CORE_BT_351",
           "BOT_548"
         ],
         "mulligan": "Keep Battlefiend, Twin Slice, Demon Companion, and Southsea Deckhand for an explosive turn one.",
@@ -11211,11 +11211,11 @@
       "guide": {
         "strategy": "Keep cards flowing from the hand edges for Skull of Gul'dan discounts and Altruis the Outcast bursts. Use Metamorphosis, Kayn Sunfury, and Kurtrus to push lethal through Taunts.",
         "strategyCards": [
-          "AV_204",
           "BT_601",
           "BT_937",
           "BT_429",
-          "CORE_BT_187"
+          "CORE_BT_187",
+          "AV_204"
         ],
         "mulligan": "Keep Battlefiend, Battleworn Vanguard, Twin Slice, and Crimson Sigil Runner to control the early board.",
         "keepCards": [
@@ -11324,9 +11324,9 @@
       "guide": {
         "strategy": "Tutor Deathrattles with Tuskpiercer and cheat them out with Razorboar and Beastmaster. Curve into Death Speaker Blackthorn, Carnivorous Cube, and N'Zoth.",
         "strategyCards": [
-          "BAR_329",
           "BAR_330",
           "BAR_325",
+          "BAR_329",
           "LOOT_161",
           "OG_133"
         ],
@@ -11434,8 +11434,8 @@
         "strategy": "Use your 1-Mana Ghoul every early turn to farm Corpses and trigger Battlefield Necromancer. Flood with Nerubian Swarmguard and finish with Grave Strength.",
         "strategyCards": [
           "RLK_061",
-          "RLK_707",
-          "CORE_RLK_062"
+          "CORE_RLK_062",
+          "RLK_707"
         ],
         "mulligan": "Keep Battlefield Necromancer, Plague Strike, Haunted Creeper, and Dark Transformation to build early Corpses.",
         "keepCards": [
@@ -11540,11 +11540,11 @@
       "guide": {
         "strategy": "Chip early with Bone Breaker and Frost Strike while building Corpses. Chain Horn of Winter into Deathchiller, Marrow Manipulator, and back-to-back Frostwyrm's Fury.",
         "strategyCards": [
-          "CORE_RLK_063",
+          "RLK_516",
+          "RLK_025",
           "RLK_042",
           "CORE_RLK_083",
-          "RLK_516",
-          "RLK_025"
+          "CORE_RLK_063"
         ],
         "mulligan": "Keep Body Bagger, Bone Breaker, Harbinger of Winter, and Frost Strike for tempo and card draw.",
         "keepCards": [
@@ -11831,10 +11831,10 @@
         "strategy": "Flood the board with upgraded Silver Hand Recruits and Muster for Battle. Protect your wide board with Righteous Protector and Loatheb, then buff with Quartermaster or Level Up!",
         "strategyCards": [
           "CORE_GVG_061",
-          "GVG_060",
-          "LOOT_333",
           "CORE_ICC_038",
-          "FP1_030"
+          "FP1_030",
+          "GVG_060",
+          "LOOT_333"
         ],
         "mulligan": "Keep Righteous Protector, Fire Fly, Crystology, and Muster for Battle to seize turn-one board control.",
         "keepCards": [
@@ -12180,10 +12180,10 @@
       "guide": {
         "strategy": "Tap your 1-Mana Totem early to power up Draenei Totemcarver and zero-cost Thing from Below. Blow past Taunts with Devolve and burn out foes with Crackle.",
         "strategyCards": [
+          "AT_047",
           "OG_028",
           "CFM_696",
-          "GVG_038",
-          "AT_047"
+          "GVG_038"
         ],
         "mulligan": "Keep Totem Golem, Haunted Creeper, Whirling Zap-o-matic, and Thing from Below for relentless early pressure.",
         "keepCards": [
@@ -12707,10 +12707,10 @@
         "strategy": "Grow C'Thun past 10 Attack using Beckoner of Evil, Disciple of C'Thun, and Twilight Elder. Stabilize with Twin Emperor Vek'lor and Malfurion, then finish with Brann Bronzebeard plus C'Thun.",
         "strategyCards": [
           "OG_280",
-          "OG_131",
-          "OG_286",
           "OG_281",
-          "OG_162"
+          "OG_162",
+          "OG_286",
+          "OG_131"
         ],
         "mulligan": "Keep Beckoner of Evil, Jade Blossom, Wrath, and Twilight Elder for early C'Thun scaling.",
         "keepCards": [
@@ -12819,8 +12819,8 @@
       "guide": {
         "strategy": "Swarm early with Pirates and ping targets down with Mind Spike. Refill cheap minions via Raise Dead, then burn the opponent out with Void Shard, Mind Blast, and Zilliax.",
         "strategyCards": [
-          "DS1_233",
           "CORE_SW_442",
+          "DS1_233",
           "BOT_548"
         ],
         "mulligan": "Keep Southsea Deckhand, Fire Fly, Raise Dead, and Potion of Madness for fast turn-one starts.",
@@ -12926,11 +12926,11 @@
       "guide": {
         "strategy": "Clear early aggression with Spirit Lash, Mass Hysteria, and Lightbomb. Tutor Shadow Essence via Shadow Visions and double it with Archmage Vargoth to summon overwhelming threats.",
         "strategyCards": [
-          "ICC_235",
-          "DAL_558",
-          "UNG_029",
           "ICC_802",
-          "TRL_258"
+          "TRL_258",
+          "ICC_235",
+          "UNG_029",
+          "DAL_558"
         ],
         "mulligan": "Keep Shadow Visions, Spirit Lash, Barnes, and Archmage Vargoth to survive into Shadow Essence.",
         "keepCards": [
@@ -13039,11 +13039,11 @@
       "guide": {
         "strategy": "Stack Armor with Tank Up, clear every board with Brawl, Dyn-o-matic, and Supercollider, then outvalue opponents forever with Dr. Boom, Mad Genius and Rokara.",
         "strategyCards": [
-          "BOT_238",
-          "AV_202",
-          "BOT_104",
           "EX1_407",
-          "BOT_406"
+          "BOT_104",
+          "BOT_406",
+          "BOT_238",
+          "AV_202"
         ],
         "mulligan": "Keep Town Crier, Shield Slam, Stonehill Defender, and Dyn-o-matic to stop early boards.",
         "keepCards": [
@@ -13391,9 +13391,9 @@
         "strategyCards": [
           "GIL_534",
           "UNG_064",
-          "BOT_548",
+          "FP1_030",
           "CS2_073",
-          "FP1_030"
+          "BOT_548"
         ],
         "mulligan": "Keep Buccaneer, Southsea Deckhand, Fire Fly, and Hench-Clan Thug for dominant early tempo.",
         "keepCards": [
@@ -13502,11 +13502,11 @@
       "guide": {
         "strategy": "Generate Lackeys with EVIL Miscreant and EVIL Cable Rat to activate Heistbaron Togwaggle. Reset big enemy boards with Shadowcrafter Scabbs and replay Astalor Bloodsworn or Loatheb via Shadowstep.",
         "strategyCards": [
-          "AV_203",
           "DAL_415",
           "DAL_417",
-          "EX1_144",
-          "RLK_222"
+          "AV_203",
+          "RLK_222",
+          "EX1_144"
         ],
         "mulligan": "Keep Backstab, Swashburglar, EVIL Miscreant, and Shadowstep to start generating Lackeys.",
         "keepCards": [
@@ -13863,8 +13863,8 @@
           "GVG_006",
           "BOT_251",
           "BOT_312",
-          "BOT_035",
-          "BOT_038"
+          "BOT_038",
+          "BOT_035"
         ],
         "mulligan": "Keep Mecharoo, Cogmaster, Mechwarper, and Upgradeable Framebot for unstoppable Mech curves.",
         "keepCards": [
@@ -14206,11 +14206,11 @@
       "guide": {
         "strategy": "Generate cheap spells via Babbling Book, Primordial Glyph, Ray of Frost, and Mana Cyclone to finish Open the Waygate. Pair Time Warp with Flamewaker or Antonidas to win.",
         "strategyCards": [
-          "UNG_028",
-          "DAL_603",
-          "BRM_002",
+          "KAR_009",
           "DAL_577",
-          "KAR_009"
+          "DAL_603",
+          "UNG_028",
+          "BRM_002"
         ],
         "mulligan": "Keep Open the Waygate, Incanter's Flow, Babbling Book, and Primordial Glyph.",
         "keepCards": [
@@ -14315,10 +14315,10 @@
       "guide": {
         "strategy": "Power up Lesser Emerald Spellstone with Secrets for a massive turn-five wolf board. Refill your hand with Rhok'delar and Deathstalker Rexxar, then replay every spell with Zul'jin.",
         "strategyCards": [
-          "TRL_065",
-          "LOOT_085",
           "LOOT_080",
-          "ICC_828"
+          "LOOT_085",
+          "ICC_828",
+          "TRL_065"
         ],
         "mulligan": "Keep Lesser Emerald Spellstone, Wandering Monster, Cat Trick, and Eaglehorn Bow.",
         "keepCards": [
@@ -14424,9 +14424,9 @@
         "strategy": "Shuffle extra Coldlight Oracles with Gang Up or Togwaggle's Scheme. Clear wide boards with Vanish and Shadowcrafter Scabbs, heal with Antique Healbot, and burn foes in Fatigue.",
         "strategyCards": [
           "BRM_007",
+          "DAL_010",
           "NEW1_004",
           "AV_203",
-          "DAL_010",
           "GVG_069"
         ],
         "mulligan": "Keep Coldlight Oracle, Shadowstep, Backstab, and Doomsayer to set up your draw engine.",
@@ -14532,11 +14532,11 @@
       "guide": {
         "strategy": "Tutor Glow-Tron and Mecharoo with Crystology, discount with Mechwarper, and stack Magnetic buffs on Mechano-Egg. Close long games with Lightforged Cariel and N'Zoth.",
         "strategyCards": [
+          "BOT_906",
           "BOT_909",
           "BOT_537",
           "AV_206",
-          "DMF_002",
-          "BOT_906"
+          "DMF_002"
         ],
         "mulligan": "Keep Crystology, Glow-Tron, Mecharoo, and Mechwarper for fast Magnetic boards.",
         "keepCards": [
@@ -14645,11 +14645,11 @@
       "guide": {
         "strategy": "Swarm with Flame Imp, Kobold Librarian, and Magic Carpet while refreshing mana off Darkglare. When aggro stalls, drop Dreadlich Tamsin or Arch-Villain Rafaam for Legendary chaos.",
         "strategyCards": [
-          "DAL_422",
-          "BT_307",
+          "LOOT_014",
           "DAL_773",
+          "BT_307",
           "AV_316",
-          "LOOT_014"
+          "DAL_422"
         ],
         "mulligan": "Keep Kobold Librarian, Flame Imp, Raise Dead, and Magic Carpet for explosive turns.",
         "keepCards": [
@@ -14758,11 +14758,11 @@
       "guide": {
         "strategy": "Build early boards with Plagued Grain, Nerubian Egg, and Construct Quarter. Combo Cage Head with Yelling Yodeler, Dead Air, or Carnivorous Cube for massive 9/9 Charge Blight Boars.",
         "strategyCards": [
+          "RLK_039",
+          "NX2_036",
           "ETC_526",
           "JAM_005",
-          "NX2_036",
-          "JAM_008",
-          "RLK_039"
+          "JAM_008"
         ],
         "mulligan": "Keep Plagued Grain, Body Bagger, Nerubian Egg, and Construct Quarter for early board explosions.",
         "keepCards": [
@@ -15086,10 +15086,10 @@
       "guide": {
         "strategy": "Ramp with Overgrowth, draw with Fungal Fortunes, flood with Glowfly Swarm, and chain huge spells with Kael'thas Sunstrider and Ysiel Windsinger.",
         "strategyCards": [
-          "BT_255",
           "BT_130",
-          "BT_135",
           "BT_128",
+          "BT_135",
+          "BT_255",
           "BT_131"
         ],
         "mulligan": "Keep Innervate, Fungal Fortunes, and Overgrowth.",
@@ -16359,11 +16359,11 @@
       "guide": {
         "strategy": "Build tempo with Bloodsail Flybooter, Praise Galakrond!, and Seal Fate. Refill with Galakrond, the Nightmare and close games using Kronx Dragonhoof and Flik Skyshiv.",
         "strategyCards": [
-          "DRG_610",
-          "DRG_099",
-          "DRG_037",
           "DRG_030",
-          "DRG_247"
+          "DRG_610",
+          "DRG_247",
+          "DRG_099",
+          "DRG_037"
         ],
         "mulligan": "Keep Bloodsail Flybooter, Praise Galakrond!, Seal Fate, and Backstab to invoke early. Return Galakrond, the Nightmare and Kronx Dragonhoof.",
         "keepCards": [
@@ -16469,10 +16469,10 @@
       "guide": {
         "strategy": "Contest early boards with Ancharrr and Ritual Chopper, then swarm with Scion of Ruin. Finish with Galakrond, the Unbreakable and Deathwing, Mad Aspect.",
         "strategyCards": [
-          "DRG_650",
-          "DRG_019",
-          "DRG_021",
           "DRG_025",
+          "DRG_021",
+          "DRG_019",
+          "DRG_650",
           "DRG_026"
         ],
         "mulligan": "Keep Sky Raider, Risky Skipper, Ritual Chopper, and Ancharrr for fast pressure. Return Galakrond, the Unbreakable and Deathwing, Mad Aspect.",
@@ -16579,10 +16579,10 @@
       "guide": {
         "strategy": "Swarm Imps with Dragonblight Cultist and buff them with Fiendish Rites. Refill via Veiled Worshipper, then close with Galakrond, the Wretched and Kronx Dragonhoof.",
         "strategyCards": [
-          "DRG_600",
           "DRG_202",
           "DRG_250",
           "DRG_203",
+          "DRG_600",
           "DRG_099"
         ],
         "mulligan": "Keep Kobold Librarian, Fiendish Servant, Blazing Battlemage, and Dragonblight Cultist for early board control. Return Galakrond, the Wretched and Kronx Dragonhoof.",
@@ -16685,10 +16685,10 @@
       "guide": {
         "strategy": "Invoke early with Invocation of Frost and Corrupt Elementalist to power Dragon's Pack. Close boards using Galakrond, the Tempest and The Fist of Ra-den.",
         "strategyCards": [
-          "DRG_620",
+          "DRG_248",
           "DRG_218",
           "DRG_217",
-          "DRG_248",
+          "DRG_620",
           "YOD_042"
         ],
         "mulligan": "Keep Surging Tempest, Invocation of Frost, Storm's Wrath, and Devoted Maniac for early tempo. Return Galakrond, the Tempest and Nithogg.",
@@ -16795,10 +16795,10 @@
       "guide": {
         "strategy": "Clear early boards with Chronobreaker and Time Rip while discounting your hand via Fate Weaver. Outvalue foes with Galakrond, the Unspeakable and Murozond the Infinite.",
         "strategyCards": [
-          "DRG_660",
-          "DRG_300",
           "DRG_304",
           "DRG_246",
+          "DRG_300",
+          "DRG_660",
           "DRG_090"
         ],
         "mulligan": "Keep Disciple of Galakrond, Cleric of Scales, Breath of the Infinite, and Whispers of EVIL. Return Galakrond, the Unspeakable and Murozond the Infinite.",
@@ -16905,11 +16905,11 @@
       "guide": {
         "strategy": "Push early damage with Toxic Reinforcements and infinite Stormhammer swings. Clear blockers via Rotnest Drake and Veranus, then close with Dragonbane.",
         "strategyCards": [
-          "DRG_007",
-          "DRG_256",
           "DRG_255",
+          "DRG_007",
           "YOD_036",
-          "DRG_095"
+          "DRG_095",
+          "DRG_256"
         ],
         "mulligan": "Keep Dwarven Sharpshooter, Phase Stalker, Toxic Reinforcements, and Stormhammer for fast early pressure. Return Veranus and Evasive Wyrm.",
         "keepCards": [
@@ -17741,10 +17741,10 @@
       "guide": {
         "strategy": "Chip early with Frost minions, draw through Harbinger of Winter, then chain Lady Deathwhisper with Horn of Winter and Frostwyrm's Fury to freeze and finish.",
         "strategyCards": [
+          "RLK_511",
           "RLK_713",
-          "RLK_063",
           "RLK_042",
-          "RLK_511"
+          "RLK_063"
         ],
         "mulligan": "Keep Bone Breaker, Harbinger of Winter, and Frost Strike. Keep Mining Casualties for board control.",
         "keepCards": [
@@ -17845,11 +17845,11 @@
       "guide": {
         "strategy": "Open with Spawning Pool and Zergling, use Death Growl to spread the Deathrattle from Infestor to adjacent minions, then finish with Grave Strength or Kerrigan, Queen of Blades.",
         "strategyCards": [
-          "SC_004",
           "SC_000",
-          "SC_002",
           "ETC_424",
-          "RLK_707"
+          "SC_002",
+          "RLK_707",
+          "SC_004"
         ],
         "mulligan": "Keep Spawning Pool, Zergling, and Mining Casualties. Keep Infestor on coin.",
         "keepCards": [
@@ -17951,9 +17951,9 @@
         "strategy": "Complete Final Showdown with cheap draw and Glide. After Demonslayer Kurtrus discounts future draws, chain into cheap Irebound Brute and Vengeful Walloper swings.",
         "strategyCards": [
           "SW_039",
+          "SCH_356",
           "SW_037",
-          "RLK_213",
-          "SCH_356"
+          "RLK_213"
         ],
         "mulligan": "Keep Final Showdown, Crimson Sigil Runner, and Spectral Sight. Keep Fierce Outsider against aggro.",
         "keepCards": [
@@ -18054,11 +18054,11 @@
       "guide": {
         "strategy": "Stack Starship pieces early, then replay Arkonite Defense Crystal and Ravenous Felhunter with Return Policy. Stabilize using Zilliax Deluxe 3000 and launch with The Exodar.",
         "strategyCards": [
-          "GDB_120",
-          "MIS_102",
           "GDB_100",
           "EDR_891",
-          "TOY_330"
+          "MIS_102",
+          "TOY_330",
+          "GDB_120"
         ],
         "mulligan": "Keep Shattershard Turret, Return Policy, and Arkonite Defense Crystal.",
         "keepCards": [
@@ -18284,11 +18284,11 @@
       "guide": {
         "strategy": "Ramp early and stay healthy with Dragon Golem and Desert Nestmatron. Use Reno, Lone Ranger and E.T.C., Band Manager to swing late games behind Rheastrasza.",
         "strategyCards": [
-          "WW_824",
-          "WW_0700",
           "WW_822",
           "WW_826",
-          "ETC_080"
+          "WW_0700",
+          "ETC_080",
+          "WW_824"
         ],
         "mulligan": "Keep Aquatic Form, Splish-Splash Whelp, and Wild Growth. Keep Desert Nestmatron against aggro.",
         "keepCards": [
@@ -18612,10 +18612,10 @@
       "guide": {
         "strategy": "Protect your board with Titanforged Traps and Product 9. Use Ranger Gilly to access Warrior tempo tools while copying discounted Beasts with Mystery Egg.",
         "strategyCards": [
-          "VAC_413",
+          "TTN_302",
           "MIS_914",
-          "TOY_351",
-          "TTN_302"
+          "VAC_413",
+          "TOY_351"
         ],
         "mulligan": "Keep Costumed Singer, Titanforged Traps, and Mystery Egg.",
         "keepCards": [
@@ -18822,8 +18822,8 @@
       "guide": {
         "strategy": "Track each distinct spell school you cast while controlling the board with Inquisitive Creation. Finish late with Sif plus discounted Arcane Bolts and Molten Runes.",
         "strategyCards": [
-          "TTN_071",
-          "TTN_478"
+          "TTN_478",
+          "TTN_071"
         ],
         "mulligan": "Keep Discovery of Magic, Arcane Wyrm, and Flame Geyser.",
         "keepCards": [
@@ -19035,9 +19035,9 @@
       "guide": {
         "strategy": "Stockpile cheap Coins via Metal Detector and Oh, Manager!. Drop Sunsapper Lynessa to double your cheap buffs and burn spells like Holy Glowsticks.",
         "strategyCards": [
-          "VAC_507",
-          "VAC_460",
           "VAC_330",
+          "VAC_460",
+          "VAC_507",
           "MIS_709"
         ],
         "mulligan": "Keep Metal Detector, Oh, Manager!, and Divine Brew.",
@@ -19143,10 +19143,10 @@
       "guide": {
         "strategy": "Control aggro early with Mind Sear and Shadow Word tools while setting up Raza the Chained into Shadowreaper Anduin. Use E.T.C., Band Manager for disruption.",
         "strategyCards": [
+          "NX2_019",
           "CFM_020",
           "ICC_830",
-          "ETC_080",
-          "NX2_019"
+          "ETC_080"
         ],
         "mulligan": "Keep Mind Sear, Thrive in the Shadows, and Raza the Chained. Keep Reno Jackson against aggro.",
         "keepCards": [
@@ -19361,11 +19361,11 @@
       "guide": {
         "strategy": "Pair Crimson Clergy with Fan Club and Hidden Gem to cycle fast and clear boards with Injured Hauler. Close games with Heartbreaker Hedanis overheal chains.",
         "strategyCards": [
-          "ETC_334",
           "CS3_014",
-          "WW_381",
+          "ETC_449",
           "DEEP_023",
-          "ETC_449"
+          "WW_381",
+          "ETC_334"
         ],
         "mulligan": "Keep Crimson Clergy, Hidden Gem, and Fan Club.",
         "keepCards": [
@@ -19686,11 +19686,11 @@
       "guide": {
         "strategy": "Clear early boards with Flurgl plus Toxfin and freeze giants with Snowfall Guardian. Play Grumble and Loatheb before Shudderwock locks the game down.",
         "strategyCards": [
-          "GIL_820",
-          "LOOT_358",
+          "DAL_077",
           "AV_255",
+          "LOOT_358",
           "FP1_030",
-          "DAL_077"
+          "GIL_820"
         ],
         "mulligan": "Keep Ice Fishing, Sleetbreaker, and Armor Vendor. Keep Snowfall Guardian against minion decks.",
         "keepCards": [
@@ -19812,9 +19812,9 @@
         "strategy": "Play Flash of Lightning the turn before going off. Chain Lightning Reflexes, cheap spells, and Bioluminescence into Crash of Thunder to finish.",
         "strategyCards": [
           "TTN_830",
+          "TTN_317",
           "TSC_923",
-          "TTN_831",
-          "TTN_317"
+          "TTN_831"
         ],
         "mulligan": "Keep Flash of Lightning, Lightning Reflexes, and Schooling.",
         "keepCards": [
@@ -19916,9 +19916,9 @@
         "strategy": "Damage yourself quickly with Mass Production and Backfire while refunding mana through Darkglare. Drop Blightborn Tamsin, heal via Healthstone, and win on Fatigue.",
         "strategyCards": [
           "MIS_707",
+          "YOP_033",
           "BT_307",
-          "GDB_125",
-          "YOP_033"
+          "GDB_125"
         ],
         "mulligan": "Keep The Demon Seed, Kobold Librarian, and Mass Production. Keep Healthstone against aggro.",
         "keepCards": [
@@ -20127,11 +20127,11 @@
       "guide": {
         "strategy": "Survive with Shield Shatter, Bladestorm, and Risky Skipper boards until Odyn, Prime Designate lands. Turn Heavy Plate and Frozen Buckler into lethal swings.",
         "strategyCards": [
-          "TTN_811",
           "AV_108",
-          "AV_109",
+          "YOD_022",
+          "TTN_811",
           "SW_094",
-          "YOD_022"
+          "AV_109"
         ],
         "mulligan": "Keep Shield Block, Frozen Buckler, and Stoneskin Armorer. Keep Shield Shatter against aggro.",
         "keepCards": [
@@ -20232,9 +20232,9 @@
       "guide": {
         "strategy": "Open with cheap Pirates and Ship's Cannon. Use Risky Skipper to trigger friendly damage swings alongside Warptooth, Bloodsail Raider, and Patches the Pirate.",
         "strategyCards": [
-          "JAIL_421",
-          "YOD_022",
           "GVG_075",
+          "YOD_022",
+          "JAIL_421",
           "NEW1_018",
           "CFM_637"
         ],
@@ -20626,15 +20626,15 @@
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "Sprint to 10 Mana with New Heights, Trail Mix, and Wildheart Guff to summon Eonar, Yogg-Saron, Unleashed, and Zilliax Deluxe 3000 off Travelmaster Dungar.",
+      "preview": "Sprint to 10 Mana with New Heights, Trail Mix, and Wildheart Guff to summon Eonar or Yogg-Saron, Unleashed alongside Zilliax Deluxe 3000 off Travelmaster Dungar.",
       "guide": {
         "strategy": "Skip the midgame with Trail Mix, New Heights, and Wildheart Guff. Cheat out Eonar, the Life-Binder via Travelmaster Dungar, then revive taunts with Hydration Station.",
         "strategyCards": [
+          "VAC_508",
           "VAC_949",
           "AV_205",
-          "WORK_043",
           "TTN_903",
-          "VAC_948"
+          "WORK_043"
         ],
         "mulligan": "Keep Aquatic Form, Trail Mix, and New Heights. Keep Wildheart Guff on the Coin.",
         "keepCards": [
@@ -21934,11 +21934,11 @@
       "guide": {
         "strategy": "Flood boards with Carving Chisel and Totally Totems. Buff them with Anchored Totem and The Stonewright before slamming Thing from Below and Gigantotem.",
         "strategyCards": [
-          "WON_091",
           "REV_917",
+          "WON_091",
+          "TSC_922",
           "REV_921",
-          "REV_838",
-          "TSC_922"
+          "OG_028"
         ],
         "mulligan": "Keep Carving Chisel, Anchored Totem, and Hydration Totem. Keep Totally Totems on the Coin.",
         "keepCards": [
@@ -22474,11 +22474,11 @@
       "guide": {
         "strategy": "Survive early turns with Solid Alibi, Ice Block, and Reno Jackson until Luna's Pocket Galaxy drops. Follow up with 1-Mana Norgannon, Yogg-Saron, Unleashed, Alexstrasza, and The Ceaseless Expanse.",
         "strategyCards": [
-          "BOT_257",
+          "REV_504",
+          "EX1_295",
           "LOE_011",
-          "TTN_075",
-          "YOG_516",
-          "GDB_142"
+          "BOT_257",
+          "TTN_075"
         ],
         "mulligan": "Keep Zephrys the Great, Ancient Mysteries, and Luna's Pocket Galaxy. Keep Solid Alibi against aggro.",
         "keepCards": [

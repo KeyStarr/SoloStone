@@ -7451,7 +7451,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-druid-xl-dungar",
       "Format": "Wild",
-      "Description": "Sprint to 10 Mana with New Heights, Trail Mix, and Wildheart Guff to summon Eonar, Yogg-Saron, Unleashed, and Zilliax Deluxe 3000 off Travelmaster Dungar."
+      "Description": "Sprint to 10 Mana with New Heights, Trail Mix, and Wildheart Guff to summon Eonar or Yogg-Saron, Unleashed alongside Zilliax Deluxe 3000 off Travelmaster Dungar."
     },
     {
       "Id": "deck-wild-druid-xl-dungar",

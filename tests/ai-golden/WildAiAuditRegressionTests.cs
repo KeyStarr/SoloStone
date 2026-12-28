@@ -34,18 +34,26 @@ public static class WildAiAuditRegressionTests
         Check(g.Process(PlayCardTask.Minion(g.Player1, etc, 0)), "play ETC");
         Check(g.Player1.Choice != null, "ETC opened band choice");
 
-        // Owner's fair view receives the chosen card when simulating CHOOSE.
+        // Owner's fair view sees all three actual sideboard cards and receives the chosen card when simulating CHOOSE.
         var ownerView = FairBotState.Create(g, 1, 7, DeckStyle.Tempo);
+        var ownerRemaining = DeckbuildingRules.Remaining(ownerView.FingerprintGame.Player1, DeckbuildingRules.EtcBandManager).ToArray();
+        Check(ownerRemaining.Length == 3
+            && ownerRemaining.Select(c => c.Card.Id).OrderBy(x => x, StringComparer.Ordinal)
+                .SequenceEqual(new[] { "DRG_069", "REV_238", "REV_946" }),
+            "owner fair view sees all 3 actual ETC sideboard cards: " + string.Join(",", ownerRemaining.Select(c => c.Card.Id)));
         var pickAction = ownerView.Actions.First(a => a.Type == PlayerTaskType.CHOOSE);
         int beforeHand = ownerView.Facts.Own.Hand.Count;
         var after = ownerView.Apply(pickAction);
         Check(after.Facts.Own.Hand.Count == beforeHand + 1, "owner fair view received ETC band pick");
 
-        // Opponent's fair view still masks owner's sideboard payloads.
+        // Opponent's fair view strips payload keys (Remaining=0) and masks every sideboard card identity (no leaked IDs).
         var oppView = FairBotState.Create(g, 2, 7, DeckStyle.Tempo);
-        var p1Remaining = DeckbuildingRules.Remaining(oppView.FingerprintGame.Player1, DeckbuildingRules.EtcBandManager);
-        Check(p1Remaining.All(c => c.Card.Id == "EngineUnknown" || c.GetType().Name == "EngineUnknown"),
-            "opponent fair view masks player1 sideboard");
+        var p1Remaining = DeckbuildingRules.Remaining(oppView.FingerprintGame.Player1, DeckbuildingRules.EtcBandManager).ToArray();
+        var leaked = oppView.FingerprintGame.IdEntityDic.Values
+            .Where(c => c.Controller == oppView.FingerprintGame.Player1
+                && (c.Card.Id == "DRG_069" || c.Card.Id == "REV_946" || c.Card.Id == "REV_238")).ToArray();
+        Check(p1Remaining.Length == 0 && leaked.Length == 0,
+            $"opponent fair view hides all 3 player1 sideboard cards (remaining={p1Remaining.Length}, leaked={leaked.Length})");
     }
 
     public static void TestGuffHeroPowerUnmaskedAndRampsAboveTen()
@@ -66,6 +74,32 @@ public static class WildAiAuditRegressionTests
         double e11 = DeckPlanEvaluator.ExtraCrystals(view.Facts.Own, view.Facts, false);
         double e12 = DeckPlanEvaluator.ExtraCrystals(View(g2).Facts.Own, View(g2).Facts, false);
         Check(e12 > e11, "ExtraCrystals increases above 10 mana with MaxMana=20: " + e11 + " vs " + e12);
+
+        // Activate Guff Hero Power and verify both Choose One branches simulate cleanly (direct Choose options or post-activation CHOOSE).
+        var hpActions = view.Actions.Where(a => a.Type == PlayerTaskType.HERO_POWER).ToArray();
+        bool sawDraw = false, sawRamp = false;
+        if (hpActions.Length >= 2)
+        {
+            foreach (var hpAct in hpActions)
+            {
+                var res = view.Apply(hpAct);
+                if (res.Facts.Own.Hand.Count == view.Facts.Own.Hand.Count + 1) sawDraw = true;
+                if (res.Facts.Own.BaseMana == view.Facts.Own.BaseMana + 1) sawRamp = true;
+            }
+        }
+        else
+        {
+            var afterHp = view.Apply(hpActions[0]);
+            var choices = afterHp.Actions.Where(a => a.Type == PlayerTaskType.CHOOSE).ToArray();
+            Check(choices.Length == 2, $"Guff AV_205p offers 2 Choose One branches, got hp={hpActions.Length} choose={choices.Length}");
+            foreach (var ch in choices)
+            {
+                var res = afterHp.Apply(ch);
+                if (res.Facts.Own.Hand.Count == afterHp.Facts.Own.Hand.Count + 1) sawDraw = true;
+                if (res.Facts.Own.BaseMana == afterHp.Facts.Own.BaseMana + 1) sawRamp = true;
+            }
+        }
+        Check(sawDraw && sawRamp, $"Guff Hero Power branches simulated draw={sawDraw} ramp={sawRamp} (hpActions={hpActions.Length})");
     }
 
     public static void TestExhaustedTurnBudgetUsesBoundedFallbackNotFirstLegal()
@@ -142,10 +176,24 @@ public static class WildAiAuditRegressionTests
 
         var gImb = Fixture(CardClass.DRUID);
         gImb.Turn = 4; gImb.Player1.BaseMana = 4;
+        gImb.Player1.Hero.HeroPower = (HeroPower)Entity.FromCard(gImb.Player1, Cards.FromId("EDR_847p"));
         double i0 = View(gImb).Evaluate(eval);
         gImb.Player1[GameTag.IMBUE] = 2;
         double i2 = View(gImb).Evaluate(eval);
-        Check(i2 > i0, "ImbueCount increases score: " + i0 + " vs " + i2);
+        Check(i2 > i0, "ImbueCount increases score with active EDR_847p blessing: " + i0 + " vs " + i2);
+
+        // Replacing the Imbue Hero Power with Guff (AV_205p) removes the Imbue bonus.
+        gImb.Player1.Hero.HeroPower = (HeroPower)Entity.FromCard(gImb.Player1, Cards.FromId("AV_205p"));
+        gImb.Player1[GameTag.IMBUE] = 0;
+        double guff0 = View(gImb).Evaluate(eval);
+        gImb.Player1[GameTag.IMBUE] = 2;
+        double guff2 = View(gImb).Evaluate(eval);
+        Check(Math.Abs(guff2 - guff0) < 1e-9, $"replaced Hero Power drops Imbue bonus: guff0={guff0:F2} guff2={guff2:F2}");
+
+        // Reinstalling the active Imbue blessing restores the bonus.
+        gImb.Player1.Hero.HeroPower = (HeroPower)Entity.FromCard(gImb.Player1, Cards.FromId("EDR_847p"));
+        double restored = View(gImb).Evaluate(eval);
+        Check(restored > i0, "reinstalling EDR_847p restores Imbue bonus: " + restored + " vs " + i0);
     }
 
     public static void TestSolidAlibiCapsPublicFaceDamage()
@@ -168,13 +216,22 @@ public static class WildAiAuditRegressionTests
     {
         var eval = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
         var gReno = Fixture(CardClass.WARRIOR);
+        gReno.Turn = 6; gReno.Player1.BaseMana = 6; gReno.Player1.UsedMana = 0;
         gReno.Player1.Hero[GameTag.HEALTH] = 40;
         gReno.Player1.Hero.Damage = 10; // 30 HP / 40 max
-        Entity.FromCard(gReno.Player1, Cards.FromId("LOE_011"), zone: gReno.Player1.HandZone);
+        var reno = Entity.FromCard(gReno.Player1, Cards.FromId("LOE_011"), zone: gReno.Player1.HandZone);
         var healthy = View(gReno);
+        var hJob = TurnPlanner.Job(healthy, NpcCatalog.All[0], DeckPlans.DragonWarrior, 71, 2000);
+        Run(hJob);
+        Check(hJob.Result.Line.All(a => a.Source != reno.Id),
+            "holds Reno Jackson at 30/40 HP: " + PlannerTests.Describe(hJob.Result));
+
         gReno.Player1.Hero.Damage = 28; // 12 HP / 40 max
         var low = View(gReno);
-        Check(healthy.Facts.Own.Hero.Health == 30 && low.Facts.Own.Hero.Health == 12, "setup Reno HP");
+        var lJob = TurnPlanner.Job(low, NpcCatalog.All[0], DeckPlans.DragonWarrior, 71, 2000);
+        Run(lJob);
+        Check(lJob.Result.Line.Any(a => a.Source == reno.Id),
+            "plays Reno Jackson at 12/40 HP: " + PlannerTests.Describe(lJob.Result));
 
         var gZ = Fixture(CardClass.ROGUE);
         gZ.Turn = 3; gZ.Player1.BaseMana = 2; gZ.Player1.UsedMana = 0; gZ.Player2.BaseMana = 2;
@@ -281,16 +338,20 @@ public static class WildAiAuditRegressionTests
         amitus[GameTag.TITAN_ABILITY_USED_2] = 1;
         var sBad = View(gBad);
         Check(sBad.OrderedActions.First().Type == PlayerTaskType.ACTIVATE_TITAN, "setup: Titan ordered first");
-        Check(GoldenDecisionJob.FallbackAction(sBad, eval).Type == PlayerTaskType.END_TURN,
-            "FallbackAction skips zero-value Amitus Pacified on empty board even when ordered first");
+        var badJob = new BoundedFallbackJob(sBad, sBad.Actions, evaluator: eval);
+        while (!badJob.IsDone) badJob.StepNode();
+        Check(badJob.Result.Type == PlayerTaskType.END_TURN,
+            "BoundedFallbackJob skips zero-value Amitus Pacified on empty board even when ordered first, got: " + badJob.Result);
 
         var gGood = Fixture(CardClass.PRIEST);
         gGood.Player1.UsedMana = 10;
         Board(gGood, true, "TTN_429"); // Aman'Thul vs enemy minion
         Board(gGood, false, "CS2_200");
         var sGood = View(gGood);
-        Check(GoldenDecisionJob.FallbackAction(sGood, eval).Type == PlayerTaskType.ACTIVATE_TITAN,
-            "FallbackAction still activates beneficial ready Titan");
+        var goodJob = new BoundedFallbackJob(sGood, sGood.Actions, evaluator: eval);
+        while (!goodJob.IsDone) goodJob.StepNode();
+        Check(goodJob.Result.Type == PlayerTaskType.ACTIVATE_TITAN,
+            "BoundedFallbackJob still activates beneficial ready Titan, got: " + goodJob.Result);
     }
 
     public static void TestEvenShamanZilliaxKeepsGennActive()
@@ -325,8 +386,210 @@ public static class WildAiAuditRegressionTests
         amitus[GameTag.TITAN_ABILITY_USED_1] = 1;
         amitus[GameTag.TITAN_ABILITY_USED_2] = 1;
         var s = View(g);
-        var picked = GoldenDecisionJob.FallbackAction(s, eval);
-        Check(picked.Type == PlayerTaskType.END_TURN,
-            "FallbackAction stopped at END_TURN instead of penalized enemy heal, got: " + picked);
+        var job = new BoundedFallbackJob(s, s.Actions, evaluator: eval);
+        while (!job.IsDone) job.StepNode();
+        Check(job.Result.Type == PlayerTaskType.END_TURN,
+            "BoundedFallbackJob stopped at END_TURN instead of penalized enemy heal, got: " + job.Result);
+    }
+
+    public static void TestOpponentQuestProgressReconstructedForTlc229AndSw450()
+    {
+        // TLC_229: duplicate Beast after fair-view roundtrip must NOT advance; distinct Murloc MUST advance.
+        var g1 = Fixture(CardClass.SHAMAN);
+        g1.Player2.BaseMana = 10; g1.Player2.UsedMana = 0;
+        g1.CurrentPlayer = g1.Player2;
+        var tlc = Entity.FromCard(g1.Player2, Cards.FromId("TLC_229"), zone: g1.Player2.HandZone);
+        Check(g1.Process(PlayCardTask.Spell(g1.Player2, tlc)), "play TLC_229");
+        var beast1 = Entity.FromCard(g1.Player2, Cards.FromId("CS2_172"), zone: g1.Player2.HandZone);
+        Check(g1.Process(PlayCardTask.Minion(g1.Player2, beast1, 0)), "play first Beast");
+        var beast2 = Entity.FromCard(g1.Player2, Cards.FromId("CS2_172"), zone: g1.Player2.HandZone);
+        var murloc = Entity.FromCard(g1.Player2, Cards.FromId("EX1_506"), zone: g1.Player2.HandZone);
+        var oppView = FairBotState.Create(g1, 1, 7, DeckStyle.Tempo);
+        var oppQ = oppView.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229");
+        Check(oppQ.QuestProgress == 1 && oppQ[(GameTag)33060] != 0, "TLC_229 reconstructed race mask 33060");
+        // Verify duplicate Beast does not advance inside reply simulation, distinct Murloc does.
+        var simDup = oppView.FingerprintGame.CloneExact();
+        var simBeast = Entity.FromCard(simDup.Player2, Cards.FromId("CS2_172"), zone: simDup.Player2.HandZone);
+        Check(simDup.Process(PlayCardTask.Minion(simDup.Player2, simBeast, simDup.Player2.BoardZone.Count)), "sim duplicate Beast");
+        Check(simDup.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229").QuestProgress == 1,
+            "reconstructed TLC_229 rejects duplicate Beast in reply sim");
+        var simNew = oppView.FingerprintGame.CloneExact();
+        var simMurloc = Entity.FromCard(simNew.Player2, Cards.FromId("EX1_506"), zone: simNew.Player2.HandZone);
+        Check(simNew.Process(PlayCardTask.Minion(simNew.Player2, simMurloc, simNew.Player2.BoardZone.Count)), "sim Murloc");
+        Check(simNew.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_229").QuestProgress == 2,
+            "reconstructed TLC_229 advances on distinct Murloc in reply sim");
+
+        // SW_450: duplicate public Fire spell must NOT double-count; Frost spell MUST advance.
+        var g2 = Fixture(CardClass.MAGE);
+        g2.Player2.BaseMana = 10; g2.Player2.UsedMana = 0;
+        g2.CurrentPlayer = g2.Player2;
+        var sw450 = Entity.FromCard(g2.Player2, Cards.FromId("SW_450"), zone: g2.Player2.HandZone);
+        Check(g2.Process(PlayCardTask.Spell(g2.Player2, sw450)), "play SW_450");
+        var fire1 = Entity.FromCard(g2.Player2, Cards.FromId("CS2_029"), zone: g2.Player2.HandZone);
+        Check(g2.Process(PlayCardTask.SpellTarget(g2.Player2, fire1, g2.Player1.Hero)), "cast Fireball");
+        var fairMage = FairBotState.Create(g2, 1, 7, DeckStyle.Tempo);
+        var fairQ = fairMage.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450");
+        Check(fairQ.QuestProgress == 1 && (fairQ[(GameTag)33075] & 1) == 1, "SW_450 reconstructed Fire bit");
+        var simFire = fairMage.FingerprintGame.CloneExact();
+        var fire2 = Entity.FromCard(simFire.Player2, Cards.FromId("CS2_029"), zone: simFire.Player2.HandZone);
+        Check(simFire.Process(PlayCardTask.SpellTarget(simFire.Player2, fire2, simFire.Player1.Hero)), "sim duplicate Fireball");
+        Check(simFire.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450").QuestProgress == 1,
+            "reconstructed SW_450 rejects duplicate Fireball in reply sim");
+        var simFrost = fairMage.FingerprintGame.CloneExact();
+        var frost = Entity.FromCard(simFrost.Player2, Cards.FromId("CS2_024"), zone: simFrost.Player2.HandZone);
+        Check(simFrost.Process(PlayCardTask.SpellTarget(simFrost.Player2, frost, simFrost.Player1.Hero)), "sim Frostbolt");
+        Check(simFrost.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450").QuestProgress == 2,
+            "reconstructed SW_450 advances on Frostbolt in reply sim");
+    }
+
+    private static string FairFingerprint(FairBotState state)
+    {
+        var g = state.FingerprintGame;
+        string Tags(IEntity e) => string.Join(",", e.NativeTags.OrderBy(p => (int)p.Key).Select(p => (int)p.Key + "=" + p.Value));
+        return "p1:" + Tags(g.Player1) + "|p2:" + Tags(g.Player2)
+            + "|e:" + string.Join(";", g.IdEntityDic.Values.OrderBy(e => e.Id).Select(e => e.Id + ":" + e.Card.Id + ":" + Tags(e)))
+            + "|h:" + g.HistoryFacts.CanonicalText()
+            + "|k:" + GoldenPublicKey.For(state);
+    }
+
+    public static void TestHiddenSecretQuestFingerprintInvariance()
+    {
+        Game BuildMage(string secretId)
+        {
+            var g = Fixture(CardClass.MAGE);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            var q = Entity.FromCard(g.Player2, Cards.FromId("SW_450"), zone: g.Player2.HandZone);
+            Check(g.Process(PlayCardTask.Spell(g.Player2, q)), "play SW_450");
+            var sec = Entity.FromCard(g.Player2, Cards.FromId(secretId), zone: g.Player2.HandZone);
+            Check(g.Process(PlayCardTask.Spell(g.Player2, sec)), "play hidden Secret " + secretId);
+            return g;
+        }
+        var secretOpts = new FairOptions { RemoveOpponentSecrets = true };
+        var mFire = FairBotState.Create(BuildMage("EX1_594"), 1, 7, DeckStyle.Tempo, secretOpts);
+        var mFrost = FairBotState.Create(BuildMage("EX1_295"), 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(FairFingerprint(mFire) == FairFingerprint(mFrost), "SW_450 hidden Fire vs Frost Secret fingerprint invariant");
+        Check(GoldenPublicKey.For(mFire) == GoldenPublicKey.For(mFrost), "SW_450 hidden Fire vs Frost Secret GoldenPublicKey invariant");
+
+        Game BuildPaladin(string secretId)
+        {
+            var g = Fixture(CardClass.PALADIN);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            var q = Entity.FromCard(g.Player2, Cards.FromId("SW_313"), zone: g.Player2.HandZone);
+            Check(g.Process(PlayCardTask.Spell(g.Player2, q)), "play SW_313");
+            var sec = Entity.FromCard(g.Player2, Cards.FromId(secretId), zone: g.Player2.HandZone);
+            Check(g.Process(PlayCardTask.Spell(g.Player2, sec)), "play hidden 1m Secret " + secretId);
+            return g;
+        }
+        var p1 = FairBotState.Create(BuildPaladin("EX1_130"), 1, 7, DeckStyle.Tempo, secretOpts);
+        var p2 = FairBotState.Create(BuildPaladin("EX1_132"), 1, 7, DeckStyle.Tempo, secretOpts);
+        Check(FairFingerprint(p1) == FairFingerprint(p2), "SW_313 hidden 1m Secrets fingerprint invariant");
+        Check(GoldenPublicKey.For(p1) == GoldenPublicKey.For(p2), "SW_313 hidden 1m Secrets GoldenPublicKey invariant");
+    }
+
+    public static void TestOpponentControllerQuestTagsSanitized()
+    {
+        Game Build(int offset)
+        {
+            var g = Fixture(CardClass.HUNTER);
+            var q = (Spell)Entity.FromCard(g.Player2, Cards.FromId("SW_322"), zone: g.Player2.SecretZone);
+            q.QuestProgress = 1;
+            for (int t = 33070; t <= 33077; t++) g.Player2[(GameTag)t] = offset + t;
+            return g;
+        }
+        var v1 = FairBotState.Create(Build(100), 1, 7, DeckStyle.Tempo);
+        var v2 = FairBotState.Create(Build(900), 1, 7, DeckStyle.Tempo);
+        Check(!v1.FingerprintGame.Player2.NativeTags.Keys.Any(t => (int)t >= 33070 && (int)t <= 33079),
+            "opponent controller 33070..33079 tags stripped in FairBotState");
+        Check(FairFingerprint(v1) == FairFingerprint(v2), "fingerprint invariant to opponent controller quest tags");
+        Check(GoldenPublicKey.For(v1) == GoldenPublicKey.For(v2), "GoldenPublicKey invariant to opponent controller quest tags");
+    }
+
+    public static void TestBurnReserveUnaffectedByClearingLastEnemyMinion()
+    {
+        var plan = new DeckPlan("test-burn-reserve", "test", new MatchupClasses[0],
+            new MulliganRule[0], new CardRoleEntry[0],
+            new[] { new HoldRule(HoldCondition.BurnReserve, 11, new[] { "CS2_029", "EX1_279" }) },
+            new RemovalThreshold[0], new AggressionPoint[0], new PlanHint[0],
+            new DiscoverPreference[0], new RewindPreference[0], DeckPlans.DragonWarrior.Weights);
+        var eval = new DeckPlanEvaluator(plan);
+        var g = Fixture(CardClass.MAGE);
+        g.Turn = 8; g.Player1.BaseMana = 8; g.Player1.UsedMana = 0;
+        Entity.FromCard(g.Player1, Cards.FromId("CS2_029"), zone: g.Player1.HandZone);
+        Entity.FromCard(g.Player1, Cards.FromId("EX1_279"), zone: g.Player1.HandZone);
+        double empty = View(g).Evaluate(eval);
+        Board(g, false, "CS2_168"); // 1/1 Murloc
+        double withMinion = View(g).Evaluate(eval);
+        Check(empty > withMinion, $"clearing lone enemy minion must not drop BurnReserve value: empty={empty:F2} with11={withMinion:F2}");
+    }
+
+    public static void TestSolidAlibiCapsIncomingDamageAndSeparatesCache()
+    {
+        var g = Fixture(CardClass.MAGE);
+        g.Player2.BaseMana = 8; g.Player2.UsedMana = 0;
+        g.Player2.Hero.HeroPower = (HeroPower)Entity.FromCard(g.Player2, Cards.FromId("HERO_08bp"));
+        Entity.FromCard(g.Player2, Cards.FromId("CS2_029"), zone: g.Player2.HandZone); // Fireball
+        Entity.FromCard(g.Player2, Cards.FromId("CS2_173"), zone: g.Player2.HandZone); // Bluegill Charge 2/1
+        var gUncapped = g.CloneExact();
+        var gCapped = g.CloneExact();
+        Generic.AddEnchantmentBlock(gCapped, Cards.FromId("REV_504e"), gCapped.Player1.Hero, gCapped.Player1.Hero);
+
+        var eval1 = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
+        var eval2 = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
+        // Same evaluator in forward order (uncapped -> capped) and reversed order (capped -> uncapped).
+        double u1 = eval1.PublicIncomingDamage(View(gUncapped).Facts);
+        double c1 = eval1.PublicIncomingDamage(View(gCapped).Facts);
+        double c2 = eval2.PublicIncomingDamage(View(gCapped).Facts);
+        double u2 = eval2.PublicIncomingDamage(View(gUncapped).Facts);
+        Check(c1 < u1 && Math.Abs(c1 - c2) < 1e-6 && Math.Abs(u1 - u2) < 1e-6,
+            $"Solid Alibi caps PublicIncomingDamage and separates cache: u1={u1:F2} c1={c1:F2} u2={u2:F2} c2={c2:F2}");
+    }
+
+    public static void TestExhaustedLiveRunnerUsesBoundedFallbackWithoutUnbudgetedSims()
+    {
+        var baseProfile = NpcCatalog.All[0];
+        var tightBudget = new Budget(20, 4, 8, 1, 0, 160, 4);
+        var profile = new NpcProfile(baseProfile.Id, baseProfile.Version, baseProfile.DisplayName,
+            baseProfile.DeckId, baseProfile.HeroSkin, baseProfile.CardBack, baseProfile.Personality,
+            tightBudget, baseProfile.PlanId);
+
+        GoldenDecision RunPosition(Game g)
+        {
+            var view = View(g);
+            var pilot = new GoldenPilot(profile);
+            double now = 0; GoldenDecision result = null;
+            NpcTurnRunner runner = null;
+            runner = new NpcTurnRunner(profile, "exhausted-live", () => now += 35,
+                () => result == null, () => new GoldenContext(g.Turn, 1, 71, profile),
+                ctx => pilot.Begin(view, ctx),
+                reason => {
+                    var job = new BoundedFallbackJob(view, view.Actions, evaluator: new DeckPlanEvaluator(pilot.Plan, profile.Budget.Brain) { DeathFixes = profile.Fixes });
+                    while (!job.IsDone && runner.SpendFallbackNode()) job.StepNode();
+                    return new GoldenDecision(job.Result, 0, job.Nodes, 1, "Clock", reason, job.Compared);
+                },
+                made => result = made, () => true);
+            runner.Start();
+            runner.RunSynchronously();
+            Check(result != null, "exhausted live runner completed decision");
+            return result;
+        }
+
+        // Beneficial Titan (Aman'Thul vs enemy minion) activates inside bounded fallback.
+        var gGood = Fixture(CardClass.PRIEST);
+        gGood.Player1.UsedMana = 10;
+        Board(gGood, true, "TTN_429");
+        Board(gGood, false, "CS2_200");
+        var good = RunPosition(gGood);
+        Check(good.Action.Type == PlayerTaskType.ACTIVATE_TITAN,
+            "exhausted live runner activated beneficial Aman'Thul, got: " + good.Action);
+
+        // Zero-value Titan (Amitus Pacified on empty enemy board) is skipped in favor of END_TURN.
+        var gBad = Fixture(CardClass.PALADIN);
+        gBad.Player1.UsedMana = 10;
+        var amitus = Board(gBad, true, "TTN_858");
+        amitus[GameTag.TITAN_ABILITY_USED_1] = 1;
+        amitus[GameTag.TITAN_ABILITY_USED_2] = 1;
+        var bad = RunPosition(gBad);
+        Check(bad.Action.Type == PlayerTaskType.END_TURN,
+            "exhausted live runner skipped zero-value Amitus Pacified, got: " + bad.Action);
     }
 }

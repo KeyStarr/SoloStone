@@ -389,7 +389,8 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         if (parallel != null) pilot.ObserveLethalSearch?.Invoke(parallel);
         if (parallel == null) serialLethal = recheck == null ? (INodeJob)lethal : new LethalSequence(recheck, lethal);
         if (!pilot.CanReuse(view)) minimum = new BoundedFallbackJob(view, view.Actions,
-            pilot.Profile.Fixes.On("doomed-minions"), requireUsableTemporaryAttack: true);
+            pilot.Profile.Fixes.On("doomed-minions"), requireUsableTemporaryAttack: true,
+            evaluator: new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes });
     }
     public void StepNode()
     {
@@ -470,43 +471,21 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         // A pending pass comparison returns null; the live runner slices its independent reserve.
         return Result;
     }
-    // Guard Titan, Location, and Starship activations against detrimental/zero-value outcomes even when ordered first.
+    // Location override only when activating evaluates no worse than ending (some locations hurt the owner).
     internal static BotAction FallbackAction(FairBotState state, DeckPlanEvaluator evaluator)
     {
         var actions = state.OrderedActions; var first = actions.First();
 #if ENGINE_SOURCE
-        if (first.Type == PlayerTaskType.END_TURN
-            || first.Type == PlayerTaskType.ACTIVATE_TITAN
-            || first.Type == PlayerTaskType.ACTIVATE_LOCATION
-            || first.Type == PlayerTaskType.LAUNCH_STARSHIP)
+        if (first.Type == PlayerTaskType.END_TURN)
         {
             double now = state.Evaluate(evaluator);
-            bool sawEndTurn = false;
-            foreach (var action in actions)
+            foreach (var location in actions.Where(a => a.Type == PlayerTaskType.ACTIVATE_LOCATION))
             {
-                if (action.Type == PlayerTaskType.END_TURN) { sawEndTurn = true; continue; }
-                if (action.Type == PlayerTaskType.ACTIVATE_TITAN)
-                {
-                    try { if (state.Apply(action).Evaluate(evaluator) > now + 1e-9) return action; }
-                    catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
-                    continue;
-                }
-                if (action.Type == PlayerTaskType.ACTIVATE_LOCATION)
-                {
-                    // The spent durability point (2 per point in the evaluator) is the price of acting, not a loss.
-                    try { if (state.Apply(action).Evaluate(evaluator) + 2 >= now) return action; }
-                    catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
-                    continue;
-                }
-                if (action.Type == PlayerTaskType.LAUNCH_STARSHIP)
-                {
-                    try { if (state.Apply(action).Evaluate(evaluator) > now) return action; }
-                    catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
-                    continue;
-                }
-                if (!sawEndTurn) return action;
+                // The spent durability point (2 per point in the evaluator) is the price of acting, not a loss.
+                try { if (state.Apply(location).Evaluate(evaluator) + 2 >= now) return location; }
+                // Debug engines wrap the fair view's refusal in TaskException; keep every former NotSupported skip too.
+                catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
             }
-            return actions.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN) ?? first;
         }
 #endif
         return first;

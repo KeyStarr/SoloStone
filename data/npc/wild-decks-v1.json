@@ -12700,7 +12700,7 @@
       "name": "XL Vol'jin Reno Shadow Priest",
       "hero": "HERO_09",
       "class": "PRIEST",
-      "origin": "recipe:wild-priest-xl-reno-shadow",
+      "origin": "candidate:wild-xl-voljin-reno-priest",
       "admission": "admitted",
       "tags": {
         "archetype": "control",

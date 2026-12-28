@@ -983,9 +983,14 @@ public sealed class FairBotState
         foreach (var actor in copy.IdEntityDic.Values.Where(e => e.Controller.PlayerId != owner))
             foreach (var tag in actor.NativeTags.Keys.Where(tag => SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag)
                 || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag)
-                || SabberStoneCore.Actions.QuestRules.IsInternalTag(tag)
+                || (SabberStoneCore.Actions.QuestRules.IsInternalTag(tag) && tag != (GameTag)33067)
                 || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag)).ToArray())
                 actor.NativeTags.Remove(tag);
+        // Opponent controllers store Hunter Questline tracking tags (33070..33077) and RepeatDepthTag (33079); preserve 33066.
+        var oppController = copy.Player1.PlayerId == owner ? copy.Player2 : copy.Player1;
+        foreach (var tag in oppController.NativeTags.Keys.Where(tag => (int)tag >= 33070 && (int)tag <= 33079).ToArray())
+            oppController.NativeTags.Remove(tag);
+        ReconstructPublicOpponentQuestProgress(copy, oppController);
         // Redact private draw entity IDs on opponent-owned Acrobatics / Stiltstepper markers.
         if (!exact)
             foreach (var marker in copy.IdEntityDic.Values.OfType<Enchantment>()
@@ -1448,6 +1453,127 @@ public sealed class FairBotState
             fresh.Card.Power?.Trigger?.Activate(fresh);
         }
     }
+#if ENGINE_SOURCE
+    private static readonly Race[] SpiritQuestTypes = {
+        Race.BEAST, Race.DEMON, Race.DRAGON, Race.ELEMENTAL, Race.MECHANICAL,
+        Race.MURLOC, Race.PIRATE, Race.TOTEM, Race.UNDEAD, Race.NAGA, Race.QUILBOAR, Race.DRAENEI
+    };
+    private static readonly int[] MageQuestSchools = { 2, 3, 1 }; // Fire, Frost, Arcane (StormwindModules).
+    // Rebuild publicly observable opponent quest tracking strictly from projected fair history so reply simulations
+    // enforce distinct races/costs/schools/1-cost identities without leaking hidden Secrets or private entity IDs.
+    private static void ReconstructPublicOpponentQuestProgress(EngineGame copy, EngineController opp)
+    {
+        var quests = opp.SecretZone.ModernQuests;
+        if (quests == null || quests.Count == 0) return;
+        var plays = copy.HistoryFacts.Query.Events<CardPlayedFact>()
+            .Where(f => f.ControllerId == opp.Id).ToArray();
+        var casts = copy.HistoryFacts.Query.Events<SpellCastFact>()
+            .Where(f => f.ControllerId == opp.Id && f.Outcome == HistoryCastOutcome.Completed).ToArray();
+        long LastPlayOfDbf(int dbfId) => plays.LastOrDefault(f => f.DefinitionKnown && f.DbfId == dbfId)?.Sequence ?? 0;
+
+        foreach (var q in quests)
+        {
+            if (q.QuestProgress <= 0) continue;
+            string cid = q.Card.Id;
+            if (cid == "TLC_229")
+            {
+                long start = plays.LastOrDefault(f => f.EntityId == q.Id)?.Sequence ?? 0;
+                var masks = new List<int>(6);
+                foreach (var play in plays)
+                {
+                    if (play.Sequence <= start || play.CardType != CardType.MINION || !play.DefinitionKnown) continue;
+                    int mask = 0;
+                    for (int i = 0; i < SpiritQuestTypes.Length; i++)
+                        if (play.Races.Contains(Race.ALL) || play.Races.Contains(SpiritQuestTypes[i])) mask |= 1 << i;
+                    if (mask == 0 || masks.Count >= 6 || masks.Count >= q.QuestProgress) continue;
+                    var trial = masks.Append(mask).ToArray();
+                    var assigned = Enumerable.Repeat(-1, SpiritQuestTypes.Length).ToArray();
+                    bool Match(int entry, bool[] seen)
+                    {
+                        for (int t = 0; t < SpiritQuestTypes.Length; t++)
+                        {
+                            if ((trial[entry] & (1 << t)) == 0 || seen[t]) continue;
+                            seen[t] = true;
+                            if (assigned[t] < 0 || Match(assigned[t], seen)) { assigned[t] = entry; return true; }
+                        }
+                        return false;
+                    }
+                    bool ok = true;
+                    for (int i = 0; i < trial.Length; i++)
+                        if (!Match(i, new bool[SpiritQuestTypes.Length])) { ok = false; break; }
+                    if (ok) masks.Add(mask);
+                }
+                for (int i = 0; i < masks.Count; i++) q[(GameTag)(33060 + i)] = masks[i];
+            }
+            else if (cid == "SW_433" || cid == "SW_433t" || cid == "SW_433t2")
+            {
+                int targetStage = cid == "SW_433" ? 0 : cid == "SW_433t" ? 1 : 2;
+                int[][] stageCosts = { new[] { 2, 3, 4 }, new[] { 5, 6 }, new[] { 7, 8 } };
+                long stage1Start = LastPlayOfDbf(64349);
+                int stage = stage1Start > 0 ? 0 : targetStage;
+                int mask = 0;
+                foreach (var play in plays)
+                {
+                    if (play.Sequence <= stage1Start || play.EntityId == q.Id) continue;
+                    int idx = Array.IndexOf(stageCosts[stage], play.PaidCost);
+                    if (idx < 0) continue;
+                    int bit = 1 << idx;
+                    if ((mask & bit) != 0) continue;
+                    mask |= bit;
+                    if (stage < targetStage && mask == (1 << stageCosts[stage].Length) - 1)
+                    {
+                        stage++;
+                        mask = 0;
+                    }
+                }
+                if (stage == targetStage && mask != 0) q[(GameTag)33075] = mask;
+            }
+            else if (cid == "SW_450" || cid == "SW_450t" || cid == "SW_450t2")
+            {
+                int targetStage = cid == "SW_450" ? 0 : cid == "SW_450t" ? 1 : 2;
+                long stage1Start = LastPlayOfDbf(64488);
+                int stage = stage1Start > 0 ? 0 : targetStage;
+                int mask = 0;
+                foreach (var cast in casts)
+                {
+                    if (cast.Sequence <= stage1Start || !cast.DefinitionKnown) continue;
+                    int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
+                    if (idx < 0) continue;
+                    int bit = 1 << idx;
+                    if ((mask & bit) != 0) continue;
+                    mask |= bit;
+                    if (stage < targetStage && mask == 7)
+                    {
+                        stage++;
+                        mask = 0;
+                    }
+                }
+                if (stage == targetStage && mask != 0) q[(GameTag)33075] = mask;
+            }
+            else if (cid == "SW_313" || cid == "SW_313t" || cid == "SW_313t2")
+            {
+                int targetStage = cid == "SW_313" ? 0 : cid == "SW_313t" ? 1 : 2;
+                long stage1Start = LastPlayOfDbf(64308);
+                int stage = stage1Start > 0 ? 0 : targetStage;
+                var seen = new List<int>(3);
+                foreach (var play in plays)
+                {
+                    if (play.Sequence <= stage1Start || play.EntityId == q.Id || play.PaidCost != 1 || !play.DefinitionKnown) continue;
+                    int identity = Cards.FromAssetId(play.DbfId).Identity;
+                    if (seen.Contains(identity)) continue;
+                    seen.Add(identity);
+                    if (stage < targetStage && seen.Count == 3)
+                    {
+                        stage++;
+                        seen.Clear();
+                    }
+                }
+                if (stage == targetStage)
+                    for (int i = 0; i < Math.Min(3, seen.Count); i++) q[(GameTag)(33070 + i)] = seen[i];
+            }
+        }
+    }
+#endif
     private static void RedactHiddenTargetEnchantments(EngineGame game)
     {
         var orphans = game.IdEntityDic.Values.OfType<Enchantment>().Where(e => e.Target is EngineUnknown

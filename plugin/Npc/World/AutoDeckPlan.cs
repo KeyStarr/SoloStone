@@ -218,10 +218,10 @@ public static class CardRoleClassifier
         if (reach || bomb) auto |= AutoRole.Finisher;
 
         var roles = (CardRole)0;
-        bool deckPull = text.Contains("from your deck");
+        bool selfDeckPull = Regex.IsMatch(text, @"summon (this|it)( minion)? from your deck");
         bool builderPlaceholder = text.Contains("while building your deck");
-        if (minion && card.Cost <= 3 && !deckPull && !builderPlaceholder) roles |= CardRole.Development;
-        else if (!minion && !deckPull && !builderPlaceholder)
+        if (minion && card.Cost <= 3 && !selfDeckPull && !builderPlaceholder) roles |= CardRole.Development;
+        else if (!minion && !selfDeckPull && !builderPlaceholder)
         {
             if (card.Type == CardType.WEAPON && card.Cost <= 2) roles |= CardRole.Development;
             else if (card.Type == CardType.LOCATION && card.Cost <= 2) roles |= CardRole.Development;

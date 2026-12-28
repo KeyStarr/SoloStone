@@ -132,6 +132,18 @@ Check(shipped.Recipes.Select(recipe => recipe.Id).Distinct().Count() == shipped.
                 if (contradicted.Length != 0) foreignMentions.Add(id + " keepCards lists cards the text returns: " + string.Join(", ", contradicted));
             }
             if (mentioned.Length != 0) foreignMentions.Add(id + " " + field + " card list names cards the page does not mention: " + string.Join(", ", mentioned));
+            int lastPos = -1;
+            for (int li = 0; li < listed.Length; li++)
+            {
+                int first = Aliases(listed[li]).SelectMany(form => Mentions(scanned, form).Select(m => m.Index)).DefaultIfEmpty(-1).Min();
+                if (first < 0) continue;
+                if (first < lastPos)
+                {
+                    foreignMentions.Add(id + " " + field + " card list is out of prose mention order: " + string.Join(", ", listed));
+                    break;
+                }
+                lastPos = first;
+            }
             if (foreign.Length != 0) foreignMentions.Add(id + " " + field + ": " + string.Join(", ", foreign));
         }
     }
