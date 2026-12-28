@@ -242,7 +242,8 @@ internal static class NativeMatchTracker
     internal static string ClientName(string id, string english)
     {
         if (LocalNativeText.ClientLocale() == null || !ClientBridge.ClientKnowsCard(id)) return english;
-        try { return NativeStrings.Resolve(id, DefLoader.Get().GetEntityDef(NativeMatch.TransportCardId(id))?.GetName(), english); }
+        string transportId = NativeMatch.TransportCardId(id);
+        try { return NativeStrings.Resolve(transportId, DefLoader.Get()?.GetEntityDef(transportId)?.GetName(), english); }
         catch (Exception) { return english; }
     }
 

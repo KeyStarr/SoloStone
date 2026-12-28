@@ -327,7 +327,9 @@ internal static class LocalUiTextChecks
     {
         check(TrackerText.Deck == "Deck" && TrackerText.Opponent == "Opponent" && TrackerText.UnknownCard == "Unknown card"
             && TrackerText.NoCardsSeen == "No cards seen yet" && TrackerText.Created == "Created", "English tracker labels");
-        check(TrackerText.StatsColumns.SequenceEqual(new[] { "Mulligan", "Drawn", "Played" }), "English tracker stats columns");
+        string[] englishColumns = TrackerText.StatsColumns;
+        check(englishColumns.SequenceEqual(new[] { "Mulligan", "Drawn", "Played" }), "English tracker stats columns");
+        check(ReferenceEquals(englishColumns, TrackerText.StatsColumns), "English tracker stats columns are cached");
         check(TrackerText.Counts(1, 25) == "1 card in hand  ·  25 in deck" && TrackerText.Counts(4, 0) == "4 cards in hand  ·  0 in deck",
             "English tracker counts");
         check(TrackerText.LeftUnseen(1) == "1 card left unseen" && TrackerText.LeftUnseen(2) == "2 cards left unseen", "English unseen cards");
@@ -344,12 +346,16 @@ internal static class LocalUiTextChecks
         {
             check(TrackerText.Deck == "套牌" && TrackerText.Opponent == "对手" && TrackerText.UnknownCard == "未知卡牌"
                 && TrackerText.NoCardsSeen == "尚未看到卡牌" && TrackerText.Created == "衍生牌", "Chinese tracker labels");
-            check(TrackerText.StatsColumns.SequenceEqual(new[] { "起手", "抽到", "打出" }), "Chinese tracker stats columns");
+            string[] chineseColumns = TrackerText.StatsColumns;
+            check(chineseColumns.SequenceEqual(new[] { "起手", "抽到", "打出" }), "Chinese tracker stats columns");
+            check(ReferenceEquals(chineseColumns, TrackerText.StatsColumns) && !ReferenceEquals(chineseColumns, englishColumns),
+                "Chinese tracker stats columns refresh on locale switch and are cached");
             check(TrackerText.Counts(1, 25) == "手牌 1 张  ·  牌库 25 张", "Chinese tracker counts");
             check(TrackerText.WinRates(12, "S").Contains("12") && TrackerText.WinRates(12, "S").Contains("S"), "Chinese win rate note keeps its values");
             check(TrackerText.Against("法师", 3, 1) == "对阵法师 3–1" && TrackerText.Kept(3, 5) == "5 次中保留 3 次", "Chinese record and mulligan guide");
         }
         finally { LocalUiText.LocaleProvider = null; }
+        check(TrackerText.StatsColumns.SequenceEqual(new[] { "Mulligan", "Drawn", "Played" }), "Tracker stats columns revert after locale switch");
     }
 
     private static void CheckCreditsControls(Action<bool, string> check, Dictionary<string, string> english, Dictionary<string, string> chinese)

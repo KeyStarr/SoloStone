@@ -68,6 +68,13 @@ internal static partial class MatchRuntimeChecks
         check(NativeMatchTracker.ClientName("EX1_323", "Lord Jaraxxus") == "Владыка Джараксус", "Tracker reads the card the client shows");
         check(NativeMatchTracker.ClientName("MISSING", "New Card") == "New Card" && NativeMatchTracker.ClientName("BLANK", "Blank") == "Blank",
             "Tracker keeps the English name of a card the client can't name");
+        DefLoader.Names["VAN_EX1_323"] = "VAN_EX1_323";
+        check(NativeMatchTracker.ClientName("EX1_323", "Lord Jaraxxus") == "Lord Jaraxxus",
+            "Tracker keeps the English name when the client echoes the transport card id");
+        DefLoader.Names["VAN_EX1_323"] = "Владыка Джараксус";
+        DefLoader.Missing = true;
+        check(NativeMatchTracker.ClientName("CS2_029", "Fireball") == "Fireball", "Tracker keeps the English name when DefLoader is null");
+        DefLoader.Missing = false;
         DefLoader.Broken = true;
         check(NativeMatchTracker.ClientName("CS2_029", "Fireball") == "Fireball", "Tracker keeps the English name when the client's lookup fails");
         DefLoader.Broken = false;
@@ -250,7 +257,8 @@ internal static partial class MatchRuntimeChecks
 
     private static class NativeStrings
     {
-        internal static string Resolve(string key, string localized, string english) => string.IsNullOrWhiteSpace(localized) ? english : localized;
+        internal static string Resolve(string key, string localized, string english) =>
+            string.IsNullOrWhiteSpace(localized) || string.Equals(localized, key, StringComparison.Ordinal) ? english : localized;
         internal static string ClassName(string english) => LocalNativeText.Locale == "ruRU" && english == "MAGE" ? "Маг" : english;
     }
     private static class LocalNativeText
@@ -261,8 +269,8 @@ internal static partial class MatchRuntimeChecks
     private sealed class DefLoader
     {
         internal static readonly Dictionary<string, string> Names = new();
-        internal static bool Broken;
-        internal static DefLoader Get() => new();
+        internal static bool Broken, Missing;
+        internal static DefLoader Get() => Missing ? null : new();
         internal EntityDef GetEntityDef(string id) => Broken ? throw new InvalidOperationException("definitions unavailable") : new(Names[id]);
     }
     private sealed record EntityDef(string Name) { internal string GetName() => Name; }

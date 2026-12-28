@@ -8,12 +8,25 @@ internal static class TrackerText
     internal static string Created => LocalUiText.Get("tracker.created", "Created");
     internal static string NoGames => LocalUiText.Get("tracker.no-games", "No games yet");
 
+    private static (string Locale, string[] Columns) statsColumnsCache;
+
     // The headings over a card's three win rates, in the order they are drawn.
-    internal static string[] StatsColumns => new[] {
-        LocalUiText.Get("tracker.stats.mulligan", "Mulligan"),
-        LocalUiText.Get("tracker.stats.drawn", "Drawn"),
-        LocalUiText.Get("tracker.stats.played", "Played"),
-    };
+    internal static string[] StatsColumns
+    {
+        get
+        {
+            string locale = LocalUiText.LocaleProvider?.Invoke() ?? "";
+            var cached = statsColumnsCache;
+            if (cached.Columns != null && cached.Locale == locale) return cached.Columns;
+            var columns = new[] {
+                LocalUiText.Get("tracker.stats.mulligan", "Mulligan"),
+                LocalUiText.Get("tracker.stats.drawn", "Drawn"),
+                LocalUiText.Get("tracker.stats.played", "Played"),
+            };
+            statsColumnsCache = (locale, columns);
+            return columns;
+        }
+    }
 
     // A tracker's last line: "4 cards in hand  ·  25 in deck".
     internal static string Counts(int hand, int deck) =>
