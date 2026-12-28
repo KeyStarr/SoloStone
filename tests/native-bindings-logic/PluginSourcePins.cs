@@ -155,6 +155,7 @@ internal static class PluginSourcePins
         FeatsDrawerPins(root, failures);
         FavoriteHeroPins(root, failures);
         CashInChestPins(root, failures);
+        ChestRewardsButtonPins(root, failures);
         ClientOptionPins(root, failures);
         string trackerSource = File.ReadAllText(Path.Combine(root, "plugin/NativeMatchTracker.cs"));
         if (!trackerSource.Contains("TrackerSizing.Size(defaultWidth, widthShare, TrackerSizing.MinWidthShare)")
@@ -683,6 +684,45 @@ internal static class PluginSourcePins
         // ShowPopup must have registered the popup before anything is mounted into its render pass.
         if (!cashIn.Contains("popup.GetComponentInParent<PopupRoot>() == null", StringComparison.Ordinal))
             failures.Add("Place must require a registered PopupRoot before mounting the chest plank");
+    }
+
+    // Ranked deck picker "Cash In" button: a kit-fitted cloned menu plank over the chest that invokes ShowRankedRewardList.
+    private static void ChestRewardsButtonPins(string root, List<string> failures)
+    {
+        string chest = File.ReadAllText(Path.Combine(root, "plugin/NativeChestRewards.cs"));
+        string probe = File.ReadAllText(Path.Combine(root, "plugin/NativeUIProbe.cs"));
+        string tree = File.ReadAllText(Path.Combine(root, "plugin/NativeUiTree.cs"));
+        string manifest = File.ReadAllText(Path.Combine(root, "plugin/client-bindings.txt"));
+        foreach (string required in new[] {
+            "ObjectId = \"SoloStoneChestRewardsButton\"",
+            "NativeButtonKit.CloneTextPlank(",
+            "NativeButtonKit.FitOrThrow(",
+            "ChestRewardsLayout.Place(",
+            "ShowList?.Invoke(display, null)",
+            "NativeCashInRank.SelectedFormat()",
+            "CanCashInRank(",
+            "GetSelectedCollectionDeck()" })
+            if (!chest.Contains(required, StringComparison.Ordinal))
+                failures.Add("NativeChestRewards lost a required guard or kit call: " + required);
+        foreach (string forbidden in new[] {
+            "LabelWidthScale", "PlateWidthScale", "ScaleRect(ButtonTextField", "new Vector3(1.4f" })
+            if (chest.Contains(forbidden, StringComparison.Ordinal))
+                failures.Add("NativeChestRewards must not scale root or guess label width: " + forbidden);
+        if (System.Text.RegularExpressions.Regex.IsMatch(chest, @"(clone|button)\.transform\.localScale\s*="))
+            failures.Add("NativeChestRewards must never assign localScale directly");
+        if (!probe.Contains("NativeChestRewards.Initialize(", StringComparison.Ordinal)
+            || !probe.Contains("NativeChestRewards.Update(", StringComparison.Ordinal))
+            failures.Add("NativeUIProbe must initialize and update NativeChestRewards");
+        if (!tree.Contains("Name(NativeChestRewards.Button, NativeChestRewards.Id);", StringComparison.Ordinal))
+            failures.Add("NativeUiTree must name NativeChestRewards.Button");
+        foreach (string row in new[] {
+            "F\tAssembly-CSharp\tRankedPlayDisplay\tm_rewardsContainerWidget",
+            "F\tAssembly-CSharp\tRankedPlayDisplay\tm_rankedMedalWidget",
+            "F\tAssembly-CSharp\tRankedPlayDisplay\tm_isDesiredHidden",
+            "F\tAssembly-CSharp\tDeckPickerTrayDisplay\tm_rankedPlayDisplay",
+            "M\tAssembly-CSharp\tRankedPlayDisplay\tHideChestTooltip" })
+            if (!manifest.Contains(row, StringComparison.Ordinal))
+                failures.Add("client-bindings.txt is missing a chest button row: " + row);
     }
 
     // Deck-code import (#140): the clipboard import is served, never granting and never touching the server or the format.

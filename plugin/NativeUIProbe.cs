@@ -165,6 +165,7 @@ internal static partial class NativeUIProbe
         NativeHelpUI.Initialize(harmony, logger);
         NativeRematchUI.Initialize(logger);
         NativeDeckPickerGuide.Initialize(logger);
+        NativeChestRewards.Initialize(logger);
         NativeGuideCards.Install(harmony, Reports);
         NativeDeckRecord.Initialize(logger);
         NativePackFlip.Initialize(logger);
@@ -444,6 +445,7 @@ internal static partial class NativeUIProbe
             BindPicker();
             NativeRematchUI.Update(pickerTray);
             NativeDeckPickerGuide.Update(pickerTray);
+            NativeChestRewards.Update(pickerTray);
             NativeDeckRecord.Update(pickerTray);
             NativeRewardUI.Update();
             // Flip All only between the durable commit and the Done acknowledgement of that exact director.

@@ -165,3 +165,44 @@ internal static class PhoneHubButtonLayout
         return new DeckRect(right - buttonWidth, top - buttonHeight, buttonWidth, buttonHeight);
     }
 }
+
+// Ranked deck picker "Cash In" button over the reward chest (NativeChestRewards). y grows upward.
+// Prefers the bottom band of the chest (replacing the static "Rewards" caption with a clear clickable cue),
+// then falls back below, above, right, and left of the chest if any neighbour or screen edge blocks a slot.
+internal static class ChestRewardsLayout
+{
+    internal const float WidthScale = 1.25f, HeightShare = .34f;
+    internal const float MinHeightShare = .038f, MaxHeightShare = .052f;
+    internal const float MinAspect = 2.6f, MaxAspect = 3.8f;
+    internal const float GapShare = .14f, MarginShare = .08f, ScreenMarginShare = .008f;
+
+    internal static DeckRect? Place(DeckRect chest, float screenWidth, float screenHeight, IEnumerable<DeckRect> obstacles, out int slot)
+    {
+        slot = 0;
+        if (chest.Width <= 0 || chest.Height <= 0 || screenWidth <= 0 || screenHeight <= 0) return null;
+        float height = Math.Max(screenHeight * MinHeightShare, Math.Min(screenHeight * MaxHeightShare, chest.Height * HeightShare));
+        float width = Math.Max(height * MinAspect, Math.Min(height * MaxAspect, chest.Width * WidthScale));
+        float gap = height * GapShare, margin = height * MarginShare, edge = Math.Min(screenWidth, screenHeight) * ScreenMarginShare;
+        float cx = chest.X + chest.Width / 2f, cy = chest.Y + chest.Height / 2f;
+        var live = (obstacles ?? Enumerable.Empty<DeckRect>()).Where(rect => rect.Width > 0 && rect.Height > 0).ToArray();
+        var candidates = new[]
+        {
+            new DeckRect(cx - width / 2f, chest.Y, width, height),
+            new DeckRect(cx - width / 2f, chest.Y - gap - height, width, height),
+            new DeckRect(cx - width / 2f, chest.Y + chest.Height + gap, width, height),
+            new DeckRect(chest.X + chest.Width + gap, cy - height / 2f, width, height),
+            new DeckRect(chest.X - gap - width, cy - height / 2f, width, height),
+        };
+        for (int i = 0; i < candidates.Length; i++)
+        {
+            var candidate = candidates[i];
+            if (candidate.X < edge || candidate.Y < edge || candidate.X + candidate.Width > screenWidth - edge
+                || candidate.Y + candidate.Height > screenHeight - edge) continue;
+            var padded = new DeckRect(candidate.X - margin, candidate.Y - margin, candidate.Width + 2f * margin, candidate.Height + 2f * margin);
+            if (live.Any(rect => OptionsPaceLayout.Overlap(padded, rect))) continue;
+            slot = i + 1;
+            return candidate;
+        }
+        return null;
+    }
+}

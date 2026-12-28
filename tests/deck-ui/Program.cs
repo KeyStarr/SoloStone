@@ -273,6 +273,64 @@ foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1280x800", 800f / 720
     Check(DeckGuideLayout.Place(new DeckRect(0, 0, 0, 0), frame, play, new DeckRect[0], out int noBack) == null && noBack == 0, "Back without a rect: no button " + label);
 }
 
+// Ranked deck picker "Cash In" button over the reward chest (ChestRewardsLayout) at 1280x720 and 1920x1080.
+foreach (var (label, scale) in new[] { ("1280x720", 1f), ("1920x1080", 1.5f) })
+{
+    float sw = 1280 * scale, sh = 720 * scale;
+    DeckRect Box(float left, float top, float width, float height) => new DeckRect(left * scale, (720 - top - height) * scale, width * scale, height * scale);
+    var chest = Box(940, 62, 86, 108);
+    var medal = Box(828, 62, 74, 130);
+    var heroPower = Box(1015, 250, 72, 92);
+    var play = Box(869, 534, 130, 128);
+    var back = Box(1028, 646, 63, 32);
+    var collection = Box(386, 639, 190, 34);
+    var obstacles = new[] { medal, heroPower, play, back, collection };
+
+    var placed = ChestRewardsLayout.Place(chest, sw, sh, obstacles, out int slot);
+    Check(placed.HasValue && slot == 1, "Cash In prefers slot 1 (chest bottom band) " + label);
+    var r = placed!.Value;
+    float cx = chest.X + chest.Width / 2f;
+    Check(Math.Abs((r.X + r.Width / 2f) - cx) < .01f && Math.Abs(r.Y - chest.Y) < .01f,
+        "slot 1 centers horizontally on chest bottom " + label);
+    float aspect = r.Width / r.Height;
+    Check(aspect >= ChestRewardsLayout.MinAspect - .001f && aspect <= ChestRewardsLayout.MaxAspect + .001f,
+        "Cash In plank aspect stays balanced " + label + " aspect=" + aspect);
+    Check(r.X >= 0 && r.Y >= 0 && r.X + r.Width <= sw && r.Y + r.Height <= sh,
+        "Cash In stays inside screen " + label);
+    Check(obstacles.All(o => !OptionsPaceLayout.Overlap(r, o)), "Cash In clears all picker obstacles " + label);
+
+    // Fallback order: blocking slots 1..k with targeted blockers moves cleanly to slot k+1.
+    var slot1 = ChestRewardsLayout.Place(chest, sw, sh, new DeckRect[0], out int got1);
+    Check(slot1.HasValue && got1 == 1, "Cash In picks slot 1 first " + label);
+    var block1 = new DeckRect(chest.X + chest.Width * .25f, chest.Y, chest.Width * .5f, 4 * scale);
+    var slot2 = ChestRewardsLayout.Place(chest, sw, sh, new[] { block1 }, out int got2);
+    Check(slot2.HasValue && got2 == 2, "Cash In falls back to slot 2 " + label);
+    var block2 = new DeckRect(chest.X + chest.Width * .25f, slot2!.Value.Y, chest.Width * .5f, slot2.Value.Height);
+    var slot3 = ChestRewardsLayout.Place(chest, sw, sh, new[] { block1, block2 }, out int got3);
+    Check(slot3.HasValue && got3 == 3, "Cash In falls back to slot 3 " + label);
+    var block3 = new DeckRect(chest.X + chest.Width * .25f, slot3!.Value.Y, chest.Width * .5f, slot3.Value.Height);
+    var slot4 = ChestRewardsLayout.Place(chest, sw, sh, new[] { block1, block2, block3 }, out int got4);
+    Check(slot4.HasValue && got4 == 4, "Cash In falls back to slot 4 " + label);
+    var block4 = new DeckRect(slot4!.Value.X + slot4.Value.Width * .25f, slot4.Value.Y, slot4.Value.Width * .5f, slot4.Value.Height);
+    var slot5 = ChestRewardsLayout.Place(chest, sw, sh, new[] { block1, block2, block3, block4 }, out int got5);
+    Check(slot5.HasValue && got5 == 5, "Cash In falls back to slot 5 " + label);
+    var block5 = new DeckRect(slot5!.Value.X + slot5.Value.Width * .25f, slot5.Value.Y, slot5.Value.Width * .5f, slot5.Value.Height);
+    Check(ChestRewardsLayout.Place(chest, sw, sh, new[] { block1, block2, block3, block4, block5 }, out int exhausted) == null && exhausted == 0,
+        "all five slots blocked returns null " + label);
+    var slots = new[] { slot1!.Value, slot2.Value, slot3.Value, slot4.Value, slot5.Value };
+
+    // Degenerate inputs, empty obstacles, and off-screen chest.
+    var ignored = ChestRewardsLayout.Place(chest, sw, sh, new[] { new DeckRect(0, 0, 0, 0) }, out int emptyObs);
+    Check(ignored.HasValue && emptyObs == 1 && ignored.Value.Equals(slots[0]),
+        "empty obstacle rects are ignored " + label);
+    Check(ChestRewardsLayout.Place(new DeckRect(0, 0, 0, 0), sw, sh, obstacles, out int badChest) == null && badChest == 0,
+        "degenerate chest returns null " + label);
+    Check(ChestRewardsLayout.Place(chest, 0, sh, obstacles, out int badScreen) == null && badScreen == 0,
+        "degenerate screen returns null " + label);
+    Check(ChestRewardsLayout.Place(new DeckRect(-500 * scale, -500 * scale, 86 * scale, 108 * scale), sw, sh, new DeckRect[0], out int offscreen) == null && offscreen == 0,
+        "off-screen chest returns null " + label);
+}
+
 // Phone picker screenshot at 1280x720, with the selected deck panel open.
 {
     DeckRect Box(float left, float top, float width, float height) => new DeckRect(left, 720 - top - height, width, height);

@@ -172,6 +172,7 @@ internal static class NativeDeckRecord
     {
         ("play", PlayField?.GetValue(tray), false), ("back", tray.m_backButton, false), ("collection", tray.m_collectionButton, false),
         ("rematch", NativeRematchUI.Button, false), ("guide", NativeDeckPickerGuide.Button, false),
+        ("chestRewards", NativeChestRewards.Button, false),
         ("prev", PrevField?.GetValue(tray), false), ("next", NextField?.GetValue(tray), false), ("format", FormatField?.GetValue(tray), false),
         ("art:xpBar", XpBarField?.GetValue(tray), true), ("art:heroActor", HeroActorField?.GetValue(tray), true),
         ("art:heroPowerActor", PowerActorField?.GetValue(tray), true), ("art:heroPower", PowerField?.GetValue(tray), true),
