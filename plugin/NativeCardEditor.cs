@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using BepInEx.Logging;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
@@ -9,28 +8,27 @@ using EngineCard = SabberStoneCore.Model.Card;
 
 // The card editor: the player's own numbers for a card, changed in game and played everywhere afterwards (CardOverrides).
 //
-// Opened with F2 outside a match. Keyboard only, on purpose: the panel sits over the native Collection, whose buttons read the
-// mouse through the game's own input, so a clickable IMGUI panel would also click whatever is behind it. Keys while open:
-//   F2 close and save            Tab / Shift+Tab next / previous field
-//   Up / Down previous / next card      Left / Right change the field (Shift = by five)
-//   PageUp / PageDown jump ten cards    R reset this field, Shift+R reset the whole card
-//   C cycle the class filter            Enter save and close
-//   In the Text field, Up / Down pick which number in the description Left / Right changes; the marks around it stay.
-// The card shown is the one the Collection is showing when the editor opens (CraftingManager's shown card), else the list's
-// current pick. Every value goes through CardEditorModel's clamps; nothing here can write an impossible card.
+// Right-clicking a card in the Collection opens its native detail view (CraftingManager's crafting mode). While that view
+// shows a card this panel opens beside it for that card only, leaving the big card visible. Closing the detail view saves.
+// Keyboard only, as before: the panel sits over the native Collection, whose buttons read the mouse through the game's own
+// input, so clickable IMGUI controls would also click whatever is behind. Keys while a card detail is open:
+//   Tab / Shift+Tab next / previous field
+//   Left / Right change the field (Shift = by five); in Text, change the picked number
+//   Up / Down in Text pick which number in the description; R resets the field, Shift+R the whole card
+//   Enter save and hide the panel; F2 hide / show it; Esc closes the native detail view and saves
+// The card shown is CraftingManager's shown card: exactly the card the player right-clicked and is looking at.
+// Every value goes through CardEditorModel's clamps; nothing here can write an impossible card.
 internal static class NativeCardEditor
 {
-    private static readonly string[] Filters = new[] { "All" }.Concat(Enum.GetNames(typeof(CardClass))).ToArray();
     private const string SpellDamageSuffix = " @spelldmg";
 
     private static ManualLogSource log;
-    private static bool open, failed, loaded;
-    private static List<EngineCard> cards = new List<EngineCard>();
-    private static int index, field, token, filter;
-    private static GUIStyle title, body, hint, chosen;
-    private static int styleHeight;
-
-    internal static bool Open => open;
+    private static bool failed, panelShown, dirty;
+    private static EngineCard card;
+    private static string cardId;
+    private static int[] fields = Array.Empty<int>();
+    private static int field, styleSize;
+    private static GUIStyle title, nameStyle, subtitle, body, label, labelChosen, value, valueChosen, hint, hintOneLine;
 
     internal static void Initialize(ManualLogSource logger) { log = logger; }
 
@@ -40,8 +38,22 @@ internal static class NativeCardEditor
         if (log == null || failed) return;
         try
         {
-            if (Input.GetKeyDown(KeyCode.F2)) Toggle();
-            if (open) Step();
+            bool detail = false;
+            try { detail = CraftingManager.IsInitialized && CraftingManager.GetIsInCraftingMode(); }
+            catch { /* a scene without a CraftingManager is simply not a card detail */ }
+            if (!detail)
+            {
+                if (card != null) LeaveDetail();
+                return;
+            }
+            if (card == null)
+            {
+                // ShownCardId is what the native big card draws. It can be null for the first frame after the detail opens.
+                string id = NativeClientApi.ShownCardId();
+                if (!Show(id)) return;
+            }
+            if (Input.GetKeyDown(KeyCode.F2)) TogglePanel();
+            if (panelShown) Step();
         }
         catch (Exception error)
         {
@@ -50,78 +62,91 @@ internal static class NativeCardEditor
         }
     }
 
-    private static void Toggle()
+    private static bool Show(string id)
     {
-        if (open) { Close(); return; }
-        if (NativeProfileSelector.InMatch || LocalLadder.Profile == null) return;
-        if (!loaded) { filter = 0; Rebuild(); loaded = true; }
-        open = true;
-        SelectShownCard();
+        if (string.IsNullOrEmpty(id)) return false;
+        EngineCard found;
+        try { found = Cards.FromId(id); }
+        catch (KeyNotFoundException) { return false; }
+        if (found == null) return false;
+        card = found;
+        cardId = id;
+        fields = FieldsFor(found);
+        panelShown = true;
+        dirty = false;
+        field = 0;
+        log?.LogInfo("CARD_EDITOR opened for " + id + " from its card detail");
+        return true;
     }
 
-    private static void Close()
+    private static void LeaveDetail()
     {
-        open = false;
+        bool hadEdits = dirty;
+        Save();
+        log?.LogInfo("CARD_EDITOR closed detail for " + (cardId ?? "?") + (hadEdits ? " (saved)" : ""));
+        panelShown = false;
+        card = null;
+        cardId = null;
+        field = 0;
+    }
+
+    private static void TogglePanel()
+    {
+        if (panelShown) { Save(); panelShown = false; return; }
+        panelShown = true;
+    }
+
+    private static void Save()
+    {
+        if (!dirty) return;
+        dirty = false;
         CardOverrideHost.Save();
-    }
-
-    // The Collection's current card, when the client can name it: the editor opens on what the player is looking at.
-    private static void SelectShownCard()
-    {
-        try
-        {
-            string id = NativeClientApi.ShownCardId();
-            if (id == null) return;
-            int at = cards.FindIndex(card => card.Id == id);
-            if (at >= 0) { index = at; return; }
-            string conformed = NativeMatch.TransportCardId(id);
-            at = cards.FindIndex(card => card.Id == conformed);
-            if (at >= 0) index = at;
-        }
-        catch (Exception error) { log?.LogInfo("CARD_EDITOR shown card unavailable: " + error.Message); }
+        log?.LogInfo("CARD_EDITOR saved " + CardOverrides.Rows.Count + " edited card(s)");
     }
 
     private static void Step()
     {
-        var card = Current;
         if (card == null) return;
         bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
         if (Input.GetKeyDown(KeyCode.Tab))
         {
-            field = (field + (shift ? 3 : 1)) % 4;
-            token = 0;
+            int at = Array.IndexOf(fields, field);
+            if (at < 0) at = 0;
+            at = (at + (shift ? fields.Length - 1 : 1)) % fields.Length;
+            field = fields[at];
         }
-        if (Input.GetKeyDown(KeyCode.C)) { filter = (filter + 1) % Filters.Length; Rebuild(); }
-        // In the text field the arrows pick a number; everywhere else they pick a card.
-        bool text = field == 3;
-        if (Input.GetKeyDown(KeyCode.UpArrow)) { if (text) MoveToken(-1); else Move(shift ? -5 : -1); }
-        if (Input.GetKeyDown(KeyCode.DownArrow)) { if (text) MoveToken(1); else Move(shift ? 5 : 1); }
-        if (!text && Input.GetKeyDown(KeyCode.PageUp)) Move(-10);
-        if (!text && Input.GetKeyDown(KeyCode.PageDown)) Move(10);
-        int step = shift ? 5 : 1;
-        if (Input.GetKeyDown(KeyCode.LeftArrow)) Change(-(text ? 1 : step));
-        if (Input.GetKeyDown(KeyCode.RightArrow)) Change(text ? 1 : step);
+        if (Input.GetKeyDown(KeyCode.LeftArrow)) Change(-(shift ? 5 : 1));
+        if (Input.GetKeyDown(KeyCode.RightArrow)) Change(shift ? 5 : 1);
         if (Input.GetKeyDown(KeyCode.R)) Reset();
-        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) Close();
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+        {
+            Save();
+            panelShown = false;
+        }
     }
 
-    private static void Move(int delta)
+    private static int[] FieldsFor(EngineCard current)
     {
-        if (cards.Count == 0) return;
-        index = Mathf.Clamp(index + delta, 0, cards.Count - 1);
-        token = 0;
+        bool stats = current.Type == CardType.MINION || current.Type == CardType.WEAPON || current.Type == CardType.LOCATION;
+        var effects = CardEffectCatalog.For(current.Id);
+        var result = new int[(stats ? 3 : 1) + effects.Length];
+        int at = 0;
+        result[at++] = 0;
+        if (stats) { result[at++] = 1; result[at++] = 2; }
+        for (int i = 0; i < effects.Length; i++) result[at++] = 3 + i;
+        return result;
     }
 
-    private static void MoveToken(int delta)
+    private static CardEffectCatalog.Slot EffectSlot(int value)
     {
-        int count = CardEditorModel.Numbers(Text(Current)).Count;
-        if (count == 0) return;
-        token = Mathf.Clamp(token + Math.Sign(delta), 0, count - 1);
+        if (card == null) return null;
+        var slots = CardEffectCatalog.For(card.Id);
+        int at = value - 3;
+        return at >= 0 && at < slots.Length ? slots[at] : null;
     }
 
     private static void Change(int delta)
     {
-        var card = Current;
         if (card == null) return;
         CardOverrides.Effective(card.Id, out int cost, out int attack, out int health, out _);
         switch (field)
@@ -131,121 +156,197 @@ internal static class NativeCardEditor
             case 2: CardOverrides.Set(card.Id, null, null, CardEditorModel.Step(health, delta, CardEditorModel.MinHealth, CardEditorModel.MaxHealth)); break;
             default:
             {
-                var numbers = CardEditorModel.Numbers(Text(card));
-                if (numbers.Count == 0) break;
-                token = Mathf.Clamp(token, 0, numbers.Count - 1);
-                CardOverrides.SetText(card.Id, CardEditorModel.Replace(Text(card), token, Math.Max(0, numbers[token].Value + delta)));
+                var slot = EffectSlot(field);
+                if (slot == null) break;
+                int value = CardOverrides.Effect(card.Id, slot.Key, slot.Shipped);
+                CardOverrides.SetEffect(card.Id, slot.Key, CardEditorModel.Step(value, delta, slot.Min, slot.Max), slot.Shipped);
                 break;
             }
         }
+        dirty = true;
     }
 
     private static void Reset()
     {
-        var card = Current;
         if (card == null) return;
         bool all = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-        if (all) { CardOverrides.Reset(card.Id); token = 0; return; }
+        if (all) { CardOverrides.Reset(card.Id); dirty = true; return; }
         switch (field)
         {
             case 0: CardOverrides.Set(card.Id, card.PrintedCost, null, null); break;
             case 1: CardOverrides.Set(card.Id, null, card.PrintedAttack, null); break;
             case 2: CardOverrides.Set(card.Id, null, null, card.PrintedHealth); break;
-            default: CardOverrides.SetText(card.Id, null); token = 0; break;
+            default:
+            {
+                var slot = EffectSlot(field);
+                if (slot != null) CardOverrides.ClearEffect(card.Id, slot.Key);
+                break;
+            }
         }
+        dirty = true;
     }
 
-    private static EngineCard Current => cards.Count == 0 ? null : cards[Mathf.Clamp(index, 0, cards.Count - 1)];
-
-    private static void Rebuild()
+    private static string ShippedText(EngineCard current)
     {
-        string wanted = Filters[filter];
-        try
-        {
-            cards = Cards.All
-                .Where(card => card != null && card.Collectible && card.Implemented)
-                .Where(card => wanted == "All" || card.Class.ToString() == wanted)
-                .OrderBy(card => card.Cost)
-                .ThenBy(card => card.Name, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-        }
-        catch (Exception error)
-        {
-            cards = new List<EngineCard>();
-            log?.LogWarning("CARD_EDITOR card list failed: " + error.Message);
-        }
-        index = 0;
-        token = 0;
-    }
-
-    private static string ShippedText(EngineCard card)
-    {
-        string text = card?.Text;
+        string text = current?.Text;
         if (text != null && text.EndsWith(SpellDamageSuffix, StringComparison.Ordinal))
             text = text.Substring(0, text.Length - SpellDamageSuffix.Length);
         return text ?? "";
     }
 
-    private static string Text(EngineCard card) => card == null ? "" : CardOverrides.Text(card.Id) ?? ShippedText(card);
-
-    // ---- drawing ---------------------------------------------------------------------------------------------------
-    // Called from OfflineProbe.OnGUI. Keyboard only: nothing here takes a click, so the native screen behind stays usable.
-    internal static void Draw()
+    private static string Text(EngineCard current)
     {
-        if (!open || failed || Event.current.type != EventType.Repaint) return;
+        if (current == null) return "";
+        string locale = LocalNativeText.ClientLocale();
         try
         {
-            int height = Mathf.Max(240, Screen.height);
-            int size = Mathf.Clamp(Mathf.RoundToInt(height / 62f), 11, 22);
-            if (body == null || styleHeight != size)
+            string nativeId = NativeMatch.TransportCardId(current.Id);
+            var probe = ClientBridge.RawCardTextProbe(nativeId);
+            if (probe != null && probe.TryGetValue("text", out object raw) && raw is string shown && !string.IsNullOrEmpty(shown))
+                return shown;
+            // Classic bypasses the localized facts for its own text; still use a translation when one exists, never the English engine template.
+            string unlocked = LocalNativeText.RawFor(nativeId, locale);
+            if (!string.IsNullOrEmpty(unlocked))
             {
-                title = new GUIStyle(GUI.skin.label) { fontSize = size + 2, fontStyle = FontStyle.Bold };
-                body = new GUIStyle(GUI.skin.label) { fontSize = size };
-                hint = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(9, size - 2) };
-                chosen = new GUIStyle(body) { fontStyle = FontStyle.Bold };
-                foreach (var style in new[] { title, body, hint, chosen })
-                {
-                    style.normal.textColor = new Color(1f, .93f, .80f, .98f);
-                    style.wordWrap = false;
-                }
-                styleHeight = size;
+                unlocked = TextUtils.GetDefaultTextVariant(LocalNativeText.NormalizeRawText(unlocked));
+                if (!string.IsNullOrEmpty(unlocked)) return unlocked;
             }
-            var card = Current;
-            float width = Mathf.Min(Screen.width * .72f, 900f * height / 720f);
-            float boxHeight = Mathf.Min(Screen.height * .70f, 420f * height / 720f);
-            var panel = new Rect((Screen.width - width) / 2f, (Screen.height - boxHeight) / 2f, width, boxHeight);
-            GUI.color = new Color(0f, 0f, 0f, .82f);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
-            GUI.color = new Color(.12f, .10f, .08f, .96f);
-            GUI.DrawTexture(panel, Texture2D.whiteTexture);
+        }
+        catch (Exception error) { log?.LogInfo("CARD_EDITOR localized text unavailable: " + error.Message); }
+        return ShippedText(current);
+    }
+
+    // ---- drawing ---------------------------------------------------------------------------------------------------
+    private static void BuildStyles(int size)
+    {
+        var ink = new Color(0.97f, 0.92f, 0.82f, 1f);
+        var gold = new Color(1f, 0.82f, 0.45f, 1f);
+        var muted = new Color(0.71f, 0.65f, 0.54f, 0.96f);
+        title = new GUIStyle(GUI.skin.label) { fontSize = size + 5, wordWrap = false, clipping = TextClipping.Clip };
+        nameStyle = new GUIStyle(GUI.skin.label) { fontSize = size + 1, wordWrap = false, clipping = TextClipping.Clip };
+        subtitle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(10, size - 4), wordWrap = false, clipping = TextClipping.Clip };
+        body = new GUIStyle(GUI.skin.label) { fontSize = size, wordWrap = true };
+        label = new GUIStyle(GUI.skin.label) { fontSize = size, wordWrap = false };
+        labelChosen = new GUIStyle(label);
+        value = new GUIStyle(GUI.skin.label) { fontSize = size + 2, wordWrap = false };
+        valueChosen = new GUIStyle(value);
+        hint = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(10, size - 4), wordWrap = true };
+        hintOneLine = new GUIStyle(hint) { wordWrap = false };
+        title.normal.textColor = gold;
+        nameStyle.normal.textColor = ink;
+        subtitle.normal.textColor = muted;
+        body.normal.textColor = ink;
+        label.normal.textColor = muted;
+        labelChosen.normal.textColor = gold;
+        value.normal.textColor = ink;
+        valueChosen.normal.textColor = gold;
+        hint.normal.textColor = muted;
+        styleSize = size;
+    }
+
+    private static void Fill(Rect rect, Color color)
+    {
+        Color before = GUI.color;
+        GUI.color = color;
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = before;
+    }
+
+    // Called from OfflineProbe.OnGUI. Nothing here takes a click, so the native screen behind stays usable.
+    internal static void Draw()
+    {
+        if (!panelShown || failed || card == null || Event.current.type != EventType.Repaint) return;
+        try
+        {
+            float ui = Mathf.Clamp(Screen.height / 1080f, 0.72f, 1.6f);
+            int size = Mathf.Clamp(Mathf.RoundToInt(18f * ui), 13, 30);
+            if (title == null || styleSize != size) BuildStyles(size);
+            var current = card;
+            bool stats = current.Type == CardType.MINION || current.Type == CardType.WEAPON || current.Type == CardType.LOCATION;
+            CardOverrides.Effective(current.Id, out int cost, out int attack, out int health, out _);
+            string text = Text(current);
+            float gap = 10f * ui;
+            float pad = 22f * ui;
+            float rowGap = 5f * ui;
+            float rowH = size * 2.12f;
+            float width = Mathf.Clamp(Screen.width * 0.25f, 420f * ui, 680f * ui);
+            width = Mathf.Min(width, Screen.width - 32f * ui);
+            float left = 24f * ui;
+            float top = Mathf.Clamp(Screen.height * 0.13f, 24f, 180f * ui);
+            float inner = width - pad * 2f;
+            float titleH = size * 1.45f;
+            float nameH = size * 1.6f;
+            float subH = size * 1.45f;
+            float labelH = Mathf.Max(10, size - 4) * 1.5f;
+            float textH = Mathf.Max(size * 1.45f, body.CalcHeight(new GUIContent(text), inner - size));
+            float textBlockH = size * 1.5f + textH + gap * 2f;
+            string keys = LocalUiText.Get("cardEditor.keys",
+                "Tab / Shift+Tab  field     Left / Right  change (Shift x5)     Up / Down  pick description number\nR  reset field     Shift+R  reset card     Enter  save & hide     F2  hide     Esc  close preview");
+            float hintH = hint.CalcHeight(new GUIContent(keys), inner);
+            float rowsH = rowH + (stats ? (rowH + rowGap) * 2f : 0f) + rowGap;
+            var effectSlots = CardEffectCatalog.For(current.Id);
+            float effectsH = effectSlots.Length == 0 ? 0f
+                : size * 1.65f + 2f * ui + effectSlots.Length * (rowH + rowGap) + gap;
+            float height = pad + titleH + nameH + subH + gap
+                + rowsH + gap + effectsH + size * 1.8f + textBlockH + hintH + pad;
+            var panel = new Rect(left, top, width, height);
+
+            // A warm, dark card-like panel with a thin brass rim; the native card stays visible beside it.
+            Fill(new Rect(panel.x + 7f * ui, panel.y + 9f * ui, panel.width, panel.height), new Color(0f, 0f, 0f, .38f));
+            Fill(panel, new Color(.83f, .68f, .40f, .90f));
+            Fill(new Rect(panel.x + 1.5f * ui, panel.y + 1.5f * ui, panel.width - 3f * ui, panel.height - 3f * ui),
+                new Color(.095f, .075f, .055f, .965f));
             GUI.color = Color.white;
-            float x = panel.x + size * 1.2f, y = panel.y + size * .9f, line = size * 1.55f;
-            GUI.Label(new Rect(x, y, panel.width, line), LocalUiText.Get("cardEditor.title", "Card Editor"), title); y += line * 1.1f;
-            if (card == null)
-            {
-                GUI.Label(new Rect(x, y, panel.width, line), LocalUiText.Get("cardEditor.empty", "No card to edit."), body);
-                return;
-            }
-            CardOverrides.Effective(card.Id, out int cost, out int attack, out int health, out bool edited);
-            GUI.Label(new Rect(x, y, panel.width, line), card.Name + "  (" + card.Id + ")", body); y += line;
-            GUI.Label(new Rect(x, y, panel.width, line), FilterLine(), hint); y += line;
-            y += DrawField(x, y, line, panel.width, 0, LocalUiText.Get("cardEditor.cost", "Cost"), cost.ToString(), false, edited);
-            bool stats = card.Type == CardType.MINION || card.Type == CardType.WEAPON || card.Type == CardType.LOCATION;
+
+            float x = panel.x + pad, y = panel.y + pad;
+            GUI.Label(new Rect(x, y, inner, titleH), LocalUiText.Get("cardEditor.title", "Card Editor"), title);
+            if (dirty || HasAnyEdit(current))
+                MatchOverlay.Text(new Rect(x, y, inner, titleH),
+                    LocalUiText.Get("cardEditor.changed", "edited"), hintOneLine, MatchOverlay.Align.Right);
+            y += titleH;
+            GUI.Label(new Rect(x, y, inner, nameH), current.Name ?? "", nameStyle); y += nameH;
+            GUI.Label(new Rect(x, y, inner, subH), current.Id + "   " + current.Type, subtitle); y += subH + gap;
+
+            bool selected;
+            selected = field == 0;
+            DrawValueRow(x, y, inner, rowH, size, ui, selected, LocalUiText.Get("cardEditor.cost", "Cost"), cost, current.PrintedCost);
+            y += rowH + rowGap;
             if (stats)
             {
-                y += DrawField(x, y, line, panel.width, 1, LocalUiText.Get("cardEditor.attack", "Attack"), attack.ToString(), false, edited);
-                y += DrawField(x, y, line, panel.width, 2, card.Type == CardType.WEAPON ? LocalUiText.Get("cardEditor.durability", "Durability") : LocalUiText.Get("cardEditor.health", "Health"), health.ToString(), false, edited);
+                selected = field == 1;
+                DrawValueRow(x, y, inner, rowH, size, ui, selected, LocalUiText.Get("cardEditor.attack", "Attack"), attack, current.PrintedAttack);
+                y += rowH + rowGap;
+                selected = field == 2;
+                DrawValueRow(x, y, inner, rowH, size, ui, selected,
+                    current.Type == CardType.WEAPON ? LocalUiText.Get("cardEditor.durability", "Durability") : LocalUiText.Get("cardEditor.health", "Health"),
+                    health, current.PrintedHealth);
+                y += rowH + rowGap;
             }
-            else
+            y += gap;
+
+            if (effectSlots.Length != 0)
             {
-                y += line;
-                y += line;
+                GUI.Label(new Rect(x, y, inner, size * 1.65f),
+                    LocalUiText.Get("cardEditor.effects", "Actual effect (used in matches)"), labelChosen);
+                y += size * 1.65f + 2f * ui;
+                for (int i = 0; i < effectSlots.Length; i++)
+                {
+                    var slot = effectSlots[i];
+                    int value = CardOverrides.Effect(current.Id, slot.Key, slot.Shipped);
+                    DrawValueRow(x, y, inner, rowH, size, ui, field == 3 + i,
+                        LocalUiText.Get(slot.LabelKey, slot.EnglishLabel), value, slot.Shipped);
+                    y += rowH + rowGap;
+                }
+                y += gap;
             }
-            y += DrawField(x, y, line, panel.width, 3, LocalUiText.Get("cardEditor.text", "Text"), Text(card), true, edited);
-            y += line * .4f;
-            GUI.Label(new Rect(x, y, panel.width, line * 2.2f),
-                LocalUiText.Get("cardEditor.keys", "F2 close   Tab field   Up/Down card   Left/Right change   R reset   Shift+R card   C class   Enter save"),
-                hint);
+
+            // The description is read-only: it is generated from the localized template and the actual effect values above.
+            var textRect = new Rect(x, y, inner, size * 1.8f + textBlockH);
+            GUI.Label(new Rect(x + size * .45f, y + 2f * ui, inner - size * .9f, size * 1.5f),
+                LocalUiText.Get("cardEditor.text", "Description (follows actual effects)"), label);
+            GUI.Label(new Rect(x + size * .45f, y + size * 1.5f + 2f * ui, inner - size * .9f, textH), text, body);
+            y = textRect.y + textRect.height + gap;
+            GUI.Label(new Rect(x, y, inner, hintH), keys, hint);
         }
         catch (Exception error)
         {
@@ -254,26 +355,25 @@ internal static class NativeCardEditor
         }
     }
 
-    private static float DrawField(float x, float y, float line, float width, int which, string label, string value, bool text, bool edited)
+    private static void DrawValueRow(float x, float y, float width, float height, int size, float ui, bool selected,
+        string labelText, int current, int printed)
     {
-        string marker = field == which ? "> " : "  ";
-        string shown = text ? (value.Length > 72 ? value.Substring(0, 69) + "..." : value) : value;
-        var style = field == which ? chosen : body;
-        GUI.Label(new Rect(x, y, width, line), marker + label + ": " + shown, style);
-        if (field == which && text)
+        var row = new Rect(x, y, width, height);
+        if (selected)
         {
-            var numbers = CardEditorModel.Numbers(value);
-            if (numbers.Count != 0)
-            {
-                int at = Mathf.Clamp(token, 0, numbers.Count - 1);
-                GUI.Label(new Rect(x + line, y + line * .72f, width - line, line * .8f),
-                    LocalUiText.Get("cardEditor.number", "number") + " " + (at + 1) + "/" + numbers.Count + " = " + numbers[at].Value, hint);
-                return line * 1.7f;
-            }
+            Fill(row, new Color(.80f, .62f, .30f, .16f));
+            Fill(new Rect(row.x, row.y, 3f * ui, row.height), new Color(1f, .82f, .45f, .95f));
         }
-        return line;
+        string baseText = printed == current ? "" : "  " + LocalUiText.Format("cardEditor.original", "original {0}", printed);
+        MatchOverlay.Text(new Rect(x + size * .45f, y, width * .58f, height), labelText + baseText,
+            selected ? labelChosen : label, MatchOverlay.Align.Left);
+        string shown = selected ? "<  " + current + "  >" : current.ToString();
+        MatchOverlay.Text(new Rect(x + width * .58f, y, width * .42f - size * .45f, height), shown,
+            selected ? valueChosen : value, MatchOverlay.Align.Right);
     }
 
-    private static string FilterLine() => LocalUiText.Get("cardEditor.position", "Card") + " " + (index + 1) + "/" + cards.Count
-        + "   " + LocalUiText.Get("cardEditor.class", "Class") + ": " + Filters[filter];
+    private static bool HasAnyEdit(EngineCard current)
+    {
+        return current != null && CardOverrides.HasAnyEdit(current.Id);
+    }
 }

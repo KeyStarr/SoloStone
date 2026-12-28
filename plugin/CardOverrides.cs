@@ -9,7 +9,8 @@ using EngineCard = SabberStoneCore.Model.Card;
 //
 // Every match copies a card's printed values into its entities when it builds them, so one edit on the shared definition
 // ([Card.ApplyUserOverride]) reaches the player's decks, the NPC's decks, Arena drafts, shop recipes and the random pools
-// alike. Nothing here changes a card's script: the effect stays the shipped one, and only the numbers it reads change.
+// alike. A selected script can also read a named rule number through Card.EffectValue; those slots are stored here too
+// (LocalCardEffect), while the description's own digits remain display-only.
 //
 // This file is client-free (the engine and the .NET base library only) so the public suites can compile it: the client
 // side of the feature (the EntityDef numbers in the Collection) is hooked in through ClientChanged, which the plugin sets.
@@ -21,7 +22,7 @@ internal static class CardOverrides
     /// <summary>Called (string cardId) once a card's edit reached the engine, so the client's own numbers can follow.</summary>
     internal static Action<string> ClientChanged;
 
-    /// <summary>The edits of the loaded save, in insertion order. Do not mutate: use Set, SetText and Reset.</summary>
+    /// <summary>The edits of the loaded save, in insertion order. Do not mutate: use Set, SetEffect and Reset.</summary>
     internal static IReadOnlyList<LocalCardOverride> Rows => rows;
 
     internal static bool Any => rows.Count != 0;
@@ -48,12 +49,64 @@ internal static class CardOverrides
     /// <summary>The edits as the profile stores them: fresh copies, so a later edit cannot mutate a saved value.</summary>
     internal static List<LocalCardOverride> Snapshot() => rows.Select(Copy).ToList();
 
-    internal static bool TryGet(string cardId, out LocalCardOverride row) =>
-        cardId != null && byId.TryGetValue(cardId, out row) && row != null;
+    internal static bool TryGet(string cardId, out LocalCardOverride row)
+    {
+        row = null;
+        return cardId != null && byId.TryGetValue(cardId, out row) && row != null;
+    }
 
-    /// <summary>The player's own description text for a card, or null while it keeps the shipped one.</summary>
-    internal static string Text(string cardId) =>
-        cardId != null && byId.TryGetValue(cardId, out var row) ? row.Text : null;
+    /// <summary>The rule number a script reads for a slot, or its shipped value when the player has not edited it.</summary>
+    internal static int Effect(string cardId, string key, int shipped)
+    {
+        var card = Card(cardId);
+        return card == null || string.IsNullOrEmpty(key) ? shipped : card.EffectValue(key, shipped);
+    }
+
+    /// <summary>
+    /// Sets one rule number a card script exposes through Card.EffectValue(key, ...). Passing its shipped value removes the
+    /// override, so a save only keeps real differences. The script decides which values it offers; the editor knows the catalog.
+    /// </summary>
+    internal static bool SetEffect(string cardId, string key, int value, int shipped)
+    {
+        var card = Card(cardId);
+        if (card == null || string.IsNullOrEmpty(key)) return false;
+        value = Math.Max(0, Math.Min(999, value));
+        if (value == shipped) return ClearEffect(cardId, key);
+        var row = byId.TryGetValue(cardId, out var found) ? found : null;
+        if (row == null)
+        {
+            row = new LocalCardOverride { Id = cardId };
+            byId[cardId] = row;
+            rows.Add(row);
+        }
+        if (row.Effects == null) row.Effects = new List<LocalCardEffect>();
+        var entry = row.Effects.Find(item => item != null && item.Key == key);
+        if (entry == null) row.Effects.Add(new LocalCardEffect { Key = key, Value = value });
+        else entry.Value = value;
+        card.ApplyEffectOverride(key, value);
+        var slot = CardEffectCatalog.SlotFor(cardId, key);
+        if (slot?.TargetCardId != null)
+            Card(slot.TargetCardId)?.ApplyEffectOverride(slot.EngineKey ?? key, value);
+        ClientChanged?.Invoke(cardId);
+        return true;
+    }
+
+    internal static bool ClearEffect(string cardId, string key)
+    {
+        if (string.IsNullOrEmpty(cardId) || string.IsNullOrEmpty(key)) return false;
+        var row = byId.TryGetValue(cardId, out var found) ? found : null;
+        if (row != null) row.Effects?.RemoveAll(item => item == null || item.Key == key);
+        Card(cardId)?.ClearEffectOverride(key);
+        var slot = CardEffectCatalog.SlotFor(cardId, key);
+        if (slot?.TargetCardId != null)
+            Card(slot.TargetCardId)?.ClearEffectOverride(slot.EngineKey ?? key);
+        if (row != null && IsEmpty(row)) Remove(cardId);
+        ClientChanged?.Invoke(cardId);
+        return true;
+    }
+
+    internal static bool HasAnyEdit(string cardId) =>
+        cardId != null && byId.TryGetValue(cardId, out var row) && !IsEmpty(row);
 
     /// <summary>Applies every edit to the card definitions. Idempotent; safe to call before each match.</summary>
     internal static void ApplyAll()
@@ -63,7 +116,7 @@ internal static class CardOverrides
 
     /// <summary>
     /// Sets a card's numbers. A null member keeps what the row already had (so the editor can change one value at a time);
-    /// passing all three null on a card with no text deletes the row. Returns false when the card is unknown here.
+    /// passing all three null on a card with no effect edit deletes the row. Returns false when the card is unknown here.
     /// </summary>
     internal static bool Set(string cardId, int? cost, int? attack, int? health)
     {
@@ -84,45 +137,29 @@ internal static class CardOverrides
         if (stats && attack.HasValue) row.Attack = attack.Value == card.PrintedAttack ? (int?)null : CardEditorModel.Attack(attack.Value);
         if (stats && health.HasValue) row.Health = health.Value == card.PrintedHealth ? (int?)null : CardEditorModel.Health(health.Value);
         card.ClearUserOverride();
-        if (row.Cost == null && row.Attack == null && row.Health == null && row.Text == null) Remove(cardId);
+        if (IsEmpty(row)) Remove(cardId);
         else card.ApplyUserOverride(row.Cost, row.Attack, row.Health);
         ClientChanged?.Invoke(cardId);
         return true;
     }
 
-    /// <summary>
-    /// Stores the player's own description text for a card. The text is presentation only: the engine keeps the shipped
-    /// text, which its spell-damage and card-text logic reads. Null or whitespace restores the shipped text.
-    /// </summary>
-    internal static bool SetText(string cardId, string text)
-    {
-        if (Card(cardId) == null) return false;
-        bool blank = string.IsNullOrWhiteSpace(text);
-        var row = byId.TryGetValue(cardId, out var found) ? found : null;
-        if (blank)
-        {
-            if (row == null) return true;
-            row.Text = null;
-        }
-        else
-        {
-            if (row == null)
-            {
-                row = new LocalCardOverride { Id = cardId };
-                byId[cardId] = row;
-                rows.Add(row);
-            }
-            row.Text = CardEditorModel.CleanText(text);
-        }
-        if (row.Cost == null && row.Attack == null && row.Health == null && row.Text == null) Remove(cardId);
-        return true;
-    }
-
-    /// <summary>Restores one card's shipped values and text, in the engine and on the client.</summary>
+    /// <summary>Restores one card's shipped values and effect numbers, in the engine and on the client.</summary>
     internal static void Reset(string cardId)
     {
+        // A slot can edit a second card's definition (JAIL_386's Gear token, a buff's enchantment card): drop those
+        // target edits before the row that describes them is gone.
+        if (cardId != null && byId.TryGetValue(cardId, out var row) && row.Effects != null)
+            foreach (var effect in row.Effects)
+            {
+                if (effect == null || string.IsNullOrEmpty(effect.Key)) continue;
+                var slot = CardEffectCatalog.SlotFor(cardId, effect.Key);
+                if (slot?.TargetCardId != null)
+                    Card(slot.TargetCardId)?.ClearEffectOverride(slot.EngineKey ?? effect.Key);
+            }
         Remove(cardId);
-        Card(cardId)?.ClearUserOverride();
+        var card = Card(cardId);
+        card?.ClearUserOverride();
+        card?.ClearEffectOverrides();
         ClientChanged?.Invoke(cardId);
     }
 
@@ -134,7 +171,9 @@ internal static class CardOverrides
         byId.Clear();
         foreach (var card in Cards.All)
         {
-            if (card != null && card.HasUserOverride) card.ClearUserOverride();
+            if (card == null) continue;
+            if (card.HasUserOverride) card.ClearUserOverride();
+            if (card.HasEffectOverride) card.ClearEffectOverrides();
         }
         foreach (string id in touched) ClientChanged?.Invoke(id);
     }
@@ -157,6 +196,16 @@ internal static class CardOverrides
         var card = Card(row.Id);
         if (card == null) return;
         card.ApplyUserOverride(row.Cost, row.Attack, row.Health);
+        card.ClearEffectOverrides();
+        if (row.Effects != null)
+            foreach (var effect in row.Effects)
+                if (effect != null && !string.IsNullOrEmpty(effect.Key))
+                {
+                    card.ApplyEffectOverride(effect.Key, effect.Value);
+                    var slot = CardEffectCatalog.SlotFor(row.Id, effect.Key);
+                    if (slot?.TargetCardId != null)
+                        Card(slot.TargetCardId)?.ApplyEffectOverride(slot.EngineKey ?? effect.Key, effect.Value);
+                }
     }
 
     private static void Remove(string cardId)
@@ -188,13 +237,27 @@ internal static class CardOverrides
         if (row.Cost.HasValue) clean.Cost = CardEditorModel.Cost(row.Cost.Value);
         if (stats && row.Attack.HasValue) clean.Attack = CardEditorModel.Attack(row.Attack.Value);
         if (stats && row.Health.HasValue) clean.Health = CardEditorModel.Health(row.Health.Value);
-        clean.Text = CardEditorModel.CleanText(row.Text);
-        if (clean.Cost == null && clean.Attack == null && clean.Health == null && clean.Text == null) return null;
+        if (row.Effects != null)
+            foreach (var effect in row.Effects)
+            {
+                if (effect == null || string.IsNullOrWhiteSpace(effect.Key) || effect.Key.Length > 64) continue;
+                int value = Math.Max(0, Math.Min(999, effect.Value));
+                var existing = clean.Effects.Find(item => item.Key == effect.Key);
+                if (existing == null) clean.Effects.Add(new LocalCardEffect { Key = effect.Key, Value = value });
+                else existing.Value = value;
+            }
+        if (IsEmpty(clean)) return null;
         return clean;
     }
 
-    private static LocalCardOverride Copy(LocalCardOverride row) =>
-        new LocalCardOverride { Id = row.Id, Cost = row.Cost, Attack = row.Attack, Health = row.Health, Text = row.Text };
+    private static LocalCardOverride Copy(LocalCardOverride row) => new LocalCardOverride {
+        Id = row.Id, Cost = row.Cost, Attack = row.Attack, Health = row.Health,
+        Effects = row.Effects == null ? new List<LocalCardEffect>()
+            : row.Effects.Select(item => new LocalCardEffect { Key = item.Key, Value = item.Value }).ToList()
+    };
+
+    private static bool IsEmpty(LocalCardOverride row) => row.Cost == null && row.Attack == null && row.Health == null
+        && (row.Effects == null || row.Effects.Count == 0);
 
 }
 
@@ -209,6 +272,13 @@ public sealed class LocalCardOverride
     public bool AttackSpecified => Attack.HasValue;
     public int? Health;
     public bool HealthSpecified => Health.HasValue;
-    public string Text;
-    public bool ShouldSerializeText() => !string.IsNullOrEmpty(Text);
+    // Rule numbers an explicitly parameterized card script reads (for example damage:2). Optional, like a stat edit.
+    public List<LocalCardEffect> Effects = new List<LocalCardEffect>();
+    public bool ShouldSerializeEffects() => Effects != null && Effects.Count != 0;
+}
+
+public sealed class LocalCardEffect
+{
+    public string Key;
+    public int Value;
 }

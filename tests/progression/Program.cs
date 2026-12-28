@@ -62,6 +62,15 @@ if (args.SequenceEqual(new[] { "--npc-difficulty-only" }))
     return;
 }
 
+if (args.SequenceEqual(new[] { "--card-editor-profile-only" }))
+{
+    string cardEditorRoot = Path.Combine(Path.GetTempPath(), "hs-card-editor-profile-" + Guid.NewGuid());
+    Directory.CreateDirectory(cardEditorRoot);
+    try { CardEditorProfileChecks.Run(cardEditorRoot); }
+    finally { Directory.Delete(cardEditorRoot, true); }
+    return;
+}
+
 if (args.SequenceEqual(new[] { "--grind-tiers-only" }))
 {
     string grindRoot = Path.Combine(Path.GetTempPath(), "hs-grind-tiers-" + Guid.NewGuid());
@@ -101,7 +110,7 @@ if (args.Length == 0 || args.SequenceEqual(new[] { "--arena" }))
     // The gate runs only this no-argument path; keep the save-catalog/cheat checks in it.
     var gateCatalogRoot = Path.Combine(Path.GetTempPath(), "hs-profile-catalog-" + Guid.NewGuid());
     Directory.CreateDirectory(gateCatalogRoot);
-    try { RewardV5Checks.Run(gateCatalogRoot); MatchTimingChecks.Run(gateCatalogRoot); GrindTierChecks.Run(gateCatalogRoot); NpcDifficultyChecks.Run(gateCatalogRoot); ProfileCatalogChecks.Run(gateCatalogRoot); StartupSaveChecks.Run(gateCatalogRoot); SaveHoldChecks.Run(gateCatalogRoot); HiddenLoanerChecks.Run(gateCatalogRoot); TestLoanerGateChecks.Run(gateCatalogRoot); MassPackChecks.Run(gateCatalogRoot); DeathKnightTipChecks.Run(gateCatalogRoot); PremiumPackChecks.Run(gateCatalogRoot); DeckRecordChecks.Run(gateCatalogRoot); RunProfileChecks.Run(gateCatalogRoot); BonusRewardChecks.Run(gateCatalogRoot); }
+    try { RewardV5Checks.Run(gateCatalogRoot); MatchTimingChecks.Run(gateCatalogRoot); GrindTierChecks.Run(gateCatalogRoot); NpcDifficultyChecks.Run(gateCatalogRoot); CardEditorProfileChecks.Run(gateCatalogRoot); ProfileCatalogChecks.Run(gateCatalogRoot); StartupSaveChecks.Run(gateCatalogRoot); SaveHoldChecks.Run(gateCatalogRoot); HiddenLoanerChecks.Run(gateCatalogRoot); TestLoanerGateChecks.Run(gateCatalogRoot); MassPackChecks.Run(gateCatalogRoot); DeathKnightTipChecks.Run(gateCatalogRoot); PremiumPackChecks.Run(gateCatalogRoot); DeckRecordChecks.Run(gateCatalogRoot); RunProfileChecks.Run(gateCatalogRoot); BonusRewardChecks.Run(gateCatalogRoot); }
     finally { Directory.Delete(gateCatalogRoot, true); }
     return;
 }

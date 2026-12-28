@@ -48,10 +48,10 @@ internal static class LocalNativeText
     // the client-free test suites compile it. While unset, the answer is never remembered.
     internal static Func<string> RunningLocale;
 
-    // The card editor's own text for a card id (CardOverrides.Text), or null. Set by the plugin once the save is loaded; a
-    // null hook keeps every shipped text. Kept as a delegate so this file needs no reference to the override store and the
-    // client-free suites keep compiling it.
-    internal static Func<string, string> UserTextOverride;
+    // Rewrites the localized card text for the player's actual effect values (CardEffectText). The hook receives the raw
+    // client card id, locale and the rendered shipped text, and returns that text with only the overridden numbers changed.
+    // Kept as a delegate so this file needs no reference to the override store and the client-free suites keep compiling it.
+    internal static Func<string, string, string, string> UserTextTransform;
 
     internal static string ClientLocale(Func<string> client, Func<string> running)
     {
@@ -115,23 +115,6 @@ internal static class LocalNativeText
     {
         text = null;
         if (!staged || string.IsNullOrEmpty(cardId) || defaultVariant == null) return false;
-        // The card editor's own text wins over every shipped variant and every language (CardOverrides): the player replaced
-        // the description itself, not a translation of it. Checked before the Classic and modular guards, because an edited
-        // card can be either and the editor is explicit about what it writes.
-        if (UserTextOverride != null)
-        {
-            try
-            {
-                string own = UserTextOverride(cardId);
-                if (!string.IsNullOrEmpty(own))
-                {
-                    text = NormalizeRawText(defaultVariant(own));
-                    if (!string.IsNullOrEmpty(text)) return true;
-                    text = null;
-                }
-            }
-            catch { text = null; }
-        }
         // Classic plays the installed printing, so the client already has its matching localized text.
         if (cardId.StartsWith("VAN_", StringComparison.Ordinal)) return false;
         try
@@ -145,6 +128,15 @@ internal static class LocalNativeText
             string rawText = RawFor(cardId, locale);
             if (string.IsNullOrEmpty(rawText)) return false;
             text = NormalizeRawText(defaultVariant(rawText));
+            if (text != null && UserTextTransform != null)
+            {
+                try
+                {
+                    string changed = UserTextTransform(cardId, locale, text);
+                    if (!string.IsNullOrEmpty(changed)) text = changed;
+                }
+                catch { /* never break card text rendering because of a local display transform */ }
+            }
             return !string.IsNullOrEmpty(text);
         }
         catch

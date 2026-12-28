@@ -2514,6 +2514,12 @@ public sealed partial class LocalProfile : IDisposable
 
     private LocalProfileData Snapshot() => new LocalProfileData {
         Version = CurrentVersion, GrindTier = data.GrindTier, NpcDifficulty = data.NpcDifficulty,
+        CardOverrides = (data.CardOverrides ?? new List<LocalCardOverride>()).Where(row => row != null).Select(row => new LocalCardOverride {
+            Id = row.Id, Cost = row.Cost, Attack = row.Attack, Health = row.Health,
+            Effects = row.Effects == null ? new List<LocalCardEffect>() : row.Effects.Select(item => new LocalCardEffect {
+                Key = item.Key, Value = item.Value
+            }).ToList()
+        }).ToList(),
         ArenaRun = data.ArenaRun?.Copy(),
         ClassicArenaRun = data.ClassicArenaRun?.Copy(),
         UndergroundArenaRun = data.UndergroundArenaRun?.Copy(),

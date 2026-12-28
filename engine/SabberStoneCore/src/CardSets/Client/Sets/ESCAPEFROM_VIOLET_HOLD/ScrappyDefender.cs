@@ -13,7 +13,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { Aura = new AdaptiveEffect(GameTag.ATK, EffectOperator.ADD,
-                p => p.Controller.DeckZone.Count >= 25 ? 5 : 0) };
+                p => p.Controller.DeckZone.Count >= p.Card.EffectValue("deck:25", 25)
+                    ? p.Card.EffectValue("buff:5", 5) : 0) };
         }
 
     }

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Logging;
+using UnityEngine;
 
 // The Collection's own numbers for an edited card (CardOverrides): the client draws a card's cost, attack and health from
 // its EntityDef, not from SoloStone, so an edit that only reached the engine would show the shipped numbers there and the
@@ -86,6 +87,11 @@ internal static class ClientCardDefStats
             bool weapon = IsWeapon(def);
             if (attack.HasValue) Write(def, AtkTag, attack.Value);
             if (health.HasValue) Write(def, weapon ? DurabilityTag : HealthTag, health.Value);
+            // Existing Collection tiles and the open big card copied their numbers into Actor text meshes when they were
+            // built. The definition is the source now, so tell those live Actors to read it again.
+            int refreshed = RefreshActors(cardId);
+            log?.LogInfo("CARD_EDITOR face numbers " + cardId + ": cost " + Read(def, CostTag) + ", attack " + Read(def, AtkTag)
+                + ", health " + Read(def, HealthTag) + "; refreshed " + refreshed + " actor(s)");
         }
         catch (Exception error) { Warn(error); }
     }
@@ -105,6 +111,7 @@ internal static class ClientCardDefStats
             Write(def, HealthTag, shipped[2]);
             if (IsWeapon(def)) Write(def, DurabilityTag, shipped[2]);
             originals.Remove(cardId);
+            RefreshActors(cardId);
         }
         catch (Exception error) { Warn(error); }
     }
@@ -116,6 +123,33 @@ internal static class ClientCardDefStats
     }
 
     // ---- client access ---------------------------------------------------------------------------------------------
+
+    private static int RefreshActors(string cardId)
+    {
+        int refreshed = 0;
+        string sample = null;
+        try
+        {
+            Actor[] actors = UnityEngine.Object.FindObjectsByType<Actor>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (Actor actor in actors)
+            {
+                if (actor == null) continue;
+                EntityDef def;
+                try { def = actor.GetEntityDef(); } catch { continue; }
+                if (def == null || !string.Equals(def.GetCardId(), cardId, StringComparison.Ordinal)) continue;
+                try
+                {
+                    actor.UpdateTextComponents();
+                    if (sample == null) sample = actor.name;
+                    refreshed++;
+                }
+                catch (Exception error) { Warn(error); }
+            }
+            if (refreshed > 0) log?.LogInfo("CARD_EDITOR refreshed " + refreshed + " live card face(s) for " + cardId + " (" + sample + ")");
+        }
+        catch (Exception error) { Warn(error); }
+        return refreshed;
+    }
 
     private static object Def(string cardId)
     {

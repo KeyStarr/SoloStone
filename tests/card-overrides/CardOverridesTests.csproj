@@ -10,6 +10,8 @@
   <ItemGroup>
     <Compile Include="../../plugin/CardOverrides.cs" Link="CardOverrides.cs" />
     <Compile Include="../../plugin/CardEditorModel.cs" Link="CardEditorModel.cs" />
+    <Compile Include="../../plugin/CardEffectCatalog.cs" Link="CardEffectCatalog.cs" />
+    <Compile Include="../../plugin/CardEffectText.cs" Link="CardEffectText.cs" />
   </ItemGroup>
   <ItemGroup><ProjectReference Include="../../engine/SabberStoneCore/SabberStoneCore.csproj" /></ItemGroup>
 </Project>

@@ -34,6 +34,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 		{
 		}
 
+		/// <summary>The fixed number of cards this task draws before a player's slot edit.</summary>
+		public int Count => _count;
+
 
 		public override TaskState Process(in Game game, in Controller controller, in IEntity source,
 			in IPlayable target,
@@ -41,8 +44,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 		{
 			//Model.Entities.IPlayable drawedCard = Generic.Draw(controller);
 			//bool nullFlag = false;
-			List<IPlayable> cards = _toStack ? new List<IPlayable>(_count) : null;
-			for (int i = 0; i < _count; i++)
+			int count = source is IPlayable sourceCard ? sourceCard.Card.EffectValue("draw:" + _count, _count) : _count;
+			List<IPlayable> cards = _toStack ? new List<IPlayable>(count) : null;
+			for (int i = 0; i < count; i++)
 			{
 				IPlayable draw = Generic.Draw(controller);
 				if (draw == null)

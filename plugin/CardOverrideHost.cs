@@ -17,7 +17,8 @@ internal static class CardOverrideHost
         ClientCardDefStats.Initialize(logger);
         CardOverrides.ClientChanged = Sync;
         // The Collection, the deck list and a match all draw a card's text through LocalNativeText: one hook serves them all.
-        LocalNativeText.UserTextOverride = CardOverrides.Text;
+        // The description is derived from the actual effect values; there is no separately editable text.
+        LocalNativeText.UserTextTransform = CardEffectText.Apply;
     }
 
     internal static void Tick()

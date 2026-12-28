@@ -40,13 +40,21 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			_amount = amount;
 		}
 
+		/// <summary>The card this task creates, and its fixed count before a player's slot edit.</summary>
+		public Card AddedCard => _card;
+		public int Amount => _amount;
+
 
 		public override TaskState Process(in Game game, in Controller controller, in IEntity source,
 			in IPlayable target,
 			in TaskStack stack = null)
 		{
 			using var historyShuffle = game.Facts.Shuffle(controller.Id);
-			var entities = new IPlayable[_amount];
+			// A fixed count may be a player-edited effect slot, looked up by the shipped amount and the card added.
+			int count = source is IPlayable sourceCard
+				? sourceCard.Card.EffectValue("add:" + _card.Id + ":" + _amount, _amount)
+				: _amount;
+			var entities = new IPlayable[count];
 
 			switch (_type)
 			{

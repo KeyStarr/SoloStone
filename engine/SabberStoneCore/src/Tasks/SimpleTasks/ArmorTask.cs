@@ -42,6 +42,10 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			_op = opponent;
 		}
 
+		/// <summary>The fixed Armor amount before a player's slot edit, or zero when the amount comes from the stack.</summary>
+		public int Amount => _amount;
+		public bool ReadsStack => _useNumber;
+
 
 
 		public override TaskState Process(in Game game, in Controller controller, in IEntity source,
@@ -49,11 +53,13 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			in TaskStack stack = null)
 		{
 			if (source == null) return TaskState.STOP;
+			int gain = _useNumber ? stack.Number
+				: source is IPlayable sourceCard ? sourceCard.Card.EffectValue("armor:" + _amount, _amount) : _amount;
 
 			if (_op)
-				controller.Opponent.Hero.GainArmor((IPlayable)source, _useNumber ? stack.Number : _amount);
+				controller.Opponent.Hero.GainArmor((IPlayable)source, gain);
 			else
-				controller.Hero.GainArmor((IPlayable)source, _useNumber ? stack.Number : _amount);
+				controller.Hero.GainArmor((IPlayable)source, gain);
 
 			return TaskState.COMPLETE;
 		}

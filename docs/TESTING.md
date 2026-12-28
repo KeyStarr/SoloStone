@@ -173,7 +173,7 @@ compiled hooks against your client. That needs `references/bepinex/BepInEx.dll` 
 | Suite | What it covers |
 |---|---|
 | `cards` | Card catalog and pool counts, rarity rules, and card scenarios on the engine (damage, auras, deathrattles, secrets) |
-| `card-overrides` | The card editor: engine overrides (cost, attack, health, weapons, heroes), clamping, restore, the save's rows and the description numbers |
+| `card-overrides` | The card editor: engine overrides (cost, attack, health, weapons, heroes), clamping, restore, actual effect slots across all classes and sets (curated plus automatic task/enchantment discovery; damage/Armor/draw/count/heal, buffs, cost modifiers, numeric thresholds) in a match, the save's rows and the description numbers |
 | `fair-packs` | Pack opening: fair rolls, pity rules and the frozen pack results |
 | `ladder-rules` | Ranked ladder rules (stars, floors, rewards) and a simulated climb through a synthetic opponent world |
 | `recipes` | The shipped shop deck recipes validate and follow the recipe rules |
