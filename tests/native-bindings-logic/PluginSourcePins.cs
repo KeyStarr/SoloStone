@@ -816,11 +816,14 @@ internal static class PluginSourcePins
         int doneCloseAt = done.IndexOf("Close();", StringComparison.Ordinal);
         if (confirmAt < 0 || doneCloseAt <= confirmAt || !done.Contains("if (!started) return false;", StringComparison.Ordinal))
             failures.Add("Duels deckbuilder DonePressed must commit StartRunWithDeck before closing");
+        int confirmDiscard = mode.IndexOf("m_id = ConfirmDiscardPopupId", StringComparison.Ordinal);
+        int confirmEsc = confirmDiscard < 0 ? -1 : mode.IndexOf("m_keyboardEscIsCancel = true", confirmDiscard, StringComparison.Ordinal);
         if (!mode.Contains("m_keyboardEscIsCancel = false", StringComparison.Ordinal)
             || !mode.Contains("resumeGoBackPatched = TryPatch(harmony, typeof(AlertPopup), \"GoBack\"", StringComparison.Ordinal)
             || !mode.Contains("SoloStone.Duels.ConfirmDiscardDraft", StringComparison.Ordinal)
+            || confirmEsc < 0
             || !mode.Contains("LocalProfile.IsDraftCompatible(definition, draft)", StringComparison.Ordinal)
             || !mode.Contains("ShowUniquePopup(", StringComparison.Ordinal))
-            failures.Add("Duels resume flow must preserve drafts on Escape/GoBack, confirm discard on unpatched GoBack, validate drafts, and use ShowUniquePopup");
+            failures.Add("Duels resume flow must preserve drafts on Escape/GoBack, confirm discard on unpatched GoBack with Escape=Keep, validate drafts, and use ShowUniquePopup");
     }
 }

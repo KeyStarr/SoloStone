@@ -1173,7 +1173,7 @@ internal static class NativeDuelsMode
                                     m_headerText = "Discard Saved Deck?",
                                     m_text = "Discard your saved " + classLabel + " deck (" + draft.Cards.Count + "/" + definition.StartingDeckSize + " cards)?",
                                     m_responseDisplay = AlertPopup.ResponseDisplay.CONFIRM_CANCEL,
-                                    m_keyboardEscIsCancel = false,
+                                    m_keyboardEscIsCancel = true,
                                     m_confirmText = "Discard",
                                     m_cancelText = "Keep",
                                     m_responseCallback = (confirmResponse, ___) => {
