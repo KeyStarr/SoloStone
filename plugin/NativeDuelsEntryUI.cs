@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using BepInEx.Logging;
 using HarmonyLib;
 using Hearthstone.DataModels;
@@ -14,8 +15,9 @@ internal static class NativeDuelsEntryUI
     private static readonly Type UberTextType = GameTypes.ByName("UberText");
 
     private static readonly string[] DescriptionStyleProperties = {
-        "FontSize", "MinFontSize", "CharacterSize", "LineSpacing",
-        "Width", "Height", "ResizeToFit", "WordWrap", "Bold", "Outline", "OutlineSize",
+        "FontSize", "CharacterSize", "MinCharacterSize", "LineSpacing",
+        "Width", "Height", "ResizeToFit", "ResizeToFitAndGrow",
+        "WordWrap", "Outline", "OutlineSize",
     };
 
     private static ManualLogSource log;
@@ -138,6 +140,7 @@ internal static class NativeDuelsEntryUI
             MatchDescriptionStyle(widget.gameObject, "HeroiclDescription", "NormalDescription");
             SetDescription(widget.gameObject, "NormalDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_NORMAL", "Play a free run", "Free");
             SetDescription(widget.gameObject, "HeroiclDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_HEROIC", "Play for Arena rewards", entryFee + " Gold");
+            EqualizeDescriptionFit(widget.gameObject, "HeroiclDescription", "NormalDescription");
 
             normalClickableWired = WireButton(widget.gameObject, "NormalButton", heroic: false);
             heroicClickableWired = WireButton(widget.gameObject, "HeroicButton", heroic: true);
@@ -305,6 +308,127 @@ internal static class NativeDuelsEntryUI
             var prop = AccessTools.Property(UberTextType, propName);
             if (prop != null && prop.CanRead && prop.CanWrite)
                 prop.SetValue(targetUt, prop.GetValue(sourceUt, null), null);
+        }
+    }
+
+    private static void EqualizeDescriptionFit(GameObject root, string firstName, string secondName)
+    {
+        if (UberTextType == null || root == null) return;
+        Transform first = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == firstName);
+        Transform second = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == secondName);
+        if (first == null || second == null) return;
+        Component firstUt = first.GetComponent(UberTextType);
+        Component secondUt = second.GetComponent(UberTextType);
+        if (firstUt == null || secondUt == null) return;
+
+        PropertyInfo charSizeProp = AccessTools.Property(UberTextType, "CharacterSize");
+        PropertyInfo minCharSizeProp = AccessTools.Property(UberTextType, "MinCharacterSize");
+        PropertyInfo resizeProp = AccessTools.Property(UberTextType, "ResizeToFit");
+        PropertyInfo growProp = AccessTools.Property(UberTextType, "ResizeToFitAndGrow");
+        MethodInfo updateNow = AccessTools.Method(UberTextType, "UpdateNow", new[] { typeof(bool) });
+        if (charSizeProp == null || !charSizeProp.CanRead || !charSizeProp.CanWrite
+            || resizeProp == null || !resizeProp.CanRead || !resizeProp.CanWrite
+            || updateNow == null)
+            return;
+
+        bool origResize = (bool)resizeProp.GetValue(firstUt, null);
+        bool hasGrow = growProp != null && growProp.CanRead && growProp.CanWrite;
+        bool origGrow = hasGrow && (bool)growProp.GetValue(firstUt, null);
+        if (!origResize && !origGrow) return;
+
+        float maxSize = Convert.ToSingle(charSizeProp.GetValue(firstUt, null));
+        if (maxSize <= 0f) return;
+        float rawMin = (minCharSizeProp != null && minCharSizeProp.CanRead) ? Convert.ToSingle(minCharSizeProp.GetValue(firstUt, null)) : 0f;
+        float minSize = (rawMin > 0f && rawMin < maxSize) ? rawMin : maxSize * 0.25f;
+
+        void UpdateBoth()
+        {
+            updateNow.Invoke(firstUt, new object[] { false });
+            updateNow.Invoke(secondUt, new object[] { false });
+        }
+
+        void Restore()
+        {
+            resizeProp.SetValue(firstUt, origResize, null);
+            resizeProp.SetValue(secondUt, origResize, null);
+            if (hasGrow)
+            {
+                growProp.SetValue(firstUt, origGrow, null);
+                growProp.SetValue(secondUt, origGrow, null);
+            }
+            charSizeProp.SetValue(firstUt, maxSize, null);
+            charSizeProp.SetValue(secondUt, maxSize, null);
+            UpdateBoth();
+        }
+
+        bool? FitsBoth(float size)
+        {
+            charSizeProp.SetValue(firstUt, size, null);
+            charSizeProp.SetValue(secondUt, size, null);
+            UpdateBoth();
+            foreach (Component ut in new[] { firstUt, secondUt })
+            {
+                Bounds? box = ProfileFormKit.RectBounds(ut);
+                Bounds? glyph = ProfileFormKit.GlyphBounds(ut);
+                if (!box.HasValue || !glyph.HasValue) return null;
+                bool ok = (box.Value.size.x <= 0.001f || glyph.Value.size.x <= box.Value.size.x * 1.01f)
+                    && (box.Value.size.y <= 0.001f || glyph.Value.size.y <= box.Value.size.y * 1.01f)
+                    && (box.Value.size.z <= 0.001f || glyph.Value.size.z <= box.Value.size.z * 1.01f);
+                if (!ok) return false;
+            }
+            return true;
+        }
+
+        try
+        {
+            resizeProp.SetValue(firstUt, false, null);
+            resizeProp.SetValue(secondUt, false, null);
+            if (hasGrow)
+            {
+                growProp.SetValue(firstUt, false, null);
+                growProp.SetValue(secondUt, false, null);
+            }
+
+            bool? atMax = FitsBoth(maxSize);
+            if (atMax == null) { Restore(); return; }
+            if (atMax == true) return;
+
+            bool? atMin = FitsBoth(minSize);
+            if (atMin == null) { Restore(); return; }
+            if (atMin == false)
+            {
+                charSizeProp.SetValue(firstUt, minSize, null);
+                charSizeProp.SetValue(secondUt, minSize, null);
+                resizeProp.SetValue(firstUt, true, null);
+                resizeProp.SetValue(secondUt, true, null);
+                if (hasGrow)
+                {
+                    growProp.SetValue(firstUt, false, null);
+                    growProp.SetValue(secondUt, false, null);
+                }
+                UpdateBoth();
+                return;
+            }
+
+            float lo = minSize;
+            float hi = maxSize;
+            for (int i = 0; i < 8; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                bool? fits = FitsBoth(mid);
+                if (fits == null) { Restore(); return; }
+                if (fits == true) lo = mid;
+                else hi = mid;
+            }
+
+            charSizeProp.SetValue(firstUt, lo, null);
+            charSizeProp.SetValue(secondUt, lo, null);
+            UpdateBoth();
+        }
+        catch
+        {
+            Restore();
+            throw;
         }
     }
 
