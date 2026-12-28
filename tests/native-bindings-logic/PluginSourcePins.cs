@@ -861,6 +861,7 @@ internal static class PluginSourcePins
             || !mode.Contains("ResetRewardPresentation()", StringComparison.Ordinal)
             || !mode.Contains("rewardPresentationGen++", StringComparison.Ordinal)
             || !mode.Contains("if (gen != rewardPresentationGen) return;", StringComparison.Ordinal)
+            || !modeUpdate.Contains("else if (chestActive)", StringComparison.Ordinal)
             || !modeUpdate.Contains("else if (activeChestDisplay == null && !boxesNow && !chestBoxesSeen && now - chestStartedAt > 12f)", StringComparison.Ordinal)
             || !modeUpdate.Contains("else if (chestOpenedAt > 0f && !chestBoxesSeen && !boxesNow && now - chestOpenedAt > 8f)", StringComparison.Ordinal)
             || !modeUpdate.Contains("else if (chestBoxesSeen && !boxesNow)", StringComparison.Ordinal)
