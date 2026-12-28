@@ -26,6 +26,8 @@ internal static class NativeDuelsEntryUI
     private static bool wired;
     private static bool phoneFitted;
     private static int phoneFitRetries;
+    private static bool descriptionFitDone;
+    private static int descriptionFitRetries;
     private static readonly HashSet<int> wiredIds = new HashSet<int>();
     private static bool normalClickableWired;
     private static bool heroicClickableWired;
@@ -52,6 +54,8 @@ internal static class NativeDuelsEntryUI
         wired = false;
         phoneFitted = false;
         phoneFitRetries = 0;
+        descriptionFitDone = false;
+        descriptionFitRetries = 0;
         wiredIds.Clear();
         normalClickableWired = false;
         heroicClickableWired = false;
@@ -109,6 +113,12 @@ internal static class NativeDuelsEntryUI
                     log?.LogWarning("DUELS entry phone layout fell back to fixed 1.65x scale");
                 }
             }
+            if (!descriptionFitDone && descriptionFitRetries < 20)
+            {
+                descriptionFitRetries++;
+                if (EqualizeDescriptionFit(widget.gameObject, "HeroiclDescription", "NormalDescription"))
+                    descriptionFitDone = true;
+            }
             return;
         }
         if (!widget.IsReady || GameUtils.IsAnyTransitionActive()) return;
@@ -140,7 +150,7 @@ internal static class NativeDuelsEntryUI
             MatchDescriptionStyle(widget.gameObject, "HeroiclDescription", "NormalDescription");
             SetDescription(widget.gameObject, "NormalDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_NORMAL", "Play a free run", "Free");
             SetDescription(widget.gameObject, "HeroiclDescription", "GLUE_PVPDR_ENTRY_POPUP_DESCRIPTION_HEROIC", "Play for Arena rewards", entryFee + " Gold");
-            EqualizeDescriptionFit(widget.gameObject, "HeroiclDescription", "NormalDescription");
+            descriptionFitDone = EqualizeDescriptionFit(widget.gameObject, "HeroiclDescription", "NormalDescription");
 
             normalClickableWired = WireButton(widget.gameObject, "NormalButton", heroic: false);
             heroicClickableWired = WireButton(widget.gameObject, "HeroicButton", heroic: true);
@@ -161,6 +171,8 @@ internal static class NativeDuelsEntryUI
         wired = false;
         phoneFitted = false;
         phoneFitRetries = 0;
+        descriptionFitDone = false;
+        descriptionFitRetries = 0;
         wiredIds.Clear();
         normalClickableWired = false;
         heroicClickableWired = false;
@@ -311,15 +323,15 @@ internal static class NativeDuelsEntryUI
         }
     }
 
-    private static void EqualizeDescriptionFit(GameObject root, string firstName, string secondName)
+    private static bool EqualizeDescriptionFit(GameObject root, string firstName, string secondName)
     {
-        if (UberTextType == null || root == null) return;
+        if (UberTextType == null || root == null) return true;
         Transform first = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == firstName);
         Transform second = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == secondName);
-        if (first == null || second == null) return;
+        if (first == null || second == null) return true;
         Component firstUt = first.GetComponent(UberTextType);
         Component secondUt = second.GetComponent(UberTextType);
-        if (firstUt == null || secondUt == null) return;
+        if (firstUt == null || secondUt == null) return true;
 
         PropertyInfo charSizeProp = AccessTools.Property(UberTextType, "CharacterSize");
         PropertyInfo minCharSizeProp = AccessTools.Property(UberTextType, "MinCharacterSize");
@@ -329,17 +341,17 @@ internal static class NativeDuelsEntryUI
         if (charSizeProp == null || !charSizeProp.CanRead || !charSizeProp.CanWrite
             || resizeProp == null || !resizeProp.CanRead || !resizeProp.CanWrite
             || updateNow == null)
-            return;
+            return true;
 
         bool origResize = (bool)resizeProp.GetValue(firstUt, null);
         bool hasGrow = growProp != null && growProp.CanRead && growProp.CanWrite;
         bool origGrow = hasGrow && (bool)growProp.GetValue(firstUt, null);
-        if (!origResize && !origGrow) return;
+        if (!origResize && !origGrow) return true;
 
         float maxSize = Convert.ToSingle(charSizeProp.GetValue(firstUt, null));
-        if (maxSize <= 0f) return;
+        if (maxSize <= 0f) return true;
         float rawMin = (minCharSizeProp != null && minCharSizeProp.CanRead) ? Convert.ToSingle(minCharSizeProp.GetValue(firstUt, null)) : 0f;
-        float minSize = (rawMin > 0f && rawMin < maxSize) ? rawMin : maxSize * 0.25f;
+        float minSize = rawMin > 0f ? Math.Min(rawMin, maxSize) : maxSize * 0.25f;
 
         void UpdateBoth()
         {
@@ -361,6 +373,13 @@ internal static class NativeDuelsEntryUI
             UpdateBoth();
         }
 
+        static bool AxisFits(float glyphMin, float glyphMax, float boxMin, float boxMax, float boxSize)
+        {
+            if (boxSize <= 0.001f) return true;
+            float tol = boxSize * 0.01f;
+            return glyphMin >= boxMin - tol && glyphMax <= boxMax + tol;
+        }
+
         bool? FitsBoth(float size)
         {
             charSizeProp.SetValue(firstUt, size, null);
@@ -369,11 +388,13 @@ internal static class NativeDuelsEntryUI
             foreach (Component ut in new[] { firstUt, secondUt })
             {
                 Bounds? box = ProfileFormKit.RectBounds(ut);
-                Bounds? glyph = ProfileFormKit.GlyphBounds(ut);
+                Bounds? glyph = ProfileFormKit.GlyphBounds(ut) ?? ProfileFormKit.RenderedBounds(ut, drawnOnly: true);
                 if (!box.HasValue || !glyph.HasValue) return null;
-                bool ok = (box.Value.size.x <= 0.001f || glyph.Value.size.x <= box.Value.size.x * 1.01f)
-                    && (box.Value.size.y <= 0.001f || glyph.Value.size.y <= box.Value.size.y * 1.01f)
-                    && (box.Value.size.z <= 0.001f || glyph.Value.size.z <= box.Value.size.z * 1.01f);
+                Bounds b = box.Value;
+                Bounds g = glyph.Value;
+                bool ok = AxisFits(g.min.x, g.max.x, b.min.x, b.max.x, b.size.x)
+                    && AxisFits(g.min.y, g.max.y, b.min.y, b.max.y, b.size.y)
+                    && AxisFits(g.min.z, g.max.z, b.min.z, b.max.z, b.size.z);
                 if (!ok) return false;
             }
             return true;
@@ -390,11 +411,11 @@ internal static class NativeDuelsEntryUI
             }
 
             bool? atMax = FitsBoth(maxSize);
-            if (atMax == null) { Restore(); return; }
-            if (atMax == true) return;
+            if (atMax == null) { Restore(); return false; }
+            if (atMax == true) return true;
 
             bool? atMin = FitsBoth(minSize);
-            if (atMin == null) { Restore(); return; }
+            if (atMin == null) { Restore(); return false; }
             if (atMin == false)
             {
                 charSizeProp.SetValue(firstUt, minSize, null);
@@ -407,7 +428,7 @@ internal static class NativeDuelsEntryUI
                     growProp.SetValue(secondUt, false, null);
                 }
                 UpdateBoth();
-                return;
+                return true;
             }
 
             float lo = minSize;
@@ -416,7 +437,7 @@ internal static class NativeDuelsEntryUI
             {
                 float mid = (lo + hi) * 0.5f;
                 bool? fits = FitsBoth(mid);
-                if (fits == null) { Restore(); return; }
+                if (fits == null) { Restore(); return false; }
                 if (fits == true) lo = mid;
                 else hi = mid;
             }
@@ -424,11 +445,13 @@ internal static class NativeDuelsEntryUI
             charSizeProp.SetValue(firstUt, lo, null);
             charSizeProp.SetValue(secondUt, lo, null);
             UpdateBoth();
+            return true;
         }
-        catch
+        catch (Exception error)
         {
-            Restore();
-            throw;
+            try { Restore(); } catch { }
+            log?.LogWarning("DUELS entry description fit skipped: " + error.Message);
+            return true;
         }
     }
 
