@@ -7407,7 +7407,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-dk-buttons-plague",
       "Format": "Wild",
-      "Description": "Buttons unlocks Shaman spells like Malted Magma and Razzle-Dazzler to power up Helya Plagues, Reska, The Primus, and Zilliax Deluxe 3000."
+      "Description": "Buttons unlocks Shaman cards like Malted Magma and Razzle-Dazzler to power up Helya Plagues, Reska, The Primus, and Zilliax Deluxe 3000."
     },
     {
       "Id": "deck-wild-dk-buttons-plague",
@@ -7429,7 +7429,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-dh-aranna-quest",
       "Format": "Wild",
-      "Description": "Pair Final Showdown with Aranna, Thrill Seeker to redirect Priest self-damage like Acupuncture and Nightshade Tea straight at the enemy hero."
+      "Description": "Pair Final Showdown with Aranna, Thrill Seeker to redirect Priest self-damage like Acupuncture and Nightshade Tea at a random enemy."
     },
     {
       "Id": "deck-wild-dh-aranna-quest",
@@ -7473,7 +7473,7 @@
       "MaxQuantity": 1,
       "RecipeId": "wild-druid-imbue-wild",
       "Format": "Wild",
-      "Description": "Hamuul Runetotem turns every Nature spell into an Imbue trigger, powering up Sing-Along Buddy and Garrison Commander for massive Plant Golems."
+      "Description": "Hamuul Runetotem triggers an Imbue after every three spells you cast, powering up Sing-Along Buddy and Garrison Commander for massive Plant Golems."
     },
     {
       "Id": "deck-wild-druid-imbue-wild",

@@ -13621,7 +13621,7 @@
       "research": null,
       "preview": "Forty-card Highlander Mage chaining Ice Block, Solid Alibi, Rewind, Grand Magister Rommath, Norgannon, and E.T.C., Band Manager.",
       "guide": {
-        "strategy": "Stall pressure with Solid Alibi, Ice Block, and Reno Jackson while discounting your minions with Luna's Pocket Galaxy. Replay generated spells using Grand Magister Rommath and Commander Sivara.",
+        "strategy": "Stall with Solid Alibi, Ice Block, and Reno Jackson while discounting minions via Luna's Pocket Galaxy. Recast generated spells with Grand Magister Rommath and return three with Commander Sivara.",
         "strategyCards": [
           "REV_504",
           "EX1_295",
@@ -20337,7 +20337,7 @@
       "tag": "meta",
       "style": "control",
       "research": null,
-      "preview": "Buttons unlocks Shaman spells like Malted Magma and Razzle-Dazzler to power up Helya Plagues, Reska, The Primus, and Zilliax Deluxe 3000.",
+      "preview": "Buttons unlocks Shaman cards like Malted Magma and Razzle-Dazzler to power up Helya Plagues, Reska, The Primus, and Zilliax Deluxe 3000.",
       "guide": {
         "strategy": "Shuffle Plagues with Helya and Down with the Ship while Buttons tutors spells for Razzle-Dazzler. Swing games with Reska, the Pit Boss and The Primus.",
         "strategyCards": [
@@ -20522,9 +20522,9 @@
       "tag": "meta",
       "style": "tempo",
       "research": null,
-      "preview": "Pair Final Showdown with Aranna, Thrill Seeker to redirect Priest self-damage like Acupuncture and Nightshade Tea straight at the enemy hero.",
+      "preview": "Pair Final Showdown with Aranna, Thrill Seeker to redirect Priest self-damage like Acupuncture and Nightshade Tea at a random enemy.",
       "guide": {
-        "strategy": "Complete Final Showdown rapidly with Spectral Sight, Glide, and Sigil of Time. With Aranna, Thrill Seeker on board, Acupuncture and Nightshade Tea burn the opponent instead of you.",
+        "strategy": "Complete Final Showdown rapidly with Spectral Sight, Glide, and Sigil of Time. With Aranna, Thrill Seeker on board, Acupuncture and Nightshade Tea hit a random enemy instead.",
         "strategyCards": [
           "SW_039",
           "BT_491",
@@ -20799,7 +20799,7 @@
       "tag": "fan",
       "style": "midrange",
       "research": null,
-      "preview": "Hamuul Runetotem turns every Nature spell into an Imbue trigger, powering up Sing-Along Buddy and Garrison Commander for massive Plant Golems.",
+      "preview": "Hamuul Runetotem triggers an Imbue after every three spells you cast, powering up Sing-Along Buddy and Garrison Commander for massive Plant Golems.",
       "guide": {
         "strategy": "Grow your Hero Power every turn with Hamuul Runetotem, Bitterbloom Knight, and Nature spells. Double-summon huge Golems with Sing-Along Buddy and Garrison Commander, backed by Malorne the Waywatcher.",
         "strategyCards": [
