@@ -825,5 +825,8 @@ internal static class PluginSourcePins
             || !mode.Contains("LocalProfile.IsDraftCompatible(definition, draft)", StringComparison.Ordinal)
             || !mode.Contains("ShowUniquePopup(", StringComparison.Ordinal))
             failures.Add("Duels resume flow must preserve drafts on Escape/GoBack, confirm discard on unpatched GoBack with Escape=Keep, validate drafts, and use ShowUniquePopup");
+        if (!mode.Contains("TryPatch(harmony, typeof(EndGameTwoScoop), \"Show\", prefix: nameof(BannerWithoutXp));", StringComparison.Ordinal)
+            || !Body(mode, "private static void BannerWithoutXp(").Contains("if (OwnsMatch && __instance == EndGameScreen.Get()?.m_twoScoop) showXPBar = false;", StringComparison.Ordinal))
+            failures.Add("Duels end screen must hide the hero level XP bar via EndGameTwoScoop.Show prefix");
     }
 }

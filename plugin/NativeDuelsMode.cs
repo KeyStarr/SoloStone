@@ -122,6 +122,7 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(AbsDeckPickerTrayDisplay), "OnPlayGameButtonReleased", prefix: nameof(HeroPickerConfirmed));
         TryPatch(harmony, typeof(GameMgr), "FindGameWithHero", prefix: nameof(FindGameWithHero));
         TryPatch(harmony, typeof(EndGameScreen), "Show", prefix: nameof(EndScreenShowing), postfix: nameof(EndScreenShown));
+        TryPatch(harmony, typeof(EndGameTwoScoop), "Show", prefix: nameof(BannerWithoutXp));
         TryPatch(harmony, typeof(GameState), nameof(GameState.HasPetEndgame), prefix: nameof(NoPetEndgame));
         TryPatch(harmony, typeof(EndGameScreen), "ContinueEvents", prefix: nameof(EndScreenContinue));
         foreach (string handler in new[] { "ContinueButtonPress_PrevMode", "ContinueButtonPress_Common" })
@@ -1057,6 +1058,11 @@ internal static class NativeDuelsMode
         __instance.m_hitbox.AddEventListener(UIEventType.RELEASE, _ => {
             if (activeFightId == shownFight) EndScreenContinue();
         });
+    }
+
+    private static void BannerWithoutXp(EndGameTwoScoop __instance, ref bool showXPBar)
+    {
+        if (OwnsMatch && __instance == EndGameScreen.Get()?.m_twoScoop) showXPBar = false;
     }
 
     private static bool NoPetEndgame(ref bool __result)
