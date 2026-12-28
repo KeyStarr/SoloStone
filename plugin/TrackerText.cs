@@ -51,6 +51,10 @@ internal static class TrackerText
     internal static string MulliganWinRate(string rate) =>
         LocalUiText.Format("tracker.mulligan-win-rate", "Mulligan win rate {0}", rate);
 
+    // Locales whose scripts (CJK, Thai) are absent from Unity's default / Wine LiberationSans IMGUI font.
+    internal static bool NeedsClientFont(string locale) =>
+        locale == "zhCN" || locale == "zhTW" || locale == "jaJP" || locale == "koKR" || locale == "thTH";
+
     // A line that starts from a count, {0}: its ".one" text for exactly 1, its ".other" text for the rest.
     private static string Counted(string key, int count, string one, string other, object detail = null) =>
         LocalUiText.Format(key + (count == 1 ? ".one" : ".other"), count == 1 ? one : other, count, detail);

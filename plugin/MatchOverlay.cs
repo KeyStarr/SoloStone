@@ -1,6 +1,8 @@
 using System;
+using System.Reflection;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using HarmonyLib;
 using UnityEngine;
 
 // What the in-match IMGUI overlays share (NativeMatchTracker's deck tracker and attack counters, NativeTurnClock's turn
@@ -87,10 +89,44 @@ internal static class MatchOverlay
         finally { GUI.EndGroup(); }
     }
 
+    private static readonly FieldInfo BarClock = AccessTools.Field(typeof(BnetBar), "m_currentTime");
+    private static readonly PropertyInfo StyleFont = AccessTools.Property(typeof(GUIStyle), "font");
+    private static PropertyInfo fontDynamic;
+    private static object localizedFont;
+    private static int fontVersion;
+
+    // Borrows Hearthstone's active runtime localized dynamic Font for CJK/Thai locales so IMGUI overlays render
+    // cleanly even when the host/Wine prefix lacks OS CJK fallback fonts. English and Latin/Cyrillic keep the default.
+    internal static int FontVersion()
+    {
+        if (!TrackerText.NeedsClientFont(LocalNativeText.ClientLocale())) return 0;
+        if (localizedFont is UnityEngine.Object existing && existing != null) return fontVersion;
+        localizedFont = null;
+        if (StyleFont == null || !StyleFont.CanWrite || BarClock == null) return 0;
+        try
+        {
+            var bar = BnetBar.Get();
+            var clock = bar == null ? null : BarClock.GetValue(bar) as Component;
+            object font = ProfileFormKit.Font(clock);
+            if (!(font is UnityEngine.Object live) || live == null) return 0;
+            if (fontDynamic == null) fontDynamic = AccessTools.Property(font.GetType(), "dynamic");
+            if (fontDynamic == null || !Equals(fontDynamic.GetValue(font, null), true)) return 0;
+            localizedFont = font;
+            fontVersion++;
+            return fontVersion;
+        }
+        catch (Exception) { return 0; }
+    }
+
     // A one-line label style from the skin's label: no wrap, no padding, clipped to its area.
     internal static GUIStyle Label(int fontSize, Color color)
     {
         var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(8, fontSize), wordWrap = false, clipping = TextClipping.Clip };
+        if (FontVersion() > 0 && localizedFont is UnityEngine.Object live && live != null && StyleFont != null && StyleFont.CanWrite)
+        {
+            try { StyleFont.SetValue(style, localizedFont, null); }
+            catch (Exception) { }
+        }
         style.padding = new RectOffset(0, 0, 0, 0);
         style.normal.textColor = color;
         return style;

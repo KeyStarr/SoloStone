@@ -269,6 +269,7 @@ internal static class NativeMatchTracker
     private static GUIStyle note => activeStyles.Note;
     private static GUIStyle small => activeStyles.Small;
     private static int styleRow;
+    private static int styleFontVersion;
     private static Texture2D panel, badge, zeroBadge, fade, tile, countBox;
     internal static readonly Color PanelColor = new Color(.05f, .06f, .09f, .78f);
     // Rows are tiles a little taller than a line of text, so the card art reads; a long list shrinks them to fit.
@@ -751,7 +752,17 @@ internal static class NativeMatchTracker
 
     private static void Styles(int row)
     {
-        if (activeStyles != null && styleRow == row) return;
+        int fontVersion = MatchOverlay.FontVersion();
+        if (activeStyles != null && styleRow == row && styleFontVersion == fontVersion) return;
+        if (styleFontVersion != fontVersion)
+        {
+            stylesByRow.Clear();
+            activeStyles = null;
+            measuredView = null;
+            measuredOpponent = null;
+            fittedWidth = -1f;
+            styleFontVersion = fontVersion;
+        }
         styleRow = row;
         if (stylesByRow.TryGetValue(row, out activeStyles)) return;
         panel = panel ?? Solid(PanelColor);

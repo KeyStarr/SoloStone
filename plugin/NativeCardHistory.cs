@@ -19,6 +19,7 @@ internal static class NativeCardHistory
     private static List<KeyValuePair<RecordedCard, int>> cachedLines;
     private static GUIStyle title, line;
     private static int styleSize;
+    private static int styleFontVersion;
     private static BepInEx.Logging.ManualLogSource log;
 
     internal static void Initialize(BepInEx.Logging.ManualLogSource logger) => log = logger;
@@ -228,9 +229,11 @@ internal static class NativeCardHistory
 
     private static void Styles(int size)
     {
-        if (title != null && styleSize == size) return;
+        int fontVersion = MatchOverlay.FontVersion();
+        if (title != null && styleSize == size && styleFontVersion == fontVersion) return;
         title = MatchOverlay.Label(size, new Color(1f, .85f, .5f));
         line = MatchOverlay.Label(size, Color.white);
         styleSize = size;
+        styleFontVersion = fontVersion;
     }
 }

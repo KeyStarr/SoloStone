@@ -84,6 +84,9 @@ site FairBotState..cctor | Method | (unknown type) # engine reflection on Sabber
 # LaneMute.ResolveAudio
 site LaneMute.ResolveAudio | Property | (unknown type) # UnityEngine.AudioModule by name (not in references/game, so no row can be validated); lane-only mute tool that reports its own failure through ReportFailure
 
+# MatchOverlay.FontVersion
+site MatchOverlay.FontVersion | Property | (unknown type) # UnityEngine.Font.dynamic (outside references/game), read by reflection on the runtime Font returned by UberText.GetLocalizedFont(); a miss leaves the default IMGUI font
+
 # MatchRecorder..cctor
 site MatchRecorder..cctor | Method | (unknown type) # engine reflection on SabberStoneCore (hash-pinned, not the client)
 

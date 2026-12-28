@@ -4123,6 +4123,7 @@ P	Assembly-CSharp	StoreManager	BattlePayAvailable	*
 P	Assembly-CSharp	StoreManager	FeaturesReady	*
 P	Assembly-CSharp	StoreManager	Status	*
 P	Assembly-CSharp	TooltipZone	LayerOverride	*
+P	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	font	*
 P	UnityEngine.PhysicsModule	UnityEngine.RaycastHit	transform	*
 T	*	PlayMakerFSM		
 T	*	UberText		

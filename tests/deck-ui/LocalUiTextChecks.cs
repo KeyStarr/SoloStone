@@ -356,6 +356,10 @@ internal static class LocalUiTextChecks
         }
         finally { LocalUiText.LocaleProvider = null; }
         check(TrackerText.StatsColumns.SequenceEqual(new[] { "Mulligan", "Drawn", "Played" }), "Tracker stats columns revert after locale switch");
+        foreach (string cjk in new[] { "zhCN", "zhTW", "jaJP", "koKR", "thTH" })
+            check(TrackerText.NeedsClientFont(cjk), "CJK/Thai locale requests client font: " + cjk);
+        foreach (string latin in new[] { null, "", "enUS", "ruRU", "deDE", "frFR" })
+            check(!TrackerText.NeedsClientFont(latin), "Latin/Cyrillic locale keeps default IMGUI font: " + (latin ?? "null"));
     }
 
     private static void CheckCreditsControls(Action<bool, string> check, Dictionary<string, string> english, Dictionary<string, string> chinese)
