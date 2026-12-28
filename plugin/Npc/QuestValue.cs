@@ -107,7 +107,8 @@ internal static class QuestValue
     internal static bool IsPlayerEffect(string id) => id == "TLC_426e" || id == "TLC_631e"
         || id == "TLC_229t14e" || id == "TLC_513e2" || id == "UNG_067t1e"
         || id == "SW_031t7e" || id == "SW_039t2e" || id == "SW_091t5"
-        || id == "SW_313t4e" || id == "SW_322e2" || id == "SW_322e3" || id == "SW_450t4e";
+        || id == "SW_313t4e" || id == "SW_322e2" || id == "SW_322e3" || id == "SW_450t4e"
+        || id == "DEEP_020e" || id == "TOY_501e" || id == "VAC_508e" || id == "TTN_811e";
 }
 
 public sealed partial class DeckPlanEvaluator
@@ -156,9 +157,11 @@ public sealed partial class DeckPlanEvaluator
                 if (generatedOpponent) rate *= density / .4;
                 double support = hand.Count(c => !c.Unknown && recipe.Supports(Cards.FromId(c.CardId)))
                     + density * (player.DeckCount + hand.Count(c => c.Unknown));
-                // Exact-damage attackers and full-board survival can progress repeatedly without new cards.
+                // Exact-damage attackers, full-board survival, and repeatable healing HP can progress without new cards.
                 if (quest.CardId == "TLC_631" && player.Board.Any(c => c.Attack == 2)
-                    || quest.CardId == "TLC_239" && player.Board.Count == 7) support = Math.Max(support, remaining);
+                    || quest.CardId == "TLC_239" && player.Board.Count == 7
+                    || quest.CardId == "ULD_724" && (player.HeroPower?.CardId == "CS1h_001" || player.HeroPower?.CardId == "AT_132_PRIEST"))
+                    support = Math.Max(support, remaining);
                 feasibility = Math.Min(1, support / Math.Max(1, remaining));
             }
             double turns = remaining / Math.Max(.01, rate);
@@ -201,17 +204,27 @@ public sealed partial class DeckPlanEvaluator
             if (effect.CardId == "SW_322e2") value += 24;
             if (effect.CardId == "SW_322e3") value += 10;
             if (effect.CardId == "SW_450t4e") value += 24;
+            if (effect.CardId == "DEEP_020e") value += 18 * Math.Min(1.0, (player.DeckCount + hand.Count) / 12.0);
+            if (effect.CardId == "TOY_501e") value += 10 + (hand.Any(c => !c.Unknown && c.Type == CardType.MINION && Cards.FromId(c.CardId)[GameTag.BATTLECRY] != 0) ? 6 : 0);
+            if (effect.CardId == "VAC_508e") value += 5.5;
+            if (effect.CardId == "TTN_811e") value += 16 * Math.Min(1.0, (player.DeckCount + hand.Count) / 10.0);
         }
         if (player.HeroPower.CardId == "TLC_513hp") value += 14;
         else if (player.HeroPower.CardId == "ULD_131p") value += 18;
         else if (player.HeroPower.CardId == "ULD_155p") value += 16;
         else if (player.HeroPower.CardId == "ULD_433p") value += 16;
         else if (player.HeroPower.CardId == "ULD_431p") value += 18;
-        else if (player.HeroPower.CardId == "ULD_724p") value += 16;
+        else if (player.HeroPower.CardId == "ULD_724p") value += 24;
         else if (player.HeroPower.CardId == "ULD_326p") value += 14;
         else if (player.HeroPower.CardId == "ULD_291p") value += 20;
         else if (player.HeroPower.CardId == "ULD_140p") value += 22;
         else if (player.HeroPower.CardId == "ULD_711p3") value += 18;
+        else if (player.HeroPower.CardId == "AV_205p") value += 16;
+        else if (player.HeroPower.CardId == "AV_206p") value += 14;
+        else if (player.HeroPower.CardId == "AV_200p2") value += 14;
+        else if (player.HeroPower.CardId == "AV_202p") value += 14;
+        else if (player.HeroPower.CardId == "AV_316hp") value += 14;
+        else if (player.HeroPower.CardId != null && player.HeroPower.CardId.StartsWith("WW_0700p", StringComparison.Ordinal)) value += 14;
         if (player.Weapon?.CardId == "TLC_460t") value += 3.0 * player.Weapon.Durability;
         if (player.Weapon?.CardId == "TLC_239t") value += 4.0 * player.Weapon.Durability;
         if (player.Weapon?.CardId == "ULD_326t") value += 3.0 * player.Weapon.Durability;
@@ -231,6 +244,7 @@ public sealed partial class DeckPlanEvaluator
             case "TLC_426e": return 12;
             case "TLC_602t": return body + 11; // Two generated cards, not the seven hidden future draws.
             case "TLC_817t3": case "TLC_817t5": return 2 * body;
+            case "TLC_817t4": return body + 3;
             case "TLC_631t": return body + 12;
             case "TLC_229t14": return body + 14;
             case "TLC_830t": return body + 16.5;
@@ -249,7 +263,7 @@ public sealed partial class DeckPlanEvaluator
             case "ULD_155p": return 16;
             case "ULD_433p": return 16;
             case "ULD_431p": return 18;
-            case "ULD_724p": return 16;
+            case "ULD_724p": return 24;
             case "ULD_326p": return 14;
             case "ULD_291p": return 20;
             case "ULD_140p": return 22;

@@ -6359,7 +6359,7 @@
         "fun": 4,
         "bands": [
           "bronze",
-          "gold"
+          "silver"
         ]
       },
       "cards": [
@@ -11439,7 +11439,7 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 5,
@@ -11611,7 +11611,7 @@
         "fun": 5,
         "bands": [
           "silver",
-          "legend"
+          "diamond"
         ]
       },
       "cards": [
@@ -11688,16 +11688,16 @@
       "hero": "HERO_10",
       "class": "DEMONHUNTER",
       "origin": "recipe:npc-wild-aranna-quest-dh",
-      "admission": "admitted",
+      "admission": "casual",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 1,
+        "powerTier": 4,
         "pilotDifficulty": 4,
         "annoyance": 3,
         "fun": 5,
         "bands": [
-          "gold",
-          "legend"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -11777,13 +11777,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 3,
+        "powerTier": 2,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "bronze",
-          "diamond"
+          "gold",
+          "legend"
         ]
       },
       "cards": [
@@ -11886,13 +11886,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 1,
+        "powerTier": 2,
         "pilotDifficulty": 3,
         "annoyance": 3,
         "fun": 5,
         "bands": [
-          "platinum",
-          "legend"
+          "gold",
+          "diamond"
         ]
       },
       "cards": [
@@ -12040,13 +12040,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "midrange",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 2,
         "annoyance": 1,
         "fun": 5,
         "bands": [
-          "silver",
-          "legend"
+          "bronze",
+          "diamond"
         ]
       },
       "cards": [
@@ -12376,7 +12376,7 @@
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "silver",
+          "gold",
           "legend"
         ]
       },
@@ -12497,13 +12497,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "gold",
-          "legend"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -12614,13 +12614,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "combo",
-        "powerTier": 2,
+        "powerTier": 3,
         "pilotDifficulty": 4,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "platinum",
-          "legend"
+          "silver",
+          "diamond"
         ]
       },
       "cards": [
@@ -12709,7 +12709,7 @@
         "annoyance": 3,
         "fun": 5,
         "bands": [
-          "diamond",
+          "platinum",
           "legend"
         ]
       },
@@ -12927,7 +12927,7 @@
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "silver",
+          "bronze",
           "diamond"
         ]
       },
@@ -13053,16 +13053,16 @@
       "hero": "HERO_03",
       "class": "ROGUE",
       "origin": "recipe:npc-wild-maestra-thief-rogue",
-      "admission": "admitted",
+      "admission": "casual",
       "tags": {
         "archetype": "tempo",
-        "powerTier": 2,
+        "powerTier": 4,
         "pilotDifficulty": 4,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "gold",
-          "legend"
+          "bronze",
+          "gold"
         ]
       },
       "cards": [
@@ -13352,7 +13352,7 @@
         "annoyance": 2,
         "fun": 4,
         "bands": [
-          "gold",
+          "platinum",
           "legend"
         ]
       },
@@ -13456,13 +13456,13 @@
       "admission": "admitted",
       "tags": {
         "archetype": "aggro",
-        "powerTier": 1,
+        "powerTier": 2,
         "pilotDifficulty": 2,
         "annoyance": 3,
         "fun": 5,
         "bands": [
-          "platinum",
-          "legend"
+          "bronze",
+          "diamond"
         ]
       },
       "cards": [
@@ -13542,12 +13542,12 @@
       "admission": "admitted",
       "tags": {
         "archetype": "control",
-        "powerTier": 2,
+        "powerTier": 1,
         "pilotDifficulty": 3,
         "annoyance": 2,
         "fun": 5,
         "bands": [
-          "gold",
+          "platinum",
           "legend"
         ]
       },

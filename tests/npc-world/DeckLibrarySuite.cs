@@ -318,6 +318,15 @@ internal static class DeckLibrarySuite
             var plan = AutoDeckPlan.Derive(entry);
             Program.Require(plan != null && plan.DeckId == entry.Id, "wild deck derives AutoDeckPlan: " + entry.Id);
         }
+        // Phase 3 Wild AutoDeckPlan / CardRoleClassifier audit regressions.
+        Program.Require((CardRoleClassifier.Classify("CFM_637").Roles & CardRole.Development) == 0, "Patches excluded from Development");
+        Program.Require((CardRoleClassifier.Classify("TOY_330").Roles & CardRole.Development) == 0, "Zilliax excluded from Development");
+        Program.Require((CardRoleClassifier.Classify("AV_209").Roles & CardRole.Development) != 0, "Dreadprison Glaive included in Development");
+        Program.Require((CardRoleClassifier.Classify("REV_917").Roles & CardRole.Development) != 0, "Carving Chisel included in Development");
+        Program.Require((CardRoleClassifier.Classify("BAR_546").Roles & CardRole.Development) != 0, "Wildfire included in Development");
+        Program.Require((CardRoleClassifier.Classify("CS2_013").Roles & CardRole.Development) != 0, "Wild Growth included in Development");
+        Program.Require((CardRoleClassifier.Classify("JAM_013").Auto & AutoRole.ImmediateClear) == 0, "Jam Session not ImmediateClear");
+        Program.Require((CardRoleClassifier.Classify("WW_0700").Auto & AutoRole.ImmediateClear) != 0, "Reno Lone Ranger is ImmediateClear");
     }
 
     private static string Fingerprint(DeckPlan plan) => string.Join("|",

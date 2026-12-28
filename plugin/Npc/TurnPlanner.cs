@@ -581,6 +581,10 @@ internal sealed class TurnBeam : INodeJob
         if (plan == null) return score;
         var source = f.Own.Hand.Concat(f.Own.Board).Concat(f.Own.Locations).FirstOrDefault(c => c.EntityId == a.Source);
         if (source != null && a.Type == PlayerTaskType.PLAY_CARD && QuestValue.IsQuest(source.CardId)) score += 40;
+        if (a.Type == PlayerTaskType.HERO_POWER && f.Own.HeroPower.CardId == "ULD_291p"
+            && f.Own.Hand.Any(c => !c.Unknown && c.Type == CardType.MINION && Cards.FromId(c.CardId)[GameTag.BATTLECRY] != 0
+                && c.Cost + f.Own.HeroPower.Cost <= f.Own.Mana))
+            score += 25;
         if (source != null && plan.Roles(source.CardId, CardRole.Fire | CardRole.DamageEnabler)) score += 20;
         if (source != null && source.CardId == "CATA_584" && a.Type != PlayerTaskType.PLAY_CARD) score -= 20;
         if (source != null && a.Type == PlayerTaskType.PLAY_CARD && source.Type == CardType.MINION

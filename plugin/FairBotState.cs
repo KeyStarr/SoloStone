@@ -228,7 +228,8 @@ public struct FairDeathValue
 
 public sealed class FairPlayer
 {
-    public readonly int PlayerId, Mana, BaseMana, DeckCount;
+    public readonly int PlayerId, Mana, BaseMana, MaxMana, ImbueCount, DeckCount;
+    public readonly bool HeroDamageCappedToOne;
     public readonly CardClass Class;
     public readonly PlayState PlayState;
     public readonly FairCard Hero, HeroPower, Weapon;
@@ -256,6 +257,13 @@ public sealed class FairPlayer
         OpaqueQuestRewards = opaqueRewards == null || opaqueRewards.Count == 0 ? NoRewards : new ReadOnlyDictionary<int, string>(player.HandZone
             .Where(c => opaqueRewards.ContainsKey(c.Id)).ToDictionary(c => c.Id, c => opaqueRewards[c.Id]));
         PlayerId = player.PlayerId; Mana = player.RemainingMana; BaseMana = player.BaseMana;
+#if ENGINE_SOURCE
+        MaxMana = player[GameTag.MAXRESOURCES] > 0 ? Math.Min(20, player[GameTag.MAXRESOURCES]) : 10;
+        ImbueCount = player[GameTag.IMBUE];
+        HeroDamageCappedToOne = player.Hero.AppliedEnchantments != null && player.Hero.AppliedEnchantments.Any(e => e.Card.Id == "REV_504e");
+#else
+        MaxMana = 10;
+#endif
         ComboActive = player.IsComboActive;
         ManaSpent = player.TotalManaSpentThisGame;
         Class = player.BaseClass;
@@ -728,6 +736,8 @@ public sealed class FairBotState
             if (residence.Zone == EngineZone.DECK && !residence.Entered
                 && !publicAppearances[residence.EntityId].Any(f => f.Sequence > residence.Sequence)) visibleOffboard.Remove(residence.EntityId);
         foreach (var actor in copyChooser.HandZone.Concat(copyChooser.BoardZone.Slots)
+            .Concat(copyChooser.Opponent.BoardZone.Slots)
+            .Concat(new IPlayable[] { copyChooser.Hero?.HeroPower, copyChooser.Opponent.Hero?.HeroPower }.Where(p => p != null))
             .Concat(offered.Where(copy.IdEntityDic.ContainsKey).Select(id => copy.IdEntityDic[id])))
             foreach (var branch in actor.ChooseOnePlayables ?? Array.Empty<IPlayable>())
                 if (branch != null) visibleOffboard.Add(branch.Id);
@@ -799,6 +809,11 @@ public sealed class FairBotState
         // knowledge for their own Bound Soul search, never the opposing controller's pool.
         var knownSouls = new HashSet<int>(SabberStoneCore.CardSets.Client.Sets.Wild.SouleatersScythe
             .Souls(copyChooser).Select(c => c.Id));
+        // The chooser knows its own deck-declared sideboard cards (E.T.C., Underbelly Angler); the opponent's stay masked.
+        var knownSideboard = new HashSet<int>(SabberStoneCore.Actions.DeckbuildingRules
+            .Remaining(copyChooser, SabberStoneCore.Actions.DeckbuildingRules.EtcBandManager)
+            .Concat(SabberStoneCore.Actions.DeckbuildingRules.Remaining(copyChooser, SabberStoneCore.Actions.DeckbuildingRules.Underbelly))
+            .Select(c => c.Id));
         bool IsPublicAnachronosPayload(EngineGame game, IPlayable entity)
         {
             if (!SabberStoneCore.Actions.PayloadRules.IsStored(entity)
@@ -840,6 +855,7 @@ public sealed class FairBotState
             }
             else if (!exact && !offered.Contains(actor.Id) && !knownCrew.Contains(actor.Id)
                 && !displayedPayloads.Contains(actor.Id) && !knownSouls.Contains(actor.Id)
+                && !knownSideboard.Contains(actor.Id)
                 && !publicAnachronos && !knownStarshipPiece
                 && !SabberStoneCore.Actions.WeaponBorrowRules.IsPublicBorrowedWeapon(actor)
                 && (stored || !visibleOffboard.Contains(actor.Id))) privateActors.Add(actor.Id);

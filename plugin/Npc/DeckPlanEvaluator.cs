@@ -42,7 +42,9 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         || (Brain?.ClearRisk ?? GoldenAblation.ClearRisk) > 0
         || f.Own.Secrets.Count != 0 || f.Own.Quests.Count != 0 || f.Opponent.Quests.Count != 0
         || f.Own.OverloadOwed != 0 || f.Own.OverloadLocked != 0
-        || f.Opponent.BaseMana < 10 || f.Opponent.OverloadOwed != 0 || f.Opponent.OverloadLocked != 0
+        || f.Opponent.BaseMana < f.Opponent.MaxMana || f.Opponent.OverloadOwed != 0 || f.Opponent.OverloadLocked != 0
+        || f.Own.ImbueCount != 0 || f.Opponent.ImbueCount != 0
+        || Tag(f.Own.Hero, GameTag.HEROPOWER_DAMAGE) != 0 || Tag(f.Opponent.Hero, GameTag.HEROPOWER_DAMAGE) != 0
         || f.Own.Board.Any(c => c.CardId == "TIME_005" && Tag(c, GameTag.NUM_TURNS_IN_PLAY) == 1)
         || OwnDeckValue && f.Own.DeckAdded.Count + f.Own.DeckUpgraded.Count + f.Opponent.DeckAdded.Count != 0;
     internal double FriendlyBoardCredit(FairCard c) => Math.Max(0, OwnBoard(c) * k.OwnBoard);
@@ -82,19 +84,21 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         double value = (w.OwnLife * k.OwnLife) * LifeUtility(own.EffectiveLife, turn, true)
             - (w.EnemyLife * k.EnemyLife) * LifeUtility(enemy.EffectiveLife, turn, false)
             + BoardTotal(own, enemy, ref ownDraws, ref enemyDraws, true) * k.OwnBoard
-            - BoardTotal(enemy, own, ref enemyDraws, ref ownDraws, false) * k.EnemyBoard + Hand(hand)
-            + Math.Min(8, hand.Where(c => !c.Unknown && c.Cost <= Math.Min(10, own.BaseMana + 1))
+            - BoardTotal(enemy, own, ref enemyDraws, ref ownDraws, false) * k.EnemyBoard + Hand(hand, own.BaseMana)
+            + Math.Min(8, hand.Where(c => !c.Unknown && c.Cost <= Math.Min(own.MaxMana, own.BaseMana + 1))
                 .Sum(c => Math.Min(4, Math.Max(0, Cards.FromId(c.CardId).Cost - c.Cost)))) * k.Discount
             // Opponent resource value uses public capacity/debt only, never hidden hand demand.
             + (FutureMana(own, hand) - FutureMana(enemy, Array.Empty<FairCard>())) * k.Discount
             + (ExtraCrystals(own, facts, !reversed || facts.CurrentPlayerId != own.PlayerId)
                 - ExtraCrystals(enemy, facts, !reversed && facts.CurrentPlayerId != enemy.PlayerId)) * k.Discount
+            + (HeroPowerTerm(own, turn) - HeroPowerTerm(enemy, turn))
+            + DisruptorPrior(own, enemy)
             + Weapon(own.Weapon, enemy.Board, own.Board, w.EnemyLife * k.EnemyLife * Aggression(turn, int.MaxValue, int.MaxValue))
             - Weapon(enemy.Weapon, own.Board, enemy.Board, w.OwnLife * k.OwnLife)
             + secrets.Sum(Secret) + WaitingValue(own, enemy, hand, reversed && facts.CurrentPlayerId == own.PlayerId)
             + QuestAssets(own, hand, true) - QuestAssets(enemy, enemy.Hand, false)
             + (w.ActiveAura * k.Aura) * (own.Auras.Sum(c => (long)AuraTicks(c)) - enemy.Auras.Sum(c => (long)AuraTicks(c)))
-            + (3 * k.Location) * (own.Locations.Sum(c => (long)c.Durability) - enemy.Locations.Sum(c => (long)c.Durability));
+            + (2 * k.Location) * (own.Locations.Sum(c => (long)c.Durability) - enemy.Locations.Sum(c => (long)c.Durability));
         if (hasClassicOverlay) value += DeckPlans.ClassicPosition(Plan.DeckId, own, enemy, hand, secrets);
         if (RecurringValue) value += RecurringTerm(own, enemy, turn, life, otherLife);
         if (TriggerValue) value += TriggerTerm(own, enemy);
@@ -104,6 +108,10 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         // An own Secret that stops fatal damage (Ice Block) survives the threatened turn; the life already lost is still priced.
         // Once the opponent's reply is over, the bot has a full turn to answer the board; mid-reply, ready attackers still threaten.
         bool answersNext = reversed && facts.CurrentPlayerId == own.PlayerId;
+        if (answersNext && hand.Count > 0) {
+            int bonusMana = Math.Max(0, own.Mana - Math.Max(0, own.BaseMana - own.OverloadLocked));
+            if (bonusMana > 0) value += Math.Max(TemporaryMana(own, hand, bonusMana, true), bonusMana * 2.5) * k.Discount;
+        }
         if (!answersNext && !secrets.Any(c => PreventsFatalDamage(c.CardId)))
             value -= Math.Min(200 * k.Threat, Math.Max(0, PublicThreatBound(facts, reversed) - life + 1) * (50.0 * k.Threat));
         foreach (var hold in GoldenAblation.NoHolds ? new HoldRule[0] : Plan.Holds) {
@@ -118,7 +126,10 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
             if (hold.Condition == HoldCondition.AuraForTimeways && enabled) value += (hold.Bonus + w.ActiveAura) * k.Holds;
             if (hold.Condition == HoldCondition.RefillAfterClear && own.Board.Count >= 3) value += hold.Bonus * k.Holds;
             if (hold.Condition == HoldCondition.ThreatOrLethal && !enemy.Board.Any(c => c.Attack >= 5 || c.Health >= 5)) value += hold.Bonus * k.Holds;
-            if (hold.Condition == HoldCondition.BurnReserve) value += hold.Bonus * held.Length * k.Holds;
+            if (hold.Condition == HoldCondition.BurnReserve && enemy.Board.Count > 0
+                && !own.Quests.Any(q => q.CardId.StartsWith("SW_322", StringComparison.Ordinal))
+                && !own.QuestEffects.Any(e => e.CardId == "SW_322e2"))
+                value += hold.Bonus * held.Length * k.Holds;
             if (hold.Condition == HoldCondition.AoeWideBoard && enemy.Board.Count < 2 && enemy.Board.Sum(c => (long)c.Attack) < 6) value += hold.Bonus * k.Holds;
             if (hold.Condition == HoldCondition.DamagedTargetWithExcess) {
                 var rule = Plan.RemovalThresholds.FirstOrDefault(r => held.Any(c => c.CardId == r.CardId));
@@ -242,6 +253,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
             || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.ACTIVATE_TITAN
             || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.LAUNCH_STARSHIP
             || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.FORGE_CARD
+            || a.Type == SabberStoneCore.Tasks.PlayerTasks.PlayerTaskType.TRADE_CARD
 #endif
             ).Select(a => a.Source).Distinct().Count() * 2;
     }
@@ -255,31 +267,74 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         if (card.CardId == "JAIL_457") return own.Board.Count > 0;
         return true;
     }
-    internal double Hand(IEnumerable<FairCard> cards)
+    internal double Hand(IEnumerable<FairCard> cards, int baseMana = 10)
     {
         if (Brain?.HandFlat == null)
-            return cards.Sum(c => c.Unknown ? 5.5 * k.UnknownCard : HandCard(c)) * k.Hand;
+            return cards.Sum(c => c.Unknown ? 5.5 * k.UnknownCard : HandCard(c, baseMana)) * k.Hand;
         int count = cards.Count();
         return (Math.Min(4, count) * Brain.HandFlat.Value + Math.Max(0, Math.Min(7, count) - 4) * Brain.HandTail) * k.Hand;
     }
-    private double HandCard(FairCard card)
+    private double HandCard(FairCard card, int baseMana = 10)
     {
-        double generic = 2 + Math.Min(8, Math.Max(card.Cost, Cards.FromId(card.CardId).Cost)) * W.Hand;
+        var printed = Cards.FromId(card.CardId);
+        // Keep printed cost as floor (so discounting never lowers Hand() value) and attenuate unplayable bricks early.
+        int rawCost = Math.Min(8, Math.Max(card.Cost, printed.Cost));
+        int window = Math.Max(3, baseMana + 2);
+        double effectiveCost = rawCost <= window ? rawCost : window + 0.25 * (rawCost - window);
+        double generic = 2 + effectiveCost * W.Hand;
 #if ENGINE_SOURCE
-        if (Cards.FromId(card.CardId)[GameTag.FORGED] != 0) generic += 6.0;
+        if (printed[GameTag.FORGED] != 0) generic += 6.0;
 #endif
+        if (card.Type == CardType.MINION) {
+            double buff = Math.Max(0, card.Attack - printed.ATK) * W.BoardAttack * k.BoardAttack
+                + Math.Max(0, card.Health - printed.Health) * W.BoardHealth * k.BoardHealth;
+            generic += 0.6 * buff; // Matches HeldStatShare in OwnDeck.cs
+        }
         if (DeathHeld && card.Held != null) return Math.Max(generic, HeldValue(card, true));
-        // A held attack weapon promises the same charges as an equipped one, but still costs mana to equip.
-        if (card.Type == CardType.WEAPON && card.Attack > 0)
+        // A held weapon promises the same charges as an equipped one, but still costs mana to equip.
+        if (card.Type == CardType.WEAPON)
             return Math.Min(generic, .75 * Weapon(card, Array.Empty<FairCard>(), Array.Empty<FairCard>(), W.EnemyLife * k.EnemyLife));
         return generic;
     }
     private static int AuraTicks(FairCard c) => Math.Max(0, Tag(c, GameTag.QUEST_PROGRESS_TOTAL) - Tag(c, GameTag.QUEST_PROGRESS));
-    private double Board(FairCard c) => (c.PassiveCantAttack ? .1 : 1)
-        * (2 * k.MinionBase + (EffectReplacesAttack(c) ? 0 : c.Attack) * (W.BoardAttack * k.BoardAttack)
-        + (HitPays(c) ? (double)c.Health + c.Damage : (DeathChip ? ChipShare(c) : 1) * c.Health) * (W.BoardHealth * k.BoardHealth)
-        + c.Cost * (.6 * k.BoardCost) + (c.Taunt ? 2 * k.Taunt : 0) + (c.DivineShield ? W.DivineShield * k.DivineShield : 0)
-        - (c.Frozen && !EffectReplacesAttack(c) ? Math.Min(6, c.Attack) * k.Frozen : 0));
+    private double HeroPowerTerm(FairPlayer p, int turn)
+    {
+        double horizon = Math.Max(1.0, Math.Min(4.0, (19 - turn) / 3.0));
+        double value = 0;
+        int dmg = Tag(p.Hero, GameTag.HEROPOWER_DAMAGE);
+        if (dmg > 0) value += 2.2 * horizon * dmg;
+        if (p.ImbueCount > 0) value += 2.5 * horizon * p.ImbueCount * (p.HeroPower != null && p.HeroPower.Cost <= 1 ? 1.25 : 1.0);
+        return value;
+    }
+    private double DisruptorPrior(FairPlayer own, FairPlayer enemy)
+    {
+        double value = 0;
+        // Fair public-class prior for Mutanus (WC_030) played this turn against unknown cards in opponent's hand.
+        if (enemy.Hand.Count > 0 && own.Board.Any(c => c.CardId == "WC_030" && Tag(c, GameTag.NUM_TURNS_IN_PLAY) <= 1)) {
+            var table = CardFrequencies.ForOrEmpty(enemy.Class);
+            double total = table.Sum(f => f.Weight);
+            double minionShare = total > 0 ? table.Where(f => Cards.FromId(f.CardId).Type == CardType.MINION).Sum(f => f.Weight) / total : 0.45;
+            double hit = 1.0 - Math.Pow(Math.Max(0, 1.0 - minionShare), enemy.Hand.Count);
+            value += 12.0 * hit;
+        }
+        return value;
+    }
+    private double Board(FairCard c)
+    {
+        var printed = Cards.FromId(c.CardId);
+        bool lockedTitan = printed != null && printed[GameTag.TITAN] > 0 && Tag(c, GameTag.SILENCED) == 0;
+        int titanUsed = lockedTitan ? (Tag(c, GameTag.TITAN_ABILITY_USED_1) != 0 ? 1 : 0)
+            + (Tag(c, GameTag.TITAN_ABILITY_USED_2) != 0 ? 1 : 0)
+            + (Tag(c, GameTag.TITAN_ABILITY_USED_3) != 0 ? 1 : 0) : 3;
+        double attackWeight = lockedTitan && titanUsed < 3 ? 0.35 : 1.0;
+        double titanBonus = lockedTitan && titanUsed < 3 ? (3 - titanUsed) * 3.5 : 0;
+        return (c.PassiveCantAttack ? .1 : 1)
+            * (2 * k.MinionBase + (EffectReplacesAttack(c) ? 0 : c.Attack * attackWeight) * (W.BoardAttack * k.BoardAttack)
+            + (HitPays(c) ? (double)c.Health + c.Damage : (DeathChip ? ChipShare(c) : 1) * c.Health) * (W.BoardHealth * k.BoardHealth)
+            + c.Cost * (.6 * k.BoardCost) + (c.Taunt ? 2 * k.Taunt : 0) + (c.DivineShield ? W.DivineShield * k.DivineShield : 0)
+            + titanBonus
+            - (c.Frozen && !EffectReplacesAttack(c) ? Math.Min(6, c.Attack) * k.Frozen : 0));
+    }
     private double OwnBoard(FairCard c) => Priced(c);
     internal static bool Deathrattle(FairCard c) => c.DeathValue.Any;
     private double BoardTotal(FairPlayer owner, FairPlayer enemy, ref double ownDraws, ref double enemyDraws, bool ownerIsBot)
@@ -373,27 +428,31 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     {
         // Capacity, not unspent mana: spending a crystal this turn never changes this term.
         // Price this owner's retained capacity and next refresh, independent of whose turn it is.
-        int capacity = Math.Min(10, own.BaseMana);
+        int maxMana = Math.Max(10, own.MaxMana);
+        int capacity = Math.Min(maxMana, own.BaseMana);
         int locked = own.OverloadLocked;
         int nextDebt = own.OverloadOwed;
-        int demand = hand.Where(c => !c.Unknown && c.Cost > 0).Select(c => Math.Min(10, c.Cost)).DefaultIfEmpty(0).Max();
+        int pendingTemp = own.QuestEffects.Any(e => e.CardId == "VAC_508e") ? 2 : 0;
+        int demand = hand.Where(c => !c.Unknown && c.Cost > 0).Select(c => Math.Min(maxMana, c.Cost)).DefaultIfEmpty(0).Max();
         // Charge only inaccessible held plays: a playable card must not earn extra value merely for staying in hand.
         Func<int, double> access = mana => {
             int usable = Math.Max(0, mana);
             return 2 * Math.Sqrt(usable) - (demand <= usable ? 0 : .5 + (demand - usable) / (double)demand);
         };
-        return access(capacity - locked) + .6 * access(Math.Min(10, capacity + 1) - nextDebt);
+        return access(capacity - locked) + .6 * access(Math.Min(maxMana, capacity + 1) + pendingTemp - nextDebt)
+            + (maxMana > 10 ? 0.5 * (maxMana - 10) : 0);
     }
-    // FutureMana sees this turn and the next; a crystal gained early is one more mana on every turn until the normal 10.
+    // FutureMana sees this turn and the next; a crystal gained early is one more mana on every turn until the normal cap.
     // Only the difference to the normal crystals of that turn counts, so a turn that passes is not mistaken for ramp. Counting
     // starts with each player's first turn after the decision, so neither ending the turn nor the reply changes the score by itself.
     private const double CrystalTurn = 5.4, CrystalFade = .85;
     internal static double ExtraCrystals(FairPlayer own, FairFacts facts, bool fromNextTurn)
     {
+        int maxMana = Math.Max(10, own.MaxMana);
         int next = fromNextTurn ? 1 : 0, normal = (facts.Turn + (facts.CurrentPlayerId == own.PlayerId ? 1 : 0)) / 2 + next;
         double value = 0, weight = CrystalTurn;
-        for (int crystals = own.BaseMana + next; crystals < 10 || normal < 10; crystals++, normal++, weight *= CrystalFade)
-            value += weight * (Math.Min(10, crystals) - Math.Min(10, normal));
+        for (int crystals = own.BaseMana + next; crystals < maxMana || normal < 10; crystals++, normal++, weight *= CrystalFade)
+            value += weight * (Math.Min(maxMana, crystals) - Math.Min(10, normal));
         return value;
     }
     // Cheap public-board screen, not a proof against cards in hand or arbitrary triggers.
@@ -477,15 +536,17 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         for (int i = 0; i < enemy.Board.Count; i++) {
             var c = enemy.Board[i]; int hits = ThreatCount(c, active);
             count += hits;
-            if (!c.CantAttackHeroes && !(active && c.RushOnly)) face += (long)hits * c.Attack;
+            int hitDmg = own.HeroDamageCappedToOne ? Math.Min(1, c.Attack) : c.Attack;
+            if (!c.CantAttackHeroes && !(active && c.RushOnly)) face += (long)hits * hitDmg;
         }
         var hero = enemy.Hero;
         int attack = active ? hero.Attack : (enemy.Weapon?.Attack ?? 0);
+        int heroHitDmg = own.HeroDamageCappedToOne ? Math.Min(1, attack) : attack;
         int heroHits = hero.Frozen || hero.CantAttack || active && hero.Exhausted || attack <= 0 ? 0
             : Math.Max(0, hero.AttackLimit - (active ? hero.AttacksThisTurn : 0));
         if (enemy.Weapon != null) heroHits = Math.Max(0, Math.Min(heroHits, enemy.Weapon.Durability));
         count += heroHits;
-        if (!hero.CantAttackHeroes) face += (long)heroHits * attack;
+        if (!hero.CantAttackHeroes) face += (long)heroHits * heroHitDmg;
         // Score's penalty is zero below life; the survival screen is true there too. An upper bound
         // below life therefore preserves BOTH outputs; exact callers omit the threshold.
         if (face == 0 || face < lifeThreshold || count > 63) return face;
@@ -496,9 +557,10 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         search.Reset(own.Board);
         for (int i = 0; i < enemy.Board.Count; i++) {
             var c = enemy.Board[i]; int hits = ThreatCount(c, active);
-            for (int j = 0; j < hits; j++) search.Add(c.Attack, !c.CantAttackHeroes && !(active && c.RushOnly));
+            int hitDmg = own.HeroDamageCappedToOne ? Math.Min(1, c.Attack) : c.Attack;
+            for (int j = 0; j < hits; j++) search.Add(hitDmg, !c.CantAttackHeroes && !(active && c.RushOnly));
         }
-        for (int i = 0; i < heroHits; i++) search.Add(attack, !hero.CantAttackHeroes);
+        for (int i = 0; i < heroHits; i++) search.Add(heroHitDmg, !hero.CantAttackHeroes);
         // Maximize remaining face attacks over blocker allocations. Ignoring retaliation/trigger deaths
         // overestimates threat, which is safe for the survival screen (including repeated Windfury hits).
         long maximum = search.Search(0, 0, search.Health[0], search.Shield[0], face);
@@ -594,6 +656,14 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     private double Weapon(FairCard weapon, IReadOnlyList<FairCard> targets, IReadOnlyList<FairCard> friendly, double faceValue)
     {
         if (weapon == null || weapon.Durability <= 0) return 0;
+        if (weapon.Attack == 0) {
+            var wCard = Cards.FromId(weapon.CardId);
+            if (wCard != null && !string.IsNullOrEmpty(wCard.Text)) {
+                double maxDur = Math.Max(1.0, wCard[GameTag.DURABILITY]);
+                return (2 + Math.Min(4, weapon.Cost) * W.Hand) * Math.Min(1.2, (weapon.Durability + 0.5) / maxDur) * k.Weapon;
+            }
+            return 0;
+        }
         // Future charges are delayed and may be replaced. Retain extra value when a real trade is available.
         double trade = targets.Where(c => !c.Stealth && !c.Immune && !c.Untouchable)
             .Select(c => Math.Min(weapon.Attack, c.Health) * .4).DefaultIfEmpty(0).Max();

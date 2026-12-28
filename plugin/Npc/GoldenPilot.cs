@@ -115,7 +115,7 @@ public sealed class GoldenPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
     public IGoldenDecisionJob Begin(FairBotState view, GoldenContext context) => Job(view, context);
     public GoldenDecision Decide(FairBotState view, GoldenContext ctx)
     {
-        var job = Begin(view, ctx); var scheduler = new NodeScheduler(RemainingNodes + Profile.Budget.LethalNodes + GoldenDecisionJob.LethalExtraNodes + LethalTrim.Nodes + GoldenDecisionJob.PassValidationNodes + 8); scheduler.Enqueue(job);
+        var job = Begin(view, ctx); var scheduler = new NodeScheduler(RemainingNodes + Profile.Budget.LethalNodes + GoldenDecisionJob.LethalExtraNodes + LethalTrim.Nodes + GoldenDecisionJob.PassValidationNodes + GoldenDecisionJob.MinimumFallbackNodes + 8); scheduler.Enqueue(job);
         try
         {
             while (!job.IsDone && !scheduler.IsBudgetExhausted)
@@ -301,9 +301,10 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
     internal const int LethalRecheckNodes = 128;
     // What the recheck and the search may use beyond the lethal budget itself.
     internal const int LethalExtraNodes = LethalRecheckNodes + 2 * LethalJob.RandomAllowance;
+    internal const int MinimumFallbackNodes = 16;
     private readonly ParallelLethalSearch parallel;
     private readonly BoundedFallbackJob minimum;
-    public bool Preparing => minimum != null && !minimum.IsDone && minimum.Nodes < cap;
+    public bool Preparing => minimum != null && !minimum.IsDone && minimum.Nodes < Math.Max(cap, MinimumFallbackNodes);
     public int BackgroundNodes => parallel?.Nodes ?? 0;
     public bool BackgroundClock => parallel != null;
     public bool BackgroundRunning => parallel != null && !parallel.IsDone;
@@ -387,7 +388,7 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
         else lethal = new LethalJob(view, lethalCap, pilot.ChargeLethal);
         if (parallel != null) pilot.ObserveLethalSearch?.Invoke(parallel);
         if (parallel == null) serialLethal = recheck == null ? (INodeJob)lethal : new LethalSequence(recheck, lethal);
-        if (cap > 0 && !pilot.CanReuse(view)) minimum = new BoundedFallbackJob(view, view.Actions,
+        if (!pilot.CanReuse(view)) minimum = new BoundedFallbackJob(view, view.Actions,
             pilot.Profile.Fixes.On("doomed-minions"), requireUsableTemporaryAttack: true);
     }
     public void StepNode()
@@ -417,7 +418,16 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
             var cached = pilot.Reuse(view);
             if (cached != null) { interrupted = pilot.CachedInterrupted; Complete(cached, view.Evaluate(new DeckPlanEvaluator(pilot.Plan, pilot.Profile.Budget.Brain) { DeathFixes = pilot.Profile.Fixes }), SearchStop.Exhausted, null); return; }
             if (cap <= (minimum?.Nodes ?? 0)) { Greedy(); return; }
-            int allowance = Math.Min(GoldenAblation.PlanNodesOverride > 0 ? GoldenAblation.PlanNodesOverride : pilot.Profile.Budget.PlanNodes, cap - (minimum?.Nodes ?? 0));
+            int basePlan = GoldenAblation.PlanNodesOverride > 0 ? GoldenAblation.PlanNodesOverride : pilot.Profile.Budget.PlanNodes;
+            int allowance = Math.Min(basePlan, cap - (minimum?.Nodes ?? 0));
+            if (GoldenAblation.PlanNodesOverride <= 0)
+            {
+                if (view.HasPendingChoice)
+                    allowance = Math.Min(allowance, view.Facts.Own.Mana == 0 ? Math.Max(512, basePlan / 4) : Math.Max(1500, basePlan / 2));
+                else if (cap <= 2 * basePlan)
+                    allowance = Math.Min(allowance, Math.Max(1024, cap / 2));
+            }
+            allowance = Math.Max(1, allowance);
             int live = livePlanCap?.Invoke() ?? -1;
             if (live == NpcTurnRunner.DeferPlanCap) { nodes--; return; }
             if (live >= 0) allowance = Math.Max(1, Math.Min(allowance, live));
@@ -470,13 +480,13 @@ public sealed class GoldenDecisionJob : IGoldenDecisionJob, INpcThinkingCandidat
             double now = state.Evaluate(evaluator);
             foreach (var titan in actions.Where(a => a.Type == PlayerTaskType.ACTIVATE_TITAN))
             {
-                try { if (state.Apply(titan).Evaluate(evaluator) >= now) return titan; }
+                try { if (state.Apply(titan).Evaluate(evaluator) > now + 1e-9) return titan; }
                 catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
             }
             foreach (var location in actions.Where(a => a.Type == PlayerTaskType.ACTIVATE_LOCATION))
             {
-                // The spent durability point (3 per point in the evaluator) is the price of acting, not a loss.
-                try { if (state.Apply(location).Evaluate(evaluator) + 3 >= now) return location; }
+                // The spent durability point (2 per point in the evaluator) is the price of acting, not a loss.
+                try { if (state.Apply(location).Evaluate(evaluator) + 2 >= now) return location; }
                 // Debug engines wrap the fair view's refusal in TaskException; keep every former NotSupported skip too.
                 catch (Exception e) when (e is NotSupportedException || FairHistory.IsPrivate(e)) { }
             }
