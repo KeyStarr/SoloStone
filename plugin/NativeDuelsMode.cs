@@ -1518,7 +1518,7 @@ internal static class NativeDuelsMode
                     m_headerText = header,
                     m_text = body,
                     m_responseDisplay = AlertPopup.ResponseDisplay.OK,
-                    m_okText = primary != null ? "Open Vault" : "Continue",
+                    m_okText = primary != null ? "Open Vault" : NativeStrings.Get("GLOBAL_CONTINUE", "Continue"),
                     m_responseCallback = (_, __) => {
                         if (gen != rewardPresentationGen) return;
                         if (primary != null)
