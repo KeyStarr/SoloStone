@@ -319,20 +319,20 @@ internal static class NativeDuelsVaultUI
             clone.transform.position = vaultBounds.center - buttonCam.transform.forward * 1.5f;
 
             float k = Screen.height / 1080f;
-            float targetHeight = 82f * k;
+            float targetHeight = 76f * k;
             Rect initial = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
-            if (initial.height > 1f)
+            if (initial.height > 0.01f)
             {
-                float scale = Mathf.Clamp(targetHeight / initial.height, 0.25f, 4f);
+                float scale = Mathf.Clamp(targetHeight / initial.height, 0.05f, 100f);
                 clone.transform.localScale *= scale;
             }
 
             Rect vaultRect = ScreenRect(cam, vaultBounds);
             Rect playRect = activePlayButton != null ? ScreenRect(cam, VisibleBounds(activePlayButton)) : Rect.zero;
             Rect btnRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
-            Vector2 desired = at(1620f, 340f) + delta;
+            Vector2 desired = at(1545f, 340f) + delta;
             float minX = vaultRect.width > 1f ? vaultRect.xMax + 24f * k + btnRect.width * 0.5f : desired.x;
-            float maxX = Screen.width - 28f * k - btnRect.width * 0.5f;
+            float maxX = Screen.width - 52f * k - btnRect.width * 0.5f;
             if (minX <= maxX) desired.x = Mathf.Clamp(desired.x, minX, maxX);
             if (playRect.height > 1f)
             {
