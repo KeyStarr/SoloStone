@@ -360,6 +360,69 @@ internal static class LocalUiTextChecks
             check(TrackerText.NeedsClientFont(cjk), "CJK/Thai locale requests client font: " + cjk);
         foreach (string latin in new[] { null, "", "enUS", "ruRU", "deDE", "frFR" })
             check(!TrackerText.NeedsClientFont(latin), "Latin/Cyrillic locale keeps default IMGUI font: " + (latin ?? "null"));
+        CheckOverlayFontState(check);
+    }
+
+    private static void CheckOverlayFontState(Action<bool, string> check)
+    {
+        var state = new OverlayFontState();
+        int fetches = 0, sets = 0;
+        object skinFont = new object();
+        object fontA = new object(), fontB = new object();
+        bool liveA = true, liveB = true;
+
+        // Latin/Cyrillic/null locales never fetch or swap GUISkin.font.
+        foreach (string latin in new[] { null, "enUS", "ruRU" })
+        {
+            bool ran = false;
+            check(state.Version(latin, () => { fetches++; return fontA; }, _ => true, _ => true, true) == 0,
+                "OverlayFontState skips fetch for " + (latin ?? "null"));
+            state.WithFont(latin, () => { fetches++; return fontA; }, _ => true, _ => true,
+                () => skinFont, f => { sets++; skinFont = f; }, () => ran = true);
+            check(ran && fetches == 0 && sets == 0, "OverlayFontState leaves skin font untouched for " + (latin ?? "null"));
+        }
+
+        // Borrowing applies inside scope and restores outside, including nested calls and thrown actions.
+        object original = skinFont;
+        object seenInside = null, seenNested = null;
+        int nestedSets = 0;
+        state.WithFont("zhCN", () => { fetches++; return fontA; }, f => ReferenceEquals(f, fontA) ? liveA : liveB, _ => true,
+            () => skinFont, f => { sets++; skinFont = f; }, () =>
+            {
+                seenInside = skinFont;
+                int before = sets;
+                state.WithFont("zhCN", () => { fetches++; return fontB; }, _ => true, _ => true,
+                    () => skinFont, f => { sets++; skinFont = f; }, () => seenNested = skinFont);
+                nestedSets = sets - before;
+            });
+        check(fetches == 1 && sets == 2 && nestedSets == 0 && ReferenceEquals(seenInside, fontA)
+            && ReferenceEquals(seenNested, fontA) && ReferenceEquals(skinFont, original),
+            "OverlayFontState borrows once, skips nested swap, and restores skin font");
+
+        bool threw = false;
+        try
+        {
+            state.WithFont("zhCN", () => fontA, f => ReferenceEquals(f, fontA) ? liveA : liveB, _ => true,
+                () => skinFont, f => { sets++; skinFont = f; }, () => throw new InvalidOperationException("boom"));
+        }
+        catch (InvalidOperationException) { threw = true; }
+        check(threw && ReferenceEquals(skinFont, original) && !state.InScope,
+            "OverlayFontState restores skin font and depth after exception");
+
+        // Destroyed-font recovery: drop dead font, handle null/throwing/non-dynamic fallbacks, then advance version.
+        liveA = false;
+        check(state.Version("zhCN", () => null, f => ReferenceEquals(f, fontA) ? liveA : liveB, _ => true, true) == 0,
+            "OverlayFontState returns 0 when re-fetch after destruction yields null");
+        check(state.Version("zhCN", () => throw new InvalidOperationException("no font"), _ => true, _ => true, true) == 0,
+            "OverlayFontState fails closed when font fetch throws");
+        check(state.Version("zhCN", () => fontB, _ => true, _ => false, true) == 0,
+            "OverlayFontState rejects non-dynamic font");
+        int v2 = state.Version("zhCN", () => fontB, f => ReferenceEquals(f, fontB) ? liveB : liveA, _ => true, true);
+        object seenV2 = null;
+        state.WithFont("zhCN", () => fontA, f => ReferenceEquals(f, fontB) ? liveB : liveA, _ => true,
+            () => skinFont, f => skinFont = f, () => seenV2 = skinFont);
+        check(v2 == 2 && ReferenceEquals(seenV2, fontB) && ReferenceEquals(skinFont, original),
+            "OverlayFontState advances version and swaps to new live dynamic font after recovery");
     }
 
     private static void CheckCreditsControls(Action<bool, string> check, Dictionary<string, string> english, Dictionary<string, string> chinese)

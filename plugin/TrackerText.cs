@@ -1,3 +1,5 @@
+using System;
+
 // The match trackers' own lines, in the client's language when SoloStone has it (LocalUiText). Card and class names come from the client.
 internal static class TrackerText
 {
@@ -58,4 +60,66 @@ internal static class TrackerText
     // A line that starts from a count, {0}: its ".one" text for exactly 1, its ".other" text for the rest.
     private static string Counted(string key, int count, string one, string other, object detail = null) =>
         LocalUiText.Format(key + (count == 1 ? ".one" : ".other"), count == 1 ? one : other, count, detail);
+}
+
+// Stateful, Unity-free font borrow lifecycle for IMGUI overlays (MatchOverlay): resolves a dynamic client font on
+// CJK/Thai locales, caches while live, recovers if destroyed, and scopes GUISkin.font swaps without leaking state.
+internal sealed class OverlayFontState
+{
+    private object font;
+    private int version;
+    private int depth;
+
+    internal bool InScope => depth > 0;
+
+    internal int Version(string locale, Func<object> fetch, Func<object, bool> isLive, Func<object, bool> isDynamic, bool canApply)
+    {
+        if (!TrackerText.NeedsClientFont(locale)) { font = null; return 0; }
+        if (font != null && isLive(font)) return version;
+        font = null;
+        if (!canApply) return 0;
+        object candidate;
+        try { candidate = fetch(); }
+        catch (Exception) { return 0; }
+        if (candidate == null || !isLive(candidate)) return 0;
+        bool dynamic;
+        try { dynamic = isDynamic(candidate); }
+        catch (Exception) { return 0; }
+        if (!dynamic) return 0;
+        font = candidate;
+        version++;
+        return version;
+    }
+
+    internal void WithFont(string locale, Func<object> fetch, Func<object, bool> isLive, Func<object, bool> isDynamic,
+        Func<object> getSkinFont, Action<object> setSkinFont, Action action)
+    {
+        bool applied = false;
+        object previous = null;
+        if (depth == 0 && getSkinFont != null && setSkinFont != null
+            && Version(locale, fetch, isLive, isDynamic, true) > 0 && font != null)
+        {
+            try
+            {
+                previous = getSkinFont();
+                if (!ReferenceEquals(previous, font))
+                {
+                    setSkinFont(font);
+                    applied = true;
+                }
+            }
+            catch (Exception) { applied = false; }
+        }
+        depth++;
+        try { action(); }
+        finally
+        {
+            depth--;
+            if (applied)
+            {
+                try { setSkinFont(previous); }
+                catch (Exception) { }
+            }
+        }
+    }
 }

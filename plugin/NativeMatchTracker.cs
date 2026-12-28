@@ -315,130 +315,133 @@ internal static class NativeMatchTracker
         }
         try
         {
-            panelShown = false;
-            if (settings.AttackCounter) { Counter(friendlyHero, friendlyAttack, false); Counter(opposingHero, opposingAttack, true); }
-            hoveredId = null;
-            if (settings.OpponentTracker && !opponentFailed) DrawOpponent();
-            if (trackedSeat == 1)
+            MatchOverlay.WithLocalizedFont(() =>
             {
-                if (settings.CardChips || settings.CounterChips) NativeCardChips.Draw();
-                if (settings.CardHistory) NativeCardHistory.Draw();
-                if (settings.SecretHelper) NativeSecretHelper.Draw();
-            }
-            if (settings.MulliganGuide && stats != null) MulliganGuide();
-            if (!settings.DeckTracker || view == null) { resizing = scrollDragging = false; return; }
-            bool statsShown = settings.DeckStats && stats != null, columns = statsShown && MatchOverlay.StatsShown;
-            string[] columnNames = columns ? TrackerText.StatsColumns : Array.Empty<string>();
-            int height = Screen.height, width = Screen.width;
-            int lines = view.Rows.Count + (view.Unknown > 0 ? 1 : 0);
-            float extra = (statsShown ? StatsLine : 0f) + (columns ? StatsLine * 2 : 0f) + (view.UnseenRemoved > 0 ? 1f : 0f) + 1f;
-            float top = height * TopShare, available = height * BottomShare - top;
-            // `line` sizes text and the header lines, `row` the card tiles; a long list shrinks the tiles first, then the text.
-            float line = height * TextShare;
-            float row = Mathf.Min(height * RowShare, (available - line * (1.6f + extra)) / Mathf.Max(1, lines));
-            line = Mathf.Min(line, row);
-            if (row < height * TextShare * .75f) { row = available / (lines + 1.6f + extra); line = row; }
-            Styles(Mathf.Max(8, Mathf.RoundToInt(line)));
-            float pad = line * .35f;
-            // The header's title keeps clear of the resize handle and the minimize button.
-            float handleSize = line * .8f, buttonSize = line * 1.1f, headerRoom = handleSize + pad + buttonSize;
-            if (!ReferenceEquals(measuredView, view) || measuredRow != styleRow)
-            {
-                nameWidth = view.Unknown > 0 ? Measure(TrackerText.UnknownCard, name).x : 0f;
-                foreach (var entry in view.Rows) nameWidth = Mathf.Max(nameWidth, Measure(entry.Name, name).x);
-                // Row(): cost badge, a gap, the name, then the count column. The header: the deck's name. The last line: the counts.
-                float needed = Mathf.Max(pad * 2 + row * .86f + line * .35f + nameWidth + row * 1.2f,
-                    pad * 2 + headerRoom + Measure(deckName, header).x, pad * 2 + Measure(TrackerText.Counts(10, 99), name).x);
-                drawnWidth = Mathf.Clamp(needed, height * RowShare * WidthRows, height * RowShare * MaxWidthRows);
-                measuredView = view; measuredRow = styleRow;
-                fittedWidth = -1f;
-            }
-            // The default size is the panel's full size: also its maximum. The player's size is a share of it.
-            float column = line * ColumnRows;
-            float defaultWidth = drawnWidth + column * columnNames.Length;
-            float headerHeight = pad + line * (1.3f + (statsShown ? StatsLine : 0f) + (columns ? StatsLine : 0f));
-            float footerHeight = pad + line * ((view.UnseenRemoved > 0 ? 1f : 0f) + (columns ? StatsLine : 0f) + 1f);
-            float defaultHeight = headerHeight + footerHeight + lines * row;
-            float widthShare = resizing ? dragWidthShare : settings.PanelWidthShare, heightShare = resizing ? dragHeightShare : settings.PanelHeightShare;
-            bool minimized = settings.PanelMinimized;
-            float panelWidth = TrackerSizing.Size(defaultWidth, widthShare, TrackerSizing.MinWidthShare);
-            float restoredHeight = TrackerSizing.Size(defaultHeight, heightShare, TrackerSizing.MinHeightShare);
-            bool left = settings.PanelOnLeft(UniversalInputManager.UsePhoneUI);
-            float x = TrackerSizing.PanelX(width, panelWidth, height * MarginShare, left);
-            float panelTop = top + defaultHeight - restoredHeight;
-            float panelHeight = minimized ? pad * 2 + line * 1.3f : restoredHeight;
-            var panelArea = new Rect(x, panelTop, panelWidth, panelHeight);
-            float scale = panelWidth / defaultWidth;
-            float columnWidth = column * scale, listWidth = panelWidth - pad * 2 - columnWidth * columnNames.Length;
-            float titleWidth = panelWidth - pad * 2 - headerRoom;
-            if (!Mathf.Approximately(fittedWidth, titleWidth)) { fittedWidth = titleWidth; title = Fit(deckName, titleWidth, header); }
-            GUI.DrawTexture(panelArea, panel);
-            float y = panelTop + pad, inner = panelWidth - pad * 2;
-            Text(new Rect(x + pad * 2 + (left ? buttonSize : handleSize), y, titleWidth, line * 1.3f), title, header, Align.Left);
-            float handleWidth = handleSize + pad * 2;
-            float handleX = TrackerSizing.CornerX(x, panelWidth, handleWidth, right: left);
-            var buttonArea = new Rect(TrackerSizing.CornerX(x + pad, inner, buttonSize, right: !left),
-                y + (line * 1.3f - buttonSize) / 2f, buttonSize, buttonSize);
-            GUI.DrawTexture(buttonArea, countBox);
-            Text(buttonArea, minimized ? "+" : "–", number, Align.Center);
-            minimizeRect = buttonArea;
-            handleRect = minimized ? Rect.zero : new Rect(handleX, panelTop, handleWidth, handleWidth);
-            if (!minimized) Grip(handleX + pad, panelTop + pad, handleSize, right: left);
-            panelOnLeft = left;
-            panelShown = true; panelRect = panelArea; shownDefaultWidth = defaultWidth; shownDefaultHeight = defaultHeight;
-            scrollStep = line * .9f; listRect = Rect.zero; listContent = 0f;
-            if (minimized) { dragScrollTrack = Rect.zero; Preview(panelArea, !left); return; }
-            y += line * 1.3f;
-            if (statsShown)
-            {
-                Text(new Rect(x + pad, y, inner, line * StatsLine), recordLine ?? "", small, Align.Left);
-                y += line * StatsLine;
-            }
-            float columnsX = pad + listWidth;
-            if (columns)
-            {
-                for (int i = 0; i < columnNames.Length; i++)
-                    Text(new Rect(x + columnsX + columnWidth * i, y, columnWidth, line * StatsLine), columnNames[i], small, Align.Center);
-                y += line * StatsLine;
-            }
-            // The list scrolls between the header and the footer when the panel is shorter than it.
-            float viewHeight = Mathf.Max(0f, panelHeight - headerHeight - footerHeight);
-            listContent = lines * row;
-            listScroll = TrackerSizing.ClampScroll(listScroll, listContent, viewHeight);
-            var list = new Rect(x, y, panelWidth, viewHeight);
-            listRect = list; listViewHeight = viewHeight;
-            globalMouse = Event.current.mousePosition;
-            GUI.BeginGroup(list, new GUIContent(), emptyStyle = emptyStyle ?? new GUIStyle());
-            try
-            {
-                float ly = -listScroll;
-                foreach (var entry in view.Rows)
+                panelShown = false;
+                if (settings.AttackCounter) { Counter(friendlyHero, friendlyAttack, false); Counter(opposingHero, opposingAttack, true); }
+                hoveredId = null;
+                if (settings.OpponentTracker && !opponentFailed) DrawOpponent();
+                if (trackedSeat == 1)
                 {
-                    if (ly + row > 0 && ly < viewHeight)
-                    {
-                        Row(pad, ly, listWidth, row, entry.Id, entry.Cost.ToString(), entry.Name, entry.Count, entry.Legendary);
-                        HoverIn(entry.Id, new Rect(pad, ly, listWidth, row), list);
-                        if (columns) Rates(columnsX, ly, columnWidth, row, stats.For(entry.Id), entry.Count > 0);
-                    }
-                    ly += row;
+                    if (settings.CardChips || settings.CounterChips) NativeCardChips.Draw();
+                    if (settings.CardHistory) NativeCardHistory.Draw();
+                    if (settings.SecretHelper) NativeSecretHelper.Draw();
                 }
-                if (view.Unknown > 0 && ly + row > 0 && ly < viewHeight) Row(pad, ly, listWidth, row, null, "?", TrackerText.UnknownCard, view.Unknown, false);
-            }
-            finally { GUI.EndGroup(); }
-            y += viewHeight;
-            DrawScrollbar(list, line, pad);
-            if (view.UnseenRemoved > 0)
-            {
-                Text(new Rect(x + pad, y, inner, line), TrackerText.LeftUnseen(view.UnseenRemoved), note, Align.Left);
-                y += line;
-            }
-            if (columns)
-            {
-                Text(new Rect(x + pad, y, inner, line * StatsLine), TrackerText.WinRates(stats.TrackedGames, settings.StatsKey.ToString()), small, Align.Left);
-                y += line * StatsLine;
-            }
-            Text(new Rect(x + pad, y, inner, line), TrackerText.Counts(friendlyHand, view.Remaining), name, Align.Left);
-            Preview(panelArea, !left);
+                if (settings.MulliganGuide && stats != null) MulliganGuide();
+                if (!settings.DeckTracker || view == null) { resizing = scrollDragging = false; return; }
+                bool statsShown = settings.DeckStats && stats != null, columns = statsShown && MatchOverlay.StatsShown;
+                string[] columnNames = columns ? TrackerText.StatsColumns : Array.Empty<string>();
+                int height = Screen.height, width = Screen.width;
+                int lines = view.Rows.Count + (view.Unknown > 0 ? 1 : 0);
+                float extra = (statsShown ? StatsLine : 0f) + (columns ? StatsLine * 2 : 0f) + (view.UnseenRemoved > 0 ? 1f : 0f) + 1f;
+                float top = height * TopShare, available = height * BottomShare - top;
+                // `line` sizes text and the header lines, `row` the card tiles; a long list shrinks the tiles first, then the text.
+                float line = height * TextShare;
+                float row = Mathf.Min(height * RowShare, (available - line * (1.6f + extra)) / Mathf.Max(1, lines));
+                line = Mathf.Min(line, row);
+                if (row < height * TextShare * .75f) { row = available / (lines + 1.6f + extra); line = row; }
+                Styles(Mathf.Max(8, Mathf.RoundToInt(line)));
+                float pad = line * .35f;
+                // The header's title keeps clear of the resize handle and the minimize button.
+                float handleSize = line * .8f, buttonSize = line * 1.1f, headerRoom = handleSize + pad + buttonSize;
+                if (!ReferenceEquals(measuredView, view) || measuredRow != styleRow)
+                {
+                    nameWidth = view.Unknown > 0 ? Measure(TrackerText.UnknownCard, name).x : 0f;
+                    foreach (var entry in view.Rows) nameWidth = Mathf.Max(nameWidth, Measure(entry.Name, name).x);
+                    // Row(): cost badge, a gap, the name, then the count column. The header: the deck's name. The last line: the counts.
+                    float needed = Mathf.Max(pad * 2 + row * .86f + line * .35f + nameWidth + row * 1.2f,
+                        pad * 2 + headerRoom + Measure(deckName, header).x, pad * 2 + Measure(TrackerText.Counts(10, 99), name).x);
+                    drawnWidth = Mathf.Clamp(needed, height * RowShare * WidthRows, height * RowShare * MaxWidthRows);
+                    measuredView = view; measuredRow = styleRow;
+                    fittedWidth = -1f;
+                }
+                // The default size is the panel's full size: also its maximum. The player's size is a share of it.
+                float column = line * ColumnRows;
+                float defaultWidth = drawnWidth + column * columnNames.Length;
+                float headerHeight = pad + line * (1.3f + (statsShown ? StatsLine : 0f) + (columns ? StatsLine : 0f));
+                float footerHeight = pad + line * ((view.UnseenRemoved > 0 ? 1f : 0f) + (columns ? StatsLine : 0f) + 1f);
+                float defaultHeight = headerHeight + footerHeight + lines * row;
+                float widthShare = resizing ? dragWidthShare : settings.PanelWidthShare, heightShare = resizing ? dragHeightShare : settings.PanelHeightShare;
+                bool minimized = settings.PanelMinimized;
+                float panelWidth = TrackerSizing.Size(defaultWidth, widthShare, TrackerSizing.MinWidthShare);
+                float restoredHeight = TrackerSizing.Size(defaultHeight, heightShare, TrackerSizing.MinHeightShare);
+                bool left = settings.PanelOnLeft(UniversalInputManager.UsePhoneUI);
+                float x = TrackerSizing.PanelX(width, panelWidth, height * MarginShare, left);
+                float panelTop = top + defaultHeight - restoredHeight;
+                float panelHeight = minimized ? pad * 2 + line * 1.3f : restoredHeight;
+                var panelArea = new Rect(x, panelTop, panelWidth, panelHeight);
+                float scale = panelWidth / defaultWidth;
+                float columnWidth = column * scale, listWidth = panelWidth - pad * 2 - columnWidth * columnNames.Length;
+                float titleWidth = panelWidth - pad * 2 - headerRoom;
+                if (!Mathf.Approximately(fittedWidth, titleWidth)) { fittedWidth = titleWidth; title = Fit(deckName, titleWidth, header); }
+                GUI.DrawTexture(panelArea, panel);
+                float y = panelTop + pad, inner = panelWidth - pad * 2;
+                Text(new Rect(x + pad * 2 + (left ? buttonSize : handleSize), y, titleWidth, line * 1.3f), title, header, Align.Left);
+                float handleWidth = handleSize + pad * 2;
+                float handleX = TrackerSizing.CornerX(x, panelWidth, handleWidth, right: left);
+                var buttonArea = new Rect(TrackerSizing.CornerX(x + pad, inner, buttonSize, right: !left),
+                    y + (line * 1.3f - buttonSize) / 2f, buttonSize, buttonSize);
+                GUI.DrawTexture(buttonArea, countBox);
+                Text(buttonArea, minimized ? "+" : "–", number, Align.Center);
+                minimizeRect = buttonArea;
+                handleRect = minimized ? Rect.zero : new Rect(handleX, panelTop, handleWidth, handleWidth);
+                if (!minimized) Grip(handleX + pad, panelTop + pad, handleSize, right: left);
+                panelOnLeft = left;
+                panelShown = true; panelRect = panelArea; shownDefaultWidth = defaultWidth; shownDefaultHeight = defaultHeight;
+                scrollStep = line * .9f; listRect = Rect.zero; listContent = 0f;
+                if (minimized) { dragScrollTrack = Rect.zero; Preview(panelArea, !left); return; }
+                y += line * 1.3f;
+                if (statsShown)
+                {
+                    Text(new Rect(x + pad, y, inner, line * StatsLine), recordLine ?? "", small, Align.Left);
+                    y += line * StatsLine;
+                }
+                float columnsX = pad + listWidth;
+                if (columns)
+                {
+                    for (int i = 0; i < columnNames.Length; i++)
+                        Text(new Rect(x + columnsX + columnWidth * i, y, columnWidth, line * StatsLine), columnNames[i], small, Align.Center);
+                    y += line * StatsLine;
+                }
+                // The list scrolls between the header and the footer when the panel is shorter than it.
+                float viewHeight = Mathf.Max(0f, panelHeight - headerHeight - footerHeight);
+                listContent = lines * row;
+                listScroll = TrackerSizing.ClampScroll(listScroll, listContent, viewHeight);
+                var list = new Rect(x, y, panelWidth, viewHeight);
+                listRect = list; listViewHeight = viewHeight;
+                globalMouse = Event.current.mousePosition;
+                GUI.BeginGroup(list, new GUIContent(), emptyStyle = emptyStyle ?? new GUIStyle());
+                try
+                {
+                    float ly = -listScroll;
+                    foreach (var entry in view.Rows)
+                    {
+                        if (ly + row > 0 && ly < viewHeight)
+                        {
+                            Row(pad, ly, listWidth, row, entry.Id, entry.Cost.ToString(), entry.Name, entry.Count, entry.Legendary);
+                            HoverIn(entry.Id, new Rect(pad, ly, listWidth, row), list);
+                            if (columns) Rates(columnsX, ly, columnWidth, row, stats.For(entry.Id), entry.Count > 0);
+                        }
+                        ly += row;
+                    }
+                    if (view.Unknown > 0 && ly + row > 0 && ly < viewHeight) Row(pad, ly, listWidth, row, null, "?", TrackerText.UnknownCard, view.Unknown, false);
+                }
+                finally { GUI.EndGroup(); }
+                y += viewHeight;
+                DrawScrollbar(list, line, pad);
+                if (view.UnseenRemoved > 0)
+                {
+                    Text(new Rect(x + pad, y, inner, line), TrackerText.LeftUnseen(view.UnseenRemoved), note, Align.Left);
+                    y += line;
+                }
+                if (columns)
+                {
+                    Text(new Rect(x + pad, y, inner, line * StatsLine), TrackerText.WinRates(stats.TrackedGames, settings.StatsKey.ToString()), small, Align.Left);
+                    y += line * StatsLine;
+                }
+                Text(new Rect(x + pad, y, inner, line), TrackerText.Counts(friendlyHand, view.Remaining), name, Align.Left);
+                Preview(panelArea, !left);
+            });
         }
         catch (Exception error) { Fail(error); }
     }

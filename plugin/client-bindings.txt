@@ -3814,8 +3814,10 @@ M	UnityEngine.IMGUIModule	UnityEngine.GUI	set_enabled	System.Void(System.Boolean
 M	UnityEngine.IMGUIModule	UnityEngine.GUI	set_matrix	System.Void(UnityEngine.Matrix4x4)
 M	UnityEngine.IMGUIModule	UnityEngine.GUIContent	set_text	System.Void(System.String)
 M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	get_button	UnityEngine.GUIStyle()
+M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	get_font	()
 M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	get_label	UnityEngine.GUIStyle()
 M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	get_textField	UnityEngine.GUIStyle()
+M	UnityEngine.IMGUIModule	UnityEngine.GUISkin	set_font	*
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	CalcSize	UnityEngine.Vector2(UnityEngine.GUIContent)
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	get_fontSize	System.Int32()
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	get_normal	UnityEngine.GUIStyleState()
@@ -4123,7 +4125,6 @@ P	Assembly-CSharp	StoreManager	BattlePayAvailable	*
 P	Assembly-CSharp	StoreManager	FeaturesReady	*
 P	Assembly-CSharp	StoreManager	Status	*
 P	Assembly-CSharp	TooltipZone	LayerOverride	*
-P	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	font	*
 P	UnityEngine.PhysicsModule	UnityEngine.RaycastHit	transform	*
 T	*	PlayMakerFSM		
 T	*	UberText		

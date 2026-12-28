@@ -2246,8 +2246,22 @@ try
 catch (Exception error) { failures.Add("Dungeon Run: the plugin's run mode glue changed: " + error.Message); }
 PackHookIlChecks.Run(gameReferences, (ok, message) => { if (!ok) failures.Add(message); });
 TouchUiTranspilerChecks.Run(gameReferences, (ok, message) => { if (!ok) failures.Add(message); });
+using (var imgui = new PEReader(File.OpenRead(Path.Combine(gameReferences, "UnityEngine.IMGUIModule.dll"))))
+{
+    var imguiMetadata = imgui.GetMetadataReader();
+    foreach (string accessor in new[] { "get_font", "set_font" })
+    {
+        var method = imguiMetadata.TypeDefinitions.Select(imguiMetadata.GetTypeDefinition)
+            .Single(t => imguiMetadata.GetString(t.Namespace) == "UnityEngine" && imguiMetadata.GetString(t.Name) == "GUISkin")
+            .GetMethods().Select(imguiMetadata.GetMethodDefinition)
+            .SingleOrDefault(m => imguiMetadata.GetString(m.Name) == accessor);
+        if (method.Equals(default(MethodDefinition)) || method.RelativeVirtualAddress == 0
+            || (method.Attributes & MethodAttributes.Public) == 0)
+            failures.Add("UnityEngine.GUISkin." + accessor + " must be a public method with a body for CJK/Thai IMGUI font borrowing");
+    }
+}
 if (failures.Count != 0) throw new Exception(string.Join("\n", failures));
-Console.WriteLine("PASS native pack, deck, reward, crafting and onboarding hooks, scoped login sites, card audit APIs and reconcile contract against pinned metadata");
+Console.WriteLine("PASS native pack, deck, reward, crafting and onboarding hooks, scoped login sites, card audit APIs, GUISkin font accessors and reconcile contract against pinned metadata");
 
 static IEnumerable<MethodDefinitionHandle> CallHandles(PEReader pe, MethodDefinition method) =>
     Instructions(pe, method).Where(instruction => (instruction.Op == OpCodes.Call || instruction.Op == OpCodes.Callvirt)

@@ -54,10 +54,27 @@ internal static class MatchOverlay
     internal enum Align { Left, Center, Right }
     private static readonly GUIContent content = new GUIContent();
 
-    internal static Vector2 Measure(string text, GUIStyle style) { content.text = text; return style.CalcSize(content); }
+    internal static Vector2 Measure(string text, GUIStyle style)
+    {
+        content.text = text;
+        if (fontState.InScope || !TrackerText.NeedsClientFont(LocalNativeText.ClientLocale())) return style.CalcSize(content);
+        Vector2 size = Vector2.zero;
+        WithLocalizedFont(() => size = style.CalcSize(content));
+        return size;
+    }
 
     // Measured and placed here, vertically centred: GUIStyle.alignment would need another Unity module.
     internal static void Text(Rect area, string text, GUIStyle style, Align align)
+    {
+        if (!fontState.InScope && TrackerText.NeedsClientFont(LocalNativeText.ClientLocale()))
+        {
+            WithLocalizedFont(() => DrawText(area, text, style, align));
+            return;
+        }
+        DrawText(area, text, style, align);
+    }
+
+    private static void DrawText(Rect area, string text, GUIStyle style, Align align)
     {
         Vector2 size = Measure(text, style);
         float width = Mathf.Min(size.x, area.width);
@@ -90,43 +107,49 @@ internal static class MatchOverlay
     }
 
     private static readonly FieldInfo BarClock = AccessTools.Field(typeof(BnetBar), "m_currentTime");
-    private static readonly PropertyInfo StyleFont = AccessTools.Property(typeof(GUIStyle), "font");
+    private static readonly MethodInfo SkinFontGet = AccessTools.Method(typeof(GUISkin), "get_font", Type.EmptyTypes);
+    private static readonly MethodInfo SkinFontSet = AccessTools.Method(typeof(GUISkin), "set_font");
     private static PropertyInfo fontDynamic;
-    private static object localizedFont;
-    private static int fontVersion;
+    private static readonly OverlayFontState fontState = new OverlayFontState();
+    private static bool CanSwapSkinFont => SkinFontGet != null && SkinFontSet != null && BarClock != null;
 
-    // Borrows Hearthstone's active runtime localized dynamic Font for CJK/Thai locales so IMGUI overlays render
-    // cleanly even when the host/Wine prefix lacks OS CJK fallback fonts. English and Latin/Cyrillic keep the default.
-    internal static int FontVersion()
+    private static object FetchClientFont()
     {
-        if (!TrackerText.NeedsClientFont(LocalNativeText.ClientLocale())) return 0;
-        if (localizedFont is UnityEngine.Object existing && existing != null) return fontVersion;
-        localizedFont = null;
-        if (StyleFont == null || !StyleFont.CanWrite || BarClock == null) return 0;
-        try
-        {
-            var bar = BnetBar.Get();
-            var clock = bar == null ? null : BarClock.GetValue(bar) as Component;
-            object font = ProfileFormKit.Font(clock);
-            if (!(font is UnityEngine.Object live) || live == null) return 0;
-            if (fontDynamic == null) fontDynamic = AccessTools.Property(font.GetType(), "dynamic");
-            if (fontDynamic == null || !Equals(fontDynamic.GetValue(font, null), true)) return 0;
-            localizedFont = font;
-            fontVersion++;
-            return fontVersion;
-        }
-        catch (Exception) { return 0; }
+        var bar = BnetBar.Get();
+        var clock = bar == null ? null : BarClock.GetValue(bar) as Component;
+        return ProfileFormKit.Font(clock);
+    }
+
+    private static bool IsLiveUnityObject(object candidate) => candidate is UnityEngine.Object live && live != null;
+
+    private static bool IsDynamicFont(object candidate)
+    {
+        if (fontDynamic == null) fontDynamic = AccessTools.Property(candidate.GetType(), "dynamic");
+        return fontDynamic != null && Equals(fontDynamic.GetValue(candidate, null), true);
+    }
+
+    internal static int FontVersion() =>
+        fontState.Version(LocalNativeText.ClientLocale(), FetchClientFont, IsLiveUnityObject, IsDynamicFont, CanSwapSkinFont);
+
+    internal static void WithLocalizedFont(Action action)
+    {
+        if (!TrackerText.NeedsClientFont(LocalNativeText.ClientLocale()) || !CanSwapSkinFont) { action(); return; }
+        var skin = GUI.skin;
+        if (skin == null) { action(); return; }
+        fontState.WithFont(
+            LocalNativeText.ClientLocale(),
+            FetchClientFont,
+            IsLiveUnityObject,
+            IsDynamicFont,
+            () => SkinFontGet.Invoke(skin, null),
+            font => SkinFontSet.Invoke(skin, new[] { font }),
+            action);
     }
 
     // A one-line label style from the skin's label: no wrap, no padding, clipped to its area.
     internal static GUIStyle Label(int fontSize, Color color)
     {
         var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.Max(8, fontSize), wordWrap = false, clipping = TextClipping.Clip };
-        if (FontVersion() > 0 && localizedFont is UnityEngine.Object live && live != null && StyleFont != null && StyleFont.CanWrite)
-        {
-            try { StyleFont.SetValue(style, localizedFont, null); }
-            catch (Exception) { }
-        }
         style.padding = new RectOffset(0, 0, 0, 0);
         style.normal.textColor = color;
         return style;
