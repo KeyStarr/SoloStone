@@ -76,6 +76,20 @@ public sealed class DuelsOpponent
         }
         return values;
     }
+
+    public static (int ScriptDataNum1, int Cost, int Atk, int Health)? PreviewAdjustments(
+        string cardId, int wins, int completedMatches, int baseCost, int baseAtk, int baseHealth)
+    {
+        if (string.IsNullOrEmpty(cardId)) return null;
+        var map = BuildScriptDataNum1(new[] { cardId }, wins, completedMatches);
+        if (map == null || !map.TryGetValue(cardId, out int value)) return null;
+        int cost = baseCost;
+        int atk = baseAtk;
+        int health = baseHealth;
+        if (cardId == "PVPDR_YOP_MageT1") cost = Math.Max(0, baseCost - value);
+        else if (cardId == "PVPDR_SCH_Active26") { atk = baseAtk + value; health = baseHealth + value; }
+        return (value, cost, atk, health);
+    }
 }
 
 // Deterministic offline Duels matchmaker: generates virtual opponents using ONLY the player's public (wins, losses)

@@ -120,6 +120,8 @@ internal static class NativeDuelsMode
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "GoToNextLoadoutState", prefix: nameof(GoToNextLoadout));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnBackButtonPress", prefix: nameof(DisplayBack));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnNavigateBack", prefix: nameof(NavigateBack));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnNavigateBackFromCurrentLoadoutState", prefix: nameof(LoadoutNavigateBack));
+        TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnDeckTrayBigCardShown", postfix: nameof(PreviewScalingTreasure));
         harmony.Patch(AccessTools.PropertyGetter(typeof(AdventureDataDbfRecord), nameof(AdventureDataDbfRecord.DungeonCrawlIsRetireSupported)),
             postfix: new HarmonyMethod(typeof(NativeDuelsMode), nameof(RetireSupported)));
         TryPatch(harmony, typeof(AdventureDungeonCrawlDisplay), "OnRetirePopupResponse", prefix: nameof(RetireAnswered));
@@ -754,7 +756,7 @@ internal static class NativeDuelsMode
         return false;
     }
 
-    private static void OpenDuelsDeckbuilder(IEnumerable<string> initialCards = null)
+    private static void OpenDuelsDeckbuilder(IEnumerable<string> initialCards = null, IEnumerable<int> initialPremiums = null)
     {
         if (!Enum.TryParse(draftClass, out CardClass heroClass))
             throw new InvalidOperationException("Unsupported Duels class: " + draftClass);
@@ -781,7 +783,7 @@ internal static class NativeDuelsMode
                     return false;
                 }
             },
-            cards => {
+            (cards, premiums) => {
                 try
                 {
                     LocalProfile profile = LocalLadder.Profile;
@@ -790,7 +792,7 @@ internal static class NativeDuelsMode
                         UIStatus.Get()?.AddError("Could not save Duels deck draft: no save is loaded.");
                         return false;
                     }
-                    profile.SavePendingDuelsDraft(engine, draftHeroic, draftClass, draftHero, draftHeroPower, draftSignature, cards);
+                    profile.SavePendingDuelsDraft(engine, draftHeroic, draftClass, draftHero, draftHeroPower, draftSignature, cards, premiums);
                     UIStatus.Get()?.AddInfo("Duels deck saved (" + cards.Count + "/" + definition.StartingDeckSize + "). Return to Duels to finish.");
                     log?.LogInfo("DUELS draft saved class=" + draftClass + " cards=" + cards.Count + "/" + definition.StartingDeckSize);
                     return true;
@@ -803,6 +805,7 @@ internal static class NativeDuelsMode
                 }
             },
             initialCards,
+            initialPremiums,
             afterConfirm: () => Open(showLobby: false),
             afterPause: () => NativeModesMenu.Open(),
             aborted: () => NativeModesMenu.Open());
@@ -891,6 +894,22 @@ internal static class NativeDuelsMode
     private static bool BeforeEscape(ref bool __result, bool __runOriginal)
     {
         if (!__runOriginal) return false;
+        if (NativeDuelsDeck.StepActive)
+        {
+            if (DialogManager.Get()?.ShowingDialog() == true
+                || GameMenu.Get()?.GameMenuIsShown() == true
+                || OptionsMenu.Get()?.IsShown() == true
+                || SoundOptionsMenu.Get()?.IsShown() == true
+                || UniversalInputManager.Get()?.IsTextInputActive() == true
+                || (CraftingManager.IsInitialized && CraftingManager.Get() != null && CraftingManager.GetIsInCraftingMode()))
+                return true;
+            if (NativeDuelsDeck.HandleEscape())
+            {
+                __result = true;
+                return false;
+            }
+            return true;
+        }
         if (!IsDuelsAdventureActive) return true;
         if (resumeDraftPopupOpen)
         {
@@ -901,11 +920,29 @@ internal static class NativeDuelsMode
         if (DialogManager.Get()?.ShowingDialog() == true
             || GameMenu.Get()?.GameMenuIsShown() == true
             || OptionsMenu.Get()?.IsShown() == true
-            || SoundOptionsMenu.Get()?.IsShown() == true)
+            || SoundOptionsMenu.Get()?.IsShown() == true
+            || UniversalInputManager.Get()?.IsTextInputActive() == true)
             return true;
         if (NativeDuelsEntryUI.IsOpen)
         {
             NativeDuelsEntryUI.Dismiss();
+            __result = true;
+            return false;
+        }
+        if (NativeDuelsLobbyUI.IsOpen)
+        {
+            NativeDuelsLobbyUI.Dismiss();
+            NativeModesMenu.Open();
+            __result = true;
+            return false;
+        }
+        if (NativeDuelsVaultUI.CloseDeckTrayIfOpen())
+        {
+            __result = true;
+            return false;
+        }
+        if (Navigation.GoBack())
+        {
             __result = true;
             return false;
         }
@@ -1047,9 +1084,67 @@ internal static class NativeDuelsMode
         }
     }
 
+    private static string CurrentLoadoutStateName(AdventureDungeonCrawlDisplay display)
+    {
+        if (display == null) return null;
+        return AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_currentLoadoutState")?.GetValue(display)?.ToString();
+    }
+
+    private static bool HandleLoadoutStepBack(AdventureDungeonCrawlDisplay display)
+    {
+        if (display == null) return false;
+        string state = CurrentLoadoutStateName(display);
+        if (state == "HEROPOWER")
+        {
+            draftHeroPower = null;
+            display.EnableBackButton(true);
+            return false; // Let native step back to TREASURE.
+        }
+        if (state == "TREASURE")
+        {
+            draftSignature = null;
+            draftHeroPower = null;
+            draftHero = null;
+            draftClass = null;
+            AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "GoToHeroSelectSubscene")?.Invoke(display, null);
+            display.EnableBackButton(true);
+            return true;
+        }
+        return false;
+    }
+
+    private static bool LoadoutNavigateBack()
+    {
+        if (!IsDuelsAdventureActive) return true;
+        var display = AdventureDungeonCrawlDisplay.Get();
+        string state = CurrentLoadoutStateName(display);
+        if (state == "HEROPOWER")
+        {
+            draftHeroPower = null;
+            return true;
+        }
+        if (state == "TREASURE")
+            return !HandleLoadoutStepBack(display);
+        return true;
+    }
+
     private static bool DisplayBack()
     {
         if (!IsDuelsAdventureActive) return true;
+        var display = AdventureDungeonCrawlDisplay.Get();
+        string state = CurrentLoadoutStateName(display);
+        if (state == "HEROPOWER")
+        {
+            draftHeroPower = null;
+            Navigation.GoBack();
+            display?.EnableBackButton(true);
+            return false;
+        }
+        if (state == "TREASURE")
+        {
+            HandleLoadoutStepBack(display);
+            return false;
+        }
         NativeModesMenu.Open();
         return false;
     }
@@ -1057,9 +1152,47 @@ internal static class NativeDuelsMode
     private static bool NavigateBack(ref bool __result)
     {
         if (!IsDuelsAdventureActive) return true;
+        var display = AdventureDungeonCrawlDisplay.Get();
+        string state = CurrentLoadoutStateName(display);
+        if (state == "HEROPOWER")
+        {
+            draftHeroPower = null;
+            return true;
+        }
+        if (state == "TREASURE")
+        {
+            HandleLoadoutStepBack(display);
+            __result = true;
+            return false;
+        }
         NativeModesMenu.Open();
         __result = true;
         return false;
+    }
+
+    private static void PreviewScalingTreasure(Actor shownActor, EntityDef entityDef)
+    {
+        if (!IsDuelsAdventureActive || shownActor == null || entityDef == null) return;
+        RunState run = LocalLadder.Profile?.RunOf(definition);
+        if (run == null) return;
+        var adj = DuelsOpponent.PreviewAdjustments(
+            entityDef.GetCardId(), run.BossesDefeated, run.CompletedMatches,
+            entityDef.GetCost(), entityDef.GetATK(), entityDef.GetHealth());
+        if (!adj.HasValue) return;
+        try
+        {
+            EntityDef preview = entityDef.Clone();
+            preview.SetTag(GAME_TAG.TAG_SCRIPT_DATA_NUM_1, adj.Value.ScriptDataNum1);
+            if (adj.Value.Cost != entityDef.GetCost()) preview.SetTag(GAME_TAG.COST, adj.Value.Cost);
+            if (adj.Value.Atk != entityDef.GetATK()) preview.SetTag(GAME_TAG.ATK, adj.Value.Atk);
+            if (adj.Value.Health != entityDef.GetHealth()) preview.SetTag(GAME_TAG.HEALTH, adj.Value.Health);
+            shownActor.SetEntityDef(preview);
+            shownActor.UpdateAllComponents();
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("DUELS scaling preview failed for " + entityDef.GetCardId() + ": " + error.Message);
+        }
     }
 
     private static bool FindGameWithHero(int missionId)
@@ -1201,7 +1334,7 @@ internal static class NativeDuelsMode
                                 draftHero = draft.Hero;
                                 draftHeroPower = draft.HeroPower;
                                 draftSignature = draft.SignatureTreasure;
-                                OpenDuelsDeckbuilder(draft.Cards);
+                                OpenDuelsDeckbuilder(draft.Cards, draft.CardPremiums);
                             }
                             else if (resumeGoBackPatched)
                             {

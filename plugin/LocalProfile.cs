@@ -575,6 +575,8 @@ public sealed class LocalDuelsDraft
     public string HeroPower;
     public string SignatureTreasure;
     public List<string> Cards = new List<string>();
+    public List<int> CardPremiums = new List<int>();
+    public bool ShouldSerializeCardPremiums() => CardPremiums != null && CardPremiums.Count != 0;
 }
 
 // What one finished run paid (#27): the row of the run reward table (data/runs/rewards-v1.json) its bosses defeated chose,
@@ -2873,6 +2875,9 @@ public sealed partial class LocalProfile : IDisposable
                     && draft.Cards.Distinct(StringComparer.Ordinal).Count() == draft.Cards.Count
                     && !draft.Cards.Contains(draft.SignatureTreasure, StringComparer.Ordinal),
                     slot.Definition + " pending duels draft cards");
+                Require(draft.CardPremiums == null || draft.CardPremiums.Count == 0
+                    || (draft.CardPremiums.Count == draft.Cards.Count && draft.CardPremiums.All(p => p >= 0 && p <= 3)),
+                    slot.Definition + " pending duels draft card premiums");
             }
             foreach (var receipt in slot.RunRewards)
                 Require(Guid.TryParseExact(receipt.Id, "D", out _) && receipt.Definition == slot.Definition
@@ -3474,7 +3479,8 @@ public sealed partial class LocalProfile : IDisposable
         Hero = draft.Hero,
         HeroPower = draft.HeroPower,
         SignatureTreasure = draft.SignatureTreasure,
-        Cards = (draft.Cards ?? new List<string>()).ToList()
+        Cards = (draft.Cards ?? new List<string>()).ToList(),
+        CardPremiums = (draft.CardPremiums ?? new List<int>()).ToList()
     };
     private static LocalRunRewardReceipt Copy(LocalRunRewardReceipt receipt) => receipt == null ? null : new LocalRunRewardReceipt {
         Id = receipt.Id, Definition = receipt.Definition, Class = receipt.Class, Status = receipt.Status,

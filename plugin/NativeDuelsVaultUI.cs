@@ -304,6 +304,15 @@ internal static class NativeDuelsVaultUI
         return sliding == null || sliding.IsShown();
     }
 
+    internal static bool CloseDeckTrayIfOpen()
+    {
+        var display = AdventureDungeonCrawlDisplay.Get();
+        var sliding = display?.m_dungeonCrawlDeckTray?.GetComponent<SlidingTray>();
+        if (sliding == null || !sliding.IsShown() || sliding.TraySliderIsAnimating()) return false;
+        sliding.ToggleTraySlider(show: false);
+        return true;
+    }
+
     private static bool CanShowPhoneRetire() =>
         UniversalInputManager.UsePhoneUI
         && shown

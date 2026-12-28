@@ -1878,7 +1878,8 @@ internal static class RunProfileChecks
             var offered = profile.BeginHeroicDuelsDraft(engine, 123);
             Check(offered.Count > 0 && profile.HasPendingHeroicDuels(def), "heroic draft committed");
             profile.SavePendingDuelsDraft(engine, true, "MAGE", offered[0], "CS2_034", "CS2_023",
-                new[] { "CS2_024", "CS2_025", "CS2_024", "CS2_023" });
+                new[] { "CS2_024", "CS2_025", "CS2_024", "CS2_023" },
+                new[] { 1, 3, 2, 0 });
         }
         using (var reloaded = new LocalProfile(draftPath))
         {
@@ -1886,8 +1887,9 @@ internal static class RunProfileChecks
             var draft = reloaded.PendingDuelsDraftOf(def);
             Check(draft != null && draft.Heroic && draft.Class == "MAGE"
                 && draft.HeroPower == "CS2_034" && draft.SignatureTreasure == "CS2_023"
-                && draft.Cards.SequenceEqual(new[] { "CS2_024", "CS2_025" }),
-                "saved Duels draft deduplicates cards and excludes signature treasure");
+                && draft.Cards.SequenceEqual(new[] { "CS2_024", "CS2_025" })
+                && draft.CardPremiums.SequenceEqual(new[] { 1, 3 }),
+                "saved Duels draft deduplicates cards, preserves premiums, and excludes signature treasure");
             var offeredBefore = reloaded.PendingHeroicDuelsHeroes(def).ToList();
             reloaded.ClearPendingDuelsDraft(def);
             Check(!reloaded.HasPendingDuelsDraft(def) && reloaded.HasPendingHeroicDuels(def)
@@ -1956,6 +1958,29 @@ internal static class RunProfileChecks
             Class = "MAGE", Hero = def.Classes.Single(c => c.Class == "MAGE").Hero,
             HeroPower = "CS2_034", SignatureTreasure = "BAD_SIG"
         }), "IsDraftCompatible rejects obsolete signature treasure");
+
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("draft-bad-premium-length", d => {
+                var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+                slot.Run = null;
+                slot.PendingDuelsDraft = new LocalDuelsDraft {
+                    Class = "MAGE", Hero = "HERO_08", HeroPower = "CS2_034", SignatureTreasure = "CS2_023",
+                    Cards = new List<string> { "CS2_024", "CS2_025" },
+                    CardPremiums = new List<int> { 1 }
+                };
+            }));
+        }, "ValidateRuns rejects mismatched PendingDuelsDraft.CardPremiums length");
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("draft-bad-premium-value", d => {
+                var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+                slot.Run = null;
+                slot.PendingDuelsDraft = new LocalDuelsDraft {
+                    Class = "MAGE", Hero = "HERO_08", HeroPower = "CS2_034", SignatureTreasure = "CS2_023",
+                    Cards = new List<string> { "CS2_024" },
+                    CardPremiums = new List<int> { 4 }
+                };
+            }));
+        }, "ValidateRuns rejects out-of-range PendingDuelsDraft.CardPremiums value");
 
         string staleRunPath = Variant("draft-stale-active-run", d => {
             var slot = d.Runs.Single(s => s.Definition == "duels-prof");

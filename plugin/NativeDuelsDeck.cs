@@ -23,7 +23,7 @@ internal static class NativeDuelsDeck
     private static ManualLogSource log;
     private static Func<IReadOnlyList<string>, bool> onConfirmed;
     private static Action onAfterConfirm;
-    private static Func<IReadOnlyList<string>, bool> onSaveDraft;
+    private static Func<IReadOnlyList<string>, IReadOnlyList<int>, bool> onSaveDraft;
     private static Action onAfterPause;
     private static Action onAborted;
     private static string activeHero;
@@ -32,6 +32,7 @@ internal static class NativeDuelsDeck
     private static string activeSignature;
     private static HashSet<string> eligibleCards;
     private static List<string> pendingInitialCards;
+    private static List<int> pendingInitialPremiums;
     private static HashSet<string> restoredCardSnapshot;
     private static int restoreSkippedCount;
     private static int[] legalSetIds = Array.Empty<int>();
@@ -57,7 +58,12 @@ internal static class NativeDuelsDeck
     {
         if (!StepActive) return;
         if (!opened || !IsTempDeck(activeDeck)) AbortWithoutSaving();
-        else TryPauseAndClose(CollectCards(activeDeck), requireSave: false);
+        else TryPauseAndClose(CollectCards(activeDeck), CollectPremiums(activeDeck), requireSave: false);
+    }
+    internal static bool HandleEscape()
+    {
+        if (!StepActive) return false;
+        return !BackOutPressed();
     }
     internal static int CurrentCardCount
     {
@@ -80,6 +86,8 @@ internal static class NativeDuelsDeck
         TryPatch(harmony, typeof(CollectionDeckTray), "DoneButtonPress", prefix: nameof(DonePressed));
         TryPatch(harmony, typeof(CollectionDeckTray), "OnBackOutOfContainerContents", prefix: nameof(BackOutPressed));
         TryPatch(harmony, typeof(CollectionDeckTray), "UpdateDoneButtonText", postfix: nameof(UpdateDuelsDoneButton));
+        TryPatch(harmony, typeof(CollectionDeckTray), "OnCardCountUpdated", prefix: nameof(DuelsCardCountDisplay),
+            args: new[] { typeof(int), typeof(int) });
         bool trayGuardsOk = true;
         trayGuardsOk &= TryPatch(harmony, typeof(CollectibleDisplay), "OnCraftingModeButtonReleased", prefix: nameof(BlockCraftingInDuels));
         trayGuardsOk &= TryPatch(harmony, typeof(CollectibleDisplay), "ShowCraftingTray", prefix: nameof(BlockCraftingInDuels));
@@ -159,8 +167,9 @@ internal static class NativeDuelsDeck
 
     internal static void Open(string heroId, string heroClass, string heroPowerId, string signatureTreasure, int startingDeckSize,
         IEnumerable<string> legalCardIds, IEnumerable<int> seasonSets,
-        Func<IReadOnlyList<string>, bool> confirmRun, Func<IReadOnlyList<string>, bool> saveDraft,
-        IEnumerable<string> initialCards = null, Action afterConfirm = null, Action afterPause = null, Action aborted = null)
+        Func<IReadOnlyList<string>, bool> confirmRun, Func<IReadOnlyList<string>, IReadOnlyList<int>, bool> saveDraft,
+        IEnumerable<string> initialCards = null, IEnumerable<int> initialPremiums = null,
+        Action afterConfirm = null, Action afterPause = null, Action aborted = null)
     {
         if (!craftingProtectionReady)
         {
@@ -175,7 +184,24 @@ internal static class NativeDuelsDeck
         activeSignature = signatureTreasure;
         requiredDeckSize = startingDeckSize > 0 ? startingDeckSize : 15;
         eligibleCards = new HashSet<string>(legalCardIds ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
-        pendingInitialCards = initialCards == null ? null : initialCards.Where(id => !string.IsNullOrEmpty(id)).Distinct(StringComparer.Ordinal).ToList();
+        pendingInitialCards = null;
+        pendingInitialPremiums = null;
+        if (initialCards != null)
+        {
+            var rawCards = initialCards.ToList();
+            var rawPremiums = initialPremiums?.ToList();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            pendingInitialCards = new List<string>();
+            pendingInitialPremiums = new List<int>();
+            for (int i = 0; i < rawCards.Count; i++)
+            {
+                string id = rawCards[i];
+                if (string.IsNullOrEmpty(id) || !seen.Add(id)) continue;
+                pendingInitialCards.Add(id);
+                int p = rawPremiums != null && i < rawPremiums.Count && rawPremiums[i] >= 0 && rawPremiums[i] <= 3 ? rawPremiums[i] : 0;
+                pendingInitialPremiums.Add(p);
+            }
+        }
         restoredCardSnapshot = null;
         restoreSkippedCount = 0;
         legalSetIds = (seasonSets ?? Enumerable.Empty<int>()).Distinct().ToArray();
@@ -233,6 +259,7 @@ internal static class NativeDuelsDeck
         activeDeck = null;
         eligibleCards = null;
         pendingInitialCards = null;
+        pendingInitialPremiums = null;
         restoredCardSnapshot = null;
         restoreSkippedCount = 0;
         onConfirmed = null;
@@ -255,11 +282,29 @@ internal static class NativeDuelsDeck
         return cards;
     }
 
-    private static bool TryPauseAndClose(List<string> cards, bool requireSave)
+    private static List<int> CollectPremiums(CollectionDeck deck)
     {
-        Func<IReadOnlyList<string>, bool> save = onSaveDraft;
+        var premiums = new List<int>();
+        if (deck == null) return premiums;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (CollectionDeckSlot slot in deck.GetSlots())
+        {
+            if (slot == null || string.IsNullOrEmpty(slot.CardID) || slot.CardID == activeSignature) continue;
+            if (!seen.Add(slot.CardID)) continue;
+            int best = 0;
+            for (int p = 3; p >= 1; p--)
+                if (slot.GetCount((TAG_PREMIUM)p) > 0) { best = p; break; }
+            premiums.Add(best);
+        }
+        return premiums;
+    }
+
+    private static bool TryPauseAndClose(List<string> cards, List<int> premiums, bool requireSave)
+    {
+        Func<IReadOnlyList<string>, IReadOnlyList<int>, bool> save = onSaveDraft;
         Action exit = onAfterPause;
         var currentCards = cards ?? new List<string>();
+        var currentPremiums = premiums ?? new List<int>();
         bool preserveUneditedPartialRestore = restoreSkippedCount > 0
             && restoredCardSnapshot != null
             && currentCards.Count == restoredCardSnapshot.Count
@@ -273,7 +318,7 @@ internal static class NativeDuelsDeck
         bool saved = true;
         if (save != null)
         {
-            try { saved = save(currentCards); }
+            try { saved = save(currentCards, currentPremiums); }
             catch (Exception error)
             {
                 log?.LogError("DUELS deck: save draft threw: " + error.Message);
@@ -300,7 +345,7 @@ internal static class NativeDuelsDeck
         if (mode != SceneMgr.Mode.COLLECTIONMANAGER)
         {
             if (opened)
-                TryPauseAndClose(CollectCards(activeDeck), requireSave: false);
+                TryPauseAndClose(CollectCards(activeDeck), CollectPremiums(activeDeck), requireSave: false);
             else if (!SceneMgr.Get().IsTransitioning() && mode != SceneMgr.Mode.ADVENTURE)
                 AbortWithoutSaving();
             return;
@@ -310,7 +355,7 @@ internal static class NativeDuelsDeck
             var currentCm = CollectionManager.Get();
             if (currentCm != null && !IsTempDeck(currentCm.GetEditedDeck()))
             {
-                TryPauseAndClose(CollectCards(activeDeck), requireSave: false);
+                TryPauseAndClose(CollectCards(activeDeck), CollectPremiums(activeDeck), requireSave: false);
                 return;
             }
             bool ready = CurrentCardCount >= requiredDeckSize;
@@ -344,16 +389,27 @@ internal static class NativeDuelsDeck
             if (pendingInitialCards != null)
             {
                 int added = 0;
-                foreach (string cardId in pendingInitialCards)
+                for (int i = 0; i < pendingInitialCards.Count; i++)
                 {
+                    string cardId = pendingInitialCards[i];
                     if (string.IsNullOrEmpty(cardId) || cardId == activeSignature) continue;
-                    if (added >= requiredDeckSize || !eligibleCards.Contains(cardId)
-                        || !deck.AddDeckCard(cardId, TAG_PREMIUM.NORMAL, allowInvalid: true))
+                    TAG_PREMIUM premium = pendingInitialPremiums != null && i < pendingInitialPremiums.Count
+                        && pendingInitialPremiums[i] >= 0 && pendingInitialPremiums[i] <= 3
+                        ? (TAG_PREMIUM)pendingInitialPremiums[i] : TAG_PREMIUM.NORMAL;
+                    TAG_PREMIUM usedPremium = premium;
+                    bool ok = added < requiredDeckSize && eligibleCards.Contains(cardId)
+                        && deck.AddDeckCard(cardId, premium, allowInvalid: true);
+                    if (!ok && premium != TAG_PREMIUM.NORMAL && added < requiredDeckSize && eligibleCards.Contains(cardId))
+                    {
+                        usedPremium = TAG_PREMIUM.NORMAL;
+                        ok = deck.AddDeckCard(cardId, TAG_PREMIUM.NORMAL, allowInvalid: true);
+                    }
+                    if (!ok)
                     {
                         restoreSkippedCount++;
                         continue;
                     }
-                    baseDeck.AddDeckCard(cardId, TAG_PREMIUM.NORMAL, allowInvalid: true);
+                    baseDeck.AddDeckCard(cardId, usedPremium, allowInvalid: true);
                     added++;
                 }
                 if (restoreSkippedCount > 0)
@@ -486,7 +542,7 @@ internal static class NativeDuelsDeck
             AbortWithoutSaving();
             return false;
         }
-        if (!TryPauseAndClose(CollectCards(activeDeck), requireSave: true) && openedTray != null)
+        if (!TryPauseAndClose(CollectCards(activeDeck), CollectPremiums(activeDeck), requireSave: true) && openedTray != null)
             Navigation.PushUnique(openedTray.OnBackOutOfContainerContents);
         return false;
     }
@@ -703,10 +759,19 @@ internal static class NativeDuelsDeck
         if (__result && IsEligible(__1)) __result = false;
     }
 
+    private static void DuelsCardCountDisplay(ref int cardCount, ref int maxCount)
+    {
+        if (!IsEditingTempDeck() || string.IsNullOrEmpty(activeSignature)) return;
+        int sigCount = activeDeck?.GetCardIdCount(activeSignature, true, false) ?? 0;
+        cardCount = Math.Max(0, cardCount - sigCount);
+        maxCount = requiredDeckSize;
+    }
+
     [HarmonyPriority(Priority.First)]
     private static void ExpandFindCardSets(ref TAG_CARD_SET[] theseCardSets)
     {
-        if (!filteringActive || !IsEditingTempDeck() || theseCardSets == null || theseCardSets.Length == 0 || legalSetIds.Length == 0) return;
+        // Only expand multi-set default filters (Standard/All Sets); honor an explicit single-expansion pick.
+        if (!filteringActive || !IsEditingTempDeck() || theseCardSets == null || theseCardSets.Length <= 1 || legalSetIds.Length == 0) return;
         var expanded = new HashSet<TAG_CARD_SET>(theseCardSets);
         foreach (int setId in legalSetIds) expanded.Add((TAG_CARD_SET)setId);
         theseCardSets = expanded.ToArray();
@@ -757,7 +822,7 @@ internal static class NativeDuelsDeck
             return false;
         }
         log?.LogInfo("DUELS deck: pausing incomplete draft (" + cards.Count + "/" + requiredDeckSize + ")");
-        TryPauseAndClose(cards, requireSave: true);
+        TryPauseAndClose(cards, CollectPremiums(editing), requireSave: true);
         return false;
     }
 

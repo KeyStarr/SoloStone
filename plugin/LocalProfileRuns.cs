@@ -420,12 +420,13 @@ public sealed partial class LocalProfile
             Hero = draft.Hero,
             HeroPower = draft.HeroPower,
             SignatureTreasure = draft.SignatureTreasure,
-            Cards = (draft.Cards ?? new List<string>()).ToList()
+            Cards = (draft.Cards ?? new List<string>()).ToList(),
+            CardPremiums = (draft.CardPremiums ?? new List<int>()).ToList()
         };
     }
 
     internal void SavePendingDuelsDraft(RunEngine engine, bool heroic, string cls, string hero, string heroPower,
-        string signatureTreasure, IReadOnlyList<string> cards) => CommitChange(next =>
+        string signatureTreasure, IReadOnlyList<string> cards, IReadOnlyList<int> cardPremiums = null) => CommitChange(next =>
     {
         RequireIdle(next);
         LocalRunSlot slot = Slot(next, engine.Definition, true);
@@ -442,13 +443,23 @@ public sealed partial class LocalProfile
             || string.IsNullOrWhiteSpace(heroPower) || string.IsNullOrWhiteSpace(signatureTreasure))
             throw new InvalidOperationException("Incomplete Duels draft loadout.");
         var normalized = new List<string>();
+        var normalizedPremiums = new List<int>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        bool hasNonNormal = false;
         if (cards != null)
         {
-            foreach (string id in cards)
+            for (int i = 0; i < cards.Count; i++)
             {
+                string id = cards[i];
                 if (string.IsNullOrWhiteSpace(id) || id == signatureTreasure) continue;
-                if (seen.Add(id)) normalized.Add(id);
+                if (seen.Add(id))
+                {
+                    normalized.Add(id);
+                    int p = cardPremiums != null && i < cardPremiums.Count && cardPremiums[i] >= 0 && cardPremiums[i] <= 3
+                        ? cardPremiums[i] : 0;
+                    if (p != 0) hasNonNormal = true;
+                    normalizedPremiums.Add(p);
+                }
                 if (normalized.Count >= engine.Definition.StartingDeckSize) break;
             }
         }
@@ -458,7 +469,8 @@ public sealed partial class LocalProfile
             Hero = hero,
             HeroPower = heroPower,
             SignatureTreasure = signatureTreasure,
-            Cards = normalized
+            Cards = normalized,
+            CardPremiums = hasNonNormal ? normalizedPremiums : new List<int>()
         };
         return 0;
     });
