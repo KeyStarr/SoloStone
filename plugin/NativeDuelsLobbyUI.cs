@@ -17,6 +17,8 @@ internal static class NativeDuelsLobbyUI
     private static WidgetInstance widget;
     private static bool shown;
     private static bool wired;
+    private static bool phoneFitted;
+    private static int phoneFitRetries;
     private static Action onPlay;
     private static Action onBack;
 
@@ -32,6 +34,8 @@ internal static class NativeDuelsLobbyUI
         onBack = backCallback;
         shown = false;
         wired = false;
+        phoneFitted = false;
+        phoneFitRetries = 0;
 
         try
         {
@@ -67,7 +71,21 @@ internal static class NativeDuelsLobbyUI
             Dismiss();
             return;
         }
-        if (wired || !widget.IsReady || GameUtils.IsAnyTransitionActive()) return;
+        if (wired)
+        {
+            if (UniversalInputManager.UsePhoneUI && !phoneFitted && phoneFitRetries < 20)
+            {
+                phoneFitRetries++;
+                if (NativeDuelsVaultUI.FitPopupToScreen(widget.gameObject, 0.94f, 0.88f, out Rect fitted))
+                {
+                    phoneFitted = true;
+                    log?.LogInfo("DUELS lobby phone layout rect=" + fitted.width.ToString("0") + "x" + fitted.height.ToString("0")
+                        + " at (" + fitted.x.ToString("0") + "," + fitted.y.ToString("0") + ")");
+                }
+            }
+            return;
+        }
+        if (!widget.IsReady || GameUtils.IsAnyTransitionActive()) return;
 
         try
         {
@@ -105,6 +123,8 @@ internal static class NativeDuelsLobbyUI
     {
         shown = false;
         wired = false;
+        phoneFitted = false;
+        phoneFitRetries = 0;
         onPlay = null;
         onBack = null;
         if (widget == null) return;

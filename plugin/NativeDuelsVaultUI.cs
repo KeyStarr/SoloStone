@@ -302,7 +302,7 @@ internal static class NativeDuelsVaultUI
         var deckTray = display?.m_dungeonCrawlDeckTray;
         if (deckTray == null || !deckTray.gameObject.activeInHierarchy) return false;
         var sliding = deckTray.GetComponent<SlidingTray>();
-        return sliding == null || sliding.IsShown();
+        return sliding == null || sliding.IsShown() || sliding.TraySliderIsAnimating();
     }
 
     internal static bool CloseDeckTrayIfOpen()
@@ -516,7 +516,7 @@ internal static class NativeDuelsVaultUI
         return best ?? Camera.main;
     }
 
-    private static Bounds VisibleBounds(GameObject root)
+    internal static Bounds VisibleBounds(GameObject root)
     {
         bool any = false;
         var b = new Bounds();
@@ -530,7 +530,7 @@ internal static class NativeDuelsVaultUI
         return b;
     }
 
-    private static Rect ScreenRect(Camera cam, Bounds b)
+    internal static Rect ScreenRect(Camera cam, Bounds b)
     {
         float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
         for (int i = 0; i < 8; i++)
@@ -549,9 +549,29 @@ internal static class NativeDuelsVaultUI
             t.gameObject.layer = layer;
     }
 
-    private static void MoveTo(Camera cam, Transform what, Vector3 current, Vector2 screen)
+    internal static void MoveTo(Camera cam, Transform what, Vector3 current, Vector2 screen)
     {
         float depth = cam.WorldToScreenPoint(current).z;
         what.position += cam.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth)) - current;
+    }
+
+    internal static bool FitPopupToScreen(GameObject root, float widthShare, float heightShare, out Rect afterRect)
+    {
+        afterRect = default(Rect);
+        if (root == null) return false;
+        Camera cam = NativeUiTree.CameraOf(root);
+        if (cam == null) return false;
+        Bounds b = VisibleBounds(root);
+        if (b.size.sqrMagnitude < 1e-6f) return false;
+        Rect rect = ScreenRect(cam, b);
+        if (rect.width <= 1f || rect.height <= 1f) return false;
+        float scale = Mathf.Clamp(
+            Mathf.Min((Screen.height * heightShare) / rect.height, (Screen.width * widthShare) / rect.width),
+            0.5f, 4.0f);
+        root.transform.localScale *= scale;
+        b = VisibleBounds(root);
+        MoveTo(cam, root.transform, b.center, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+        afterRect = ScreenRect(cam, VisibleBounds(root));
+        return true;
     }
 }

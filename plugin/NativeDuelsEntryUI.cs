@@ -17,6 +17,8 @@ internal static class NativeDuelsEntryUI
     private static WidgetInstance widget;
     private static bool shown;
     private static bool wired;
+    private static bool phoneFitted;
+    private static int phoneFitRetries;
     private static readonly HashSet<int> wiredIds = new HashSet<int>();
     private static bool normalClickableWired;
     private static bool heroicClickableWired;
@@ -41,6 +43,8 @@ internal static class NativeDuelsEntryUI
         onChosen = callback;
         shown = false;
         wired = false;
+        phoneFitted = false;
+        phoneFitRetries = 0;
         wiredIds.Clear();
         normalClickableWired = false;
         heroicClickableWired = false;
@@ -81,16 +85,42 @@ internal static class NativeDuelsEntryUI
             if (!normalClickableWired) normalClickableWired = WireButton(widget.gameObject, "NormalButton", heroic: false);
             if (!heroicClickableWired) heroicClickableWired = WireButton(widget.gameObject, "HeroicButton", heroic: true);
         }
-        if (wired || !widget.IsReady || GameUtils.IsAnyTransitionActive()) return;
+        if (wired)
+        {
+            if (UniversalInputManager.UsePhoneUI && !phoneFitted && phoneFitRetries < 20)
+            {
+                phoneFitRetries++;
+                if (NativeDuelsVaultUI.FitPopupToScreen(widget.gameObject, 0.92f, 0.84f, out Rect fitted))
+                {
+                    phoneFitted = true;
+                    log?.LogInfo("DUELS entry layout rect=" + fitted.width.ToString("0") + "x" + fitted.height.ToString("0")
+                        + " at (" + fitted.x.ToString("0") + "," + fitted.y.ToString("0") + ")");
+                }
+                else if (phoneFitRetries == 20)
+                {
+                    widget.transform.localScale *= 1.65f;
+                    log?.LogWarning("DUELS entry phone layout fell back to fixed 1.65x scale");
+                }
+            }
+            return;
+        }
+        if (!widget.IsReady || GameUtils.IsAnyTransitionActive()) return;
 
         try
         {
             if (!shown)
             {
                 UIContext.GetRoot()?.ShowPopup(widget.gameObject);
-                widget.transform.localScale *= 1.65f;
+                if (!UniversalInputManager.UsePhoneUI)
+                    widget.transform.localScale *= 1.65f;
                 widget.Show();
                 shown = true;
+                if (UniversalInputManager.UsePhoneUI && NativeDuelsVaultUI.FitPopupToScreen(widget.gameObject, 0.92f, 0.84f, out Rect fitted))
+                {
+                    phoneFitted = true;
+                    log?.LogInfo("DUELS entry layout rect=" + fitted.width.ToString("0") + "x" + fitted.height.ToString("0")
+                        + " at (" + fitted.x.ToString("0") + "," + fitted.y.ToString("0") + ")");
+                }
             }
 
             foreach (Transform t in widget.GetComponentsInChildren<Transform>(true))
@@ -120,6 +150,8 @@ internal static class NativeDuelsEntryUI
     {
         shown = false;
         wired = false;
+        phoneFitted = false;
+        phoneFitRetries = 0;
         wiredIds.Clear();
         normalClickableWired = false;
         heroicClickableWired = false;

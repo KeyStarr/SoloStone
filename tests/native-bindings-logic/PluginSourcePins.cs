@@ -828,5 +828,14 @@ internal static class PluginSourcePins
         if (!mode.Contains("TryPatch(harmony, typeof(EndGameTwoScoop), \"Show\", prefix: nameof(BannerWithoutXp));", StringComparison.Ordinal)
             || !Body(mode, "private static void BannerWithoutXp(").Contains("if (OwnsMatch && __instance == EndGameScreen.Get()?.m_twoScoop) showXPBar = false;", StringComparison.Ordinal))
             failures.Add("Duels end screen must hide the hero level XP bar via EndGameTwoScoop.Show prefix");
+        string vault = File.ReadAllText(Path.Combine(root, "plugin/NativeDuelsVaultUI.cs"));
+        if (!mode.Contains("ReportFightStartFailure(", StringComparison.Ordinal)
+            || !mode.Contains("pendingSettlement", StringComparison.Ordinal)
+            || !mode.Contains("PreviewScalingTreasure(", StringComparison.Ordinal)
+            || !mode.Contains("ShowQuestChestReward(", StringComparison.Ordinal)
+            || !mode.Contains("m_continueText", StringComparison.Ordinal)
+            || !deck.Contains("DuelsCardCountDisplay", StringComparison.Ordinal)
+            || !vault.Contains("TraySliderIsAnimating()", StringComparison.Ordinal))
+            failures.Add("Duels UX polish pins missing (start failure recovery, settlement retry, scaling preview, reward chest, Phone continue text, 15-card counter, or tray animation guard)");
     }
 }

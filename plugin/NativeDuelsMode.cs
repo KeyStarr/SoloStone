@@ -1227,6 +1227,11 @@ internal static class NativeDuelsMode
     private static void EndScreenShown(EndGameScreen __instance)
     {
         if (!OwnsMatch || __instance?.m_hitbox == null) return;
+        if (UniversalInputManager.UsePhoneUI)
+        {
+            var continueComp = AccessTools.Field(typeof(EndGameScreen), "m_continueText")?.GetValue(__instance) as UnityEngine.Component;
+            if (continueComp != null) continueComp.gameObject.SetActive(true);
+        }
         string shownFight = activeFightId;
         __instance.m_hitbox.AddEventListener(UIEventType.RELEASE, _ => {
             if (activeFightId == shownFight) EndScreenContinue();
