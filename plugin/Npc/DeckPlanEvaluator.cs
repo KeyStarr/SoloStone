@@ -172,7 +172,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         CardClass heroClass;
         try { heroClass = Cards.FromId(enemy.Hero.CardId).Class; } catch (Exception) { return 0; }
         // Same next-turn inputs as PublicIncomingDamage; on its own turn the opponent has only what is left and draws nothing more.
-        int mana = Math.Max(0, enemyActive ? enemy.Mana : Math.Min(10, enemy.BaseMana + 1) - enemy.OverloadOwed);
+        int mana = Math.Max(0, enemyActive ? enemy.Mana : Math.Min(enemy.MaxMana, enemy.BaseMana + 1) - enemy.OverloadOwed);
         var clears = new List<KeyValuePair<double, double>>();
         int unknown = Math.Min(10, enemy.Hand.Count(c => c.Unknown) + (!enemyActive && enemy.DeckCount > 0 && enemy.Hand.Count < 10 ? 1 : 0));
         Func<int, double> loss = damage => own.Board
@@ -486,7 +486,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         var enemy = f.Opponent;
         bool active = enemy.PlayerId == f.CurrentPlayerId;
         // Projected turns can transiently expose more spent mana than available crystals.
-        int mana = Math.Max(0, active ? enemy.Mana : Math.Min(10, enemy.BaseMana + 1) - enemy.OverloadOwed);
+        int mana = Math.Max(0, active ? enemy.Mana : Math.Min(enemy.MaxMana, enemy.BaseMana + 1) - enemy.OverloadOwed);
         int unknown = Math.Min(10, enemy.Hand.Count(c => c.Unknown) + (!active && enemy.DeckCount > 0 && enemy.Hand.Count < 10 ? 1 : 0));
         int spellPower = enemy.Board.Sum(c => Math.Max(0, Tag(c, GameTag.SPELLPOWER)));
         bool heroPower = !active || !enemy.HeroPower.Exhausted, boardSlot = enemy.Board.Count < 7;

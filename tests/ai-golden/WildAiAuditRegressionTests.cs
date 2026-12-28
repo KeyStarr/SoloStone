@@ -175,9 +175,13 @@ public static class WildAiAuditRegressionTests
         double handAt2 = eval.Hand(fWith.Own.Hand, 2);
         double handAt10 = eval.Hand(View(fHigh).Facts.Own.Hand, 10);
         Check(handAt10 > handAt2, $"reward Hand() higher at BaseMana 10 ({handAt10:F2}) than 2 ({handAt2:F2})");
-        double deltaWith = eval.Evaluate(fWith) - eval.Evaluate(fWithout);
-        double expectedHeld = 0.8 * (4 + 7 * 1.4 + 7 * 1.0 + 24) / (1 + 0.13 * Math.Max(0, 5 - 2)); // 0.8 * RewardPotential(SW_450t4) / curve
-        Check(deltaWith >= handAt2 + 1e-6, $"QuestAssets uses BaseMana 2 (no over-deduction below held), delta={deltaWith:F2}, handAt2={handAt2:F2}");
+        double qaWith = eval.QuestAssets(fWith.Own, fWith.Own.Hand, true);
+        double expectedHeld = 0.8 * eval.RewardPotential("SW_450t4", fWith.Own) / (1 + 0.13 * Math.Max(0, 5 - 2));
+        double expectedQa = Math.Max(0, expectedHeld - handAt2);
+        Check(Math.Abs(qaWith - expectedQa) < 0.01,
+            $"QuestAssets exact held deduction at BaseMana 2: actual={qaWith:F4}, expected={expectedQa:F4} (held={expectedHeld:F4}, handAt2={handAt2:F4})");
+        Check(Math.Abs(handAt10 - handAt2) > 1.0,
+            $"default-10 deduction would differ materially (handAt10={handAt10:F2}, handAt2={handAt2:F2})");
     }
 
     public static void TestWildfireAndImbueHeroPowerValue()
@@ -1028,6 +1032,85 @@ public static class WildAiAuditRegressionTests
             Check(simPs.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_313").QuestProgress == 1,
                 "post-Psychic-Scream Raider replay must keep SW_313 at QuestProgress 1");
         }
+
+        // 17. Okani-countered spell that still advances SW_450 and SW_433 in the engine preserves confirmed wire progress triggers.
+        FairBotState RunOkaniQuest(string questId, out Game raw)
+        {
+            var g = Fixture(CardClass.MAGE);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            Check(g.Process(PlayCardTask.Spell(g.Player2, Entity.FromCard(g.Player2, Cards.FromId(questId), zone: g.Player2.HandZone))), "okq P2 plays " + questId);
+            g.Player1.BaseMana = 10; g.Player1.UsedMana = 0; g.CurrentPlayer = g.Player1;
+            var ok = Entity.FromCard(g.Player1, Cards.FromId("TSC_032"), zone: g.Player1.HandZone);
+            Check(g.Process(PlayCardTask.Minion(g.Player1, ok, 0)), "okq P1 plays Okani");
+            var dec = g.GetPendingDecisions().Single(d => d.ControllerId == g.Player1.Id);
+            var pick = dec.Options.Single(o => g.IdEntityDic[o.EntityId].Card.Id == "TSC_032t2").OptionId;
+            Check(g.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(dec.Id, dec.ControllerId, new[] { pick }), out var okErr), "okq P1 picks Counter Spell: " + okErr);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            Check(g.Process(PlayCardTask.SpellTarget(g.Player2, Entity.FromCard(g.Player2, Cards.FromId("CS2_024"), zone: g.Player2.HandZone), g.Player1.Hero)), "okq P2 plays Okani-countered Frostbolt");
+            raw = g;
+            return FairBotState.Create(g, 1, 7, DeckStyle.Tempo, secretOpts);
+        }
+        var fairOk433 = RunOkaniQuest("SW_433", out _);
+        int okSw433 = fairOk433.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_433")[(GameTag)33075];
+        Check(okSw433 == 1, $"Okani-countered Frostbolt preserves SW_433=1 (got {okSw433})");
+        var fairOkQ = RunOkaniQuest("SW_450", out _);
+        int okSw450 = fairOkQ.FingerprintGame.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450")[(GameTag)33075];
+        Check(okSw450 == 2, $"Okani-countered Frostbolt preserves SW_450=2 (got {okSw450})");
+        var simOkQ = fairOkQ.FingerprintGame.CloneExact();
+        simOkQ.Player2.BaseMana = 10; simOkQ.Player2.UsedMana = 0; simOkQ.CurrentPlayer = simOkQ.Player2;
+        Check(simOkQ.Process(PlayCardTask.SpellTarget(simOkQ.Player2, Entity.FromCard(simOkQ.Player2, Cards.FromId("CS2_024"), zone: simOkQ.Player2.HandZone), simOkQ.Player1.Hero)), "okq sim duplicate Frostbolt");
+        Check(simOkQ.Player2.SecretZone.ModernQuests.Single(q => q.Card.Id == "SW_450").QuestProgress == 1,
+            "simulated duplicate Frostbolt after Okani-countered Frostbolt keeps SW_450 at QuestProgress 1");
+    }
+
+    public static void TestOkaniSecretChoiceRedactedForOpponent()
+    {
+        FairBotState BuildOkani(string pickCardId, out int mutanusId)
+        {
+            var g = Fixture(CardClass.MAGE);
+            g.Player2.BaseMana = 10; g.Player2.UsedMana = 0; g.CurrentPlayer = g.Player2;
+            var ok = Entity.FromCard(g.Player2, Cards.FromId("TSC_032"), zone: g.Player2.HandZone);
+            Check(g.Process(PlayCardTask.Minion(g.Player2, ok, 0)), "P2 plays Okani");
+            var dec = g.GetPendingDecisions().Single(d => d.ControllerId == g.Player2.Id);
+            var pick = dec.Options.Single(o => g.IdEntityDic[o.EntityId].Card.Id == pickCardId).OptionId;
+            Check(g.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(dec.Id, dec.ControllerId, new[] { pick }), out var okErr), "P2 picks " + pickCardId + ": " + okErr);
+            for (int i = 0; i < 3; i++) Entity.FromCard(g.Player2, Cards.FromId("CS2_182"), zone: g.Player2.HandZone);
+            g.Player1.BaseMana = 10; g.Player1.UsedMana = 0; g.CurrentPlayer = g.Player1;
+            mutanusId = Entity.FromCard(g.Player1, Cards.FromId("WC_030"), zone: g.Player1.HandZone).Id;
+            return FairBotState.Create(g, 1, 7, DeckStyle.Tempo);
+        }
+        var vMinion = BuildOkani("TSC_032t", out int m1);
+        var vSpell = BuildOkani("TSC_032t2", out int m2);
+        Check(FairFingerprint(vMinion) == FairFingerprint(vSpell), "Okani minion vs spell choice produces identical FairFingerprint");
+        Check(GoldenPublicKey.For(vMinion) == GoldenPublicKey.For(vSpell), "Okani minion vs spell choice produces identical GoldenPublicKey");
+        Check(vMinion.FingerprintGame.Player2.BoardZone.Single(m => m.Card.Id == "TSC_032")[(GameTag)31091] == 0, "Okani tag 31091 redacted");
+        Check(!vMinion.FingerprintGame.IdEntityDic.Values.OfType<Enchantment>().Any(e => e.Card.Id == "TSC_032e3" && e[GameTag.TAG_SCRIPT_DATA_NUM_1] != 0),
+            "Okani TSC_032e3 TAG_SCRIPT_DATA_NUM_1 redacted");
+        var afterM1 = vMinion.Apply(vMinion.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == m1));
+        var afterM2 = vSpell.Apply(vSpell.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == m2));
+        Check(afterM1.Facts.Own.UnconfirmedMutanusUnknowns.SequenceEqual(new[] { 3 })
+            && afterM2.Facts.Own.UnconfirmedMutanusUnknowns.SequenceEqual(new[] { 3 }),
+            "Okani secret choice does not leak into Mutanus disruption credit");
+    }
+
+    public static void TestHighMaxManaThreatForecastUsesOpponentCap()
+    {
+        var eval = new DeckPlanEvaluator(DeckPlans.DragonWarrior);
+        var g = Fixture(CardClass.MAGE);
+        g.Player1[GameTag.MAXRESOURCES] = 20;
+        g.Player2[GameTag.MAXRESOURCES] = 20;
+        g.Player2.BaseMana = 11; g.Player2.UsedMana = 0; // next turn 12 mana!
+        g.Player1.BaseMana = 12; g.Player1.UsedMana = 0; g.CurrentPlayer = g.Player1;
+        Board(g, true, "EX1_100"); // Lorewalker Cho shares cast spells publicly with opponent
+        var pyro = Entity.FromCard(g.Player1, Cards.FromId("EX1_279"), zone: g.Player1.HandZone); // 10m, 10 dmg
+        var frost = Entity.FromCard(g.Player1, Cards.FromId("CS2_024"), zone: g.Player1.HandZone); // 2m, 3 dmg
+        var view0 = FairBotState.Create(g, 1, 7, DeckStyle.Tempo);
+        var view1 = view0.Apply(view0.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == pyro.Id && a.Target == g.Player2.Hero.Id));
+        var view = view1.Apply(view1.Actions.First(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == frost.Id && a.Target == g.Player2.Hero.Id));
+        Check(view.Facts.Opponent.Hand.Count(c => !c.Unknown) == 2 && view.Facts.Opponent.MaxMana == 20,
+            $"setup: opponent has {view.Facts.Opponent.Hand.Count(c => !c.Unknown)} known spells and MaxMana {view.Facts.Opponent.MaxMana}");
+        double incoming = eval.PublicIncomingDamage(view.Facts);
+        Check(incoming >= 13, $"PublicIncomingDamage uses opponent MaxMana (12m => Pyroblast+Frostbolt >= 13), got {incoming:F2}");
     }
 
     public static void TestMutanusDisruptionPriorOnlyCreditsUnconfirmedBattlecryAgainstUnknowns()

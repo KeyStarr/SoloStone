@@ -999,11 +999,20 @@ public sealed class FairBotState
         foreach (var actor in copy.IdEntityDic.Values) actor.NativeTags.Remove(SabberStoneCore.Actions.DiscoverRealRules.CorrectAnswer);
         SabberStoneCore.Actions.DiscoverRealRules.RedactSuspiciousOffers(copy);
         foreach (var actor in copy.IdEntityDic.Values.Where(e => e.Controller.PlayerId != owner))
+        {
+            actor.NativeTags.Remove((GameTag)31091); // Blademaster Okani (TSC_032) secret counter choice.
             foreach (var tag in actor.NativeTags.Keys.Where(tag => SabberStoneCore.Actions.DiscoverRealRules.IsInternalTag(tag)
                 || SabberStoneCore.Actions.StartOfGameRules.IsInternalTag(tag)
                 || (SabberStoneCore.Actions.QuestRules.IsInternalTag(tag) && tag != (GameTag)33067)
                 || SabberStoneCore.CardSets.Client.Sets.DragonSoulShattered.IsInternalTag(tag)).ToArray())
                 actor.NativeTags.Remove(tag);
+        }
+        foreach (var ench in copy.IdEntityDic.Values.OfType<Enchantment>()
+            .Where(e => e.Controller.PlayerId != owner && e.Card.Id == "TSC_032e3"))
+        {
+            ench.NativeTags.Remove(GameTag.TAG_SCRIPT_DATA_NUM_1);
+            ench.NativeTags.Remove(GameTag.TAG_SCRIPT_DATA_NUM_2);
+        }
         // Opponent controllers store Hunter Questline tracking tags (33070..33077) and RepeatDepthTag (33079); preserve 33066.
         var oppController = copy.Player1.PlayerId == owner ? copy.Player2 : copy.Player1;
         foreach (var tag in oppController.NativeTags.Keys.Where(tag => (int)tag >= 33070 && (int)tag <= 33079).ToArray())
@@ -1657,21 +1666,21 @@ public sealed class FairBotState
         var projectedPlaysBySeq = allPlays.ToDictionary(f => f.Sequence);
         var sourcePlaySeqs = source.HistoryFacts.Query.Events<CardPlayedFact>()
             .GroupBy(f => f.EntityId).ToDictionary(g => g.Key, g => g.Select(f => f.Sequence).ToList());
-        bool TryGetPlay(int entityId, int occ, out CardPlayedFact fact)
+        bool TryGetPlay(int entityId, int occ, out CardPlayedFact fact, bool confirmedProgress = false)
         {
             fact = null;
             if (!sourcePlaySeqs.TryGetValue(entityId, out var seqs)) return false;
             if (!cardPlayOcc.TryGetValue(entityId, out int wireCount) || wireCount <= 0) return false;
             int idx = seqs.Count - wireCount + occ;
             if (occ < 0 || occ >= wireCount || idx < 0 || idx >= seqs.Count) return false;
-            return projectedPlaysBySeq.TryGetValue(seqs[idx], out fact) && IsQualifyingPlay(fact);
+            return projectedPlaysBySeq.TryGetValue(seqs[idx], out fact) && (confirmedProgress || IsQualifyingPlay(fact));
         }
-        bool TryGetCast(int entityId, int occ, out SpellCastFact fact)
+        bool TryGetCast(int entityId, int occ, out SpellCastFact fact, bool confirmedProgress = false)
         {
             fact = null;
-            return TryGetPlay(entityId, occ, out var play)
+            return TryGetPlay(entityId, occ, out var play, confirmedProgress)
                 && playSpellCast.TryGetValue(play.PlayId, out fact)
-                && fact.Outcome == HistoryCastOutcome.Completed;
+                && (confirmedProgress || fact.Outcome == HistoryCastOutcome.Completed);
         }
         bool HasInGraveyard(int dbfId) => opp.GraveyardZone.Any(c => c.Card.AssetId == dbfId);
 
@@ -1712,7 +1721,7 @@ public sealed class FairBotState
                 if (hasWireTriggers)
                 {
                     foreach (var trig in triggers)
-                        if (TryGetPlay(trig.Source, trig.Occurrence, out var play)) TryAdd(play);
+                        if (TryGetPlay(trig.Source, trig.Occurrence, out var play, confirmedProgress: true)) TryAdd(play);
                 }
                 else
                 {
@@ -1730,7 +1739,7 @@ public sealed class FairBotState
                 {
                     foreach (var trig in triggers)
                     {
-                        if (!TryGetPlay(trig.Source, trig.Occurrence, out var play)) continue;
+                        if (!TryGetPlay(trig.Source, trig.Occurrence, out var play, confirmedProgress: true)) continue;
                         int idx = Array.IndexOf(stageCosts[targetStage], play.PaidCost);
                         if (idx >= 0) mask |= 1 << idx;
                     }
@@ -1775,7 +1784,7 @@ public sealed class FairBotState
                 {
                     foreach (var trig in triggers)
                     {
-                        if (!TryGetPlay(trig.Source, trig.Occurrence, out var play)) continue;
+                        if (!TryGetPlay(trig.Source, trig.Occurrence, out var play, confirmedProgress: true)) continue;
                         int idx = Array.IndexOf(stageCosts[targetStage], play.PaidCost);
                         if (idx >= 0) mask |= 1 << idx;
                     }
@@ -1800,7 +1809,7 @@ public sealed class FairBotState
                 {
                     foreach (var trig in triggers)
                     {
-                        if (!TryGetCast(trig.Source, trig.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
+                        if (!TryGetCast(trig.Source, trig.Occurrence, out var cast, confirmedProgress: true) || !cast.DefinitionKnown) continue;
                         int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
                         if (idx >= 0) mask |= 1 << idx;
                     }
@@ -1853,7 +1862,7 @@ public sealed class FairBotState
                 {
                     foreach (var trig in triggers)
                     {
-                        if (!TryGetCast(trig.Source, trig.Occurrence, out var cast) || !cast.DefinitionKnown) continue;
+                        if (!TryGetCast(trig.Source, trig.Occurrence, out var cast, confirmedProgress: true) || !cast.DefinitionKnown) continue;
                         int idx = Array.IndexOf(MageQuestSchools, cast.SpellSchool);
                         if (idx >= 0) mask |= 1 << idx;
                     }
@@ -1907,7 +1916,7 @@ public sealed class FairBotState
                 if (hasWireTriggers)
                 {
                     foreach (var trig in triggers)
-                        if (TryGetPlay(trig.Source, trig.Occurrence, out var play)) TryAdd(play);
+                        if (TryGetPlay(trig.Source, trig.Occurrence, out var play, confirmedProgress: true)) TryAdd(play);
                 }
                 else if (targetStage == 0)
                 {
@@ -1945,7 +1954,7 @@ public sealed class FairBotState
                 if (!hasWireTriggers && triggers != null)
                 {
                     foreach (var trig in triggers)
-                        if (TryGetPlay(trig.Source, trig.Occurrence, out var play)) TryAdd(play);
+                        if (TryGetPlay(trig.Source, trig.Occurrence, out var play, confirmedProgress: true)) TryAdd(play);
                 }
                 if (fullPackets != null)
                 {
