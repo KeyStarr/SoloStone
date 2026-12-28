@@ -288,7 +288,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         if (card.Type == CardType.MINION) {
             double buff = Math.Max(0, card.Attack - printed.ATK) * W.BoardAttack * k.BoardAttack
                 + Math.Max(0, card.Health - printed.Health) * W.BoardHealth * k.BoardHealth;
-            generic += 0.6 * buff; // Matches HeldStatShare in OwnDeck.cs
+            generic += Math.Min(12.0, 0.6 * buff); // Matches HeldStatShare in OwnDeck.cs, capped so huge bodies still prefer play
         }
         if (DeathHeld && card.Held != null) return Math.Max(generic, HeldValue(card, true));
         // A held weapon promises the same charges as an equipped one, but still costs mana to equip.
