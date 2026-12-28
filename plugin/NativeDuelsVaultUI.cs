@@ -38,6 +38,8 @@ internal static class NativeDuelsVaultUI
     private static Camera lastVaultCam;
     private static Bounds lastVaultBounds;
     private static Vector2 lastVaultDelta;
+    private static int lastScreenWidth;
+    private static int lastScreenHeight;
     private static WidgetInstance vaultWidget;
     private static WidgetInstance livesWidget;
     private static GameObject livesLabelObject;
@@ -72,6 +74,8 @@ internal static class NativeDuelsVaultUI
         lastVaultCam = null;
         lastVaultBounds = default(Bounds);
         lastVaultDelta = Vector2.zero;
+        lastScreenWidth = 0;
+        lastScreenHeight = 0;
         lobbyModel = null;
         hiddenDungeonObjects.Clear();
         DestroyWidget(ref vaultWidget);
@@ -114,7 +118,9 @@ internal static class NativeDuelsVaultUI
 
         var mat = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_playMat")?.GetValue(display) as AdventureDungeonCrawlPlayMat;
         bool hasOffer = run.Offer != null;
-        if (shown && (mat != activeMat || run.Seed != activeSeed || run.BossesDefeated != activeWins
+        bool resized = lastScreenWidth > 0 && lastScreenHeight > 0
+            && (Screen.width != lastScreenWidth || Screen.height != lastScreenHeight);
+        if (shown && (resized || mat != activeMat || run.Seed != activeSeed || run.BossesDefeated != activeWins
             || run.Losses != activeLosses || run.Heroic != activeHeroic || run.Status != activeStatus || hasOffer != activeHasOffer))
             Clear();
 
@@ -286,6 +292,8 @@ internal static class NativeDuelsVaultUI
             lastVaultCam = cam;
             lastVaultBounds = vb;
             lastVaultDelta = delta;
+            lastScreenWidth = Screen.width;
+            lastScreenHeight = Screen.height;
             phoneRetireReady = EnsurePhoneRetireButton(cam, at, delta, vb);
             laidOut = true;
             log?.LogInfo("DUELS vault UI laid out (wins=" + activeWins + ", losses=" + activeLosses + ")");
@@ -367,24 +375,74 @@ internal static class NativeDuelsVaultUI
             Rect vaultRect = ScreenRect(cam, vaultBounds);
             Rect playRect = activePlayButton != null ? ScreenRect(cam, VisibleBounds(activePlayButton)) : Rect.zero;
             Rect btnRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
-            Vector2 desired = at(1545f, 340f) + delta;
-            float minX = vaultRect.width > 1f ? vaultRect.xMax + 24f * k + btnRect.width * 0.5f : desired.x;
-            float maxX = Screen.width - 52f * k - btnRect.width * 0.5f;
-            if (minX <= maxX) desired.x = Mathf.Clamp(desired.x, minX, maxX);
+            float margin = 8f * k;
+            float halfW = btnRect.width * 0.5f;
+            float halfH = btnRect.height * 0.5f;
+
+            Rect CandidateRect(Vector2 center) => new Rect(center.x - halfW, center.y - halfH, btnRect.width, btnRect.height);
+            bool InViewport(Rect r) => r.xMin >= margin && r.xMax <= Screen.width - margin
+                && r.yMin >= margin && r.yMax <= Screen.height - margin;
+            Vector2 ClampToViewport(Vector2 center) => new Vector2(
+                Mathf.Clamp(center.x, margin + halfW, Mathf.Max(margin + halfW, Screen.width - margin - halfW)),
+                Mathf.Clamp(center.y, margin + halfH, Mathf.Max(margin + halfH, Screen.height - margin - halfH)));
+
+            Vector2 preferred = at(1545f, 340f) + delta;
+            float minX = vaultRect.width > 1f ? vaultRect.xMax + 24f * k + halfW : preferred.x;
+            float maxX = Screen.width - 52f * k - halfW;
+            if (minX <= maxX) preferred.x = Mathf.Clamp(preferred.x, minX, maxX);
             if (playRect.height > 1f)
             {
-                float minY = playRect.yMax + 24f * k + btnRect.height * 0.5f;
-                float maxY = Screen.height - 110f * k - btnRect.height * 0.5f;
-                if (minY <= maxY) desired.y = Mathf.Clamp(desired.y, minY, maxY);
+                float minY = playRect.yMax + 24f * k + halfH;
+                float maxY = Screen.height - 110f * k - halfH;
+                if (minY <= maxY) preferred.y = Mathf.Clamp(preferred.y, minY, maxY);
+            }
+
+            Vector2[] candidates = {
+                preferred,
+                new Vector2(vaultRect.width > 1f ? vaultRect.xMin - 24f * k - halfW : preferred.x,
+                    vaultRect.height > 1f ? vaultRect.center.y : preferred.y),
+                new Vector2(Screen.width - 52f * k - halfW, Screen.height - 96f * k - halfH),
+                new Vector2(52f * k + halfW, 120f * k + halfH),
+            };
+            Vector2 desired = ClampToViewport(preferred);
+            bool picked = false;
+            foreach (Vector2 raw in candidates)
+            {
+                Rect r = CandidateRect(raw);
+                bool overlapsVault = vaultRect.width > 1f && vaultRect.height > 1f && r.Overlaps(vaultRect);
+                bool overlapsPlay = playRect.width > 1f && playRect.height > 1f && r.Overlaps(playRect);
+                if (InViewport(r) && !overlapsVault && !overlapsPlay)
+                {
+                    desired = raw;
+                    picked = true;
+                    break;
+                }
+            }
+            if (!picked)
+            {
+                foreach (Vector2 raw in candidates)
+                {
+                    Vector2 clamped = ClampToViewport(raw);
+                    Rect r = CandidateRect(clamped);
+                    bool overlapsPlay = playRect.width > 1f && playRect.height > 1f && r.Overlaps(playRect);
+                    if (!overlapsPlay)
+                    {
+                        desired = clamped;
+                        break;
+                    }
+                }
             }
 
             Bounds positioned = VisibleBounds(clone.gameObject);
             MoveTo(buttonCam, clone.transform, positioned.center, desired);
             Rect finalRect = ScreenRect(buttonCam, VisibleBounds(clone.gameObject));
-            if (finalRect.height <= 1f)
+            if (finalRect.width <= 1f || finalRect.height <= 1f
+                || finalRect.xMin < 0f || finalRect.xMax > Screen.width
+                || finalRect.yMin < 0f || finalRect.yMax > Screen.height)
             {
                 UnityEngine.Object.Destroy(clone.gameObject);
-                log?.LogWarning("DUELS phone retire button final bounds empty; will retry");
+                log?.LogWarning("DUELS phone retire button final bounds invalid (" + finalRect.x.ToString("0") + ","
+                    + finalRect.y.ToString("0") + "," + finalRect.width.ToString("0") + "x" + finalRect.height.ToString("0") + "); will retry");
                 return false;
             }
             clone.SetEnabled(true);

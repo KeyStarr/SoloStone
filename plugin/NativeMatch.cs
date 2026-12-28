@@ -1201,6 +1201,24 @@ public sealed class NativeMatch
                 foreach (var card in game.Player1.DeckZone.ToArray())
                     premiums[card.Id] = 1;
         }
+        else if (premiums != null && ActiveEncounter?.ReplacesPlayerDeck == true && ActiveEncounter.PlayerDeckPremiums != null)
+        {
+            var byCard = new Dictionary<string, Queue<int>>(StringComparer.Ordinal);
+            var deckIds = ActiveEncounter.PlayerDeck;
+            var deckPrems = ActiveEncounter.PlayerDeckPremiums;
+            for (int i = 0; i < deckIds.Count && i < deckPrems.Count; i++)
+            {
+                string key = PremiumLookupCardId(EngineCards.FromId(deckIds[i]));
+                if (key == null) continue;
+                if (!byCard.TryGetValue(key, out var queue))
+                    byCard[key] = queue = new Queue<int>();
+                queue.Enqueue(deckPrems[i]);
+            }
+            foreach (var card in game.Player1.DeckZone.ToArray())
+                if (byCard.TryGetValue(PremiumLookupCardId(card.Card), out var copies) && copies.Count > 0
+                    && copies.Dequeue() is int premium && premium != 0)
+                    premiums.Add(card.Id, premium);
+        }
         else if (premiums != null && premiumDeckCards != null)
         {
             var byCard = premiumDeckCards.GroupBy(card => card.Id, StringComparer.Ordinal)
@@ -1957,7 +1975,9 @@ public sealed class NativeMatch
         && tags.TryGetValue((int)GameTag.GHOSTLY, out int ghostly) && ghostly != 0;
 
     // Read-only, for the deck tracker's header (NativeMatchTracker): the name of the deck the player chose.
-    internal string PlayerDeckName => activeEncounter?.ReplacesPlayerDeck == true ? "Dungeon Run" : playerDeck?.Name;
+    internal string PlayerDeckName => activeEncounter?.ReplacesPlayerDeck == true
+        ? (string.IsNullOrWhiteSpace(activeEncounter.PlayerDeckName) ? "Dungeon Run" : activeEncounter.PlayerDeckName)
+        : playerDeck?.Name;
 
     // Read-only, for the turn countdown (NativeTurnClock): the time left on the deadline TickTurnTimer enforces for the current
     // turn, the player's or the NPC's, held still while the NPC clock is paused for a player choice. False between turns,

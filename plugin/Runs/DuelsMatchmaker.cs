@@ -17,10 +17,16 @@ public sealed class DuelsOpponent
         if (playerState == null) throw new ArgumentNullException(nameof(playerState));
         if (engine == null) throw new ArgumentNullException(nameof(engine));
 
+        var playerDeckSlots = playerState.DeckSlots.Where(slot => !slot.IsPassive).ToList();
+        IReadOnlyList<int> playerDeckPremiums = playerDeckSlots.Any(slot => slot.Premium != 0)
+            ? playerDeckSlots.Select(slot => slot.Premium).ToList()
+            : null;
         return new EncounterSpec {
             PlayerHero = playerState.Hero,
             PlayerHeroPower = playerState.HeroPower,
-            PlayerDeck = playerState.Deck.Select(RunEncounterSpec.CurrentPrinting).ToList(),
+            PlayerDeck = playerDeckSlots.Select(slot => RunEncounterSpec.CurrentPrinting(slot.CardId)).ToList(),
+            PlayerDeckPremiums = playerDeckPremiums,
+            PlayerDeckName = playerState.Heroic ? "Heroic Duels" : "Duels",
             PlayerStartingHealth = engine.PlayerHealth(playerState),
             PlayerBossesDefeated = playerState.BossesDefeated,
             PlayerLoadout = playerState.Passives.Count == 0 ? null : playerState.Passives.Select(RunEncounterSpec.CurrentPrinting).ToList(),

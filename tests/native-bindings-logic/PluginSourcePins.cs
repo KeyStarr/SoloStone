@@ -832,11 +832,18 @@ internal static class PluginSourcePins
         if (!mode.Contains("ReportFightStartFailure(", StringComparison.Ordinal)
             || !mode.Contains("pendingSettlement", StringComparison.Ordinal)
             || !mode.Contains("PreviewScalingTreasure(", StringComparison.Ordinal)
-            || !mode.Contains("ShowQuestChestReward(", StringComparison.Ordinal)
+            || !mode.Contains("ShowRewards_Quest(", StringComparison.Ordinal)
+            || !mode.Contains("TriggerChestFallback(", StringComparison.Ordinal)
+            || !mode.Contains("RepublishServerKey(", StringComparison.Ordinal)
+            || !mode.Contains("HasProtectedRun(", StringComparison.Ordinal)
+            || !mode.Contains("ClearSelectedLoadoutTreasure(", StringComparison.Ordinal)
+            || !mode.Contains("RefreshDuelsDeckTrayCount(", StringComparison.Ordinal)
+            || !mode.Contains("MarkRunRewardsShownAndEndSeen(", StringComparison.Ordinal)
             || !mode.Contains("m_continueText", StringComparison.Ordinal)
             || !deck.Contains("DuelsCardCountDisplay", StringComparison.Ordinal)
+            || !deck.Contains("pendingAbort", StringComparison.Ordinal)
             || !vault.Contains("TraySliderIsAnimating()", StringComparison.Ordinal))
-            failures.Add("Duels UX polish pins missing (start failure recovery, settlement retry, scaling preview, reward chest, Phone continue text, 15-card counter, or tray animation guard)");
+            failures.Add("Duels UX polish pins missing (start failure recovery, settlement retry, scaling preview, reward chest/fallback, key republish, protected save guard, loadout clear, tray count refresh, atomic claim, Phone continue text, 15-card counter, deferred abort, or tray animation guard)");
         string flushSettlement = Body(mode, "private static bool TryFlushPendingSettlement(");
         if (!flushSettlement.Contains("bool matchedActiveFight = activeFightId == pending.FightId;", StringComparison.Ordinal)
             || !flushSettlement.Contains("fightSettled = true;", StringComparison.Ordinal)
@@ -853,7 +860,8 @@ internal static class PluginSourcePins
             || !mode.Contains("ResetRewardPresentation()", StringComparison.Ordinal)
             || !mode.Contains("rewardPresentationGen++", StringComparison.Ordinal)
             || !mode.Contains("if (gen != rewardPresentationGen) return;", StringComparison.Ordinal)
-            || !mode.Contains("chestActive && (activeChestBone == null", StringComparison.Ordinal)
+            || !mode.Contains("else if (chestActive)", StringComparison.Ordinal)
+            || !mode.Contains("if (activeChestBone == null)", StringComparison.Ordinal)
             || !mode.Contains("profile.UnshownRunRewards(definition).Count == 0)", StringComparison.Ordinal)
             || !mode.Contains("var primary = receipts.Count > 0 ? receipts[0] : null;", StringComparison.Ordinal))
             failures.Add("Duels reward chest must guard the full chest lifecycle, invalidate stale callbacks, reset if bone disappears, guard RunEndSeen, and present receipts one at a time");

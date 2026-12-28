@@ -167,11 +167,13 @@ internal static class NativeRewardUI
         if (NativeAchievementToast.Active || NativeResultsUI.BlocksEscape) { __result = true; return false; }
         // In the picker Escape normally opens the game menu. Give an open season reveal
         // the same priority as match rewards, and let its own Done/Next handle the click.
-        if (NativeCashInRank.ShowingSeasonBoxes)
+        if (NativeCashInRank.ShowingSeasonBoxes || NativeDuelsMode.ShowingDuelsChest)
         {
             var boxes = RewardBoxesDisplay.Get();
-            if ((bool)AccessTools.Field(typeof(RewardBoxesDisplay), "m_doneButtonFinishedShown").GetValue(boxes)
-                && boxes.m_DoneButton.m_button.activeSelf) boxes.m_DoneButton.TriggerRelease();
+            if (boxes != null && boxes.m_DoneButton != null && boxes.m_DoneButton.m_button != null
+                && (bool)AccessTools.Field(typeof(RewardBoxesDisplay), "m_doneButtonFinishedShown").GetValue(boxes)
+                && boxes.m_DoneButton.m_button.activeSelf)
+                boxes.m_DoneButton.TriggerRelease();
             __result = true;
             return false;
         }

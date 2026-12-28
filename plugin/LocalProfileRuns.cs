@@ -532,8 +532,12 @@ public sealed partial class LocalProfile
         return offered.ToList();
     });
 
+    internal bool HasProtectedRun(RunDefinition definition, RunDifficulty difficulty = RunDifficulty.Normal) =>
+        VisibleSlot(definition, difficulty) is LocalRunSlot slot && ProtectsStoredRun(definition, slot.Run);
+
     internal RunState StartDuelsRun(RunEngine engine, string cls, string heroPower, string signatureTreasure,
-        IReadOnlyList<string> startingDeck, long seed, Func<string, int> cardSetOf = null, bool heroic = false) => CommitChange(next =>
+        IReadOnlyList<string> startingDeck, long seed, Func<string, int> cardSetOf = null, bool heroic = false,
+        IReadOnlyList<int> startingPremiums = null) => CommitChange(next =>
     {
         RequireIdle(next);
         LocalRunSlot slot = Slot(next, engine.Definition, true);
@@ -550,7 +554,7 @@ public sealed partial class LocalProfile
                 throw new InvalidOperationException("Heroic Duels requires " + fee + " gold.");
             if (!InfiniteGold) next.GoldBalance -= fee;
         }
-        RunState state = engine.StartDuels(cls, heroPower, signatureTreasure, startingDeck, seed, cardSetOf, heroic);
+        RunState state = engine.StartDuels(cls, heroPower, signatureTreasure, startingDeck, seed, cardSetOf, heroic, startingPremiums);
         if (alreadyPaid && slot.PendingHeroicHeroes != null && slot.PendingHeroicHeroes.Count > 0
             && !slot.PendingHeroicHeroes.Contains(state.Hero))
             throw new InvalidOperationException("Hero " + state.Hero + " is not in the paid Heroic Duels draft offer.");
@@ -754,20 +758,18 @@ public sealed partial class LocalProfile
         catch { }
         if (duelsEngine != null && slot.Run.DefinitionVersion == duelsEngine.Definition.Version)
         {
-            try
+            RunState state = null;
+            try { state = Usable(duelsEngine.Definition, slot); }
+            catch { state = null; }
+            if (state != null && state.Status == RunStatus.Active)
             {
-                RunState state = Usable(duelsEngine.Definition, slot);
-                if (state != null && state.Status == RunStatus.Active)
-                {
-                    duelsEngine.ResolveFight(state, RunFightResult.Lost);
-                    slot.PaidRating = UpdateDuelsRating(slot.PaidRating, won: false);
-                    slot.Run = ToRecord(state);
-                    if (state.Status != RunStatus.Active)
-                        PayRunRewardCore(replay, slot, state, slot.Definition);
-                    return;
-                }
+                duelsEngine.ResolveFight(state, RunFightResult.Lost);
+                slot.PaidRating = UpdateDuelsRating(slot.PaidRating, won: false);
+                slot.Run = ToRecord(state);
+                if (state.Status != RunStatus.Active)
+                    PayRunRewardCore(replay, slot, state, slot.Definition);
+                return;
             }
-            catch { }
         }
         slot.Run.Losses++;
         slot.PaidRating = UpdateDuelsRating(slot.PaidRating, won: false);
@@ -941,6 +943,29 @@ public sealed partial class LocalProfile
         foreach (var receipt in slot?.RunRewards ?? new List<LocalRunRewardReceipt>())
             if (receipt != null && shown.Contains(receipt.Id)) receipt.Shown = true;
         TrimRunRewardReceipts(slot);
+        return 0;
+    });
+
+    internal void MarkRunRewardsShownAndEndSeen(RunEngine engine, IEnumerable<string> shownIds, bool markRunEndSeen) => CommitChange(next =>
+    {
+        LocalRunSlot slot = Slot(next, engine.Definition, false, engine.Difficulty);
+        if (slot == null) return 0;
+        var shown = new HashSet<string>(shownIds ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
+        if (shown.Count > 0)
+        {
+            foreach (var receipt in slot.RunRewards ?? new List<LocalRunRewardReceipt>())
+                if (receipt != null && shown.Contains(receipt.Id)) receipt.Shown = true;
+            TrimRunRewardReceipts(slot);
+        }
+        if (markRunEndSeen && slot.Run != null && slot.Run.Status != "Active" && !slot.Run.RunEndSeen)
+        {
+            RunState state = Usable(engine.Definition, slot);
+            if (state != null && state.Status != RunStatus.Active && !state.RunEndSeen)
+            {
+                engine.MarkRunEndSeen(state);
+                slot.Run = ToRecord(state);
+            }
+        }
         return 0;
     });
 

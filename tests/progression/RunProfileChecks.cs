@@ -1998,6 +1998,8 @@ internal static class RunProfileChecks
         });
         using (var stale = new LocalProfile(staleRunPath))
         {
+            Check(stale.HasProtectedRun(def),
+                "HasProtectedRun returns true when stored run requires a newer adventure definition");
             Reject(() => stale.BeginHeroicDuelsDraft(engine, 55),
                 "BeginHeroicDuelsDraft refuses when stored run requires a newer adventure definition");
             Reject(() => stale.SavePendingDuelsDraft(engine, false, "MAGE",
@@ -2005,6 +2007,40 @@ internal static class RunProfileChecks
                 "SavePendingDuelsDraft refuses when stored run requires a newer adventure definition");
             Check(!stale.HasPendingDuelsDraft(def), "HasPendingDuelsDraft is false while stored run has Status=Active");
         }
+
+        string premRunPath = Variant("duels-slot-premiums", d => {
+            var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+            slot.Run = null;
+            slot.FightId = null;
+            slot.PendingDuelsDraft = null;
+        });
+        using (var premProfile = new LocalProfile(premRunPath))
+        {
+            RunState started = premProfile.StartDuelsRun(engine, "MAGE", "CS2_034", "CS2_023",
+                new[] { "CS2_024", "CS2_025", "CS2_029" }, 77, startingPremiums: new[] { 1, 2, 0 });
+            Check(started.DeckSlots[0].Premium == 1 && started.DeckSlots[1].Premium == 2 && started.DeckSlots[2].Premium == 0,
+                "StartDuelsRun records per-card premiums on RunDeckSlot");
+        }
+        using (var premReloaded = new LocalProfile(premRunPath))
+        {
+            RunState loaded = premReloaded.RunOf(def);
+            Check(loaded.DeckSlots[0].Premium == 1 && loaded.DeckSlots[1].Premium == 2 && loaded.DeckSlots[2].Premium == 0,
+                "RunDeckSlot.Premium persists across profile reload");
+            RunState ended = premReloaded.RetireRun(engine);
+            var unshown = premReloaded.UnshownRunRewards(def);
+            premReloaded.MarkRunRewardsShownAndEndSeen(engine, unshown.Select(r => r.Id), true);
+            Check(premReloaded.UnshownRunRewards(def).Count == 0 && premReloaded.RunOf(def).RunEndSeen,
+                "MarkRunRewardsShownAndEndSeen marks receipts shown and RunEndSeen atomically");
+        }
+        Reject(() => {
+            using var _ = new LocalProfile(Variant("duels-bad-slot-premium", d => {
+                var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+                slot.Run = new LocalRunRecord {
+                    DefinitionVersion = def.Version, Class = "MAGE", Hero = "HERO_08", Status = "Active", NextDeckSlotId = 2,
+                    DeckSlots = new List<RunDeckSlot> { new RunDeckSlot { SlotId = 1, CardId = "CS2_024", Premium = 5 } }
+                };
+            }));
+        }, "ValidateRuns rejects out-of-range RunDeckSlot.Premium");
 
         string obsoleteRunPath = Variant("draft-obsolete-active-run", d => {
             var slot = d.Runs.Single(s => s.Definition == "duels-prof");

@@ -25,6 +25,7 @@ C	Assembly-CSharp	CardBackRewardData	.ctor	System.Void(System.Int32)
 C	Assembly-CSharp	CardHeroDbfRecord	.ctor	System.Void()
 C	Assembly-CSharp	CardListPopup+Info	.ctor	System.Void()
 C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean) | C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
+C	Assembly-CSharp	CardWithPremiumStatus	.ctor	System.Void(System.Int64,TAG_PREMIUM)
 C	Assembly-CSharp	CollectionDeck	.ctor	System.Void()
 C	Assembly-CSharp	CollectionManager+TemplateDeck	.ctor	System.Void()
 C	Assembly-CSharp	DbfLocValue	.ctor	System.Void()
@@ -243,6 +244,7 @@ F	Assembly-CSharp	AdventureDef	m_TextureTiling	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureDungeonCrawlDeckTray	m_deck	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_bossKillCounter	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_currentLoadoutState	*
+F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_dungeonCrawlData	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_dungeonCrawlDeckTray	AdventureDungeonCrawlDeckTray
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_heroHealth	*
 F	Assembly-CSharp	AdventureDungeonCrawlDisplay	m_isRunActive	*
@@ -395,6 +397,8 @@ F	Assembly-CSharp	CatalogNetworkPages	m_placements	*
 F	Assembly-CSharp	ChapterPageData	ScenarioRecords	System.Collections.Generic.List`1<ScenarioDbfRecord>
 F	Assembly-CSharp	CheckBox	m_check	UnityEngine.GameObject
 F	Assembly-CSharp	CheckBox	m_uberText	*
+F	Assembly-CSharp	ChestRewardDisplay	m_parent	UnityEngine.Transform
+F	Assembly-CSharp	ChestRewardDisplay	m_screenEffectsHandle	*
 F	Assembly-CSharp	ChoiceCardMgr	m_friendlyChoicesShown	*
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_cards	System.Collections.Generic.List`1<Card>
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_choiceDisplayType	ChoiceCardMgr+ChoiceState+ChoiceDisplayType
@@ -1081,6 +1085,7 @@ M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpBossKillCounter	(System.Int3
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpDeckList	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	SetUpHeroPortrait	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay	ShouldShowRunCompletedScreen	*
+M	Assembly-CSharp	AdventureDungeonCrawlDisplay	ShowMobileDeckTray	*
 M	Assembly-CSharp	AdventureDungeonCrawlDisplay+PlayerHeroData	UpdateHeroDataFromHeroCardDbId	System.Void(System.Int32)
 M	Assembly-CSharp	AdventureDungeonCrawlPlayMat	EnablePlayButton	(System.Boolean)
 M	Assembly-CSharp	AdventureDungeonCrawlPlayMat	GetPlayMatState	AdventureDungeonCrawlPlayMat+PlayMatState()
@@ -1371,6 +1376,8 @@ M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	(System.String)
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	*
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	System.String(System.String)
 M	Assembly-CSharp	CardWithPremiumStatus	ConvertList	System.Collections.Generic.List`1<CardWithPremiumStatus>(System.Collections.Generic.List`1<System.Int64>)
+M	Assembly-CSharp	CardWithPremiumStatus	get_cardId	System.Int64()
+M	Assembly-CSharp	CardWithPremiumStatus	set_premium	System.Void(TAG_PREMIUM)
 M	Assembly-CSharp	CatalogNetworkPage	AddSection	System.Void(Network+ShopSection)
 M	Assembly-CSharp	CatalogNetworkPage	Clear	System.Void()
 M	Assembly-CSharp	CatalogNetworkPages	GetOrCreatePage	*
@@ -1378,6 +1385,9 @@ M	Assembly-CSharp	CatalogUtils	CanUpdateProductStatus	*
 M	Assembly-CSharp	CheckBox	IsChecked	System.Boolean()
 M	Assembly-CSharp	CheckBox	SetButtonText	System.Void(System.String)
 M	Assembly-CSharp	CheckBox	SetChecked	System.Void(System.Boolean)
+M	Assembly-CSharp	ChestRewardDisplay	RegisterDoneCallback	System.Void(System.Action)
+M	Assembly-CSharp	ChestRewardDisplay	ShowRewardBags	*
+M	Assembly-CSharp	ChestRewardDisplay	ShowRewards_Quest	System.Boolean(System.Collections.Generic.List`1<RewardData>,UnityEngine.Transform,System.String,System.String,System.Boolean,System.Int32)
 M	Assembly-CSharp	ChoiceCardMgr	Get	ChoiceCardMgr()
 M	Assembly-CSharp	ChoiceCardMgr	GetChoiceStateForPlayer	ChoiceCardMgr+ChoiceState(System.Int32)
 M	Assembly-CSharp	ChoiceCardMgr	GetFriendlyChoiceState	ChoiceCardMgr+ChoiceState()
@@ -2131,6 +2141,7 @@ M	Assembly-CSharp	GameUtils	IsWildCard	*
 M	Assembly-CSharp	GameUtils	IsWildCard	System.Boolean(EntityDef)
 M	Assembly-CSharp	GameUtils	LoadGameObjectWithComponent	!!0(System.String)
 M	Assembly-CSharp	GameUtils	ReplayTraditionalTutorial	*
+M	Assembly-CSharp	GameUtils	SetParent	System.Void(UnityEngine.Component,UnityEngine.Component,System.Boolean)
 M	Assembly-CSharp	GameUtils	TranslateCardIdToDbId	System.Int32(System.String,System.Boolean)
 M	Assembly-CSharp	GameUtils	TranslateDbIdToCardId	System.String(System.Int32,System.Boolean)
 M	Assembly-CSharp	Gameplay	Get	Gameplay()
@@ -3685,6 +3696,7 @@ M	UnityEngine.CoreModule	UnityEngine.Quaternion	op_Multiply	UnityEngine.Quaterni
 M	UnityEngine.CoreModule	UnityEngine.Quaternion	op_Multiply	UnityEngine.Vector3(UnityEngine.Quaternion,UnityEngine.Vector3)
 M	UnityEngine.CoreModule	UnityEngine.Rect	Contains	System.Boolean(UnityEngine.Vector2)
 M	UnityEngine.CoreModule	UnityEngine.Rect	MinMaxRect	UnityEngine.Rect(System.Single,System.Single,System.Single,System.Single)
+M	UnityEngine.CoreModule	UnityEngine.Rect	Overlaps	System.Boolean(UnityEngine.Rect)
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_center	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_height	System.Single()
 M	UnityEngine.CoreModule	UnityEngine.Rect	get_width	System.Single()

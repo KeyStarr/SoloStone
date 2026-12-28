@@ -780,6 +780,10 @@ site NativeDuelsDeck.Close | Method | (unknown type) # Remove(long) on Collectio
 site NativeDuelsDeck.HideCraftingButtonsInDuels | Property | (unknown type) # UberText.Text on CraftingUI.m_soulboundTitle and m_soulboundDesc (outside references/game)
 site NativeDuelsDeck.PutDeckMap | Method | (unknown type) # set_Item on CollectionManager.m_decks and m_baseDecks maps
 site NativeDuelsMode.HeroPickerConfirmed | Method | (unknown type) # AbsDeckPickerTrayDisplay.PlayGame virtual dispatch on GuestHeroPickerTrayDisplay (already in client-bindings.txt)
+site NativeDuelsMode.ClearChestObjects | Method | (unknown type) # ScreenEffectsHandle.StopEffect(Action) on ChestRewardDisplay.m_screenEffectsHandle; null-safe cleanup before destroying chest object
+site NativeDuelsMode.ClearSelectedLoadoutTreasure | Property | (unknown type) # IDungeonCrawlData.SelectedLoadoutTreasureDbId on AdventureDungeonCrawlDisplay.m_dungeonCrawlData; clears stale signature selection on Back
+site NativeDuelsMode.OpenDuelsRewardChest | Enumerate | (unknown type) # AssetLoader.InstantiatePrefab(AssetReference, PrefabCallback<GameObject>, object, AssetLoadingOptions); falls back to AlertPopup on failure
+site NativeDuelsMode.OpenDuelsRewardChest | Method | (unknown type) # AssetLoader.Get and PrefabCallback Invoke; AssetReference is outside references/game; falls back to AlertPopup on failure
 site NativeDuelsVaultUI.TryLayout | Property | (unknown type) # PlayMakerFSM.Fsm.Started (outside references/game); cosmetic vault layout wait, null-safe
 
 # Client enum constants cast directly to int (IL sees only the raw integer, not the enum type)

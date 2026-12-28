@@ -1859,8 +1859,16 @@ internal static class Program
             && spec.PlayerStartingHealth == 20 && spec.NpcHero == highOpp.Hero && spec.NpcHeroPower == highOpp.HeroPower
             && spec.NpcStartingHealth == 40 && spec.NpcLoadout.Count == 2 && spec.NpcDeck.Count == highOpp.Deck.Count
             && spec.NpcArchetype == highOpp.Style && spec.MaxWins == 12 && spec.MissionId == 3466
+            && spec.PlayerDeckName == "Duels" && spec.PlayerDeckPremiums == null
             && spec.NpcPersonalityId == highOpp.PersonalityId && !string.IsNullOrEmpty(spec.NpcPersonalityId),
-            "duels matchmaker: ToSpec populates full Duels EncounterSpec, including the personality");
+            "duels matchmaker: ToSpec populates full Duels EncounterSpec, including deck name and personality");
+        var premList = new int[validDeck.Count];
+        premList[0] = 1;
+        RunState heroicRun = engine.StartDuels("MAGE", "PVPDR_SCH_Magep3", "PVPDR_042", validDeck, 9002, setOf, heroic: true, startingPremiums: premList);
+        EncounterSpec heroicSpec = highOpp.ToSpec(duels, heroicRun, engine);
+        Check(heroicSpec.PlayerDeckName == "Heroic Duels"
+            && heroicSpec.PlayerDeckPremiums != null && heroicSpec.PlayerDeckPremiums[0] == 1,
+            "duels matchmaker: ToSpec sets Heroic Duels name and preserves per-card deck premiums");
 
         var yogg = DuelsOpponent.PreviewAdjustments("PVPDR_YOP_MageT1", 3, 4, 10, 0, 0);
         Check(yogg.HasValue && yogg.Value.ScriptDataNum1 == 4 && yogg.Value.Cost == 6,

@@ -2904,7 +2904,7 @@ public sealed partial class LocalProfile : IDisposable
                 && run.Step >= 0 && run.BossesDefeated >= 0 && run.StartedUnixSeconds >= 0 && run.CompletedSeconds >= 0, slot.Definition + " run header");
             Require(run.NextDeckSlotId >= 1 && run.DeckSlots != null
                 && run.DeckSlots.All(card => card != null && card.SlotId > 0 && card.SlotId < run.NextDeckSlotId
-                    && ValidName(card.CardId, 64) && Ids(card.EnchantmentIds))
+                    && ValidName(card.CardId, 64) && card.Premium >= 0 && card.Premium <= 3 && Ids(card.EnchantmentIds))
                 && run.DeckSlots.Select(card => card.SlotId).Distinct().Count() == run.DeckSlots.Count, slot.Definition + " deck slots");
             Require(OptionalId(run.StarterDeckId) && OptionalId(run.SelectedHeroPowerId) && OptionalId(run.CurrentHeroPowerId)
                 && OptionalId(run.SignatureTreasureId) && run.StartingHealthBonus >= 0 && run.NextBossBonusMana >= 0 && run.NextBossBonusMana <= 10
