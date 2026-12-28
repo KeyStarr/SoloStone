@@ -758,7 +758,7 @@ public sealed partial class LocalProfile
         catch { }
         try
         {
-            if (NpcWorldJson.Parser == null) return null;
+            if (NpcWorldJson.Parser == null) NpcWorldJson.Parser = EmbeddedJson.Parse;
             string resource = id == "duels-s1" ? "SoloStone.Duels.duels-s1-v1.json" : "SoloStone.Duels." + id + "-v1.json";
             using (var stream = typeof(LocalProfile).Assembly.GetManifestResourceStream(resource))
             {
@@ -806,7 +806,7 @@ public sealed partial class LocalProfile
     {
         RunState recovered = new RunState {
             Definition = slot.Definition, Class = slot.Run.Class, Status = RunStatus.Lost,
-            BossesDefeated = slot.Run.BossesDefeated, Seed = slot.Run.Seed, Heroic = true
+            BossesDefeated = slot.Run.BossesDefeated, Losses = slot.Run.Losses, Seed = slot.Run.Seed, Heroic = true
         };
         PayRunRewardCore(next, slot, recovered, slot.Definition);
     }
@@ -985,7 +985,8 @@ public sealed partial class LocalProfile
             ArenaReward arena = underground.Reward(id, Math.Max(0, Math.Min(state.BossesDefeated, underground.MaxWins)), next.GrindTier, packType);
             receipt = new LocalRunRewardReceipt {
                 Id = id, Definition = definitionId, Class = state.Class, Status = state.Status.ToString(),
-                BossesDefeated = state.BossesDefeated, TableVersion = underground.Version, GrindTier = next.GrindTier,
+                BossesDefeated = state.BossesDefeated, Losses = state.Losses, Heroic = true,
+                TableVersion = underground.Version, GrindTier = next.GrindTier,
                 Gold = arena.Gold, Dust = arena.Dust, PackTypes = arena.PackTypes.ToList() };
         }
         else
@@ -996,7 +997,8 @@ public sealed partial class LocalProfile
             GrindTier tier = GrindTiers.Find(next.GrindTier);
             receipt = new LocalRunRewardReceipt {
                 Id = id, Definition = definitionId, Class = state.Class, Status = state.Status.ToString(),
-                BossesDefeated = state.BossesDefeated, TableVersion = table.Version, GrindTier = tier.Id,
+                BossesDefeated = state.BossesDefeated, Losses = state.Losses, Heroic = false,
+                TableVersion = table.Version, GrindTier = tier.Id,
                 Gold = tier.Gold(gold), Dust = tier.Dust(dust),
                 PackTypes = Enumerable.Repeat(RewardPackSet(next, new LocalMatchRecord { Id = id, Seed = unchecked((int)state.Seed) }), packs).ToList() };
         }

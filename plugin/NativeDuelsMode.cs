@@ -47,6 +47,10 @@ internal static class NativeDuelsMode
     private static int resumeDraftGeneration;
     private static AlertPopup resumeDraftDialog;
     private static bool rewardPopupOpen;
+    private static UnityEngine.Transform activeChestBone;
+
+    internal static bool ShowingDuelsChest => activeChestBone != null && RewardBoxesDisplay.Get() != null
+        && activeChestBone.GetComponentInChildren<ChestRewardDisplay>(true) != null;
 
     // Active Duels fight staged into ClientBridge / NativeMatch.
     private static string activeFightId;
@@ -161,7 +165,8 @@ internal static class NativeDuelsMode
         resumeDraftDialog = null;
         LocalProfile profile = LocalLadder.Profile;
         RunState run = profile?.RunOf(definition);
-        if (run != null && run.Status == RunStatus.Active)
+        bool needsRunEnd = run != null && run.Status != RunStatus.Active && !run.RunEndSeen;
+        if ((run != null && run.Status == RunStatus.Active) || needsRunEnd || profile?.UnshownRunRewards(definition).Count > 0)
         {
             lobbyPending = false;
         }
@@ -281,7 +286,8 @@ internal static class NativeDuelsMode
         if ((int)key == definition.Client.ServerKey)
         {
             RunState run = profile.RunOf(definition);
-            RunState activeRun = run != null && run.Status == RunStatus.Active ? run : null;
+            bool showRun = run != null && (run.Status == RunStatus.Active || !run.RunEndSeen);
+            RunState activeRun = showRun ? run : null;
             int health = activeRun == null ? definition.BaseHealth : engine.FightStartHealth(activeRun);
             var wins = profile.RunWins(definition).Select(w => new RunClassWinCount { Class = w.Class, Bosses = w.Bosses, Runs = w.Runs });
             var projected = RunSaveData.Project(definition, activeRun, wins, health, Dbf, ClassId, HeroHealth)
@@ -584,8 +590,8 @@ internal static class NativeDuelsMode
         openingDuels = false;
         __instance.SetSelectedAdventureMode((AdventureDbId)definition.Client.Adventure, (AdventureModeDbId)definition.Client.Mode);
         RunState activeRun = LocalLadder.Profile?.RunOf(definition);
-        bool hasActive = activeRun != null && activeRun.Status == RunStatus.Active;
-        var sub = hasActive
+        bool hasActive = activeRun != null && (activeRun.Status == RunStatus.Active || !activeRun.RunEndSeen);
+        var sub = hasActive || LocalLadder.Profile?.UnshownRunRewards(definition).Count > 0
             ? Assets.AdventureData.Adventuresubscene.DUNGEON_CRAWL
             : Assets.AdventureData.Adventuresubscene.ADVENTURER_PICKER;
         __instance.ResetSubScene(sub);
@@ -921,6 +927,7 @@ internal static class NativeDuelsMode
             || GameMenu.Get()?.GameMenuIsShown() == true
             || OptionsMenu.Get()?.IsShown() == true
             || SoundOptionsMenu.Get()?.IsShown() == true
+            || ShowingDuelsChest
             || UniversalInputManager.Get()?.IsTextInputActive() == true)
             return true;
         if (NativeDuelsEntryUI.IsOpen)
@@ -1136,9 +1143,7 @@ internal static class NativeDuelsMode
         if (state == "HEROPOWER")
         {
             draftHeroPower = null;
-            Navigation.GoBack();
-            display?.EnableBackButton(true);
-            return false;
+            return true;
         }
         if (state == "TREASURE")
         {
@@ -1248,34 +1253,36 @@ internal static class NativeDuelsMode
         var dm = DialogManager.Get();
         if (dm == null || dm.ShowingDialog()) return;
 
-        if (!rewardPopupOpen)
+        if (!rewardPopupOpen && !ShowingDuelsChest)
         {
             var receipts = profile.UnshownRunRewards(definition);
-            if (receipts.Count > 0)
+            bool needsRunEnd = run != null && run.Status != RunStatus.Active && !run.RunEndSeen;
+            if (receipts.Count > 0 || needsRunEnd)
             {
                 rewardPopupOpen = true;
                 var ids = receipts.Select(r => r.Id).ToList();
-                int gold = receipts.Sum(r => r.Gold);
-                int dust = receipts.Sum(r => r.Dust);
-                int packs = receipts.Sum(r => r.PackTypes.Count);
-                int wins = receipts.Max(r => r.BossesDefeated);
-                bool heroic = run != null && run.Heroic;
-                var parts = new List<string>();
-                if (packs > 0) parts.Add(packs + (packs == 1 ? " Card Pack" : " Card Packs"));
-                if (gold > 0) parts.Add(gold + " Gold");
-                if (dust > 0) parts.Add(dust + " Arcane Dust");
-                string body = (heroic ? "Heroic Duel" : "Casual Duel") + " complete (" + wins + (wins == 1 ? " win" : " wins") + ")!\n\nRewards earned:\n"
-                    + string.Join("  •  ", parts);
+                bool heroic = receipts.Count > 0 ? receipts.Any(r => r.Heroic) : (run != null && run.Heroic);
+                int wins = receipts.Count > 0 ? receipts.Max(r => r.BossesDefeated) : (run?.BossesDefeated ?? 0);
+                int losses = receipts.Count > 0 ? receipts.Max(r => r.Losses) : (run?.Losses ?? 0);
+                string status = receipts.Count > 0 ? receipts.Last().Status : (run?.Status.ToString() ?? "Lost");
+                int rating = heroic ? profile.DuelsPaidRating(definition) : profile.DuelsCasualRating(definition);
+                string modeName = heroic ? "Heroic Duel" : "Casual Duel";
+                string header = modeName + (status == "Retired" ? " Retired" : " Complete!");
+                string body = wins + (wins == 1 ? " Win" : " Wins") + " – " + losses + (losses == 1 ? " Loss" : " Losses")
+                    + "\n" + (heroic ? "Heroic Rating: " : "Casual Rating: ") + rating
+                    + "\n\n" + (receipts.Count > 0 ? "Your Vault is ready to open!" : "0 wins — no rewards earned this run.");
                 NativeCrafting.RefreshProfileDust(profile);
-                dm.ShowPopup(new AlertPopup.PopupInfo {
-                    m_headerText = heroic ? "Heroic Duel Rewards" : "Casual Duel Rewards",
+                dm.ShowUniquePopup(new AlertPopup.PopupInfo {
+                    m_id = "SoloStone.Duels.RunEnd",
+                    m_headerText = header,
                     m_text = body,
                     m_responseDisplay = AlertPopup.ResponseDisplay.OK,
-                    m_okText = "Claim",
+                    m_okText = receipts.Count > 0 ? "Open Vault" : "Continue",
                     m_responseCallback = (_, __) => {
-                        rewardPopupOpen = false;
-                        try { profile.MarkRunRewardsShown(definition, ids); }
-                        catch (Exception error) { log?.LogWarning("DUELS mark rewards shown failed: " + error.Message); }
+                        if (receipts.Count > 0)
+                            OpenDuelsRewardChest(profile, run, receipts, ids, header, wins + "-" + losses);
+                        else
+                            FinishDuelsRunEnd(profile, run, ids);
                     },
                 });
                 return;
@@ -1532,6 +1539,83 @@ internal static class NativeDuelsMode
             return true;
         }
         catch { return false; }
+    }
+
+    private static void FinishDuelsRunEnd(LocalProfile profile, RunState run, List<string> receiptIds)
+    {
+        activeChestBone = null;
+        rewardPopupOpen = false;
+        try
+        {
+            if (receiptIds != null && receiptIds.Count > 0)
+                profile.MarkRunRewardsShown(definition, receiptIds);
+        }
+        catch (Exception error) { log?.LogWarning("DUELS mark rewards shown failed: " + error.Message); }
+        try
+        {
+            if (run != null && run.Status != RunStatus.Active && !run.RunEndSeen)
+                profile.MarkRunEndSeen(engine);
+        }
+        catch (Exception error) { log?.LogWarning("DUELS mark run end seen failed: " + error.Message); }
+        try { NativeCrafting.RefreshProfileDust(profile); } catch { }
+        Open(showLobby: true);
+    }
+
+    private static void OpenDuelsRewardChest(LocalProfile profile, RunState run, IReadOnlyList<LocalRunRewardReceipt> receipts,
+        List<string> receiptIds, string title, string record)
+    {
+        int gold = receipts.Sum(r => r.Gold);
+        int dust = receipts.Sum(r => r.Dust);
+        int packs = receipts.Sum(r => r.PackTypes.Count);
+        void Fallback()
+        {
+            var parts = new List<string>();
+            if (packs > 0) parts.Add(packs + (packs == 1 ? " Card Pack" : " Card Packs"));
+            if (gold > 0) parts.Add(gold + " Gold");
+            if (dust > 0) parts.Add(dust + " Arcane Dust");
+            string body = "Final record: " + record + "\n\nRewards earned:\n" + string.Join("  •  ", parts);
+            DialogManager.Get()?.ShowUniquePopup(new AlertPopup.PopupInfo {
+                m_id = "SoloStone.Duels.RunEndFallback",
+                m_headerText = title,
+                m_text = body,
+                m_responseDisplay = AlertPopup.ResponseDisplay.OK,
+                m_okText = "Claim",
+                m_responseCallback = (_, __) => FinishDuelsRunEnd(profile, run, receiptIds),
+            });
+        }
+        try
+        {
+            var items = new List<RewardData>();
+            if (gold > 0) items.Add(new GoldRewardData(gold));
+            if (dust > 0) items.Add(new ArcaneDustRewardData(dust));
+            foreach (var group in receipts.SelectMany(r => r.PackTypes).GroupBy(type => type, StringComparer.Ordinal))
+            {
+                int booster = FairPackRules.NativeBoosterId(group.Key);
+                if (!NativeRewardUI.BoosterActorAvailable(booster))
+                    throw new InvalidOperationException("Native booster reward actor unavailable for " + group.Key);
+                items.Add(new BoosterPackRewardData(booster, group.Count()));
+            }
+            var popups = PopupDisplayManager.Get();
+            var bones = popups?.RewardPopups == null ? null
+                : AccessTools.Property(typeof(RewardPopups), "ChestBones")?.GetValue(popups.RewardPopups) as PopupDisplayManagerBones;
+            var bone = bones == null ? null
+                : (bones.m_rewardChestBone_DungeonCrawl ?? bones.m_rewardChestBone_Box ?? bones.m_rewardChestBone_PlayMode);
+            if (items.Count == 0 || bone == null || RewardBoxesDisplay.Get() != null)
+            {
+                log?.LogWarning("DUELS chest unavailable (items=" + items.Count + " bone=" + (bone != null) + "); using popup fallback");
+                Fallback();
+                return;
+            }
+            activeChestBone = bone;
+            RewardUtils.ShowQuestChestReward(title, "Final record: " + record, items, bone,
+                () => FinishDuelsRunEnd(profile, run, receiptIds));
+        }
+        catch (Exception error)
+        {
+            activeChestBone = null;
+            log?.LogWarning("DUELS chest display failed: " + error.Message);
+            Fallback();
+        }
     }
 
     private static bool BeforeRewardSelected(AdventureDungeonCrawlDisplay __instance, AdventureDungeonCrawlRewardOption.OptionData optionData)

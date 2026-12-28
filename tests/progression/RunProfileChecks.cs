@@ -1799,8 +1799,9 @@ internal static class RunProfileChecks
                     else
                     {
                         var receipt = profile.UnshownRunRewards(def).Single();
-                        Check(run.Status == RunStatus.Lost && receipt.BossesDefeated == 0 && receipt.Status == "Lost",
-                            "Heroic Duels 3rd interrupted loss ends run as Lost and pays 0-win Heroic recovery receipt");
+                        Check(run.Status == RunStatus.Lost && receipt.BossesDefeated == 0 && receipt.Status == "Lost"
+                            && receipt.Heroic && receipt.Losses == 3,
+                            "Heroic Duels 3rd interrupted loss ends run as Lost and pays 0-win Heroic recovery receipt with Heroic/Losses");
                     }
                 }
             }

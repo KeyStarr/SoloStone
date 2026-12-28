@@ -93,7 +93,8 @@ internal static class NativeDuelsVaultUI
         bool shouldShow = NativeDuelsMode.IsDuelsAdventureActive
             && !NativeDuelsMode.IsOpening
             && run != null
-            && ((run.Status == RunStatus.Active && run.Offer == null) || run.Status == RunStatus.Won || run.Status == RunStatus.Lost)
+            && ((run.Status == RunStatus.Active && run.Offer == null)
+                || (run.Status != RunStatus.Active && !run.RunEndSeen))
             && SceneMgr.IsInitialized()
             && SceneMgr.Get().GetMode() == SceneMgr.Mode.ADVENTURE
             && !SceneMgr.Get().IsTransitionNowOrPending();

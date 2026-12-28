@@ -1215,7 +1215,7 @@ internal static class NativeRewardUI
     {
         // Escape invokes navigation directly, bypassing Done's fade and completion callback.
         // On the last page use the same idempotent fade for both dismissal paths.
-        if (RewardBoxesDisplay.Get() == __instance && NativeCashInRank.ShowingSeasonBoxes)
+        if (RewardBoxesDisplay.Get() == __instance && (NativeCashInRank.ShowingSeasonBoxes || NativeDuelsMode.ShowingDuelsChest))
         {
             Required(typeof(RewardBoxesDisplay), "FadeFullscreenEffectsOut").Invoke(__instance, null);
             return true;

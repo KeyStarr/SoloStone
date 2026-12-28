@@ -598,6 +598,10 @@ public sealed class LocalRunRewardReceipt
     public List<string> PackTypes = new List<string>();
     public bool Shown;
     public bool ShouldSerializeShown() => Shown;
+    public bool Heroic;
+    public bool ShouldSerializeHeroic() => Heroic;
+    public int Losses;
+    public bool ShouldSerializeLosses() => Losses != 0;
 }
 
 public sealed class LocalRunClassWins
@@ -2885,6 +2889,7 @@ public sealed partial class LocalProfile : IDisposable
                     && receipt.BossesDefeated >= (isDuels ? 0 : 1) && receipt.BossesDefeated <= 99 && receipt.TableVersion > 0
                     && GrindTiers.IsKnown(receipt.GrindTier)
                     && receipt.Gold >= 0 && receipt.Dust >= 0 && receipt.Gold <= LocalProfile.MaximumRunRewardAmount && receipt.Dust <= LocalProfile.MaximumRunRewardAmount
+                    && receipt.Losses >= 0 && receipt.Losses <= 99
                     && receipt.PackTypes != null && receipt.PackTypes.Count <= 16
                     && receipt.PackTypes.All(pack => !string.IsNullOrEmpty(pack) && pack.Length <= 64), slot.Definition + " run reward receipt");
             var run = slot.Run;
@@ -3485,7 +3490,8 @@ public sealed partial class LocalProfile : IDisposable
     private static LocalRunRewardReceipt Copy(LocalRunRewardReceipt receipt) => receipt == null ? null : new LocalRunRewardReceipt {
         Id = receipt.Id, Definition = receipt.Definition, Class = receipt.Class, Status = receipt.Status,
         BossesDefeated = receipt.BossesDefeated, TableVersion = receipt.TableVersion, GrindTier = receipt.GrindTier,
-        Gold = receipt.Gold, Dust = receipt.Dust, PackTypes = receipt.PackTypes?.ToList(), Shown = receipt.Shown
+        Gold = receipt.Gold, Dust = receipt.Dust, PackTypes = receipt.PackTypes?.ToList(), Shown = receipt.Shown,
+        Heroic = receipt.Heroic, Losses = receipt.Losses
     };
     private static LocalRunRecord Copy(LocalRunRecord run) => run == null ? null : new LocalRunRecord {
         DefinitionVersion = run.DefinitionVersion, ChapterId = run.ChapterId, Class = run.Class, Hero = run.Hero, Seed = run.Seed, Step = run.Step, Status = run.Status,
