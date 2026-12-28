@@ -90,7 +90,13 @@ jobs:
 
   macos-launcher:
     needs: classify
-    if: needs.classify.outputs.mode == 'full'
+    # Non-blocking on pull requests: macos-latest queues are slow and can be
+    # abandoned before a runner picks the job up, and the `launcher` and
+    # `launcher-macos` suites already run on Ubuntu (shard 2). Only this
+    # real-host build of SoloStone.Launcher.Mac is macOS-only, and it is a
+    # pre-release gate, so it runs on pushes to main (after a squash merge,
+    # before tagging a release) and on manual dispatch, not on pull requests.
+    if: needs.classify.outputs.mode == 'full' && github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -159,12 +165,19 @@ jobs:
           MACOS_RESULT: ${{ needs.macos-launcher.result }}
           SHARD_RESULT: ${{ needs.shard.result }}
           MANIFEST_RESULT: ${{ needs.verify-manifest.result }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -eu
           test "$CLASSIFY_RESULT" = "success" || { echo "::error::classify job did not succeed ($CLASSIFY_RESULT)"; exit 1; }
           if [ "$MODE" = "full" ]; then
             test "$SHARD_RESULT" = "success" || { echo "::error::shard matrix did not succeed ($SHARD_RESULT)"; exit 1; }
-            test "$MACOS_RESULT" = "success" || { echo "::error::macOS launcher checks did not succeed ($MACOS_RESULT)"; exit 1; }
+            if [ "$EVENT_NAME" = "pull_request" ]; then
+              # macos-launcher is skipped on pull requests (see its `if:`);
+              # anything else means that skip did not apply.
+              test "$MACOS_RESULT" = "skipped" || { echo "::error::macos-launcher should be skipped on pull requests, got ($MACOS_RESULT)"; exit 1; }
+            else
+              test "$MACOS_RESULT" = "success" || { echo "::error::macOS launcher checks did not succeed ($MACOS_RESULT)"; exit 1; }
+            fi
           elif [ "$MODE" != "docs-or-manifest" ]; then
             echo "::error::unexpected classify mode '$MODE'"
             exit 1
