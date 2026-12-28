@@ -1958,10 +1958,33 @@ internal static class RunProfileChecks
         });
         using (var stale = new LocalProfile(staleRunPath))
         {
+            Reject(() => stale.BeginHeroicDuelsDraft(engine, 55),
+                "BeginHeroicDuelsDraft refuses when stored run requires a newer adventure definition");
             Reject(() => stale.SavePendingDuelsDraft(engine, false, "MAGE",
                 def.Classes.Single(c => c.Class == "MAGE").Hero, "CS2_034", "CS2_023", new[] { "CS2_024" }),
-                "SavePendingDuelsDraft refuses when stored run has Status=Active even with mismatched DefinitionVersion");
+                "SavePendingDuelsDraft refuses when stored run requires a newer adventure definition");
             Check(!stale.HasPendingDuelsDraft(def), "HasPendingDuelsDraft is false while stored run has Status=Active");
+        }
+
+        string obsoleteRunPath = Variant("draft-obsolete-active-run", d => {
+            var slot = d.Runs.Single(s => s.Definition == "duels-prof");
+            slot.PendingDuelsDraft = null;
+            slot.FightId = null;
+            slot.PendingHeroic = true;
+            slot.PendingHeroicHeroes = new List<string> { def.Classes.Single(c => c.Class == "MAGE").Hero };
+            slot.Run = new LocalRunRecord {
+                DefinitionVersion = def.Version, Class = "OBSOLETE_CLASS", Hero = "OLD_HERO", Status = "Active", NextDeckSlotId = 1
+            };
+        });
+        using (var obsolete = new LocalProfile(obsoleteRunPath))
+        {
+            obsolete.SavePendingDuelsDraft(engine, true, "MAGE",
+                def.Classes.Single(c => c.Class == "MAGE").Hero, "CS2_034", "CS2_023", new[] { "CS2_024" });
+        }
+        using (var obsoleteReloaded = new LocalProfile(obsoleteRunPath))
+        {
+            Check(obsoleteReloaded.HasPendingDuelsDraft(def) && obsoleteReloaded.HasPendingHeroicDuels(def),
+                "SavePendingDuelsDraft clears non-protected stale active run atomically while preserving paid Heroic entry");
         }
     }
 }

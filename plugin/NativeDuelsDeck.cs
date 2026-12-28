@@ -32,6 +32,8 @@ internal static class NativeDuelsDeck
     private static string activeSignature;
     private static HashSet<string> eligibleCards;
     private static List<string> pendingInitialCards;
+    private static HashSet<string> restoredCardSnapshot;
+    private static int restoreSkippedCount;
     private static int[] legalSetIds = Array.Empty<int>();
     private static int requiredDeckSize = 15;
     private static bool craftingProtectionReady;
@@ -174,6 +176,8 @@ internal static class NativeDuelsDeck
         requiredDeckSize = startingDeckSize > 0 ? startingDeckSize : 15;
         eligibleCards = new HashSet<string>(legalCardIds ?? Enumerable.Empty<string>(), StringComparer.Ordinal);
         pendingInitialCards = initialCards == null ? null : initialCards.Where(id => !string.IsNullOrEmpty(id)).Distinct(StringComparer.Ordinal).ToList();
+        restoredCardSnapshot = null;
+        restoreSkippedCount = 0;
         legalSetIds = (seasonSets ?? Enumerable.Empty<int>()).Distinct().ToArray();
         onConfirmed = confirmRun;
         onAfterConfirm = afterConfirm;
@@ -229,6 +233,8 @@ internal static class NativeDuelsDeck
         activeDeck = null;
         eligibleCards = null;
         pendingInitialCards = null;
+        restoredCardSnapshot = null;
+        restoreSkippedCount = 0;
         onConfirmed = null;
         onAfterConfirm = null;
         onSaveDraft = null;
@@ -253,10 +259,21 @@ internal static class NativeDuelsDeck
     {
         Func<IReadOnlyList<string>, bool> save = onSaveDraft;
         Action exit = onAfterPause;
+        var currentCards = cards ?? new List<string>();
+        bool preserveUneditedPartialRestore = restoreSkippedCount > 0
+            && restoredCardSnapshot != null
+            && currentCards.Count == restoredCardSnapshot.Count
+            && currentCards.All(restoredCardSnapshot.Contains);
+        if (preserveUneditedPartialRestore)
+        {
+            Close();
+            if (requireSave) exit?.Invoke();
+            return true;
+        }
         bool saved = true;
         if (save != null)
         {
-            try { saved = save(cards ?? new List<string>()); }
+            try { saved = save(currentCards); }
             catch (Exception error)
             {
                 log?.LogError("DUELS deck: save draft threw: " + error.Message);
@@ -322,18 +339,30 @@ internal static class NativeDuelsDeck
                 if (!string.IsNullOrEmpty(activeSignature))
                     d.AddDeckCard(activeSignature, TAG_PREMIUM.NORMAL, allowInvalid: true);
             }
+            restoreSkippedCount = 0;
+            restoredCardSnapshot = null;
             if (pendingInitialCards != null)
             {
                 int added = 0;
                 foreach (string cardId in pendingInitialCards)
                 {
-                    if (added >= requiredDeckSize) break;
-                    if (string.IsNullOrEmpty(cardId) || cardId == activeSignature || !eligibleCards.Contains(cardId)) continue;
-                    if (deck.AddDeckCard(cardId, TAG_PREMIUM.NORMAL, allowInvalid: true))
+                    if (string.IsNullOrEmpty(cardId) || cardId == activeSignature) continue;
+                    if (added >= requiredDeckSize || !eligibleCards.Contains(cardId)
+                        || !deck.AddDeckCard(cardId, TAG_PREMIUM.NORMAL, allowInvalid: true))
                     {
-                        baseDeck.AddDeckCard(cardId, TAG_PREMIUM.NORMAL, allowInvalid: true);
-                        added++;
+                        restoreSkippedCount++;
+                        continue;
                     }
+                    baseDeck.AddDeckCard(cardId, TAG_PREMIUM.NORMAL, allowInvalid: true);
+                    added++;
+                }
+                if (restoreSkippedCount > 0)
+                {
+                    restoredCardSnapshot = new HashSet<string>(CollectCards(deck), StringComparer.Ordinal);
+                    log?.LogWarning("DUELS deck: skipped " + restoreSkippedCount + " saved card(s) on resume");
+                    UIStatus.Get()?.AddInfo(restoreSkippedCount == 1
+                        ? "1 saved card could not be restored. Edit your deck to update the saved draft."
+                        : restoreSkippedCount + " saved cards could not be restored. Edit your deck to update the saved draft.");
                 }
             }
             PutDeckMap(cm, "m_decks", deck);

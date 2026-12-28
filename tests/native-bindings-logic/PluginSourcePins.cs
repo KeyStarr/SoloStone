@@ -802,10 +802,11 @@ internal static class PluginSourcePins
             || !backOut.Contains("Navigation.PushUnique(openedTray.OnBackOutOfContainerContents);", StringComparison.Ordinal))
             failures.Add("Duels deckbuilder Back must abort before open and re-push navigation on failed draft save");
         string pause = Body(deck, "private static bool TryPauseAndClose(");
-        int saveAt = pause.IndexOf("save(cards", StringComparison.Ordinal);
-        int closeAt = pause.IndexOf("Close();", StringComparison.Ordinal);
-        if (saveAt < 0 || closeAt <= saveAt || !pause.Contains("if (requireSave && !saved) return false;", StringComparison.Ordinal))
-            failures.Add("Duels deckbuilder must save draft before closing and keep editor open on save failure");
+        int saveAt = pause.IndexOf("save(currentCards", StringComparison.Ordinal);
+        int closeAt = saveAt < 0 ? -1 : pause.IndexOf("Close();", saveAt, StringComparison.Ordinal);
+        if (saveAt < 0 || closeAt <= saveAt || !pause.Contains("if (requireSave && !saved) return false;", StringComparison.Ordinal)
+            || !pause.Contains("preserveUneditedPartialRestore", StringComparison.Ordinal))
+            failures.Add("Duels deckbuilder must save draft before closing, keep editor open on save failure, and preserve unedited partial restores");
         if (!Body(deck, "internal static void Open(").Contains("if (!craftingProtectionReady)", StringComparison.Ordinal)
             || !deck.Contains("\"MassDisenchant\"", StringComparison.Ordinal)
             || !deck.Contains("craftingProtectionReady = trayGuardsOk && cardGuardsOk;", StringComparison.Ordinal))

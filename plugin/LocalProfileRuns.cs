@@ -429,8 +429,15 @@ public sealed partial class LocalProfile
     {
         RequireIdle(next);
         LocalRunSlot slot = Slot(next, engine.Definition, true);
-        if (slot.Run != null && slot.Run.Status == "Active")
+        RunState current = slot.Run == null ? null : Usable(engine.Definition, slot);
+        if (current != null && current.Status == RunStatus.Active)
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
+        if (slot.Run != null && slot.Run.Status == "Active")
+        {
+            if (ProtectsStoredRun(engine.Definition, slot.Run) || slot.FightId != null)
+                throw new InvalidOperationException("The saved run requires a different adventure definition.");
+            slot.Run = null;
+        }
         if (string.IsNullOrWhiteSpace(cls) || string.IsNullOrWhiteSpace(hero)
             || string.IsNullOrWhiteSpace(heroPower) || string.IsNullOrWhiteSpace(signatureTreasure))
             throw new InvalidOperationException("Incomplete Duels draft loadout.");
@@ -480,6 +487,8 @@ public sealed partial class LocalProfile
     {
         RequireIdle(next);
         LocalRunSlot slot = Slot(next, engine.Definition, true);
+        if (ProtectsStoredRun(engine.Definition, slot.Run))
+            throw new InvalidOperationException("The saved run requires a different adventure definition.");
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot);
         if (current != null && current.Status == RunStatus.Active)
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
@@ -516,6 +525,8 @@ public sealed partial class LocalProfile
     {
         RequireIdle(next);
         LocalRunSlot slot = Slot(next, engine.Definition, true);
+        if (ProtectsStoredRun(engine.Definition, slot.Run))
+            throw new InvalidOperationException("The saved run requires a different adventure definition.");
         RunState current = slot.Run == null ? null : Usable(engine.Definition, slot);
         if (current != null && current.Status == RunStatus.Active)
             throw new InvalidOperationException("A run of " + engine.Definition.Id + " is already active.");
