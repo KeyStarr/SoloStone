@@ -119,6 +119,21 @@ internal static class BossBrawlChecks
             }
         }
 
+        // V35 -> V36 upgrade compatibility check.
+        Check(LocalProfile.IsSupportedVersion(35) && LocalProfile.SaveVersion >= 36,
+            "V35 saves must remain supported for upgrade to V36");
+        string v35Path = Path.Combine(root, "boss-brawl-v35.xml");
+        using (var seeded = new LocalProfile(v35Path))
+            seeded.RecordBossBrawlWin(BossBrawlAchievements.DarkWanderer2017Variant, secretLevel: false, debug: false);
+        var v35Doc = System.Xml.Linq.XDocument.Load(v35Path);
+        v35Doc.Root.Element("Version").Value = "35";
+        v35Doc.Save(v35Path);
+        using (var upgraded = new LocalProfile(v35Path))
+            Check(upgraded.OwnsCardBack(65), "V35 profile must upgrade cleanly to V36 without losing Card Back 65");
+        Check(File.Exists(v35Path + ".v35.bak")
+            && System.Xml.Linq.XDocument.Load(v35Path).Root.Element("Version").Value == LocalProfile.SaveVersion.ToString(),
+            "V35 upgrade must write .v35.bak backup and persist current schema version");
+
         Console.WriteLine("PASS BossBrawlChecks (2017 & 2023 catalog, banlist, checkpoints, feats, Card Backs 65/379, Cow King & Diablo skins, reload)");
     }
 }
