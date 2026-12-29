@@ -41,6 +41,7 @@ internal static class BlackrockCrashProof
         var h2 = Cards.FromId(p2Hero);
         var game = new Game(new GameConfig
         {
+            RandomSeed = 42,
             StartPlayer = 1,
             Player1HeroClass = h1.Class == CardClass.INVALID ? CardClass.NEUTRAL : h1.Class,
             Player1HeroCard = h1,

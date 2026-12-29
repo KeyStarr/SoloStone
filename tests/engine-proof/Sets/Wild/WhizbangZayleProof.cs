@@ -607,7 +607,8 @@ internal static class WhizbangZayleProof
             PoolFormat = GenerationFormat.Wild,
             StartPlayer = 1,
             SkipMulligan = true,
-            Logging = false
+            Logging = false,
+            RandomSeed = 42
         });
         g.StartGame();
         g.Player1.BaseMana = 10;

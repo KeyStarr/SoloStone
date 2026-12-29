@@ -42,7 +42,7 @@ internal static class MonsterHuntRounds2To3Proof
                 Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
                 Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
                 Player1Loadout = new[] { "LOOTA_804" },
-                StartPlayer = 1, SkipCoin = false, SkipMulligan = skipMulligan, Shuffle = false, History = true,
+                StartPlayer = 1, SkipCoin = false, SkipMulligan = skipMulligan, Shuffle = false, History = true, RandomSeed = 42,
             });
             opening.StartGame();
             if (!skipMulligan)

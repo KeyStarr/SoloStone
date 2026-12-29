@@ -249,6 +249,11 @@ comparison and a `SKIPPED n x ...` total at the end. The comparisons that need t
 hero powers) are skipped in `engine-proof` even when the export is there, and run in `engine-proof-client`. Nothing is skipped silently. The client half builds with
 `-p:ClientTransport=true`, which defines `CLIENT_TRANSPORT`, adds the client's libraries and links the plugin's native match.
 
+### Writing deterministic engine proofs
+
+- Always pass `RandomSeed` in every `new GameConfig { ... }` under `tests/engine-proof/` (enforced in CI by `SeededGameConfigSourceCheck`).
+- When asserting cards added to hand by random or spell-generating effects, diff entities by identity (`var before = hand.ToHashSet(); var added = hand.Where(c => !before.Contains(c));`) rather than `Skip(handBefore)` or `Last()`: Shatter spells split into two halves (tagged `(GameTag)4240 == 1`) inserted at opposite ends of the hand (`index 0` and the end).
+
 ### Wild card proofs
 
 The full engine proof run includes the Wild card groups. Run them alone with `--wild-sets-only`

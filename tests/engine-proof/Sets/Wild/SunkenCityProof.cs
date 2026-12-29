@@ -73,6 +73,7 @@ internal static class SunkenCityProof
     {
         var game = new Game(new GameConfig
         {
+            RandomSeed = 42,
             StartPlayer = 1,
             Player1HeroClass = p1,
             Player2HeroClass = p2,
@@ -937,6 +938,7 @@ internal static class SunkenCityProof
         // 11. Pass 2 — Immolate (TID_718) works with History=false and scopes each countdown to its own cast.
         var gNoHist = new Game(new GameConfig
         {
+            RandomSeed = 42,
             StartPlayer = 1, Player1HeroClass = CardClass.WARLOCK, Player2HeroClass = CardClass.MAGE,
             FillDecks = false, Shuffle = false, History = false,
             Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),

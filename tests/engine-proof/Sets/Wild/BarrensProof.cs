@@ -175,13 +175,15 @@ internal static class BarrensProof
         {
             var g = NewGame(p1: CardClass.MAGE);
             var peon = Summon(g.Player1, "BAR_022");
-            int handBefore = g.Player1.HandZone.Count;
+            var before = g.Player1.HandZone.ToHashSet();
             peon.TakeDamage(g.Player2.Hero, 1);
             g.DeathProcessingAndAuraUpdate();
-            // A Shatter spell (e.g. CATA_489 Arcane Flow) splits into two halves on entry to hand.
-            Check(g.Player1.HandZone.Count >= handBefore + 1 && g.Player1.HandZone.Count <= handBefore + 2,
-                $"BAR_022 adds class spell to hand (before={handBefore}, after={g.Player1.HandZone.Count})");
-            Check(g.Player1.HandZone.Skip(handBefore).All(c => c.Card.Type == CardType.SPELL), "BAR_022 added card is spell");
+            // A Shatter spell (e.g. CATA_489 Arcane Flow) splits into two halves (tag 4240) at opposite hand edges.
+            var added = g.Player1.HandZone.Where(c => !before.Contains(c)).ToArray();
+            Check(g.Player1.HandZone.Count == before.Count + added.Length
+                && (added.Length == 1 || (added.Length == 2 && added.All(c => c.Card[(GameTag)4240] == 1))),
+                $"BAR_022 adds 1 class spell (or 2 Shatter halves) to hand (before={before.Count}, after={g.Player1.HandZone.Count})");
+            Check(added.All(c => c.Card.Type == CardType.SPELL), "BAR_022 added card is spell");
         }
         // BAR_024 Oasis Thrasher
         {

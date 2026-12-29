@@ -116,7 +116,7 @@ internal static class MonsterHuntRound1Proof
             Player1HeroClass = CardClass.WARRIOR, Player2HeroCard = Cards.FromId(boss),
             Player1Deck = Deck(Enumerable.Repeat("CS2_182", 12)), Player2Deck = Deck(Enumerable.Repeat("CS2_029", 12)),
             Player1StartingBoard = new[] { "DS1_178" }, Player2StartingBoard = board, Player2StartingHand = hand,
-            StartPlayer = 2, SkipCoin = true, Shuffle = false, History = true,
+            StartPlayer = 2, SkipCoin = true, Shuffle = false, History = true, RandomSeed = 42,
         });
         game.StartGame();
         return game;

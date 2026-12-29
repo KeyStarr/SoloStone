@@ -111,7 +111,7 @@ internal static class MonsterHuntFinalsProof
             Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
             Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 15).ToList(),
             Player1Loadout = new[] { "GILA_911" },
-            StartPlayer = 2, SkipMulligan = true, Shuffle = false, History = true,
+            StartPlayer = 2, SkipMulligan = true, Shuffle = false, History = true, RandomSeed = 42,
         };
         var game = new Game(config);
         game.StartGame();

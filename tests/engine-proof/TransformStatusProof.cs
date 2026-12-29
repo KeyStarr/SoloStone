@@ -15,7 +15,7 @@ internal static class TransformStatusProof
         {
             var filler = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList();
             var g = new Game(new GameConfig { StartPlayer = 1, Shuffle = false, SkipMulligan = true,
-                History = history, Player1Deck = filler, Player2Deck = filler });
+                History = history, Player1Deck = filler, Player2Deck = filler, RandomSeed = 42 });
             g.StartGame();
             var player = g.CurrentPlayer;
             Summon(player, "CS2_231");

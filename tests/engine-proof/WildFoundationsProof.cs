@@ -50,6 +50,7 @@ internal static class WildFoundationsProof
     {
         var game = new Game(new GameConfig
         {
+            RandomSeed = 42,
             StartPlayer = 1,
             Player1HeroClass = CardClass.WARRIOR,
             Player2HeroClass = CardClass.MAGE,

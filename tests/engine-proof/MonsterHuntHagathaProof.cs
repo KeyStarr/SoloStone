@@ -23,7 +23,7 @@ internal static class MonsterHuntHagathaProof
             Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 12).ToList(),
             Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 40).ToList(),
             Player1StartingBoard = new[] { "CS2_182" }, Player2StartingBoard = new[] { "CS2_182" },
-            StartPlayer = 1, SkipCoin = true, SkipMulligan = true, Shuffle = false, History = true,
+            StartPlayer = 1, SkipCoin = true, SkipMulligan = true, Shuffle = false, History = true, RandomSeed = 42,
         });
         game.StartGame();
         Check(game.Player1.Hero.BaseHealth == 30 && game.Player2.Hero.Health == 100
