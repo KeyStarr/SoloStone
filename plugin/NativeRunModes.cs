@@ -1171,6 +1171,9 @@ internal static class NativeRunModes
             removals = SabberStoneCore.Actions.RunDeckRules.RemovedPassives(match.Game.Player1);
             var mutations = SabberStoneCore.Actions.RunDeckRules.MutationsOf(match.Game.Player1);
             if (mutations.Any(edit => edit.Kind == SabberStoneCore.Actions.RunDeckMutationKind.Escape)) result = RunFightResult.Escaped;
+            bool endedRun = mutations.Any(edit => edit.Kind == SabberStoneCore.Actions.RunDeckMutationKind.EndRun);
+            if (endedRun) result = RunFightResult.Lost;
+            else if (match.ActiveEncounter?.NpcHero == "TB_RoadToNR_Bob") result = RunFightResult.Won;
             edits = SabberStoneCore.Actions.RunDeckRules.EditsOf(match.Game.Player1)
                 .Select(edit => new RunDeckEdit {
                     Kind = edit.Kind switch {
@@ -1181,7 +1184,8 @@ internal static class NativeRunModes
                     },
                     SlotId = edit.Slot, CardId = edit.Card.Id
                 })
-                .Concat(mutations.Where(edit => edit.Kind != SabberStoneCore.Actions.RunDeckMutationKind.Escape)
+                .Concat(mutations.Where(edit => edit.Kind != SabberStoneCore.Actions.RunDeckMutationKind.Escape
+                    && edit.Kind != SabberStoneCore.Actions.RunDeckMutationKind.EndRun)
                 .Select(edit => new RunDeckEdit { Kind = (RunDeckEditKind)Enum.Parse(typeof(RunDeckEditKind), edit.Kind.ToString()),
                     SlotId = edit.SlotId, CardId = edit.CardId, Amount = edit.Amount, IsPassive = edit.IsPassive })).ToList();
             int healthBonus = SabberStoneCore.CardSets.Client.Adventures.SharedAdventure.AdventureTavernRules.StartingHealthBonus(match.Game.Player1);

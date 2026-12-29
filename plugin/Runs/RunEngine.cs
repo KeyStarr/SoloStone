@@ -84,7 +84,7 @@ public sealed class RunEngine
         var state = new RunState {
             Definition = Definition.Id, DefinitionVersion = Definition.Version, ChapterId = chapterId, Class = cls, Hero = resolvedHero, Seed = seed,
             Status = RunStatus.Active, Difficulty = Difficulty, StarterDeckId = loadout?.StarterDeckId,
-            SelectedHeroPowerId = loadout?.HeroPowerId, CurrentHeroPowerId = loadout?.HeroPowerId,
+            SelectedHeroPowerId = loadout?.HeroPowerId ?? start.HeroPower, CurrentHeroPowerId = loadout?.HeroPowerId ?? start.HeroPower,
             SignatureTreasureId = loadout?.SignatureTreasureId,
             CheckpointBossId = progress?.CheckpointBossId, RemainingBossHealth = progress?.RemainingBossHealth,
             UnlockedTreasures = unlockedTreasures?.ToList() ?? new List<string>(),
@@ -370,8 +370,17 @@ public sealed class RunEngine
         {
             RunTavern tavern = Definition.Tavern(state.ChapterId, state.PendingTavernId)
                 ?? throw new InvalidOperationException("Unknown pending tavern.");
+            if (tavern.OnLoss && result == RunFightResult.Lost)
+            {
+                state.Status = RunStatus.Lost;
+                state.LostTo = state.NextBoss;
+                state.PendingTavernId = null;
+                state.TavernFromEscape = false;
+                state.NextBoss = null;
+                return;
+            }
             ApplyEdits(state, edits);
-            if ((!tavern.OnEscape || !Definition.AllowRepeatEscapeTaverns) && !state.CompletedTavernIds.Contains(tavern.Id))
+            if (!tavern.OnLoss && (!tavern.OnEscape || !Definition.AllowRepeatEscapeTaverns) && !state.CompletedTavernIds.Contains(tavern.Id))
                 state.CompletedTavernIds.Add(tavern.Id);
             if (state.TavernFromEscape && tavern.ReplaceBossOnEscape
                 && (!Definition.PreserveCheckpointBossOnEscape || chapter?.Checkpoints(state.NextBoss) != true))
@@ -410,6 +419,13 @@ public sealed class RunEngine
                 return;
             case RunFightResult.Lost:
                 state.Losses++;
+                RunTavern lossTavern = (chapter?.Taverns ?? Definition.Taverns).FirstOrDefault(t => t.OnLoss);
+                if (lossTavern != null)
+                {
+                    state.PendingTavernId = lossTavern.Id;
+                    state.TavernFromEscape = false;
+                    return;
+                }
                 if (state.Losses >= Definition.MaxLosses)
                 {
                     state.Status = RunStatus.Lost;
@@ -428,6 +444,12 @@ public sealed class RunEngine
             case RunFightResult.Won:
                 string defeatedId = state.NextBoss;
                 state.BossesDefeated++;
+                if (state.BossesDefeated == 1)
+                {
+                    string nextPower = Definition.ClassStart(state.Class)?.HeroPowerAfterRound1;
+                    if (!string.IsNullOrEmpty(nextPower) && Admission.CanPlay(nextPower))
+                        state.CurrentHeroPowerId = nextPower;
+                }
                 if (defeatedId != null) state.Defeated.Add(defeatedId);
                 if (defeatedId != null && state.CheckpointBossId == defeatedId)
                 {

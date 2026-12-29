@@ -160,7 +160,13 @@ public sealed class RunAdmission
                     foreach (var start in Definition.Classes)
                         if (!Definition.BossesFor(chapter?.Id, round.Number).Any(b => Bosses.Contains(b.Id) && b.MatchesClass(start.Class)))
                             problems.Add("round " + round.Number + " (" + start.Class + "): no admitted boss");
-                if (chapter == null) continue;
+                if (chapter == null)
+                {
+                    foreach (var tavern in Definition.Taverns)
+                        if (!Bosses.Contains(tavern.HostBossId) || tavern.AlternateHostBossId != null && !Bosses.Contains(tavern.AlternateHostBossId))
+                            problems.Add("tavern " + tavern.Id + ": no admitted host");
+                    continue;
+                }
                 foreach (var tavern in chapter.Taverns)
                     if (!Bosses.Contains(tavern.HostBossId) || tavern.AlternateHostBossId != null && !Bosses.Contains(tavern.AlternateHostBossId)) problems.Add("tavern " + tavern.Id + ": no admitted host");
                 foreach (var loadout in chapter.Loadouts)

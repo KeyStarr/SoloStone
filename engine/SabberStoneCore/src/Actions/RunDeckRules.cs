@@ -9,7 +9,7 @@ using SabberStoneCore.Model.Entities;
 
 namespace SabberStoneCore.Actions
 {
-    public enum RunDeckMutationKind { Add, Remove, Enchant, StartingHealth, HeroPower, NextBossMana, NextBossDraws, BossDamage, Escape }
+    public enum RunDeckMutationKind { Add, Remove, Enchant, StartingHealth, HeroPower, NextBossMana, NextBossDraws, BossDamage, Escape, EndRun }
 
     public sealed class RunDeckMutation
     {

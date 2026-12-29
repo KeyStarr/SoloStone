@@ -1115,7 +1115,8 @@ public sealed partial class LocalProfile
             // An Active run that already defeated every boss of the mode cannot exist (the engine ends the run as Won on
             // the last boss): a corrupted save like that is not continued, so it cannot be retired for a full-clear payout.
             int maxWins = definition.WinTargetFor(state.ChapterId);
-            if (state.Status == RunStatus.Active && (state.BossesDefeated >= maxWins || state.Losses >= definition.MaxLosses)) return null;
+            bool hasLossTavern = (definition.Chapter(state.ChapterId)?.Taverns ?? definition.Taverns).Any(t => t.OnLoss);
+            if (state.Status == RunStatus.Active && (state.BossesDefeated >= maxWins || (!hasLossTavern && state.Losses >= definition.MaxLosses))) return null;
             return state;
         }
         catch (ArgumentException) { return null; }

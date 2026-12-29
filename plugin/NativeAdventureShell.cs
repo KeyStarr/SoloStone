@@ -149,6 +149,7 @@ internal static class NativeAdventureShell
                 SetLocText(data, "COMPLETE_BANNER_TEXT", definition.Client.CompleteBanner);
 
             EnsureScenarioRecord(definition);
+            EnsureWingBossCount(definition);
             EnsureGuestHeroRecords(definition);
             if (hydratedAdventures.Add(definition.Client.Adventure))
                 log?.LogInfo("RUNMODE shell registered adventure=" + definition.Client.Adventure + " (" + definition.Id
@@ -159,15 +160,36 @@ internal static class NativeAdventureShell
 
     private static void EnsureScenarioRecord(RunDefinition definition)
     {
-        if (GameDbf.Scenario.HasRecord(definition.Client.Scenario)) return;
-        var scenario = new ScenarioDbfRecord();
-        scenario.SetID(definition.Client.Scenario);
+        EnsureOneScenario(definition.Client.Scenario, definition, 1);
+        int sort = 2;
+        foreach (RunTavern tavern in definition.Taverns)
+            EnsureOneScenario(tavern.Scenario, definition, sort++);
+    }
+
+    private static void EnsureOneScenario(int scenarioId, RunDefinition definition, int sortOrder)
+    {
+        if (scenarioId <= 0) return;
+        ScenarioDbfRecord scenario = GameDbf.Scenario.GetRecord(scenarioId);
+        if (scenario == null)
+        {
+            scenario = new ScenarioDbfRecord();
+            scenario.SetID(scenarioId);
+            scenario.SetVar("PLAYERS", 2);
+            scenario.SetVar("SORT_ORDER", sortOrder);
+            GameDbf.Scenario.AddRecord(scenario);
+        }
         scenario.SetVar("ADVENTURE_ID", definition.Client.Adventure);
         scenario.SetVar("MODE_ID", definition.Client.Mode);
-        scenario.SetVar("WING_ID", definition.Client.Wing);
-        scenario.SetVar("PLAYERS", 2);
-        scenario.SetVar("SORT_ORDER", 1);
-        GameDbf.Scenario.AddRecord(scenario);
+        if (definition.Client.Wing > 0 && scenario.WingId != definition.Client.Wing)
+            scenario.SetVar("WING_ID", definition.Client.Wing);
+    }
+
+    private static void EnsureWingBossCount(RunDefinition definition)
+    {
+        if (GameDbf.Wing == null || definition.Client.Wing <= 0 || definition.Rounds == null || definition.Rounds.Count == 0) return;
+        WingDbfRecord wing = GameDbf.Wing.GetRecord(definition.Client.Wing);
+        if (wing != null && wing.DungeonCrawlBosses <= 0)
+            wing.SetVar("DUNGEON_CRAWL_BOSSES", definition.Rounds.Count);
     }
 
     // Synthesize GuestHero + AdventureGuestHeroes DBF rows for multi-hero guest-hero brawls (e.g. Blackrock Crash 574
@@ -178,7 +200,41 @@ internal static class NativeAdventureShell
             || !definition.Classes.All(c => !string.IsNullOrEmpty(c.Hero)))
             return;
         if (GameDbf.GuestHero == null || GameDbf.AdventureGuestHeroes == null) return;
-        if (GameDbf.AdventureGuestHeroes.HasRecord(r => r.AdventureId == definition.Client.Adventure)) return;
+        var existingLinks = GameDbf.AdventureGuestHeroes.GetRecords(r => r.AdventureId == definition.Client.Adventure);
+        if (existingLinks.Count > 0)
+        {
+            var expectedDbIds = new HashSet<int>(definition.Classes.Select(c => GameUtils.TranslateCardIdToDbId(c.Hero)).Where(id => id > 0));
+            bool allMatch = existingLinks.Count == expectedDbIds.Count && existingLinks.All(link =>
+            {
+                GuestHeroDbfRecord g = GameDbf.GuestHero.GetRecord(link.GuestHeroId);
+                return g != null && expectedDbIds.Contains(g.CardId);
+            });
+            if (allMatch) return;
+
+            // Reconcile pre-existing guest rows (e.g. Road to Northrend 600 rows 75-78 pointing to Temple Outrun cards)
+            // so the hero picker displays this brawl's actual hero cards and Hero Powers.
+            int remapBase = 1_890_000_000 + definition.Client.Adventure * 100;
+            for (int i = 0; i < existingLinks.Count && i < definition.Classes.Count; i++)
+            {
+                RunClassStart start = definition.Classes[i];
+                int cardDbId = GameUtils.TranslateCardIdToDbId(start.Hero);
+                if (cardDbId <= 0) continue;
+                GuestHeroDbfRecord guest = GameDbf.GuestHero.GetRecord(r => r.CardId == cardDbId);
+                if (guest == null)
+                {
+                    guest = new GuestHeroDbfRecord();
+                    guest.SetID(remapBase + i + 1);
+                    SetLocText(guest, "NAME", GuestHeroName(start) ?? start.Class);
+                    guest.SetVar("CARD_ID", cardDbId);
+                    guest.SetVar("UNLOCK_EVENT", 0);
+                    GameDbf.GuestHero.AddRecord(guest);
+                }
+                existingLinks[i].SetVar("GUEST_HERO_ID", guest.ID);
+                existingLinks[i].SetVar("WING_ID", definition.Client.Wing);
+                existingLinks[i].SetVar("SORT_ORDER", i + 1);
+            }
+            return;
+        }
 
         int idBase = 1_890_000_000 + definition.Client.Adventure * 100;
         int sortOrder = 0;
