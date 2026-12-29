@@ -91,6 +91,7 @@ namespace SabberStoneCore.Actions
                     if (wasFullHealth) continue;
                 }
                 if (SpellDamageRules.PreventsHealing(target)) continue;
+                if (CardSets.Client.WildEffectHooks.PreventsHealing?.Invoke(target) == true) continue;
                 RecordHealing(source,target,Math.Min(target.Damage,heal));
                 ((Character)target).ApplyHeal(source, heal);
             }

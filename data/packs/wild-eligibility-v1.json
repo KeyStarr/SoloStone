@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 10,
+  "currentPoolVersion": 11,
   "boosterId": 714,
   "expansions": [
     {
@@ -2465,6 +2465,43 @@
         "UNG_954",
         "UNG_957",
         "UNG_960"
+      ]
+    },
+    {
+      "poolVersion": 11,
+      "label": "wave-11-leg",
+      "cards": [
+        "LEG_CS3_001",
+        "LEG_CS3_013",
+        "LEG_CS3_015",
+        "LEG_CS3_017",
+        "LEG_CS3_028",
+        "LEG_CS3_031",
+        "LEG_CS3_032",
+        "LEG_CS3_033",
+        "LEG_CS3_034",
+        "LEG_CS3_036",
+        "LEG_CS3_037",
+        "LEG_RLK_034",
+        "LEG_RLK_039",
+        "LEG_RLK_067",
+        "LEG_RLK_071",
+        "LEG_RLK_077",
+        "LEG_RLK_079",
+        "LEG_RLK_082",
+        "LEG_RLK_085",
+        "LEG_RLK_101",
+        "LEG_RLK_115",
+        "LEG_RLK_125",
+        "LEG_RLK_224",
+        "LEG_RLK_226",
+        "LEG_RLK_705",
+        "LEG_RLK_710",
+        "LEG_RLK_715",
+        "LEG_RLK_744",
+        "LEG_RLK_752",
+        "LEG_RLK_753",
+        "LEG_TTN_908"
       ]
     }
   ]

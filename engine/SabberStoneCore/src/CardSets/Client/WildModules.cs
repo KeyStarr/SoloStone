@@ -18,6 +18,9 @@ namespace SabberStoneCore.CardSets.Client
     {
         /// <summary>True while the controller's spells hit Poisonous (Professor Slate, SCH_539).</summary>
         internal static Func<Controller, bool> PoisonousSpells;
+
+        /// <summary>True when a Wild card (Repulsive Gargantuan) forbids healing the given character.</summary>
+        internal static Func<Model.Entities.ICharacter, bool> PreventsHealing;
     }
 
     /// <summary>
@@ -56,6 +59,7 @@ namespace SabberStoneCore.CardSets.Client
 
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
+            Sets.Wild.LegCards.Apply(register);
             Sets.Wild.UldQuests.Apply(register);
             Sets.Wild.UldNeutralCards.Apply(register);
             Sets.Wild.UldHunterCards.Apply(register);
