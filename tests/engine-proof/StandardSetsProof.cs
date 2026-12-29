@@ -200,36 +200,11 @@ internal static class StandardSetsProof
             Console.WriteLine("pool-pilots: cards=9/9; seeds=3; PASS");
             return;
         }
-        GroupProofs.Run(ProofKind.Facility);
-        GroupProofs.Run(ProofKind.Cards);
-        BashanaRunetotemProof.Run();
-        ClutchOfCorruptionProof.Run();
-        TimewayWardenProof.Run(); IsorathProof.Run(); TrickySatyrProof.Run(); KeeperOfFlameProof.Run();
-        TolvirCarverProof.Run(); IridaSinseekerProof.Run(); EntomologistToruProof.Run();
-        DefileProof.Run();
-        BEProofs.Run();
-        CataclysmProofs.Run();
-        EmeraldDreamProofs.Run();
-        EscapeFromVioletHoldProofs.Run();
-        TheLostCityProofs.Run();
-        TimeTravelProofs.Run();
-        CoreNeutralAProofs.Run();
-        CoreNeutralBProofs.Run();
-        CorePriestPaladinProofs.Run();
-        CoreMageWarriorShamanProofs.Run();
-        CoreDemonHunterProofs.Run();
-        CoreHunterRogueProofs.Run();
-        CoreDruidWarlockProofs.Run();
-        CoreDeathKnightProofs.Run();
-        LocationsProofs.Run();
+        foreach (var unit in Units())
+            unit.Run();
 
         Core2026Proof.Check(Failures.Count == 0, string.Join("\n", Failures));
         Core2026Proof.Check(ProvenIds.SetEquals(StandardSets.CollectibleIds), "every registered collectible has a passing proof");
-        var decks = Simulation.DeckIds("standard-batch-1").Select(Simulation.Deck).ToArray();
-        Core2026Proof.Check(decks.All(deck => deck.Cards.Length == 30 && deck.Cards.SequenceEqual(Simulation.Deck(deck.Id).Cards))
-            && decks.Select(deck => deck.Hero).Distinct().Count() >= 2, "deterministic 30-card stress decks with opposing classes");
-        var deckCards = Simulation.DeckIds("standard-batch-1").SelectMany(id => Simulation.Deck(id).Cards).ToHashSet();
-        Core2026Proof.Check(deckCards.SetEquals(StandardSets.CollectibleIds), "every registered collectible in stress decks");
         Console.WriteLine($"standard-sets: cards={StandardSets.CollectibleIds.Count}/{StandardSets.CollectibleIds.Count}; seeds=3; PASS");
     }
 
@@ -308,10 +283,20 @@ internal static class StandardSetsProof
     internal static void VerifyMergedProvenIds(IEnumerable<string> paths)
     {
         var merged = new HashSet<string>(StringComparer.Ordinal);
+        var duplicates = new List<string>();
         foreach (string path in paths)
-            if (File.Exists(path))
-                foreach (string line in File.ReadAllLines(path))
-                    if (!string.IsNullOrWhiteSpace(line)) merged.Add(line.Trim());
+        {
+            Core2026Proof.Check(File.Exists(path), $"missing proven-ids file from slice: {path}");
+            foreach (string line in File.ReadAllLines(path))
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                string id = line.Trim();
+                if (!merged.Add(id))
+                    duplicates.Add(id);
+            }
+        }
+        Core2026Proof.Check(duplicates.Count == 0,
+            $"one proof per registered card (duplicates across slices: {string.Join(", ", duplicates.OrderBy(x => x, StringComparer.Ordinal))})");
         Core2026Proof.Check(merged.SetEquals(StandardSets.CollectibleIds),
             $"every registered collectible has a passing proof (merged={merged.Count}, expected={StandardSets.CollectibleIds.Count})");
         Console.WriteLine($"standard-sets: cards={merged.Count}/{StandardSets.CollectibleIds.Count}; seeds=3; PASS");

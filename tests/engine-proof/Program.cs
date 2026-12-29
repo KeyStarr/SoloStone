@@ -682,37 +682,35 @@ proofs.AddRange(new (string Name, int Weight, Action Run)[]
     ("PinnedReplayRenewSelfTest", 5, PinnedReplayEngineProof.RenewSelfTest),
 });
 
+var allProofs = proofs.Select(p => (p.Name, p.Weight, IsStandardSets: false, p.Run)).ToList();
 if (slice == null && workers == 1)
-    proofs.Add(("StandardSets", 660, () => StandardSetsProof.Run()));
+    allProofs.Add(("StandardSets", 660, true, () => StandardSetsProof.Run()));
 else
-    proofs.AddRange(StandardSetsProof.Units());
+    allProofs.AddRange(StandardSetsProof.Units().Select(u => (u.Name, u.Weight, true, u.Run)));
 
 if (slice == null && workers > 1)
 {
-    int sliceCount = Math.Min(workers, proofs.Count);
+    int sliceCount = Math.Min(workers, allProofs.Count);
     Environment.ExitCode = RunSlicesInParallel(sliceCount, full, afterAdmissionOnly, showTimings);
     return;
 }
 
-var selected = slice is { } s ? SelectSlice(proofs, s.SliceIndex, s.SliceTotal) : proofs;
+var selected = slice is { } s ? SelectSlice(allProofs, s.SliceIndex, s.SliceTotal) : allProofs;
 var timings = showTimings ? new List<(string Name, double Seconds)>() : null;
-// Run non-StandardSets proofs first, then reset StandardSetsProof.ProvenIds before running StandardSets units,
-// matching single-process execution where Core2026Proof runs before StandardSetsProof.Run() clears ProvenIds.
-foreach (var entry in selected.Where(e => !e.Name.StartsWith("Std", StringComparison.Ordinal)))
+// Run non-StandardSets proofs first, then unconditionally reset StandardSetsProof state so earlier proofs
+// (e.g. OfflinePoolAdmissionProof or Core2026Proof) can never leak ProvenIds/Failures into --proven-out.
+foreach (var entry in selected.Where(e => !e.IsStandardSets))
 {
     var sw = showTimings ? Stopwatch.StartNew() : null;
     entry.Run();
     if (sw != null) timings!.Add((entry.Name, sw.Elapsed.TotalSeconds));
 }
-if (selected.Any(e => e.Name.StartsWith("Std", StringComparison.Ordinal)))
+StandardSetsProof.Reset();
+foreach (var entry in selected.Where(e => e.IsStandardSets))
 {
-    StandardSetsProof.Reset();
-    foreach (var entry in selected.Where(e => e.Name.StartsWith("Std", StringComparison.Ordinal)))
-    {
-        var sw = showTimings ? Stopwatch.StartNew() : null;
-        entry.Run();
-        if (sw != null) timings!.Add((entry.Name, sw.Elapsed.TotalSeconds));
-    }
+    var sw = showTimings ? Stopwatch.StartNew() : null;
+    entry.Run();
+    if (sw != null) timings!.Add((entry.Name, sw.Elapsed.TotalSeconds));
 }
 if (!string.IsNullOrEmpty(provenOut))
     StandardSetsProof.WriteProvenIds(provenOut);
@@ -760,10 +758,13 @@ static (int Index, int Total)? ParseSlice(string[] args)
     return null;
 }
 
-static List<(string Name, int Weight, Action Run)> SelectSlice(List<(string Name, int Weight, Action Run)> all, int index, int total)
+static List<(string Name, int Weight, bool IsStandardSets, Action Run)> SelectSlice(
+    List<(string Name, int Weight, bool IsStandardSets, Action Run)> all, int index, int total)
 {
     var loads = new int[total];
-    var buckets = Enumerable.Range(0, total).Select(_ => new List<(int Order, (string Name, int Weight, Action Run) Entry)>()).ToArray();
+    var buckets = Enumerable.Range(0, total)
+        .Select(_ => new List<(int Order, (string Name, int Weight, bool IsStandardSets, Action Run) Entry)>())
+        .ToArray();
     foreach (var item in all.Select((entry, i) => (Order: i, Entry: entry)).OrderByDescending(x => x.Entry.Weight).ThenBy(x => x.Order))
     {
         int best = 0;
@@ -826,6 +827,8 @@ static int RunSlicesInParallel(int total, bool full, bool afterAdmissionOnly, bo
 
         Task.WaitAll(tasks);
         int failed = 0;
+        var skipNotices = new HashSet<string>(StringComparer.Ordinal);
+        var skippedTotals = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var t in tasks.Select(x => x.Result).OrderBy(x => x.Index))
         {
             if (t.ExitCode != 0)
@@ -834,16 +837,45 @@ static int RunSlicesInParallel(int total, bool full, bool afterAdmissionOnly, bo
                 Console.Error.WriteLine($"=== FAIL engine-proof slice {t.Index}/{total} (exit {t.ExitCode}, {t.Seconds:F1}s) ===");
                 if (!string.IsNullOrEmpty(t.Stdout)) Console.Error.WriteLine(t.Stdout);
                 if (!string.IsNullOrEmpty(t.Stderr)) Console.Error.WriteLine(t.Stderr);
+                continue;
             }
-            else if (showTimings)
+            var lines = t.Stdout.Split('\n');
+            foreach (var raw in lines)
+            {
+                string line = raw.TrimEnd('\r');
+                if (line.StartsWith("SKIP ", StringComparison.Ordinal))
+                {
+                    skipNotices.Add(line);
+                }
+                else if (line.StartsWith("SKIPPED ", StringComparison.Ordinal))
+                {
+                    const string sep = " x ";
+                    string rest = line.Substring("SKIPPED ".Length);
+                    int sepIdx = rest.IndexOf(sep, StringComparison.Ordinal);
+                    if (sepIdx > 0 && int.TryParse(rest.Substring(0, sepIdx), out int count))
+                    {
+                        string what = rest.Substring(sepIdx + sep.Length);
+                        skippedTotals[what] = skippedTotals.GetValueOrDefault(what) + count;
+                    }
+                    else
+                    {
+                        skipNotices.Add(line);
+                    }
+                }
+            }
+            if (showTimings)
             {
                 Console.WriteLine($"=== slice {t.Index}/{total} ({t.Seconds:F1}s) ===");
-                foreach (var line in t.Stdout.Split('\n').Where(l => l.Contains("--- Top") || l.StartsWith("  ")))
+                foreach (var line in lines.Where(l => l.Contains("--- Top") || l.StartsWith("  ")))
                     Console.WriteLine(line.TrimEnd());
             }
         }
         if (failed > 0) return 1;
         StandardSetsProof.VerifyMergedProvenIds(provenPaths);
+        foreach (var notice in skipNotices.OrderBy(x => x, StringComparer.Ordinal))
+            Console.WriteLine(notice);
+        foreach (var skip in skippedTotals.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            Console.WriteLine($"SKIPPED {skip.Value} x {skip.Key}");
         Console.WriteLine($"engine-proof ({total} slices): PASS");
         return 0;
     }
