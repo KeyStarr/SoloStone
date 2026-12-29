@@ -81,6 +81,7 @@ internal static class BarrensProof
     {
         var game = new Game(new GameConfig
         {
+            RandomSeed = 42,
             StartPlayer = 1,
             Player1HeroClass = p1,
             Player2HeroClass = p2,
@@ -177,8 +178,10 @@ internal static class BarrensProof
             int handBefore = g.Player1.HandZone.Count;
             peon.TakeDamage(g.Player2.Hero, 1);
             g.DeathProcessingAndAuraUpdate();
-            Check(g.Player1.HandZone.Count == handBefore + 1, "BAR_022 adds class spell to hand");
-            Check(g.Player1.HandZone.Last().Card.Type == CardType.SPELL, "BAR_022 added card is spell");
+            // A Shatter spell (e.g. CATA_489 Arcane Flow) splits into two halves on entry to hand.
+            Check(g.Player1.HandZone.Count >= handBefore + 1 && g.Player1.HandZone.Count <= handBefore + 2,
+                $"BAR_022 adds class spell to hand (before={handBefore}, after={g.Player1.HandZone.Count})");
+            Check(g.Player1.HandZone.Skip(handBefore).All(c => c.Card.Type == CardType.SPELL), "BAR_022 added card is spell");
         }
         // BAR_024 Oasis Thrasher
         {
