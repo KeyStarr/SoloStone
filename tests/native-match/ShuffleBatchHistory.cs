@@ -69,7 +69,8 @@ internal static partial class Program
         }
         foreach (string seats in new[] { "human", "bot", "both" })
         {
-            // Start of Game: Chainbreaker Hogger copies every other Legendary (DeckZone.AddGenerated loop).
+            // Start of Game: Chainbreaker Hogger copies every other Legendary (DeckZone.AddGenerated loop). Retail plays his own
+            // effect only and adds the copies without a flight.
             bool human = seats != "bot", npc = seats != "human";
             var (sog, capture) = SogStart(human ? HoggerLegends : Array.Empty<string>(), npc ? HoggerLegends : Array.Empty<string>());
             var prior = sog.Game.IdEntityDic.Values.Select(c => c.Id).ToHashSet();
@@ -84,20 +85,28 @@ internal static partial class Program
                 var copies = player.DeckZone.Where(c => !prior.Contains(c.Id)).ToArray();
                 Check(copies.Length == HoggerLegends.Length - 1 && copies.All(c => c.Card.Rarity == Rarity.LEGENDARY && c.Card.Id != "JAIL_384"),
                     label + " copies each other Legendary");
-                AssertBatchedShuffle(entries, copies, player, hogger.Id, BlockType.TRIGGER, label);
+                AssertSilentDeckCopies(entries, copies, player, hogger.Id, label);
             }
-            Check(entries.Count(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == GeneratedShufflePrefab) == (seats == "both" ? 2 : 1),
-                "Hogger Start of Game/" + seats + " one batch per destination deck");
             AssertShufflePackets(capture, 0, "Hogger Start of Game/" + seats);
             AssertGeneratedShuffleAdmission(capture);
             capture.SerializeAll();
+        }
+        foreach (bool bot in new[] { false, true })
+        {
+            // With no other Legendary there is nothing to add, so the deck does not shuffle.
+            var alone = new[] { "JAIL_384" };
+            var (sog, capture) = SogStart(bot ? Array.Empty<string>() : alone, bot ? alone : Array.Empty<string>());
+            int cards = sog.Game.IdEntityDic.Values.Count(c => c.Zone?.Type is EngineZone.DECK or EngineZone.HAND);
+            SogComplete(sog, capture);
+            Check(sog.Game.IdEntityDic.Values.Count(c => c.Zone?.Type is EngineZone.DECK or EngineZone.HAND) == cards
+                && !WireHistory(capture).Any(e => e.HasShuffleDeck), "Hogger alone adds no card and no shuffle cue/bot=" + bot);
         }
         foreach (bool bot in new[] { false, true })
         foreach (string[] picks in new[] { new[] { "CATA_190t13", "CATA_190t10" }, new[] { "CATA_190t10", "CATA_190t13" } })
             MultiPickEnthrall(bot, picks);
         foreach (bool bot in new[] { false, true }) FeignDeathDoctor(bot);
         foreach (bool bot in new[] { false, true }) { ImpGangStoogeBottom(bot); MeadowstriderBottom(bot); MerchSellerTop(bot); }
-        Console.WriteLine("PASS shuffle batching: Deathwing Enthrall (single and multi-pick), Azshara's Triumph, Feign Death mid-game, Imp Gang Stooge and Meadowstrider bottom inserts, Merch Seller top insert, Chainbreaker Hogger Start of Game, both controllers; one spawn scope per effect, hidden identities");
+        Console.WriteLine("PASS shuffle batching: Deathwing Enthrall (single and multi-pick), Azshara's Triumph, Feign Death mid-game, Imp Gang Stooge and Meadowstrider bottom inserts, Merch Seller top insert, both controllers; one spawn scope per effect, hidden identities; Chainbreaker Hogger copies without a flight");
     }
 
     // Deathwing tier 1: two picks, so a Choice leaves the POWER block open across the packet holding Enthrall's scope.
@@ -302,6 +311,39 @@ internal static partial class Program
         Check(inside.Where(e => e.HasTagChange).All(e => created.Contains(e.TagChange.Entity)
             && (!ids.Contains(e.TagChange.Entity) || e.TagChange.Tag != (int)GameTag.ZONE || e.TagChange.Value == (int)EngineZone.DECK)),
             label + " in-scope tag changes stay on rows created in the scope, inserted cards stay in DECK");
+    }
+
+    // Copies retail adds without a flight: anonymous DECK FULLs directly in the source's own TRIGGER block, no spawn scope and no
+    // TARGET for the source's effect to pick up, then one shuffle cue for the deck.
+    private static void AssertSilentDeckCopies(List<PowerHistoryData> entries, IPlayable[] cards, Controller destination, int causal, string label)
+    {
+        var ids = cards.Select(c => c.Id).ToHashSet();
+        var blocks = new Stack<PowerHistoryStart>();
+        int scopes = 0, created = 0, cues = 0;
+        foreach (var entry in entries)
+        {
+            if (entry.HasPowerStart) blocks.Push(entry.PowerStart);
+            if (entry.HasPowerEnd) blocks.Pop();
+            if (entry.HasSubSpellStart) scopes++;
+            if (entry.HasSubSpellEnd) scopes--;
+            bool causing = blocks.Count > 0 && blocks.Peek().Source == causal && (int)blocks.Peek().Type == (int)BlockType.TRIGGER;
+            if (entry.HasFullEntity && ids.Contains(entry.FullEntity.Entity))
+            {
+                Check(causing && scopes == 0, label + " adds " + entry.FullEntity.Entity + " in its own block, outside any spawn scope");
+                Check(TagValue(entry.FullEntity.Tags, GameTag.ZONE) == (int)EngineZone.DECK, label + " creates the copy in the deck");
+                created++;
+            }
+            if (entry.HasShuffleDeck && entry.ShuffleDeck.PlayerId == destination.PlayerId)
+            {
+                Check(causing && created == cards.Length, label + " shuffles the deck after the last copy");
+                cues++;
+            }
+        }
+        Check(created == cards.Length && cues == 1, label + " one FULL per copy and one shuffle cue: " + created + "/" + cues);
+        Check(!entries.Any(e => e.HasMetaData && (int)e.MetaData.Type == (int)MetaDataType.TARGET && e.MetaData.Info.Any(ids.Contains)),
+            label + " no TARGET aims an effect at a copy");
+        Check(entries.Where(e => ids.Contains(SnapshotEntity(e))).All(e => string.IsNullOrEmpty(SnapshotName(e))
+            && HasOnlyHiddenTags(e.HasFullEntity ? e.FullEntity.Tags : e.ShowEntity.Tags)), label + " copies stay anonymous");
     }
 
     private static void DumpShuffleBatch(string name, List<PowerHistoryData> entries)

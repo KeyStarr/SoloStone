@@ -2,6 +2,7 @@ using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 
@@ -21,10 +22,13 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     int j=g.Random.Next(i,eligible.Length);
                     var swap=eligible[i]; eligible[i]=eligible[j]; eligible[j]=swap;
                 }
+                int added=0;
                 foreach(var other in eligible) {
                     if(c.DeckZone.IsFull) break;
-                    c.DeckZone.AddGenerated(other.Card,s,shuffle:true);
+                    // His own Start of Game effect is the whole show: retail adds the copies without a flight.
+                    if(c.DeckZone.AddGenerated(other.Card,s,shuffle:true,animate:false)!=null) added++;
                 }
+                if(added>0 && g.History) g.PowerHistory.Add(new PowerHistoryShuffleDeck { PlayerId=c.PlayerId });
             },priority:int.MaxValue);
         }
     }

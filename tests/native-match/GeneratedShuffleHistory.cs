@@ -654,7 +654,8 @@ internal static partial class Program
             SogComplete(sog, sogCapture);
             var copies = player.DeckZone.Where(c => !oldIds.Contains(c.Id) && c.Card.Id == "EX1_012").ToArray();
             Check(copies.Length == 1, "Hogger copies eligible legendary");
-            AssertFreshHiddenFlights(SogHistory(sogCapture), copies, 1, "Hogger/bot=" + bot);
+            AssertSilentDeckCopies(SogHistory(sogCapture), copies, player,
+                sog.Game.IdEntityDic.Values.Single(c => c.Card.Id == "JAIL_384").Id, "Hogger/bot=" + bot);
             sogCapture.SerializeAll();
             var (soul, soulCapture) = SogStart(bot ? Array.Empty<string>() : new[] { "CATA_EVENT_110" },
                 bot ? new[] { "CATA_EVENT_110" } : Array.Empty<string>());
@@ -687,7 +688,7 @@ internal static partial class Program
                 "Dragon Soul fresh DECK creations fly as one six-card batch on either viewer");
             soulCapture.SerializeAll();
         }
-        Console.WriteLine("PASS fresh DECK shuffles: Doctor, Greenwing, Hogger, Dragon Soul, Latorvius, Queen Carnassa; both viewers, hidden card flights");
+        Console.WriteLine("PASS fresh DECK shuffles: Doctor, Greenwing, Hogger, Dragon Soul, Latorvius, Queen Carnassa; both viewers, hidden cards");
     }
 
     private static void AssertFreshHiddenFlights(List<PowerHistoryData> entries, IPlayable[] cards, int scopes, string label)
