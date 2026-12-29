@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 #if SOLOSTONE_INSTALLER
 using SoloStone;
 #endif
@@ -17,6 +18,32 @@ internal static class SaveHold
     internal static void Require(string what)
     {
         if (held) throw new InvalidOperationException("Saves are on hold until the client checks pass: " + what);
+    }
+}
+
+// Puts a finished temporary file in place of a save file. An antivirus, an indexer or a backup can hold a file for a moment, and Windows
+// then refuses to replace it. The waits double and add up to about 0.3 s, because some saves run on the main thread. Then the error stands.
+internal static class SaveFile
+{
+    private const int Retries = 5, FirstWaitMilliseconds = 10;
+    internal static Action<int> SwapHook = null;
+
+    internal static void Publish(string temporary, string path, string backup = null)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                SwapHook?.Invoke(attempt);
+                if (File.Exists(path)) File.Replace(temporary, path, backup);
+                else File.Move(temporary, path);
+                return;
+            }
+            catch (Exception error) when (attempt < Retries && File.Exists(temporary)
+                && (error is IOException || error is UnauthorizedAccessException)) { }
+
+            Thread.Sleep(FirstWaitMilliseconds << attempt);
+        }
     }
 }
 

@@ -107,6 +107,8 @@ internal static class BackupChecks
             Test("requests consume before restore and refuse stale hash, mtime or failed consumption", () => StaleRequests(root));
             Test("request explicit/latest success, refusal consumption, IO failure and no throws", () => Requests(root));
             Test("corrupted pre-restore backup fails closed and leaves live profile untouched", () => RestoreCorruptPreRestore(root));
+            Test("a save, a restore and the save list outlast another program holding the file for a moment", () => HeldForAMoment(root));
+            Test("a file that stays held fails the save, keeps the old one and lets the next save through", () => HeldForGood(root));
             Test("dispose timeout keeps profile registered, finalizes once, backs up and releases lease", () => DisposeTimeoutDrain(root));
             Test("quit drain waits through purchase backup enqueue before releasing", () => BackupEnqueueRace(root));
             Test("synchronous purchase holds lease through concurrent Dispose and rejects post-dispose commits", () => SyncDisposeReservation(root));
@@ -121,6 +123,7 @@ internal static class BackupChecks
         {
             LocalProfileBackups.FaultHook = null;
             LocalProfile.CommitFaultHook = null;
+            SaveFile.SwapHook = null;
             LocalProfile.BeforePurchaseBackupHook = null;
             LocalProfile.BeforeCommitBackupHook = null;
             LocalProfile.BeforeStartPurchaseWorkerHook = null;
@@ -318,6 +321,56 @@ internal static class BackupChecks
         }
         finally { LocalProfileBackups.FaultHook = null; }
         Check(File.ReadAllBytes(path).SequenceEqual(liveBefore), "Corrupted pre-restore backup modified live profile bytes");
+    }
+
+    // Holds the file the way an antivirus scan does and lets go before the third try. Only Windows refuses to replace a held
+    // file, so elsewhere the hook refuses the first two tries itself.
+    static void WhileHeld(string path, Action save)
+    {
+        using var scan = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        int last = -1;
+        SaveFile.SwapHook = attempt =>
+        {
+            last = attempt;
+            if (attempt == 2) scan.Dispose();
+            else if (attempt < 2 && !OperatingSystem.IsWindows()) throw new IOException("held");
+        };
+        try { save(); }
+        finally { SaveFile.SwapHook = null; }
+        Check(last == 2, "Save did not finish on the first try after the file was free: " + last);
+    }
+
+    static void HeldForAMoment(string root)
+    {
+        string path = ProfilePath(root, "held-moment"); Seed(path);
+        string id = LocalProfileBackups.Create(path, File.ReadAllBytes(path), "startup", LocalProfile.SaveVersion);
+        using (var profile = new LocalProfile(path))
+            WhileHeld(path, () => profile.CreateDraft("Held", "HERO_08"));
+        Check(Read(path).CustomDecks.Any(deck => deck.Name == "Held"), "Deck created while the save was held is not on disk");
+
+        WhileHeld(path, () => LocalProfileBackups.Restore(path, id));
+        Check(Read(path).CustomDecks.All(deck => deck.Name != "Held"), "Restore while the save was held did not bring the backup back");
+
+        string catalogRoot = Path.Combine(root, "backup-held-catalog"); Directory.CreateDirectory(catalogRoot);
+        string legacy = Path.Combine(catalogRoot, "profile.xml");
+        var first = ProfileCatalog.Create(legacy, "First", new ProfileOptions());
+        var second = ProfileCatalog.Create(legacy, "Second", new ProfileOptions());
+        string other = ProfileCatalog.SelectedId(legacy) == first.Id ? second.Id : first.Id;
+        WhileHeld(Path.Combine(catalogRoot, "profiles.xml"), () => ProfileCatalog.CommitSelection(legacy, other));
+        Check(ProfileCatalog.SelectedId(legacy) == other, "Selection made while the save list was held was lost");
+    }
+
+    static void HeldForGood(string root)
+    {
+        string path = ProfilePath(root, "held-good"); Seed(path);
+        using var profile = new LocalProfile(path);
+        byte[] before = File.ReadAllBytes(path);
+        SaveFile.SwapHook = _ => throw new IOException("still held");
+        try { Check(Reject(() => profile.CreateDraft("Refused", "HERO_08")) == "still held", "Held save lost its own error"); }
+        finally { SaveFile.SwapHook = null; }
+        Check(File.ReadAllBytes(path).SequenceEqual(before) && !File.Exists(path + ".tmp"), "Refused save changed the profile or left its temporary file");
+        profile.CreateDraft("Next", "HERO_08");
+        Check(Read(path).CustomDecks.Any(deck => deck.Name == "Next"), "Save after a refused one did not reach the disk");
     }
 
     static void DisposeTimeoutDrain(string root)

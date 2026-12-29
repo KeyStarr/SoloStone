@@ -2864,8 +2864,8 @@ public sealed partial class LocalProfile : IDisposable
             }
             try
             {
-                if (existedBefore) { CommitFaultHook?.Invoke("replace"); File.Replace(temporary, path, null); }
-                else File.Move(temporary, path);
+                if (existedBefore) CommitFaultHook?.Invoke("replace");
+                SaveFile.Publish(temporary, path);
             }
             catch
             {
@@ -4643,8 +4643,8 @@ internal static class LocalProfileBackups
                     replacing = true;
                     try
                     {
-                        if (exists) { FaultHook?.Invoke("replace"); File.Replace(temporary, profilePath, null); }
-                        else File.Move(temporary, profilePath);
+                        if (exists) FaultHook?.Invoke("replace");
+                        SaveFile.Publish(temporary, profilePath);
                     }
                     catch
                     {
@@ -4730,8 +4730,7 @@ internal static class LocalProfileBackups
             Report(outcome);
             RejectLink(result);
             WriteVerified(temporary, Utf8.GetBytes(outcome + "\n"), false);
-            if (File.Exists(result)) File.Replace(temporary, result, null);
-            else File.Move(temporary, result);
+            SaveFile.Publish(temporary, result);
         }
         catch (Exception error) { LastError = error; Report("Restore request result failed: " + error.Message); }
         finally { if (temporary != null && File.Exists(temporary)) DeleteBestEffort(temporary); }
