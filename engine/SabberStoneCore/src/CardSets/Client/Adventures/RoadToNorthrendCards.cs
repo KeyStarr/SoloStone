@@ -227,6 +227,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                         SingleTask = new CustomTask((g, c, s, t, stack) =>
                         {
                             if (!(s is Minion self) || self.Zone != c.BoardZone) return;
+                            // untouchable-ok: adjacency is positional; each neighbor checks !Untouchable below.
                             var board = c.BoardZone.ToList();
                             int idx = board.IndexOf(self);
                             var targets = new List<IPlayable>();
@@ -361,7 +362,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                     PowerTask = new CustomTask((g, c, s, t, stack) =>
                     {
                         if (!(t is Minion m) || m.Zone?.Type != Zone.PLAY || m.Untouchable) return;
-                        var pool = Cards.All.Where(cd => cd.Type == CardType.MINION && cd.Collectible && cd.Implemented && cd.Id != m.Card.Id).ToList();
+                        var pool = Cards.All.Where(cd => cd.Type == CardType.MINION && cd.Collectible && cd.Implemented && !cd.IsSameCardAs(m.Card)).ToList();
                         var offers = DuelsCards.PickDistinct(g, pool, 3).ToArray();
                         if (offers.Length == 0) return;
                         ISimpleTask transform = new CustomTask((g2, c2, s2, t2, st2) =>
@@ -422,7 +423,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                     {
                         foreach (var handCard in c.HandZone.OfType<IPlayable>().ToArray())
                         {
-                            if (handCard.Id == s.Id) continue;
+                            if (ReferenceEquals(handCard, s)) continue;
                             if (handCard[GameTag.CREATOR] > 0 || handCard[GameTag.DISPLAYED_CREATOR] > 0)
                                 handCard.Cost = Math.Max(0, handCard.Cost - 4);
                         }
