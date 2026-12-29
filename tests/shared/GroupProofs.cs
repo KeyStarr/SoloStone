@@ -48,6 +48,13 @@ internal static class GroupProofs
         foreach (var entry in Entries.Value.Where(entry => entry.Spec.Kind == kind)) entry.Run();
     }
 
+    internal static (string Name, Action Run)[] ForKind(ProofKind kind)
+    {
+        ValidateRequired(kind);
+        return Entries.Value.Where(entry => entry.Spec.Kind == kind)
+            .Select(entry => (entry.Spec.Name, entry.Run)).ToArray();
+    }
+
     private static void ValidateRequired(ProofKind kind)
     {
         var assembly = typeof(GroupProofs).Assembly;
