@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 10,
+  "currentPoolVersion": 11,
   "boosterId": 714,
   "expansions": [
     {
@@ -2465,6 +2465,50 @@
         "UNG_954",
         "UNG_957",
         "UNG_960"
+      ]
+    },
+    {
+      "poolVersion": 11,
+      "label": "wave-11-mis",
+      "cards": [
+        "MIS_006",
+        "MIS_025",
+        "MIS_026",
+        "MIS_027",
+        "MIS_100",
+        "MIS_101",
+        "MIS_102",
+        "MIS_104",
+        "MIS_105",
+        "MIS_107",
+        "MIS_300",
+        "MIS_301",
+        "MIS_302",
+        "MIS_303",
+        "MIS_305",
+        "MIS_306",
+        "MIS_307",
+        "MIS_308",
+        "MIS_314",
+        "MIS_700",
+        "MIS_701",
+        "MIS_703",
+        "MIS_705",
+        "MIS_706",
+        "MIS_707",
+        "MIS_708",
+        "MIS_709",
+        "MIS_710",
+        "MIS_711",
+        "MIS_712",
+        "MIS_714",
+        "MIS_902",
+        "MIS_903",
+        "MIS_911",
+        "MIS_914",
+        "MIS_916",
+        "MIS_918",
+        "MIS_919"
       ]
     }
   ]
