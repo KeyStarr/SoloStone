@@ -62,7 +62,7 @@ public sealed class RunClientIds
     public IReadOnlyList<int> ExtraWings = Array.Empty<int>();
     // Solo-brawl chooser shell & fixed-hero options (issue #5 / #3): optional, default off/0 for Dungeon Run & Monster Hunt.
     public bool SkipHeroSelect, ScenarioWings;
-    public int ChooserSortOrder, ChooserTemplateAdventure, ChooserTemplateMode, CloneAdventureFrom;
+    public int ChooserSortOrder, ChooserTemplateAdventure, ChooserTemplateMode, CloneAdventureFrom, NestUnderAdventure;
     public string ChooserArtCard, ChooserTitle, ChooserDescription, CompleteBanner;
 
     public IEnumerable<int> AllWings()
@@ -536,6 +536,7 @@ public sealed class RunDefinition
             ChooserTemplateAdventure = NonNegative(client.ContainsKey("chooserTemplateAdventure") ? NpcWorldJson.Integer(client, "chooserTemplateAdventure") : 0, "client.chooserTemplateAdventure"),
             ChooserTemplateMode = NonNegative(client.ContainsKey("chooserTemplateMode") ? NpcWorldJson.Integer(client, "chooserTemplateMode") : 0, "client.chooserTemplateMode"),
             CloneAdventureFrom = NonNegative(client.ContainsKey("cloneAdventureFrom") ? NpcWorldJson.Integer(client, "cloneAdventureFrom") : 0, "client.cloneAdventureFrom"),
+            NestUnderAdventure = NonNegative(client.ContainsKey("nestUnderAdventure") ? NpcWorldJson.Integer(client, "nestUnderAdventure") : 0, "client.nestUnderAdventure"),
             ChooserArtCard = NpcWorldJson.Text(client, "chooserArtCard", false) is string artCard ? CardId(artCard, "client.chooserArtCard") : null,
             ChooserTitle = NpcWorldJson.Text(client, "chooserTitle", false),
             ChooserDescription = NpcWorldJson.Text(client, "chooserDescription", false),

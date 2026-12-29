@@ -234,6 +234,7 @@ F	Assembly-CSharp	AdventureDef	m_AdventureDeckSelectionTutorialBannerPrefab	Syst
 F	Assembly-CSharp	AdventureDef	m_AdventureEntryQuotePrefab	System.String
 F	Assembly-CSharp	AdventureDef	m_AdventureEntryQuoteVOLine	System.String
 F	Assembly-CSharp	AdventureDef	m_AdventureIntroBannerPrefab	System.String
+F	Assembly-CSharp	AdventureDef	m_AdventureToNestUnder	AdventureDbId
 F	Assembly-CSharp	AdventureDef	m_BannerRewardPrefab	System.String
 F	Assembly-CSharp	AdventureDef	m_DefaultQuotePrefab	System.String
 F	Assembly-CSharp	AdventureDef	m_IntroConversationLines	System.Collections.Generic.List`1<AdventureDef+IntroConversationLine>

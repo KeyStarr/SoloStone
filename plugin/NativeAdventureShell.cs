@@ -125,7 +125,14 @@ internal static class NativeAdventureShell
             if (definition.Client.ChooserSortOrder > 0)
                 adv.SetVar("SORT_ORDER", definition.Client.ChooserSortOrder);
             if (!string.IsNullOrEmpty(definition.Client.ChooserTitle))
+            {
                 SetLocText(adv, "NAME", definition.Client.ChooserTitle);
+                if (definition.Client.NestUnderAdventure > 0)
+                {
+                    SetLocText(data, "NAME", definition.Client.ChooserTitle);
+                    SetLocText(data, "SHORT_NAME", definition.Client.ChooserTitle);
+                }
+            }
 
             if (string.IsNullOrEmpty(data.AdventureSubDefPrefab))
                 data.SetVar("ADVENTURE_SUB_DEF_PREFAB", templateData.AdventureSubDefPrefab);
@@ -302,6 +309,8 @@ internal static class NativeAdventureShell
         __instance.m_IntroConversationLines?.Clear();
 
         RunDefinition def = RunCatalog.ForAdventure(advRecord.ID);
+        if (def != null && def.Client.NestUnderAdventure > 0)
+            __instance.m_AdventureToNestUnder = (AdventureDbId)def.Client.NestUnderAdventure;
         string portraitPath = CardPortraitAssetPath(def?.Client.ChooserArtCard);
         if (!string.IsNullOrEmpty(portraitPath))
         {
