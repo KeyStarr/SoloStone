@@ -51,7 +51,7 @@ public static class RunEncounterSpec
             PlayerBoard = encounter.PlayerBoard.Count == 0 ? null : Printed(encounter.PlayerBoard),
             PlayerHand = encounter.Boss.PlayerHand.Count == 0 ? null : Printed(encounter.Boss.PlayerHand),
             NpcHero = encounter.Boss.Hero,
-            NpcHeroPower = definition.UsesClientLoadouts || boss.HeroicHeroPower != null ? boss.PowerFor(encounter.Difficulty) : null,
+            NpcHeroPower = definition.UsesClientLoadouts || boss.HeroicHeroPower != null || encounter.Kind == RunEncounterKind.Tavern ? boss.PowerFor(encounter.Difficulty) : null,
             NpcHeroSkin = encounter.Boss.HeroSkin,
             NpcDeck = Printed(boss.MirrorsPlayerDeck ? encounter.Deck : boss.Deck),
             NpcHasNoDeck = (boss.MirrorsPlayerDeck ? encounter.Deck : boss.Deck).Count == 0,
@@ -61,10 +61,10 @@ public static class RunEncounterSpec
             BossPhase = phase,
             BossPhaseThresholds = boss.PhaseThresholds,
             PlayerTimer = boss.PlayerTimer,
-            SkipMulligan = boss.SkipMulligan,
+            SkipMulligan = boss.SkipMulligan || encounter.Kind == RunEncounterKind.Tavern,
             PreserveBossVoice = boss.PreserveBossVoice,
 #if ENGINE_SOURCE
-            PreOpeningSetup = boss.PreOpeningSetup == null && !definition.UsesClientLoadouts ? null
+            PreOpeningSetup = boss.PreOpeningSetup == null && !definition.UsesClientLoadouts && encounter.Kind != RunEncounterKind.Tavern ? null
                 : new System.Action<SabberStoneCore.Model.Game>(game =>
                 {
                     if (definition.UsesClientLoadouts)
@@ -72,19 +72,19 @@ public static class RunEncounterSpec
                         game[SabberStoneCore.Enums.GameTag.IS_ADVENTURE_SCENARIO] = 1;
                         if (encounter.Twist != null)
                             SabberStoneCore.Actions.StartOfGameRules.AddLoadout(game.Player1, new[] { encounter.Twist });
-                        if (encounter.Kind == RunEncounterKind.Tavern)
-                        {
-                            game[SabberStoneCore.Enums.GameTag.PUZZLE_MODE] = 1;
-                            game.Player1.HeroPowerDisabled = game.Player2.HeroPowerDisabled = true;
-                            AdventureHeroPowers.Activate(game.Player2);
-                        }
+                    }
+                    if (encounter.Kind == RunEncounterKind.Tavern)
+                    {
+                        game[SabberStoneCore.Enums.GameTag.PUZZLE_MODE] = 1;
+                        game.Player1.HeroPowerDisabled = game.Player2.HeroPowerDisabled = true;
+                        AdventureHeroPowers.Activate(game.Player2);
                     }
                     boss.PreOpeningSetup?.Invoke(game, phase);
                 }),
             OpeningChoice = boss.OpeningChoice,
 #endif
             NpcStartingMana = encounter.BossStartingMana,
-            NpcCoin = definition.BossCoin,
+            NpcCoin = encounter.Kind == RunEncounterKind.Tavern ? false : definition.BossCoin,
             FirstPlayer = boss.FirstPlayer ?? (definition.PlayerFirst ? 1 : (int?)null),
             ForceFirstPlayer = boss.FirstPlayer.HasValue,
             MissionId = encounter.Mission > 0 ? encounter.Mission : definition.ScenarioFor(encounter.ChapterId, encounter.Difficulty),

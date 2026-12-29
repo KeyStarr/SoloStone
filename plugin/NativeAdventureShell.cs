@@ -178,7 +178,41 @@ internal static class NativeAdventureShell
             || !definition.Classes.All(c => !string.IsNullOrEmpty(c.Hero)))
             return;
         if (GameDbf.GuestHero == null || GameDbf.AdventureGuestHeroes == null) return;
-        if (GameDbf.AdventureGuestHeroes.HasRecord(r => r.AdventureId == definition.Client.Adventure)) return;
+        var existingLinks = GameDbf.AdventureGuestHeroes.GetRecords(r => r.AdventureId == definition.Client.Adventure);
+        if (existingLinks.Count > 0)
+        {
+            var expectedDbIds = new HashSet<int>(definition.Classes.Select(c => GameUtils.TranslateCardIdToDbId(c.Hero)).Where(id => id > 0));
+            bool allMatch = existingLinks.Count == expectedDbIds.Count && existingLinks.All(link =>
+            {
+                GuestHeroDbfRecord g = GameDbf.GuestHero.GetRecord(link.GuestHeroId);
+                return g != null && expectedDbIds.Contains(g.CardId);
+            });
+            if (allMatch) return;
+
+            // Reconcile pre-existing guest rows (e.g. Road to Northrend 600 rows 75-78 pointing to Temple Outrun cards)
+            // so the hero picker displays this brawl's actual hero cards and Hero Powers.
+            int remapBase = 1_890_000_000 + definition.Client.Adventure * 100;
+            for (int i = 0; i < existingLinks.Count && i < definition.Classes.Count; i++)
+            {
+                RunClassStart start = definition.Classes[i];
+                int cardDbId = GameUtils.TranslateCardIdToDbId(start.Hero);
+                if (cardDbId <= 0) continue;
+                GuestHeroDbfRecord guest = GameDbf.GuestHero.GetRecord(r => r.CardId == cardDbId);
+                if (guest == null)
+                {
+                    guest = new GuestHeroDbfRecord();
+                    guest.SetID(remapBase + i + 1);
+                    SetLocText(guest, "NAME", GuestHeroName(start) ?? start.Class);
+                    guest.SetVar("CARD_ID", cardDbId);
+                    guest.SetVar("UNLOCK_EVENT", 0);
+                    GameDbf.GuestHero.AddRecord(guest);
+                }
+                existingLinks[i].SetVar("GUEST_HERO_ID", guest.ID);
+                existingLinks[i].SetVar("WING_ID", definition.Client.Wing);
+                existingLinks[i].SetVar("SORT_ORDER", i + 1);
+            }
+            return;
+        }
 
         int idBase = 1_890_000_000 + definition.Client.Adventure * 100;
         int sortOrder = 0;
