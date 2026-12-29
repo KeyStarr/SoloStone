@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 10,
+  "currentPoolVersion": 11,
   "boosterId": 714,
   "expansions": [
     {
@@ -2465,6 +2465,49 @@
         "UNG_954",
         "UNG_957",
         "UNG_960"
+      ]
+    },
+    {
+      "poolVersion": 11,
+      "label": "wave-11-deep",
+      "cards": [
+        "DEEP_000",
+        "DEEP_001",
+        "DEEP_002",
+        "DEEP_003",
+        "DEEP_004",
+        "DEEP_005",
+        "DEEP_006",
+        "DEEP_007",
+        "DEEP_008",
+        "DEEP_009",
+        "DEEP_010",
+        "DEEP_011",
+        "DEEP_012",
+        "DEEP_013",
+        "DEEP_014",
+        "DEEP_015",
+        "DEEP_016",
+        "DEEP_017",
+        "DEEP_018",
+        "DEEP_019",
+        "DEEP_020",
+        "DEEP_021",
+        "DEEP_022",
+        "DEEP_023",
+        "DEEP_024",
+        "DEEP_025",
+        "DEEP_026",
+        "DEEP_027",
+        "DEEP_029",
+        "DEEP_030",
+        "DEEP_031",
+        "DEEP_032",
+        "DEEP_033",
+        "DEEP_034",
+        "DEEP_035",
+        "DEEP_036",
+        "DEEP_037"
       ]
     }
   ]
