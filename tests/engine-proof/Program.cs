@@ -58,7 +58,7 @@ if (args.Contains("--wild-sc-only")) { StarcraftNonStarshipProof.Run(); return; 
 if (args.Contains("--early-wild")) { SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run(); EarlyWildGvgProof.Run(); return; }
 if (args.Contains("--kraken")) { KrakenOgProof.Run(); KrakenKaraGangsProof.Run(); return; }
 if (args.Contains("--tgt-completion")) { TgtCompletionProof.Run(); return; }
-if (args.Contains("--dark-wanderer-only")) { DarkWandererProof.Run(); return; }
+if (args.Contains("--dark-wanderer-only")) { DarkWandererProof.Run(); DarkWanderer2023Proof.Run(); return; }
 if (args.Contains("--mammoth")) { MammothUngoroProof.Run(); MammothIccLootProof.Run(); return; }
 if (args.Contains("--raven-dalaran")) { RavenGilBotProof.Run(); RavenTrlDalProof.Run(); return; }
 if (args.Contains("--track3"))
@@ -810,5 +810,6 @@ AiFrontierProof.Run();
 PinnedReplayEngineProof.Run();
 PinnedReplayEngineProof.RenewSelfTest();
 DarkWandererProof.Run();
+DarkWanderer2023Proof.Run();
 ClientExport.PrintSkips();
 Console.WriteLine("engine-proof: PASS");
