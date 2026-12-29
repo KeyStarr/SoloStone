@@ -64,62 +64,69 @@ jobs:
               );
             }
 
-            async function cancelTestsRunsForPr(target) {
-              if (!target.head || !target.head.sha || !target.head.ref || !target.head.repo || !target.head.repo.full_name) {
-                core.info(`Skipping CI cancellation for #${target.number}: incomplete head metadata.`);
-                return;
+            async function cancelTestsRunsForPrs(targets) {
+              const eligible = targets.filter(
+                (t) => t.head && t.head.sha && t.head.ref && t.head.repo && t.head.repo.full_name
+              );
+              const skipped = targets.length - eligible.length;
+              if (skipped > 0) {
+                core.info(`Skipping CI cancellation for ${skipped} PR(s): incomplete head metadata.`);
               }
-              const targetRepo = target.head.repo.full_name;
-              const targetBranch = target.head.ref;
-              const targetSha = target.head.sha;
+              let pending = eligible;
 
-              for (let attempt = 1; attempt <= 2; attempt++) {
-                const runs = await github.paginate(
-                  github.rest.actions.listWorkflowRuns,
-                  {
-                    owner,
-                    repo,
-                    workflow_id: 'tests.yml',
-                    head_sha: targetSha,
-                    event: 'pull_request',
-                    per_page: 100,
-                  },
-                  (response) => response.data
-                );
-
-                const matchingActive = runs.filter((run) => {
-                  if (run.id === context.runId || !ACTIVE_RUN_STATUSES.has(run.status)) {
-                    return false;
-                  }
-                  if (!run.head_repository || run.head_repository.full_name !== targetRepo) {
-                    return false;
-                  }
-                  if (run.head_branch !== targetBranch) {
-                    return false;
-                  }
-                  if (Array.isArray(run.pull_requests) && run.pull_requests.length > 0) {
-                    return run.pull_requests.some((p) => p.number === target.number);
-                  }
-                  return true;
-                });
-
-                if (matchingActive.length > 0) {
-                  for (const run of matchingActive) {
-                    try {
-                      await github.rest.actions.cancelWorkflowRun({
+              for (let attempt = 1; attempt <= 2 && pending.length > 0; attempt++) {
+                const nextPending = [];
+                for (const target of pending) {
+                  try {
+                    const runs = await github.paginate(
+                      github.rest.actions.listWorkflowRuns,
+                      {
                         owner,
                         repo,
-                        run_id: run.id,
-                      });
-                      core.info(`Cancelled tests.yml run ${run.id} for #${target.number}.`);
-                    } catch (err) {
-                      core.warning(`Failed to cancel workflow run ${run.id} for #${target.number}: ${err.message}`);
+                        workflow_id: 'tests.yml',
+                        head_sha: target.head.sha,
+                        event: 'pull_request',
+                        per_page: 100,
+                      },
+                      (response) => response.data
+                    );
+
+                    const matchingActive = runs.filter((run) => {
+                      if (run.id === context.runId || !ACTIVE_RUN_STATUSES.has(run.status)) {
+                        return false;
+                      }
+                      if (!run.head_repository || run.head_repository.full_name !== target.head.repo.full_name) {
+                        return false;
+                      }
+                      if (run.head_branch !== target.head.ref) {
+                        return false;
+                      }
+                      return Array.isArray(run.pull_requests) && run.pull_requests.some((p) => p.number === target.number);
+                    });
+
+                    if (matchingActive.length > 0) {
+                      for (const run of matchingActive) {
+                        try {
+                          await github.rest.actions.cancelWorkflowRun({
+                            owner,
+                            repo,
+                            run_id: run.id,
+                          });
+                          core.info(`Cancelled tests.yml run ${run.id} for #${target.number}.`);
+                        } catch (err) {
+                          core.warning(`Failed to cancel workflow run ${run.id} for #${target.number}: ${err.message}`);
+                        }
+                      }
+                    } else {
+                      nextPending.push(target);
                     }
+                  } catch (err) {
+                    core.warning(`Failed to list tests.yml runs for excess PR #${target.number}: ${err.message}`);
                   }
-                  return;
                 }
 
-                if (attempt === 1) {
+                pending = nextPending;
+                if (attempt === 1 && pending.length > 0) {
                   await new Promise((resolve) => setTimeout(resolve, 3000));
                 }
               }
@@ -130,6 +137,7 @@ jobs:
             // reconcile every open PR ranked above the cap so burst events dropped by concurrency are
             // still handled without closing the earliest valid PRs.
             const unmergedByNumber = new Map();
+            const seenNumbers = new Set();
             let reachedWindowEnd = false;
             for (let page = 1; page <= MAX_PAGES; page++) {
               const { data: pulls } = await github.rest.pulls.list({
@@ -146,6 +154,7 @@ jobs:
                 break;
               }
               for (const item of pulls) {
+                seenNumbers.add(item.number);
                 const createdMs = Date.parse(item.created_at);
                 if (createdMs < cutoffMs) {
                   continue;
@@ -164,8 +173,9 @@ jobs:
               core.warning(`PR enumeration reached MAX_PAGES (${MAX_PAGES}) before leaving the 24h window; count for ${author} may be incomplete.`);
             }
 
-            // Include the triggering PR only when it itself falls inside the 24h creation window.
-            if (!pr.merged_at && Date.parse(pr.created_at) >= cutoffMs) {
+            // Fall back to the event payload only when the triggering PR was not returned by enumeration,
+            // so a PR merged while queued cannot be re-counted from a stale event snapshot.
+            if (!seenNumbers.has(pr.number) && !pr.merged_at && Date.parse(pr.created_at) >= cutoffMs) {
               unmergedByNumber.set(pr.number, pr);
             }
 
@@ -177,12 +187,13 @@ jobs:
 
             if (excessOpen.length > 0) {
               core.info(`Author ${author} has ${rankedUnmerged.length} unmerged PRs created in last 24h (limit ${MAX_UNMERGED_24H}); reconciling ${excessOpen.length} excess open PR(s).`);
+              const closedTargets = [];
+
+              // Phase 1: Close all excess PRs first so comment limits or CI retry delays cannot block enforcement.
               for (const target of excessOpen) {
                 if (target.number === pr.number) {
                   triggeringPrWasExcess = true;
                 }
-
-                // Close first so content-creation limits on comments never block enforcement.
                 try {
                   await github.rest.pulls.update({
                     owner,
@@ -191,11 +202,14 @@ jobs:
                     state: 'closed',
                   });
                   core.info(`Closed excess PR #${target.number}.`);
+                  closedTargets.push(target);
                 } catch (err) {
                   core.warning(`Failed to close excess PR #${target.number}: ${err.message}`);
-                  continue;
                 }
+              }
 
+              // Phase 2: Post best-effort closing notes (deduped to bot-authored markers).
+              for (const target of closedTargets) {
                 try {
                   if (!(await hasBotMarker(target.number, RATE_LIMIT_MARKER))) {
                     const baseRef = target.base && target.base.ref ? target.base.ref : pr.base.ref;
@@ -216,13 +230,10 @@ jobs:
                 } catch (err) {
                   core.warning(`Failed to comment on excess PR #${target.number}: ${err.message}`);
                 }
-
-                try {
-                  await cancelTestsRunsForPr(target);
-                } catch (err) {
-                  core.warning(`Failed to cancel tests.yml runs for excess PR #${target.number}: ${err.message}`);
-                }
               }
+
+              // Phase 3: Cancel verified tests.yml runs with a single shared retry delay.
+              await cancelTestsRunsForPrs(closedTargets);
             }
 
             if (triggeringPrWasExcess) {
