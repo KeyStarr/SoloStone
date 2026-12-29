@@ -173,11 +173,18 @@ internal static class DeckStatsText
     }
 
     // A rate's shade, from red through white to green around 50%: how HSReplay colours its win rates. Returns r, g, b.
+    internal static void Shade(int wins, int games, out float r, out float g, out float b)
+    {
+        if (games <= 0) { r = .6f; g = .6f; b = .62f; return; }
+        float lean = Math.Max(-1f, Math.Min(1f, ((float)wins / games - .5f) / .2f));
+        if (lean >= 0) { r = 1f - .55f * lean; g = 1f - .1f * lean; b = 1f - .55f * lean; }
+        else { r = 1f; g = 1f + .55f * lean; b = 1f + .55f * lean; }
+    }
+
     internal static float[] Shade(int wins, int games)
     {
-        if (games <= 0) return new[] { .6f, .6f, .62f };
-        float lean = Math.Max(-1f, Math.Min(1f, ((float)wins / games - .5f) / .2f));
-        return lean >= 0 ? new[] { 1f - .55f * lean, 1f - .1f * lean, 1f - .55f * lean } : new[] { 1f, 1f + .55f * lean, 1f + .55f * lean };
+        Shade(wins, games, out float r, out float g, out float b);
+        return new[] { r, g, b };
     }
 }
 

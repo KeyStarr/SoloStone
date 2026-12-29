@@ -25,6 +25,13 @@ internal sealed class NativePremiumRewards : ILocalTierRewardStep
     private int generation, page, nextPageFrame;
     private float began, readyAt = -1, clickedAt = -1, fallbackAt;
     private readonly Dictionary<PegUIElement, UIEvent.Handler> dismissHandlers = new Dictionary<PegUIElement, UIEvent.Handler>();
+    private readonly List<Clickable> dismissClickableBuffer = new List<Clickable>();
+    private readonly List<PegUIElement> dismissPegBuffer = new List<PegUIElement>();
+    private readonly List<PegUIElement> dismissScanBuffer = new List<PegUIElement>();
+    private readonly HashSet<PegUIElement> dismissSeenBuffer = new HashSet<PegUIElement>();
+    private Widget boundDismissWidget;
+    private bool dismissSettledBound;
+    private float nextDismissScanAt;
     private GameObject resultsHitbox;
     private bool resultsHitboxActive;
     internal int DismissalCount { get; private set; }
@@ -148,13 +155,44 @@ internal sealed class NativePremiumRewards : ILocalTierRewardStep
     private void BindDismissInput()
     {
         if (scroll == null || widget == null) return;
+        bool ready = widget.IsReady && !widget.IsChangingStates;
+        float now = Time.realtimeSinceStartup;
+        if (ReferenceEquals(boundDismissWidget, widget) && dismissSettledBound && now < nextDismissScanAt) return;
+        if (!ReferenceEquals(boundDismissWidget, widget))
+        {
+            boundDismissWidget = widget;
+            dismissSettledBound = false;
+        }
+        if (ready && dismissHandlers.Count > 0)
+        {
+            // One final settled pass once the widget reports ready; slow fallback thereafter catches late children.
+            dismissSettledBound = true;
+            nextDismissScanAt = now + 0.5f;
+        }
+        else if (dismissHandlers.Count > 0 && now < nextDismissScanAt) return;
+        else nextDismissScanAt = now + 0.1f;
         int token = generation;
         // Bind native catchers AND item Clickables: a CARD hit is not wired to CODE_HIDE by every prefab variant.
-        var controls = widget.GetComponentsInChildren<Clickable>(true).Select(clickable =>
-            ClickablePeg?.GetValue(clickable) as PegUIElement ?? clickable.GetComponent<PegUIElement>())
-            .Concat(widget.GetComponentsInChildren<PegUIElement>(true)).Where(element => element != null).Distinct();
-        foreach (var element in controls)
+        dismissClickableBuffer.Clear();
+        dismissPegBuffer.Clear();
+        dismissScanBuffer.Clear();
+        dismissSeenBuffer.Clear();
+        widget.GetComponentsInChildren(true, dismissClickableBuffer);
+        for (int i = 0; i < dismissClickableBuffer.Count; i++)
         {
+            var clickable = dismissClickableBuffer[i];
+            var element = ClickablePeg?.GetValue(clickable) as PegUIElement ?? clickable.GetComponent<PegUIElement>();
+            if (element != null && dismissSeenBuffer.Add(element)) dismissScanBuffer.Add(element);
+        }
+        widget.GetComponentsInChildren(true, dismissPegBuffer);
+        for (int i = 0; i < dismissPegBuffer.Count; i++)
+        {
+            var element = dismissPegBuffer[i];
+            if (element != null && dismissSeenBuffer.Add(element)) dismissScanBuffer.Add(element);
+        }
+        for (int i = 0; i < dismissScanBuffer.Count; i++)
+        {
+            var element = dismissScanBuffer[i];
             if (dismissHandlers.ContainsKey(element)) continue;
             UIEvent.Handler handler = _ => {
                 if (token != generation || done == null || scroll == null || clickedAt >= 0) return;
@@ -167,6 +205,10 @@ internal sealed class NativePremiumRewards : ILocalTierRewardStep
             dismissHandlers.Add(element, handler);
             log?.LogInfo("NATIVE_PREMIUM_CONTROL match=" + receipt.MatchId + ";page=" + (page + 1) + ";control=" + element.name);
         }
+        dismissClickableBuffer.Clear();
+        dismissPegBuffer.Clear();
+        dismissScanBuffer.Clear();
+        dismissSeenBuffer.Clear();
     }
 
     private void AdvancePage(string reason, bool nativeHidden = false)
@@ -252,6 +294,9 @@ internal sealed class NativePremiumRewards : ILocalTierRewardStep
         foreach (var handler in dismissHandlers)
             if (handler.Key != null) handler.Key.RemoveEventListener(UIEventType.RELEASE, handler.Value);
         dismissHandlers.Clear();
+        boundDismissWidget = null;
+        dismissSettledBound = false;
+        nextDismissScanAt = 0f;
     }
     private void Cleanup()
     {

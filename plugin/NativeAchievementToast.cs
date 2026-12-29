@@ -342,13 +342,35 @@ internal sealed class NativeAchievementStep : ILocalAchievementStep
             Fail(token, widget, new InvalidOperationException("Achievement toast widget was destroyed outside its normal hide."));
     }
 
+    private static Type cachedCaptionType, cachedRenderTexType, cachedRenderingType;
+    private static PropertyInfo captionTextProp, captionTextAlphaProp, captionRenderToTextureProp;
+    private static FieldInfo captionHiddenField, captionRenderToTextureField, captionPlaneMeshRendererField, captionRenderingField;
+    private static MethodInfo captionGetTextMeshRendererMethod;
+
+    private void EnsureCaptionMembers()
+    {
+        Type type = caption.GetType();
+        if (ReferenceEquals(type, cachedCaptionType)) return;
+        cachedCaptionType = type;
+        captionTextProp = type.GetProperty("Text");
+        captionTextAlphaProp = type.GetProperty("TextAlpha");
+        captionRenderToTextureProp = type.GetProperty("RenderToTexture");
+        captionHiddenField = AccessTools.Field(type, "m_Hidden");
+        captionRenderToTextureField = AccessTools.Field(type, "m_UberTextRenderToTexture");
+        captionRenderingField = AccessTools.Field(type, "m_UberTextRendering");
+        cachedRenderTexType = null; captionPlaneMeshRendererField = null;
+        cachedRenderingType = null; captionGetTextMeshRendererMethod = null;
+    }
+
     private bool CaptionReady()
     {
-        object text = ReadProperty(caption, "Text");
+        if (caption == null) return false;
+        EnsureCaptionMembers();
+        object text = captionTextProp?.GetValue(caption, null);
         if (shown && !captionInputsLogged)
         {
             captionInputsLogged = true;
-            object alpha = ReadProperty(caption, "TextAlpha"), hidden = Read(caption, "m_Hidden");
+            object alpha = captionTextAlphaProp?.GetValue(caption, null), hidden = captionHiddenField?.GetValue(caption);
             log?.LogInfo("NATIVE_ACHIEVEMENT_CAPTION_INPUTS " + operation + ";active=" + Active + ";shown=" + shown
                 + ";toastActive=" + (toast != null ? toast.gameObject.activeInHierarchy.ToString() : "null")
                 + ";captionActive=" + (caption != null ? caption.gameObject.activeInHierarchy.ToString() : "null")
@@ -376,21 +398,37 @@ internal sealed class NativeAchievementStep : ILocalAchievementStep
     private Renderer CaptionRenderer()
     {
         if (caption == null) return null;
-        if (ReadProperty(caption, "RenderToTexture") is bool baked && baked)
+        EnsureCaptionMembers();
+        if (captionRenderToTextureProp?.GetValue(caption, null) is bool baked && baked)
         {
             var target = CaptionRenderObject?.GetValue(caption, null) as GameObject;
-            return target != null ? target.GetComponent<Renderer>()
-                : Read(Read(caption, "m_UberTextRenderToTexture"), "m_planeMeshRenderer") as Renderer;
+            if (target != null) return target.GetComponent<Renderer>();
+            object renderTex = captionRenderToTextureField?.GetValue(caption);
+            if (renderTex == null) return null;
+            Type texType = renderTex.GetType();
+            if (!ReferenceEquals(texType, cachedRenderTexType))
+            {
+                cachedRenderTexType = texType;
+                captionPlaneMeshRendererField = AccessTools.Field(texType, "m_planeMeshRenderer");
+            }
+            return captionPlaneMeshRendererField?.GetValue(renderTex) as Renderer;
         }
         // UberText renders through a generated child, not the object holding the UberText component.
-        object rendering = Read(caption, "m_UberTextRendering");
-        return rendering?.GetType().GetMethod("GetTextMeshRenderer")?.Invoke(rendering, null) as Renderer;
+        object rendering = captionRenderingField?.GetValue(caption);
+        if (rendering == null) return null;
+        Type renderingType = rendering.GetType();
+        if (!ReferenceEquals(renderingType, cachedRenderingType))
+        {
+            cachedRenderingType = renderingType;
+            captionGetTextMeshRendererMethod = renderingType.GetMethod("GetTextMeshRenderer");
+        }
+        return captionGetTextMeshRendererMethod?.Invoke(rendering, null) as Renderer;
     }
 
     internal void BindCaptionRenderer()
     {
         if (!Active || !shown) return;
-        if (rendererDiagnosticFailed) return;
+        if (rendererDiagnosticFailed || captionRenderer != null) return;
         try
         {
             Renderer renderer = CaptionRenderer();
@@ -399,7 +437,7 @@ internal sealed class NativeAchievementStep : ILocalAchievementStep
             var observer = renderer.gameObject.AddComponent<NativeAchievementToastRenderObserver>();
             observer.Owner = this; observer.Token = token; observer.Expected = toast; observer.Renderer = renderer;
             log?.LogInfo("NATIVE_ACHIEVEMENT_CAPTION " + operation + ";path=" + Path(renderer.transform)
-                + ";layer=" + renderer.gameObject.layer + ";baked=" + ReadProperty(caption, "RenderToTexture"));
+                + ";layer=" + renderer.gameObject.layer + ";baked=" + captionRenderToTextureProp?.GetValue(caption, null));
         }
         catch (Exception error)
         {

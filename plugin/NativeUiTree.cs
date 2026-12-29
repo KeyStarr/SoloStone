@@ -500,12 +500,10 @@ internal static class NativeUiTree
         var overlay = OverlayUI.Get();
         if (overlay != null && overlay.HasObject(gameObject)) return overlay.m_UICamera;
         int layer = gameObject.layer;
-        if (!cameras.TryGetValue(layer, out Camera camera))
-        {
-            camera = CameraUtils.FindFirstByLayerMask(1 << layer);
-            if (camera == null) camera = Camera.main;
-            cameras[layer] = camera;
-        }
+        if (cameras != null && cameras.TryGetValue(layer, out Camera cached)) return cached;
+        Camera camera = CameraUtils.FindFirstByLayerMask(1 << layer);
+        if (camera == null) camera = Camera.main;
+        if (cameras != null) cameras[layer] = camera;
         return camera;
     }
 
@@ -513,7 +511,7 @@ internal static class NativeUiTree
     // layout the first camera the UI layer mask finds is not the one that renders the phone canvas, so controls measured through it land outside
     // the physical screen (live 2026-12-13, lane 0 Phone: the picker's Play collider read 3012..3534 px of a 2560 px screen this way).
     internal static Camera CameraOf(GameObject gameObject) =>
-        gameObject == null ? null : ProjectionCamera(gameObject, new Dictionary<int, Camera>());
+        gameObject == null ? null : ProjectionCamera(gameObject, null);
 
     internal static Camera PhoneOrLayerCameraOf(GameObject gameObject) => UniversalInputManager.UsePhoneUI
         ? CameraOf(gameObject) : CameraUtils.FindFirstByLayerMask(1 << gameObject.layer);

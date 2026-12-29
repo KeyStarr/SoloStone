@@ -11,7 +11,32 @@ internal static class NativePhonePicker
     private static Transform cachedDepthAnchor;
     private static int cachedWidth, cachedHeight;
     private static float cachedTitleCenterX, cachedTitleY;
+    private static Vector3 cachedPlayPosition;
     private static DeckRect cachedRecord, cachedRematch, cachedGuide;
+    private struct ButtonPlacementKey : IEquatable<ButtonPlacementKey>
+    {
+        internal UIBButton Button;
+        internal Transform DepthAnchor;
+        internal Vector3 DepthPos;
+        internal DeckRect Slot;
+        internal string Label;
+        internal bool BackActive, CollectionActive;
+        internal Vector3 BackPos, CollectionPos;
+        internal int Width, Height;
+
+        public bool Equals(ButtonPlacementKey other) =>
+            ReferenceEquals(Button, other.Button)
+            && ReferenceEquals(DepthAnchor, other.DepthAnchor)
+            && (DepthPos - other.DepthPos).sqrMagnitude <= 1e-6f
+            && string.Equals(Label, other.Label, StringComparison.Ordinal)
+            && Width == other.Width && Height == other.Height
+            && Math.Abs(Slot.X - other.Slot.X) < 0.5f && Math.Abs(Slot.Y - other.Slot.Y) < 0.5f
+            && Math.Abs(Slot.Width - other.Slot.Width) < 0.5f && Math.Abs(Slot.Height - other.Slot.Height) < 0.5f
+            && BackActive == other.BackActive && (!BackActive || (BackPos - other.BackPos).sqrMagnitude <= 1e-6f)
+            && CollectionActive == other.CollectionActive && (!CollectionActive || (CollectionPos - other.CollectionPos).sqrMagnitude <= 1e-6f);
+    }
+    private static readonly bool[] hasButtonPlacement = new bool[2];
+    private static readonly ButtonPlacementKey[] lastButtonPlacement = new ButtonPlacementKey[2];
     internal static bool UsedCachedSlots { get; private set; }
 
     internal static bool IsSliding(DeckPickerTrayDisplay tray)
@@ -32,6 +57,7 @@ internal static class NativePhonePicker
         cachedDetails = null;
         cachedPlay = cachedName = null;
         cachedWidth = cachedHeight = 0;
+        hasButtonPlacement[0] = hasButtonPlacement[1] = false;
     }
 
     internal static Component ReadyName(DeckPickerTrayDisplay tray)
@@ -92,7 +118,18 @@ internal static class NativePhonePicker
             return true;
         }
 
-        // At rest, always check live layout first so mode switches (e.g. Ranked/Casual moving title) re-verify Play clearance.
+        // At rest, reuse cached slots when both title and Play pose are unchanged.
+        if (!sliding && titleStationary && play != null && play.gameObject.activeInHierarchy
+            && (play.transform.position - cachedPlayPosition).sqrMagnitude <= 1e-6f)
+        {
+            record = cachedRecord;
+            rematch = cachedRematch;
+            guide = cachedGuide;
+            UsedCachedSlots = true;
+            return true;
+        }
+
+        // Otherwise check live layout so mode switches (e.g. Ranked/Casual moving title) re-verify Play clearance.
         bool liveOk = false;
         if (play != null && play.gameObject.activeInHierarchy)
         {
@@ -121,6 +158,7 @@ internal static class NativePhonePicker
                 cachedHeight = Screen.height;
                 cachedTitleCenterX = titleCenterX;
                 cachedTitleY = titleY;
+                cachedPlayPosition = play.transform.position;
                 cachedRecord = record;
                 cachedRematch = rematch;
                 cachedGuide = guide;
@@ -131,6 +169,7 @@ internal static class NativePhonePicker
                     cachedDepthAnchor = anchor.transform;
                 }
                 cachedDepthAnchor.position = play.transform.position;
+                hasButtonPlacement[0] = hasButtonPlacement[1] = false;
             }
             return true;
         }
@@ -159,12 +198,59 @@ internal static class NativePhonePicker
         if (!Slots(tray, play, name, sliding, out _, out DeckRect rematch, out DeckRect guide)) return false;
         bool paired = isRematch ? NativeDeckPickerGuide.ShowsOnPhone(tray) : NativeRematchUI.ShowsOnPhone(tray);
         DeckRect slot = paired ? (isRematch ? rematch : guide) : PhonePickerLayout.Centered(rematch, guide);
-        Camera camera = NativeUiTree.CameraOf(button.gameObject);
         // Use the resting Play depth plane (anchored to the sliding tray so Play's press-down Z dip never clips the frame).
         Transform depthAnchor = CacheMatches(tray, play, name) && cachedDepthAnchor != null
             ? cachedDepthAnchor : (play != null ? play.transform : name.transform);
-        return camera != null && (sliding || (Clears(tray.m_backButton, slot) && Clears(tray.m_collectionButton, slot)))
+        int slotIndex = isRematch ? 0 : 1;
+        if (!sliding && UsedCachedSlots && button != null && button.gameObject.activeSelf)
+        {
+            bool backActive = tray.m_backButton != null && tray.m_backButton.gameObject.activeInHierarchy;
+            bool colActive = tray.m_collectionButton != null && tray.m_collectionButton.gameObject.activeInHierarchy;
+            var key = new ButtonPlacementKey
+            {
+                Button = button,
+                DepthAnchor = depthAnchor,
+                DepthPos = depthAnchor != null ? depthAnchor.position : Vector3.zero,
+                Slot = slot,
+                Label = label,
+                BackActive = backActive,
+                BackPos = backActive ? tray.m_backButton.transform.position : Vector3.zero,
+                CollectionActive = colActive,
+                CollectionPos = colActive ? tray.m_collectionButton.transform.position : Vector3.zero,
+                Width = Screen.width,
+                Height = Screen.height
+            };
+            if (hasButtonPlacement[slotIndex] && key.Equals(lastButtonPlacement[slotIndex]))
+                return true;
+        }
+        Camera camera = NativeUiTree.CameraOf(button.gameObject);
+        bool placed = camera != null && (sliding || (Clears(tray.m_backButton, slot) && Clears(tray.m_collectionButton, slot)))
             && NativeButtonKit.PlacePhonePlank(button, camera, depthAnchor, slot, label);
+        if (placed && !sliding)
+        {
+            bool backActive = tray.m_backButton != null && tray.m_backButton.gameObject.activeInHierarchy;
+            bool colActive = tray.m_collectionButton != null && tray.m_collectionButton.gameObject.activeInHierarchy;
+            hasButtonPlacement[slotIndex] = true;
+            lastButtonPlacement[slotIndex] = new ButtonPlacementKey
+            {
+                Button = button,
+                DepthAnchor = depthAnchor,
+                DepthPos = depthAnchor != null ? depthAnchor.position : Vector3.zero,
+                Slot = slot,
+                Label = label,
+                BackActive = backActive,
+                BackPos = backActive ? tray.m_backButton.transform.position : Vector3.zero,
+                CollectionActive = colActive,
+                CollectionPos = colActive ? tray.m_collectionButton.transform.position : Vector3.zero,
+                Width = Screen.width,
+                Height = Screen.height
+            };
+        }
+        else
+        {
+            hasButtonPlacement[slotIndex] = false;
+        }
+        return placed;
     }
 
     private static bool Clears(UIBButton native, DeckRect slot)

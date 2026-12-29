@@ -43,6 +43,47 @@ internal static class NativeChestRewards
     private static Vector3 lastAnchorScreen;
     private static bool hasAnchorScreen;
     private static string fittedLabel = "", logged = "", reason = "", warned = "";
+    private static readonly List<DeckRect> obstacleBuffer = new List<DeckRect>(8);
+    private static readonly List<DeckRect> fallbackObstacleBuffer = new List<DeckRect>(4);
+    private struct PlacementKey : IEquatable<PlacementKey>
+    {
+        internal DeckPickerTrayDisplay Tray;
+        internal RankedPlayDisplay Display;
+        internal Widget RewardsWidget;
+        internal string Format, Text;
+        internal bool Phone;
+        internal int Width, Height;
+        internal Vector3 WidgetPos, WidgetScale;
+        internal bool BackActive, PlayActive, CollectionActive, FormatActive, RematchActive, GuideActive;
+        internal bool MedalActive, HeroActive, PowerActive;
+        internal Vector3 BackPos, PlayPos, CollectionPos, FormatPos, RematchPos, GuidePos;
+        internal Vector3 MedalPos, HeroPos, PowerPos;
+        internal GameObject PlayGo, FormatGo, MedalGo, HeroGo, PowerGo;
+        internal UIBButton RematchBtn, GuideBtn;
+
+        public bool Equals(PlacementKey other) =>
+            ReferenceEquals(Tray, other.Tray)
+            && ReferenceEquals(Display, other.Display)
+            && ReferenceEquals(RewardsWidget, other.RewardsWidget)
+            && Phone == other.Phone
+            && Width == other.Width && Height == other.Height
+            && string.Equals(Format, other.Format, StringComparison.Ordinal)
+            && string.Equals(Text, other.Text, StringComparison.Ordinal)
+            && SamePose(WidgetPos, other.WidgetPos) && SamePose(WidgetScale, other.WidgetScale)
+            && BackActive == other.BackActive && (!BackActive || SamePose(BackPos, other.BackPos))
+            && ReferenceEquals(PlayGo, other.PlayGo) && PlayActive == other.PlayActive && (!PlayActive || SamePose(PlayPos, other.PlayPos))
+            && CollectionActive == other.CollectionActive && (!CollectionActive || SamePose(CollectionPos, other.CollectionPos))
+            && ReferenceEquals(FormatGo, other.FormatGo) && FormatActive == other.FormatActive && (!FormatActive || SamePose(FormatPos, other.FormatPos))
+            && ReferenceEquals(RematchBtn, other.RematchBtn) && RematchActive == other.RematchActive && (!RematchActive || SamePose(RematchPos, other.RematchPos))
+            && ReferenceEquals(GuideBtn, other.GuideBtn) && GuideActive == other.GuideActive && (!GuideActive || SamePose(GuidePos, other.GuidePos))
+            && ReferenceEquals(MedalGo, other.MedalGo) && MedalActive == other.MedalActive && (!MedalActive || SamePose(MedalPos, other.MedalPos))
+            && ReferenceEquals(HeroGo, other.HeroGo) && HeroActive == other.HeroActive && (!HeroActive || SamePose(HeroPos, other.HeroPos))
+            && ReferenceEquals(PowerGo, other.PowerGo) && PowerActive == other.PowerActive && (!PowerActive || SamePose(PowerPos, other.PowerPos));
+
+        private static bool SamePose(Vector3 a, Vector3 b) => (a - b).sqrMagnitude <= 1e-6f;
+    }
+    private static bool hasPlacementKey;
+    private static PlacementKey lastPlacementKey;
 
     internal static UIBButton Button => button != null && button.gameObject.activeInHierarchy ? button : null;
 
@@ -98,6 +139,14 @@ internal static class NativeChestRewards
         Widget rewardsWidget = RewardsContainerField?.GetValue(display) as Widget;
         if (rewardsWidget == null || !rewardsWidget.gameObject.activeInHierarchy) { Hide("no chest widget"); return; }
 
+        string text = LocalUiText.Get(Id, Label);
+        bool widgetsReady = WidgetsReady(display, rewardsWidget);
+        PlacementKey key = CapturePlacementKey(tray, display, rewardsWidget, format, text, phone);
+        if (widgetsReady && hasPlacementKey && key.Equals(lastPlacementKey)
+            && button != null && button.gameObject.activeInHierarchy && depthAnchor != null
+            && ReferenceEquals(sourceWidget, rewardsWidget) && string.Equals(text, fittedLabel, StringComparison.Ordinal))
+            return;
+
         Camera camera = NativeUiTree.CameraOf(rewardsWidget.gameObject);
         if (camera == null) { Hide("no camera"); return; }
         var pass = NativeUiTree.PhoneRenderPassOf(rewardsWidget.gameObject);
@@ -110,10 +159,10 @@ internal static class NativeChestRewards
         if (!target.HasValue)
         {
             Hide("no free slot");
-            string key = format + "|" + Screen.width + "x" + Screen.height;
-            if (warned != key)
+            string warnKey = format + "|" + Screen.width + "x" + Screen.height;
+            if (warned != warnKey)
             {
-                warned = key;
+                warned = warnKey;
                 log?.LogWarning("NATIVE_CHEST_REWARDS no free slot format=" + format + " screen=" + Screen.width + "x" + Screen.height
                     + " chest=" + Fmt(ToDeckRect(chestRect)));
             }
@@ -124,8 +173,6 @@ internal static class NativeChestRewards
             ? tray.m_backButton.transform.parent
             : NativeButtonKit.UniformParent(rewardsWidget.transform);
         if (parent == null) { Hide("no uniform parent"); return; }
-
-        string text = LocalUiText.Get(Id, Label);
 
         if (button == null || button.transform.parent != parent || sourceWidget != rewardsWidget)
         {
@@ -168,6 +215,8 @@ internal static class NativeChestRewards
                 fittedLabel = text;
                 lastAnchorScreen = anchorScreen;
                 hasAnchorScreen = true;
+                if (widgetsReady) { lastPlacementKey = key; hasPlacementKey = true; }
+                else hasPlacementKey = false;
                 slot = step;
 #if !SOLOSTONE_RELEASE
                 placed = true;
@@ -221,12 +270,73 @@ internal static class NativeChestRewards
             reason = "placement refused";
             return;
         }
+        if (widgetsReady) { lastPlacementKey = key; hasPlacementKey = true; }
+        else hasPlacementKey = false;
         slot = step;
 #if !SOLOSTONE_RELEASE
         placed = true;
 #endif
         reason = "";
         Log("shown format=" + format + ";slot=" + step);
+    }
+
+    private static bool WidgetsReady(RankedPlayDisplay display, Widget rewardsWidget)
+    {
+        if (rewardsWidget == null || !rewardsWidget.IsReady || rewardsWidget.IsChangingStates) return false;
+        if (RankedMedalField?.GetValue(display) is Widget medal && medal != null && medal.gameObject.activeInHierarchy
+            && (!medal.IsReady || medal.IsChangingStates))
+            return false;
+        return true;
+    }
+
+    private static GameObject GoOf(object item) => item as GameObject ?? (item as Component)?.gameObject;
+
+    private static void ReadPose(object item, out GameObject go, out bool active, out Vector3 pos)
+    {
+        go = GoOf(item);
+        if (go != null && go.activeInHierarchy) { active = true; pos = go.transform.position; }
+        else { active = false; pos = Vector3.zero; }
+    }
+
+    private static PlacementKey CapturePlacementKey(DeckPickerTrayDisplay tray, RankedPlayDisplay display,
+        Widget rewardsWidget, string format, string text, bool phone)
+    {
+        var key = new PlacementKey
+        {
+            Tray = tray,
+            Display = display,
+            RewardsWidget = rewardsWidget,
+            Format = format,
+            Text = text,
+            Phone = phone,
+            Width = Screen.width,
+            Height = Screen.height,
+            WidgetPos = rewardsWidget.transform.position,
+            WidgetScale = rewardsWidget.transform.lossyScale,
+            RematchBtn = NativeRematchUI.Button,
+            GuideBtn = NativeDeckPickerGuide.Button,
+        };
+        ReadPose(tray.m_backButton, out _, out key.BackActive, out key.BackPos);
+        ReadPose(PlayField?.GetValue(tray), out key.PlayGo, out key.PlayActive, out key.PlayPos);
+        if (!phone)
+        {
+            ReadPose(tray.m_collectionButton, out _, out key.CollectionActive, out key.CollectionPos);
+            ReadPose(FormatField?.GetValue(tray), out key.FormatGo, out key.FormatActive, out key.FormatPos);
+        }
+        ReadPose(key.RematchBtn, out _, out key.RematchActive, out key.RematchPos);
+        ReadPose(key.GuideBtn, out _, out key.GuideActive, out key.GuidePos);
+        ReadPose(RankedMedalField?.GetValue(display), out key.MedalGo, out key.MedalActive, out key.MedalPos);
+        ReadPose(HeroActorField?.GetValue(tray), out key.HeroGo, out key.HeroActive, out key.HeroPos);
+        ReadPose(PowerField?.GetValue(tray), out key.PowerGo, out key.PowerActive, out key.PowerPos);
+        return key;
+    }
+
+    private static void AddObstacle(List<DeckRect> list, object item)
+    {
+        GameObject go = GoOf(item);
+        if (go == null || !go.activeInHierarchy) return;
+        Rect rect = ObstacleRect(go);
+        if (rect.width > 0 && rect.height > 0) list.Add(ToDeckRect(rect));
     }
 
     private static float TargetDepth(bool phone, DeckPickerTrayDisplay tray, Camera chestCamera, float frontDepth,
@@ -319,47 +429,28 @@ internal static class NativeChestRewards
 
     private static List<DeckRect> GatherObstacles(DeckPickerTrayDisplay tray, bool phone)
     {
-        var list = new List<DeckRect>();
-        object[] targets = phone
-            ? new object[] {
-                PlayField?.GetValue(tray),
-                tray.m_backButton,
-                NativeRematchUI.Button,
-                NativeDeckPickerGuide.Button }
-            : new object[] {
-                PlayField?.GetValue(tray),
-                tray.m_backButton,
-                tray.m_collectionButton,
-                FormatField?.GetValue(tray),
-                NativeRematchUI.Button,
-                NativeDeckPickerGuide.Button };
-        foreach (object item in targets)
+        obstacleBuffer.Clear();
+        AddObstacle(obstacleBuffer, PlayField?.GetValue(tray));
+        AddObstacle(obstacleBuffer, tray.m_backButton);
+        if (!phone)
         {
-            GameObject go = item as GameObject ?? (item as Component)?.gameObject;
-            if (go == null || !go.activeInHierarchy) continue;
-            Rect rect = ObstacleRect(go);
-            if (rect.width > 0 && rect.height > 0) list.Add(ToDeckRect(rect));
+            AddObstacle(obstacleBuffer, tray.m_collectionButton);
+            AddObstacle(obstacleBuffer, FormatField?.GetValue(tray));
         }
-        return list;
+        AddObstacle(obstacleBuffer, NativeRematchUI.Button);
+        AddObstacle(obstacleBuffer, NativeDeckPickerGuide.Button);
+        return obstacleBuffer;
     }
 
     // Decorative/3D widgets whose bounds can extend slightly past their visual edge:
     // excluded from slot 1 (anchored inside the chest's own caption band), enforced on fallback slots 2..5.
     private static List<DeckRect> GatherFallbackObstacles(DeckPickerTrayDisplay tray, RankedPlayDisplay display)
     {
-        var list = new List<DeckRect>();
-        object[] targets = {
-            RankedMedalField?.GetValue(display),
-            HeroActorField?.GetValue(tray),
-            PowerField?.GetValue(tray) };
-        foreach (object item in targets)
-        {
-            GameObject go = item as GameObject ?? (item as Component)?.gameObject;
-            if (go == null || !go.activeInHierarchy) continue;
-            Rect rect = ObstacleRect(go);
-            if (rect.width > 0 && rect.height > 0) list.Add(ToDeckRect(rect));
-        }
-        return list;
+        fallbackObstacleBuffer.Clear();
+        AddObstacle(fallbackObstacleBuffer, RankedMedalField?.GetValue(display));
+        AddObstacle(fallbackObstacleBuffer, HeroActorField?.GetValue(tray));
+        AddObstacle(fallbackObstacleBuffer, PowerField?.GetValue(tray));
+        return fallbackObstacleBuffer;
     }
 
     private static Rect ObstacleRect(GameObject go)
@@ -411,6 +502,7 @@ internal static class NativeChestRewards
 #if !SOLOSTONE_RELEASE
         placed = false;
 #endif
+        hasPlacementKey = false;
         slot = 0;
         if (button != null && button.gameObject.activeSelf) button.gameObject.SetActive(false);
     }
@@ -427,6 +519,7 @@ internal static class NativeChestRewards
         placed = false;
 #endif
         hasAnchorScreen = false;
+        hasPlacementKey = false;
         slot = 0;
     }
 

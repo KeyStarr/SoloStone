@@ -617,11 +617,20 @@ internal static class NativeAchievements
         Retire(reason);
     }
 
+    private static JournalPopup cachedTabsPopup;
+    private static Transform cachedButtonManager;
+
     // Live: the left tab column is JournalPopup/Root/ButtonManager/{QuestButton, RewardButton, AchievementButton, ProfileButton}.
     // Only Feats is supported offline; the others are hidden (and TabSelected refuses them anyway).
     private static void HideUnsupportedTabs()
     {
-        Transform tabs = popup == null ? null : FindChild(popup.transform, "ButtonManager");
+        if (popup == null) return;
+        if (!ReferenceEquals(popup, cachedTabsPopup) || cachedButtonManager == null)
+        {
+            cachedTabsPopup = popup;
+            cachedButtonManager = FindChild(popup.transform, "ButtonManager");
+        }
+        Transform tabs = cachedButtonManager;
         if (tabs == null) return;
         foreach (Transform tab in tabs)
             if (tab.gameObject.activeSelf && tab.name.IndexOf("Achievement", StringComparison.OrdinalIgnoreCase) < 0)
@@ -651,6 +660,7 @@ internal static class NativeAchievements
     {
         if (active) log?.LogInfo("NATIVE_FEATS closed reason=" + reason);
         active = shown = false; generation++; widget = null; popup = null; ownerProfile = null;
+        cachedTabsPopup = null; cachedButtonManager = null;
         // Drop the snapshot: the points override and synthetic-id lookups fall back to retail until the next Open.
         reveal?.Cancel();
         feats = null; models.Clear(); boundStats.Clear();

@@ -488,7 +488,6 @@ F	Assembly-CSharp	DeckPickerTrayDisplay	m_formatConfig	System.Collections.Generi
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_formatTypePickerWidget	*
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_inHeroPicker	System.Boolean
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_leftArrow	*
-F	Assembly-CSharp	DeckPickerTrayDisplay	m_playButton	*
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_rankedPlayDisplay	*
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_replayableTutorial	*
 F	Assembly-CSharp	DeckPickerTrayDisplay	m_rightArrow	*

@@ -218,12 +218,16 @@ internal static class NativeClassicFormatUi
         private bool yearWasEnabled;
         private MeshFilter badgeMesh;
         private Mesh previousMesh, classicSourceMesh;
+        private bool childrenScanned;
+        private int scannedChildCount = -1;
 
         internal void Apply(SwitchFormatButton target, MeshRenderer renderer, Material classicBadge)
         {
             button = target;
             owner = renderer;
             classic = classicBadge;
+            childrenScanned = false;
+            scannedChildCount = -1;
             enabled = true;
             Enforce();
         }
@@ -245,6 +249,8 @@ internal static class NativeClassicFormatUi
             badgeMesh = null;
             previousMesh = null;
             classicSourceMesh = null;
+            childrenScanned = false;
+            scannedChildCount = -1;
         }
 
         private void LateUpdate()
@@ -265,15 +271,18 @@ internal static class NativeClassicFormatUi
                 owner.sharedMaterial = classic;
                 replacedBadge = true;
             }
-            if (yearOverlay == null || classicSourceMesh == null)
+            int childCount = button.transform.childCount;
+            if ((!childrenScanned || childCount != scannedChildCount) && (yearOverlay == null || classicSourceMesh == null))
             {
+                childrenScanned = true;
+                scannedChildCount = childCount;
                 var renderers = button.GetComponentsInChildren<MeshRenderer>(true);
-                if (yearOverlay == null)
-                    yearOverlay = renderers.FirstOrDefault(r => r.name == "IconYear_Quad");
-                if (classicSourceMesh == null)
+                for (int i = 0; i < renderers.Length; i++)
                 {
-                    var classicMesh = renderers.FirstOrDefault(r => r != owner && r.sharedMaterial == classic);
-                    classicSourceMesh = classicMesh == null ? null : classicMesh.GetComponent<MeshFilter>()?.sharedMesh;
+                    var r = renderers[i];
+                    if (yearOverlay == null && r.name == "IconYear_Quad") yearOverlay = r;
+                    if (classicSourceMesh == null && r != owner && r.sharedMaterial == classic)
+                        classicSourceMesh = r.GetComponent<MeshFilter>()?.sharedMesh;
                 }
             }
             if (yearOverlay != null && yearOverlay.enabled)

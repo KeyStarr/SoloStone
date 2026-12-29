@@ -62,6 +62,8 @@ internal static class NativeOptionsPanels
         internal readonly List<Row> Rows = new List<Row>();
         internal bool Shown, Settled;
         internal int ShownFrame;
+        internal bool HasVisibleMask;
+        internal ulong VisibleMask;
         internal string Visible;
         internal float Scale = 1;
     }
@@ -302,7 +304,7 @@ internal static class NativeOptionsPanels
         panel.Root.transform.localScale = panel.Normal;
         UniversalInputManager.Get()?.SetGameDialogActive(true);
         panel.Root.SetActive(true);
-        panel.Shown = true; panel.Settled = false; panel.Visible = null; panel.ShownFrame = Time.frameCount;
+        panel.Shown = true; panel.Settled = false; panel.HasVisibleMask = false; panel.VisibleMask = 0; panel.Visible = null; panel.ShownFrame = Time.frameCount;
         try { Layout(panel); }
         catch (Exception error) { Hide(panel); Fail(panel.Key, error); return; }
         // The open punch is cosmetic: without it the panel just appears at its normal size.
@@ -545,7 +547,7 @@ internal static class NativeOptionsPanels
         if (panel.Root == null || !panel.Root.activeInHierarchy) { Hide(panel); return; } // Destroyed or hidden by something else.
         try
         {
-            if (panel.Settled && Signature(panel) == panel.Visible) return;
+            if (panel.Settled && VisibilityMatches(panel)) return;
             Layout(panel);
             bool still = Time.frameCount > panel.ShownFrame + 2
                 && (panel.Root.transform.localScale - panel.Normal).sqrMagnitude <= panel.Normal.sqrMagnitude * 1e-6f;
@@ -555,6 +557,42 @@ internal static class NativeOptionsPanels
         {
             log?.LogWarning("OPTIONS_PANEL " + panel.Key + " layout: " + error.Message);
             GoBack(panel);
+        }
+    }
+
+    private static bool TryVisibleMask(Panel panel, out ulong mask)
+    {
+        mask = 0;
+        var rows = panel.Rows;
+        if (rows.Count > 64) return false;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (row.Control != null && Wanted(row))
+                mask |= 1UL << i;
+        }
+        return true;
+    }
+
+    private static bool VisibilityMatches(Panel panel)
+    {
+        if (TryVisibleMask(panel, out ulong mask))
+            return panel.HasVisibleMask && mask == panel.VisibleMask;
+        return Signature(panel) == panel.Visible;
+    }
+
+    private static void RecordVisibility(Panel panel)
+    {
+        if (TryVisibleMask(panel, out ulong mask))
+        {
+            panel.HasVisibleMask = true;
+            panel.VisibleMask = mask;
+            panel.Visible = null;
+        }
+        else
+        {
+            panel.HasVisibleMask = false;
+            panel.Visible = Signature(panel);
         }
     }
 
@@ -592,7 +630,7 @@ internal static class NativeOptionsPanels
             }
             if (list.Count != 0) shown.Add(list);
         }
-        panel.Visible = Signature(panel);
+        RecordVisibility(panel);
         if (shown.Count == 0) return;
 
         if (!Span(panel.Frame.gameObject, right, up, false, out PanelRect frame)) throw new InvalidOperationException("no frame bounds");

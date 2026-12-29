@@ -493,8 +493,10 @@ internal static partial class NativeUIProbe
 
     internal static LocalSideboard[] ReadSideboards(CollectionDeck deck)
     {
-        var rows = new System.Collections.Generic.List<LocalSideboard>();
-        foreach (var row in deck.GetAllSideboards().OrderBy(row => row.Key, StringComparer.Ordinal))
+        var all = deck.GetAllSideboards();
+        if (all == null || all.Count == 0) return Array.Empty<LocalSideboard>();
+        var rows = new System.Collections.Generic.List<LocalSideboard>(all.Count);
+        foreach (var row in all.OrderBy(row => row.Key, StringComparer.Ordinal))
             rows.Add(new LocalSideboard { Source = row.Key, CardEntries = DeckEntries(row.Value) });
         return rows.ToArray();
     }
@@ -531,8 +533,12 @@ internal static partial class NativeUIProbe
 
     // Ids only: native may swap an unowned version for a Normal ghost on either side of a comparison.
     internal static bool SameSideboards(CollectionDeck first, CollectionDeck second) => SideboardSignature(ReadSideboards(first)) == SideboardSignature(ReadSideboards(second));
-    internal static string SideboardSignature(System.Collections.Generic.IEnumerable<LocalSideboard> rows) => string.Join(";", rows
-        .OrderBy(row => row.Source, StringComparer.Ordinal).Select(row => row.Source + ":" + string.Join(",", row.Cards.OrderBy(id => id, StringComparer.Ordinal))));
+    internal static string SideboardSignature(System.Collections.Generic.IEnumerable<LocalSideboard> rows)
+    {
+        if (rows == null || (rows is System.Collections.Generic.ICollection<LocalSideboard> collection && collection.Count == 0)) return "";
+        return string.Join(";", rows
+            .OrderBy(row => row.Source, StringComparer.Ordinal).Select(row => row.Source + ":" + string.Join(",", row.Cards.OrderBy(id => id, StringComparer.Ordinal))));
+    }
 
     private static void CopyHeader(NetCache.DeckHeader source, NetCache.DeckHeader target)
     {

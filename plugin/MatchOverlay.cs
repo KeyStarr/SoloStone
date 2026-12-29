@@ -117,6 +117,10 @@ internal static class MatchOverlay
     private static readonly FieldInfo BarClock = AccessTools.Field(typeof(BnetBar), "m_currentTime");
     private static readonly MethodInfo SkinFontGet = AccessTools.Method(typeof(GUISkin), "get_font", Type.EmptyTypes);
     private static readonly MethodInfo SkinFontSet = AccessTools.Method(typeof(GUISkin), "set_font");
+    private static readonly object[] SkinFontSetArgs = new object[1];
+    private static GUISkin activeFontSkin;
+    private static readonly Func<object> SkinFontGetter = () => SkinFontGet.Invoke(activeFontSkin, null);
+    private static readonly Action<object> SkinFontSetter = font => { SkinFontSetArgs[0] = font; SkinFontSet.Invoke(activeFontSkin, SkinFontSetArgs); SkinFontSetArgs[0] = null; };
     private static PropertyInfo fontDynamic;
     private static readonly OverlayFontState fontState = new OverlayFontState();
     private static bool CanSwapSkinFont => SkinFontGet != null && SkinFontSet != null && BarClock != null;
@@ -144,14 +148,20 @@ internal static class MatchOverlay
         if (!TrackerText.NeedsClientFont(LocalNativeText.ClientLocale()) || !CanSwapSkinFont) { action(); return; }
         var skin = GUI.skin;
         if (skin == null) { action(); return; }
-        fontState.WithFont(
-            LocalNativeText.ClientLocale(),
-            FetchClientFont,
-            IsLiveUnityObject,
-            IsDynamicFont,
-            () => SkinFontGet.Invoke(skin, null),
-            font => SkinFontSet.Invoke(skin, new[] { font }),
-            action);
+        GUISkin previousSkin = activeFontSkin;
+        activeFontSkin = skin;
+        try
+        {
+            fontState.WithFont(
+                LocalNativeText.ClientLocale(),
+                FetchClientFont,
+                IsLiveUnityObject,
+                IsDynamicFont,
+                SkinFontGetter,
+                SkinFontSetter,
+                action);
+        }
+        finally { activeFontSkin = previousSkin; }
     }
 
     // A one-line label style from the skin's label: no wrap, no padding, clipped to its area.

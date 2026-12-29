@@ -13,6 +13,9 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
     private UIBButton button;
     private UIBButton source;
     private Camera camera;
+    private bool phonePlaced;
+    private Vector3 placedSourcePos;
+    private int placedWidth, placedHeight;
 
     internal static void Attach(CollectionManagerDisplay display)
     {
@@ -61,14 +64,33 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
                 bool show = recipe != null && !showing && UniversalInputManager.Get()?.IsDialogActive() != true;
                 if (UniversalInputManager.UsePhoneUI)
                 {
-                    if (button.gameObject.activeSelf != show) button.gameObject.SetActive(show);
+                    if (button.gameObject.activeSelf != show)
+                    {
+                        button.gameObject.SetActive(show);
+                        if (!show) phonePlaced = false;
+                    }
                     if (show)
                     {
+                        Vector3 sourcePos = source.transform.position;
+                        if (phonePlaced && placedWidth == Screen.width && placedHeight == Screen.height
+                            && (sourcePos - placedSourcePos).sqrMagnitude <= 1e-6f)
+                            return;
                         var slot = new DeckRect(Screen.width * .625f, Screen.height * .8725f, Screen.width * .15f, Screen.height * .065f);
                         Camera view = NativeUiTree.CameraOf(button.gameObject);
                         if (view == null || !NativeButtonKit.PlacePhonePlank(button, view, source.transform, slot, PhoneLabel))
+                        {
                             button.gameObject.SetActive(false);
+                            phonePlaced = false;
+                        }
+                        else
+                        {
+                            phonePlaced = true;
+                            placedSourcePos = sourcePos;
+                            placedWidth = Screen.width;
+                            placedHeight = Screen.height;
+                        }
                     }
+                    else phonePlaced = false;
                 }
                 else
                 {

@@ -88,26 +88,69 @@ internal static class NativeTouristDeckRules
         && NativeUIProjection.IsPersonalId(deck.ID)
         && hasPersonalDraft != null && hasPersonalDraft(deck.ID);
 
-    private static IEnumerable<string> AllDeckCardIds(CollectionDeck deck) =>
-        deck.GetSlotsIncludingSideboards()
-            .Where(slot => slot != null && !string.IsNullOrEmpty(slot.CardID))
-            .SelectMany(slot => Enumerable.Repeat(slot.CardID, Math.Max(1, slot.Count)));
+    private static readonly List<TAG_CLASS> NativeClassBuffer = new List<TAG_CLASS>(4);
+    private static readonly List<int> NativeClassIntBuffer = new List<int>(4);
 
-    internal static int CountDeckTourists(CollectionDeck deck) =>
-        deck == null ? 0 : LocalDecks.CountNativeTourists(AllDeckCardIds(deck));
+    internal static int CountDeckTourists(CollectionDeck deck)
+    {
+        if (deck == null) return 0;
+        var slots = deck.GetSlotsIncludingSideboards();
+        if (slots == null) return 0;
+        int count = 0;
+        foreach (var slot in slots)
+        {
+            if (slot == null || string.IsNullOrEmpty(slot.CardID)) continue;
+            if (LocalDecks.IsNativeTouristCard(slot.CardID))
+                count += Math.Max(1, slot.Count);
+        }
+        return count;
+    }
 
-    // Class unlocking reads main-deck cards only (deck.GetCardsWithCardID); sideboard Tourists never unlock off-class cards.
+    private static SabberStoneCore.Enums.CardClass ResolveActiveMainDeckTourist(CollectionDeck deck, SabberStoneCore.Enums.CardClass heroClass)
+    {
+        var slots = deck.GetSlots();
+        if (slots == null) return SabberStoneCore.Enums.CardClass.INVALID;
+        for (int i = 0; i < slots.Count; i++)
+        {
+            var slot = slots[i];
+            if (slot == null || slot.Count <= 0 || string.IsNullOrEmpty(slot.CardID)) continue;
+            if (!LocalDecks.TryGetCard(slot.CardID, out var card) || !LocalDecks.IsTourist(card)) continue;
+            if (LocalDecks.IsAllowedInDeck(card, heroClass))
+                return LocalDecks.TouristClass(card);
+        }
+        return SabberStoneCore.Enums.CardClass.INVALID;
+    }
+
+    // Class unlocking reads main-deck cards only (GetSlots); sideboard Tourists never unlock off-class cards.
     internal static bool CardAllowedByClassRule(EntityDef def, CollectionDeck deck, bool allowOffClassTouristForFilter)
     {
         if (def == null || deck == null) return true;
-        var nativeClasses = new List<TAG_CLASS>();
-        def.GetClasses(nativeClasses);
+        string hero = NativeUIProbe.NativeBaseHero(deck);
+        if (string.IsNullOrEmpty(hero) || !LocalDecks.PlayerHeroes.Contains(hero)) return true;
+        var heroClass = LocalDecks.HeroClass(hero);
+        string cardId = def.GetCardId();
+        if (LocalDecks.TryGetCard(cardId, out var card))
+        {
+            if (LocalDecks.IsAllowedInDeck(card, heroClass)) return true;
+            if ((int)card.Set != 1905) return false;
+            if (!allowOffClassTouristForFilter && LocalDecks.IsTourist(card)) return false;
+            if (card.Class == SabberStoneCore.Enums.CardClass.NEUTRAL && card[(SabberStoneCore.Enums.GameTag)476] == 0 && card.MultiClassGroup == 0)
+                return false;
+            var touristClass = ResolveActiveMainDeckTourist(deck, heroClass);
+            if (touristClass == SabberStoneCore.Enums.CardClass.INVALID || touristClass == SabberStoneCore.Enums.CardClass.NEUTRAL)
+                return false;
+            return LocalDecks.IsAllowedInDeck(card, touristClass);
+        }
+        NativeClassBuffer.Clear();
+        def.GetClasses(NativeClassBuffer);
+        NativeClassIntBuffer.Clear();
+        for (int i = 0; i < NativeClassBuffer.Count; i++) NativeClassIntBuffer.Add((int)NativeClassBuffer[i]);
         return LocalDecks.AllowsNativeCollectionCard(
-            NativeUIProbe.NativeBaseHero(deck),
+            hero,
             deck.GetCardsWithCardID(),
-            def.GetCardId(),
+            cardId,
             (int)def.GetCardSet(),
-            nativeClasses.Select(cls => (int)cls),
+            NativeClassIntBuffer,
             def.GetTag((GAME_TAG)3228),
             allowOffClassTouristForFilter);
     }
@@ -116,23 +159,34 @@ internal static class NativeTouristDeckRules
     internal static bool ExceedsTouristLimit(EntityDef def, CollectionDeck deck)
     {
         if (def == null || deck == null) return false;
-        return LocalDecks.ExceedsNativeTouristLimit(
-            AllDeckCardIds(deck),
-            def.GetCardId(),
-            def.GetTag((GAME_TAG)3228));
+        if (def.GetTag((GAME_TAG)3228) <= 0 && !LocalDecks.IsNativeTouristCard(def.GetCardId())) return false;
+        return CountDeckTourists(deck) >= 1;
     }
 
     private static int CountInvalidClassCards(CollectionDeck deck)
     {
         string hero = NativeUIProbe.NativeBaseHero(deck);
-        var ids = deck.GetCardsWithCardID();
+        bool knownHero = !string.IsNullOrEmpty(hero) && LocalDecks.PlayerHeroes.Contains(hero);
+        var heroClass = knownHero ? LocalDecks.HeroClass(hero) : SabberStoneCore.Enums.CardClass.INVALID;
+        var touristClass = knownHero ? ResolveActiveMainDeckTourist(deck, heroClass) : SabberStoneCore.Enums.CardClass.INVALID;
         int invalidCount = 0;
-        foreach (var slot in deck.GetSlots())
+        var slots = deck.GetSlots();
+        for (int i = 0; i < slots.Count; i++)
         {
+            var slot = slots[i];
             if (slot == null || string.IsNullOrEmpty(slot.CardID)) continue;
             bool ok;
-            if (LocalDecks.TryGetCard(slot.CardID, out _))
-                ok = LocalDecks.AllowsNativeCollectionCard(hero, ids, slot.CardID, 0, null, 0, allowOffClassTouristForFilter: false);
+            if (!knownHero) ok = true;
+            else if (LocalDecks.TryGetCard(slot.CardID, out var card))
+            {
+                ok = LocalDecks.IsAllowedInDeck(card, heroClass)
+                    || ((int)card.Set == 1905
+                        && !LocalDecks.IsTourist(card)
+                        && touristClass != SabberStoneCore.Enums.CardClass.INVALID
+                        && touristClass != SabberStoneCore.Enums.CardClass.NEUTRAL
+                        && (card.Class != SabberStoneCore.Enums.CardClass.NEUTRAL || card[(SabberStoneCore.Enums.GameTag)476] != 0 || card.MultiClassGroup != 0)
+                        && LocalDecks.IsAllowedInDeck(card, touristClass));
+            }
             else
             {
                 EntityDef def = DefLoader.Get()?.GetEntityDef(slot.CardID);

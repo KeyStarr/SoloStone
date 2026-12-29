@@ -451,12 +451,13 @@ internal static partial class NativeUIProbe
             // Flip All only between the durable commit and the Done acknowledgement of that exact director.
             NativePackFlip.Update(replayRunning && !doneAcknowledged && receiptPacks == 1 ? revealDirector : null);
             RetireStaleDeleteNotice();
-            if (replayArmed && !replayRunning && SceneMgr.Get().GetMode() == SceneMgr.Mode.PACKOPENING)
+            if (replayArmed && !replayRunning && armedPack == null && SceneMgr.Get().GetMode() == SceneMgr.Mode.PACKOPENING)
             {
                 var pack = UnityEngine.Object.FindFirstObjectByType<PackOpening>();
                 if (pack != null && pack != armedPack)
                 {
-                    var list = Field(pack, "m_fakeBoosterCards") as IList;
+                    if (packFakeBoosterCardsField == null) packFakeBoosterCardsField = AccessTools.Field(typeof(PackOpening), "m_fakeBoosterCards");
+                    var list = packFakeBoosterCardsField?.GetValue(pack) as IList;
                     if (list == null) throw new InvalidOperationException("Pack fake-card list missing");
                     list.Clear();
                     if (Profile.PackRevealPending)
@@ -473,7 +474,8 @@ internal static partial class NativeUIProbe
             }
             if (replayRunning && !doneAcknowledged && Time.realtimeSinceStartup - replayBegan > 30)
             {
-                var director = Field(armedPack, "m_director") as PackOpeningDirector;
+                if (armedPack != null && packDirectorField == null) packDirectorField = AccessTools.Field(typeof(PackOpening), "m_director");
+                var director = armedPack == null ? null : packDirectorField?.GetValue(armedPack) as PackOpeningDirector;
                 // Mass highlights show five cards at a time; prove the batch was fed as well as the director surviving.
                 if (director == null || (!director.IsMassPackOpening()
                     && UnityEngine.Object.FindObjectsByType<PackOpeningCard>(FindObjectsSortMode.None).Length < 5))
@@ -1317,12 +1319,13 @@ internal static partial class NativeUIProbe
     { if (!active) return true; __result = NativeUIProjection.IsNativeCollectible(__0, Profile); return false; }
     private static void LoanerOwnership(CollectionDeck __instance, ref bool __1)
     {
-        if (active && !__1 && NativeUIProjection.IsExactLoaner(__instance.ID, __instance.HeroCardID, __instance.GetCardsWithCardID()))
+        if (active && !__1 && __instance != null && NativeUIProjection.IsLoanerId(__instance.ID)
+            && NativeUIProjection.IsExactLoaner(__instance.ID, __instance.HeroCardID, __instance.GetCardsWithCardID()))
             __1 = true;
     }
     private static bool LoanerRuleset(CollectionDeck __instance, ref bool __result)
     {
-        if (!active || !__instance.NetworkContentsLoaded()
+        if (!active || __instance == null || !NativeUIProjection.IsLoanerId(__instance.ID) || !__instance.NetworkContentsLoaded()
             || !NativeUIProjection.IsExactLoaner(__instance.ID, __instance.HeroCardID, __instance.GetCardsWithCardID())) return true;
         DeckRuleset ruleset = __instance.GetRuleset();
         __result = ruleset != null && ruleset.IsDeckValid(__instance, DeckRule.RuleType.PLAYER_OWNS_EACH_COPY);
@@ -1530,6 +1533,7 @@ internal static partial class NativeUIProbe
             throw new InvalidOperationException("Native selected contents differ from projection");
         return local;
     }
+    private static FieldInfo deckPickerPlayButtonField, packFakeBoosterCardsField, packDirectorField;
     private static DeckPickerTrayDisplay pickerTray;
     private static int decksRevision;
     private static CollectionDeck cachedPickerDeck;
@@ -1551,6 +1555,24 @@ internal static partial class NativeUIProbe
         cachedPickerValid = false;
     }
 
+    private static bool SlotsMatchCards(CollectionDeck deck, string[] expected)
+    {
+        var slots = deck.GetSlots();
+        int index = 0;
+        for (int i = 0; i < slots.Count; i++)
+        {
+            var slot = slots[i];
+            int count = slot.Count;
+            string cardId = slot.CardID;
+            for (int j = 0; j < count; j++)
+            {
+                if (index >= expected.Length || expected[index] != cardId) return false;
+                index++;
+            }
+        }
+        return index == expected.Length;
+    }
+
     private static void BindPicker()
     {
         if (SceneMgr.Get().GetMode() != SceneMgr.Mode.TOURNAMENT)
@@ -1565,7 +1587,9 @@ internal static partial class NativeUIProbe
             pickerTray = UnityEngine.Object.FindFirstObjectByType<DeckPickerTrayDisplay>();
         var tray = pickerTray;
         selected = "";
-        var button = Field(tray, "m_playButton");
+        if (tray != null && deckPickerPlayButtonField == null)
+            deckPickerPlayButtonField = AccessTools.Field(typeof(AbsDeckPickerTrayDisplay), "m_playButton");
+        var button = tray == null ? null : deckPickerPlayButtonField?.GetValue(tray);
         if (button == null) boundButton = null;
         if (button != null && button != boundButton)
         {
@@ -1576,26 +1600,36 @@ internal static partial class NativeUIProbe
         object ledger = Profile?.LedgerIdentity;
         string name = native.Name;
         string hero = native.HeroCardID;
-        var rawCards = native.GetCardsWithCardID();
-        string sideboards = SideboardSignature(ReadSideboards(native));
+        string sideboards = null;
         bool cacheHit = ReferenceEquals(cachedPickerDeck, native)
             && cachedPickerDeckId == native.ID
             && cachedPickerName == name
             && cachedPickerHero == hero
-            && cachedPickerSideboards == sideboards
             && ReferenceEquals(cachedPickerLedger, ledger)
             && cachedPickerDecksRev == decksRevision
             && cachedPickerCards != null
-            && cachedPickerCards.Length == rawCards.Count;
+            && SlotsMatchCards(native, cachedPickerCards);
         if (cacheHit)
-            for (int i = 0; i < cachedPickerCards.Length; i++)
-                if (cachedPickerCards[i] != rawCards[i]) { cacheHit = false; break; }
+        {
+            var rawSideboards = native.GetAllSideboards();
+            if (rawSideboards == null || rawSideboards.Count == 0)
+            {
+                sideboards = "";
+                cacheHit = cachedPickerSideboards.Length == 0;
+            }
+            else
+            {
+                sideboards = SideboardSignature(ReadSideboards(native));
+                cacheHit = cachedPickerSideboards == sideboards;
+            }
+        }
         if (cacheHit)
         {
             selected = cachedPickerValid ? cachedPickerSelected : "";
             return;
         }
-        var snapshot = rawCards.ToArray();
+        if (sideboards == null) sideboards = SideboardSignature(ReadSideboards(native));
+        var snapshot = native.GetCardsWithCardID().ToArray();
         bool valid = TryValidatePickerSelection(native, "bind") != null;
         cachedPickerDeck = native;
         cachedPickerDeckId = native.ID;

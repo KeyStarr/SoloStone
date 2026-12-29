@@ -94,6 +94,7 @@ internal partial class NativeFxTelemetry
     private static readonly FieldInfo spellState = typeof(Spell).GetField("m_activeStateType", BindingFlags.Instance | BindingFlags.NonPublic);
     private static Func<bool> configured;
     private static bool recording = true;
+    private static bool ObservationActive => recording;
     private static object[] observedArgs;
     private static object observedResult;
     private static Exception observedException;

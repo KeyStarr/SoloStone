@@ -326,6 +326,15 @@ internal sealed class NativeTierRewardCaption : MonoBehaviour
     private static readonly System.Reflection.FieldInfo Animating = AccessTools.Field(typeof(RankedRewardDisplay), "m_isAnimating"),
         HidePending = AccessTools.Field(typeof(RankedRewardDisplay), "m_isHidePending");
     private readonly HashSet<Renderer> hidden = new HashSet<Renderer>();
+    private readonly List<Renderer> hiddenList = new List<Renderer>();
+    private readonly List<Renderer> rendererBuffer = new List<Renderer>();
+    private readonly List<Component> cachedChestTexts = new List<Component>();
+    private readonly List<Component> cachedBannerTexts = new List<Component>();
+    private Transform cachedRoot, cachedChests, cachedItems, cachedBanner;
+    private LocalTierRewardPlan cachedPlan;
+    private string cachedBannerLine;
+    private int lastChildCount = -1;
+    private float nextSweepAt;
     private Vector3 centreOffset, lastItemsPosition;
     private bool centred;
     private int centreLogs;
@@ -341,30 +350,84 @@ internal sealed class NativeTierRewardCaption : MonoBehaviour
         {
             if (Display == null || !Display.isActiveAndEnabled) return;
             var root = Display.transform;
-            Transform chests = root.Find("Chests"), items = root.Find("RewardItems"), banner = root.Find("GenericBlueRewardBanner");
-            // Only the reward items and the blue ribbon are ours to show. The chest, its medal and any medal frame
-            // outside them go; clicks hit colliders (m_debugClickCatcher / EndGameScreen hitbox), not renderers.
-            foreach (var renderer in Display.GetComponentsInChildren<Renderer>(true))
+            float now = Time.realtimeSinceStartup;
+            bool animating = (bool)Animating.GetValue(Display);
+            bool rescan = animating
+                || !ReferenceEquals(root, cachedRoot)
+                || root.childCount != lastChildCount
+                || now >= nextSweepAt;
+            if (rescan)
             {
-                var node = renderer.transform;
-                if (Under(node, items) || Under(node, banner)) continue;
-                if (renderer.GetType().Name == "ParticleSystemRenderer" && !Under(node, chests)) continue;
-                Hide(renderer);
+                cachedRoot = root;
+                lastChildCount = root.childCount;
+                nextSweepAt = now + 0.25f;
+                cachedChests = root.Find("Chests");
+                cachedItems = root.Find("RewardItems");
+                cachedBanner = root.Find("GenericBlueRewardBanner");
+                // Only the reward items and the blue ribbon are ours to show. The chest, its medal and any medal frame
+                // outside them go; clicks hit colliders (m_debugClickCatcher / EndGameScreen hitbox), not renderers.
+                rendererBuffer.Clear();
+                Display.GetComponentsInChildren(true, rendererBuffer);
+                for (int i = 0; i < rendererBuffer.Count; i++)
+                {
+                    var renderer = rendererBuffer[i];
+                    var node = renderer.transform;
+                    if (Under(node, cachedItems) || Under(node, cachedBanner)) continue;
+                    if (renderer.GetType().Name == "ParticleSystemRenderer" && !Under(node, cachedChests)) continue;
+                    Hide(renderer);
+                }
+                foreach (var medal in Display.GetComponentsInChildren<RankedMedal>(true))
+                {
+                    rendererBuffer.Clear();
+                    medal.GetComponentsInChildren(true, rendererBuffer);
+                    for (int i = 0; i < rendererBuffer.Count; i++) Hide(rendererBuffer[i]);
+                }
+                rendererBuffer.Clear();
+                if (UberTextText != null)
+                {
+                    cachedChestTexts.Clear();
+                    if (cachedChests != null) cachedChestTexts.AddRange(cachedChests.GetComponentsInChildren(UberText, true));
+                    cachedBannerTexts.Clear();
+                    if (cachedBanner != null) cachedBannerTexts.AddRange(cachedBanner.GetComponentsInChildren(UberText, true));
+                }
             }
-            foreach (var medal in Display.GetComponentsInChildren<RankedMedal>(true))
-                foreach (var renderer in medal.GetComponentsInChildren<Renderer>(true)) Hide(renderer);
+            else
+            {
+                for (int i = hiddenList.Count - 1; i >= 0; i--)
+                {
+                    var renderer = hiddenList[i];
+                    if (renderer == null) { hiddenList.RemoveAt(i); continue; }
+                    if (!renderer.forceRenderingOff) renderer.forceRenderingOff = true;
+                }
+            }
             if (UberTextText == null) return;
-            if (chests != null) foreach (Component text in chests.GetComponentsInChildren(UberText, true)) SetText(text, "");
+            for (int i = cachedChestTexts.Count - 1; i >= 0; i--)
+            {
+                var text = cachedChestTexts[i];
+                if (text == null) { cachedChestTexts.RemoveAt(i); continue; }
+                SetText(text, "");
+            }
             var plan = Owner?.CurrentPlan;
-            if (banner != null && plan != null)
-                foreach (Component text in banner.GetComponentsInChildren(UberText, true))
+            if (plan != null && cachedBannerTexts.Count > 0)
+            {
+                if (!ReferenceEquals(plan, cachedPlan))
+                {
+                    cachedPlan = plan;
+                    cachedBannerLine = BannerLine(plan);
+                }
+                for (int i = cachedBannerTexts.Count - 1; i >= 0; i--)
+                {
+                    var text = cachedBannerTexts[i];
+                    if (text == null) { cachedBannerTexts.RemoveAt(i); continue; }
                     switch (text.gameObject.name)
                     {
                         case "HeadlineText": SetText(text, plan.Title + "!"); break;
-                        case "SourceText": SetText(text, BannerLine(plan)); break;
+                        case "SourceText": SetText(text, cachedBannerLine); break;
                         case "DetailsText": SetText(text, ""); break;
                     }
-            Centre(items, banner);
+                }
+            }
+            Centre(cachedItems, cachedBanner);
         }
         catch (Exception error) { Owner?.Failed(error); }
     }
@@ -422,7 +485,11 @@ internal sealed class NativeTierRewardCaption : MonoBehaviour
     private void Hide(Renderer renderer)
     {
         renderer.forceRenderingOff = true;
-        if (hidden.Add(renderer)) Log?.LogInfo("NATIVE_TIER_HIDE " + Path(renderer.transform));
+        if (hidden.Add(renderer))
+        {
+            hiddenList.Add(renderer);
+            Log?.LogInfo("NATIVE_TIER_HIDE " + Path(renderer.transform));
+        }
     }
 
     private void SetText(Component text, string value)

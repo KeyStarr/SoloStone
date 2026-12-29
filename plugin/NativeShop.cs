@@ -1079,6 +1079,7 @@ internal static class NativeShop
     private static MethodInfo Method(Type type, string name) =>
         (MethodInfo)Member(type, name);
     private static MethodInfo Method(string type, string name) => (MethodInfo)bindings[type + "." + name].Value;
+    private static FieldInfo BoundField(string type, string name) => (FieldInfo)bindings[type + "." + name].Value;
     private static void Hook(Harmony harmony, string type, string target, string prefix, bool postfix = false, bool finalizer = false, bool iteratorTranspiler = false)
     {
         try
@@ -1409,6 +1410,8 @@ internal static class NativeShop
         }
     }
     private static bool? kitBadgeShown;
+    private static MethodInfo shopButtonStatusGet;
+    private static FieldInfo shopButtonDataModelField;
     private static bool StoreKitBadge(ref bool __result)
     {
         if (!Isolated) return true;
@@ -1436,8 +1439,11 @@ internal static class NativeShop
     {
         if (!Enabled || !ready || Profile == null) return;
         bool want = KitBadge;
-        object status = Method("ShopButtonStatus", "Get").Invoke(null, null); // ShopButtonStatus is internal to the client
-        var model = status == null ? null : Read(status, "m_shopButtonDataModel") as ShopButtonDataModel;
+        if (shopButtonStatusGet == null) shopButtonStatusGet = Method("ShopButtonStatus", "Get"); // ShopButtonStatus is internal to the client
+        object status = shopButtonStatusGet.Invoke(null, null);
+        if (status != null && shopButtonDataModelField == null)
+            shopButtonDataModelField = BoundField("ShopButtonStatus", "m_shopButtonDataModel");
+        var model = status == null ? null : shopButtonDataModelField?.GetValue(status) as ShopButtonDataModel;
         if (model != null && model.HasNewItems != want) { model.HasNewItems = want; Trace("kit badge " + (want ? "on" : "off")); }
         if (kitBadgeShown == want || products == null) return;
         kitBadgeShown = want;
