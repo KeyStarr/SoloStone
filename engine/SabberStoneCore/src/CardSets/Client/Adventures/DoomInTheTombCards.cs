@@ -208,29 +208,42 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             });
 
             // [TB_HeadlessHorseman_HP1] Slash (3): Deal 2 damage randomly split among all enemies.
-            // Standing trigger: when TB_TempleOutrun_HHHead dies, destroy TB_TempleOutrun_HHnoHead to end the match.
+            // Standing triggers:
+            //   1) Turn 1 start vs Phase 1 Horseman -> MISSION_EVENT 100 (VO_HeadlessHorseman_Male_Human_HHIntro_02).
+            //   2) When TB_TempleOutrun_HHHead dies -> destroy TB_TempleOutrun_HHnoHead to end the match.
             register(46914, "TB_HeadlessHorseman_HP1", card =>
             {
                 card.Power = new Power
                 {
                     PowerTask = ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 2),
-                    Trigger = new Trigger(TriggerType.DEATH)
-                    {
-                        TriggerSource = TriggerSource.MINIONS,
-                        EitherTurn = true,
-                        SingleTask = new CustomTask((g, c, s, t, stack) =>
+                    Trigger = new MultiTrigger(
+                        new Trigger(TriggerType.TURN_START)
                         {
-                            if (g.CurrentEventData?.EventSource?.Card?.Id != "TB_TempleOutrun_HHHead"
-                                && g.CurrentEventData?.EventTarget?.Card?.Id != "TB_TempleOutrun_HHHead"
-                                && t?.Card?.Id != "TB_TempleOutrun_HHHead") return;
-                            Hero horseman = c.Hero.Card.Id == "TB_TempleOutrun_HHnoHead" ? c.Hero
-                                : c.Opponent.Hero.Card.Id == "TB_TempleOutrun_HHnoHead" ? c.Opponent.Hero
-                                : c.Hero;
-                            horseman.IsImmune = false;
-                            horseman.ToBeDestroyed = true;
-                            horseman.Damage += Math.Max(1, horseman.Health);
-                        })
-                    }
+                            EitherTurn = true,
+                            SingleTask = new CustomTask((g, c, s, t, stack) =>
+                            {
+                                if (g.Turn == 1 && c.Hero.Card.Id == "TB_TempleOutrunHHorsema")
+                                    g[GameTag.MISSION_EVENT] = 100;
+                            })
+                        },
+                        new Trigger(TriggerType.DEATH)
+                        {
+                            TriggerSource = TriggerSource.MINIONS,
+                            EitherTurn = true,
+                            SingleTask = new CustomTask((g, c, s, t, stack) =>
+                            {
+                                if (g.CurrentEventData?.EventSource?.Card?.Id != "TB_TempleOutrun_HHHead"
+                                    && g.CurrentEventData?.EventTarget?.Card?.Id != "TB_TempleOutrun_HHHead"
+                                    && t?.Card?.Id != "TB_TempleOutrun_HHHead") return;
+                                Hero horseman = c.Hero.Card.Id == "TB_TempleOutrun_HHnoHead" ? c.Hero
+                                    : c.Opponent.Hero.Card.Id == "TB_TempleOutrun_HHnoHead" ? c.Opponent.Hero
+                                    : c.Hero;
+                                horseman.IsImmune = false;
+                                horseman.ToBeDestroyed = true;
+                                horseman.Damage += Math.Max(1, horseman.Health);
+                            })
+                        }
+                    )
                 };
                 BossRules.MarkStandingTrigger(card);
                 Plain(card);
@@ -514,6 +527,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             if (!c.BoardZone.IsFull)
                 DuelsCards.Summon(c, Cards.FromId("TB_TempleOutrun_HHHead"), c.Hero);
             g.AuraUpdate();
+            g[GameTag.MISSION_EVENT] = 101;
             return true;
         }
 

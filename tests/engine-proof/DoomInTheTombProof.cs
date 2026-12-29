@@ -121,11 +121,15 @@ internal static class DoomInTheTombProof
     private static void HeadlessHorsemanPhaseTransitionAndWin()
     {
         var g = Start("TB_TempleOutrun_BoomH", "TB_TempleOutrunHHorsema");
+        Check(g[GameTag.MISSION_EVENT] == 100,
+            $"Turn 1 vs Headless Horseman emits MISSION_EVENT 100 for intro VO (got {g[GameTag.MISSION_EVENT]})");
         g.Player1.BaseMana = 10;
         g.Player1.UsedMana = 0;
 
         // Deal lethal damage to Phase 1 Headless Horseman (30 HP).
         g.Player2.Hero.TakeDamage(g.Player1.Hero, 35);
+        Check(g[GameTag.MISSION_EVENT] == 101,
+            $"Phase 1->2 transition emits MISSION_EVENT 101 for reaction VO (got {g[GameTag.MISSION_EVENT]})");
         g.Process(EndTurnTask.Any(g.Player1));
         Check(g.State != State.COMPLETE, "Lethal damage to Phase 1 Horseman does not immediately end the game");
         Check(g.Player2.Hero.Card.Id == "TB_TempleOutrun_HHnoHead", "Horseman transforms into TB_TempleOutrun_HHnoHead");
