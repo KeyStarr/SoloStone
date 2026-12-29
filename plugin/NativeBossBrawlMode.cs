@@ -632,13 +632,13 @@ internal static class NativeBossBrawlMode
             "Diablo Checkpoint: {0}/150 HP{1}", checkpoint.Health, soulstoneLabel);
         string resetLabel = LocalUiText.Get("boss-brawl.reset-boss", "Reset Boss");
 
-        float width = Math.Min(560f, Screen.width - 40f);
-        float height = 34f;
-        float x = (Screen.width - width) * 0.5f;
-        float y = 12f;
+        float width = Math.Min(480f, Screen.width * 0.48f);
+        float height = 30f;
+        float x = Math.Max(12f, Screen.width - width - 92f);
+        float y = Screen.height - height - 6f;
         GUI.Box(new Rect(x, y, width, height), string.Empty);
-        GUI.Label(new Rect(x + 12f, y + 7f, width - 124f, 22f), banner);
-        if (GUI.Button(new Rect(x + width - 106f, y + 5f, 96f, 24f), resetLabel))
+        GUI.Label(new Rect(x + 10f, y + 5f, width - 114f, 22f), banner);
+        if (GUI.Button(new Rect(x + width - 100f, y + 3f, 92f, 24f), resetLabel))
         {
             profile.ClearBossBrawlCheckpoint(variantKey);
             log?.LogInfo("BOSS_BRAWL cleared checkpoint " + variantKey);
