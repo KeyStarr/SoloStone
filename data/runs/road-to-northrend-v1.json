@@ -16,9 +16,8 @@
     "bossCardBack": 165,
     "skipHeroSelect": false,
     "chooserSortOrder": 6,
-    "chooserTemplateAdventure": 414,
-    "chooserTemplateMode": 5,
-    "chooserArtCard": "TB_RoadToNR_Reno",
+    "chooserTemplateAdventure": 557,
+    "chooserTemplateMode": 1,
     "chooserTitle": "Road to Northrend",
     "chooserDescription": "For the final conflict against E.V.I.L., Reno Jackson must conjure a portal to Northrend! Now if only he knew how...",
     "completeBanner": "Road to Northrend Cleared!"
