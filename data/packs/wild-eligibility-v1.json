@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 10,
+  "currentPoolVersion": 11,
   "boosterId": 714,
   "expansions": [
     {
@@ -2465,6 +2465,24 @@
         "UNG_954",
         "UNG_957",
         "UNG_960"
+      ]
+    },
+    {
+      "poolVersion": 11,
+      "label": "wave-11-gift",
+      "cards": [
+        "GIFT_01",
+        "GIFT_02",
+        "GIFT_03",
+        "GIFT_04",
+        "GIFT_05",
+        "GIFT_06",
+        "GIFT_07",
+        "GIFT_08",
+        "GIFT_09",
+        "GIFT_10",
+        "GIFT_11",
+        "GIFT_12"
       ]
     }
   ]
