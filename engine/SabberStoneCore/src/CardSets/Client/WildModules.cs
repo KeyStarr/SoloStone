@@ -18,6 +18,9 @@ namespace SabberStoneCore.CardSets.Client
     {
         /// <summary>True while the controller's spells hit Poisonous (Professor Slate, SCH_539).</summary>
         internal static Func<Controller, bool> PoisonousSpells;
+
+        /// <summary>Invoked after a card finishes a Trade, so Wild cards can script "After you Trade this".</summary>
+        internal static Action<Game, Controller, IPlayable> AfterTrade;
     }
 
     /// <summary>
@@ -56,6 +59,7 @@ namespace SabberStoneCore.CardSets.Client
 
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
+            Sets.Wild.DeadminesCards.Apply(register);
             Sets.Wild.UldQuests.Apply(register);
             Sets.Wild.UldNeutralCards.Apply(register);
             Sets.Wild.UldHunterCards.Apply(register);

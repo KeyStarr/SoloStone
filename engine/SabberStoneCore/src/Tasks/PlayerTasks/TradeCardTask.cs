@@ -68,6 +68,8 @@ namespace SabberStoneCore.Tasks.PlayerTasks
 			// The draw can summon (Eredar Deceptor's Felbat). "After you summon" triggers such as Collapsing Star's refresh
 			// fire in the cleanup step, as after any other action, and so do deaths.
 			Game.DeathProcessingAndAuraUpdate();
+			// Wild cards script "After you Trade this" through this hook; null unless a Wild set installs it.
+			SabberStoneCore.CardSets.Client.WildEffectHooks.AfterTrade?.Invoke(Game, Controller, Source);
 
 			if (Game.History)
 				Game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());

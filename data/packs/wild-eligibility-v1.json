@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 10,
+  "currentPoolVersion": 11,
   "boosterId": 714,
   "expansions": [
     {
@@ -2465,6 +2465,46 @@
         "UNG_954",
         "UNG_957",
         "UNG_960"
+      ]
+    },
+    {
+      "poolVersion": 11,
+      "label": "wave-11-deadmines",
+      "cards": [
+        "DED_001",
+        "DED_003",
+        "DED_004",
+        "DED_005",
+        "DED_006",
+        "DED_007",
+        "DED_008",
+        "DED_009",
+        "DED_500",
+        "DED_501",
+        "DED_502",
+        "DED_503",
+        "DED_504",
+        "DED_505",
+        "DED_506",
+        "DED_507",
+        "DED_508",
+        "DED_509",
+        "DED_510",
+        "DED_511",
+        "DED_512",
+        "DED_513",
+        "DED_514",
+        "DED_515",
+        "DED_516",
+        "DED_517",
+        "DED_518",
+        "DED_519",
+        "DED_521",
+        "DED_522",
+        "DED_523",
+        "DED_524",
+        "DED_525",
+        "DED_527"
       ]
     }
   ]
