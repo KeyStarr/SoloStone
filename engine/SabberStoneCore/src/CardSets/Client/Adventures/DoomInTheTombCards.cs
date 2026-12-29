@@ -116,6 +116,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures
 
             register(59610, "TB_TempleOutrun_Lazul_HP", card =>
             {
+                // CardDefs tags this Hero Power with DEATHRATTLE=1 because its text mentions Deathrattle; clear it
+                // so CardPowerWiringProof does not treat it as a miswired minion Deathrattle.
+                card.Tags[GameTag.DEATHRATTLE] = 0;
                 card.Power = new Power
                 {
                     PowerTask = new CustomTask((g, c, s, t, stack) =>

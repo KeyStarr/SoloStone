@@ -286,6 +286,7 @@ SW_459|SelfAttack|NoEffect|0|
 TB_CoOpv3_Boss|SelfDamage|NoEffect|0|
 TB_CoOpv3_Boss_FB|SelfDamage|NoEffect|0|
 TB_CoOpv3_Boss_NewClasses|SelfDamage|NoEffect|0|
+TB_HeadlessHorseman_002|SelfAttack|SelfRemoving|1|-0.333,-0.667,-0.667,-0.667,0,0,0,0,0,-3,-0.667,-2,-4.333,0,0,0,0,0,0,0
 TB_LEAGUE_REVIVAL_BrannBoss|SelfDamage|NoEffect|0|
 TID_080|SelfAttack|Priced|1|0,0,0,0,0,0,0,0,0,-1,-0.333,-1,-1.333,0,0,0,0,0,0,0
 TID_704|HeroAttack|NoEffect|0|
