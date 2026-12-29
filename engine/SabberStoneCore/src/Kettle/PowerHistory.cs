@@ -1140,7 +1140,11 @@ namespace SabberStoneCore.Kettle
                 }
                 if (!applicable) return;
                 var start = new PowerHistorySubSpellStart { Source = _source, SpellPrefabGuid = _recipe.Prefab, RequirePublicOrigin = _requirePublicOrigin };
-                if (_recipe.Targets == VisualTargets.Resolved) start.Targets.Add(_target);
+                // The client finds a new card by its FULL_ENTITY inside the scope. One created earlier (a Discover pick) has none there,
+                // so retail names it as the target.
+                if (_recipe.Targets == VisualTargets.Resolved || _phase == VisualPhase.Create && _target != 0
+                    && !_history.Full.Skip(_full).Any(e => e is PowerHistoryFullEntity full && full.Entity.Id == _target))
+                    start.Targets.Add(_target);
                 // Retail wire (END_010b, data/rules-evidence/choose-one): META_DATA TARGET precedes SUB_SPELL_START, so a
                 // hit's lazily published TARGET stays first in its block and the scope opens after it.
                 int at = _full, atLast = _last;

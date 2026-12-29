@@ -5,6 +5,7 @@ using System.Reflection;
 using PegasusGame;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 using EngineCard = SabberStoneCore.Model.Card;
 using EngineEntity = SabberStoneCore.Model.Entities.Entity;
@@ -87,6 +88,81 @@ internal static partial class Program
         Check(faults.Count == 0, label + " passes R1-R7: " + string.Join(", ", faults));
         Console.WriteLine("PASS " + label + " generated hand spawn");
     }
+
+    [GroupProof("picked-hand-spawn", ProofKind.Native)]
+    private static void PickedHandSpawnHistory()
+    {
+        NativeMatch.ClockFreeBot = true;
+        foreach (bool npc in new[] { false, true })
+        {
+            CheckPickedHandSpawn("CATA_484", npc);
+            CheckTwoCardHandSpawn("CATA_561", npc);
+        }
+    }
+
+    // A Discover pick exists before its hand spawn effect starts, so the client cannot find it by a FULL_ENTITY inside the effect.
+    // Retail names it as the effect's target, for either seat.
+    private static void CheckPickedHandSpawn(string id, bool npc)
+    {
+        string label = id + (npc ? " NPC" : " human");
+        var (match, capture, source, cursor) = PlayedFromHand(id, npc);
+        var owner = match.Game.CurrentPlayer;
+        int picked = owner.Choice.Choices[0];
+        InvokeProcess(match, ChooseTask.Pick(owner, picked));
+        FlushFieldHistory(match);
+
+        var rows = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List).ToList();
+        Check(match.Game.IdEntityDic[picked].Zone == owner.HandZone, label + " puts the pick in hand");
+        int start = rows.FindIndex(row => row.HasSubSpellStart && row.SubSpellStart.SpellPrefabGuid.Contains("SpawnToHand"));
+        Check(start >= 0, label + " plays the hand spawn");
+        Check(rows[start].SubSpellStart.SourceEntityId == source.Id && rows[start].SubSpellStart.TargetEntityIds.SequenceEqual(new[] { picked }),
+            label + " hand spawn flies the pick from the card that offered it: " + string.Join(",", rows[start].SubSpellStart.TargetEntityIds));
+        int end = rows.FindIndex(start, row => row.HasSubSpellEnd);
+        Check(rows.GetRange(start, end - start).Any(row => row.HasTagChange && row.TagChange.Entity == picked
+            && row.TagChange.Tag == (int)GameTag.ZONE && row.TagChange.Value == (int)EngineZone.HAND), label + " moves the pick inside the effect");
+        if (npc)
+            Check(rows.Where(row => ProducedEntity(row) == picked).All(row => string.IsNullOrEmpty(row.HasFullEntity
+                ? row.FullEntity.Name : row.ShowEntity.Name)), label + " keeps the pick hidden from the human");
+        var faults = NativeAdmission.ValidatePackets(capture.HistorySnapshots()
+            .Select(packet => (IReadOnlyList<PowerHistoryData>)packet.List));
+        Check(faults.Count == 0, label + " passes R1-R7: " + string.Join(", ", faults));
+        Console.WriteLine("PASS " + label + " picked hand spawn");
+    }
+
+    // An effect that creates two cards at once sends both FULL_ENTITY rows before the second card's hand spawn. Each card still flies.
+    private static void CheckTwoCardHandSpawn(string id, bool npc)
+    {
+        string label = id + (npc ? " NPC" : " human");
+        var (match, capture, source, cursor) = PlayedFromHand(id, npc);
+        var rows = capture.HistorySnapshots(cursor).SelectMany(packet => packet.List).ToList();
+        var flown = new List<int>();
+        for (int start = 0; (start = rows.FindIndex(start, row => row.HasSubSpellStart && row.SubSpellStart.SpellPrefabGuid.Contains("SpawnToHand"))) >= 0; start++)
+        {
+            int end = rows.FindIndex(start, row => row.HasSubSpellEnd);
+            flown.AddRange(rows[start].SubSpellStart.TargetEntityIds);
+            flown.AddRange(rows.GetRange(start, end - start).Where(row => row.HasFullEntity && row.FullEntity.Tags.Any(tag =>
+                tag.Name == (int)GameTag.ZONE && tag.Value == (int)EngineZone.HAND)).Select(row => row.FullEntity.Entity));
+        }
+        // The source is the newest entity before the play.
+        var created = match.Game.CurrentPlayer.HandZone.Where(card => card.Id > source.Id).Select(card => card.Id).ToArray();
+        Check(created.Length == 2 && flown.SequenceEqual(created), label + " flies each new card once: " + string.Join(",", flown));
+        Console.WriteLine("PASS " + label + " two-card hand spawn");
+    }
+
+    private static (NativeMatch Match, Capture Capture, IPlayable Source, int Cursor) PlayedFromHand(string id, bool npc)
+    {
+        var (match, capture) = AnimationMatch(botTurn: npc);
+        var owner = match.Game.CurrentPlayer;
+        var source = EngineEntity.FromCard(owner, Cards.FromId(id), zone: owner.HandZone);
+        FlushFieldHistory(match);
+        int cursor = capture.WirePackets.Count;
+        InvokeProcess(match, owner.Options().First(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == source.Id));
+        FlushFieldHistory(match);
+        return (match, capture, source, cursor);
+    }
+
+    private static int ProducedEntity(PowerHistoryData row) =>
+        row.HasFullEntity ? row.FullEntity.Entity : row.HasShowEntity ? row.ShowEntity.Entity : 0;
 
     // A card that finds the hand full never enters it, so its FULL_ENTITY must not claim HAND.
     private static void CheckFullHandCreation()
