@@ -946,13 +946,73 @@ public sealed partial class LocalProfile
         Commit(next);
     }
 
+    private static List<string> UnclaimedBossBrawlFeats(LocalProfileData profile)
+    {
+        var ids = new List<string>();
+        var earned = new HashSet<string>(profile.BossBrawlFeatUnlocks.Select(row => row.Id), StringComparer.Ordinal);
+        void Add(string id) { if (earned.Add(id)) ids.Add(id); }
+
+        if (BossBrawlAchievements.Wins(profile, BossBrawlAchievements.DarkWanderer2017Variant) > 0)
+            Add(BossBrawlAchievements.DarkWanderer2017);
+        if (BossBrawlAchievements.SecretLevelWins(profile, BossBrawlAchievements.DarkWanderer2017Variant) > 0)
+            Add(BossBrawlAchievements.CowKing2017);
+        return ids;
+    }
+
+    private static void GrantBossBrawlFeats(LocalProfileData next, List<string> ids)
+    {
+        if (ids.Count == 0) return;
+        string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        foreach (string id in ids)
+        {
+            next.BossBrawlFeatUnlocks.Add(new LocalBossBrawlFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+            ApplyAdventureFeatRewards(next, id);
+        }
+    }
+
+    internal void RecordBossBrawlWin(string variantKey, bool secretLevel = false, bool debug = false)
+    {
+        if (!BossBrawlAchievements.IsKnownVariant(variantKey))
+            throw new InvalidOperationException("Unknown boss brawl variant: " + variantKey);
+        var next = Snapshot();
+        var row = next.BossBrawlStats.FirstOrDefault(item => string.Equals(item.Id, variantKey, StringComparison.Ordinal));
+        if (row == null) next.BossBrawlStats.Add(row = new LocalBossBrawlStats { Id = variantKey });
+        row.Wins = checked(row.Wins + 1);
+        if (debug) row.DebugWins = checked(row.DebugWins + 1);
+        if (secretLevel)
+        {
+            row.SecretLevelWins = checked(row.SecretLevelWins + 1);
+            if (debug) row.DebugSecretLevelWins = checked(row.DebugSecretLevelWins + 1);
+        }
+        if (!debug) GrantBossBrawlFeats(next, UnclaimedBossBrawlFeats(next));
+        Commit(next);
+    }
+
+    private static void ValidateBossBrawls(LocalProfileData profile)
+    {
+        var stats = profile.BossBrawlStats;
+        if (stats == null || stats.Any(row => row == null || string.IsNullOrEmpty(row.Id)
+                || row.Wins < 0 || row.DebugWins < 0 || row.DebugWins > row.Wins
+                || row.SecretLevelWins < 0 || row.DebugSecretLevelWins < 0
+                || row.DebugSecretLevelWins > row.SecretLevelWins || row.SecretLevelWins > row.Wins)
+            || stats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != stats.Count)
+            throw new InvalidOperationException("Invalid boss brawl stats ledger.");
+        var feats = profile.BossBrawlFeatUnlocks;
+        if (feats == null || feats.Count > BossBrawlAchievements.Feats().Count()
+            || feats.Any(row => row == null || !BossBrawlAchievements.IsFeat(row.Id)
+                || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
+            || feats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != feats.Count)
+            throw new InvalidOperationException("Invalid boss brawl feat ledger.");
+    }
+
     internal int UnclaimedFeatCount => data.Achievements.Unlocks.Count(row => row.Unclaimed)
         + data.DungeonRunFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.MonsterHuntFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.SoloBrawlFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.DalaranHeistFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.TombsOfTerrorFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
-        + data.CoopFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
+        + data.CoopFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
+        + data.BossBrawlFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
 
     // Rewards belong to settlement. Only dismissing the reveal consumes the marker.
     internal bool ClaimFeat(string id)
@@ -966,6 +1026,7 @@ public sealed partial class LocalProfile
         var dalaran = next.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var tombs = next.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var coop = next.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var bossBrawl = next.BossBrawlFeatUnlocks.SingleOrDefault(row => row.Id == id);
         if (regular?.Unclaimed == true) regular.Unclaimed = false;
         else if (dungeon?.Unclaimed == true) dungeon.Unclaimed = false;
         else if (hunt?.Unclaimed == true) hunt.Unclaimed = false;
@@ -973,6 +1034,7 @@ public sealed partial class LocalProfile
         else if (dalaran?.Unclaimed == true) dalaran.Unclaimed = false;
         else if (tombs?.Unclaimed == true) tombs.Unclaimed = false;
         else if (coop?.Unclaimed == true) coop.Unclaimed = false;
+        else if (bossBrawl?.Unclaimed == true) bossBrawl.Unclaimed = false;
         else return false;
         Commit(next);
         return true;
@@ -1041,10 +1103,11 @@ public sealed partial class LocalProfile
         var dalaranUnlock = data.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var tombsUnlock = data.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var coopUnlock = data.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var bossBrawlUnlock = data.BossBrawlFeatUnlocks.SingleOrDefault(row => row.Id == id);
         if (!collection && unlock == null && huntUnlock == null && brawlUnlock == null
-            && dalaranUnlock == null && tombsUnlock == null && coopUnlock == null)
+            && dalaranUnlock == null && tombsUnlock == null && coopUnlock == null && bossBrawlUnlock == null)
             throw new InvalidOperationException("Unknown non-match achievement acknowledgement.");
-        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock?.Shown ?? dalaranUnlock?.Shown ?? tombsUnlock?.Shown ?? coopUnlock.Shown)) return false;
+        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock?.Shown ?? dalaranUnlock?.Shown ?? tombsUnlock?.Shown ?? coopUnlock?.Shown ?? bossBrawlUnlock.Shown)) return false;
         if (PendingNonMatchAchievementNoticeId != id)
             throw new InvalidOperationException("Non-match achievement acknowledgement does not match.");
         if (data.PackRevealPending)
@@ -1056,7 +1119,8 @@ public sealed partial class LocalProfile
         else if (brawlUnlock != null) next.SoloBrawlFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else if (dalaranUnlock != null) next.DalaranHeistFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else if (tombsUnlock != null) next.TombsOfTerrorFeatUnlocks.Single(row => row.Id == id).Shown = true;
-        else next.CoopFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else if (coopUnlock != null) next.CoopFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else next.BossBrawlFeatUnlocks.Single(row => row.Id == id).Shown = true;
         Commit(next);
         return true;
     }
@@ -1172,6 +1236,7 @@ public sealed partial class LocalProfile
                 || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
             || coopFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != coopFeats.Count)
             throw new InvalidOperationException("Invalid co-op feat ledger.");
+        ValidateBossBrawls(profile);
         if (state.Unlocks.Any(row => row == null || !known.Contains(row.Id) || row.CatalogVersion != LocalAchievementCatalog.Version
                 || !ValidAchievementDate(row.UnlockedUtc) || !ValidAchievementWitness(row.Id, row.Witness))
             || state.Unlocks.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != state.Unlocks.Count

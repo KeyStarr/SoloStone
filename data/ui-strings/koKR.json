@@ -1,4 +1,5 @@
 {
+  "boss-brawl.banned-cards": "이 난투에서 금지된 카드가 덱에 포함되어 있습니다: {0}. 해당 카드를 제거하거나 다른 덱을 선택하세요.",
   "collection.core.class-level": "{0} 레벨 {1} 달성 시 잠금 해제",
   "collection.core.combined-level": "모든 직업 총합 레벨 {0} 달성 시 잠금 해제",
   "credits.bugbanes.body": "버그 제보, 로그 제공 및 플레이 테스트.\n\nSteamPoweredBot (36) - 라팜 차원문, Watfin, -1 생명력 치유, 알드라치 탈진 치유\nFrom Lions (23) - 치명타 지연, 클래식 충돌, 실바나스 광역기, 모바일 보상\ntsukii (22) - Jin'zo + 반즈 멈춤, 이교도 S'thara, 어둠을 버리리라\nkrushkavodu (21) - 미궁 탐험 영웅, 자락서스/중얼거리는 정령 멈춤, 데스윙\nBlaidd (11) - 죽음의 기사 턴 종료 멈춤, 아미드랏실, 휴면 속공\nZephyrus00 (9) - 야생 고전 카드, 모르치 되감기, 폭풍양조가, 투기장 그룹\njohnny tightlips (8) - 미궁 탐험 비밀, 크툰, 전설 카드 뒷면, 운명술사\nyakikorosu (7) - 시간 왜곡 및 Forefather 멈춤, 야생 내 클래식, 툴팁\nvoodoodeer (6) - 누락 애니메이션 스레드, 정규전의 야생 카드\n\n테스트 참여: wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\nBergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan",

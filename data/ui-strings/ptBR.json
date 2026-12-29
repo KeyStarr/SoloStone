@@ -1,4 +1,5 @@
 {
+  "boss-brawl.banned-cards": "Seu deck contém cards banidos nesta contenda: {0}. Remova-os ou escolha outro deck.",
   "collection.core.class-level": "Desbloqueia no nível {1} de {0}",
   "collection.core.combined-level": "Desbloqueia no nível de classe combinado {0}",
   "credits.bugbanes.body": "Relatos de bugs, logs e testes.\n\nSteamPoweredBot (36) - Portal de Rafaam, Watfin, cura -1 PV, Aldrachi\nFrom Lions (23) - Lag letal, travamentos Clássico, Sylvanas, prêmios celular\ntsukii (22) - Travamento Jin'zo + Barnes, S'thara, Renunciar à Escuridão\nkrushkavodu (21) - Heróis de Masmorra, travas Jaraxxus, Asa da Morte\nBlaidd (11) - Trava de fim de turno Cavaleiro da Morte, Amirdrassil, Rapidez Dormente\nZephyrus00 (9) - Cartas legado Livre, Morchie, Stormbrewer, Arena\njohnny tightlips (8) - Segredos de Masmorra, C'Thun, verso Lenda, Fatespinner\nyakikorosu (7) - Travas Distorção Temporal e Forefather, Clássico no Livre\nvoodoodeer (6) - Tópico de animações ausentes, cartas Livre no Padrão\n\nTambém testaram: wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\nBergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan",

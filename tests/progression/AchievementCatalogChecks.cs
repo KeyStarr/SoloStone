@@ -29,7 +29,7 @@ internal static class AchievementCatalogChecks
         var catalog = LocalAchievementCatalog.All;
         var milestones = catalog.Skip(60).Take(4).ToArray();
         var arena = catalog.Skip(90).Take(9).ToArray();
-        Check(catalog.Count == 143 && arena.Length == 9 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
+        Check(catalog.Count == 145 && arena.Length == 9 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
             && row.Reward.GrantKindCount == 1), "Arena feat rewards");
         var soloBrawlFeats = catalog.Skip(99).Take(7).ToArray();
         Check(soloBrawlFeats.Length == 7 && soloBrawlFeats.All(row => SoloBrawlAchievements.IsFeat(row.Id)
@@ -76,6 +76,12 @@ internal static class AchievementCatalogChecks
             && row.Reward.ExpansionPackType == "WILD" && row.Reward.ExpansionPacks == 2)
             && coopFeats[0].Reward.HeroSkinId == CoopAchievements.NefarianHeroSkin,
             "Couch Co-op catalog must append one Nefarian Rises feat");
+        var bossBrawlFeats = catalog.Skip(143).Take(2).ToArray();
+        Check(bossBrawlFeats.Length == 2 && bossBrawlFeats.All(row => BossBrawlAchievements.IsFeat(row.Id))
+            && bossBrawlFeats[0].Reward.CardBackId == BossBrawlAchievements.SecretLevelCardBack
+            && bossBrawlFeats[1].Reward.HeroSkinId == BossBrawlAchievements.CowKingHeroSkin
+            && bossBrawlFeats[1].Reward.ExpansionPackType == "WILD" && bossBrawlFeats[1].Reward.ExpansionPacks == 2,
+            "Boss Brawls catalog must append Dark Wanderer 2017 and Cow King feats");
         Check(catalog.Select(row => row.Id).Distinct().Count() == catalog.Count
             && milestones.Select(row => row.Id).SequenceEqual(new[] { "first-signature-mastery", "first-diamond-mastery", "fifty-golden-masteries", "all-premium-deck" })
             && milestones.All(row => row.Reward.GrantKindCount == 0), "mastery milestone catalog changed");

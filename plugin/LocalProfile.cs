@@ -416,6 +416,10 @@ public sealed class LocalProfileData
     public bool ShouldSerializeCoopStats() => CoopStats?.Count > 0;
     public List<LocalCoopFeatUnlock> CoopFeatUnlocks = new List<LocalCoopFeatUnlock>();
     public bool ShouldSerializeCoopFeatUnlocks() => CoopFeatUnlocks?.Count > 0;
+    public List<LocalBossBrawlStats> BossBrawlStats = new List<LocalBossBrawlStats>();
+    public bool ShouldSerializeBossBrawlStats() => BossBrawlStats?.Count > 0;
+    public List<LocalBossBrawlFeatUnlock> BossBrawlFeatUnlocks = new List<LocalBossBrawlFeatUnlock>();
+    public bool ShouldSerializeBossBrawlFeatUnlocks() => BossBrawlFeatUnlocks?.Count > 0;
     public List<string> PendingAchievementToastMatchIds = new List<string>();
     [XmlIgnore] public bool PendingAchievementToastMatchIdsSpecified;
     public LocalCardTokens CardTokens = new LocalCardTokens();
@@ -794,7 +798,9 @@ public sealed partial class LocalProfile : IDisposable
     // V33 adds timed Blackrock runs and four feats that V32 rejects. Every V32 save upgrades with a .v32.bak backup.
     // V34: Duels runs persist Heroic/PendingHeroic/ratings/BestRunWins, 0-win Heroic reward receipts, and relaxed
     // active-run lists that V33 rejects on load; every V33 save upgrades with a .v33.bak backup.
-    private const int CurrentVersion = 34;
+    // V35: Boss Brawls (The Dark Wanderer 2017) persist BossBrawlStats, BossBrawlFeatUnlocks, Card Back 65, and
+    // TB_SPT_DPromo_Hero2 hero skin ownership; every V34 save upgrades with a .v34.bak backup.
+    private const int CurrentVersion = 35;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -1026,7 +1032,8 @@ public sealed partial class LocalProfile : IDisposable
         ?? data.SoloBrawlFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
         ?? data.DalaranHeistFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
         ?? data.TombsOfTerrorFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
-        ?? data.CoopFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id;
+        ?? data.CoopFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
+        ?? data.BossBrawlFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id;
 
 #if STANDARD_PROOF
     internal static LocalProfile OpenSnapshot(string path)
@@ -1040,7 +1047,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == 34 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -2704,6 +2711,11 @@ public sealed partial class LocalProfile : IDisposable
         CoopStats = source.CoopStats.Select(row => new LocalCoopStats {
             Id = row.Id, Wins = row.Wins, DebugWins = row.DebugWins }).ToList(),
         CoopFeatUnlocks = source.CoopFeatUnlocks.Select(row => new LocalCoopFeatUnlock {
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
+        BossBrawlStats = source.BossBrawlStats.Select(row => new LocalBossBrawlStats {
+            Id = row.Id, Wins = row.Wins, DebugWins = row.DebugWins,
+            SecretLevelWins = row.SecretLevelWins, DebugSecretLevelWins = row.DebugSecretLevelWins }).ToList(),
+        BossBrawlFeatUnlocks = source.BossBrawlFeatUnlocks.Select(row => new LocalBossBrawlFeatUnlock {
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         PendingAchievementToastMatchIds = AchievementToastIds(source).ToList(), PendingAchievementToastMatchIdsSpecified = true,
         CardTokens = Copy(source.CardTokens), DeckKits = source.DeckKits.Select(Copy).ToList(), Trophies = source.Trophies.Select(Copy).ToList(),

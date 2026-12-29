@@ -1,4 +1,5 @@
 {
+  "boss-brawl.banned-cards": "Twoja talia zawiera karty zakazane w tej bójce: {0}. Usuń je lub wybierz inną talię.",
   "collection.core.class-level": "Odblokowuje się na {1}. poziomie klasy {0}",
   "collection.core.combined-level": "Odblokowuje się na łącznym poziomie klas: {0}",
   "credits.bugbanes.body": "Zgłoszenia błędów, logi i testy.\n\nSteamPoweredBot (36) - portal Rafaama, Watfin, leczenie -1 PŻ, Aldrachi\nFrom Lions (23) - lag dobicia, błędy Klasycznego, Sylwana, nagrody\ntsukii (22) - blokada Jin'zo + Barnes, Kultystka S'thara, Wyrzeczenie\nkrushkavodu (21) - bohaterowie Wyprawy, Jaraxxus/Szepczący, Śmiercioskrzydły\nBlaidd (11) - blokady końca tury, Amirdrassil, Uśpiony Zryw\nZephyrus00 (9) - Dzicz, Cofnięcie Morchie, Burzowar, grupy Areny\njohnny tightlips (8) - sekrety Wyprawy, C'Thun, rewers Legendy, Prządka\nyakikorosu (7) - Zakrzywienie czasu, Forefather, Klasyczne w Dziczy, opisy\nvoodoodeer (6) - brakujące animacje, karty Dziczy w Standardzie\n\nTestowali też: wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\nBergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan",

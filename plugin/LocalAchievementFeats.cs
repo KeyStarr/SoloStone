@@ -145,7 +145,9 @@ internal static class LocalAchievementFeatTable
             new Subcategory("solo-brawls", "Solo Brawls", "GRYPHON",
                 SoloBrawlAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()),
             new Subcategory("couch-coop", "Couch Co-op", "GRYPHON",
-                CoopAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()))
+                CoopAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()),
+            new Subcategory("boss-brawls", "Boss Brawls", "GRYPHON",
+                BossBrawlAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()))
     };
 }
 
@@ -268,6 +270,11 @@ internal sealed class LocalAchievementFeats
                 if (row.Unclaimed) unclaimed.Add(row.Id);
             }
             foreach (var row in profile.CoopFeatUnlocks.Where(feat => !LocalProfile.RunFeatHidden(feat.Id)))
+            {
+                unlocks.Add(row.Id, row.UnlockedUtc);
+                if (row.Unclaimed) unclaimed.Add(row.Id);
+            }
+            foreach (var row in profile.BossBrawlFeatUnlocks.Where(feat => !LocalProfile.RunFeatHidden(feat.Id)))
             {
                 unlocks.Add(row.Id, row.UnlockedUtc);
                 if (row.Unclaimed) unclaimed.Add(row.Id);
@@ -628,6 +635,8 @@ internal sealed class LocalAchievementFeats
             return "Completed Tombs of Terror chapters count. Debug scenarios do not count.";
         if (CoopAchievements.IsFeat(id))
             return "Completed Couch Co-op matches count. Debug scenarios do not count.";
+        if (BossBrawlAchievements.IsFeat(id))
+            return "Completed Boss Brawl matches count. Debug scenarios do not count.";
         if (SoloBrawlAchievements.IsFeat(id))
             return "Completed Solo Brawl runs count. Debug scenarios do not count.";
         if (id == "the-complete-works")

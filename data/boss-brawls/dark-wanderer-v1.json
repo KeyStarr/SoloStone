@@ -1,0 +1,77 @@
+{
+  "schema": "solostone.boss-brawl/1",
+  "id": "dark-wanderer",
+  "version": 1,
+  "name": "The Dark Wanderer",
+  "description": "Face the mysterious Dark Wanderer and unravel his deadly Visions—if you dare uncover what lies beyond the portal.",
+  "source": "https://hearthstone.wiki.gg/wiki/The_Dark_Wanderer",
+  "client": {
+    "adventure": 1890500,
+    "chooserSortOrder": 10,
+    "chooserTemplateAdventure": 4,
+    "chooserTemplateMode": 1,
+    "chooserArtCard": "TB_SPT_DPromo_Hero"
+  },
+  "variants": [
+    {
+      "id": "2017-classic",
+      "name": "The Dark Wanderer (2017)",
+      "description": "Build a Wild deck, start at 3 Mana, and trigger all three of the Dark Wanderer's Secrets to open the portal to the Secret Cow Level.",
+      "completeBanner": "Secret Level Cleared!",
+      "source": "https://hearthstone.wiki.gg/wiki/The_Dark_Wanderer",
+      "mode": 1,
+      "scenario": 2127,
+      "wing": 1890501,
+      "board": 12,
+      "bossCardBack": 65,
+      "rewardCardBack": 65,
+      "secretLevelHeroSkin": "TB_SPT_DPromo_Hero2",
+      "playerStartingMana": 2,
+      "bossStartingMana": 2,
+      "playerFirst": true,
+      "bossCoin": false,
+      "persistentBossHealth": false,
+      "bannedCards": ["EX1_544", "EX1_186", "GVG_074", "OG_254", "GIL_648", "BAR_430", "MAW_032"],
+      "phase1": {
+        "hero": "TB_SPT_DPromo_Hero",
+        "heroPower": "TB_SPT_DPromoHP",
+        "health": 30,
+        "startingSecretCount": 3,
+        "startingSecrets": [
+          "TB_SPT_DPromoSecret1", "TB_SPT_DPromoSecret2", "TB_SPT_DPromoSecret3", "TB_SPT_DPromoSecret4",
+          "TB_SPT_DPromoSecret5", "TB_SPT_DPromoSecret6", "TB_SPT_DPromoSecret7", "TB_SPT_DPromoSecre8",
+          "TB_SPT_DPromoSecret9", "TB_SPT_DPromoSecret10"
+        ],
+        "deck": [
+          "CS2_065", "CS2_065", "OG_241", "OG_241", "CS2_059", "EX1_319", "LOE_023", "BRM_006",
+          "EX1_597", "CS2_042", "EX1_596", "EX1_596", "CS2_062", "CS2_062", "EX1_316", "EX1_316",
+          "CS2_057", "CS2_057", "TB_SPT_DPromoSpell1", "TB_SPT_DPromoSpell1", "EX1_320", "OG_114",
+          "GVG_045", "EX1_345", "EX1_303", "EX1_309", "EX1_308", "CS2_106", "EX1_398t", "OG_033"
+        ]
+      },
+      "phase2": {
+        "hero": "TB_SPT_DPromo_Hero2",
+        "heroPower": "TB_SPT_DPromoHP2",
+        "health": 30,
+        "startingSecrets": [],
+        "deck": [
+          "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion",
+          "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion",
+          "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion",
+          "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion",
+          "TB_SPT_DPromoMinionChamp", "TB_SPT_DPromoMinionChamp", "TB_SPT_DPromoMinionChamp",
+          "TB_SPT_DPromoMinionChamp", "TB_SPT_DPromoMinionChamp", "TB_SPT_DPromoMinionChamp",
+          "TB_SPT_DPromoSpellBovine1", "TB_SPT_DPromoSpellBovine1", "TB_SPT_DPromoSpellBovine1", "TB_SPT_DPromoSpellBovine1",
+          "TB_SPT_DPromoSpellPortal2", "TB_SPT_DPromoSpellPortal2", "TB_SPT_DPromoSpellPortal2", "TB_SPT_DPromoSpellPortal2",
+          "TB_SPT_DPromoSpell2", "TB_SPT_DPromoSpell2", "TB_SPT_DPromoSpell2",
+          "TB_SPT_DPromoSpell1", "TB_SPT_DPromoSpell1",
+          "TB_SPT_DPromoCrate1", "TB_SPT_DPromoCrate1",
+          "TB_SPT_DPromoCrate2", "TB_SPT_DPromoCrate2",
+          "TB_SPT_DPromoCrate3", "TB_SPT_DPromoCrate3",
+          "CS2_106", "CS2_106",
+          "AT_093", "EX1_391", "CS2_077", "EX1_317"
+        ]
+      }
+    }
+  ]
+}
