@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 10,
+  "currentPoolVersion": 11,
   "boosterId": 714,
   "expansions": [
     {
@@ -2465,6 +2465,50 @@
         "UNG_954",
         "UNG_957",
         "UNG_960"
+      ]
+    },
+    {
+      "poolVersion": 11,
+      "label": "wave-11-work",
+      "cards": [
+        "WORK_001",
+        "WORK_002",
+        "WORK_003",
+        "WORK_004",
+        "WORK_005",
+        "WORK_006",
+        "WORK_007",
+        "WORK_008",
+        "WORK_009",
+        "WORK_010",
+        "WORK_011",
+        "WORK_012",
+        "WORK_013",
+        "WORK_014",
+        "WORK_015",
+        "WORK_016",
+        "WORK_017",
+        "WORK_018",
+        "WORK_019",
+        "WORK_020",
+        "WORK_021",
+        "WORK_022",
+        "WORK_023",
+        "WORK_024",
+        "WORK_025",
+        "WORK_026",
+        "WORK_027",
+        "WORK_028",
+        "WORK_030",
+        "WORK_031",
+        "WORK_032",
+        "WORK_040",
+        "WORK_041",
+        "WORK_042",
+        "WORK_043",
+        "WORK_050",
+        "WORK_063",
+        "WORK_070"
       ]
     }
   ]
