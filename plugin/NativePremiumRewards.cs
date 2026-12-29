@@ -157,21 +157,14 @@ internal sealed class NativePremiumRewards : ILocalTierRewardStep
         if (scroll == null || widget == null) return;
         bool ready = widget.IsReady && !widget.IsChangingStates;
         float now = Time.realtimeSinceStartup;
-        if (ReferenceEquals(boundDismissWidget, widget) && dismissSettledBound && now < nextDismissScanAt) return;
-        if (!ReferenceEquals(boundDismissWidget, widget))
+        if (!ReferenceEquals(boundDismissWidget, widget) || !ready)
         {
             boundDismissWidget = widget;
             dismissSettledBound = false;
         }
-        if (ready && dismissHandlers.Count > 0)
-        {
-            // One final settled pass once the widget reports ready; slow fallback thereafter catches late children.
-            dismissSettledBound = true;
-            nextDismissScanAt = now + 0.5f;
-        }
-        else if (dismissHandlers.Count > 0 && now < nextDismissScanAt) return;
-        else nextDismissScanAt = now + 0.1f;
+        else if (dismissSettledBound && now < nextDismissScanAt) return;
         int token = generation;
+        int added = 0;
         // Bind native catchers AND item Clickables: a CARD hit is not wired to CODE_HIDE by every prefab variant.
         dismissClickableBuffer.Clear();
         dismissPegBuffer.Clear();
@@ -203,12 +196,22 @@ internal sealed class NativePremiumRewards : ILocalTierRewardStep
             };
             element.AddEventListener(UIEventType.RELEASE, handler);
             dismissHandlers.Add(element, handler);
+            added++;
             log?.LogInfo("NATIVE_PREMIUM_CONTROL match=" + receipt.MatchId + ";page=" + (page + 1) + ";control=" + element.name);
         }
         dismissClickableBuffer.Clear();
         dismissPegBuffer.Clear();
         dismissScanBuffer.Clear();
         dismissSeenBuffer.Clear();
+        if (ready && dismissHandlers.Count > 0 && added == 0)
+        {
+            dismissSettledBound = true;
+            nextDismissScanAt = now + 0.5f;
+        }
+        else
+        {
+            dismissSettledBound = false;
+        }
     }
 
     private void AdvancePage(string reason, bool nativeHidden = false)

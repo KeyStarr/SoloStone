@@ -14,6 +14,7 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
     private UIBButton source;
     private Camera camera;
     private bool phonePlaced;
+    private UIBButton placedButton;
     private Vector3 placedSourcePos;
     private int placedWidth, placedHeight;
 
@@ -36,6 +37,8 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
                 bool phone = UniversalInputManager.UsePhoneUI;
                 button = phone ? NativeButtonKit.CloneTextPlank(source.transform.parent)
                     : Instantiate(source, source.transform.parent);
+                phonePlaced = false;
+                placedButton = null;
                 button.name = "LocalRecipeGuideButton";
                 button.ClearEventListeners();
                 button.BubbleUpEvent = "";
@@ -72,7 +75,8 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
                     if (show)
                     {
                         Vector3 sourcePos = source.transform.position;
-                        if (phonePlaced && placedWidth == Screen.width && placedHeight == Screen.height
+                        if (phonePlaced && ReferenceEquals(placedButton, button)
+                            && placedWidth == Screen.width && placedHeight == Screen.height
                             && (sourcePos - placedSourcePos).sqrMagnitude <= 1e-6f)
                             return;
                         var slot = new DeckRect(Screen.width * .625f, Screen.height * .8725f, Screen.width * .15f, Screen.height * .065f);
@@ -81,10 +85,12 @@ internal sealed class NativeRecipeGuide : MonoBehaviour
                         {
                             button.gameObject.SetActive(false);
                             phonePlaced = false;
+                            placedButton = null;
                         }
                         else
                         {
                             phonePlaced = true;
+                            placedButton = button;
                             placedSourcePos = sourcePos;
                             placedWidth = Screen.width;
                             placedHeight = Screen.height;
