@@ -709,7 +709,9 @@ namespace SabberStoneCore.Triggers
 
 	    private void Validate(IEntity source)
 	    {
-		    if (_isSecret && (_owner.IsExhausted && !EitherTurn && _triggerType != TriggerType.TURN_START || Actions.SecretRules.Firing(_owner) || Actions.SecretRules.Suppressed(Game)))
+		    if (_isSecret && (_owner.IsExhausted && _triggerType != TriggerType.TURN_START
+		        && !(_triggerType == TriggerType.PREDAMAGE && TriggerSource == TriggerSource.OP_HERO)
+		        || Actions.SecretRules.Firing(_owner) || Actions.SecretRules.Suppressed(Game)))
 			    return;
 
 		    switch (TriggerSource)

@@ -161,7 +161,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             register(42231, "TB_SPT_DPromoSpellPortal", EnterPortal);
 
             register(42158, "TB_SPT_DPromoMinion", ShuffleBovine);
-            register(42512, "TB_SPT_DPromoMinionInit", ShuffleBovine);
+            register(42512, "TB_SPT_DPromoMinionInit", card =>
+            {
+                // Blizzard's data carries a stray BATTLECRY tag on this Deathrattle-only opening Bovine.
+                card.Tags.Remove(GameTag.BATTLECRY);
+                ShuffleBovine(card);
+            });
             register(42225, "TB_SPT_DPromoMinionChamp", card =>
                 Deathrattle(card, EquipWeapon()));
             register(42169, "TB_SPT_DPromoMinion2", card =>
