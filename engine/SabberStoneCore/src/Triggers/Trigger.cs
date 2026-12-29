@@ -696,6 +696,8 @@ namespace SabberStoneCore.Triggers
 
 	    private void Validate(IEntity source)
 	    {
+		    // A Wild passive (Tight-Lipped Witness) can forbid any Secret from being revealed.
+		    if (_isSecret && Game != null && CardSets.Client.WildEffectHooks.SecretsSuppressed?.Invoke(Game) == true) return;
 		    if (_isSecret && _owner.IsExhausted && _triggerType != TriggerType.TURN_START)
 			    return;
 

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 10,
+  "currentPoolVersion": 11,
   "boosterId": 714,
   "expansions": [
     {
@@ -2465,6 +2465,47 @@
         "UNG_954",
         "UNG_957",
         "UNG_960"
+      ]
+    },
+    {
+      "poolVersion": 11,
+      "label": "wave-11-maw",
+      "cards": [
+        "MAW_000",
+        "MAW_001",
+        "MAW_002",
+        "MAW_003",
+        "MAW_004",
+        "MAW_005",
+        "MAW_006",
+        "MAW_008",
+        "MAW_009",
+        "MAW_010",
+        "MAW_011",
+        "MAW_012",
+        "MAW_013",
+        "MAW_014",
+        "MAW_015",
+        "MAW_016",
+        "MAW_017",
+        "MAW_018",
+        "MAW_019",
+        "MAW_020",
+        "MAW_021",
+        "MAW_022",
+        "MAW_023",
+        "MAW_024",
+        "MAW_025",
+        "MAW_026",
+        "MAW_027",
+        "MAW_028",
+        "MAW_029",
+        "MAW_030",
+        "MAW_031",
+        "MAW_032",
+        "MAW_033",
+        "MAW_034",
+        "MAW_101"
       ]
     }
   ]
