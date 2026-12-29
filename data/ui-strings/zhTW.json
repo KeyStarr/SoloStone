@@ -1,4 +1,5 @@
 {
+  "boss-brawl.banned-cards": "你的套牌中包含本次旅店大亂鬥禁用的卡牌：{0}。請移除它們或選擇另一副套牌。",
   "collection.core.class-level": "{0}達到{1}級後解鎖",
   "collection.core.combined-level": "所有職業總等級達到{0}級後解鎖",
   "credits.bugbanes.body": "錯誤回報、紀錄檔提供與實機測試。\n\nSteamPoweredBot (36) - 拉法姆傳送門、Watfin、-1 生命值治療、奧達奇疲勞回血\nFrom Lions (23) - 斬殺卡頓、經典模式閃退、希瓦娜斯動畫、手機獎勵縮放\ntsukii (22) - Jin'zo + 巴奈斯軟鎖、邪教徒 S'thara、棄暗投明清牌庫\nkrushkavodu (21) - 地城挑戰英雄、賈拉克瑟斯與喃喃元素當機、死亡之翼技能\nBlaidd (11) - 死亡騎士回合結束卡死、阿梅達希爾、休眠衝刺\nZephyrus00 (9) - 開放懷舊卡、莫奇倒帶、風暴釀酒師、競技場傳說分組\njohnny tightlips (8) - 地城挑戰秘密、克蘇恩、傳說卡背、命運紡織者\nyakikorosu (7) - 時間扭曲與 Forefather 軟鎖、開放中的經典卡、提示文字\nvoodoodeer (6) - 缺失動畫彙整串、開放卡牌出現在標準模式\n\n其他測試人員：wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\nBergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan",

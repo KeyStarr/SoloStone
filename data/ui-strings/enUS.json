@@ -1,4 +1,5 @@
 {
+  "boss-brawl.banned-cards": "Your deck contains cards banned in this brawl: {0}. Remove them or pick another deck.",
   "collection.core.class-level": "Unlocks at {0} level {1}",
   "collection.core.combined-level": "Unlocks at combined class level {0}",
   "credits.bugbanes.body": "Bug reports, logs, and playtesting.\n\nSteamPoweredBot (36) - Rafaam portal, Watfin, -1 HP heal, Aldrachi fatigue heal\nFrom Lions (23) - Lethal-blow lag, Classic crashes, Sylvanas AoE, Phone rewards\ntsukii (22) - Jin'zo + Barnes softlock, Cultist S'thara, Renounce Darkness\nkrushkavodu (21) - Dungeon Run heroes, Jaraxxus/Murmuring freezes, Deathwing\nBlaidd (11) - Death Knight turn-end locks, Amirdrassil, Dormant Rush\nZephyrus00 (9) - Wild Legacy cards, Morchie Rewind, Stormbrewer, Arena groups\njohnny tightlips (8) - Dungeon Run secrets, C'Thun, Legend card back, Fatespinner\nyakikorosu (7) - Time Warp and Forefather softlocks, Classic in Wild, tooltips\nvoodoodeer (6) - Missing animations thread, Wild cards in Standard\n\nAlso helped test: wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\nBergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan",

@@ -1,4 +1,5 @@
 {
+  "boss-brawl.banned-cards": "你的套牌中包含本次乱斗禁用的卡牌：{0}。请移除它们或选择另一副套牌。",
   "collection.core.class-level": "{0}达到{1}级后解锁",
   "collection.core.combined-level": "职业总等级达到{0}级后解锁",
   "credits.bugbanes.body": "问题反馈、日志提交与实测。\n\nSteamPoweredBot (36) - 拉法姆传送门、Watfin、-1 生命值治疗、奥达奇疲劳回血\nFrom Lions (23) - 斩杀卡顿、经典模式崩溃、希尔瓦娜斯动画、手机奖励缩放\ntsukii (22) - Jin'zo + 巴内斯软锁、邪教徒技能、弃暗投明清牌库\nkrushkavodu (21) - 地下城冒险英雄、加拉克苏斯与低语元素卡死、死亡之翼技能\nBlaidd (11) - 死亡骑士回合结束卡死、阿梅达希尔、休眠突袭\nZephyrus00 (9) - 狂野怀旧卡、莫奇回溯、风暴酿酒师、竞技场传说分组\njohnny tightlips (8) - 地下城冒险奥秘、克苏恩、传说卡背、织命者\nyakikorosu (7) - 时空扭曲与 Forefather 软锁、狂野经典卡、新手提示\nvoodoodeer (6) - 缺失动画汇总帖、狂野卡牌出现在标准模式\n\n也参与了测试：wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\nBergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan",

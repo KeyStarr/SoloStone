@@ -48,6 +48,7 @@ internal static partial class NativeUIProbe
     private static readonly string[] Heroes = LocalDecks.PlayerHeroes.ToArray();
     private static readonly Dictionary<Type, object> cache = new Dictionary<Type, object>();
     private static readonly Dictionary<long, LocalDeck> decks = new Dictionary<long, LocalDeck>();
+    internal static LocalDeck ResolveDeck(long deckId) => decks.TryGetValue(deckId, out var local) ? local : null;
     private static readonly Queue<Action> callbacks = new Queue<Action>();
     private static MethodInfo publisher;
     private static ManualLogSource log;
@@ -265,6 +266,7 @@ internal static partial class NativeUIProbe
         Hook(harmony, typeof(GameSaveDataManager), "SaveSubkeys", nameof(SavePreferences));
         NativeModesMenu.Install(harmony, log);
         NativeRunModes.Install(harmony, log);
+        NativeBossBrawlMode.Install(harmony, log);
         NativeDuelsMode.Install(harmony, log, Reports);
         NativeTavernBrawlHub.Install(harmony, log);
         NativeCavalcadeBrawl.Install(harmony, log);
@@ -504,7 +506,8 @@ internal static partial class NativeUIProbe
         if (!SceneMgr.IsInitialized()) return;
         // A run fight's, Duels match's, or co-op match's game scene belongs to its mode, which leaves it for its own screen.
         bool stable = active && ready && !sceneWaiting && !SceneMgr.Get().IsTransitioning() && !NativeRewardUI.Active
-            && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch && !NativeCavalcadeBrawl.OwnsMatch && !NativeCoopMode.OwnsMatch(ClientBridge.CurrentMatch);
+            && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch && !NativeCavalcadeBrawl.OwnsMatch && !NativeBossBrawlMode.OwnsMatch
+            && !NativeCoopMode.OwnsMatch(ClientBridge.CurrentMatch);
         if (LocalRewardPresentation.ShouldRouteFinishedToPicker(stable, Profile?.HasPendingRewardPresentation == true,
             Profile?.HasPendingMatch == true, LocalLadder.Screen, SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY))
             Navigate(SceneMgr.Mode.TOURNAMENT);
