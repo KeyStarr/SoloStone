@@ -432,6 +432,59 @@ internal static class DeckVersionSaveTests
         finally { LocalProfile.DeckRepairLog = priorLog; }
     }
 
+    // A Done that swaps only card versions (Signature for Golden) leaves every card id in place, so the id comparison
+    // calls the deck unchanged. It is still the player's edit and must reach the save.
+    private static void VersionOnlyEdit(string path)
+    {
+        const CollectionDeck.ChangeSource done = CollectionDeck.ChangeSource.SaveCurrentDeck;
+        var options = new ProfileOptions { AllCards = true, AllCosmetics = true, InfiniteGold = true };
+        NewSave(path, options);
+        long id;
+        string swapped;
+        using (var profile = Open(path, options))
+        {
+            id = RecipeDeck(profile, "pure-paladin", "versions-paladin").Id;
+            var before = profile.GetDraft(id);
+            var prior = Project(profile, before);
+            var working = Project(profile, before);
+            Check(NativeUIProbe.IsUnchangedDraft(true, done, working, prior), "Done without an edit writes nothing");
+            Check(!NativeUIProbe.IsUnchangedDraft(false, done, working, prior), "Done with other cards is an edit");
+
+            // One copy of a pair changes, the other keeps its version.
+            var slot = working.GetSlots().First(row => row.Count == 2 && !working.GetAllSideboards().ContainsKey(row.CardID));
+            var from = Enumerable.Range(0, 4).Select(p => (TAG_PREMIUM)p).Single(p => slot.SlotCount(p) == 2);
+            var to = from == TAG_PREMIUM.GOLDEN ? TAG_PREMIUM.NORMAL : TAG_PREMIUM.GOLDEN;
+            swapped = slot.CardID;
+            slot.SetSlotCount(1, from); slot.SetSlotCount(1, to);
+            foreach (var source in new[] { done, CollectionDeck.ChangeSource.PocoSetDeckName, CollectionDeck.ChangeSource.OnScenePreUnload })
+                Check(!NativeUIProbe.IsUnchangedDraft(true, source, working, prior), source + " with only a card version changed is an edit");
+            // Crafting, packs and tray drags compare card ids: native swaps versions on its own there.
+            foreach (var source in new[] { CollectionDeck.ChangeSource.ReconcileCardOwnership, CollectionDeck.ChangeSource.StopDragToReorder,
+                CollectionDeck.ChangeSource.MarkDeckAsSeen })
+                Check(NativeUIProbe.IsUnchangedDraft(true, source, working, prior), source + " still ignores card versions");
+            var saved = NativeUIProbe.CommitLocalDraft(profile, working, prior);
+            Check(saved.CardEntries.Where(card => card.Id == swapped).Select(card => card.Premium).OrderBy(p => p)
+                .SequenceEqual(new[] { (int)from, (int)to }.OrderBy(p => p)) && saved.Cards.OrderBy(card => card).SequenceEqual(before.Cards.OrderBy(card => card)),
+                "the changed copy saves, the other copy and the card list stay");
+            Check(NativeUIProbe.IsUnchangedDraft(true, done, Project(profile, saved), Project(profile, saved)), "the next Done writes nothing");
+
+            prior = Project(profile, saved); working = Project(profile, saved);
+            var side = working.GetAllSideboards().Single().Value.GetSlots().Single();
+            var sideVersion = Enumerable.Range(0, 4).Select(p => (TAG_PREMIUM)p).Single(p => side.SlotCount(p) == 1);
+            side.SetSlotCount(0, sideVersion); side.SetSlotCount(1, sideVersion == TAG_PREMIUM.GOLDEN ? TAG_PREMIUM.NORMAL : TAG_PREMIUM.GOLDEN);
+            Check(!NativeUIProbe.IsUnchangedDraft(true, done, working, prior), "a sideboard card version is an edit too");
+
+            // A copy the player no longer owns shows as a Normal ghost in both decks. That is not the player's edit.
+            prior = Project(profile, saved); working = Project(profile, saved);
+            foreach (var deck in new[] { prior, working }) SetVersion(deck, swapped, TAG_PREMIUM.NORMAL);
+            Check(NativeUIProbe.IsUnchangedDraft(true, done, working, prior), "a ghost shown for a missing version is not an edit");
+        }
+        using (var profile = Open(path, options))
+            Check(profile.GetDraft(id).CardEntries.Count(card => card.Id == swapped && card.Premium == (int)TAG_PREMIUM.GOLDEN) == 1,
+                "the changed version survives a restart");
+        Console.WriteLine("PASS a Done that changes only card versions is saved");
+    }
+
     internal static void Run()
     {
         using var fixture = new CosmeticsFixture();
@@ -447,6 +500,8 @@ internal static class DeckVersionSaveTests
                 Directory.CreateDirectory(save);
                 SaveKind(Path.Combine(save, "profile.xml"), cheat);
             }
+            Directory.CreateDirectory(Path.Combine(dir, "versions"));
+            VersionOnlyEdit(Path.Combine(dir, "versions", "profile.xml"));
             Directory.CreateDirectory(Path.Combine(dir, "stale"));
             StalePremiumRepair(Path.Combine(dir, "stale", "profile.xml"));
             Console.WriteLine("PASS deck saves keep card versions: bought, recipe, starter and custom decks on normal and cheat saves");

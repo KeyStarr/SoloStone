@@ -151,7 +151,8 @@ if (!Calls(game, gameMetadata, pageLocks).Contains(("CollectionCardVisual", "Sho
     || !Calls(game, gameMetadata, loadAllOptions).Contains(("LocalOptions", "LoadLine"))
     || !Calls(game, gameMetadata, Method(gameMetadata, "CollectionDeckTray", "SaveCurrentDeck")).Contains(("CollectionDeckTray", "SaveDeck"))
     || !Calls(game, gameMetadata, Method(gameMetadata, "CollectionDeckTray", "SaveDeck")).Contains(("CollectionDeck", "SendChanges"))
-    || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "SaveLocalDraft")).Contains(("NativeUIProbe", "IsNameOnlyDraftSave")))
+    || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "SaveLocalDraft")).Contains(("NativeUIProbe", "IsNameOnlyDraftSave"))
+    || !Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "SaveLocalDraft")).Contains(("NativeUIProbe", "IsUnchangedDraft")))
     throw new Exception("Collection lock, local options, or Done save call path changed.");
 
 MethodSignature(gameMetadata, "Hearthstone.UI.PopupRoot", "ApplyPopupRendering", new[] { "UnityEngine.Transform",

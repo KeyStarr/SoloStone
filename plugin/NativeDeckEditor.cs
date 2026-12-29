@@ -244,10 +244,11 @@ internal static partial class NativeUIProbe
             LocalCustomDeck persisted = Profile.GetDraft(id);
             bool personal = NativeUIProjection.IsPersonalId(id);
             bool loaner = IsLoanerId(id);
-            bool exact = persisted != null && ExactProjectedDeck(__instance, id)
-                && ExactProjectedDeck(CollectionManager.Get().GetBaseDeck(id), id) && ExactProjectedHeader(id);
+            CollectionDeck prior = CollectionManager.Get().GetBaseDeck(id);
+            bool exact = IsUnchangedDraft(persisted != null && ExactProjectedDeck(__instance, id)
+                && ExactProjectedDeck(prior, id) && ExactProjectedHeader(id), __0, __instance, prior);
             bool exactLoaner = loaner && ExactProjectedDeck(__instance, id)
-                && ExactProjectedDeck(CollectionManager.Get().GetBaseDeck(id), id) && ExactProjectedHeader(id);
+                && ExactProjectedDeck(prior, id) && ExactProjectedHeader(id);
             NativeDeckSaveDisposition disposition = NativeUIProjection.DeckSaveAction(active, personal,
                 persisted != null, deletedDrafts.Contains(id), exact, loaner,
                 __0 == CollectionDeck.ChangeSource.StopDragToReorder, ownershipReconcile, exactLoaner, craftingSynchronize);
@@ -262,17 +263,15 @@ internal static partial class NativeUIProbe
             }
             if (disposition == NativeDeckSaveDisposition.Reject && ownershipReconcile)
                 log.LogWarning("NATIVE_DECK ownership reconcile differs for " + id + ": edited=" + (ExactProjectedDeckProblem(__instance, id) ?? "exact")
-                    + "; base=" + (ExactProjectedDeckProblem(CollectionManager.Get().GetBaseDeck(id), id) ?? "exact")
+                    + "; base=" + (ExactProjectedDeckProblem(prior, id) ?? "exact")
                     + "; header=" + ExactProjectedHeader(id));
             if (disposition == NativeDeckSaveDisposition.Reject)
                 throw new InvalidOperationException((ownershipReconcile
                     ? "Reward reconciliation changed an authoritative local deck: " + id
                     : loaner ? "Loaner decks are immutable: " + id : "Unknown local deck: " + id));
-            CollectionDeck prior = CollectionManager.Get().GetBaseDeck(id);
             if (!ExactProjectedDeck(prior, id) || !ExactProjectedHeader(id))
                 throw new InvalidOperationException("Unsupported local deck variant or sideboard.");
-            if ((__0 == CollectionDeck.ChangeSource.SaveCurrentDeck || __0 == CollectionDeck.ChangeSource.PocoSetDeckName
-                || __0 == CollectionDeck.ChangeSource.OnScenePreUnload) && IsNameOnlyDraftSave(__instance, prior))
+            if (IsPlayerDeckSave(__0) && IsNameOnlyDraftSave(__instance, prior))
             {
                 SaveLocalDraftName(__instance, persisted);
                 return false;

@@ -100,11 +100,22 @@ internal static partial class NativeUIProbe
         return profile.GetDraft(draft.Id).Name;
     }
 
+    // The player finished with the deck: Done, a rename, or leaving the collection.
+    private static bool IsPlayerDeckSave(CollectionDeck.ChangeSource source) => source == CollectionDeck.ChangeSource.SaveCurrentDeck
+        || source == CollectionDeck.ChangeSource.PocoSetDeckName || source == CollectionDeck.ChangeSource.OnScenePreUnload;
+
+    // Whether a personal deck needs no write. `sameCards` compares card ids with the save, so a swap of card versions
+    // (Signature for Golden) shows only here. It is read against the projected baseline, never the save: a version that is
+    // no longer owned shows as a Normal ghost in both, which is not the player's edit.
+    internal static bool IsUnchangedDraft(bool sameCards, CollectionDeck.ChangeSource source, CollectionDeck edited, CollectionDeck prior) =>
+        sameCards && (!IsPlayerDeckSave(source) || SameCardVersions(edited, prior));
+
+    private static bool SameCardVersions(CollectionDeck first, CollectionDeck second) =>
+        SameDeckEntries(DeckEntries(first), DeckEntries(second)) && SameSideboardEntries(ReadSideboards(first), ReadSideboards(second));
+
     internal static bool IsNameOnlyDraftSave(CollectionDeck edited, CollectionDeck prior) =>
         prior != null && edited.Name != prior.Name && SupportedNativeEnvelope(edited)
-        && SameNativeEnvelope(edited, prior, compareName: false)
-        && SameDeckEntries(DeckEntries(edited), DeckEntries(prior))
-        && SameSideboardEntries(ReadSideboards(edited), ReadSideboards(prior));
+        && SameNativeEnvelope(edited, prior, compareName: false) && SameCardVersions(edited, prior);
 
     private static bool SameNativeEnvelope(CollectionDeck first, CollectionDeck second, bool compareName = true) =>
         first.ID == second.ID && first.Type == second.Type && (!compareName || first.Name == second.Name)
