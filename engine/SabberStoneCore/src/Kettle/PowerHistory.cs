@@ -461,20 +461,27 @@ namespace SabberStoneCore.Kettle
             start.BlockType == BlockType.POWER && IsHandSpawnPower(
                 string.IsNullOrEmpty(start.EffectCardId) ? sourceCardId : start.EffectCardId, start.EffectIndex ?? -1, start.Index);
 
+        // A card's own SpawnToHand effect looks for new cards that are in HAND on their FULL_ENTITY, before the rows that
+        // move them there. Retail creates every such card in HAND; only one staged earlier (a Discover pick) starts in SETASIDE.
         internal bool PrepareHandSpawn(IPlayable spawned)
         {
             var start = CurrentBlock;
-            if (start == null || !InHandSpawnPower(start, start.SourceCardId)) return false;
+            if (start == null) return false;
             for (int i = Last.Count - 1; i >= 0; i--)
             {
                 if (Last[i] is PowerHistoryBlockStart or PowerHistoryBlockEnd or PowerHistorySubSpellStart or PowerHistorySubSpellEnd)
                     break;
+                // The client writes a card's text once, when it first shows the card in hand. An entity that text names and
+                // that is linked only after the FULL has to arrive first.
+                if (Last[i] is PowerHistoryTagChange link && link.EntityId == spawned.Id && link.Value != 0
+                    && Actions.PayloadRules.ReferencesEntity(spawned.Card, link.Tag)) return false;
                 if (!(Last[i] is PowerHistoryFullEntity full) || full.Entity.Id != spawned.Id) continue;
                 // The client looks up the FULL's zone before consuming the ensuing HAND move.
                 if (full.Entity.Tags[GameTag.ZONE] is not ((int)Zone.INVALID or (int)Zone.HAND)) return false;
                 full.Entity.Tags[GameTag.ZONE] = (int)Zone.HAND;
-                // Retail Zola's origin lookup reads CREATOR on the copy, which points back to Zola.
-                if (start.SourceCardId is "LOOT_516" or "CORE_LOOT_516")
+                // The card flies from its CREATOR. Zola's copy carries the original's, so it is pointed back to Zola.
+                if (start.SourceCardId is "LOOT_516" or "CORE_LOOT_516"
+                    || !full.Entity.Tags.TryGetValue(GameTag.CREATOR, out int creator) || creator == 0)
                     full.Entity.Tags[GameTag.CREATOR] = start.Source;
                 return true;
             }

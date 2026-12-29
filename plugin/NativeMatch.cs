@@ -3979,7 +3979,7 @@ public sealed class NativeMatch
         if (marked.Count == 0) return;
         foreach (var full in entries.OfType<PowerHistoryFullEntity>())
             if (marked.Contains(full.Entity.Id) &&
-                (TagValue(full.Entity.Tags, GameTag.ZONE) == (int)EngineZone.INVALID || TagValue(full.Entity.Tags, GameTag.ZONE) == (int)EngineZone.SETASIDE))
+                TagValue(full.Entity.Tags, GameTag.ZONE) is (int)EngineZone.INVALID or (int)EngineZone.SETASIDE or (int)EngineZone.HAND)
                 temporaryHandOrigins[full.Entity.Id] = TagValue(full.Entity.Tags, GameTag.CONTROLLER);
     }
 #endif
@@ -6753,7 +6753,7 @@ public sealed class NativeMatch
                     }
                     return;
                 }
-                if (next.Tag == GameTag.ZONE || next.Tag == GameTag.CONTROLLER) return;
+                if (next.Tag == GameTag.ZONE && next.Value != zone || next.Tag == GameTag.CONTROLLER) return;
             }
         }
     }
