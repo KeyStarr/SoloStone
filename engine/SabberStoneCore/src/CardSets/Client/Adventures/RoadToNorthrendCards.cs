@@ -320,7 +320,6 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                                     RankedSpellRules.OnMaxManaChanged(player);
                                 player.UsedMana = 0;
                                 DealBobHand(g, player, host);
-                                g[GameTag.MISSION_EVENT] = 101;
                             }),
                         },
                         new Trigger(TriggerType.TURN_START)
