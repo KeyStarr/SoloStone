@@ -1,5 +1,7 @@
 {
   "boss-brawl.banned-cards": "この乱闘では使用できないカードがデッキに含まれています: {0}。それらを外すか、別のデッキを選んでください。",
+  "boss-brawl.checkpoint-banner": "ディアブロ チェックポイント: {0}/150 体力{1}",
+  "boss-brawl.reset-boss": "ボスをリセット",
   "collection.core.class-level": "{0}がレベル{1}で解放",
   "collection.core.combined-level": "全クラスの合計レベル{0}で解放",
   "credits.bugbanes.body": "バグ報告、ログ提供、プレイテスト。\n\nSteamPoweredBot (36) - ラファームのポータル、Watfin、-1回復、オルドラッチの疲労回復\nFrom Lions (23) - リーサル時の遅延、クラシックのクラッシュ、シルヴァナスAoE、スマホ報酬\ntsukii (22) - Jin'zo + バーンズのソフトロック、カルト信者 S'thara、闇の放棄\nkrushkavodu (21) - ダンジョン攻略のヒーロー、ジャラクサスとぶつぶつ凍結、デスウィング\nBlaidd (11) - デスナイトのターン終了ロック、アミドラシル、休眠急襲\nZephyrus00 (9) - ワイルドのレガシーカード、モーチーの巻き戻し、嵐の醸造師、闘技場区分\njohnny tightlips (8) - ダンジョン攻略の秘策、クトゥーン、レジェンドカード裏面、運命の紡ぎ手\nyakikorosu (7) - タイムワープとForefatherのロック、ワイルドのクラシック、ツールチップ\nvoodoodeer (6) - 欠落アニメ報告スレッド、スタンダードでのワイルドカード混入\n\nテスト協力：wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\nBergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan",

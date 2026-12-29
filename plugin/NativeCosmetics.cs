@@ -79,8 +79,9 @@ internal static partial class NativeUIProbe
         (1890000405, "LOOTA_BOSS_26h", "HERO_07", "Xol the Unscathed watches the catacombs with every single eye."),
         // Couch Co-op (1890000501)
         (1890000501, "TB_EVILBRM_Nefarian", "HERO_07", "Nefarian delights in testing mortals at the peak of Blackrock Mountain."),
-        // Boss Brawls (1890000601)
-        (1890000601, "TB_SPT_DPromo_Hero2", "HERO_01", "Moo. That's right. You heard him.")
+        // Boss Brawls (1890000601..1890000602)
+        (1890000601, "TB_SPT_DPromo_Hero2", "HERO_01", "Moo. That's right. You heard him."),
+        (1890000602, "PVPDR_Hero_Diablo", "HERO_01", "Not even death can save you from me.")
     };
     private static readonly Dictionary<string, (int Id, string CardId, string BaseHero, string Flavor)> SyntheticHeroSkinById =
         SyntheticHeroSkins.ToDictionary(row => row.CardId, StringComparer.Ordinal);

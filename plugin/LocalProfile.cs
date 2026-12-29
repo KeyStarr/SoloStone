@@ -800,7 +800,9 @@ public sealed partial class LocalProfile : IDisposable
     // active-run lists that V33 rejects on load; every V33 save upgrades with a .v33.bak backup.
     // V35: Boss Brawls (The Dark Wanderer 2017) persist BossBrawlStats, BossBrawlFeatUnlocks, Card Back 65, and
     // TB_SPT_DPromo_Hero2 hero skin ownership; every V34 save upgrades with a .v34.bak backup.
-    private const int CurrentVersion = 35;
+    // V36: The Dark Wanderer (2023) persists Diablo checkpoint health/Soulstone, Card Back 379, and
+    // PVPDR_Hero_Diablo hero skin ownership; every V35 save upgrades with a .v35.bak backup.
+    private const int CurrentVersion = 36;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -2714,7 +2716,8 @@ public sealed partial class LocalProfile : IDisposable
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         BossBrawlStats = source.BossBrawlStats.Select(row => new LocalBossBrawlStats {
             Id = row.Id, Wins = row.Wins, DebugWins = row.DebugWins,
-            SecretLevelWins = row.SecretLevelWins, DebugSecretLevelWins = row.DebugSecretLevelWins }).ToList(),
+            SecretLevelWins = row.SecretLevelWins, DebugSecretLevelWins = row.DebugSecretLevelWins,
+            CheckpointBossHealth = row.CheckpointBossHealth, CheckpointSoulstone = row.CheckpointSoulstone }).ToList(),
         BossBrawlFeatUnlocks = source.BossBrawlFeatUnlocks.Select(row => new LocalBossBrawlFeatUnlock {
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         PendingAchievementToastMatchIds = AchievementToastIds(source).ToList(), PendingAchievementToastMatchIdsSpecified = true,

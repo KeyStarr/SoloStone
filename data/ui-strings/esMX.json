@@ -1,5 +1,7 @@
 {
   "boss-brawl.banned-cards": "Tu mazo contiene cartas prohibidas en esta gresca: {0}. Quítalas o elige otro mazo.",
+  "boss-brawl.checkpoint-banner": "Punto de control de Diablo: {0}/150 PS{1}",
+  "boss-brawl.reset-boss": "Reiniciar jefe",
   "collection.core.class-level": "Se desbloquea en nivel {1} de {0}",
   "collection.core.combined-level": "Se desbloquea en nivel combinado {0}",
   "credits.bugbanes.body": "Reportes de errores, registros y pruebas.\n\nSteamPoweredBot (36) - Portal de Rafaam, Watfin, sanación -1 PS, Aldrachi\nFrom Lions (23) - Lag al golpe letal, cierres Clásico, Sylvanas, premios móvil\ntsukii (22) - Bloqueo Jin'zo + Barnes, Sectaria S'thara, Renunciar oscuridad\nkrushkavodu (21) - Héroes de Calabozo, trabas Jaraxxus/Murmullo, Alamuerte\nBlaidd (11) - Bloqueo fin de turno Caballero de la Muerte, Amirdrassil, Ímpetu Latente\nZephyrus00 (9) - Cartas legado Salvaje, Morchie, Stormbrewer, Arena\njohnny tightlips (8) - Secretos de Calabozo, C'Thun, dorso Leyenda, Fatespinner\nyakikorosu (7) - Trabas Distorsión temporal y Forefather, Clásico en Salvaje\nvoodoodeer (6) - Hilo de animaciones faltantes, cartas Salvaje en Estándar\n\nTambién probaron: wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\nBergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan",

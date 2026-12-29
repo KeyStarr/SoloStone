@@ -956,6 +956,11 @@ public sealed partial class LocalProfile
             Add(BossBrawlAchievements.DarkWanderer2017);
         if (BossBrawlAchievements.SecretLevelWins(profile, BossBrawlAchievements.DarkWanderer2017Variant) > 0)
             Add(BossBrawlAchievements.CowKing2017);
+        if (BossBrawlAchievements.Wins(profile, BossBrawlAchievements.DarkWanderer2023Variant) > 0)
+        {
+            Add(BossBrawlAchievements.DarkWanderer2023);
+            Add(BossBrawlAchievements.LordOfTerror2023);
+        }
         return ids;
     }
 
@@ -969,6 +974,43 @@ public sealed partial class LocalProfile
             ApplyAdventureFeatRewards(next, id);
         }
     }
+
+    internal (int Health, string Soulstone) GetBossBrawlCheckpoint(string variantKey)
+    {
+        var row = data.BossBrawlStats?.FirstOrDefault(item => string.Equals(item.Id, variantKey, StringComparison.Ordinal));
+        return row != null && row.CheckpointBossHealth > 0 ? (row.CheckpointBossHealth, row.CheckpointSoulstone) : (0, null);
+    }
+
+    internal void SaveBossBrawlCheckpoint(string variantKey, int bossHealth, string soulstoneId)
+    {
+        if (!BossBrawlAchievements.IsKnownVariant(variantKey))
+            throw new InvalidOperationException("Unknown boss brawl variant: " + variantKey);
+        if (bossHealth <= 0 || bossHealth > 150)
+            throw new ArgumentOutOfRangeException(nameof(bossHealth), "Checkpoint boss health must be between 1 and 150.");
+        if (!string.IsNullOrEmpty(soulstoneId) && !IsValidBossBrawlSoulstone(soulstoneId))
+            throw new ArgumentException("Unknown boss brawl soulstone: " + soulstoneId, nameof(soulstoneId));
+        var next = Snapshot();
+        var row = next.BossBrawlStats.FirstOrDefault(item => string.Equals(item.Id, variantKey, StringComparison.Ordinal));
+        if (row == null) next.BossBrawlStats.Add(row = new LocalBossBrawlStats { Id = variantKey });
+        row.CheckpointBossHealth = bossHealth;
+        row.CheckpointSoulstone = string.IsNullOrEmpty(soulstoneId) ? null : soulstoneId;
+        Commit(next);
+    }
+
+    internal void ClearBossBrawlCheckpoint(string variantKey)
+    {
+        var existing = data.BossBrawlStats?.FirstOrDefault(item => string.Equals(item.Id, variantKey, StringComparison.Ordinal));
+        if (existing == null || (existing.CheckpointBossHealth == 0 && string.IsNullOrEmpty(existing.CheckpointSoulstone))) return;
+        var next = Snapshot();
+        var row = next.BossBrawlStats.FirstOrDefault(item => string.Equals(item.Id, variantKey, StringComparison.Ordinal));
+        if (row == null) return;
+        row.CheckpointBossHealth = 0;
+        row.CheckpointSoulstone = null;
+        Commit(next);
+    }
+
+    private static bool IsValidBossBrawlSoulstone(string id) =>
+        id == "TB_Diablo4_Promo_Card4_1" || id == "TB_Diablo4_Promo_Card4_2" || id == "TB_Diablo4_Promo_Card4_3";
 
     internal void RecordBossBrawlWin(string variantKey, bool secretLevel = false, bool debug = false)
     {
@@ -984,6 +1026,8 @@ public sealed partial class LocalProfile
             row.SecretLevelWins = checked(row.SecretLevelWins + 1);
             if (debug) row.DebugSecretLevelWins = checked(row.DebugSecretLevelWins + 1);
         }
+        row.CheckpointBossHealth = 0;
+        row.CheckpointSoulstone = null;
         if (!debug) GrantBossBrawlFeats(next, UnclaimedBossBrawlFeats(next));
         Commit(next);
     }
@@ -994,7 +1038,10 @@ public sealed partial class LocalProfile
         if (stats == null || stats.Any(row => row == null || string.IsNullOrEmpty(row.Id)
                 || row.Wins < 0 || row.DebugWins < 0 || row.DebugWins > row.Wins
                 || row.SecretLevelWins < 0 || row.DebugSecretLevelWins < 0
-                || row.DebugSecretLevelWins > row.SecretLevelWins || row.SecretLevelWins > row.Wins)
+                || row.DebugSecretLevelWins > row.SecretLevelWins || row.SecretLevelWins > row.Wins
+                || row.CheckpointBossHealth < 0 || row.CheckpointBossHealth > 150
+                || (row.CheckpointBossHealth == 0 && !string.IsNullOrEmpty(row.CheckpointSoulstone))
+                || (!string.IsNullOrEmpty(row.CheckpointSoulstone) && !IsValidBossBrawlSoulstone(row.CheckpointSoulstone)))
             || stats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != stats.Count)
             throw new InvalidOperationException("Invalid boss brawl stats ledger.");
         var feats = profile.BossBrawlFeatUnlocks;

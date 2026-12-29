@@ -1,5 +1,7 @@
 {
   "boss-brawl.banned-cards": "Il tuo mazzo contiene carte vietate in questa rissa: {0}. Rimuovile o scegli un altro mazzo.",
+  "boss-brawl.checkpoint-banner": "Checkpoint di Diablo: {0}/150 Salute{1}",
+  "boss-brawl.reset-boss": "Ripristina boss",
   "collection.core.class-level": "Si sblocca al livello {1} di {0}",
   "collection.core.combined-level": "Si sblocca al livello di classe combinato {0}",
   "credits.bugbanes.body": "Segnalazioni bug, log e test.\n\nSteamPoweredBot (36) - Portale Rafaam, Watfin, cura -1 PS, fatica Aldrachi\nFrom Lions (23) - Lag colpo letale, crash Classica, AoE Sylvanas, premi mobile\ntsukii (22) - Blocco Jin'zo + Barnes, Cultista S'thara, Rinuncia all'Oscurità\nkrushkavodu (21) - Eroi Sotterranei, blocchi Jaraxxus/Mormorante, Alamorte\nBlaidd (11) - Blocchi Cavaliere della Morte, Amirdrassil, Dormiente + Assalto\nZephyrus00 (9) - Carte Selvaggia Retaggio, Morchie, Birratempesta, gruppi Arena\njohnny tightlips (8) - Segreti Sotterranei, C'Thun, dorso Leggenda, Tessifato\nyakikorosu (7) - Blocchi Distorsione/Forefather, Classica in Selvaggia, tooltip\nvoodoodeer (6) - Thread animazioni mancanti, carte Selvaggia in Standard\n\nHanno testato anche: wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\nBergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan",
