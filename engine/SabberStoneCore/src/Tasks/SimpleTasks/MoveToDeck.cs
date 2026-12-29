@@ -44,9 +44,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				// by his death. Ordinary minions move as usual.
 				if (CoopRules.LockedOnBoard(game, p))
 					continue;
-				bool revealed = p.Zone?.Type == Zone.PLAY
-                    || p.Zone?.Type == Zone.GRAVEYARD && p.Id == source?.Id && p.Card.Id == "ULDA_034";
-                if (revealed && p.Zone?.Type == Zone.GRAVEYARD && c.DeckZone.IsFull) continue;
+				// Any entity in PLAY or GRAVEYARD is already revealed on the client and must be hidden before moving to DECK.
+				bool revealed = p.Zone?.Type == Zone.PLAY || p.Zone?.Type == Zone.GRAVEYARD;
+				if (p.Zone?.Type == Zone.GRAVEYARD && c.DeckZone.IsFull) continue;
 				IPlayable removedEntity = p.Zone?.Remove(p) ?? p;
 				removedEntity.Reset();
 				if (removedEntity.Controller != c)

@@ -2145,12 +2145,6 @@ namespace SabberStoneCore.CardSets.Standard
 						new FilterStackTask(SelfCondition.IsMinion),
 						new RandomTask(1, EntityType.STACK),
 						new RemoveFromDeck(EntityType.STACK),
-						new FuncNumberTask(p =>
-						{
-							if (p.Zone != null)
-								Generic.RemoveFromZone(p.Controller, p);
-							return 0;
-						}),
 						new SummonTask(),
 						new MoveToDeck(EntityType.SOURCE))))
 			}));

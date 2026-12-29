@@ -1,6 +1,7 @@
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Enchants;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -69,7 +70,43 @@ internal static class CardPowerWiringProof
         Kill(game, executus);
         Core2026Proof.Check(p.Hero.Card.Id == "BRM_027h" && p.Hero.HeroPower.Card.Id == "BRM_027p" && p.Hero.Health == 8,
             "Majordomo Executus replaces the hero on death");
-        Console.WriteLine($"PASS card power wiring: {cards.Length} cards swept, {attachments.Count} payload Deathrattles and 2 play/death proofs");
+        DrMorriganGraveyardHide();
+        Console.WriteLine($"PASS card power wiring: {cards.Length} cards swept, {attachments.Count} payload Deathrattles and 3 play/death proofs");
+    }
+
+    private static void DrMorriganGraveyardHide()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var p = game.Player1;
+        // Ensure a minion is in deck so BOT_433's Deathrattle triggers.
+        p.DeckZone.Add(Entity.FromCard(p, Cards.FromId("CS2_182")));
+
+        var morrigan1 = (Minion)Play(game, p, "BOT_433");
+        morrigan1.Damage = 4; // 1 HP remaining
+        var morrigan2 = (Minion)Entity.FromCard(p, Cards.FromId("BOT_433"));
+        Generic.SummonBlock(game, morrigan2, 0, p.Hero);
+        Generic.AddEnchantmentBlock(game, Cards.FromId("ULDA_403e"), p.Hero, morrigan2, 0, 0, 0);
+        var morrigan3 = (Minion)Entity.FromCard(p, Cards.FromId("BOT_433"));
+        Generic.SummonBlock(game, morrigan3, 0, p.Hero);
+        Generic.AddEnchantmentBlock(game, Cards.FromId("ULDA_403e"), p.Hero, morrigan3, 0, 0, 0);
+
+        int historyStart = game.PowerHistory.Full.Count;
+        var whirlwind = Add(p, "EX1_400");
+        PlayEntity(game, p, whirlwind);
+
+        var recent = game.PowerHistory.Full.Skip(historyStart).ToList();
+        int[] morriganIds = { morrigan1.Id, morrigan2.Id, morrigan3.Id };
+        foreach (int id in morriganIds)
+        {
+            int hideIdx = recent.FindIndex(entry => entry is PowerHistoryHideEntity hide && hide.EntityID == id && hide.Zone == Zone.DECK);
+            int zoneDeckIdx = recent.FindIndex(entry => entry is PowerHistoryTagChange tc && tc.EntityId == id && tc.Tag == GameTag.ZONE && tc.Value == (int)Zone.DECK);
+            Core2026Proof.Check(hideIdx >= 0 && (zoneDeckIdx < 0 || hideIdx < zoneDeckIdx),
+                $"BOT_433 #{id} emits HIDE_ENTITY(DECK) before ZONE=DECK on graveyard->deck shuffle (hide={hideIdx}, zone={zoneDeckIdx})");
+        }
+        // Any re-summoned Dr. Morrigan must be a clean 5/5 with no leftover ULDA_403e enchantments.
+        foreach (var m in p.BoardZone.Where(m => m.Card.Id == "BOT_433"))
+            Core2026Proof.Check(m.AttackDamage == 5 && m.Health == 5 && !m.AppliedEnchantments.Any(e => e.Card.Id == "ULDA_403e"),
+                $"Re-summoned BOT_433 #{m.Id} is a clean 5/5 (got {m.AttackDamage}/{m.Health}, ench={m.AppliedEnchantments.Count})");
     }
 
     // The retired pre-rework Malorne shuffle-on-death behavior, kept as a cloned card so the canonical
