@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "currentPoolVersion": 10,
+  "currentPoolVersion": 11,
   "boosterId": 714,
   "expansions": [
     {
@@ -2465,6 +2465,46 @@
         "UNG_954",
         "UNG_957",
         "UNG_960"
+      ]
+    },
+    {
+      "poolVersion": 11,
+      "label": "wave-11-jam",
+      "cards": [
+        "JAM_000",
+        "JAM_001",
+        "JAM_002",
+        "JAM_003",
+        "JAM_004",
+        "JAM_009",
+        "JAM_010",
+        "JAM_011",
+        "JAM_012",
+        "JAM_013",
+        "JAM_014",
+        "JAM_015",
+        "JAM_016",
+        "JAM_017",
+        "JAM_018",
+        "JAM_019",
+        "JAM_020",
+        "JAM_021",
+        "JAM_022",
+        "JAM_023",
+        "JAM_024",
+        "JAM_025",
+        "JAM_026",
+        "JAM_027",
+        "JAM_028",
+        "JAM_029",
+        "JAM_030",
+        "JAM_031",
+        "JAM_032",
+        "JAM_033",
+        "JAM_034",
+        "JAM_035",
+        "JAM_036",
+        "JAM_037"
       ]
     }
   ]
