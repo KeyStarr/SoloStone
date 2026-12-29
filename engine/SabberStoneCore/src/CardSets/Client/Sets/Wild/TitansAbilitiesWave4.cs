@@ -32,10 +32,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         }
         private static Minion Portal(IEntity s)
         {
-            return s.Game.IdEntityDic.TryGetValue(s[PortalLink],out var actor)&&actor is Minion m&&m.Card.Id=="TTN_960t"
-                &&m.Zone==s.Controller.BoardZone?m:null;
+            if(s.Game.IdEntityDic.TryGetValue(s[PortalLink],out var actor)&&actor is Minion m&&m.Card.Id=="TTN_960t"
+                &&m.Zone==s.Controller.BoardZone)return m;
+            // untouchable-ok: Twisting Nether portal is Untouchable
+            return s.Controller.BoardZone.FirstOrDefault(p=>p.Card.Id=="TTN_960t");
         }
-        internal static bool HasPortal(IEntity s)=>Portal(s)!=null;
         private static void OpenPortal(Game g,Controller c,IEntity s,IPlayable t,TaskStack stack)
         {
             s[PortalLink]=0;

@@ -14,7 +14,7 @@ namespace SabberStoneCore.Actions
     public static class TitanRules
     {
         private const int FirstActorTag = 33760;
-        private const GameTag AbilityLocked = (GameTag)1020, FourthUnavailable = (GameTag)4790;
+        internal const GameTag AbilityLocked = (GameTag)1020, FourthUnavailable = (GameTag)4790;
         private static readonly Dictionary<string,string[]> Abilities = new(StringComparer.Ordinal);
         private static readonly Dictionary<string,Func<Minion,bool>> Gates = new(StringComparer.Ordinal);
         private static readonly Dictionary<string,Func<Controller,Minion,IEnumerable<IPlayable>>> TargetResolvers = new(StringComparer.Ordinal);
@@ -72,6 +72,7 @@ namespace SabberStoneCore.Actions
         internal static void CopyState(Minion source,Minion copy)
         {
             if(source==null || copy==null || !Abilities.ContainsKey(source.Card.Id)) return;
+            if(source[GameTag.TITAN]==0) copy[GameTag.TITAN]=0;
             for(int n=1;n<=3;n++)
             { copy.NativeTags.Remove(ActorTag(n)); copy[SpentTag(n)]=source[SpentTag(n)]; }
         }

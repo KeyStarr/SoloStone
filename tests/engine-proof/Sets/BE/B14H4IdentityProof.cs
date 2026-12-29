@@ -15,9 +15,22 @@ internal static partial class B14H4IdentityProof
         Pools(g,id);Play(g,p,"RLK_060");ParkMinions(p);Play(g,p,"CORE_RLK_506");Play(g,p,"RLK_511");ParkBoard(p);EmptyHand(p);
         var location=(BoardObject)Play(g,p,id);
         Core2026Proof.Check(location.Location.ConditionLocked && !LocationRules.CanActivate(p,location,null),"Pinned_UldirQuarantineNoPriorPlayCredit: prior runes and self-play ignored");
-        Play(g,p,"RLK_060");ParkMinions(p);Play(g,p,"CORE_RLK_506");
+        Play(g,p,"RLK_060");
+        Core2026Proof.Check(location[(GameTag)4950]==1 && location[(GameTag)4948]==0 && location[(GameTag)4949]==0,"Unholy pip tag set");
+        ParkMinions(p);Play(g,p,"CORE_RLK_506");
+        Core2026Proof.Check(location[(GameTag)4948]==1 && location[(GameTag)4950]==1 && location[(GameTag)4949]==0,"Blood pip tag set");
+        p.BaseMana=10;p.UsedMana=0;var studentPartial=Add(p,"VAC_529");
+        Core2026Proof.Check(g.Process(PlayCardTask.Any(p,studentPartial,location)),"Scrapbooking Student copies partial Uldir Quarantine");
+        var partialCopy=p.BoardZone.GetLocations().Single(l=>l.Id!=location.Id && l.Card.Id==id);
+        Core2026Proof.Check(partialCopy[(GameTag)4948]==1 && partialCopy[(GameTag)4950]==1 && partialCopy[(GameTag)4949]==0,"partial copy keeps Blood and Unholy pip tags");
         Core2026Proof.Check(location.Location.ConditionLocked,"two runes stay locked");Play(g,p,"RLK_511");
+        Core2026Proof.Check(location[(GameTag)4949]==1,"Frost pip tag set");
         Core2026Proof.Check(!location.Location.ConditionLocked,"all three subsequent runes unlock");
+        ParkMinions(p);p.BaseMana=10;p.UsedMana=0;var studentFull=Add(p,"VAC_529");
+        Core2026Proof.Check(g.Process(PlayCardTask.Any(p,studentFull,location)),"Scrapbooking Student copies complete Uldir Quarantine");
+        var fullCopy=p.BoardZone.GetLocations().Single(l=>l.Id!=location.Id && l.Id!=partialCopy.Id && l.Card.Id==id);
+        Core2026Proof.Check(fullCopy[(GameTag)4948]==1 && fullCopy[(GameTag)4949]==1 && fullCopy[(GameTag)4950]==1,"complete copy keeps all three rune pip tags");
+        p.BoardZone.Remove(partialCopy);p.BoardZone.Remove(fullCopy);ParkMinions(p);
         Future(g,next=>{
             var l=(BoardObject)next.IdEntityDic[location.Id];var owner=next.Player1;ParkMinions(owner);
             Core2026Proof.Check(next.Process(new ActivateLocationTask(owner,l)),"unlocked location activates");

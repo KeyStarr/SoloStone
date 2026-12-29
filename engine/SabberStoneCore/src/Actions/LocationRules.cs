@@ -12,6 +12,16 @@ namespace SabberStoneCore.Actions
     {
         internal const GameTag PendingActivation = (GameTag)33122;
         public const GameTag UsesThisGame = (GameTag)33124;
+        internal const GameTag UldirBloodPip = (GameTag)4948,
+            UldirFrostPip = (GameTag)4949,
+            UldirUnholyPip = (GameTag)4950;
+        internal static void SyncUldirPips(BoardObject location)
+        {
+            int stage = location.Location?.Stage ?? 0;
+            if ((stage & 1) != 0 && location[UldirBloodPip] == 0) location[UldirBloodPip] = 1;
+            if ((stage & 2) != 0 && location[UldirFrostPip] == 0) location[UldirFrostPip] = 1;
+            if ((stage & 4) != 0 && location[UldirUnholyPip] == 0) location[UldirUnholyPip] = 1;
+        }
         public static bool IsInternalTag(GameTag tag) => tag == PendingActivation || tag == UsesThisGame;
         internal static System.Action<Controller, BoardObject> OnLocationUsed;
         internal static bool HasPending(Controller c) => c.Game.IdEntityDic.Values.Any(p => p.Controller == c && p[PendingActivation] != 0);

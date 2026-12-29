@@ -306,7 +306,9 @@ public sealed class NativeMatch
         GameTag.CANT_BE_TARGETED_BY_SPELLS, GameTag.CANT_BE_TARGETED_BY_HERO_POWERS,
         GameTag.DIVINE_SHIELD, GameTag.FROZEN, GameTag.SILENCED, GameTag.WINDFURY,
         GameTag.CHARGE, GameTag.RUSH, GameTag.POISONOUS, GameTag.CANT_ATTACK,
-        GameTag.CANNOT_ATTACK_HEROES
+        GameTag.CANNOT_ATTACK_HEROES,
+        GameTag.TITAN_ABILITY_USED_1, GameTag.TITAN_ABILITY_USED_2,
+        GameTag.TITAN_ABILITY_USED_3, (GameTag)4790
     };
 
     private sealed class CopyCompletion

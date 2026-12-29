@@ -39,7 +39,7 @@ internal static class AttackCounter
     {
         int total = 0;
         foreach (Minion minion in side.BoardZone.Interactable)
-            if (!OldGodRules.BlocksAttack(minion) && !minion.IsDormant && !minion.CantAttack && !minion.IsFrozen && minion.AttackDamage > 0)
+            if (!OldGodRules.BlocksAttack(minion) && !TitanRules.BlocksAttack(minion) && !minion.IsDormant && !minion.CantAttack && !minion.IsFrozen && minion.AttackDamage > 0)
                 total += minion.AttackDamage * CombatRules.AttackLimit(minion);
         Hero hero = side.Hero;
         if (hero?.Weapon != null && !hero.IsFrozen && !hero.CantAttack && hero.Weapon.AttackDamage > 0)

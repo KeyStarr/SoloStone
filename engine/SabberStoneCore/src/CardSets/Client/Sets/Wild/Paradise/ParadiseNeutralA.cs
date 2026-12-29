@@ -363,6 +363,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
                         if (copy.Zone == c.BoardZone)
                         {
                             copy.Location = loc.Location?.Clone() ?? new LocationState();
+                            if (copy.Card.Id == "BE_780") LocationRules.SyncUldirPips(copy);
                             LocationRules.Reopen(copy);
                         }
                     })

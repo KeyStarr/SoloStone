@@ -34,6 +34,7 @@ namespace SabberStoneCore.Actions
             (source[Used] & (1 << i)) == 0 && (source.Card.Id != "BE_017" || i < 2 ||
                 source.Controller.BoardZone.Any(m => m.Id != source.Id && !m.IsDead && !m.Untouchable
                     && (i == 2 || m.HasDeathrattle)))).ToArray();
+        private static GameTag SpentTag(int index) => index == 3 ? TitanRules.FourthUnavailable : (GameTag)((int)GameTag.TITAN_ABILITY_USED_1 + index);
         public static int UsedAbilities(Minion source) => source[Used];
         public static bool HasAbilities(Minion source) => !source.IsSilenced && Catalog(source.Card.Id).Length != 0;
         public static bool BlocksAttack(Minion source) => HasAbilities(source) && source[Used] != 15;
@@ -70,6 +71,7 @@ namespace SabberStoneCore.Actions
                     stack.Number2 = ability.Id;
                     stack.Number3 = s.Card.Id == "BE_013" && CthunRules.Progress(c) == 15 ? 3 : 1;
                     s[Used] |= 1 << stack.Number1;
+                    s[SpentTag(stack.Number1)] = 1;
                     if (s[FreeTurn] == g.Turn + 1) body.NumAttacksThisTurn++;
                     else s[FreeTurn] = g.Turn + 1;
                     body.IsExhausted = body.NumAttacksThisTurn >= CombatRules.AttackLimit(body);
@@ -97,10 +99,20 @@ namespace SabberStoneCore.Actions
             finally { if (g.History) g.PowerHistory.Add(PowerHistoryBuilder.BlockEnd()); }
         });
 
-        internal static void Reset(IPlayable body) { body.NativeTags.Remove(Used); body.NativeTags.Remove(FreeTurn); }
+        internal static void Reset(IPlayable body) {
+            if (body == null || Catalog(body.Card.Id).Length == 0) return;
+            body.NativeTags.Remove(Used); body.NativeTags.Remove(FreeTurn);
+            for (int i = 0; i < 4; i++) if (body[SpentTag(i)] != 0) body[SpentTag(i)] = 0;
+        }
         internal static void CopyState(IPlayable source, IPlayable copy) {
             if (Catalog(source.Card.Id).Length == 0) return;
             copy[Used] = source[Used]; copy.NativeTags.Remove(FreeTurn);
+            for (int i = 0; i < 4; i++)
+            {
+                var tag = SpentTag(i);
+                if ((source[Used] & (1 << i)) != 0) copy[tag] = 1;
+                else copy.NativeTags.Remove(tag);
+            }
             if (copy is Minion body) body.NumAttacksThisTurn = 0;
         }
 

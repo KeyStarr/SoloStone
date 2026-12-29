@@ -180,9 +180,54 @@ internal static class NativeTitansProof
             g=New(history);p=g.Player1;o=p.Opponent;
             var sarg=(Minion)Generic.DrawCard(p,Cards.FromId("TTN_960"));Check(g.Process(PlayCardTask.Any(p,sarg)),"Sargeras play");
             var portal=p.BoardZone.Single(m=>m.Card.Id=="TTN_960t");Check(portal.Untouchable,"Sargeras untouchable portal");
+            Check(AttackCounter.NextTurn(p)==0,"AttackCounter ignores unspent Titan");
             Use(g,sarg,3);Turn(g);Check(p.BoardZone.Count(m=>m.Card.Id=="TTN_960t6"&&m.BaseHealth==4&&m.HasTaunt)==2,"buffed portal imps");
             Use(g,sarg,2);Check(p.BoardZone.Count(m=>m.Card.Id=="TTN_960t5"&&m.BaseHealth==8&&m.HasTaunt)==2,"buffed infernals");
             Turn(g);enemy=Summon(g,o,"CS2_231");Use(g,sarg,1);Check(o.BoardZone.Count==0&&p.BoardZone.Count==2,"Sargeras banishment preserves portal");
+            Check(AttackCounter.NextTurn(p)==sarg.AttackDamage,"AttackCounter counts spent Titan");
+            // Resurrected Sargeras via Bloodreaver Gul'dan uses the existing friendly portal.
+            g=New(history);p=g.Player1;o=p.Opponent;
+            var origSarg=(Minion)Generic.DrawCard(p,Cards.FromId("TTN_960"));Check(g.Process(PlayCardTask.Any(p,origSarg)),"orig Sargeras play");
+            var origPortal=p.BoardZone.Single(m=>m.Card.Id=="TTN_960t");
+            origSarg.Destroy();g.DeathProcessingAndAuraUpdate();
+            Check(origSarg.Zone==p.GraveyardZone&&origPortal.Zone==p.BoardZone,"Sargeras died, portal remained");
+            p.BaseMana=10;p.UsedMana=0;var guldan=Generic.DrawCard(p,Cards.FromId("ICC_831"));
+            Check(g.Process(PlayCardTask.Any(p,guldan)),"Bloodreaver Gul'dan play");
+            var revSarg=p.BoardZone.Single(m=>m.Card.Id=="TTN_960");
+            Check(TitanRules.UsedAbilities(revSarg)==0&&p.Options().OfType<ActivateTitanTask>().Count(x=>x.Source==revSarg)==3,"resurrected Sargeras exposes all 3 abilities");
+            foreach(var res in new[]{g.CloneExact(history),Game.LoadSnapshot(g.SaveSnapshot())}) {
+                var rs=(Minion)res.IdEntityDic[revSarg.Id];
+                Check(TitanRules.UsedAbilities(rs)==0&&res.Player1.Options().OfType<ActivateTitanTask>().Count(x=>x.Source==rs)==3,"resurrected Sargeras persists across clone/snapshot");
+            }
+            Use(g,revSarg,3);
+            Check(revSarg[GameTag.TITAN_ABILITY_USED_3]==1,"resurrected Sargeras sets spent pip 3");
+            Turn(g);Check(p.BoardZone.Count(m=>m.Card.Id=="TTN_960t6"&&m.BaseHealth==4&&m.HasTaunt)==2,"resurrected Sargeras Legion buffs existing portal imps");
+            Use(g,revSarg,2);Check(p.BoardZone.Count(m=>m.Card.Id=="TTN_960t5"&&m.BaseHealth==8&&m.HasTaunt)==2,"resurrected Sargeras Inferno spawns buffed infernals from existing portal");
+            Turn(g);Summon(g,o,"CS2_231");Use(g,revSarg,1);Check(o.BoardZone.Count==0&&p.BoardZone.Any(m=>m.Id==origPortal.Id),"resurrected Sargeras Void banishes enemies and preserves portal");
+            // Multiple friendly portals: each Sargeras prefers its own linked portal.
+            g=New(history);p=g.Player1;o=p.Opponent;
+            var s1=(Minion)Generic.DrawCard(p,Cards.FromId("TTN_960"));Check(g.Process(PlayCardTask.Any(p,s1)),"first Sargeras");
+            var p1=p.BoardZone.Single(m=>m.Card.Id=="TTN_960t");
+            p.BaseMana=10;p.UsedMana=0;var s2=(Minion)Generic.DrawCard(p,Cards.FromId("TTN_960"));Check(g.Process(PlayCardTask.Any(p,s2)),"second Sargeras");
+            var p2=p.BoardZone.Single(m=>m.Card.Id=="TTN_960t"&&m.Id!=p1.Id);
+            Use(g,s2,3);Check(p2[(GameTag)33765]==1&&p1[(GameTag)33765]==0,"second Sargeras buffs only its own linked portal");
+            // Enemy copy of Sargeras without enemy portal: no-ops, never touches player 1 portal, can attack after 3 uses.
+            g=New(history);p=g.Player1;o=p.Opponent;
+            var friendlySarg=(Minion)Generic.DrawCard(p,Cards.FromId("TTN_960"));Check(g.Process(PlayCardTask.Any(p,friendlySarg)),"friendly Sargeras");
+            var friendlyPortal=p.BoardZone.Single(m=>m.Card.Id=="TTN_960t");
+            var enemySarg=Summon(g,o,"TTN_960");Check(g.Process(EndTurnTask.Any(p)),"end p1 turn");
+            Check(o.Options().OfType<ActivateTitanTask>().Count(x=>x.Source==enemySarg)==3,"enemy portal-less Sargeras abilities remain clickable");
+            Use(g,enemySarg,3);Check(friendlyPortal[(GameTag)33765]==0,"enemy Sargeras cannot buff player 1 portal");
+            Check(g.Process(EndTurnTask.Any(o))&&g.Process(EndTurnTask.Any(p)),"advance to enemy turn 2");
+            Use(g,enemySarg,2);Check(p.BoardZone.Count(m=>m.Card.Id=="TTN_960t5")==0&&o.BoardZone.Count(m=>m.Card.Id=="TTN_960t5")==0,"enemy Sargeras Inferno is no-op without enemy portal");
+            Check(g.Process(EndTurnTask.Any(o))&&g.Process(EndTurnTask.Any(p)),"advance to enemy turn 3");
+            Use(g,enemySarg,1);Check(p.BoardZone.Any(m=>m.Id==friendlySarg.Id)&&!TitanRules.BlocksAttack(enemySarg),"enemy Sargeras Void is no-op and clears attack lock after 3 uses");
+            Check(g.Process(EndTurnTask.Any(o))&&g.Process(EndTurnTask.Any(p)),"advance to enemy turn 4");
+            Check(o.Options().Any(x=>x is MinionAttackTask&&x.Source==enemySarg),"portal-less Sargeras can attack after spending 3 abilities");
+            // AttackCounter ignores unspent Titan and includes silenced Titan.
+            g=New(history);p=g.Player1;var unspent=Summon(g,p,"TTN_903");
+            Check(AttackCounter.NextTurn(p)==0,"AttackCounter ignores unspent Eonar");
+            unspent.Silence();Check(AttackCounter.NextTurn(p)==unspent.AttackDamage,"AttackCounter counts silenced Eonar");
             g=New(history);p=g.Player1;o=p.Opponent;var yogg=Summon(g,p,"YOG_516");
             Check(TitanRules.IsTitan(yogg.Card)&&p.Options().OfType<ActivateTitanTask>().Any(x=>x.Source==yogg&&x.ChooseOne==3),"Yogg ability eligibility");
             Use(g,yogg,3);Check(TitanRules.UsedAbilities(yogg)==1&&p.Choice==null&&!g.Resolution.HasSuspendedEffect,"Yogg Tendril Swarm automatic spells settled");

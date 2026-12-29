@@ -20,7 +20,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             TitanRules.Register("TTN_858", new[] { "TTN_858t1", "TTN_858t2", "TTN_858t3" });
             TitanRules.Register("TTN_862", new[] { "TTN_862t1", "TTN_862t2", "TTN_862t3" });
             TitanRules.Register("TTN_903", new[] { "TTN_903t", "TTN_903t2", "TTN_903t3" });
-            TitanRules.Register("TTN_960", new[] { "TTN_960t2", "TTN_960t3", "TTN_960t4" }, TitansAbilitiesWave4.HasPortal);
+            TitanRules.Register("TTN_960", new[] { "TTN_960t2", "TTN_960t3", "TTN_960t4" });
             TitanRules.Register("YOG_516", new[] { "YOG_516t", "YOG_516t2", "YOG_516t3" });
 
             TitanRules.RegisterTargets("TTN_075t", (owner, body) =>
