@@ -284,6 +284,9 @@ internal static class NativeUIProjection
     }
     internal const long LegacyPersonalDeckId = 910000001L;
     internal const long FirstAllocatedPersonalDeckId = 910000010L;
+    private const long FirstClassicStarterId = 900000251L;
+    // The IDs of DeckKeys never change. The Classic starters depend on the client, so IsLoanerId reads their live count.
+    private static readonly Lazy<HashSet<long>> FixedLoanerIds = new Lazy<HashSet<long>>(() => new HashSet<long>(DeckKeys.Skip(1).Select(DeckId)));
     private static readonly string[] DeckKeys = new[] { "custom", "mage", "warrior", "priest", "mage-frost", "warrior-control", "priest-combo", "paladin", "paladin-control"
 #if ENGINE_SOURCE
         , LocalDecks.TestShowcaseId, LocalDecks.TestDecisionsId, LocalDecks.TestStandardBatch1Id,
@@ -586,7 +589,7 @@ internal static class NativeUIProjection
         // Test loaners reserve 900000010..900000039, DK band 900000040..900000049 and seat band
         // 900000050..900000079 and keyword band 900000130..149, card-state band 900000150..158, batch-11 band 900000170..179; personal IDs start at 910000010. Mechanic-families seats: 900000029..39 and 900000047; Azalina 20-card loaner: 900000049.
         for (int i = 0; i < LocalDecks.ClassicStarters.Count; i++)
-            if (key == LocalDecks.ClassicStarters[i].Id) return 900000251L + i;
+            if (key == LocalDecks.ClassicStarters[i].Id) return FirstClassicStarterId + i;
         if (key == LocalDecks.ClassicProofId) return 900000250L;
         if (key == "test-standard-azalina-priest") return 900000049L;
         if (key == "test-keywords-cfa-paladin") return 900000130L;
@@ -728,7 +731,9 @@ internal static class NativeUIProjection
     internal static bool IsPersonalId(long deckId) => deckId == LegacyPersonalDeckId
         || deckId >= FirstAllocatedPersonalDeckId;
     private static IEnumerable<string> LoanerKeys => DeckKeys.Skip(1).Concat(LocalDecks.ClassicStarters.Select(deck => deck.Id));
-    internal static bool IsLoanerId(long deckId) => LoanerKeys.Any(key => DeckId(key) == deckId);
+    // Per-frame callers ask this for every deck in the tray, so it never walks the loaner list.
+    internal static bool IsLoanerId(long deckId) => FixedLoanerIds.Value.Contains(deckId)
+        || deckId >= FirstClassicStarterId && deckId < FirstClassicStarterId + LocalDecks.ClassicStarters.Count;
     internal static bool TryProjectDeckBoxLock(bool probeActive, bool collectionContext, long deckId,
         out bool locked)
     {

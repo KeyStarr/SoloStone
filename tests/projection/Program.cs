@@ -665,6 +665,14 @@ foreach (string key in testPriority.Except(NativeUIProjection.ProjectedLoanerKey
         && !NativeUIProjection.ShowDeckBoxDeleteButton(true, true, id, true),
         "absent test loaner keeps lock and delete policy: " + key);
 }
+// The shop's kit badge asks this for every deck in the tray on every frame, and a personal deck matches no loaner. Walking the loaner
+// list each time would take most of the frame with 143 decks.
+long[] trayIds = Enumerable.Range(0, 143).Select(i => NativeUIProjection.FirstAllocatedPersonalDeckId + i).ToArray();
+bool personalIsLoaner = NativeUIProjection.IsLoanerId(trayIds[0]); // The first call may build the lookup.
+long trayBytes = GC.GetAllocatedBytesForCurrentThread();
+foreach (long id in trayIds) personalIsLoaner |= NativeUIProjection.IsLoanerId(id);
+trayBytes = GC.GetAllocatedBytesForCurrentThread() - trayBytes;
+Check(!personalIsLoaner && trayBytes == 0, "telling 143 personal decks from loaners allocates nothing: " + trayBytes + " bytes");
 string capacityRoot = Path.Combine(Path.GetTempPath(), "native-capacity-" + Guid.NewGuid());
 Directory.CreateDirectory(capacityRoot);
 try
