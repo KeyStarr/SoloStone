@@ -68,6 +68,15 @@ internal static class NativeSecretHelper
                 .Select(SabberStoneCore.Model.Cards.FromId)
                 .Select(card => new SecretOption { Id = card.Id, Name = card.Name, Cost = card.Cost,
                     Legendary = card.Rarity == SabberStoneCore.Enums.Rarity.LEGENDARY });
+        if (them.Hero?.Card?.Id == "TB_Diablo4_Promo_Hero" || them.Hero?.Card?.Id == "TB_Diablo4_Promo_Hero2")
+        {
+            IEnumerable<string> pool = them.Hero.Card.Id == "TB_Diablo4_Promo_Hero"
+                ? SabberStoneCore.CardSets.Client.Adventures.DarkWanderer2023Rules.Phase1Secrets
+                : new[] { SabberStoneCore.CardSets.Client.Adventures.DarkWanderer2023Rules.Card4 };
+            return pool.Select(SabberStoneCore.Model.Cards.FromId)
+                .Select(card => new SecretOption { Id = card.Id, Name = card.Name, Cost = card.Cost,
+                    Legendary = card.Rarity == SabberStoneCore.Enums.Rarity.LEGENDARY });
+        }
         return FairBotState.TrackerSecretPool(game.PoolFormat, them.HeroClass, them.Hero.Card.Id)
             .Select(card => new SecretOption { Id = card.Id, Name = card.Name, Cost = card.Cost,
                 Legendary = card.Rarity == SabberStoneCore.Enums.Rarity.LEGENDARY });

@@ -424,25 +424,34 @@ internal static class TavernBrawlAchievements
 internal static class BossBrawlAchievements
 {
     internal const string DarkWanderer2017Variant = "dark-wanderer:2017-classic";
+    internal const string DarkWanderer2023Variant = "dark-wanderer:2023-diablo4";
 
     internal const string DarkWanderer2017 = "boss-brawl-dark-wanderer-2017";
     internal const string CowKing2017 = "boss-brawl-cow-king-2017";
+    internal const string DarkWanderer2023 = "boss-brawl-dark-wanderer-2023";
+    internal const string LordOfTerror2023 = "boss-brawl-lord-of-terror-2023";
 
     internal const int SecretLevelCardBack = 65;
+    internal const int LilithCardBack = 379;
     internal const string CowKingHeroSkin = "TB_SPT_DPromo_Hero2";
+    internal const string DiabloHeroSkin = "PVPDR_Hero_Diablo";
 
     internal static bool IsKnownVariant(string variantKey) =>
-        string.Equals(variantKey, DarkWanderer2017Variant, StringComparison.Ordinal);
+        string.Equals(variantKey, DarkWanderer2017Variant, StringComparison.Ordinal)
+        || string.Equals(variantKey, DarkWanderer2023Variant, StringComparison.Ordinal);
 
     internal static bool IsFeat(string id) => id != null && id.StartsWith("boss-brawl-", StringComparison.Ordinal);
 
     internal static bool IsHeroSkin(string cardId) =>
-        string.Equals(cardId, CowKingHeroSkin, StringComparison.Ordinal);
+        string.Equals(cardId, CowKingHeroSkin, StringComparison.Ordinal)
+        || string.Equals(cardId, DiabloHeroSkin, StringComparison.Ordinal);
 
     internal static LocalAchievementReward RewardFor(string featId)
     {
         if (featId == DarkWanderer2017) return new LocalAchievementReward(cardBackId: SecretLevelCardBack);
         if (featId == CowKing2017) return new LocalAchievementReward(heroSkinId: CowKingHeroSkin, expansionPacks: 2, expansionPackType: "WILD");
+        if (featId == DarkWanderer2023) return new LocalAchievementReward(cardBackId: LilithCardBack);
+        if (featId == LordOfTerror2023) return new LocalAchievementReward(heroSkinId: DiabloHeroSkin, expansionPacks: 2, expansionPackType: "WILD");
         return new LocalAchievementReward();
     }
 
@@ -450,6 +459,8 @@ internal static class BossBrawlAchievements
     {
         yield return (DarkWanderer2017, "The Dark Wanderer (2017)", "Defeat The Dark Wanderer in the 2017 boss brawl.", 25);
         yield return (CowKing2017, "There Is No Cow Level", "Enter the Secret Cow Level and defeat The Cow King in the 2017 Dark Wanderer brawl.", 25);
+        yield return (DarkWanderer2023, "The Dark Wanderer (2023)", "Defeat The Dark Wanderer and Diablo in the 2023 boss brawl.", 25);
+        yield return (LordOfTerror2023, "Lord of Terror", "Slay Diablo, Lord of Terror, in the 2023 Dark Wanderer boss brawl.", 25);
     }
 
     internal static int Wins(LocalProfileData profile, string variantKey)
@@ -658,6 +669,10 @@ public sealed class LocalBossBrawlStats
     public bool ShouldSerializeSecretLevelWins() => SecretLevelWins > 0;
     public int DebugSecretLevelWins;
     public bool ShouldSerializeDebugSecretLevelWins() => DebugSecretLevelWins > 0;
+    public int CheckpointBossHealth;
+    public bool ShouldSerializeCheckpointBossHealth() => CheckpointBossHealth > 0;
+    public string CheckpointSoulstone;
+    public bool ShouldSerializeCheckpointSoulstone() => !string.IsNullOrEmpty(CheckpointSoulstone);
 }
 
 public sealed class LocalCoopStats

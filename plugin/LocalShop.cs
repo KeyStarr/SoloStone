@@ -181,6 +181,7 @@ internal static class AchievementExclusiveCosmetics
         new AchievementExclusiveCosmetic(178, "Titanic"),
         new AchievementExclusiveCosmetic(179, "Heroic Tombs"),
         new AchievementExclusiveCosmetic(65, "Secret Level"),
+        new AchievementExclusiveCosmetic(379, "Diablo Lilith"),
         new AchievementExclusiveCosmetic("HERO_11n", "Zombie Queen Scarlet", "HERO_11"),
         new AchievementExclusiveCosmetic("HERO_10bm", "Gunglaive Kurtrus", "HERO_10"),
         new AchievementExclusiveCosmetic("HERO_06k", "Guff Runetotem", "HERO_06"),
@@ -229,7 +230,8 @@ internal static class AchievementExclusiveCosmetics
         new AchievementExclusiveCosmetic("LOOTA_BOSS_25h", "Vustrasz the Ancient", "HERO_09"),
         new AchievementExclusiveCosmetic("LOOTA_BOSS_26h", "Xol the Unscathed", "HERO_07"),
         new AchievementExclusiveCosmetic("TB_EVILBRM_Nefarian", "Nefarian", "HERO_07"),
-        new AchievementExclusiveCosmetic("TB_SPT_DPromo_Hero2", "The Cow King", "HERO_01")
+        new AchievementExclusiveCosmetic("TB_SPT_DPromo_Hero2", "The Cow King", "HERO_01"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Diablo", "Diablo", "HERO_01")
     });
 
     static AchievementExclusiveCosmetics()
@@ -237,7 +239,7 @@ internal static class AchievementExclusiveCosmetics
         var rewardIds = LocalAchievementCatalog.All.Select(row => row.Reward)
             .Where(row => row.CardBackId > 0 || row.HeroSkinId != null)
             .Select(row => row.CardBackId > 0 ? "cardback-" + row.CardBackId : "heroskin-" + row.HeroSkinId);
-        if (All.Count != 60 || All.Count(row => row.Kind == "CardBack") != 11 || All.Count(row => row.Kind == "HeroSkin") != 49
+        if (All.Count != 62 || All.Count(row => row.Kind == "CardBack") != 12 || All.Count(row => row.Kind == "HeroSkin") != 50
             || All.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != All.Count
             || All.Any(row => string.IsNullOrWhiteSpace(row.Name) || row.Kind == "CardBack" && row.CardBackId <= 0
                 || row.Kind == "HeroSkin" && (!LocalCoreProgression.Heroes.Contains(row.Class) || string.IsNullOrWhiteSpace(row.HeroSkinId)))

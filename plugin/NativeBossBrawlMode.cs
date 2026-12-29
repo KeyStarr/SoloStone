@@ -133,7 +133,7 @@ internal static class NativeBossBrawlMode
     }
 
     private static string VariantArtCard(BossBrawlDefinition def, BossBrawlVariant variant) =>
-        def?.ChooserArtCard;
+        variant?.Id == "2023-diablo4" ? (variant.Phase2?.Hero ?? def?.ChooserArtCard) : def?.ChooserArtCard;
 
     private static (BossBrawlDefinition Definition, BossBrawlVariant Variant)? ShownSelection
     {
@@ -285,16 +285,22 @@ internal static class NativeBossBrawlMode
     private static EncounterSpec BuildEncounterSpec(BossBrawlDefinition definition, BossBrawlVariant variant,
         string playerHero, List<string> playerDeck)
     {
-        var p1 = variant.Phase1;
+        string variantKey = definition.Id + ":" + variant.Id;
+        var profile = NativeUIProbe.RewardProfile ?? LocalLadder.Profile;
+        (int Health, string Soulstone) checkpoint = variant.PersistentBossHealth && profile != null
+            ? profile.GetBossBrawlCheckpoint(variantKey)
+            : (0, null);
+        bool resumingPhase2 = checkpoint.Health > 0 && variant.Phase2 != null;
+        var phase = resumingPhase2 ? variant.Phase2 : variant.Phase1;
         var spec = new EncounterSpec
         {
             PlayerHero = playerHero,
             PlayerDeck = playerDeck,
             PlayerStartingMana = variant.PlayerStartingMana,
-            NpcHero = p1.Hero,
-            NpcHeroPower = p1.HeroPower,
-            NpcDeck = p1.Deck.ToList(),
-            NpcStartingHealth = p1.Health,
+            NpcHero = phase.Hero,
+            NpcHeroPower = phase.HeroPower,
+            NpcDeck = phase.Deck.ToList(),
+            NpcStartingHealth = phase.Health,
             NpcStartingMana = variant.BossStartingMana,
             NpcCoin = variant.BossCoin,
             FirstPlayer = variant.PlayerFirst ? 1 : (int?)null,
@@ -308,6 +314,11 @@ internal static class NativeBossBrawlMode
                 if (definition.Id == "dark-wanderer" && variant.Id == "2017-classic")
                     SabberStoneCore.CardSets.Client.Adventures.DarkWandererRules.Setup2017Encounter(
                         game, variant.Phase2?.Deck);
+                else if (definition.Id == "dark-wanderer" && variant.Id == "2023-diablo4")
+                    SabberStoneCore.CardSets.Client.Adventures.DarkWanderer2023Rules.Setup2023Encounter(
+                        game,
+                        resumingPhase2 ? checkpoint.Health : (int?)null,
+                        resumingPhase2 ? checkpoint.Soulstone : null);
             },
 #endif
         };
@@ -362,29 +373,86 @@ internal static class NativeBossBrawlMode
 
     private static void TrySettleWin(bool victory)
     {
-        if (!victory || activeDefinition == null || activeVariant == null) return;
+        if (activeDefinition == null || activeVariant == null) return;
         string matchId = activeMatchId;
         if (matchId == null || matchId == settledMatchId) return;
         try
         {
             var profile = NativeUIProbe.RewardProfile ?? LocalLadder.Profile;
             if (profile == null) return;
-            bool secretLevel = false;
             bool debug = activeMatch?.DebugScenario != null;
-#if ENGINE_SOURCE
-            if (activeDefinition.Id == "dark-wanderer" && activeVariant.Id == "2017-classic" && activeMatch?.Game != null)
-                secretLevel = SabberStoneCore.CardSets.Client.Adventures.DarkWandererRules.EnteredSecretCowLevel(activeMatch.Game);
-#endif
             string variantKey = activeDefinition.Id + ":" + activeVariant.Id;
-            profile.RecordBossBrawlWin(variantKey, secretLevel: secretLevel, debug: debug);
-            settledMatchId = matchId;
-            NativeCrafting.RefreshProfileDust(profile);
-            NativeUIProbe.RefreshCosmetics(notifyPetXp: false);
-            log?.LogInfo("BOSS_BRAWL settled win " + variantKey + " secretLevel=" + secretLevel + " debug=" + debug);
+            if (victory)
+            {
+                bool secretLevel = false;
+#if ENGINE_SOURCE
+                if (activeDefinition.Id == "dark-wanderer" && activeVariant.Id == "2017-classic" && activeMatch?.Game != null)
+                    secretLevel = SabberStoneCore.CardSets.Client.Adventures.DarkWandererRules.EnteredSecretCowLevel(activeMatch.Game);
+#endif
+                profile.RecordBossBrawlWin(variantKey, secretLevel: secretLevel, debug: debug);
+                settledMatchId = matchId;
+                NativeCrafting.RefreshProfileDust(profile);
+                NativeUIProbe.RefreshCosmetics(notifyPetXp: false);
+                log?.LogInfo("BOSS_BRAWL settled win " + variantKey + " secretLevel=" + secretLevel + " debug=" + debug);
+            }
+            else if (activeVariant.PersistentBossHealth && !debug)
+            {
+#if ENGINE_SOURCE
+                if (activeDefinition.Id == "dark-wanderer" && activeVariant.Id == "2023-diablo4" && activeMatch?.Game != null
+                    && SabberStoneCore.CardSets.Client.Adventures.DarkWanderer2023Rules.IsPhase2(activeMatch.Game))
+                {
+                    int remaining = SabberStoneCore.CardSets.Client.Adventures.DarkWanderer2023Rules.RemainingDiabloHealth(activeMatch.Game);
+                    if (remaining > 0)
+                    {
+                        var pool = SabberStoneCore.CardSets.Client.Adventures.DarkWanderer2023Rules.SoulstonePool;
+                        string previous = profile.GetBossBrawlCheckpoint(variantKey).Soulstone;
+                        string soulstone = previous;
+                        if (SabberStoneCore.CardSets.Client.Adventures.DarkWanderer2023Rules.SoulCaptured(activeMatch.Game)
+                            || string.IsNullOrEmpty(soulstone))
+                        {
+                            int idx = (Environment.TickCount & 0x7fffffff) % pool.Count;
+                            soulstone = pool[idx];
+                        }
+                        profile.SaveBossBrawlCheckpoint(variantKey, remaining, soulstone);
+                        log?.LogInfo("BOSS_BRAWL saved checkpoint " + variantKey + " hp=" + remaining + " soulstone=" + soulstone);
+                    }
+                }
+#endif
+                settledMatchId = matchId;
+            }
         }
         catch (Exception error)
         {
             log?.LogWarning("BOSS_BRAWL settlement failed: " + error.Message);
+        }
+    }
+
+    internal static void Draw()
+    {
+        if (!InBossBrawlPicker) return;
+        var shown = ShownSelection;
+        if (shown == null || !shown.Value.Variant.PersistentBossHealth) return;
+        var profile = NativeUIProbe.RewardProfile ?? LocalLadder.Profile;
+        if (profile == null) return;
+        string variantKey = shown.Value.Definition.Id + ":" + shown.Value.Variant.Id;
+        var checkpoint = profile.GetBossBrawlCheckpoint(variantKey);
+        if (checkpoint.Health <= 0) return;
+
+        string soulstoneLabel = string.IsNullOrEmpty(checkpoint.Soulstone) ? "" : " — " + CardDisplayName(checkpoint.Soulstone);
+        string banner = LocalUiText.Format("boss-brawl.checkpoint-banner",
+            "Diablo Checkpoint: {0}/150 HP{1}", checkpoint.Health, soulstoneLabel);
+        string resetLabel = LocalUiText.Get("boss-brawl.reset-boss", "Reset Boss");
+
+        float width = Math.Min(560f, Screen.width - 40f);
+        float height = 34f;
+        float x = (Screen.width - width) * 0.5f;
+        float y = 12f;
+        GUI.Box(new Rect(x, y, width, height), string.Empty);
+        GUI.Label(new Rect(x + 12f, y + 7f, width - 124f, 22f), banner);
+        if (GUI.Button(new Rect(x + width - 106f, y + 5f, 96f, 24f), resetLabel))
+        {
+            profile.ClearBossBrawlCheckpoint(variantKey);
+            log?.LogInfo("BOSS_BRAWL cleared checkpoint " + variantKey);
         }
     }
 
