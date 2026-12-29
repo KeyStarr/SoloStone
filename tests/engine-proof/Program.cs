@@ -37,6 +37,7 @@ if (args.Contains("--scorching-winds-only")) { StandardSetsProof.Run(selectedPro
 if (args.Contains("--nefarian-only")) { NefarianRisesProof.Run(); return; }
 if (args.Contains("--league-revival-only")) { LeagueRevivalProof.Run(); return; }
 if (args.Contains("--blackrock-crash-only")) { BlackrockCrashProof.Run(); return; }
+if (args.Contains("--doom-in-the-tomb-only")) { DoomInTheTombProof.Run(); return; }
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
 if (args.Contains("--uldum")) { UldumProof.Run(); return; }
@@ -696,6 +697,7 @@ DeathAuraTimingProof.Run();
 NefarianRisesProof.Run();
 LeagueRevivalProof.Run();
 BlackrockCrashProof.Run();
+DoomInTheTombProof.Run();
 BrawlProof.Run();
 PoisonousDamageProof.Run();
 TargetingRulesProof.Run();

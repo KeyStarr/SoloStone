@@ -25,7 +25,6 @@ C	Assembly-CSharp	CardBackRewardData	.ctor	System.Void(System.Int32)
 C	Assembly-CSharp	CardHeroDbfRecord	.ctor	System.Void()
 C	Assembly-CSharp	CardListPopup+Info	.ctor	System.Void()
 C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean) | C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
-C	Assembly-CSharp	CardWithPremiumStatus	.ctor	System.Void(System.Int64,TAG_PREMIUM)
 C	Assembly-CSharp	CollectionDeck	.ctor	System.Void()
 C	Assembly-CSharp	CollectionManager+TemplateDeck	.ctor	System.Void()
 C	Assembly-CSharp	DbfLocValue	.ctor	System.Void()
@@ -235,6 +234,7 @@ F	Assembly-CSharp	AdventureDef	m_AdventureDeckSelectionTutorialBannerPrefab	Syst
 F	Assembly-CSharp	AdventureDef	m_AdventureEntryQuotePrefab	System.String
 F	Assembly-CSharp	AdventureDef	m_AdventureEntryQuoteVOLine	System.String
 F	Assembly-CSharp	AdventureDef	m_AdventureIntroBannerPrefab	System.String
+F	Assembly-CSharp	AdventureDef	m_AdventureToNestUnder	AdventureDbId
 F	Assembly-CSharp	AdventureDef	m_BannerRewardPrefab	System.String
 F	Assembly-CSharp	AdventureDef	m_DefaultQuotePrefab	System.String
 F	Assembly-CSharp	AdventureDef	m_IntroConversationLines	System.Collections.Generic.List`1<AdventureDef+IntroConversationLine>
@@ -1382,7 +1382,6 @@ M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	(System.String)
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	*
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	System.String(System.String)
 M	Assembly-CSharp	CardWithPremiumStatus	ConvertList	System.Collections.Generic.List`1<CardWithPremiumStatus>(System.Collections.Generic.List`1<System.Int64>)
-M	Assembly-CSharp	CardWithPremiumStatus	get_cardId	System.Int64()
 M	Assembly-CSharp	CardWithPremiumStatus	set_premium	System.Void(TAG_PREMIUM)
 M	Assembly-CSharp	CatalogNetworkPage	AddSection	System.Void(Network+ShopSection)
 M	Assembly-CSharp	CatalogNetworkPage	Clear	System.Void()

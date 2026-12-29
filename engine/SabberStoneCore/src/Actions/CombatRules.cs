@@ -262,6 +262,7 @@ namespace SabberStoneCore.Actions
 
         internal static bool ReplaceDamage(Hero target, int damage)
         {
+            if (CardSets.Client.Adventures.DoomInTheTombCards.TryPreventHorsemanLethal(target, damage)) return true;
             if (FestivalHandRules.TryReplaceHeroDamage(target, damage)) return true;
             var weapon = target?.Weapon;
             if (damage <= 0 || weapon == null || weapon.Durability <= 0 || weapon[GameTag.SILENCED] != 0

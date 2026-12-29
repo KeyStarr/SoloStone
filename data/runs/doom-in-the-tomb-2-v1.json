@@ -1,0 +1,4158 @@
+{
+  "schema": "solostone.run/1",
+  "id": "doom-in-the-tomb-2",
+  "requiresFullAdmission": true,
+  "version": 1,
+  "name": "Doom in the Tomb: Week 2",
+  "source": "https://hearthstone.wiki.gg/wiki/Doom_in_the_Tomb_(Tavern_Brawl)",
+  "client": {
+    "adventure": 1598,
+    "mode": 5,
+    "scenario": 3530,
+    "wing": 12358,
+    "serverKey": 10406,
+    "clientKey": 10407,
+    "board": 79,
+    "bossCardBack": 165,
+    "skipHeroSelect": false,
+    "chooserSortOrder": 2,
+    "chooserTemplateAdventure": 513,
+    "chooserTemplateMode": 5,
+    "cloneAdventureFrom": 598,
+    "nestUnderAdventure": 513,
+    "chooserArtCard": "TB_TempleOutrun_Reno",
+    "chooserTitle": "Doom in the Tomb: Week 2",
+    "chooserDescription": "The League of Explorers joins the race! Brave seven new Uldum bosses and defeat the Headless Horseman!",
+    "completeBanner": "Doom in the Tomb: Week 2 Cleared!"
+  },
+  "playerHealth": {
+    "base": 20,
+    "perWin": 3
+  },
+  "fight": {
+    "playerFirst": true,
+    "bossCoin": false
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "playerHealth": 20,
+      "rewards": [
+        "passiveTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 2,
+      "playerHealth": 20,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 3,
+      "playerHealth": 25,
+      "rewards": [
+        "activeTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 4,
+      "playerHealth": 25,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 5,
+      "playerHealth": 30,
+      "rewards": [
+        "passiveTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 6,
+      "playerHealth": 30,
+      "bossStartingMana": 1,
+      "rewards": [
+        "loot"
+      ]
+    },
+    {
+      "round": 7,
+      "playerHealth": 35,
+      "bossStartingMana": 1,
+      "rewards": [
+        "activeTreasure",
+        "loot"
+      ]
+    },
+    {
+      "round": 8,
+      "playerHealth": 40,
+      "bossStartingMana": 2,
+      "rewards": []
+    }
+  ],
+  "classes": [
+    {
+      "class": "WARRIOR",
+      "hero": "TB_TempleOutrun_BoomH",
+      "deck": [
+        "LOOTA_838",
+        "BOT_532",
+        "BOT_559",
+        "DAL_769",
+        "OG_312",
+        "CS2_104",
+        "DAL_759",
+        "AT_064",
+        "ULD_720",
+        "EX1_407"
+      ],
+      "startingPassives": [
+        "DALA_737"
+      ]
+    },
+    {
+      "class": "PRIEST",
+      "hero": "TB_TempleOutrun_LazulH",
+      "deck": [
+        "TB_EVILBRM_LOOTA_805",
+        "EX1_043",
+        "DAL_723",
+        "UNG_032",
+        "DAL_413",
+        "DS1_233",
+        "ICC_212",
+        "AT_014",
+        "ULD_268",
+        "DAL_039"
+      ]
+    },
+    {
+      "class": "ROGUE",
+      "hero": "TB_TempleOutrun_TogwaggleH",
+      "deck": [
+        "LOOTA_836",
+        "LOOTA_843",
+        "LOOTA_835",
+        "KAR_069",
+        "LOE_010",
+        "DAL_714",
+        "GIL_827",
+        "DAL_415",
+        "DAL_416",
+        "DAL_716"
+      ]
+    },
+    {
+      "class": "SHAMAN",
+      "hero": "TB_TempleOutrun_Hagatha",
+      "deck": [
+        "ULDA_012",
+        "DALA_721",
+        "EX1_245",
+        "DAL_433",
+        "LOE_018",
+        "ICC_058",
+        "EX1_248",
+        "ULD_172",
+        "EX1_258",
+        "BRM_012"
+      ],
+      "startingPassives": [
+        "DALA_736"
+      ]
+    },
+    {
+      "class": "WARLOCK",
+      "hero": "TB_TempleOutrun_RafaamH",
+      "deck": [
+        "TB_TempleOutrun_EC",
+        "DALA_726",
+        "OG_241",
+        "LOE_023",
+        "DAL_606",
+        "CFM_611",
+        "BRM_006",
+        "DAL_563",
+        "CS2_062",
+        "ICC_075"
+      ],
+      "startingPassives": [
+        "DALA_740"
+      ]
+    },
+    {
+      "class": "MAGE",
+      "hero": "TB_TempleOutrun_Reno",
+      "deck": [
+        "ULDA_203",
+        "ULDA_206",
+        "ULDA_201",
+        "TB_TempleOutrun_Treasure_Reno1",
+        "DAL_608",
+        "EX1_608",
+        "CS2_023",
+        "EX1_124",
+        "GIL_827",
+        "EX1_137"
+      ]
+    },
+    {
+      "class": "PALADIN",
+      "hero": "TB_TempleOutrun_Finley",
+      "deck": [
+        "ULDA_501",
+        "ULDA_505",
+        "ULD_723",
+        "ULD_145",
+        "UNG_960",
+        "UNG_011",
+        "AT_076",
+        "UNG_201",
+        "DAL_710",
+        "EX1_248"
+      ]
+    },
+    {
+      "class": "DRUID",
+      "hero": "TB_TempleOutrun_Elise",
+      "deck": [
+        "ULDA_303",
+        "ULDA_022",
+        "DAL_558",
+        "DAL_354",
+        "DAL_733",
+        "DAL_732",
+        "EX1_160",
+        "CS1_129",
+        "CS2_236",
+        "ULD_270"
+      ]
+    },
+    {
+      "class": "HUNTER",
+      "hero": "TB_TempleOutrun_Brann",
+      "deck": [
+        "ULDA_401",
+        "ULDA_405",
+        "TRL_505",
+        "UNG_075",
+        "UNG_914",
+        "UNG_915",
+        "UNG_910",
+        "ULD_430",
+        "EX1_391",
+        "UNG_957"
+      ]
+    }
+  ],
+  "bosses": [
+    {
+      "id": "pillager-drasar",
+      "hero": "TB_TempleOutrun_Pillager",
+      "heroPower": "ULDA_BOSS_31p",
+      "health": 20,
+      "boardId": 79,
+      "rounds": [
+        1
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Pillager_Drasar",
+      "deck": [
+        {
+          "id": "BOT_246",
+          "count": 1
+        },
+        {
+          "id": "LOE_018",
+          "count": 1
+        },
+        {
+          "id": "AT_053",
+          "count": 1
+        },
+        {
+          "id": "TRL_352",
+          "count": 1
+        },
+        {
+          "id": "ULD_158",
+          "count": 1
+        },
+        {
+          "id": "ULD_723",
+          "count": 1
+        },
+        {
+          "id": "ULD_271",
+          "count": 1
+        },
+        {
+          "id": "GVG_067",
+          "count": 1
+        },
+        {
+          "id": "ULD_205",
+          "count": 1
+        },
+        {
+          "id": "GVG_068",
+          "count": 1
+        },
+        {
+          "id": "LOOT_315",
+          "count": 1
+        },
+        {
+          "id": "GVG_118",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "kham",
+      "hero": "TB_TempleOutrun_Kham",
+      "heroPower": "ULDA_BOSS_20p",
+      "health": 25,
+      "boardId": 79,
+      "rounds": [
+        2
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Kham",
+      "deck": [
+        {
+          "id": "ULD_207",
+          "count": 2
+        },
+        {
+          "id": "GIL_545",
+          "count": 2
+        },
+        {
+          "id": "AT_035",
+          "count": 2
+        },
+        {
+          "id": "ULD_285",
+          "count": 2
+        },
+        {
+          "id": "CS2_233",
+          "count": 2
+        },
+        {
+          "id": "ULD_286",
+          "count": 1
+        },
+        {
+          "id": "GIL_672",
+          "count": 2
+        },
+        {
+          "id": "CS2_077",
+          "count": 1
+        },
+        {
+          "id": "LOE_118",
+          "count": 1
+        },
+        {
+          "id": "ICC_281",
+          "count": 2
+        },
+        {
+          "id": "ULD_282",
+          "count": 1
+        },
+        {
+          "id": "ULD_723",
+          "count": 2
+        },
+        {
+          "id": "GIL_513",
+          "count": 2
+        },
+        {
+          "id": "GIL_207",
+          "count": 2
+        },
+        {
+          "id": "LOE_110",
+          "count": 2
+        },
+        {
+          "id": "ICC_018",
+          "count": 2
+        },
+        {
+          "id": "ULD_215",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "trap-room",
+      "hero": "TB_TempleOutrun_TrapRoom",
+      "heroPower": "ULDA_BOSS_44p",
+      "health": 30,
+      "boardId": 79,
+      "rounds": [
+        3
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Trap_Room",
+      "deck": [
+        {
+          "id": "ULD_273",
+          "count": 1
+        },
+        {
+          "id": "LOE_021",
+          "count": 2
+        },
+        {
+          "id": "EX1_610",
+          "count": 2
+        },
+        {
+          "id": "EX1_611",
+          "count": 2
+        },
+        {
+          "id": "ULD_152",
+          "count": 2
+        },
+        {
+          "id": "EX1_554",
+          "count": 2
+        },
+        {
+          "id": "EX1_609",
+          "count": 2
+        },
+        {
+          "id": "DAL_086",
+          "count": 2
+        },
+        {
+          "id": "ICC_200",
+          "count": 2
+        },
+        {
+          "id": "ICC_204",
+          "count": 1
+        },
+        {
+          "id": "LOOT_080",
+          "count": 1
+        },
+        {
+          "id": "AT_062",
+          "count": 2
+        },
+        {
+          "id": "LOOT_522",
+          "count": 2
+        },
+        {
+          "id": "LOE_027",
+          "count": 2
+        },
+        {
+          "id": "DAL_573",
+          "count": 1
+        },
+        {
+          "id": "EX1_080",
+          "count": 4
+        }
+      ],
+      "board": [
+        "TB_HeadlessHorseman_002"
+      ]
+    },
+    {
+      "id": "octosari",
+      "hero": "TB_TempleOutrun_Octosari",
+      "heroPower": "ULDA_BOSS_78p",
+      "health": 40,
+      "boardId": 79,
+      "rounds": [
+        4
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Octosari_%28boss%29",
+      "deck": [
+        {
+          "id": "DAL_354",
+          "count": 2
+        },
+        {
+          "id": "CS2_005",
+          "count": 2
+        },
+        {
+          "id": "AT_037",
+          "count": 2
+        },
+        {
+          "id": "BOT_420",
+          "count": 2
+        },
+        {
+          "id": "ULD_134",
+          "count": 2
+        },
+        {
+          "id": "EX1_570",
+          "count": 2
+        },
+        {
+          "id": "FP1_019",
+          "count": 2
+        },
+        {
+          "id": "EX1_158",
+          "count": 2
+        },
+        {
+          "id": "EX1_571",
+          "count": 2
+        },
+        {
+          "id": "UNG_111",
+          "count": 2
+        },
+        {
+          "id": "DAL_256",
+          "count": 2
+        },
+        {
+          "id": "EX1_573",
+          "count": 1
+        },
+        {
+          "id": "BOT_523",
+          "count": 2
+        },
+        {
+          "id": "BRM_009",
+          "count": 2
+        },
+        {
+          "id": "ICC_085",
+          "count": 1
+        },
+        {
+          "id": "EX1_586",
+          "count": 2
+        }
+      ],
+      "board": [
+        "TB_HeadlessHorseman_002"
+      ]
+    },
+    {
+      "id": "lich-bazhial",
+      "hero": "TB_TempleOutrun_LichBazhial",
+      "heroPower": "ULDA_BOSS_52p1",
+      "health": 50,
+      "boardId": 79,
+      "rounds": [
+        5
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Lich_Baz%27hial",
+      "deck": [
+        {
+          "id": "ICC_085",
+          "count": 1
+        },
+        {
+          "id": "DAL_577",
+          "count": 2
+        },
+        {
+          "id": "CS2_024",
+          "count": 2
+        },
+        {
+          "id": "CS2_023",
+          "count": 2
+        },
+        {
+          "id": "CS2_026",
+          "count": 2
+        },
+        {
+          "id": "CS2_033",
+          "count": 2
+        },
+        {
+          "id": "OG_120",
+          "count": 1
+        },
+        {
+          "id": "ICC_838",
+          "count": 1
+        },
+        {
+          "id": "ULD_718",
+          "count": 1
+        },
+        {
+          "id": "ULD_286",
+          "count": 2
+        },
+        {
+          "id": "AT_036",
+          "count": 1
+        },
+        {
+          "id": "BOT_447",
+          "count": 2
+        },
+        {
+          "id": "EX1_012",
+          "count": 1
+        },
+        {
+          "id": "EX1_007",
+          "count": 1
+        },
+        {
+          "id": "LOE_110",
+          "count": 2
+        },
+        {
+          "id": "ULD_275",
+          "count": 2
+        },
+        {
+          "id": "EX1_097",
+          "count": 2
+        },
+        {
+          "id": "UNG_087",
+          "count": 2
+        },
+        {
+          "id": "ICC_314",
+          "count": 1
+        }
+      ],
+      "board": [
+        "TB_HeadlessHorseman_002"
+      ]
+    },
+    {
+      "id": "kasmut",
+      "hero": "TB_TempleOutrun_Kasmut",
+      "heroPower": "ULDA_BOSS_51p",
+      "health": 60,
+      "boardId": 79,
+      "rounds": [
+        6
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Kasmut",
+      "deck": [
+        {
+          "id": "ULD_138",
+          "count": 1
+        },
+        {
+          "id": "ULD_265",
+          "count": 2
+        },
+        {
+          "id": "ULD_266",
+          "count": 2
+        },
+        {
+          "id": "ULD_268",
+          "count": 1
+        },
+        {
+          "id": "ICC_235",
+          "count": 2
+        },
+        {
+          "id": "ULD_718",
+          "count": 1
+        },
+        {
+          "id": "ULD_723",
+          "count": 2
+        },
+        {
+          "id": "EX1_096",
+          "count": 2
+        },
+        {
+          "id": "ULD_185",
+          "count": 2
+        },
+        {
+          "id": "ULD_205",
+          "count": 2
+        },
+        {
+          "id": "ULD_214",
+          "count": 2
+        },
+        {
+          "id": "ULD_275",
+          "count": 2
+        },
+        {
+          "id": "ULD_208",
+          "count": 2
+        },
+        {
+          "id": "ULD_215",
+          "count": 2
+        }
+      ],
+      "board": [
+        "TB_HeadlessHorseman_002"
+      ]
+    },
+    {
+      "id": "sothis",
+      "hero": "TB_TempleOutrun_Sothis",
+      "heroPower": "ULDA_BOSS_19p",
+      "health": 70,
+      "boardId": 79,
+      "rounds": [
+        7
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Sothis",
+      "deck": [
+        {
+          "id": "DAL_727",
+          "count": 2
+        },
+        {
+          "id": "OG_031",
+          "count": 2
+        },
+        {
+          "id": "ULD_169",
+          "count": 2
+        },
+        {
+          "id": "ULD_256",
+          "count": 1
+        },
+        {
+          "id": "ICC_091",
+          "count": 1
+        },
+        {
+          "id": "CS2_108",
+          "count": 2
+        },
+        {
+          "id": "ICC_281",
+          "count": 1
+        },
+        {
+          "id": "CS2_105",
+          "count": 2
+        },
+        {
+          "id": "GVG_054",
+          "count": 1
+        },
+        {
+          "id": "ULD_206",
+          "count": 2
+        },
+        {
+          "id": "TRL_325",
+          "count": 1
+        },
+        {
+          "id": "ULD_705",
+          "count": 3
+        },
+        {
+          "id": "ULD_185",
+          "count": 2
+        },
+        {
+          "id": "ULD_198",
+          "count": 1
+        },
+        {
+          "id": "EX1_595",
+          "count": 2
+        },
+        {
+          "id": "EX1_396",
+          "count": 2
+        },
+        {
+          "id": "ULD_208",
+          "count": 2
+        },
+        {
+          "id": "ULD_215",
+          "count": 1
+        }
+      ],
+      "board": [
+        "TB_HeadlessHorseman_002",
+        "TB_HeadlessHorseman_002"
+      ]
+    },
+    {
+      "id": "headless-horseman",
+      "hero": "TB_TempleOutrunHHorsema",
+      "heroPower": "TB_HeadlessHorseman_HP1",
+      "health": 30,
+      "boardId": 79,
+      "rounds": [
+        8
+      ],
+      "preserveBossVoice": true,
+      "board": [
+        "TB_HeadlessHorseman_002",
+        "TB_HeadlessHorseman_002"
+      ],
+      "source": "https://hearthstone.wiki.gg/wiki/Headless_Horseman_(Doom_in_the_Tomb)",
+      "deck": [
+        {
+          "id": "TB_HeadlessHorseman_002",
+          "count": 4
+        },
+        {
+          "id": "TB_HeadlessHorseman_003",
+          "count": 2
+        },
+        {
+          "id": "TB_HeadlessHorseman_005",
+          "count": 2
+        },
+        {
+          "id": "OG_083",
+          "count": 1
+        },
+        {
+          "id": "CS2_029",
+          "count": 1
+        },
+        {
+          "id": "ULD_266",
+          "count": 2
+        },
+        {
+          "id": "EX1_334",
+          "count": 1
+        },
+        {
+          "id": "ICC_235",
+          "count": 1
+        },
+        {
+          "id": "ICC_065",
+          "count": 1
+        },
+        {
+          "id": "ULD_160",
+          "count": 2
+        },
+        {
+          "id": "ICC_041",
+          "count": 1
+        },
+        {
+          "id": "ICC_055",
+          "count": 2
+        },
+        {
+          "id": "CS2_062",
+          "count": 1
+        },
+        {
+          "id": "ULD_168",
+          "count": 1
+        },
+        {
+          "id": "CS2_114",
+          "count": 2
+        },
+        {
+          "id": "DAL_400",
+          "count": 2
+        },
+        {
+          "id": "ICC_026",
+          "count": 1
+        },
+        {
+          "id": "FP1_008",
+          "count": 1
+        },
+        {
+          "id": "ICC_025",
+          "count": 1
+        },
+        {
+          "id": "EX1_298",
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "buckets": [
+    {
+      "id": "warrior-mercenaries",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_312",
+        "CFM_637",
+        "CS2_146",
+        "NEW1_018",
+        "TRL_507",
+        "GVG_075",
+        "OG_315",
+        "CS2_106",
+        "GIL_681",
+        "NEW1_027",
+        "CFM_631",
+        "FP1_021",
+        "NEW1_022",
+        "CFM_651",
+        "TRL_015",
+        "CS2_112",
+        "NEW1_024",
+        "KAR_028",
+        "GVG_070",
+        "AT_070"
+      ]
+    },
+    {
+      "id": "warrior-bombs-away",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_04",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "GIL_815",
+        "ICC_091",
+        "EX1_082",
+        "BOT_431",
+        "BOT_559",
+        "LOE_077",
+        "DAL_060",
+        "EX1_050",
+        "BOT_532",
+        "DAL_063",
+        "GVG_099",
+        "CFM_667",
+        "GVG_090",
+        "BOT_511",
+        "GVG_056",
+        "DAL_064",
+        "GVG_110"
+      ]
+    },
+    {
+      "id": "warrior-rush",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "TRL_327",
+        "GIL_580",
+        "NEW1_036",
+        "CS2_105",
+        "GIL_155",
+        "DAL_062",
+        "GIL_653",
+        "GIL_113",
+        "NEW1_011",
+        "GIL_803",
+        "GIL_547",
+        "EX1_116",
+        "EX1_067",
+        "TRL_550",
+        "TRL_329",
+        "GIL_202",
+        "EX1_414",
+        "BOT_069",
+        "DAL_070"
+      ]
+    },
+    {
+      "id": "warrior-iron-and-steel",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "BOT_299",
+        "GVG_051",
+        "GVG_085",
+        "BOT_907",
+        "GVG_006",
+        "DAL_759",
+        "GVG_050",
+        "DAL_060",
+        "DAL_770",
+        "BOT_312",
+        "BOT_104",
+        "BOT_406",
+        "BOT_563",
+        "BOT_548",
+        "GVG_056",
+        "BOT_107",
+        "BOT_218",
+        "BOT_237",
+        "BOT_238",
+        "GVG_114",
+        "DAL_070"
+      ]
+    },
+    {
+      "id": "warrior-armored-up",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "BOT_447",
+        "BOT_059",
+        "EX1_410",
+        "EX1_402",
+        "ICC_837",
+        "LOOT_367",
+        "LOOT_413",
+        "DAL_759",
+        "BOT_042",
+        "AT_064",
+        "ICC_062",
+        "LOOT_364",
+        "EX1_606",
+        "DAL_008",
+        "CFM_756",
+        "KAR_091",
+        "LOOT_365",
+        "GVG_053",
+        "LOOT_285",
+        "LOOT_519"
+      ]
+    },
+    {
+      "id": "warrior-arsenal",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "UNG_929",
+        "CS2_146",
+        "EX1_409",
+        "NEW1_018",
+        "CFM_643",
+        "BOT_083",
+        "CFM_755",
+        "AT_066",
+        "EX1_398",
+        "ICC_064",
+        "CFM_631",
+        "CS2_112",
+        "NEW1_024",
+        "BOT_406",
+        "GIL_537",
+        "TRL_325",
+        "EX1_411",
+        "LOOT_203",
+        "OG_220"
+      ]
+    },
+    {
+      "id": "warrior-all-might",
+      "class": "WARRIOR",
+      "title": "TB_EVILBRM_Warrior_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "TRL_321",
+        "CS2_114",
+        "NEW1_021",
+        "CS2_108",
+        "CS2_104",
+        "EX1_391",
+        "CFM_716",
+        "GVG_054",
+        "EX1_407",
+        "NEW1_041",
+        "GIL_124",
+        "AT_130",
+        "EX1_002",
+        "GVG_052",
+        "UNG_933",
+        "NEW1_030",
+        "BOT_424"
+      ]
+    },
+    {
+      "id": "priest-afterlife",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "BOT_509",
+        "DAL_413",
+        "LOE_006",
+        "DAL_030",
+        "LOOT_534",
+        "LOOT_187",
+        "DAL_040",
+        "UNG_900",
+        "UNG_037",
+        "DAL_039",
+        "BOT_566",
+        "GIL_805",
+        "EX1_016",
+        "DAL_775",
+        "TRL_537",
+        "GVG_114",
+        "ICC_214",
+        "OG_133"
+      ]
+    },
+    {
+      "id": "priest-shadows",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_04",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_101",
+        "DAL_723",
+        "DAL_011",
+        "CFM_603",
+        "GVG_009",
+        "TRL_501",
+        "DS1_233",
+        "ICC_210",
+        "UNG_029",
+        "CS2_234",
+        "DAL_030",
+        "ICC_212",
+        "EX1_622",
+        "AT_014",
+        "TRL_500",
+        "EX1_591",
+        "EX1_334",
+        "ICC_235",
+        "ICC_830"
+      ]
+    },
+    {
+      "id": "priest-whats-mind-is-mine",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "GIL_142",
+        "UNG_032",
+        "CS2_003",
+        "LOOT_353",
+        "BOT_435",
+        "TRL_097",
+        "DAL_729",
+        "EX1_339",
+        "EX1_345",
+        "EX1_334",
+        "OG_335",
+        "ICC_207",
+        "GIL_134",
+        "EX1_091",
+        "EX1_016",
+        "ICC_215",
+        "TRL_259",
+        "CS1_113"
+      ]
+    },
+    {
+      "id": "priest-old-god",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_281",
+        "OG_284",
+        "OG_162",
+        "OG_286",
+        "OG_283",
+        "OG_334",
+        "OG_321",
+        "OG_096",
+        "OG_339",
+        "OG_131",
+        "OG_255",
+        "OG_280"
+      ]
+    },
+    {
+      "id": "priest-pint-sized",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "UNG_809",
+        "DAL_544",
+        "TRL_502",
+        "FP1_001",
+        "DAL_030",
+        "DAL_773",
+        "UNG_022",
+        "GIL_212",
+        "TRL_131",
+        "LOOT_394",
+        "LOOT_278",
+        "GIL_813",
+        "KAR_114",
+        "NEW1_026",
+        "GIL_620",
+        "OG_316",
+        "TRL_260",
+        "GVG_110",
+        "BOT_567"
+      ]
+    },
+    {
+      "id": "priest-twisted",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_DALA_Priest_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_332",
+        "CFM_661",
+        "EX1_045",
+        "AT_016",
+        "DAL_735",
+        "KAR_013",
+        "UNG_034",
+        "GVG_011",
+        "DAL_434",
+        "UNG_844",
+        "LOE_107",
+        "EX1_626",
+        "EX1_048",
+        "LOE_111",
+        "CFM_657",
+        "TRL_258",
+        "GVG_014",
+        "LOE_104",
+        "LOOT_008"
+      ]
+    },
+    {
+      "id": "priest-miracles",
+      "class": "PRIEST",
+      "title": "TB_EVILBRM_Priest_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_004",
+        "BOT_558",
+        "EX1_055",
+        "UNG_034",
+        "UNG_029",
+        "ICC_802",
+        "NEW1_020",
+        "LOOT_209",
+        "BOT_219",
+        "EX1_044",
+        "TRL_131",
+        "LOOT_278",
+        "KAR_035",
+        "NEW1_026",
+        "UNG_963",
+        "BOT_529",
+        "EX1_095",
+        "BOT_258",
+        "TRL_408"
+      ]
+    },
+    {
+      "id": "rogue-combo",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_070",
+        "CS2_073",
+        "EX1_131",
+        "EX1_124",
+        "CFM_690",
+        "DAL_415",
+        "EX1_613",
+        "EX1_134",
+        "LOOT_211",
+        "TRL_092",
+        "UNG_064",
+        "GIL_557"
+      ]
+    },
+    {
+      "id": "rogue-thief",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "KAR_069",
+        "DAL_714",
+        "OG_330",
+        "GIL_827",
+        "GIL_677",
+        "CFM_781",
+        "DAL_416",
+        "ICC_811",
+        "GIL_672",
+        "DAL_716",
+        "KAR_070",
+        "GVG_028",
+        "GIL_598",
+        "BRM_030"
+      ]
+    },
+    {
+      "id": "rogue-trickery",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "DAL_010",
+        "DAL_400",
+        "BOT_288",
+        "EX1_581",
+        "BOT_559",
+        "AT_035",
+        "DAL_415",
+        "LOOT_165",
+        "BOT_087",
+        "LOOT_026",
+        "LOOT_412",
+        "DAL_720",
+        "DAL_417",
+        "OG_073",
+        "DAL_366",
+        "DAL_719",
+        "ICC_827",
+        "TRL_541"
+      ]
+    },
+    {
+      "id": "rogue-deathrattle",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_072",
+        "CFM_691",
+        "BOT_286",
+        "LOE_019",
+        "BOT_084",
+        "FP1_031",
+        "LOE_012",
+        "LOOT_503",
+        "BOT_243",
+        "BOT_508",
+        "DAL_749",
+        "DAL_775",
+        "TRL_537",
+        "AT_036",
+        "OG_133"
+      ]
+    },
+    {
+      "id": "rogue-scallywags",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "TRL_074",
+        "CS2_146",
+        "KAR_069",
+        "TRL_071",
+        "GVG_075",
+        "AT_032",
+        "NEW1_027",
+        "TRL_124",
+        "OG_267",
+        "TRL_015",
+        "GIL_687",
+        "TRL_157",
+        "NEW1_024",
+        "TRL_127",
+        "AT_070",
+        "TRL_126"
+      ]
+    },
+    {
+      "id": "rogue-cutthroat",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_188",
+        "EX1_008",
+        "CS2_073",
+        "EX1_162",
+        "EX1_124",
+        "AT_087",
+        "UNG_075",
+        "EX1_046",
+        "GVG_022",
+        "ICC_029",
+        "EX1_116",
+        "DAL_749",
+        "DAL_592"
+      ]
+    },
+    {
+      "id": "rogue-draw",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_145",
+        "EX1_012",
+        "EX1_096",
+        "EX1_278",
+        "EX1_007",
+        "EX1_050",
+        "EX1_129",
+        "UNG_060",
+        "LOOT_211",
+        "DAL_582",
+        "BOT_242",
+        "DAL_565",
+        "OG_073",
+        "CS2_077",
+        "BRM_031"
+      ]
+    },
+    {
+      "id": "rogue-battlecry",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_144",
+        "DAL_728",
+        "DAL_010",
+        "BOT_283",
+        "GIL_827",
+        "LOE_077",
+        "LOOT_165",
+        "GVG_107",
+        "LOOT_026",
+        "DAL_416",
+        "TRL_092",
+        "OG_080",
+        "ICC_257",
+        "TRL_409",
+        "OG_291",
+        "NEW1_004",
+        "TRL_077",
+        "ICC_705",
+        "UNG_848"
+      ]
+    },
+    {
+      "id": "rogue-spellslinger",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_072",
+        "EX1_145",
+        "EX1_012",
+        "GIL_506",
+        "EX1_124",
+        "CFM_690",
+        "UNG_058",
+        "EX1_278",
+        "EX1_129",
+        "EX1_044",
+        "OG_176",
+        "DAL_095",
+        "NEW1_026",
+        "EX1_284",
+        "EX1_095",
+        "EX1_563",
+        "OG_134"
+      ]
+    },
+    {
+      "id": "rogue-legends",
+      "class": "ROGUE",
+      "title": "TB_EVILBRM_Rogue_12",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_613",
+        "GIL_677",
+        "EX1_116",
+        "FP1_030",
+        "BOT_243",
+        "EX1_110",
+        "BRM_028",
+        "FP1_010",
+        "EX1_016",
+        "GVG_110",
+        "LOOT_357",
+        "EX1_298",
+        "GVG_114",
+        "ICC_314",
+        "AT_036",
+        "EX1_563",
+        "EX1_572"
+      ]
+    },
+    {
+      "id": "shaman-flood",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "TRL_012",
+        "BOT_451",
+        "KAR_073",
+        "UNG_201",
+        "EX1_248",
+        "EX1_565",
+        "UNG_956",
+        "AT_046",
+        "CFM_310",
+        "CS2_046",
+        "LOOT_167",
+        "DAL_566",
+        "ICC_900",
+        "TRL_351",
+        "BOT_102",
+        "LOE_089",
+        "UNG_010",
+        "CS2_222",
+        "EX1_562"
+      ]
+    },
+    {
+      "id": "shaman-fishy",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "DAL_077",
+        "GIL_678",
+        "ICC_089",
+        "UNG_073",
+        "DAL_710",
+        "DAL_049",
+        "EX1_103",
+        "EX1_507",
+        "UNG_937",
+        "CFM_310",
+        "UNG_089",
+        "TRL_520",
+        "EX1_062",
+        "DAL_726",
+        "GVG_040",
+        "CFM_344",
+        "OG_161",
+        "LOE_113",
+        "GVG_042"
+      ]
+    },
+    {
+      "id": "shaman-big-shaman",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_039",
+        "ICC_912",
+        "DAL_052",
+        "CFM_324",
+        "BOT_548",
+        "BOT_099",
+        "NEW1_010",
+        "EX1_298",
+        "GIL_616",
+        "ICC_314",
+        "DAL_047",
+        "EX1_563",
+        "EX1_572",
+        "DAL_553",
+        "OG_042"
+      ]
+    },
+    {
+      "id": "shaman-elemental-wrath",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "UNG_809",
+        "BOT_093",
+        "UNG_202",
+        "BOT_533",
+        "GIL_581",
+        "UNG_070",
+        "EX1_250",
+        "UNG_816",
+        "CS2_042",
+        "EX1_249",
+        "UNG_847",
+        "UNG_208",
+        "UNG_211",
+        "EX1_298",
+        "DAL_047",
+        "UNG_907"
+      ]
+    },
+    {
+      "id": "shaman-battlecry",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "GIL_836",
+        "ICC_058",
+        "LOOT_517",
+        "LOE_077",
+        "LOOT_516",
+        "LOE_016",
+        "ICC_466",
+        "DAL_546",
+        "ICC_257",
+        "CFM_668",
+        "LOOT_167",
+        "FP1_030",
+        "LOOT_358",
+        "AT_054",
+        "DAL_431",
+        "UNG_848",
+        "GIL_820"
+      ]
+    },
+    {
+      "id": "shaman-spells",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_245",
+        "EX1_238",
+        "GIL_531",
+        "GVG_038",
+        "KAR_073",
+        "BOT_411",
+        "TRL_058",
+        "EX1_241",
+        "EX1_259",
+        "TRL_060",
+        "KAR_021",
+        "EX1_284",
+        "DAL_009",
+        "GIL_807",
+        "GIL_504",
+        "LOOT_506",
+        "EX1_563",
+        "OG_134"
+      ]
+    },
+    {
+      "id": "shaman-regeneration",
+      "class": "SHAMAN",
+      "title": "TB_EVILBRM_Shaman_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CFM_120",
+        "DAL_544",
+        "DAL_432",
+        "CS2_117",
+        "LOOT_373",
+        "AT_048",
+        "UNG_938",
+        "CFM_061",
+        "GIL_622",
+        "LOOT_291",
+        "UNG_817",
+        "GVG_069",
+        "OG_209",
+        "GIL_667",
+        "GIL_118"
+      ]
+    },
+    {
+      "id": "warlock-swarming",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "OG_114",
+        "LOOT_014",
+        "OG_241",
+        "EX1_316",
+        "LOE_116",
+        "ICC_903",
+        "LOE_023",
+        "DAL_606",
+        "TRL_251",
+        "UNG_835",
+        "OG_113",
+        "BRM_006",
+        "AT_019",
+        "GIL_191",
+        "UNG_047",
+        "KAR_025",
+        "TRL_257",
+        "TRL_555"
+      ]
+    },
+    {
+      "id": "warlock-draw",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "LOOT_014",
+        "EX1_302",
+        "BOT_568",
+        "GIL_815",
+        "OG_109",
+        "DAL_602",
+        "BOT_559",
+        "EX1_050",
+        "LOE_079",
+        "DAL_582",
+        "LOOT_526",
+        "EX1_284",
+        "UNG_851",
+        "DAL_185",
+        "DAL_565",
+        "DAL_607",
+        "OG_239",
+        "TRL_541"
+      ]
+    },
+    {
+      "id": "warlock-in-control",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "EX1_012",
+        "ICC_041",
+        "NEW1_021",
+        "EX1_058",
+        "OG_174",
+        "LOOT_043",
+        "EX1_303",
+        "EX1_043",
+        "ICC_075",
+        "BRM_028",
+        "GIL_618",
+        "GIL_124",
+        "LOOT_415",
+        "EX1_309",
+        "CFM_751",
+        "GIL_825",
+        "ICC_314",
+        "LOOT_368",
+        "EX1_105",
+        "EX1_620"
+      ]
+    },
+    {
+      "id": "warlock-lil-demons",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "CS2_059",
+        "EX1_319",
+        "TRL_249",
+        "KAR_089",
+        "BOT_263",
+        "CS2_065",
+        "EX1_596",
+        "GVG_018",
+        "BOT_443",
+        "LOOT_013",
+        "BRM_005",
+        "BOT_224",
+        "BRM_006",
+        "DAL_605",
+        "DAL_007",
+        "CFM_610",
+        "GVG_045",
+        "DAL_751",
+        "DAL_561"
+      ]
+    },
+    {
+      "id": "warlock-empowering",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "ICC_092",
+        "TRL_249",
+        "BOT_263",
+        "EX1_004",
+        "ICC_094",
+        "TRL_251",
+        "CFM_611",
+        "BOT_224",
+        "OG_256",
+        "TRL_517",
+        "EX1_093",
+        "DAL_563",
+        "ICC_029",
+        "CFM_668",
+        "LOOT_167",
+        "AT_090",
+        "BOT_536",
+        "TRL_253"
+      ]
+    },
+    {
+      "id": "warlock-curatives",
+      "class": "WARLOCK",
+      "title": "EVILBRM_DALA_Warlock_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Crash (approximated from Dalaran Heist archetypes per ADR 0003)",
+      "cards": [
+        "LOOT_017",
+        "CFM_120",
+        "GIL_558",
+        "ICC_055",
+        "GVG_018",
+        "OG_118",
+        "GIL_143",
+        "CS2_061",
+        "CS2_117",
+        "TRL_252",
+        "LOOT_043",
+        "GIL_622",
+        "ICC_905",
+        "GIL_565",
+        "GIL_667",
+        "BOT_548",
+        "DAL_185",
+        "EX1_309"
+      ]
+    },
+    {
+      "id": "ulda-reno-03",
+      "class": "MAGE",
+      "title": "ULDA_Reno_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_144",
+        "KAR_009",
+        "ULD_186",
+        "BOT_283",
+        "BOT_531",
+        "LOOT_170",
+        "FP1_018",
+        "DAL_163",
+        "OG_083",
+        "GIL_116",
+        "GIL_622",
+        "TRL_092",
+        "DAL_720",
+        "DAL_546",
+        "ULD_327",
+        "LOE_003",
+        "OG_291",
+        "OG_207",
+        "GIL_549",
+        "LOOT_357"
+      ]
+    },
+    {
+      "id": "ulda-reno-10",
+      "class": "MAGE",
+      "title": "ULDA_Reno_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_145",
+        "LOOT_130",
+        "LOOT_172",
+        "ULD_435",
+        "CS2_028",
+        "OG_073",
+        "NEW1_004",
+        "KAR_076",
+        "CS2_032",
+        "CS2_077",
+        "KAR_097",
+        "DAL_578",
+        "DAL_609",
+        "ULD_304",
+        "EX1_279"
+      ]
+    },
+    {
+      "id": "ulda-reno-22",
+      "class": "MAGE",
+      "title": "ULDA_Reno_22",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CFM_630",
+        "EX1_144",
+        "OG_070",
+        "CS2_073",
+        "EX1_131",
+        "EX1_124",
+        "ULD_231",
+        "EX1_613",
+        "DAL_415",
+        "EX1_133",
+        "EX1_134",
+        "LOOT_211",
+        "TRL_092",
+        "UNG_064",
+        "GIL_557"
+      ]
+    },
+    {
+      "id": "ulda-reno-02",
+      "class": "MAGE",
+      "title": "ULDA_Reno_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "OG_072",
+        "LOOT_204",
+        "FP1_007",
+        "UNG_027",
+        "UNG_846",
+        "OG_330",
+        "BOT_286",
+        "TRL_400",
+        "LOE_019",
+        "BOT_565",
+        "OG_080",
+        "ULD_288",
+        "ICC_257",
+        "LOOT_503",
+        "BOT_243",
+        "FP1_012",
+        "ULD_208",
+        "EX1_016",
+        "TRL_537",
+        "AT_009",
+        "ICC_838",
+        "AT_036",
+        "OG_133"
+      ]
+    },
+    {
+      "id": "ulda-reno-18",
+      "class": "MAGE",
+      "title": "ULDA_Reno_18",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "UNG_856",
+        "OG_072",
+        "DAL_608",
+        "ULD_309",
+        "UNG_941",
+        "ULD_188",
+        "ULD_209",
+        "GIL_116",
+        "ULD_727",
+        "DAL_416",
+        "LOE_003",
+        "BOT_243",
+        "BOT_539",
+        "TRL_077",
+        "DAL_578",
+        "ULD_236",
+        "DAL_609"
+      ]
+    },
+    {
+      "id": "ulda-reno-04",
+      "class": "MAGE",
+      "title": "ULDA_Reno_04",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "LOOT_231",
+        "UNG_809",
+        "UNG_018",
+        "UNG_027",
+        "FP1_018",
+        "GIL_681",
+        "BOT_604",
+        "UNG_084",
+        "TRL_313",
+        "UNG_021",
+        "CS2_033",
+        "DAL_548",
+        "GIL_645",
+        "UNG_816",
+        "TRL_311",
+        "EX1_249",
+        "UNG_847",
+        "EX1_298",
+        "ICC_833"
+      ]
+    },
+    {
+      "id": "ulda-reno-07",
+      "class": "MAGE",
+      "title": "ULDA_Reno_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "TRL_390",
+        "AT_003",
+        "TRL_319",
+        "CFM_807",
+        "GIL_561",
+        "TRL_315",
+        "AT_006",
+        "GIL_646",
+        "AT_090",
+        "AT_127",
+        "AT_099",
+        "TRL_316",
+        "ICC_833"
+      ]
+    },
+    {
+      "id": "ulda-reno-19",
+      "class": "MAGE",
+      "title": "ULDA_Reno_19",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "ULD_326",
+        "EX1_182",
+        "BOT_101",
+        "ULD_328",
+        "TRL_156",
+        "DAL_714",
+        "GVG_003",
+        "ICC_082",
+        "BOT_087",
+        "DAL_416",
+        "LOOT_537",
+        "GIL_672",
+        "DAL_716",
+        "ULD_327",
+        "KAR_070",
+        "GIL_598"
+      ]
+    },
+    {
+      "id": "ulda-reno-11",
+      "class": "MAGE",
+      "title": "ULDA_Reno_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CS2_074",
+        "ICC_233",
+        "LOOT_542",
+        "ICC_221",
+        "LOOT_033",
+        "GVG_023",
+        "GIL_902",
+        "UNG_823",
+        "TRL_124",
+        "LOE_119",
+        "CS2_233",
+        "OG_267",
+        "GVG_022",
+        "NEW1_024"
+      ]
+    },
+    {
+      "id": "ulda-reno-05",
+      "class": "MAGE",
+      "title": "ULDA_Reno_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "GVG_082",
+        "BOT_283",
+        "GVG_006",
+        "GVG_002",
+        "GVG_024",
+        "GVG_027",
+        "GIL_681",
+        "BOT_700",
+        "GVG_123",
+        "GVG_005",
+        "GVG_004",
+        "GVG_078",
+        "GVG_096",
+        "GVG_069",
+        "BOT_548",
+        "BOT_066",
+        "GVG_114"
+      ]
+    },
+    {
+      "id": "ulda-reno-01",
+      "class": "MAGE",
+      "title": "ULDA_Reno_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "AT_002",
+        "DAL_177",
+        "UNG_948",
+        "ULD_286",
+        "TRL_409",
+        "EX1_559",
+        "GVG_007",
+        "BOT_257",
+        "ULD_177",
+        "EX1_298",
+        "ICC_838",
+        "ICC_314",
+        "AT_036",
+        "EX1_563",
+        "ULD_721",
+        "DAL_609",
+        "OG_042",
+        "EX1_620"
+      ]
+    },
+    {
+      "id": "ulda-reno-12",
+      "class": "MAGE",
+      "title": "ULDA_Reno_12",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_453",
+        "CS2_025",
+        "EX1_126",
+        "EX1_129",
+        "ULD_239",
+        "CS2_026",
+        "OG_083",
+        "CFM_065",
+        "BRM_008",
+        "CS2_028",
+        "UNG_955",
+        "NEW1_004",
+        "EX1_249",
+        "CS2_032"
+      ]
+    },
+    {
+      "id": "ulda-reno-09",
+      "class": "MAGE",
+      "title": "ULDA_Reno_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "OG_281",
+        "OG_303",
+        "OG_284",
+        "OG_162",
+        "OG_286",
+        "OG_283",
+        "OG_321",
+        "OG_339",
+        "OG_131",
+        "OG_255",
+        "OG_282",
+        "OG_280"
+      ]
+    },
+    {
+      "id": "ulda-reno-06",
+      "class": "MAGE",
+      "title": "ULDA_Reno_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CFM_637",
+        "CS2_146",
+        "KAR_069",
+        "TRL_071",
+        "GVG_075",
+        "GIL_681",
+        "AT_032",
+        "ICC_823",
+        "NEW1_027",
+        "TRL_400",
+        "GVG_005",
+        "DAL_416",
+        "ULD_280",
+        "TRL_127",
+        "GIL_557",
+        "AT_070",
+        "TRL_126"
+      ]
+    },
+    {
+      "id": "ulda-reno-21",
+      "class": "MAGE",
+      "title": "ULDA_Reno_21",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "LOOT_231",
+        "EX1_522",
+        "EX1_581",
+        "EX1_287",
+        "CS2_026",
+        "EX1_289",
+        "CFM_620",
+        "ICC_850",
+        "CS2_022",
+        "GVG_069",
+        "CS2_028",
+        "NEW1_004",
+        "ICC_833",
+        "ICC_827"
+      ]
+    },
+    {
+      "id": "ulda-reno-20",
+      "class": "MAGE",
+      "title": "ULDA_Reno_20",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_080",
+        "ULD_726",
+        "ULD_240",
+        "UNG_020",
+        "LOOT_204",
+        "LOOT_214",
+        "KAR_092",
+        "LOOT_210",
+        "DAL_086",
+        "EX1_287",
+        "FP1_018",
+        "LOOT_101",
+        "ULD_239",
+        "EX1_295",
+        "GVG_089",
+        "EX1_612",
+        "GIL_116",
+        "EX1_274",
+        "ULD_293",
+        "BOT_573",
+        "CFM_760"
+      ]
+    },
+    {
+      "id": "ulda-reno-16",
+      "class": "MAGE",
+      "title": "ULDA_Reno_16",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "GIL_691",
+        "BOT_288",
+        "EX1_007",
+        "CS2_023",
+        "BOT_559",
+        "AT_035",
+        "EX1_050",
+        "EX1_129",
+        "CFM_660",
+        "BOT_103",
+        "BOT_087",
+        "LOOT_211",
+        "LOOT_026",
+        "ULD_286",
+        "LOOT_108",
+        "CS2_077",
+        "DAL_719",
+        "EX1_105"
+      ]
+    },
+    {
+      "id": "ulda-reno-14",
+      "class": "MAGE",
+      "title": "ULDA_Reno_14",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_145",
+        "DAL_608",
+        "ULD_433",
+        "DAL_577",
+        "BOT_453",
+        "ULD_328",
+        "AT_031",
+        "GVG_001",
+        "CS2_024",
+        "DAL_603",
+        "GIL_696",
+        "UNG_057",
+        "EX1_581",
+        "EX1_278",
+        "EX1_608",
+        "LOE_002",
+        "EX1_044",
+        "GIL_664"
+      ]
+    },
+    {
+      "id": "ulda-reno-13",
+      "class": "MAGE",
+      "title": "ULDA_Reno_13",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CS2_072",
+        "EX1_145",
+        "AT_004",
+        "CS2_025",
+        "EX1_012",
+        "BOT_531",
+        "GIL_506",
+        "EX1_124",
+        "EX1_129",
+        "OG_176",
+        "GVG_123",
+        "BOT_254",
+        "BOT_604",
+        "AT_006",
+        "DAL_576",
+        "DAL_548",
+        "EX1_284",
+        "TRL_317",
+        "EX1_563"
+      ]
+    },
+    {
+      "id": "ulda-reno-15",
+      "class": "MAGE",
+      "title": "ULDA_Reno_15",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "GIL_506",
+        "ULD_328",
+        "DAL_182",
+        "DAL_603",
+        "UNG_057",
+        "EX1_608",
+        "TRL_509",
+        "ULD_329",
+        "EX1_613",
+        "BRM_002",
+        "GIL_664",
+        "EX1_095",
+        "EX1_559",
+        "DAL_774",
+        "EX1_187",
+        "KAR_711"
+      ]
+    },
+    {
+      "id": "ulda-reno-17",
+      "class": "MAGE",
+      "title": "ULDA_Reno_17",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "KAR_009",
+        "DAL_608",
+        "UNG_028",
+        "ULD_328",
+        "AT_031",
+        "DAL_603",
+        "UNG_941",
+        "UNG_057",
+        "UNG_846",
+        "AT_007",
+        "ICC_069",
+        "DAL_416",
+        "OG_080",
+        "TRL_317",
+        "OG_090",
+        "GVG_028",
+        "EX1_559",
+        "AT_009"
+      ]
+    },
+    {
+      "id": "ulda-reno-08",
+      "class": "MAGE",
+      "title": "ULDA_Reno_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CS2_027",
+        "DAL_575",
+        "AT_002",
+        "EX1_294",
+        "TRL_400",
+        "DAL_177",
+        "LOOT_026",
+        "LOOT_412",
+        "UNG_948",
+        "ULD_286",
+        "OG_207",
+        "AT_099",
+        "BOT_256",
+        "KAR_076",
+        "DAL_578",
+        "DAL_553"
+      ]
+    },
+    {
+      "id": "ulda-finley-21",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_21",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "ULD_291",
+        "GIL_836",
+        "CFM_753",
+        "UNG_011",
+        "LOOT_517",
+        "ULD_158",
+        "ULD_439",
+        "EX1_382",
+        "LOE_077",
+        "UNG_938",
+        "LOE_017",
+        "TRL_545",
+        "DAL_546",
+        "ICC_257",
+        "BOT_910",
+        "CS2_042",
+        "LOOT_358",
+        "KAR_057",
+        "UNG_015",
+        "AT_054",
+        "DAL_431",
+        "GIL_820"
+      ]
+    },
+    {
+      "id": "ulda-finley-16",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_16",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_411",
+        "AT_051",
+        "TRL_058",
+        "DAL_558",
+        "CS2_093",
+        "TRL_309",
+        "BOT_291",
+        "EX1_284",
+        "OG_209",
+        "EX1_365",
+        "UNG_025",
+        "BOT_539",
+        "EX1_384",
+        "AT_078",
+        "TRL_345",
+        "ULD_181",
+        "EX1_563",
+        "ULD_304",
+        "TRL_300"
+      ]
+    },
+    {
+      "id": "ulda-finley-04",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_04",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CFM_800",
+        "ULD_431",
+        "EX1_136",
+        "CS2_038",
+        "ICC_244",
+        "ULD_217",
+        "FP1_025",
+        "ULD_185",
+        "ULD_205",
+        "UNG_956",
+        "ULD_207",
+        "ULD_275",
+        "LOOT_161",
+        "ICC_257",
+        "ULD_274",
+        "ULD_208",
+        "LOOT_500",
+        "ULD_721"
+      ]
+    },
+    {
+      "id": "ulda-finley-20",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_20",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "GIL_836",
+        "OG_311",
+        "ULD_309",
+        "LOOT_062",
+        "ULD_188",
+        "TRL_058",
+        "UNG_072",
+        "ULD_209",
+        "ULD_727",
+        "BOT_539",
+        "KAR_057",
+        "TRL_305",
+        "LOOT_506",
+        "UNG_088"
+      ]
+    },
+    {
+      "id": "ulda-finley-10",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "ICC_038",
+        "OG_221",
+        "EX1_362",
+        "BOT_236",
+        "GVG_058",
+        "EX1_590",
+        "GVG_059",
+        "ICC_801",
+        "OG_222",
+        "CFM_815",
+        "GIL_817",
+        "ICC_858",
+        "GIL_545",
+        "EX1_032",
+        "CFM_062",
+        "NEW1_010",
+        "EX1_383"
+      ]
+    },
+    {
+      "id": "ulda-finley-19",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_19",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_363",
+        "AT_053",
+        "TRL_307",
+        "LOOT_088",
+        "DAL_727",
+        "EX1_349",
+        "CS2_053",
+        "EX1_575",
+        "TRL_060",
+        "EX1_595",
+        "CS2_094",
+        "BOT_436",
+        "LOOT_093",
+        "BRM_001",
+        "EX1_095",
+        "GIL_807",
+        "BRM_031",
+        "EX1_354",
+        "ULD_177"
+      ]
+    },
+    {
+      "id": "ulda-finley-02",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CFM_650",
+        "ULD_723",
+        "DAL_077",
+        "ICC_058",
+        "GIL_678",
+        "UNG_011",
+        "UNG_953",
+        "UNG_201",
+        "DAL_049",
+        "EX1_103",
+        "EX1_507",
+        "GIL_681",
+        "ULD_172",
+        "UNG_956",
+        "GIL_819",
+        "CFM_310",
+        "AT_076",
+        "EX1_062",
+        "DAL_726",
+        "GVG_040",
+        "CFM_344",
+        "OG_161",
+        "LOE_113",
+        "ULD_716",
+        "LOE_026"
+      ]
+    },
+    {
+      "id": "ulda-finley-01",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "UNG_019",
+        "ULD_145",
+        "OG_027",
+        "ICC_038",
+        "DAL_433",
+        "LOOT_504",
+        "BOT_451",
+        "EX1_012",
+        "LOOT_062",
+        "GIL_513",
+        "ULD_439",
+        "DAL_710",
+        "EX1_349",
+        "ULD_438",
+        "CFM_905",
+        "OG_310",
+        "CS2_046",
+        "LOOT_093",
+        "BRM_001",
+        "ICC_481"
+      ]
+    },
+    {
+      "id": "ulda-finley-08",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "UNG_019",
+        "UNG_809",
+        "GIL_586",
+        "BOT_093",
+        "UNG_202",
+        "BOT_533",
+        "LOOT_517",
+        "ULD_158",
+        "LOOT_398",
+        "EX1_258",
+        "LOE_016",
+        "BOT_407",
+        "CS2_042",
+        "LOOT_358",
+        "GIL_807",
+        "ULD_178",
+        "UNG_208",
+        "UNG_211",
+        "OG_229",
+        "DAL_047",
+        "UNG_907"
+      ]
+    },
+    {
+      "id": "ulda-finley-11",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "OG_198",
+        "TRL_543",
+        "BOT_447",
+        "BOT_236",
+        "TRL_307",
+        "LOOT_091",
+        "DAL_568",
+        "TRL_570",
+        "GVG_039",
+        "DAL_432",
+        "LOOT_398",
+        "LOOT_373",
+        "AT_048",
+        "TRL_308",
+        "UNG_938",
+        "CFM_815",
+        "ICC_820",
+        "CFM_061",
+        "GIL_817",
+        "UNG_817",
+        "TRL_545",
+        "OG_209",
+        "ICC_245",
+        "KAR_057",
+        "CS2_088",
+        "EX1_354",
+        "OG_229",
+        "DAL_581"
+      ]
+    },
+    {
+      "id": "ulda-finley-06",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_411",
+        "TRL_308",
+        "CFM_815",
+        "TRL_085",
+        "ULD_173",
+        "GVG_063",
+        "OG_209",
+        "CFM_324",
+        "LOOT_358",
+        "TRL_345",
+        "AT_054",
+        "BOT_245",
+        "LOOT_216",
+        "ULD_178",
+        "DAL_431",
+        "GIL_820"
+      ]
+    },
+    {
+      "id": "ulda-finley-09",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_906",
+        "BOT_907",
+        "GVG_006",
+        "ULD_217",
+        "GVG_058",
+        "GVG_037",
+        "GIL_681",
+        "GVG_036",
+        "BOT_700",
+        "BOT_911",
+        "GVG_062",
+        "BOT_537",
+        "BOT_548",
+        "BOT_066",
+        "BOT_912"
+      ]
+    },
+    {
+      "id": "ulda-finley-05",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CS2_053",
+        "OG_024",
+        "BOT_436",
+        "DAL_731",
+        "DAL_052",
+        "BRM_028",
+        "BOT_099",
+        "NEW1_010",
+        "EX1_298",
+        "OG_229",
+        "EX1_383",
+        "DAL_047",
+        "ULD_721",
+        "OG_042",
+        "TRL_300"
+      ]
+    },
+    {
+      "id": "ulda-finley-18",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_18",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_246",
+        "NEW1_021",
+        "AT_051",
+        "ULD_172",
+        "EX1_619",
+        "DAL_731",
+        "DAL_009",
+        "BOT_234",
+        "UNG_025",
+        "AT_078",
+        "ULD_181",
+        "DAL_775",
+        "NEW1_030"
+      ]
+    },
+    {
+      "id": "ulda-finley-14",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_14",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "NEW1_018",
+        "CS2_045",
+        "GVG_057",
+        "GVG_061",
+        "EX1_366",
+        "LOOT_286",
+        "NEW1_022",
+        "CS2_097",
+        "NEW1_024",
+        "EX1_567",
+        "TRL_304",
+        "LOOT_500",
+        "UNG_950",
+        "LOOT_506"
+      ]
+    },
+    {
+      "id": "ulda-finley-17",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_17",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CFM_313",
+        "EX1_238",
+        "LOE_018",
+        "BOT_451",
+        "AT_053",
+        "LOOT_060",
+        "OG_026",
+        "BRM_011",
+        "TRL_352",
+        "ULD_158",
+        "OG_206",
+        "AT_052",
+        "ICC_081",
+        "AT_051",
+        "EX1_248",
+        "EX1_259",
+        "EX1_258",
+        "OG_024",
+        "BOT_407",
+        "ULD_173",
+        "UNG_025",
+        "LOOT_064",
+        "ICC_090"
+      ]
+    },
+    {
+      "id": "ulda-finley-07",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "ICC_038",
+        "GIL_531",
+        "GVG_059",
+        "ICC_081",
+        "EX1_248",
+        "UNG_938",
+        "CFM_815",
+        "BOT_911",
+        "EX1_250",
+        "ULD_179",
+        "ICC_088",
+        "CFM_324",
+        "BOT_548",
+        "ULD_208",
+        "ULD_143",
+        "TRL_351",
+        "UNG_952",
+        "UNG_015",
+        "TRL_305"
+      ]
+    },
+    {
+      "id": "ulda-finley-12",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_12",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "UNG_961",
+        "CS2_087",
+        "OG_223",
+        "UNG_954",
+        "CS2_038",
+        "ICC_056",
+        "TRL_306",
+        "DAL_568",
+        "UNG_953",
+        "GIL_145",
+        "CS2_039",
+        "AT_131",
+        "AT_074",
+        "TRL_085",
+        "CS2_092",
+        "UNG_843",
+        "TRL_345",
+        "ULD_143",
+        "UNG_952",
+        "AT_054",
+        "LOOT_500",
+        "LOOT_216",
+        "UNG_004"
+      ]
+    },
+    {
+      "id": "ulda-finley-03",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "OG_027",
+        "UNG_960",
+        "TRL_012",
+        "NEW1_019",
+        "LOOT_062",
+        "AT_052",
+        "EX1_565",
+        "GVG_061",
+        "LOOT_344",
+        "CS2_122",
+        "OG_310",
+        "AT_046",
+        "CS2_046",
+        "GVG_063",
+        "BRM_001",
+        "OG_273",
+        "UNG_015",
+        "BOT_245",
+        "ULD_169",
+        "UNG_950",
+        "GIL_596",
+        "EX1_586"
+      ]
+    },
+    {
+      "id": "ulda-finley-15",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_15",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_238",
+        "GVG_038",
+        "BRM_011",
+        "CS2_045",
+        "AT_087",
+        "EX1_241",
+        "ICC_820",
+        "CS2_094",
+        "GIL_622",
+        "EX1_355",
+        "CS2_046",
+        "EX1_567",
+        "EX1_116",
+        "EX1_067",
+        "EX1_384",
+        "NEW1_010"
+      ]
+    },
+    {
+      "id": "ulda-finley-13",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_13",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_245",
+        "EX1_360",
+        "ICC_039",
+        "CFM_696",
+        "GIL_203",
+        "ULD_728",
+        "EX1_382",
+        "EX1_619",
+        "EX1_246",
+        "LOE_017",
+        "FP1_030",
+        "BOT_234",
+        "ICC_088",
+        "UNG_015",
+        "AT_081"
+      ]
+    },
+    {
+      "id": "ulda-finley-22",
+      "class": "PALADIN",
+      "title": "ULDA_Finley_22",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "DAL_071",
+        "UNG_961",
+        "OG_027",
+        "LOOT_504",
+        "TRL_082",
+        "CFM_696",
+        "GVG_108",
+        "EX1_382",
+        "EX1_619",
+        "EX1_246",
+        "BOT_234",
+        "ICC_481",
+        "BOT_245"
+      ]
+    },
+    {
+      "id": "ulda-elise-19",
+      "class": "DRUID",
+      "title": "ULDA_Elise_19",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_621",
+        "ULD_724",
+        "DAL_350",
+        "GVG_012",
+        "FP1_001",
+        "TRL_501",
+        "EX1_591",
+        "DAL_040",
+        "OG_147",
+        "ULD_135",
+        "EX1_350"
+      ]
+    },
+    {
+      "id": "ulda-elise-02",
+      "class": "DRUID",
+      "title": "ULDA_Elise_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_404",
+        "UNG_086",
+        "DAL_721",
+        "FP1_013",
+        "EX1_298",
+        "EX1_573",
+        "EX1_572",
+        "AT_045",
+        "ULD_721",
+        "UNG_852",
+        "OG_042"
+      ]
+    },
+    {
+      "id": "ulda-elise-18",
+      "class": "DRUID",
+      "title": "ULDA_Elise_18",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CS2_008",
+        "CS1_130",
+        "AT_037",
+        "EX1_012",
+        "DS1_233",
+        "UNG_034",
+        "TRL_312",
+        "GVG_010",
+        "CS2_012",
+        "DAL_548",
+        "EX1_284",
+        "EX1_350",
+        "EX1_563",
+        "ICC_085"
+      ]
+    },
+    {
+      "id": "ulda-elise-11",
+      "class": "DRUID",
+      "title": "ULDA_Elise_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CS2_004",
+        "LOOT_047",
+        "UNG_108",
+        "ULD_265",
+        "CS1_129",
+        "BOT_558",
+        "CS2_236",
+        "UNG_034",
+        "BOT_219",
+        "AT_131",
+        "LOOT_278",
+        "GVG_010",
+        "ULD_262",
+        "TRL_254",
+        "UNG_963",
+        "BOT_258"
+      ]
+    },
+    {
+      "id": "ulda-elise-14",
+      "class": "DRUID",
+      "title": "ULDA_Elise_14",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CS2_004",
+        "CS2_235",
+        "EX1_012",
+        "ULD_133",
+        "EX1_096",
+        "TRL_570",
+        "EX1_154",
+        "EX1_007",
+        "GIL_637",
+        "LOOT_054",
+        "EX1_284",
+        "EX1_095",
+        "EX1_164",
+        "ULD_273",
+        "BRM_031",
+        "ICC_085"
+      ]
+    },
+    {
+      "id": "ulda-elise-17",
+      "class": "DRUID",
+      "title": "ULDA_Elise_17",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "DAL_350",
+        "AT_037",
+        "LOE_115",
+        "ULD_136",
+        "DAL_732",
+        "EX1_160",
+        "EX1_154",
+        "GIL_188",
+        "TRL_343",
+        "LOOT_054",
+        "OG_044",
+        "EX1_166",
+        "TRL_254",
+        "ULD_292",
+        "ULD_135",
+        "EX1_573",
+        "CFM_308"
+      ]
+    },
+    {
+      "id": "ulda-elise-06",
+      "class": "DRUID",
+      "title": "ULDA_Elise_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "TRL_502",
+        "TRL_097",
+        "UNG_022",
+        "GIL_813",
+        "BOT_434",
+        "GIL_620",
+        "EX1_564",
+        "GIL_134",
+        "LOOT_329",
+        "BOT_529",
+        "OG_316",
+        "ICC_235",
+        "BOT_507",
+        "GIL_658",
+        "BOT_567"
+      ]
+    },
+    {
+      "id": "ulda-elise-16",
+      "class": "DRUID",
+      "title": "ULDA_Elise_16",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "LOE_115",
+        "ULD_136",
+        "ULD_309",
+        "LOE_006",
+        "UNG_029",
+        "DAL_729",
+        "UNG_072",
+        "ULD_209",
+        "ULD_727",
+        "ICC_213",
+        "BOT_539",
+        "UNG_854"
+      ]
+    },
+    {
+      "id": "ulda-elise-05",
+      "class": "DRUID",
+      "title": "ULDA_Elise_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BRM_004",
+        "TRL_523",
+        "EX1_189",
+        "GIL_681",
+        "LOOT_410",
+        "EX1_284",
+        "ICC_029",
+        "CFM_605",
+        "ICC_027",
+        "CFM_662",
+        "CFM_806",
+        "TRL_569",
+        "GIL_190",
+        "BRM_031",
+        "UNG_848",
+        "EX1_563",
+        "NEW1_030",
+        "OG_317"
+      ]
+    },
+    {
+      "id": "ulda-elise-04",
+      "class": "DRUID",
+      "title": "ULDA_Elise_04",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "UNG_940",
+        "BOT_509",
+        "ULD_266",
+        "DAL_030",
+        "LOOT_351",
+        "LOOT_187",
+        "ULD_269",
+        "LOOT_056",
+        "ULD_268",
+        "LOOT_161",
+        "DAL_039",
+        "EX1_110",
+        "GIL_805",
+        "EX1_016",
+        "BOT_258",
+        "UNG_086",
+        "TRL_537",
+        "GVG_114",
+        "ICC_214",
+        "OG_133"
+      ]
+    },
+    {
+      "id": "ulda-elise-12",
+      "class": "DRUID",
+      "title": "ULDA_Elise_12",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "AT_089",
+        "AT_080",
+        "AT_085",
+        "AT_039",
+        "AT_091",
+        "GIL_646",
+        "AT_119",
+        "AT_090",
+        "AT_127",
+        "AT_099",
+        "AT_018"
+      ]
+    },
+    {
+      "id": "ulda-elise-09",
+      "class": "DRUID",
+      "title": "ULDA_Elise_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_189",
+        "AT_131",
+        "TRL_343",
+        "DAL_558",
+        "LOOT_329",
+        "FP1_030",
+        "UNG_963",
+        "AT_127",
+        "GVG_014",
+        "BOT_548",
+        "EX1_110",
+        "BRM_028",
+        "EX1_016",
+        "ICC_215",
+        "AT_018",
+        "GVG_110",
+        "EX1_190",
+        "GVG_035",
+        "EX1_350",
+        "ULD_178",
+        "GVG_118",
+        "DAL_721",
+        "BRM_031",
+        "FP1_013",
+        "LOOT_357",
+        "EX1_298",
+        "GVG_114",
+        "GIL_658",
+        "ICC_314",
+        "EX1_573",
+        "ICC_835",
+        "EX1_572",
+        "BOT_567",
+        "ULD_721",
+        "TRL_541",
+        "CFM_308",
+        "UNG_852",
+        "OG_042",
+        "OG_134"
+      ]
+    },
+    {
+      "id": "ulda-elise-08",
+      "class": "DRUID",
+      "title": "ULDA_Elise_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "ULD_271",
+        "CS2_009",
+        "EX1_155",
+        "UNG_072",
+        "ULD_275",
+        "ICC_807",
+        "UNG_037",
+        "ULD_138",
+        "DAL_039",
+        "ULD_179",
+        "GIL_667",
+        "FP1_012",
+        "ULD_135",
+        "ULD_208",
+        "ICC_054",
+        "DAL_096",
+        "EX1_183",
+        "DAL_357",
+        "UNG_848",
+        "ICC_314",
+        "ICC_835"
+      ]
+    },
+    {
+      "id": "ulda-elise-20",
+      "class": "DRUID",
+      "title": "ULDA_Elise_20",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "DAL_350",
+        "GVG_012",
+        "CS2_235",
+        "DAL_733",
+        "ULD_714",
+        "ICC_802",
+        "GIL_835",
+        "DAL_355",
+        "CS1_112",
+        "KAR_035",
+        "DAL_799",
+        "ULD_270",
+        "BOT_548",
+        "ULD_135",
+        "ULD_273",
+        "EX1_350",
+        "DAL_357"
+      ]
+    },
+    {
+      "id": "ulda-elise-15",
+      "class": "DRUID",
+      "title": "ULDA_Elise_15",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_169",
+        "BOT_054",
+        "ULD_131",
+        "ULD_133",
+        "LOOT_534",
+        "GVG_032",
+        "CFM_713",
+        "BOT_216",
+        "TRL_500",
+        "OG_202",
+        "BRM_028",
+        "EX1_164"
+      ]
+    },
+    {
+      "id": "ulda-elise-07",
+      "class": "DRUID",
+      "title": "ULDA_Elise_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_444",
+        "CFM_614",
+        "CS2_235",
+        "DAL_733",
+        "NEW1_019",
+        "EX1_160",
+        "OG_313",
+        "ULD_134",
+        "DAL_351",
+        "BOT_420",
+        "TRL_131",
+        "CS2_011",
+        "DAL_558",
+        "ULD_262",
+        "EX1_158",
+        "NEW1_026",
+        "GIL_553",
+        "EX1_571",
+        "UNG_111",
+        "ICC_054",
+        "BOT_422",
+        "EX1_183",
+        "DAL_256",
+        "BRM_009",
+        "EX1_586"
+      ]
+    },
+    {
+      "id": "ulda-elise-01",
+      "class": "DRUID",
+      "title": "ULDA_Elise_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "OG_281",
+        "LOE_077",
+        "OG_162",
+        "OG_286",
+        "OG_283",
+        "OG_334",
+        "OG_188",
+        "OG_321",
+        "OG_096",
+        "OG_293",
+        "OG_131",
+        "OG_255",
+        "OG_280"
+      ]
+    },
+    {
+      "id": "ulda-elise-23",
+      "class": "DRUID",
+      "title": "ULDA_Elise_23",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "DAL_011",
+        "CFM_661",
+        "CFM_603",
+        "NEW1_021",
+        "ULD_714",
+        "ICC_802",
+        "EX1_334",
+        "OG_100",
+        "EX1_091",
+        "ICC_054",
+        "ICC_832",
+        "ICC_830",
+        "ICC_314",
+        "ULD_718",
+        "ICC_085"
+      ]
+    },
+    {
+      "id": "ulda-elise-22",
+      "class": "DRUID",
+      "title": "ULDA_Elise_22",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_622",
+        "CS2_234",
+        "AT_044",
+        "OG_100",
+        "CS2_012",
+        "LOE_111",
+        "TRL_258",
+        "LOE_104",
+        "GVG_008",
+        "LOOT_008",
+        "ICC_830",
+        "ULD_718"
+      ]
+    },
+    {
+      "id": "ulda-elise-03",
+      "class": "DRUID",
+      "title": "ULDA_Elise_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "ULD_265",
+        "BRM_017",
+        "ICC_213",
+        "ULD_268",
+        "KAR_204",
+        "BOT_258",
+        "EX1_190",
+        "LOOT_507",
+        "DAL_721",
+        "FP1_013",
+        "DAL_724",
+        "ICC_214"
+      ]
+    },
+    {
+      "id": "ulda-elise-10",
+      "class": "DRUID",
+      "title": "ULDA_Elise_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "EX1_332",
+        "EX1_045",
+        "AT_038",
+        "KAR_013",
+        "DAL_434",
+        "UNG_844",
+        "LOE_107",
+        "DAL_040",
+        "EX1_166",
+        "EX1_626",
+        "DAL_065",
+        "CFM_657",
+        "GIL_156",
+        "AT_125"
+      ]
+    },
+    {
+      "id": "ulda-elise-13",
+      "class": "DRUID",
+      "title": "ULDA_Elise_13",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CS2_004",
+        "DAL_350",
+        "LOE_115",
+        "UNG_034",
+        "UNG_029",
+        "TRL_509",
+        "LOOT_209",
+        "DAL_355",
+        "KAR_035",
+        "UNG_963",
+        "AT_127",
+        "GVG_034",
+        "DAL_774",
+        "TRL_408"
+      ]
+    },
+    {
+      "id": "ulda-brann-12",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_12",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_447",
+        "BOT_059",
+        "EX1_410",
+        "EX1_402",
+        "ICC_837",
+        "BOT_042",
+        "AT_064",
+        "ICC_062",
+        "EX1_606",
+        "CFM_756",
+        "KAR_091",
+        "ULD_709",
+        "LOOT_365",
+        "GVG_053",
+        "LOOT_285",
+        "LOOT_519"
+      ]
+    },
+    {
+      "id": "ulda-brann-03",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_03",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "GVG_017",
+        "AT_058",
+        "UNG_957",
+        "DS1_178",
+        "ICC_828",
+        "UNG_925",
+        "EX1_534",
+        "ULD_410",
+        "ULD_212",
+        "ICC_825",
+        "GVG_049",
+        "UNG_919",
+        "ULD_194",
+        "TRL_329",
+        "UNG_099",
+        "OG_308",
+        "LOOT_511",
+        "LOOT_380",
+        "EX1_543",
+        "UNG_933",
+        "TRL_542"
+      ]
+    },
+    {
+      "id": "ulda-brann-18",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_18",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "GVG_082",
+        "BOT_033",
+        "BOT_559",
+        "DAL_060",
+        "DAL_063",
+        "BOT_511",
+        "DAL_064",
+        "BOT_034",
+        "TRL_541"
+      ]
+    },
+    {
+      "id": "ulda-brann-15",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_15",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_299",
+        "CS2_114",
+        "ICC_091",
+        "TRL_362",
+        "NEW1_031",
+        "EX1_617",
+        "ULD_429",
+        "EX1_606",
+        "DAL_558",
+        "KAR_091",
+        "LOOT_370",
+        "ULD_713",
+        "DAL_378",
+        "LOOT_522",
+        "OG_211",
+        "BOT_069",
+        "ULD_304",
+        "TRL_065"
+      ]
+    },
+    {
+      "id": "ulda-brann-09",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_09",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "TRL_327",
+        "TRL_348",
+        "GIL_580",
+        "NEW1_036",
+        "GIL_607t",
+        "GIL_155",
+        "ULD_430",
+        "GIL_113",
+        "EX1_538",
+        "GIL_650",
+        "NEW1_011",
+        "GIL_803",
+        "ULD_206",
+        "GIL_547",
+        "EX1_116",
+        "GIL_562",
+        "BOT_548",
+        "DAL_378",
+        "TRL_329",
+        "DAL_592",
+        "EX1_414",
+        "EX1_543",
+        "DAL_070"
+      ]
+    },
+    {
+      "id": "ulda-brann-08",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_08",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "OG_179",
+        "LOE_105",
+        "GVG_026",
+        "FP1_007",
+        "ICC_062",
+        "DAL_377",
+        "BOT_251",
+        "UNG_800",
+        "ICC_064",
+        "BOT_039",
+        "UNG_957",
+        "BOT_066",
+        "EX1_534",
+        "LOOT_520",
+        "EX1_016",
+        "ICC_825",
+        "BOT_069",
+        "OG_133"
+      ]
+    },
+    {
+      "id": "ulda-brann-21",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_21",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "TRL_505",
+        "UNG_923",
+        "UNG_914",
+        "UNG_915",
+        "UNG_917",
+        "UNG_910",
+        "UNG_009",
+        "UNG_957",
+        "UNG_927",
+        "UNG_925",
+        "GVG_049",
+        "UNG_919",
+        "UNG_002",
+        "UNG_099",
+        "OG_308",
+        "EX1_543",
+        "UNG_933",
+        "UNG_806"
+      ]
+    },
+    {
+      "id": "ulda-brann-22",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_22",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "GIL_580",
+        "DS1_184",
+        "ICC_091",
+        "GIL_155",
+        "GIL_143",
+        "BOT_559",
+        "TRL_339",
+        "ICC_415",
+        "GIL_828",
+        "TRL_329"
+      ]
+    },
+    {
+      "id": "ulda-brann-13",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_13",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "TRL_321",
+        "DAL_769",
+        "DAL_373",
+        "EX1_012",
+        "UNG_910",
+        "BRM_013",
+        "EX1_391",
+        "TRL_312",
+        "CFM_716",
+        "GIL_654",
+        "AT_064",
+        "EX1_539",
+        "AT_056",
+        "LOOT_077",
+        "DAL_371",
+        "GIL_518",
+        "EX1_284",
+        "TRL_347",
+        "DAL_379",
+        "EX1_563"
+      ]
+    },
+    {
+      "id": "ulda-brann-20",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_20",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CFM_940",
+        "BOT_299",
+        "BOT_402",
+        "ULD_309",
+        "UNG_922",
+        "ULD_195",
+        "CFM_321",
+        "TRL_349",
+        "TRL_339",
+        "ICC_415",
+        "UNG_072",
+        "ULD_209",
+        "DAL_371",
+        "LOE_047",
+        "BOT_539"
+      ]
+    },
+    {
+      "id": "ulda-brann-05",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_05",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "AT_071",
+        "TRL_362",
+        "EX1_189",
+        "TRL_326",
+        "TRL_328",
+        "GIL_905",
+        "ICC_029",
+        "TRL_323",
+        "ICC_027",
+        "TRL_569",
+        "BRM_031",
+        "UNG_848",
+        "EX1_572",
+        "OG_317",
+        "GIL_128"
+      ]
+    },
+    {
+      "id": "ulda-brann-17",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_17",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "DS1_184",
+        "EX1_392",
+        "EX1_012",
+        "NEW1_036",
+        "EX1_544",
+        "BOT_067",
+        "EX1_391",
+        "EX1_007",
+        "EX1_606",
+        "EX1_284",
+        "CS2_237"
+      ]
+    },
+    {
+      "id": "ulda-brann-11",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_11",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "ULD_711",
+        "NEW1_036",
+        "CS2_105",
+        "DAL_062",
+        "LOOT_078",
+        "GIL_534",
+        "KAR_712",
+        "GIL_655",
+        "KAR_028",
+        "BOT_406",
+        "TRL_325",
+        "DAL_378",
+        "ULD_212",
+        "BOT_429",
+        "DS1_188",
+        "EX1_411",
+        "UNG_919",
+        "OG_308",
+        "ICC_834",
+        "LOOT_380"
+      ]
+    },
+    {
+      "id": "ulda-brann-04",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_04",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "GIL_650",
+        "GIL_547",
+        "CFM_333",
+        "ULD_258",
+        "ICC_828",
+        "GVG_056",
+        "AT_063",
+        "GVG_049",
+        "OG_220",
+        "DAL_379",
+        "EX1_414",
+        "LOOT_511",
+        "ICC_405",
+        "LOOT_380",
+        "EX1_543",
+        "UNG_933",
+        "BOT_069",
+        "GIL_128",
+        "DAL_070",
+        "AT_072",
+        "TRL_065"
+      ]
+    },
+    {
+      "id": "ulda-brann-10",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_10",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "ICC_238",
+        "OG_314",
+        "GVG_051",
+        "EX1_402",
+        "EX1_392",
+        "EX1_603",
+        "CS2_104",
+        "GIL_155",
+        "GIL_654",
+        "EX1_007",
+        "ULD_720",
+        "AT_063t",
+        "EX1_604",
+        "OG_149",
+        "BRM_016",
+        "ICC_064",
+        "OG_218",
+        "ICC_450",
+        "UNG_927",
+        "ULD_212",
+        "AT_063",
+        "GIL_152",
+        "GVG_052",
+        "GVG_049",
+        "OG_308",
+        "ICC_405"
+      ]
+    },
+    {
+      "id": "ulda-brann-06",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_06",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "UNG_934",
+        "ULD_256",
+        "AT_060",
+        "AT_068",
+        "ULD_195",
+        "CFM_752",
+        "LOE_022",
+        "ULD_250",
+        "AT_065",
+        "KAR_026",
+        "UNG_072",
+        "OG_218",
+        "ULD_275",
+        "DS1_070",
+        "CFM_756",
+        "UNG_957",
+        "GVG_046",
+        "ULD_179",
+        "ULD_258",
+        "ULD_208",
+        "BOT_218",
+        "DAL_096",
+        "ULD_215",
+        "ULD_253"
+      ]
+    },
+    {
+      "id": "ulda-brann-16",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_16",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CFM_334",
+        "LOE_105",
+        "CFM_026",
+        "CS2_104",
+        "DAL_062",
+        "LOOT_078",
+        "ULD_290",
+        "ULD_151",
+        "CFM_316",
+        "CFM_336",
+        "UNG_075",
+        "TRL_517",
+        "CFM_631",
+        "GIL_828",
+        "CFM_335",
+        "CFM_754",
+        "DS1_070",
+        "CFM_685",
+        "GIL_128"
+      ]
+    },
+    {
+      "id": "ulda-brann-07",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_07",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "BOT_059",
+        "BOT_299",
+        "GVG_051",
+        "BOT_438",
+        "BOT_038",
+        "BOT_035",
+        "DAL_060",
+        "GVG_048",
+        "BOT_700",
+        "BOT_251",
+        "DAL_604",
+        "DAL_770",
+        "BOT_104",
+        "BOT_548",
+        "GVG_056",
+        "BOT_107",
+        "DAL_376",
+        "BOT_218",
+        "BOT_237",
+        "ULD_253"
+      ]
+    },
+    {
+      "id": "ulda-brann-02",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_02",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CFM_315",
+        "UNG_916",
+        "DS1_175",
+        "NEW1_036",
+        "GIL_607t",
+        "GIL_155",
+        "TRL_566",
+        "EX1_531",
+        "EX1_554",
+        "UNG_076",
+        "EX1_604",
+        "ULD_290",
+        "OG_045",
+        "TRL_901",
+        "EX1_538",
+        "OG_216",
+        "TRL_900",
+        "AT_090",
+        "AT_062",
+        "EX1_534",
+        "ULD_713",
+        "AT_063",
+        "CS2_222",
+        "OG_211",
+        "EX1_586"
+      ]
+    },
+    {
+      "id": "ulda-brann-14",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_14",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CS2_108",
+        "CS2_084",
+        "ULD_152",
+        "ICC_049",
+        "BOT_035",
+        "ICC_200",
+        "UNG_814",
+        "BOT_251",
+        "EX1_407",
+        "ULD_707",
+        "GIL_562",
+        "FP1_010",
+        "AT_063",
+        "GVG_052",
+        "LOOT_522",
+        "ULD_194",
+        "UNG_933"
+      ]
+    },
+    {
+      "id": "ulda-brann-19",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_19",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "KAR_004",
+        "EX1_610",
+        "EX1_611",
+        "ULD_152",
+        "GIL_577",
+        "EX1_554",
+        "EX1_609",
+        "ICC_200",
+        "LOOT_079",
+        "EX1_536",
+        "ULD_154",
+        "LOOT_080"
+      ]
+    },
+    {
+      "id": "ulda-brann-01",
+      "class": "HUNTER",
+      "title": "ULDA_Brann_01",
+      "source": "https://hearthstone.wiki.gg/wiki/Tombs_of_Terror",
+      "cards": [
+        "CFM_315",
+        "BOT_447",
+        "BOT_059",
+        "UNG_809",
+        "TRL_505",
+        "ULD_282",
+        "OG_312",
+        "DAL_587",
+        "TRL_348",
+        "UNG_920",
+        "DS1_175",
+        "GVG_051",
+        "FP1_011",
+        "LOE_020",
+        "DAL_773",
+        "GIL_212",
+        "DAL_372",
+        "GIL_607",
+        "TRL_900",
+        "UNG_913"
+      ]
+    }
+  ],
+  "treasures": {
+    "doubleStartingHealth": [],
+    "repeatablePassives": [
+      "LOOTA_828",
+      "LOOTA_831"
+    ],
+    "passive": [
+      "ULDA_103",
+      "ULDA_046",
+      "ULDA_101",
+      "ULDA_007",
+      "ULDA_042",
+      "ULDA_014",
+      "ULDA_102",
+      "ULDA_116",
+      "ULDA_205",
+      "ULDA_005",
+      "ULDA_045",
+      "ULDA_508",
+      "ULDA_117",
+      "ULDA_208",
+      "ULDA_009",
+      "LOOTA_846",
+      "DALA_739",
+      "LOOTA_828",
+      "LOOTA_832",
+      "DALA_746",
+      "DALA_747",
+      "GILA_506",
+      "LOOTA_831",
+      "LOOTA_824",
+      "LOOTA_833",
+      "DALA_728",
+      "DALA_737",
+      "DALA_731",
+      "LOOTA_803"
+    ],
+    "active": [
+      "TB_TempleOutrun_Lender",
+      "TB_TempleOutrun_EC",
+      "TB_TempleOutrun_ECov",
+      "TB_TempleOutrun_DALA_719",
+      "TB_TempleOutrun_Treasure_Reno1",
+      "ULDA_111",
+      "ULDA_301",
+      "ULDA_035",
+      "ULDA_202",
+      "ULDA_040",
+      "ULDA_013",
+      "ULDA_114",
+      "ULDA_113",
+      "ULDA_306",
+      "ULDA_407",
+      "ULDA_115",
+      "ULDA_001",
+      "ULDA_004",
+      "ULDA_110",
+      "ULDA_036",
+      "ULDA_307",
+      "ULDA_044",
+      "ULDA_112",
+      "ULDA_043",
+      "ULDA_041",
+      "ULDA_503",
+      "ULDA_403",
+      "ULDA_034",
+      "ULDA_008",
+      "ULDA_012",
+      "ULDA_118",
+      "ULDA_406",
+      "ULDA_006"
+    ]
+  },
+  "cardBackRewards": []
+}

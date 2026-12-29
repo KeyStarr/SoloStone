@@ -383,6 +383,11 @@ public sealed partial class LocalProfile
             Cleared(slot), unlockProgress, starterDeck);
         state.StartedUnixSeconds = RunClock().ToUnixTimeSeconds();
         MarkDebugRun(engine, state);
+        if (IsDoomMode(definition.Id) && next.DoomBestFriends > 0)
+        {
+            int copies = Math.Min(next.DoomBestFriends, MaxDoomBestFriends);
+            for (int i = 0; i < copies; i++) state.AddCard(BestFriendForeverCardId);
+        }
         slot.Run = ToRecord(state);
         return state;
     });
@@ -884,10 +889,26 @@ public sealed partial class LocalProfile
         return new RunFightXp(xpHero ?? hero, classBefore, progress?.Xp ?? 0, pet?.Pet, petBefore, pet?.Xp ?? 0);
     }
 
-    internal RunState ChooseRunReward(RunEngine engine, int index) => ChangeRun(engine, state =>
+    internal int DoomBestFriendsCount => data.DoomBestFriends;
+
+    internal RunState ChooseRunReward(RunEngine engine, int index) => CommitChange(next =>
     {
+        RequireIdle(next);
+        LocalRunSlot slot = Slot(next, engine.Definition, false, engine.Difficulty);
+        RunState state = Usable(engine.Definition, slot) ?? throw new InvalidOperationException("No active run of " + engine.Definition.Id + ".");
+        var chosenCards = state.Offer != null && index >= 0 && index < state.Offer.Options.Count
+            ? state.Offer.Options[index].Cards.ToList()
+            : new List<string>();
         engine.Choose(state, index);
         MarkDebugRun(engine, state);
+        if (IsDoomMode(engine.Definition.Id) && !state.DebugRun)
+        {
+            int addedBff = chosenCards.Count(c => c == BestFriendForeverCardId);
+            if (addedBff > 0)
+                next.DoomBestFriends = Math.Min(MaxDoomBestFriends, next.DoomBestFriends + addedBff);
+        }
+        slot.Run = ToRecord(state);
+        return state;
     });
 
     // A resumed run can be using a different admission check than the one it started with.

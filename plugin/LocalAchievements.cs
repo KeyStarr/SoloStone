@@ -163,12 +163,20 @@ internal static class SoloBrawlAchievements
     internal const string BlackrockRafaam = "solo-brawls-blackrock-rafaam";
     internal const string BlackrockUnder60 = "solo-brawls-blackrock-60min";
     internal const string BlackrockUnder40 = "solo-brawls-blackrock-40min";
+    internal const string DoomWeek1 = "solo-brawls-doom-week1";
+    internal const string DoomWeek1Under60 = "solo-brawls-doom-week1-60min";
+    internal const string DoomWeek1Under40 = "solo-brawls-doom-week1-40min";
+    internal const string DoomWeek2 = "solo-brawls-doom-week2";
+    internal const string DoomWeek2Under60 = "solo-brawls-doom-week2-60min";
+    internal const string DoomWeek2Under40 = "solo-brawls-doom-week2-40min";
     internal const string AfterTie = "solo-brawls-after-tie";
     internal const string ThreeClears = "solo-brawls-three-clears";
 
     internal static readonly (string Mode, string FeatId, string Name, string Condition, int Points, int Rounds, string HeroSkin)[] Brawls = {
         ("loe-revival", LeagueRevived, "Solo Brawls: The League of Explorers: Revived!", "Clear The League of Explorers: Revived!", 25, 5, "TB_LEAGUE_REVIVAL_Elise"),
-        ("blackrock-crash", BlackrockCrash, "Solo Brawls: Blackrock Crash", "Clear Blackrock Crash.", 25, 8, null)
+        ("blackrock-crash", BlackrockCrash, "Solo Brawls: Blackrock Crash", "Clear Blackrock Crash.", 25, 8, null),
+        ("doom-in-the-tomb-1", DoomWeek1, "Solo Brawls: Doom in the Tomb (Week 1)", "Clear Doom in the Tomb: Week 1.", 25, 8, null),
+        ("doom-in-the-tomb-2", DoomWeek2, "Solo Brawls: Doom in the Tomb (Week 2)", "Clear Doom in the Tomb: Week 2.", 25, 8, null)
     };
 
     internal static bool IsMode(string mode) => Brawls.Any(brawl => brawl.Mode == mode);
@@ -177,6 +185,8 @@ internal static class SoloBrawlAchievements
         foreach (var brawl in Brawls)
             if (string.Equals(brawl.FeatId, featId, StringComparison.Ordinal)) return brawl.Mode;
         if (featId == BlackrockRafaam || featId == BlackrockUnder60 || featId == BlackrockUnder40) return "blackrock-crash";
+        if (featId == DoomWeek1Under60 || featId == DoomWeek1Under40) return "doom-in-the-tomb-1";
+        if (featId == DoomWeek2Under60 || featId == DoomWeek2Under40) return "doom-in-the-tomb-2";
         return null;
     }
     internal static string BrawlHeroSkin(string featId) =>
@@ -200,6 +210,10 @@ internal static class SoloBrawlAchievements
         yield return (BlackrockRafaam, "Blackrock Crash: Supreme Archaeologist", "Clear Blackrock Crash as Rafaam.", 25);
         yield return (BlackrockUnder60, "Blackrock Crash: Speed Run", "Clear Blackrock Crash in 60 minutes or less.", 10);
         yield return (BlackrockUnder40, "Blackrock Crash: Lightning Run", "Clear Blackrock Crash in 40 minutes or less.", 25);
+        yield return (DoomWeek1Under60, "Doom in the Tomb (Week 1): Speed Run", "Clear Doom in the Tomb: Week 1 in 60 minutes or less.", 10);
+        yield return (DoomWeek1Under40, "Doom in the Tomb (Week 1): Lightning Run", "Clear Doom in the Tomb: Week 1 in 40 minutes or less.", 25);
+        yield return (DoomWeek2Under60, "Doom in the Tomb (Week 2): Speed Run", "Clear Doom in the Tomb: Week 2 in 60 minutes or less.", 10);
+        yield return (DoomWeek2Under40, "Doom in the Tomb (Week 2): Lightning Run", "Clear Doom in the Tomb: Week 2 in 40 minutes or less.", 25);
         yield return (AfterTie, "Solo Brawls: Second Chance", "Clear a Solo Brawl run after tying a boss fight in that run.", 25);
         yield return (ThreeClears, "Solo Brawls: Back for More", "Clear the same Solo Brawl run three times.", 25);
     }
