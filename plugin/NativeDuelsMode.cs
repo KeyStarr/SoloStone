@@ -2050,13 +2050,20 @@ internal static class NativeDuelsMode
         {
             var setUp = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetUpDeckList");
             if (setUp == null) return;
-            var converted = new List<CardWithPremiumStatus>();
+            var ids = new List<long>();
+            var premiums = new List<TAG_PREMIUM>();
             foreach (RunDeckSlot slot in run.VisibleSlots)
             {
                 int dbf = FindCard(slot.CardId)?.AssetId ?? 0;
                 if (dbf > 0)
-                    converted.Add(new CardWithPremiumStatus(dbf, (TAG_PREMIUM)Math.Max(0, Math.Min(3, slot.Premium))));
+                {
+                    ids.Add(dbf);
+                    premiums.Add((TAG_PREMIUM)Math.Max(0, Math.Min(3, slot.Premium)));
+                }
             }
+            var converted = CardWithPremiumStatus.ConvertList(ids);
+            for (int i = 0; i < converted.Count && i < premiums.Count; i++)
+                converted[i].premium = premiums[i];
             setUp.Invoke(display, new object[] { converted, true, true, null, null, null, null });
         }
         catch (Exception error)

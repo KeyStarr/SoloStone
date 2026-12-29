@@ -173,7 +173,7 @@ internal static class NativeAdventureShell
             var adv = new AdventureDbfRecord();
             adv.SetID(definition.Client.Adventure);
             CopyVars(sourceAdv, adv, "ADVENTURE_DEF_PREFAB", "NOTE_DESC", "NAME", "STORE_OWNED_HEADLINE",
-                "COMING_SOON_TEXT", "MAP_PAGE_HAS_BUTTONS_TO_CHAPTERS", "STANDARD_EVENT", "PRODUCT_STRING_KEY");
+                "COMING_SOON_TEXT", "MAP_PAGE_HAS_BUTTONS_TO_CHAPTERS", "PRODUCT_STRING_KEY");
             GameDbf.Adventure.AddRecord(adv);
         }
 
@@ -206,9 +206,6 @@ internal static class NativeAdventureShell
                     "CLASS_CHALLENGE_REWARD_SOURCE", "COMING_SOON_LABEL", "REQUIRES_LABEL",
                     "USE_PRODUCT_LOCK", "VISUAL_STATE_NAME", "PLOT_TWIST_CARD_ID");
                 wing.SetVar("ADVENTURE_ID", definition.Client.Adventure);
-                wing.SetVar("REQUIRED_EVENT", 0);
-                wing.SetVar("OWNERSHIP_PREREQ_WING_ID", 0);
-                wing.SetVar("OPEN_PREREQ_WING_ID", 0);
                 GameDbf.Wing.AddRecord(wing);
             }
         }
@@ -218,8 +215,15 @@ internal static class NativeAdventureShell
     {
         foreach (string column in columns)
         {
-            object value = from.GetVar(column);
-            if (value != null) to.SetVar(column, value);
+            try
+            {
+                object value = from.GetVar(column);
+                if (value != null) to.SetVar(column, value);
+            }
+            catch (Exception error)
+            {
+                log?.LogWarning("RUNMODE shell CopyVars skipped " + column + ": " + error.Message);
+            }
         }
     }
 
