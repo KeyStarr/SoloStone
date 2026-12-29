@@ -14,6 +14,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     public static class DragonSoulShattered
     {
+        private const string StartOfGamePrefab = "CATAFX_DragonSoul_Shattered_StartOfGame_FX:a1601074f67d5d04f9c9e4937a5e71ba";
         internal const GameTag ChainRoot = (GameTag)32601, ChainOrder = (GameTag)32602;
         public static bool IsInternalTag(GameTag tag) => tag == ChainRoot || tag == ChainOrder;
         internal static bool Essence(Card card) => card != null && card.Id.Length == 16 && card.Id.StartsWith("CATA_EVENT_110t")
@@ -28,17 +29,22 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             var c = source.Controller;
             if (source.Zone != c.DeckZone && source.Zone != c.HandZone) return;
+            // The Dragon Soul's own Start of Game effect shows it shatter. It builds its card from the source, so it plays before the
+            // source leaves, and the Essences need no flight.
+            if (c.Game.History) c.Game.PowerHistory.SubSpell(StartOfGamePrefab, source.Id)?.Dispose();
             source[ShatterRules.PrivateHandOwner] = c.PlayerId;
             CardStateBoundary.EnrollAttachments(source);
             c.SetasideZone.Add(source.Zone.Remove(source));
             source[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
             if (c.Game.History) c.Game.PowerHistory.Add(new PowerHistoryHideEntity { EntityID = source.Id, Zone = Zone.REMOVEDFROMGAME });
+            bool added = false;
             for (int i = 2; i <= 7 && !c.DeckZone.IsFull; i++)
             {
                 var essence = Entity.FromCard(c, Cards.FromId("CATA_EVENT_110t" + i), new EntityData {
                     [GameTag.ZONE] = (int)Zone.DECK, [GameTag.CREATOR] = source.Id, [GameTag.DISPLAYED_CREATOR] = source.Id });
-                Generic.ShuffleIntoDeck(c, source, essence);
+                added |= Generic.ShuffleIntoDeck(c, source, essence, animateGenerated: false, revealGenerated: false, alreadyHidden: false);
             }
+            if (added && c.Game.History) c.Game.PowerHistory.Add(new PowerHistoryShuffleDeck { PlayerId = c.PlayerId });
         }
         // Capture before hand compaction; tags reserve identity/order without retaining live closures.
         internal static void Capture(IPlayable source)

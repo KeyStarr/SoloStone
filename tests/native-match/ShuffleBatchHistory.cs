@@ -304,6 +304,39 @@ internal static partial class Program
             label + " in-scope tag changes stay on rows created in the scope, inserted cards stay in DECK");
     }
 
+    // Copies retail adds without a flight: anonymous DECK FULLs directly in the source's own TRIGGER block, no spawn scope and no
+    // TARGET for the source's effect to pick up, then one shuffle cue for the deck.
+    private static void AssertSilentDeckCopies(List<PowerHistoryData> entries, IPlayable[] cards, Controller destination, int causal, string label)
+    {
+        var ids = cards.Select(c => c.Id).ToHashSet();
+        var blocks = new Stack<PowerHistoryStart>();
+        int scopes = 0, created = 0, cues = 0;
+        foreach (var entry in entries)
+        {
+            if (entry.HasPowerStart) blocks.Push(entry.PowerStart);
+            if (entry.HasPowerEnd) blocks.Pop();
+            if (entry.HasSubSpellStart) scopes++;
+            if (entry.HasSubSpellEnd) scopes--;
+            bool causing = blocks.Count > 0 && blocks.Peek().Source == causal && (int)blocks.Peek().Type == (int)BlockType.TRIGGER;
+            if (entry.HasFullEntity && ids.Contains(entry.FullEntity.Entity))
+            {
+                Check(causing && scopes == 0, label + " adds " + entry.FullEntity.Entity + " in its own block, outside any spawn scope");
+                Check(TagValue(entry.FullEntity.Tags, GameTag.ZONE) == (int)EngineZone.DECK, label + " creates the copy in the deck");
+                created++;
+            }
+            if (entry.HasShuffleDeck && entry.ShuffleDeck.PlayerId == destination.PlayerId)
+            {
+                Check(causing && created == cards.Length, label + " shuffles the deck after the last copy");
+                cues++;
+            }
+        }
+        Check(created == cards.Length && cues == 1, label + " one FULL per copy and one shuffle cue: " + created + "/" + cues);
+        Check(!entries.Any(e => e.HasMetaData && (int)e.MetaData.Type == (int)MetaDataType.TARGET && e.MetaData.Info.Any(ids.Contains)),
+            label + " no TARGET aims an effect at a copy");
+        Check(entries.Where(e => ids.Contains(SnapshotEntity(e))).All(e => string.IsNullOrEmpty(SnapshotName(e))
+            && HasOnlyHiddenTags(e.HasFullEntity ? e.FullEntity.Tags : e.ShowEntity.Tags)), label + " copies stay anonymous");
+    }
+
     private static void DumpShuffleBatch(string name, List<PowerHistoryData> entries)
     {
         string output = Environment.GetEnvironmentVariable("HS_SHUFFLE_BATCH_OUTPUT");

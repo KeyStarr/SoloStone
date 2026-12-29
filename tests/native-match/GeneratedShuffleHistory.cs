@@ -379,8 +379,8 @@ internal static partial class Program
                 "Plague attack sends one deck-pile cue only after successful hidden insertions");
             Check(entries.Where(e => blights.Any(c => c.Id == SnapshotEntity(e)))
                 .All(e => string.IsNullOrEmpty(SnapshotName(e))), "Blight identity remains hidden on wire");
-            Check(entries.Count(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == GeneratedShufflePrefab)
-                == (expected > 0 ? 1 : 0), "Plague bulk card-back flight on either viewer: " + variant + "/bot=" + bot);
+            AssertOwnDeckEffect(entries, PlagueDeckPrefab, defender.Hero.Id, blights, "Plague " + variant + "/bot=" + bot);
+            if (expected > 0) AssertSilentDeckCopies(entries, blights, defender, plague.Id, "Plague " + variant + "/bot=" + bot);
             var blocks = new Stack<PowerHistoryStart>();
             int flights = 0;
             foreach (var entry in entries)
@@ -395,21 +395,7 @@ internal static partial class Program
                 }
                 if (entry.HasPowerEnd) blocks.Pop();
             }
-            Check(flights == expected && blocks.Count == 0, "every successful Blight gets a flight target");
-            foreach (var card in blights)
-            {
-                int hide = entries.FindIndex(e => e.HasHideEntity && e.HideEntity.Entity == card.Id);
-                Check(hide >= 0 && entries[hide + 1].HasMetaData
-                    && (int)entries[hide + 1].MetaData.Type == (int)MetaDataType.TARGET
-                    && entries[hide + 1].MetaData.Data == 0 && entries[hide + 1].MetaData.Info.SequenceEqual(new[] { card.Id }),
-                    "Plague anonymous card has exact post-HIDE flight target on both viewers");
-            }
-            if (expected > 0)
-            {
-                var spawn = entries.Single(e => e.HasSubSpellStart).SubSpellStart;
-                Check(spawn.SourceEntityId == defender.Hero.Id && spawn.TargetEntityIds.Count == 0,
-                    "Plague native spawn discovers DECK FULLs from public destination hero");
-            }
+            Check(flights == expected && blocks.Count == 0, "every successful Blight is created in the deck");
             if (!bot && variant == "normal")
             {
                 var snapshot = match.Game.SaveSnapshot();
@@ -515,29 +501,13 @@ internal static partial class Program
             Check(plague.IsSilenced == (variant is "silenced" or "killed-and-silenced")
                 && (plague.Zone.Type == EngineZone.GRAVEYARD) == (variant is "killed" or "killed-and-silenced" or "already-dead"),
                 label + " source mutation actually occurred");
-            AssertFreshHiddenFlights(entries, blights, variant is "listener" or "already-dead" ? 1 : 2, label);
-            // A silent listener cannot split the flights; the rows of a first-insert death or silence do, once.
-            int scopes = 0, total = 0, fulls = 0;
-            foreach (var entry in entries)
-            {
-                if (entry.HasSubSpellStart && entry.SubSpellStart.SpellPrefabGuid == GeneratedShufflePrefab)
-                {
-                    Check(scopes == 0, label + " listener scopes do not nest");
-                    scopes++; total++;
-                }
-                if (entry.HasFullEntity && blights.Any(c => c.Id == entry.FullEntity.Entity))
-                {
-                    Check(scopes == 1, label + " every insertion flies inside a spawn scope");
-                    fulls++;
-                }
-                if (entry.HasSubSpellEnd) { Check(scopes == 1, label + " listener scope closes"); scopes--; }
-            }
-            Check(fulls == 8 && total == (variant is "listener" or "already-dead" ? 1 : 2), label + " scopes split only at rows the listener produced: " + total);
-            Check(scopes == 0, label + " listener scopes balanced");
+            // The deck effect plays once, before the first insertion, whatever a listener does between insertions.
+            AssertOwnDeckEffect(entries, PlagueDeckPrefab, owner.Opponent.Hero.Id, blights, label);
+            AssertSilentDeckCopies(entries, blights, owner.Opponent, plague.Id, label);
             AssertGeneratedShuffleAdmission(capture);
             capture.SerializeAll();
         }
-        Console.WriteLine("PASS Plague listener/source mutation: both seats, scopes split only at listener rows, callback/deck/RNG parity with parent, first-insert death/silence and already-dead source");
+        Console.WriteLine("PASS Plague listener/source mutation: both seats, one deck effect, callback/deck/RNG parity with parent, first-insert death/silence and already-dead source");
     }
 
     // Frozen gameplay oracle from e66fcff1^; only its presentation bookkeeping differed.
@@ -644,7 +614,21 @@ internal static partial class Program
                         "Carnassa creates anonymous Raptors in DECK without the extra shuffle cue");
                     CheckPlayAdmission(capture, "Queen Carnassa");
                 }
-                else AssertFreshHiddenFlights(entries, generated, 1, recipe.Source + "/bot=" + bot);
+                else
+                {
+                    // Latorvius's play effect is a SpawnToDeckSpell: it flies the DECK FULLs of its own POWER list.
+                    AssertFreshHiddenFlights(entries, generated, 0, recipe.Source + "/bot=" + bot);
+                    var lists = new Stack<PowerHistoryStart>();
+                    int own = 0;
+                    foreach (var entry in entries)
+                    {
+                        if (entry.HasPowerStart) lists.Push(entry.PowerStart);
+                        if (entry.HasPowerEnd) lists.Pop();
+                        if (entry.HasFullEntity && generated.Any(c => c.Id == entry.FullEntity.Entity)
+                            && lists.Peek().Source == source.Id && (int)lists.Peek().Type == (int)BlockType.POWER) own++;
+                    }
+                    Check(own == recipe.Count, "Latorvius creates every deck card in his own POWER list: " + own);
+                }
                 AssertGeneratedShuffleAdmission(capture); capture.SerializeAll();
             }
             var (sog, sogCapture) = SogStart(bot ? Array.Empty<string>() : new[] { "JAIL_384", "EX1_012" },
@@ -677,17 +661,34 @@ internal static partial class Program
                     && TagValue(e.HasFullEntity ? e.FullEntity.Tags : e.ShowEntity.Tags, GameTag.ZONE) == (int)EngineZone.DECK
                     && HasOnlyHiddenTags(e.HasFullEntity ? e.FullEntity.Tags : e.ShowEntity.Tags)),
                     label + " initial FULL/SHOW anonymous DECK snapshots contain only hidden-tag allowlist");
-                Check(soulEntries[hide].HideEntity.Zone == (int)EngineZone.DECK
-                    && soulEntries[hide + 1].HasMetaData && (int)soulEntries[hide + 1].MetaData.Type == (int)MetaDataType.TARGET
-                    && soulEntries[hide + 1].MetaData.Data == 0
-                    && soulEntries[hide + 1].MetaData.Info.SequenceEqual(new[] { essence.Id })
-                    && soulEntries.Skip(hide + 2).Any(e => e.HasSubSpellEnd), label + " HIDE followed by exact TARGET inside open scope");
+                Check(soulEntries[hide].HideEntity.Zone == (int)EngineZone.DECK, label + " HIDE keeps it in the deck");
             }
-            Check(soulEntries.Count(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == GeneratedShufflePrefab) == 1,
-                "Dragon Soul fresh DECK creations fly as one six-card batch on either viewer");
+            var soulPlayer = bot ? soul.Game.Player2 : soul.Game.Player1;
+            var shard = soul.Game.IdEntityDic.Values.Single(c => c.Card.Id == "CATA_EVENT_110");
+            AssertOwnDeckEffect(soulEntries, DragonSoulPrefab, shard.Id, essences, "Dragon Soul/bot=" + bot);
+            AssertSilentDeckCopies(soulEntries, essences, soulPlayer, shard.Id, "Dragon Soul/bot=" + bot);
+            // The effect builds its card from the source, so it must play while the client still holds the Dragon Soul.
+            Check(soulEntries.FindIndex(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == DragonSoulPrefab)
+                < soulEntries.FindLastIndex(e => e.HasHideEntity && e.HideEntity.Entity == shard.Id), "Dragon Soul shatters before it leaves");
             soulCapture.SerializeAll();
         }
         Console.WriteLine("PASS fresh DECK shuffles: Doctor, Greenwing, Hogger, Dragon Soul, Latorvius, Queen Carnassa; both viewers, hidden card flights");
+    }
+
+    private const string PlagueDeckPrefab = "JAILFX_TheLivingPlague_DeckAE_FX:58a205a75511d7e48898844d29cb6ed7";
+    private const string DragonSoulPrefab = "CATAFX_DragonSoul_Shattered_StartOfGame_FX:a1601074f67d5d04f9c9e4937a5e71ba";
+
+    // A card whose own deck effect moves no card: it plays once, empty, before the first insertion, and no generic flight joins it.
+    private static void AssertOwnDeckEffect(List<PowerHistoryData> entries, string prefab, int source, IPlayable[] cards, string label)
+    {
+        int first = entries.FindIndex(e => e.HasFullEntity && cards.Any(c => c.Id == e.FullEntity.Entity));
+        int at = entries.FindIndex(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == prefab);
+        Check(entries.Count(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == prefab) == (cards.Length > 0 ? 1 : 0),
+            label + " plays its own deck effect once for its cards");
+        Check(!entries.Any(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == GeneratedShufflePrefab), label + " has no generic flight");
+        if (cards.Length == 0) return;
+        Check(at < first && entries[at + 1].HasSubSpellEnd && entries[at].SubSpellStart.SourceEntityId == source
+            && entries[at].SubSpellStart.TargetEntityIds.Count == 0, label + " effect comes first, from its source, with no targets");
     }
 
     private static void AssertFreshHiddenFlights(List<PowerHistoryData> entries, IPlayable[] cards, int scopes, string label)

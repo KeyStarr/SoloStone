@@ -55,16 +55,17 @@ namespace SabberStoneCore.Model.Zones
             return removed;
         }
 
-        /// <summary>Capacity is checked before allocation; generated deck identities stay hidden.</summary>
+        /// <summary>Capacity is checked before allocation; generated deck identities stay hidden. animate: false shuffles the card
+        /// in without the flight into the deck, for a source that shows the addition itself.</summary>
         public IPlayable AddGenerated(Card card, IEntity creator, int position = -1, bool shuffle = false,
-            bool reveal = false, Action<IPlayable> prepare = null)
+            bool reveal = false, Action<IPlayable> prepare = null, bool animate = true)
         {
             if (IsFull) return null;
             using var presentation = Game.History ? Game.PowerHistory.GeneratedShuffleSource(creator) : null;
             var entity = Entity.FromCard(Controller, card, new EntityData {
                 [GameTag.ZONE] = (int)Zone.DECK, [GameTag.DISPLAYED_CREATOR] = creator.Id });
             prepare?.Invoke(entity);
-            if (shuffle) Actions.Generic.ShuffleIntoDeck(Controller, creator, entity, reveal);
+            if (shuffle) Actions.Generic.ShuffleIntoDeck(Controller, creator, entity, animateGenerated: animate, revealGenerated: reveal, alreadyHidden: false);
             else Actions.Generic.InsertIntoDeck(Controller, entity, position, reveal);
             return entity;
         }

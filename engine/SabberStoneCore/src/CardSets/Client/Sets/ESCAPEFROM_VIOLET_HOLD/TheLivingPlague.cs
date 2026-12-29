@@ -13,6 +13,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
 {
     internal static class TheLivingPlague
     {
+        private const string DeckPrefab = "JAILFX_TheLivingPlague_DeckAE_FX:58a205a75511d7e48898844d29cb6ed7";
         [StandardCard("JAIL_443", 126259)]
         internal static void Configure(Card card)
         {
@@ -24,9 +25,11 @@ namespace SabberStoneCore.CardSets.Client.Sets
             int count=Math.Min(damage,hero.Controller.DeckZone.FreeSpace);
             using var shuffle=source.Game.Facts.Shuffle(source.Controller.Id);
             using var presentation=source.Game.History && count>0 ? source.Game.PowerHistory.GeneratedShuffleSource(source) : null;
+            // His own effect covers the deck, so the Blights need no flight. Like retail, it plays once, from the hero he hit.
+            if(source.Game.History && count>0) source.Game.PowerHistory.SubSpell(DeckPrefab,hero.Id)?.Dispose();
             int inserted=0;
             for(int i=0;i<count;i++)
-                if(hero.Controller.DeckZone.AddGenerated(Cards.FromId("JAIL_443t"),source,shuffle:true)!=null) inserted++;
+                if(hero.Controller.DeckZone.AddGenerated(Cards.FromId("JAIL_443t"),source,shuffle:true,animate:false)!=null) inserted++;
             if(inserted>0 && source.Game.History)
                 source.Game.PowerHistory.Add(new PowerHistoryShuffleDeck { PlayerId=hero.Controller.PlayerId });
             return true;

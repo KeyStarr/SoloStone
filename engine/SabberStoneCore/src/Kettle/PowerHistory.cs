@@ -714,7 +714,7 @@ namespace SabberStoneCore.Kettle
         private static readonly HashSet<string> deckSpawnPlaySpells = new HashSet<string> {
             "AT_035", "BOT_087", "BOT_288", "BOT_511", "BRM_007", "CFM_602b", "CFM_660", "DAL_010", "DAL_060", "DAL_565",
             "DAL_582", "GIL_815", "GVG_056", "ICC_091", "ICC_215", "JAIL_882", "LOE_002", "LOE_019t", "LOE_079", "LOE_110",
-            "LOE_111", "LOOT_026", "LOOT_106", "LOOT_526", "OG_255", "UNG_851"
+            "LOE_111", "LOOT_026", "LOOT_106", "LOOT_526", "OG_255", "TLC_602t", "UNG_851"
         };
 
         public static bool IsDeckSpawnPlaySpell(string cardId) => cardId != null && deckSpawnPlaySpells.Contains(cardId);
