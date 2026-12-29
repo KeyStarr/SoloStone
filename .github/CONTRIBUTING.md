@@ -24,7 +24,7 @@ Security problems go to [SECURITY.md](SECURITY.md), not here.
    so work isn't duplicated.
 2. Make one change per pull request. Say what it fixes or adds and why. Do not run unattended automated scripts or
    agents that open batches of pull requests; non-collaborator accounts are automatically capped at 8 unmerged pull
-   requests per 24 hours (merged PRs do not count).
+   requests created per 24 hours (merged PRs do not count).
 3. Run the tests that cover your change: `python3 tests/run.py` ([docs/TESTING.md](../docs/TESTING.md)). CI runs the
    same suites (with `--ci`), and the pull request needs them green.
 4. Check the files you changed against the public rules before you push:

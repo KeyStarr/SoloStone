@@ -30,9 +30,11 @@ jobs:
           script: |
             const MAX_UNMERGED_24H = 8;
             const WINDOW_MS = 24 * 60 * 60 * 1000;
-            const MAX_PAGES = 10;
+            const MAX_PAGES = 50;
             const STALE_COMMITS_THRESHOLD = 50;
+            const RATE_LIMIT_MARKER = '<!-- solostone-pr-guard:rate-limit -->';
             const STALE_MARKER = '<!-- solostone-pr-guard:stale-base -->';
+            const BOT_LOGIN = 'github-actions[bot]';
             const EXEMPT_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
             const ACTIVE_RUN_STATUSES = new Set(['queued', 'in_progress', 'waiting', 'pending']);
 
@@ -50,9 +52,85 @@ jobs:
             const author = pr.user.login;
             const cutoffMs = Date.now() - WINDOW_MS;
 
-            // Rule 1: Cap unmerged PRs per non-collaborator in a rolling 24-hour window.
-            // Merged PRs do not count, so fast legitimate sprints stay unaffected.
-            const unmergedNumbers = new Set();
+            async function hasBotMarker(issueNumber, marker) {
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner,
+                repo,
+                issue_number: issueNumber,
+                per_page: 100,
+              });
+              return comments.some(
+                (c) => c.user && c.user.login === BOT_LOGIN && typeof c.body === 'string' && c.body.includes(marker)
+              );
+            }
+
+            async function cancelTestsRunsForPr(target) {
+              if (!target.head || !target.head.sha || !target.head.ref || !target.head.repo || !target.head.repo.full_name) {
+                core.info(`Skipping CI cancellation for #${target.number}: incomplete head metadata.`);
+                return;
+              }
+              const targetRepo = target.head.repo.full_name;
+              const targetBranch = target.head.ref;
+              const targetSha = target.head.sha;
+
+              for (let attempt = 1; attempt <= 2; attempt++) {
+                const runs = await github.paginate(
+                  github.rest.actions.listWorkflowRuns,
+                  {
+                    owner,
+                    repo,
+                    workflow_id: 'tests.yml',
+                    head_sha: targetSha,
+                    event: 'pull_request',
+                    per_page: 100,
+                  },
+                  (response) => response.data
+                );
+
+                const matchingActive = runs.filter((run) => {
+                  if (run.id === context.runId || !ACTIVE_RUN_STATUSES.has(run.status)) {
+                    return false;
+                  }
+                  if (!run.head_repository || run.head_repository.full_name !== targetRepo) {
+                    return false;
+                  }
+                  if (run.head_branch !== targetBranch) {
+                    return false;
+                  }
+                  if (Array.isArray(run.pull_requests) && run.pull_requests.length > 0) {
+                    return run.pull_requests.some((p) => p.number === target.number);
+                  }
+                  return true;
+                });
+
+                if (matchingActive.length > 0) {
+                  for (const run of matchingActive) {
+                    try {
+                      await github.rest.actions.cancelWorkflowRun({
+                        owner,
+                        repo,
+                        run_id: run.id,
+                      });
+                      core.info(`Cancelled tests.yml run ${run.id} for #${target.number}.`);
+                    } catch (err) {
+                      core.warning(`Failed to cancel workflow run ${run.id} for #${target.number}: ${err.message}`);
+                    }
+                  }
+                  return;
+                }
+
+                if (attempt === 1) {
+                  await new Promise((resolve) => setTimeout(resolve, 3000));
+                }
+              }
+            }
+
+            // Rule 1: Cap unmerged PRs created per non-collaborator in a rolling 24-hour window.
+            // Merged PRs do not count. Rank deterministically by (created_at, number) ascending and
+            // reconcile every open PR ranked above the cap so burst events dropped by concurrency are
+            // still handled without closing the earliest valid PRs.
+            const unmergedByNumber = new Map();
+            let reachedWindowEnd = false;
             for (let page = 1; page <= MAX_PAGES; page++) {
               const { data: pulls } = await github.rest.pulls.list({
                 owner,
@@ -64,6 +142,7 @@ jobs:
                 page,
               });
               if (pulls.length === 0) {
+                reachedWindowEnd = true;
                 break;
               }
               for (const item of pulls) {
@@ -72,69 +151,81 @@ jobs:
                   continue;
                 }
                 if (item.user && item.user.login === author && !item.merged_at) {
-                  unmergedNumbers.add(item.number);
+                  unmergedByNumber.set(item.number, item);
                 }
               }
               const oldestMs = Date.parse(pulls[pulls.length - 1].created_at);
               if (oldestMs < cutoffMs || pulls.length < 100) {
+                reachedWindowEnd = true;
                 break;
               }
             }
-            if (!pr.merged_at) {
-              unmergedNumbers.add(pr.number);
+            if (!reachedWindowEnd) {
+              core.warning(`PR enumeration reached MAX_PAGES (${MAX_PAGES}) before leaving the 24h window; count for ${author} may be incomplete.`);
             }
 
-            if (unmergedNumbers.size > MAX_UNMERGED_24H) {
-              core.info(`Author ${author} has ${unmergedNumbers.size} unmerged PRs in last 24h (limit ${MAX_UNMERGED_24H}); closing #${pr.number}.`);
-              const body = [
-                `@${author} hey! closing this PR automatically because our non-collaborator limit is ${MAX_UNMERGED_24H} unmerged PRs in 24 hours (${unmergedNumbers.size} unmerged in the last 24h).`,
-                '',
-                `if you have an automated script or agent loop running, please pause it and check your existing PRs and latest \`${pr.base.ref}\` first. Merged PRs don't count toward this limit, and you're always welcome to coordinate bigger batches in our [Discord](https://discord.gg/e45QgKHmC2) (\`#dev-chat\`)!`,
-              ].join('\n');
+            // Include the triggering PR only when it itself falls inside the 24h creation window.
+            if (!pr.merged_at && Date.parse(pr.created_at) >= cutoffMs) {
+              unmergedByNumber.set(pr.number, pr);
+            }
 
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number: pr.number,
-                body,
-              });
+            const rankedUnmerged = Array.from(unmergedByNumber.values()).sort(
+              (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.number - b.number
+            );
+            const excessOpen = rankedUnmerged.slice(MAX_UNMERGED_24H).filter((p) => p.state === 'open');
+            let triggeringPrWasExcess = false;
 
-              await github.rest.pulls.update({
-                owner,
-                repo,
-                pull_number: pr.number,
-                state: 'closed',
-              });
-
-              // Best-effort cancel active CI runs for this head SHA so floods do not burn runner minutes.
-              try {
-                const { data: runsData } = await github.rest.actions.listWorkflowRunsForRepo({
-                  owner,
-                  repo,
-                  head_sha: pr.head.sha,
-                  event: 'pull_request',
-                  per_page: 50,
-                });
-                for (const run of runsData.workflow_runs || []) {
-                  if (run.id === context.runId) {
-                    continue;
-                  }
-                  if (ACTIVE_RUN_STATUSES.has(run.status)) {
-                    try {
-                      await github.rest.actions.cancelWorkflowRun({
-                        owner,
-                        repo,
-                        run_id: run.id,
-                      });
-                      core.info(`Cancelled workflow run ${run.id} (${run.name}).`);
-                    } catch (err) {
-                      core.warning(`Failed to cancel workflow run ${run.id}: ${err.message}`);
-                    }
-                  }
+            if (excessOpen.length > 0) {
+              core.info(`Author ${author} has ${rankedUnmerged.length} unmerged PRs created in last 24h (limit ${MAX_UNMERGED_24H}); reconciling ${excessOpen.length} excess open PR(s).`);
+              for (const target of excessOpen) {
+                if (target.number === pr.number) {
+                  triggeringPrWasExcess = true;
                 }
-              } catch (err) {
-                core.warning(`Failed to list workflow runs for ${pr.head.sha}: ${err.message}`);
+
+                // Close first so content-creation limits on comments never block enforcement.
+                try {
+                  await github.rest.pulls.update({
+                    owner,
+                    repo,
+                    pull_number: target.number,
+                    state: 'closed',
+                  });
+                  core.info(`Closed excess PR #${target.number}.`);
+                } catch (err) {
+                  core.warning(`Failed to close excess PR #${target.number}: ${err.message}`);
+                  continue;
+                }
+
+                try {
+                  if (!(await hasBotMarker(target.number, RATE_LIMIT_MARKER))) {
+                    const baseRef = target.base && target.base.ref ? target.base.ref : pr.base.ref;
+                    const body = [
+                      RATE_LIMIT_MARKER,
+                      `@${author} hey! closing this PR automatically because our non-collaborator limit is ${MAX_UNMERGED_24H} unmerged PRs created in 24 hours (${rankedUnmerged.length} unmerged in the last 24h).`,
+                      '',
+                      `if you have an automated script or agent loop running, please pause it and check your existing PRs and latest \`${baseRef}\` first. Merged PRs don't count toward this limit, and you're always welcome to coordinate bigger batches in our [Discord](https://discord.gg/e45QgKHmC2) (\`#dev-chat\`)!`,
+                    ].join('\n');
+
+                    await github.rest.issues.createComment({
+                      owner,
+                      repo,
+                      issue_number: target.number,
+                      body,
+                    });
+                  }
+                } catch (err) {
+                  core.warning(`Failed to comment on excess PR #${target.number}: ${err.message}`);
+                }
+
+                try {
+                  await cancelTestsRunsForPr(target);
+                } catch (err) {
+                  core.warning(`Failed to cancel tests.yml runs for excess PR #${target.number}: ${err.message}`);
+                }
               }
+            }
+
+            if (triggeringPrWasExcess) {
               return;
             }
 
@@ -144,13 +235,7 @@ jobs:
             }
 
             try {
-              const { data: comments } = await github.rest.issues.listComments({
-                owner,
-                repo,
-                issue_number: pr.number,
-                per_page: 100,
-              });
-              if (comments.some((c) => typeof c.body === 'string' && c.body.includes(STALE_MARKER))) {
+              if (await hasBotMarker(pr.number, STALE_MARKER)) {
                 return;
               }
             } catch (err) {
@@ -159,15 +244,16 @@ jobs:
             }
 
             let behindBy = 0;
+            const basehead = `${owner}:${pr.base.ref}...${pr.head.label}`;
             try {
               const compare = await github.rest.repos.compareCommitsWithBasehead({
                 owner,
                 repo,
-                basehead: `${pr.base.ref}...${pr.head.label}`,
+                basehead,
               });
               behindBy = compare.data.behind_by || 0;
             } catch (err) {
-              core.warning(`Failed to compare ${pr.base.ref}...${pr.head.label}: ${err.message}`);
+              core.warning(`Failed to compare ${basehead}: ${err.message}`);
               return;
             }
 
