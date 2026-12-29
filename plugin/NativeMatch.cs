@@ -9305,7 +9305,8 @@ public sealed class NativeMatch
             || tag == SabberStoneCore.Model.Entities.Playable.SequentialChooseBothTag
             || SabberStoneCore.Actions.SpellDamageRules.IsInternalTag(tag)
             || SabberStoneCore.CardSets.Client.Adventures.Duels.DuelsHeroesBatch1.IsInternalTag(tag)
-            || SabberStoneCore.CardSets.Client.Adventures.DarkWandererRules.IsInternalTag(tag);
+            || SabberStoneCore.CardSets.Client.Adventures.DarkWandererRules.IsInternalTag(tag)
+            || SabberStoneCore.CardSets.Client.Adventures.DarkWanderer2023Rules.IsInternalTag(tag);
 #else
         return false;
 #endif

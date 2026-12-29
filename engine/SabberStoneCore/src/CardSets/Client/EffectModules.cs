@@ -43,6 +43,7 @@ namespace SabberStoneCore.CardSets.Client
             Adventures.DalaranHeistCards.Apply(RegisterAdventure);
             Adventures.TombsOfTerrorCards.Apply(RegisterAdventure);
             Adventures.DarkWandererCards.Apply(Register);
+            Adventures.DarkWanderer2023Cards.Apply(Register);
 
             Register(1754, "PRO_001", Adventures.DalaranHeist.EliteTaurenChieftain.Configure);
             Register(1843, "PRO_001a", Adventures.DalaranHeist.EliteTaurenChieftain.ConfigureIAmMurloc);

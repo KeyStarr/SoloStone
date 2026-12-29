@@ -38,6 +38,7 @@ if (args.Contains("--scorching-winds-only")) { StandardSetsProof.Run(selectedPro
 if (args.Contains("--nefarian-only")) { NefarianRisesProof.Run(); return; }
 if (args.Contains("--cavalcade-only")) { CavalcadeBrawlProof.Run(); return; }
 if (args.Contains("--dark-wanderer-only")) { DarkWandererProof.Run(); return; }
+if (args.Contains("--dark-wanderer-2023-only")) { DarkWanderer2023Proof.Run(); return; }
 if (args.Contains("--league-revival-only")) { LeagueRevivalProof.Run(); return; }
 if (args.Contains("--blackrock-crash-only")) { BlackrockCrashProof.Run(); return; }
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }

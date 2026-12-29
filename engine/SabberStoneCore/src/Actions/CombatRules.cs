@@ -251,6 +251,8 @@ namespace SabberStoneCore.Actions
                 damage = DamageArithmetic.Add(damage, target.Weapon[FestivalHandRules.ExtraHeroDamageTaken]);
             if (target.Weapon != null && target.Weapon[DoubleHeroDamage] > 0 && target.Weapon[GameTag.SILENCED] == 0)
                 damage = DamageArithmetic.Double(damage, 1);
+            if (target.Controller[DoubleHeroDamage] > 0)
+                damage = DamageArithmetic.Double(damage, 1);
             if (damage <= 1) return damage;
             if (target.Weapon != null && target.Weapon[HalveHeroDamage] > 0)
                 damage = (int)(((long)damage + 1) / 2);
