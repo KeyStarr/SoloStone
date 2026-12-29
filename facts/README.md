@@ -17,6 +17,8 @@ A fifth owner-approved exception pre-seeds 945 typed `PVPDR_` Duels definitions 
 
 A sixth owner-approved exception seeds the two non-collectible Strength Totem tokens (`CS2_058`, `dbf` 62320, and `CS2_058e`, `dbf` 62321, `CARD_SET` 1635) from the pinned 37.0.0.254477 export and `hsdata` 254477 locale source so `WON_091` (Totally Totems) can summon all five basic Totems.
 
+A seventh owner-approved exception seeds the 22 non-collectible `TB_Diablo4_Promo*` / `TB_Diablo4_promo_HP` Tavern Brawl definitions (`CARD_SET` 18) from the pinned 37.0.0.254477 `hsdata` source and its 13 locale translations so the 2023 Diablo IV edition of *The Dark Wanderer* Boss Brawl plays with frozen definitions.
+
 The file is generated from the client's card definitions by private tooling that is not in the public repository (`tools/gen_card_facts.py`, run after `tools/gen_card_overlay.py`; `--check` fails on a stale file). Base rows come from the client's card definitions (build 38377), which predate spell schools. Missing spell schools (tag 1635), `clientRows`, overlay rows, and reviewed fields come from the client export pinned by the overlay's `exportSha256`, and the facts generator refuses any other export.
 
 ## Schema, version 1
