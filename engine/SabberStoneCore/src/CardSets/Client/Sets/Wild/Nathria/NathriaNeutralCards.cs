@@ -72,7 +72,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Nathria
                 c.BoardZone.Remove(me);
                 me.Reset();
                 SwapRules.TransferController(me, c.Opponent);
-                Generic.ShuffleIntoDeck(c.Opponent, s, me);
+                if (!Generic.ShuffleFromBoardIntoDeck(c.Opponent, s, me))
+                    c.Opponent.GraveyardZone.Add(me);
                 SwapRules.TransferController(theirs, c);
                 Generic.SummonBlock(g, theirs, pos, s);
             })));

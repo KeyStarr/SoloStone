@@ -2145,8 +2145,8 @@ namespace SabberStoneCore.CardSets.Standard
 						new FilterStackTask(SelfCondition.IsMinion),
 						new RandomTask(1, EntityType.STACK),
 						new RemoveFromDeck(EntityType.STACK),
-						new SummonTask(),
-						new MoveToDeck(EntityType.SOURCE))))
+						new MoveToDeck(EntityType.SOURCE),
+						new SummonTask())))
 			}));
 
 			// --------------------------------------- MINION - WARLOCK
