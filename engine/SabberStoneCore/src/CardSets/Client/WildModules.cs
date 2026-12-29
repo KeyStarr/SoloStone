@@ -56,6 +56,7 @@ namespace SabberStoneCore.CardSets.Client
 
         internal static void Apply(Action<int, string, Action<Card>> register)
         {
+            Sets.Wild.TtnCards.Apply(register);
             Sets.Wild.UldQuests.Apply(register);
             Sets.Wild.UldNeutralCards.Apply(register);
             Sets.Wild.UldHunterCards.Apply(register);
