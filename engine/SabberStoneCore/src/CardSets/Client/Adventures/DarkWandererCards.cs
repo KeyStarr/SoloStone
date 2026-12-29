@@ -71,7 +71,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                         TriggerSource = TriggerSource.ALL_MINIONS,
                         SingleTask = new CustomTask((g, c, s, t, stack) =>
                         {
-                            if (c.Hero.Card.Id != "TB_SPT_DPromo_Hero2" || Crates.Contains(t.Card.Id)) return;
+                            if (!c.Hero.Card.IsSameCardAs(Cards.FromId("TB_SPT_DPromo_Hero2")) ||
+                                Crates.Any(id => t.Card.IsSameCardAs(Cards.FromId(id)))) return;
                             if (IsBovine(t)) Generic.Draw(c);
                             var side = t.Controller;
                             if (!side.BoardZone.IsFull && Pick(g, 4) == 0)
@@ -90,8 +91,15 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                 Vision(card, Played(m => m.Card.Rarity == Rarity.LEGENDARY,
                     new ApplyEffectTask(EntityType.ALLMINIONS, Effects.Windfury))));
             register(42164, "TB_SPT_DPromoSecret4", card =>
-                Vision(card, new FateTrigger
+                Vision(card, new Trigger(TriggerType.PREDAMAGE)
                 {
+                    TriggerSource = TriggerSource.OP_HERO,
+                    EitherTurn = true,
+                    FastExecution = true,
+                    Condition = new SelfCondition(p => p is Hero hero && !hero.IsImmune &&
+                        SelfCondition.IsHeroLethalPreDamaged.Eval(hero)),
+                    OwnerCondition = new SelfCondition(p => p.Zone == p.Controller.SecretZone &&
+                        !SecretRules.Suppressed(p.Game) && !SecretRules.Firing(p)),
                     SingleTask = ResolveVision(new AddEnchantmentTask("EX1_295o", EntityType.OP_HERO))
                 }));
             register(42171, "TB_SPT_DPromoSecret5", card =>
@@ -267,47 +275,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             });
         }
 
-        // Trigger's PREDAMAGE switch only wires HERO, SELF and ENCHANTMENT_TARGET.
-        // Bind the opponent's event directly and let Game restore subscriptions on cloning.
-        private sealed class FateTrigger : Trigger
-        {
-            internal FateTrigger() : base(TriggerType.PREDAMAGE)
-            {
-                TriggerSource = TriggerSource.OP_HERO;
-                EitherTurn = true;
-                FastExecution = true;
-                Condition = SelfCondition.IsHeroLethalPreDamaged;
-            }
-
-            private FateTrigger(FateTrigger prototype, IEntity owner) : base(prototype, owner) { }
-            protected override Trigger CreateInstance(IEntity owner) => new FateTrigger(this, owner);
-
-            public override Trigger Activate(IPlayable source, TriggerActivation activation = TriggerActivation.PLAY,
-                bool cloning = false, bool asAncillary = false)
-            {
-                var instance = (FateTrigger)base.Activate(source, activation, cloning, asAncillary);
-                if (instance != null && !cloning)
-                    source.Controller.Opponent.Hero.PreDamageTrigger += instance.PreventLethal;
-                return instance;
-            }
-
-            private void PreventLethal(IEntity source)
-            {
-                if (source is Hero hero && !hero.IsImmune && _owner.Zone == _owner.Controller.SecretZone &&
-                    !SecretRules.Suppressed(Game) && !SecretRules.Firing(_owner) && Condition.Eval(hero))
-                    Game.TaskQueue.Execute(ComplexTask.SecretResolution(SingleTask), _owner.Controller, _owner, hero,
-                        historyTrigger: true, triggerKeyword: (int)GameTag.SECRET);
-            }
-
-            public override void Remove()
-            {
-                _owner.Controller.Opponent.Hero.PreDamageTrigger -= PreventLethal;
-                _owner.ActivatedTrigger = null;
-            }
-        }
-
         private static bool IsBovine(IPlayable p) =>
-            p.Card.Id is Bovine or "TB_SPT_DPromoMinionInit" or "TB_SPT_DPromoMinionChamp";
+            p.Card.IsSameCardAs(Cards.FromId(Bovine)) ||
+            p.Card.IsSameCardAs(Cards.FromId("TB_SPT_DPromoMinionInit")) ||
+            p.Card.IsSameCardAs(Cards.FromId("TB_SPT_DPromoMinionChamp"));
 
         private static void ShuffleBovine(Card card) => Deathrattle(card, new AddCardTo(Bovine, EntityType.DECK));
 
@@ -374,14 +345,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             if (boss[DeckSize] != 0 || boss.SecretZone.FreeSpace < 3)
                 throw new InvalidOperationException("The encounter needs three available Secret slots and a fresh setup.");
             if (forcedSecrets != null && (forcedSecrets.Count != 3 || forcedSecrets.Distinct().Count() != 3 ||
-                forcedSecrets.Any(id => !Visions2017Pool.Contains(id) || boss.SecretZone.Any(s => s.Card.Id == id))))
+                forcedSecrets.Any(id => !Visions2017Pool.Contains(id) || boss.SecretZone.HasSameCard(Cards.FromId(id)))))
                 throw new ArgumentException("Choose three distinct, inactive Visions.", nameof(forcedSecrets));
 
             var deck = cowKingDeck ?? DarkWandererCards.CowKingDeck;
             if (deck.Count == 0 || deck.Count > DeckZone.DeckMaximumCapcity)
                 throw new ArgumentException("The Cow King deck must fit the deck zone.", nameof(cowKingDeck));
             var definitions = deck.Select(Cards.FromId).ToArray();
-            var available = Visions2017Pool.Where(id => !boss.SecretZone.Any(s => s.Card.Id == id)).ToList();
+            var available = Visions2017Pool.Where(id => !boss.SecretZone.HasSameCard(Cards.FromId(id))).ToList();
             var chosen = new List<string>();
             for (int i = 0; i < 3; i++)
             {
@@ -426,8 +397,9 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             var boss = game.Player2;
             if (boss[PendingPortal] == 0 || EnteredSecretCowLevel(game)) return;
             var owner = boss[PendingPortal] == game.Player1.PlayerId ? game.Player1 : boss;
-            if (game.Player1.BoardZone.AnyInteractable(m => m.Card.Id == Portal) ||
-                boss.BoardZone.AnyInteractable(m => m.Card.Id == Portal))
+            var portalCard = Cards.FromId(Portal);
+            if (game.Player1.BoardZone.AnyInteractable(m => m.Card.IsSameCardAs(portalCard)) ||
+                boss.BoardZone.AnyInteractable(m => m.Card.IsSameCardAs(portalCard)))
             {
                 boss[PendingPortal] = 0;
                 return;
