@@ -36,6 +36,7 @@ if (args.Contains("--core-card-proofs-only")) { Core2026Proof.CardProofs(); retu
 if (args.Contains("--wrathspike-only")) { StandardSetsProof.Run(selectedProofs: new Action[] { WrathspikeBruteProof.Run }); return; }
 if (args.Contains("--scorching-winds-only")) { StandardSetsProof.Run(selectedProofs: new Action[] { ScorchingWindsProof.Run }); return; }
 if (args.Contains("--nefarian-only")) { NefarianRisesProof.Run(); return; }
+if (args.Contains("--cavalcade-only")) { CavalcadeBrawlProof.Run(); return; }
 if (args.Contains("--league-revival-only")) { LeagueRevivalProof.Run(); return; }
 if (args.Contains("--blackrock-crash-only")) { BlackrockCrashProof.Run(); return; }
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }

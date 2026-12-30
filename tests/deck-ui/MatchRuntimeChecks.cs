@@ -11,19 +11,19 @@ internal static partial class MatchRuntimeChecks
         ClientBridge.Stage(coop);
         var failure = new TimeoutException("Gameplay never requested match state");
         check(ClientBridge.Recover(failure) && ClientBridge.Released && coop.NpcStopped
-            && coop.HandoverCancelled && !NativeCoopMode.HasOwner && NativeModesMenu.Requests == 1,
-            "Co-op launch timeout releases transport, handover and ownership and requests Modes");
-        SceneMgr.Get().ModeShown = SceneMgr.Mode.GAME_MODE;
+            && coop.HandoverCancelled && !NativeCoopMode.HasOwner && NativeTavernBrawlHub.Requests == 1,
+            "Co-op launch timeout releases transport, handover and ownership and requests Tavern Brawl hub");
+        SceneMgr.Get().ModeShown = SceneMgr.Mode.ADVENTURE;
         NativeCoopMode.UpdateStartRecovery();
-        check(NativeModesMenu.Requests == 1 && !NativeCoopMode.ReturnPending, "Settled Modes completes co-op recovery");
+        check(NativeTavernBrawlHub.Requests == 1 && !NativeCoopMode.ReturnPending, "Settled Tavern Brawl hub completes co-op recovery");
 
         var failedStart = new NativeMatch();
         NativeCoopMode.Stage(failedStart);
         ClientBridge.Stage(failedStart, requestedState: true);
         SceneMgr.Get().ModeShown = SceneMgr.Mode.GAMEPLAY;
         check(ClientBridge.Recover(new InvalidOperationException("Engine start failed")) && ClientBridge.Released
-            && !NativeCoopMode.HasOwner && NativeModesMenu.Requests == 2,
-            "Co-op engine start exception releases a requested stage and returns to Modes");
+            && !NativeCoopMode.HasOwner && NativeTavernBrawlHub.Requests == 2,
+            "Co-op engine start exception releases a requested stage and returns to Tavern Brawl hub");
 
         var adventure = new NativeMatch { Game = new MatchGame() };
         ClientBridge.Stage(adventure);
@@ -198,6 +198,7 @@ internal static partial class MatchRuntimeChecks
     }
     private static partial class NativeCoopMode
     {
+        internal const int CoopAdventureId = 1890520;
         private sealed record CoopDef(string Id);
         private static CoopDef Current;
         private static string settledCoopMatchId;
@@ -233,6 +234,7 @@ internal static partial class MatchRuntimeChecks
     }
     private static class LocalLadder { internal static void RewardPresentationComplete() { } }
     private static class NativeModesMenu { internal static int Requests; internal static void Open() => Requests++; }
+    private static class NativeTavernBrawlHub { internal static int Requests; internal static void Open(int? adventureId = null) => Requests++; }
     private static class NativeCrafting
     {
         internal static int DustRefreshes;
@@ -247,7 +249,7 @@ internal static partial class MatchRuntimeChecks
     }
     private sealed class SceneMgr
     {
-        internal enum Mode { GAMEPLAY, GAME_MODE }
+        internal enum Mode { GAMEPLAY, GAME_MODE, ADVENTURE }
         private static readonly SceneMgr instance = new();
         internal Mode ModeShown;
         internal static SceneMgr Get() => instance;

@@ -260,6 +260,11 @@ internal static class NativeRunModes
 
     private static bool ShouldDisplayAdventure(AdventureDbId adventureId, ref bool __result)
     {
+        if (NativeTavernBrawlHub.InTavernBrawls)
+        {
+            __result = NativeTavernBrawlHub.ShouldDisplayAdventure((int)adventureId);
+            return false;
+        }
         RunDefinition definition = RunCatalog.ForAdventure((int)adventureId);
         if (!Enabled && definition?.Enabled != false) return true;
         __result = IsVisible(definition);
@@ -278,6 +283,15 @@ internal static class NativeRunModes
 
     private static bool AdventurePlayerShouldSee(ref AdventureDbId __result)
     {
+        if (NativeTavernBrawlHub.InTavernBrawls)
+        {
+            if (NativeTavernBrawlHub.DefaultAdventureId() is int brawlAdv)
+            {
+                __result = (AdventureDbId)brawlAdv;
+                return false;
+            }
+            return true;
+        }
         if (!Enabled) return true;
         if (Shown is { } shown && IsVisible(shown)) { __result = (AdventureDbId)shown.Client.Adventure; return false; }
         if (Current is { } def) { __result = (AdventureDbId)def.Client.Adventure; return false; }
@@ -286,7 +300,7 @@ internal static class NativeRunModes
 
     private static bool ChooserBackToModes()
     {
-        if (!Enabled) return true;
+        if (!Enabled && !NativeTavernBrawlHub.Enabled) return true;
         Trace("chooser back: modes");
         NativeModesMenu.Open();
         return false;
@@ -1325,6 +1339,7 @@ internal static class NativeRunModes
 
     internal static void Open()
     {
+        NativeTavernBrawlHub.EnterSoloAdventures();
         NativeDuelsMode.ClearOpening();
         NativeAdventureShell.EnsureRegistered();
         if (UseChooser)
@@ -1342,6 +1357,7 @@ internal static class NativeRunModes
     {
         var target = IsVisible(definition) ? definition.Entry(LocalLadder.Profile?.RunOf(definition, difficulty), bonusChallenge, difficulty) : RunTarget.None;
         if (target == RunTarget.None) { NativeModesMenu.Open(); return; }
+        NativeTavernBrawlHub.EnterSoloAdventures();
         NativeDuelsMode.ClearOpening();
         NativeAdventureShell.EnsureRegistered();
         AdventureModeDbId mode = bonusChallenge ? AdventureModeDbId.BONUS_CHALLENGE : (AdventureModeDbId)definition.ModeFor(difficulty);
@@ -1363,7 +1379,7 @@ internal static class NativeRunModes
     // so the chooser remains on the subscene back stack.
     private static void AdventureSceneAwake(AdventureConfig __instance)
     {
-        if (!Enabled || openTarget == RunTarget.None || NativeDuelsMode.IsOpening) return;
+        if (!Enabled || openTarget == RunTarget.None || NativeDuelsMode.IsOpening || NativeTavernBrawlHub.InTavernBrawls) return;
         if (openTarget == RunTarget.Chooser)
         {
             if (Current is { } initial) __instance.SetSelectedAdventureMode((AdventureDbId)initial.Client.Adventure, (AdventureModeDbId)initial.Client.Mode);
@@ -1426,7 +1442,7 @@ internal static class NativeRunModes
 
     internal static void SceneLoaded()
     {
-        if (!Enabled) return;
+        if (!Enabled || NativeTavernBrawlHub.InTavernBrawls) return;
         foreach (var chapterDef in RunCatalog.All)
             if (chapterDef.Enabled && chapterDef.Chapters.Count > 0) SeedWings(chapterDef);
         var config = AdventureConfig.Get();

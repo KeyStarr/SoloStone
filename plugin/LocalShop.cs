@@ -921,6 +921,7 @@ public sealed partial class LocalProfile
         foreach (var row in profile.DalaranHeistFeatUnlocks ?? Enumerable.Empty<LocalDalaranHeistFeatUnlock>()) Apply(row?.Id);
         foreach (var row in profile.TombsOfTerrorFeatUnlocks ?? Enumerable.Empty<LocalTombsOfTerrorFeatUnlock>()) Apply(row?.Id);
         foreach (var row in profile.CoopFeatUnlocks ?? Enumerable.Empty<LocalCoopFeatUnlock>()) Apply(row?.Id);
+        foreach (var row in profile.TavernBrawlFeatUnlocks ?? Enumerable.Empty<LocalTavernBrawlFeatUnlock>()) Apply(row?.Id);
         return changed;
     }
     // Native GetHeroPremium: the vanilla hero shows Golden whenever a Golden copy is owned;
@@ -1800,6 +1801,7 @@ public sealed partial class LocalProfile
         foreach (var row in p.DalaranHeistFeatUnlocks ?? Enumerable.Empty<LocalDalaranHeistFeatUnlock>()) AddFeatCosmetics(row?.Id);
         foreach (var row in p.TombsOfTerrorFeatUnlocks ?? Enumerable.Empty<LocalTombsOfTerrorFeatUnlock>()) AddFeatCosmetics(row?.Id);
         foreach (var row in p.CoopFeatUnlocks ?? Enumerable.Empty<LocalCoopFeatUnlock>()) AddFeatCosmetics(row?.Id);
+        foreach (var row in p.TavernBrawlFeatUnlocks ?? Enumerable.Empty<LocalTavernBrawlFeatUnlock>()) AddFeatCosmetics(row?.Id);
         // #602 bonus post-game drops: the settled match receipt itself is the cosmetic's provenance.
         foreach (var match in p.Matches)
         {

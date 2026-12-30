@@ -416,6 +416,10 @@ public sealed class LocalProfileData
     public bool ShouldSerializeCoopStats() => CoopStats?.Count > 0;
     public List<LocalCoopFeatUnlock> CoopFeatUnlocks = new List<LocalCoopFeatUnlock>();
     public bool ShouldSerializeCoopFeatUnlocks() => CoopFeatUnlocks?.Count > 0;
+    public List<LocalTavernBrawlStats> TavernBrawlStats = new List<LocalTavernBrawlStats>();
+    public bool ShouldSerializeTavernBrawlStats() => TavernBrawlStats?.Count > 0;
+    public List<LocalTavernBrawlFeatUnlock> TavernBrawlFeatUnlocks = new List<LocalTavernBrawlFeatUnlock>();
+    public bool ShouldSerializeTavernBrawlFeatUnlocks() => TavernBrawlFeatUnlocks?.Count > 0;
     public List<string> PendingAchievementToastMatchIds = new List<string>();
     [XmlIgnore] public bool PendingAchievementToastMatchIdsSpecified;
     public LocalCardTokens CardTokens = new LocalCardTokens();
@@ -1028,7 +1032,8 @@ public sealed partial class LocalProfile : IDisposable
         ?? data.SoloBrawlFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
         ?? data.DalaranHeistFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
         ?? data.TombsOfTerrorFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
-        ?? data.CoopFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id;
+        ?? data.CoopFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
+        ?? data.TavernBrawlFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id;
 
 #if STANDARD_PROOF
     internal static LocalProfile OpenSnapshot(string path)
@@ -2744,6 +2749,12 @@ public sealed partial class LocalProfile : IDisposable
         CoopStats = source.CoopStats.Select(row => new LocalCoopStats {
             Id = row.Id, Wins = row.Wins, DebugWins = row.DebugWins }).ToList(),
         CoopFeatUnlocks = source.CoopFeatUnlocks.Select(row => new LocalCoopFeatUnlock {
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
+        TavernBrawlStats = (source.TavernBrawlStats ?? new List<LocalTavernBrawlStats>()).Select(row => new LocalTavernBrawlStats {
+            Id = row.Id, Wins = row.Wins, DebugWins = row.DebugWins,
+            ClassWins = (row.ClassWins ?? new List<LocalTavernBrawlClassWins>()).Select(cls => new LocalTavernBrawlClassWins {
+                Class = cls.Class, Wins = cls.Wins, DebugWins = cls.DebugWins }).ToList() }).ToList(),
+        TavernBrawlFeatUnlocks = (source.TavernBrawlFeatUnlocks ?? new List<LocalTavernBrawlFeatUnlock>()).Select(row => new LocalTavernBrawlFeatUnlock {
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         PendingAchievementToastMatchIds = AchievementToastIds(source).ToList(), PendingAchievementToastMatchIdsSpecified = true,
         CardTokens = Copy(source.CardTokens), DeckKits = source.DeckKits.Select(Copy).ToList(), Trophies = source.Trophies.Select(Copy).ToList(),

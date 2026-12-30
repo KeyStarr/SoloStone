@@ -946,13 +946,97 @@ public sealed partial class LocalProfile
         Commit(next);
     }
 
+    private static List<string> UnclaimedTavernBrawlFeats(LocalProfileData profile)
+    {
+        var ids = new List<string>();
+        var earned = new HashSet<string>(profile.TavernBrawlFeatUnlocks.Select(row => row.Id), StringComparer.Ordinal);
+        void Add(string id) { if (earned.Add(id)) ids.Add(id); }
+
+        if (TavernBrawlAchievements.CompletedCavalcadeClasses(profile) >= TavernBrawlAchievements.CavalcadeClasses.Length)
+            Add(TavernBrawlAchievements.CavalcadeAllClasses);
+        return ids;
+    }
+
+    private static void GrantTavernBrawlFeats(LocalProfileData next, List<string> ids)
+    {
+        if (ids.Count == 0) return;
+        string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        foreach (string id in ids)
+        {
+            next.TavernBrawlFeatUnlocks.Add(new LocalTavernBrawlFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+            ApplyAdventureFeatRewards(next, id);
+        }
+    }
+
+    internal LocalReward RecordTavernBrawlMatch(string brawlId, string heroClass, string result, int turns,
+        bool conceded, LocalRewardFacts facts, int rollSeed, bool debug = false) =>
+        RecordTavernBrawlMatch(brawlId, heroClass, result, turns, conceded, facts, rollSeed, out _, debug);
+
+    internal LocalReward RecordTavernBrawlMatch(string brawlId, string heroClass, string result, int turns,
+        bool conceded, LocalRewardFacts facts, int rollSeed, out RunFightXp xp, bool debug = false)
+    {
+        if (string.IsNullOrWhiteSpace(brawlId))
+            throw new InvalidOperationException("Tavern Brawl id is required.");
+        if ((result != "Won" && result != "Lost" && result != "Tied") || turns < 0 || turns > MaximumTurns
+            || (conceded && result != "Lost"))
+            throw new InvalidOperationException("Invalid Tavern Brawl terminal result.");
+        var suppliedFacts = Copy(facts ?? DefaultFacts());
+        LocalEconomy.ValidateFacts(suppliedFacts);
+        if (debug)
+        {
+            if (result == "Won")
+            {
+                var debugNext = Snapshot();
+                IncrementTavernBrawlWin(debugNext, brawlId, heroClass, debug: true);
+                Commit(debugNext);
+            }
+            xp = default;
+            return new LocalReward();
+        }
+        var next = Snapshot();
+        var tier = GrindTiers.Find(next.GrindTier);
+        var reward = LocalEconomy.RewardV7(result, turns, conceded, suppliedFacts, rollSeed, tier);
+        next.GoldBalance = checked(next.GoldBalance + reward.Gold);
+        next.DustBalance = checked(next.DustBalance + reward.Dust);
+        string xpHero = LocalCoreProgression.HeroForClass(heroClass);
+        var progress = xpHero == null ? null : next.ClassXp.SingleOrDefault(row => row.Hero == xpHero);
+        int classBefore = progress?.Xp ?? 0;
+        int xpGain = tier.ClassXp(LocalCoreProgression.Xp(result, conceded));
+        if (progress != null && xpGain > 0)
+            progress.Xp = checked(classBefore + xpGain);
+        if (result == "Won")
+        {
+            IncrementTavernBrawlWin(next, brawlId, heroClass, debug: false);
+            GrantTavernBrawlFeats(next, UnclaimedTavernBrawlFeats(next));
+        }
+        Commit(next);
+        xp = new RunFightXp(xpHero, classBefore, progress?.Xp ?? 0, null, 0, 0);
+        return reward;
+    }
+
+    private static void IncrementTavernBrawlWin(LocalProfileData next, string brawlId, string heroClass, bool debug)
+    {
+        var row = next.TavernBrawlStats.FirstOrDefault(item => string.Equals(item.Id, brawlId, StringComparison.Ordinal));
+        if (row == null) next.TavernBrawlStats.Add(row = new LocalTavernBrawlStats { Id = brawlId });
+        row.Wins = checked(row.Wins + 1);
+        if (debug) row.DebugWins = checked(row.DebugWins + 1);
+        if (!string.IsNullOrWhiteSpace(heroClass))
+        {
+            var cls = row.ClassWins.FirstOrDefault(item => string.Equals(item.Class, heroClass, StringComparison.Ordinal));
+            if (cls == null) row.ClassWins.Add(cls = new LocalTavernBrawlClassWins { Class = heroClass });
+            cls.Wins = checked(cls.Wins + 1);
+            if (debug) cls.DebugWins = checked(cls.DebugWins + 1);
+        }
+    }
+
     internal int UnclaimedFeatCount => data.Achievements.Unlocks.Count(row => row.Unclaimed)
         + data.DungeonRunFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.MonsterHuntFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.SoloBrawlFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.DalaranHeistFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.TombsOfTerrorFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
-        + data.CoopFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
+        + data.CoopFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
+        + data.TavernBrawlFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
 
     // Rewards belong to settlement. Only dismissing the reveal consumes the marker.
     internal bool ClaimFeat(string id)
@@ -966,6 +1050,7 @@ public sealed partial class LocalProfile
         var dalaran = next.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var tombs = next.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var coop = next.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var tavernBrawl = next.TavernBrawlFeatUnlocks.SingleOrDefault(row => row.Id == id);
         if (regular?.Unclaimed == true) regular.Unclaimed = false;
         else if (dungeon?.Unclaimed == true) dungeon.Unclaimed = false;
         else if (hunt?.Unclaimed == true) hunt.Unclaimed = false;
@@ -973,6 +1058,7 @@ public sealed partial class LocalProfile
         else if (dalaran?.Unclaimed == true) dalaran.Unclaimed = false;
         else if (tombs?.Unclaimed == true) tombs.Unclaimed = false;
         else if (coop?.Unclaimed == true) coop.Unclaimed = false;
+        else if (tavernBrawl?.Unclaimed == true) tavernBrawl.Unclaimed = false;
         else return false;
         Commit(next);
         return true;
@@ -1041,10 +1127,11 @@ public sealed partial class LocalProfile
         var dalaranUnlock = data.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var tombsUnlock = data.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var coopUnlock = data.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var tavernBrawlUnlock = data.TavernBrawlFeatUnlocks.SingleOrDefault(row => row.Id == id);
         if (!collection && unlock == null && huntUnlock == null && brawlUnlock == null
-            && dalaranUnlock == null && tombsUnlock == null && coopUnlock == null)
+            && dalaranUnlock == null && tombsUnlock == null && coopUnlock == null && tavernBrawlUnlock == null)
             throw new InvalidOperationException("Unknown non-match achievement acknowledgement.");
-        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock?.Shown ?? dalaranUnlock?.Shown ?? tombsUnlock?.Shown ?? coopUnlock.Shown)) return false;
+        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock?.Shown ?? dalaranUnlock?.Shown ?? tombsUnlock?.Shown ?? coopUnlock?.Shown ?? tavernBrawlUnlock.Shown)) return false;
         if (PendingNonMatchAchievementNoticeId != id)
             throw new InvalidOperationException("Non-match achievement acknowledgement does not match.");
         if (data.PackRevealPending)
@@ -1056,7 +1143,8 @@ public sealed partial class LocalProfile
         else if (brawlUnlock != null) next.SoloBrawlFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else if (dalaranUnlock != null) next.DalaranHeistFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else if (tombsUnlock != null) next.TombsOfTerrorFeatUnlocks.Single(row => row.Id == id).Shown = true;
-        else next.CoopFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else if (coopUnlock != null) next.CoopFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else next.TavernBrawlFeatUnlocks.Single(row => row.Id == id).Shown = true;
         Commit(next);
         return true;
     }
@@ -1172,6 +1260,20 @@ public sealed partial class LocalProfile
                 || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
             || coopFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != coopFeats.Count)
             throw new InvalidOperationException("Invalid co-op feat ledger.");
+        var tbStats = profile.TavernBrawlStats;
+        if (tbStats == null || tbStats.Any(row => row == null || string.IsNullOrEmpty(row.Id)
+                || row.Wins < 0 || row.DebugWins < 0 || row.DebugWins > row.Wins
+                || row.ClassWins == null || row.ClassWins.Any(cls => cls == null || string.IsNullOrEmpty(cls.Class)
+                    || cls.Wins < 0 || cls.DebugWins < 0 || cls.DebugWins > cls.Wins)
+                || row.ClassWins.Select(cls => cls.Class).Distinct(StringComparer.Ordinal).Count() != row.ClassWins.Count)
+            || tbStats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != tbStats.Count)
+            throw new InvalidOperationException("Invalid Tavern Brawl stats ledger.");
+        var tbFeats = profile.TavernBrawlFeatUnlocks;
+        if (tbFeats == null || tbFeats.Count > TavernBrawlAchievements.Feats().Count()
+            || tbFeats.Any(row => row == null || !TavernBrawlAchievements.IsFeat(row.Id)
+                || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
+            || tbFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != tbFeats.Count)
+            throw new InvalidOperationException("Invalid Tavern Brawl feat ledger.");
         if (state.Unlocks.Any(row => row == null || !known.Contains(row.Id) || row.CatalogVersion != LocalAchievementCatalog.Version
                 || !ValidAchievementDate(row.UnlockedUtc) || !ValidAchievementWitness(row.Id, row.Witness))
             || state.Unlocks.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != state.Unlocks.Count

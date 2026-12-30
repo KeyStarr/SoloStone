@@ -386,6 +386,41 @@ internal static class CoopAchievements
     }
 }
 
+internal static class TavernBrawlAchievements
+{
+    internal const string CavalcadeMode = "cavalcade";
+    internal const string CavalcadeAllClasses = "tavern-brawl-cavalcade-all-classes";
+
+    internal static readonly string[] CavalcadeClasses = {
+        "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK"
+    };
+
+    internal static bool IsFeat(string id) => id != null && id.StartsWith("tavern-brawl-", StringComparison.Ordinal);
+
+    internal static LocalAchievementReward RewardFor(string featId)
+    {
+        if (featId == CavalcadeAllClasses)
+            return new LocalAchievementReward(dust: 400, expansionPacks: 3, expansionPackType: "WILD");
+        return new LocalAchievementReward();
+    }
+
+    internal static IEnumerable<(string Id, string Name, string Condition, int Points)> Feats()
+    {
+        yield return (CavalcadeAllClasses, "A Cavalcade of Brawls: Master of Brawls",
+            "Win A Cavalcade of Brawls! with all 8 classes.", 50);
+    }
+
+    internal static int ClassWins(LocalProfileData profile, string brawlId, string heroClass)
+    {
+        var row = profile?.TavernBrawlStats?.FirstOrDefault(item => string.Equals(item.Id, brawlId, StringComparison.Ordinal));
+        var cls = row?.ClassWins?.FirstOrDefault(item => string.Equals(item.Class, heroClass, StringComparison.Ordinal));
+        return cls == null ? 0 : Math.Max(0, cls.Wins - cls.DebugWins);
+    }
+
+    internal static int CompletedCavalcadeClasses(LocalProfileData profile) =>
+        CavalcadeClasses.Count(cls => ClassWins(profile, CavalcadeMode, cls) > 0);
+}
+
 internal static class LocalAchievementCatalog
 {
     internal const int Version = 1;
@@ -468,13 +503,15 @@ internal static class LocalAchievementCatalog
     }).Concat(SoloBrawlAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, SoloBrawlAchievements.RewardFor(feat.Id))))
         .Concat(DalaranHeistAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, DalaranHeistAchievements.RewardFor(feat.Id))))
         .Concat(TombsOfTerrorAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, TombsOfTerrorAchievements.RewardFor(feat.Id))))
-        .Concat(CoopAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, CoopAchievements.RewardFor(feat.Id)))).ToArray();
+        .Concat(CoopAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, CoopAchievements.RewardFor(feat.Id))))
+        .Concat(TavernBrawlAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, TavernBrawlAchievements.RewardFor(feat.Id)))).ToArray();
 
     internal static bool IsArenaFeat(string id) => id != null && id.StartsWith("arena-", StringComparison.Ordinal);
 
     internal static bool IsRunFeat(string id) => DungeonRunAchievements.IsFeat(id) || MonsterHuntAchievements.IsFeat(id)
         || SoloBrawlAchievements.IsFeat(id) || DalaranHeistAchievements.IsFeat(id)
-        || TombsOfTerrorAchievements.IsFeat(id) || CoopAchievements.IsFeat(id);
+        || TombsOfTerrorAchievements.IsFeat(id) || CoopAchievements.IsFeat(id)
+        || TavernBrawlAchievements.IsFeat(id);
 
     internal static bool IsSyntheticHeroSkin(string cardId) =>
         MonsterHuntAchievements.IsHeroSkin(cardId) || SoloBrawlAchievements.IsHeroSkin(cardId)
@@ -561,6 +598,31 @@ public sealed class LocalCoopStats
     public string Id;
     public int Wins;
     public int DebugWins;
+}
+
+public sealed class LocalTavernBrawlClassWins
+{
+    public string Class;
+    public int Wins;
+    public int DebugWins;
+}
+
+public sealed class LocalTavernBrawlStats
+{
+    public string Id;
+    public int Wins;
+    public int DebugWins;
+    public List<LocalTavernBrawlClassWins> ClassWins = new List<LocalTavernBrawlClassWins>();
+    public bool ShouldSerializeClassWins() => ClassWins?.Count > 0;
+}
+
+public sealed class LocalTavernBrawlFeatUnlock
+{
+    public string Id;
+    public string UnlockedUtc;
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
+    public bool Shown;
 }
 
 public sealed class LocalAchievementState

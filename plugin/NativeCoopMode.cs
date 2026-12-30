@@ -60,11 +60,41 @@ internal static class NativeCoopMode
         return null;
     }
 
+    internal const int CoopAdventureId = 1890520;
+    private const int CoopWingId = 1890521;
+    private const int CoopScenarioId = 1890522;
+
     internal static void Install(Harmony harmony, ManualLogSource logger)
     {
         log = logger;
-        NativeModesMenu.Add(new NativeModesMenu.Entry("TAVERNBRAWL", "Couch Co-op",
-            "Two players at one screen fight a boss together. Now playing: " + (Current?.Name ?? ""), () => Enabled, Start));
+        NativeTavernBrawlHub.Register(new TavernBrawlHubEntry
+        {
+            Id = "couch-coop",
+            AdventureId = CoopAdventureId,
+            SortOrder = 30,
+            ChooserArtCard = "BRM_030",
+            Name = () => LocalUiText.Get("tavern-brawl.coop.name", "Couch Co-op: " + (Current?.Name ?? "Nefarian Rises!")),
+            Description = () => LocalUiText.Get("tavern-brawl.coop.description",
+                "Two players at one screen fight a boss together. Now playing: " + (Current?.Name ?? "Nefarian Rises!")),
+            Variants = new[]
+            {
+                new TavernBrawlHubVariant
+                {
+                    Id = Current?.Id ?? "nefarian-rises",
+                    ModeId = 1,
+                    ScenarioId = CoopScenarioId,
+                    WingId = CoopWingId,
+                    Name = () => Current?.Name ?? "Nefarian Rises!",
+                    ShortName = () => LocalUiText.Get("tavern-brawl.coop.short", "Couch Co-op"),
+                    Description = () => LocalUiText.Get("tavern-brawl.coop.description",
+                        "Two players at one screen fight a boss together. Now playing: " + (Current?.Name ?? "Nefarian Rises!")),
+                    ArtCard = "BRM_030",
+                    StartingSubscene = Assets.AdventureData.Adventuresubscene.CHOOSER,
+                    IsVisible = () => Enabled,
+                    OnChoose = Start,
+                }
+            }
+        });
         foreach (string handler in new[] { "ContinueButtonPress_PrevMode", "ContinueButtonPress_Common" })
             harmony.Patch(AccessTools.Method(typeof(EndGameScreen), handler), prefix: new HarmonyMethod(typeof(NativeCoopMode), nameof(EndScreenContinue)));
         harmony.Patch(AccessTools.Method(typeof(EndGameScreen), "Show"), postfix: new HarmonyMethod(typeof(NativeCoopMode), nameof(EndScreenShown)));
@@ -380,15 +410,15 @@ internal static class NativeCoopMode
         seats = null;
         returnToModes = true;
         // Request the return even if the Gameplay load failed before becoming a settled scene.
-        if (SceneMgr.Get()?.IsTransitionNowOrPending() == true || SceneMgr.Get()?.GetMode() != SceneMgr.Mode.GAME_MODE)
-            NativeModesMenu.Open();
+        if (SceneMgr.Get()?.IsTransitionNowOrPending() == true || SceneMgr.Get()?.GetMode() != SceneMgr.Mode.ADVENTURE)
+            NativeTavernBrawlHub.Open(CoopAdventureId);
     }
 
     internal static void UpdateStartRecovery()
     {
         if (!returnToModes || !NativeUIProbe.SceneSettled) return;
-        if (SceneMgr.Get().GetMode() == SceneMgr.Mode.GAME_MODE) returnToModes = false;
-        else NativeModesMenu.Open();
+        if (SceneMgr.Get().GetMode() == SceneMgr.Mode.ADVENTURE) returnToModes = false;
+        else NativeTavernBrawlHub.Open(CoopAdventureId);
     }
 
     private static void CancelPopup()
@@ -566,10 +596,10 @@ internal static class NativeCoopMode
         departingScreen = __instance;
         TrySettleCoopWin(__instance is VictoryScreen);
         ClientBridge.LeaveHotSeat(owner);
-        log?.LogInfo("COOP end screen continued: modes");
-        // No ladder result to present: the match is done (as a run fight's end, NativeRunModes). Back to the Modes
-        // screen the match was started from.
-        NativeModesMenu.Open();
+        log?.LogInfo("COOP end screen continued: tavern brawl hub");
+        // No ladder result to present: the match is done (as a run fight's end, NativeRunModes). Back to the Tavern
+        // Brawl hub the match was started from.
+        NativeTavernBrawlHub.Open(CoopAdventureId);
         return false;
     }
 }
