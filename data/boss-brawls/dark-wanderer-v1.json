@@ -7,7 +7,7 @@
   "source": "https://hearthstone.wiki.gg/wiki/The_Dark_Wanderer",
   "client": {
     "adventure": 1890500,
-    "chooserSortOrder": 10,
+    "chooserSortOrder": 20,
     "chooserTemplateAdventure": 4,
     "chooserTemplateMode": 1,
     "chooserArtCard": "TB_SPT_DPromo_Hero"
