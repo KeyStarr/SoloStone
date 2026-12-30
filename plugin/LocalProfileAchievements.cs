@@ -6,6 +6,20 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using EngineCard = SabberStoneCore.Model.Card;
 
+internal readonly struct TavernBrawlMatchXp
+{
+    internal readonly string Hero;
+    internal readonly int ClassXpBefore;
+    internal readonly int ClassXpAfter;
+
+    internal TavernBrawlMatchXp(string hero, int classXpBefore, int classXpAfter)
+    {
+        Hero = hero;
+        ClassXpBefore = classXpBefore;
+        ClassXpAfter = classXpAfter;
+    }
+}
+
 public sealed partial class LocalProfile
 {
     internal const int AchievementCollectionRosterVersion = 1;
@@ -973,7 +987,7 @@ public sealed partial class LocalProfile
         RecordTavernBrawlMatch(brawlId, heroClass, result, turns, conceded, facts, rollSeed, out _, debug);
 
     internal LocalReward RecordTavernBrawlMatch(string brawlId, string heroClass, string result, int turns,
-        bool conceded, LocalRewardFacts facts, int rollSeed, out RunFightXp xp, bool debug = false)
+        bool conceded, LocalRewardFacts facts, int rollSeed, out TavernBrawlMatchXp xp, bool debug = false)
     {
         if (string.IsNullOrWhiteSpace(brawlId))
             throw new InvalidOperationException("Tavern Brawl id is required.");
@@ -1010,7 +1024,7 @@ public sealed partial class LocalProfile
             GrantTavernBrawlFeats(next, UnclaimedTavernBrawlFeats(next));
         }
         Commit(next);
-        xp = new RunFightXp(xpHero, classBefore, progress?.Xp ?? 0, null, 0, 0);
+        xp = new TavernBrawlMatchXp(xpHero, classBefore, progress?.Xp ?? 0);
         return reward;
     }
 

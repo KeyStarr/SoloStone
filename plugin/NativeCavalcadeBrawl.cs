@@ -70,7 +70,7 @@ internal static class NativeCavalcadeBrawl
     private static EndGameScreen resultScreen;
     private static EndGameScreen departingScreen;
     private static string settledMatchId;
-    private static RunFightXp? settledXp;
+    private static TavernBrawlMatchXp? settledXp;
     private static bool conceded;
     private static AbsDeckPickerTrayDisplay pickerStarting;
 
@@ -371,7 +371,7 @@ internal static class NativeCavalcadeBrawl
                 outcome.Conceded,
                 activeMatch.RewardFacts,
                 rollSeed,
-                out RunFightXp xp,
+                out TavernBrawlMatchXp xp,
                 debug: debug);
             settledMatchId = matchId;
             settledXp = xp;

@@ -29,6 +29,8 @@ namespace SabberStoneCore.CardSets.Client
             Adventures.MonsterHuntCards.Apply(Register);
             Adventures.NefarianRisesCards.Apply(Register);
             Adventures.CavalcadeBrawlCards.Apply(Register);
+            Adventures.DarkWandererCards.Apply(Register);
+            Adventures.DarkWanderer2023Cards.Apply(Register);
             Adventures.DuelsCards.Apply(Register);
             Adventures.LeagueRevivalCards.Apply(Register);
             Adventures.BlackrockCrashCards.Apply(Register);
@@ -42,8 +44,6 @@ namespace SabberStoneCore.CardSets.Client
             Adventures.SharedAdventureCards.Apply(RegisterAdventure);
             Adventures.DalaranHeistCards.Apply(RegisterAdventure);
             Adventures.TombsOfTerrorCards.Apply(RegisterAdventure);
-            Adventures.DarkWandererCards.Apply(Register);
-            Adventures.DarkWanderer2023Cards.Apply(Register);
 
             Register(1754, "PRO_001", Adventures.DalaranHeist.EliteTaurenChieftain.Configure);
             Register(1843, "PRO_001a", Adventures.DalaranHeist.EliteTaurenChieftain.ConfigureIAmMurloc);

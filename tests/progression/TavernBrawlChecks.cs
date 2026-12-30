@@ -20,7 +20,7 @@ internal static class TavernBrawlChecks
         int druidXpBefore = profile.ClassXp[LocalCoreProgression.HeroForClass("DRUID")];
         var debugReward = profile.RecordTavernBrawlMatch(
             TavernBrawlAchievements.CavalcadeMode, "DRUID", "Won", 6, false,
-            new LocalRewardFacts { ActiveTurns = 5, PlayMilliseconds = 60_000 }, 111, out RunFightXp debugXp, debug: true);
+            new LocalRewardFacts { ActiveTurns = 5, PlayMilliseconds = 60_000 }, 111, out TavernBrawlMatchXp debugXp, debug: true);
         Check(debugReward.Gold == 0 && debugReward.Dust == 0, "debug match pays nothing");
         Check(debugXp.ClassXpAfter == debugXp.ClassXpBefore && profile.ClassXp[LocalCoreProgression.HeroForClass("DRUID")] == druidXpBefore,
             "debug match grants no class XP");
@@ -51,7 +51,7 @@ internal static class TavernBrawlChecks
             int xpBefore = profile.ClassXp[hero];
             var winReward = profile.RecordTavernBrawlMatch(
                 TavernBrawlAchievements.CavalcadeMode, cls, "Won", 6, false,
-                new LocalRewardFacts { ActiveTurns = 5, PlayMilliseconds = 120_000 }, 1000 + i, out RunFightXp winXp);
+                new LocalRewardFacts { ActiveTurns = 5, PlayMilliseconds = 120_000 }, 1000 + i, out TavernBrawlMatchXp winXp);
             Check(winReward.Gold >= 40 && winReward.Dust >= 10, cls + " win pays normal V7 gold and dust");
             Check(winXp.Hero == hero && winXp.ClassXpBefore == xpBefore && winXp.ClassXpAfter > xpBefore
                 && profile.ClassXp[hero] == winXp.ClassXpAfter, cls + " win awards normal match class XP");
