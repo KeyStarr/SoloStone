@@ -54,9 +54,9 @@ internal static class DarkWandererProof
             SkipMulligan = true,
             Shuffle = false,
             History = true,
-            Logging = false
+            Logging = false,
+            RandomSeed = 2017
         });
-        game.SetRandomSeed(2017);
         game.StartGame();
         if (visions.Length > 0)
             DarkWandererRules.Setup2017Encounter(game, forcedSecrets: visions.Select(i => DarkWandererRules.Visions2017Pool[i - 1]).ToArray());

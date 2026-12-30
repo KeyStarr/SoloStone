@@ -67,9 +67,9 @@ internal static class DarkWanderer2023Proof
             SkipMulligan = true,
             Shuffle = false,
             History = true,
-            Logging = false
+            Logging = false,
+            RandomSeed = seed
         });
-        game.SetRandomSeed(seed);
         game.StartGame();
         return game;
     }
