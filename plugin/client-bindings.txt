@@ -1699,12 +1699,15 @@ M	Assembly-CSharp	DeckOptionsMenu	ShowConvertButton	()
 M	Assembly-CSharp	DeckOptionsMenu	ShowConvertButton	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	Awake	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	Deselect	()
+M	Assembly-CSharp	DeckPickerTrayDisplay	Get	DeckPickerTrayDisplay()
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetFormatPickerEvent	()
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetLastChosenDeckId	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetSelectedCollectionDeck	CollectionDeck()
 M	Assembly-CSharp	DeckPickerTrayDisplay	NavigateToCollectionManager	()
 M	Assembly-CSharp	DeckPickerTrayDisplay	NavigateToCollectionManager	*
+M	Assembly-CSharp	DeckPickerTrayDisplay	OnDestroy	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	OnFormatTypePickerPopupEvent	(System.String)
+M	Assembly-CSharp	DeckPickerTrayDisplay	OnNavigateBack	System.Boolean()
 M	Assembly-CSharp	DeckPickerTrayDisplay	OverridePlayButtonCallback	System.Void(UIEvent+Handler)
 M	Assembly-CSharp	DeckPickerTrayDisplay	SetReplayableTutorialActive	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	SetupDeckPages	*

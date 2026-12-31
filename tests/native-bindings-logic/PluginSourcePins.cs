@@ -483,6 +483,14 @@ internal static class PluginSourcePins
             || guestPickerDestroyed.Contains("Enabled", StringComparison.Ordinal)
             || !guestPickerDestroyed.Contains("Navigation.RemoveHandler(GuestHeroPickerTrayDisplay.OnNavigateBack);", StringComparison.Ordinal))
             failures.Add("Solo Adventures must remove the departing guest picker's Back handler, including when runs are disabled");
+        // #494: a class picked on the client's deck picker strands that picker's callback the same way.
+        string classPickerDestroyed = Body(runs, "private static void ForgetClassPickerNavigation(");
+        if (!runs.Contains("AccessTools.DeclaredMethod(typeof(DeckPickerTrayDisplay), \"OnDestroy\")", StringComparison.Ordinal)
+            || !runs.Contains("prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetClassPickerNavigation))", StringComparison.Ordinal)
+            || !classPickerDestroyed.Contains("picker == null || ReferenceEquals(picker, __instance)", StringComparison.Ordinal)
+            || classPickerDestroyed.Contains("Enabled", StringComparison.Ordinal)
+            || !classPickerDestroyed.Contains("Navigation.RemoveHandler(DeckPickerTrayDisplay.OnNavigateBack);", StringComparison.Ordinal))
+            failures.Add("Solo Adventures must remove the departing class picker's Back handler, including when runs are disabled (#494)");
         // #494: leaving the crawl directly can strand both the display and loadout callbacks above the book or chooser.
         string displayDestroyed = Body(runs, "private static void ForgetDisplayNavigation(");
         if (!runs.Contains("AccessTools.DeclaredMethod(typeof(AdventureDungeonCrawlDisplay), \"OnDestroy\")", StringComparison.Ordinal)
