@@ -3077,6 +3077,19 @@ public sealed class NativeMatch
         if (end != null) return new ReadyNpcDecision(BotDriver.Timeout(end).Trace);
         var forced = BotDriver.Forced(Game, tasks, out var trace, (npcPilot as IGoldenPilotHost)?.Options);
         if (forced != null) return new ReadyNpcDecision(trace);
+#if ENGINE_SOURCE
+        if (BackgroundNpc && !SynchronousNpc)
+        {
+            var remote = NpcHelper.TryBegin(npcPilot, Game, BotPlayerId, BossDeck ? DeckStyle.Value : opponentDeck.Style, context,
+                () => BeginLocalNpcDecision(context), line => BotTrace?.Invoke(line));
+            if (remote != null) return remote;
+        }
+#endif
+        return BeginLocalNpcDecision(context);
+    }
+
+    private IGoldenDecisionJob BeginLocalNpcDecision(GoldenContext context)
+    {
         var options = (npcPilot as IGoldenPilotHost)?.Options;
         var view = options?.FairViewFactory == null
             ? FairBotState.Create(Game, BotPlayerId, context.ArtificialSeed, opponentDeck.Style)

@@ -53,6 +53,9 @@ public sealed class GoldenPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
     private OwnDeckLedger deckObservations;
 #endif
     public GoldenPublicInputs PublicInputs => factoryInputs;
+#if ENGINE_SOURCE
+    internal void RebaseObservations(SabberStoneCore.Model.Game game) { deckObservations = deckObservations?.Rebase(game); }
+#endif
     private readonly Func<MulliganView, IReadOnlyList<int>> mulligan;
     public GoldenPilot(NpcProfile profile, DeckPlan plan = null, Func<MulliganView, IReadOnlyList<int>> mulligan = null)
     {

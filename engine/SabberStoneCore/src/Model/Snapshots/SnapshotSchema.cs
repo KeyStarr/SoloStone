@@ -102,8 +102,9 @@ namespace SabberStoneCore.Model.Snapshots
                 typeof(System.Collections.ObjectModel.ReadOnlyCollection<>), typeof(System.Collections.ObjectModel.ReadOnlyDictionary<,>) })
             .Except(Extensions).Distinct().OrderBy(t => t.FullName, StringComparer.Ordinal).Concat(Extensions).ToArray();
         private static readonly Dictionary<Type, int> TypeIds = Types.Select((t, i) => (t, i)).ToDictionary(p => p.t, p => p.i);
+        // The runtime's own types (collections, tuples) travel by content, and their private fields differ between Mono and .NET.
         internal static readonly string Fingerprint = Hash(string.Join("\n", Types.Select(t => t.FullName + ":" +
-            string.Join(",", Fields(t).Select(f => f.DeclaringType.FullName + "." + f.Name + ":" + f.FieldType)))));
+            string.Join(",", (t.Assembly == typeof(Game).Assembly ? Fields(t) : new FieldInfo[0]).Select(f => f.DeclaringType.FullName + "." + f.Name + ":" + f.FieldType)))));
 
         // Only installed definition graphs may extend the closed schema, never input type names.
         private static IEnumerable<Type> RegisteredDefinitionTypes()

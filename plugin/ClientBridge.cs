@@ -816,6 +816,19 @@ internal static partial class ClientBridge
     private static void WireNativeMatch()
     {
         match.BackgroundNpc = true;
+#if ENGINE_SOURCE
+        // The opponent thinks in its own program when that program is installed beside the plugin.
+        if (NpcHelper.Launch == null)
+        {
+            string helper = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "ai-helper", "SoloStone.AI.exe");
+            if (System.IO.File.Exists(helper))
+            {
+                NpcHelper.Log = line => log.LogInfo(line);
+                NpcHelper.Launch = () => new System.Diagnostics.ProcessStartInfo(helper) { WorkingDirectory = System.IO.Path.GetDirectoryName(helper) };
+            }
+        }
+        NpcHelper.Warm();
+#endif
         match.NativeNpcIdle = NpcClientIdle;
         match.NativeNpcTurnSynchronized = NpcTimerSynchronized;
         match.NativeNpcBusyReason = NpcClientBusyReason;

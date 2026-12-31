@@ -627,7 +627,11 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeWeaponDurabilityGate.ApplicationFocus(focused);
         ClientBridge.ChoiceApplicationFocus(focused);
     }
-    private void OnApplicationQuit() { ClientBridge.CloseMatchJournal(); NativeFxTelemetry.CloseDisk(); NativeCollectionStatus.FlushPendingSeen(true, true); }
+    private void OnApplicationQuit() {
+#if ENGINE_SOURCE
+        NpcHelper.Stop();
+#endif
+        ClientBridge.CloseMatchJournal(); NativeFxTelemetry.CloseDisk(); NativeCollectionStatus.FlushPendingSeen(true, true); }
     private void OnDestroy() { DeckExperience.Shutdown(); NativeCollectionStatus.FlushPendingSeen(true, true); NativeTestControl.Shutdown(); LocalLadder.Shutdown(); }
 }
 
