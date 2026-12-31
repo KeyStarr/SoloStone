@@ -163,7 +163,8 @@ namespace SabberStoneCore.Actions
                     if (battlecry && (card is Minion || card is Weapon))
                     {
                         card.ActivateTask(PowerActivation.POWER, target, mode);
-                        if (DarkGifts.DoublesBattlecry(card) || c.ExtraBattlecry && card.Card[GameTag.BATTLECRY] != 0)
+                        int extra = Math.Max(DarkGifts.DoublesBattlecry(card) ? 1 : 0, card.Card[GameTag.BATTLECRY] != 0 ? c.ExtraBattlecryCount : 0);
+                        for (int i = 0; i < extra && game.State != State.COMPLETE; i++)
                             card.ActivateTask(PowerActivation.POWER, target, mode);
                     }
                 }

@@ -80,7 +80,26 @@ internal static partial class NativeUIProbe
         (1890000404, "LOOTA_BOSS_25h", "HERO_09", "Vustrasz the Ancient guards his treasure chests beneath the earth."),
         (1890000405, "LOOTA_BOSS_26h", "HERO_07", "Xol the Unscathed watches the catacombs with every single eye."),
         // Couch Co-op (1890000501)
-        (1890000501, "TB_EVILBRM_Nefarian", "HERO_07", "Nefarian delights in testing mortals at the peak of Blackrock Mountain.")
+        (1890000501, "TB_EVILBRM_Nefarian", "HERO_07", "Nefarian delights in testing mortals at the peak of Blackrock Mountain."),
+        // Rumble Run (1890000601..618)
+        (1890000601, "TRLA_209h_Druid", "HERO_06", "Rikkar enters the Gurubashi Arena carrying Gonk's blessing for the Raptors."),
+        (1890000602, "TRLA_209h_Hunter", "HERO_05", "Rikkar hunts in the Gurubashi Arena with Halazzi's pack at his side."),
+        (1890000603, "TRLA_209h_Mage", "HERO_08", "Rikkar channels Jan'alai's fire to light up the Gurubashi Arena."),
+        (1890000604, "TRLA_209h_Paladin", "HERO_04", "Rikkar fights under Shirvallah's golden banner in the Gurubashi Arena."),
+        (1890000605, "TRLA_209h_Priest", "HERO_09", "Rikkar strikes a bargain with Bwonsamdi to win the Gurubashi Arena."),
+        (1890000606, "TRLA_209h_Rogue", "HERO_03", "Rikkar sails with Gral's Sharks to outsmart the Gurubashi Arena."),
+        (1890000607, "TRLA_209h_Shaman", "HERO_02", "Rikkar leaps into the Gurubashi Arena with Krag'wa's storm at his back."),
+        (1890000608, "TRLA_209h_Warlock", "HERO_07", "Rikkar calls on Hir'eek's blood magic in the Gurubashi Arena."),
+        (1890000609, "TRLA_209h_Warrior", "HERO_01", "Rikkar charges into the Gurubashi Arena behind Akali's mighty horns."),
+        (1890000610, "TRLA_205h", "HERO_06", "Wardruid Loti and Gonk's Raptors aim to prove the wild side is the winning side."),
+        (1890000611, "TRLA_204h", "HERO_05", "Zul'jin is never ready to bury the hatchet—unless it is in your shrine."),
+        (1890000612, "TRLA_207h", "HERO_08", "Hex Lord Malacrass leads Jan'alai's Dragonhawks with fire and frost."),
+        (1890000613, "TRLA_203h", "HERO_04", "High Priest Thekal floats like a feather and stings like Shirvallah's Tigers."),
+        (1890000614, "TRLA_208h", "HERO_09", "Princess Talanji commands Bwonsamdi's Zombies in the Gurubashi Arena."),
+        (1890000615, "TRLA_202h", "HERO_03", "Captain Hooktusk leads Gral's Sharks with piratical flair and loaded dice."),
+        (1890000616, "TRLA_201h", "HERO_02", "Zentimo packs Krag'wa's swamp voodoo into every totem and storm."),
+        (1890000617, "TRLA_206h", "HERO_07", "High Priestess Jeklik commands Hir'eek's Bats with ruthless blood magic."),
+        (1890000618, "TRLA_200h", "HERO_01", "War Master Voone rocks, rolls, and trolls for Akali's Rhinos.")
     };
     private static readonly Dictionary<string, (int Id, string CardId, string BaseHero, string Flavor)> SyntheticHeroSkinById =
         SyntheticHeroSkins.ToDictionary(row => row.CardId, StringComparer.Ordinal);

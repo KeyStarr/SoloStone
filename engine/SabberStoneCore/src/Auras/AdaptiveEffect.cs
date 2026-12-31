@@ -151,6 +151,15 @@ namespace SabberStoneCore.Auras
 							ATK.Effect(_operator, value).ApplyAuraTo(c);
 						}
 					}
+					else if (_tag == GameTag.SPELLPOWER && _owner is Minion spMinion)
+					{
+						if (_operator == EffectOperator.SET)
+						{
+							if (spMinion.SpellPower != value) spMinion.SpellPower = Math.Max(0, value);
+						}
+						else if (value != _lastValue)
+							spMinion.SpellPower = Math.Max(0, spMinion.SpellPower + (value - _lastValue));
+					}
 					else
 					{
 						new Effect(_tag, _operator, _lastValue).RemoveAuraFrom(_owner, _owner.Id);
@@ -177,6 +186,8 @@ namespace SabberStoneCore.Auras
                         ATK.Effect(_operator, _lastValue).RemoveAuraFrom(_owner is Weapon ? _owner.Controller.Hero : _owner);
                     else if (_tag == GameTag.ATK)
                         new Effect(_tag, _operator, _lastValue).RemoveAuraFrom(_owner is Weapon ? _owner.Controller.Hero : _owner, _owner.Id);
+                    else if (_tag == GameTag.SPELLPOWER && _owner is Minion spMinion)
+                        spMinion.SpellPower = _operator == EffectOperator.SET ? 0 : Math.Max(0, spMinion.SpellPower - _lastValue);
 					else
 						new Effect(_tag, _operator, _lastValue).RemoveAuraFrom(_owner, _owner.Id);
 				}

@@ -72,7 +72,9 @@ namespace SabberStoneCore.Actions
         internal static bool HasHeroDamageRedirect(Hero hero) =>
             hero != null && !HeroDamageRedirectEnchantments.IsEmpty
             && hero.Game.CurrentPlayer == hero.Controller
-            && hero.Controller.AppliedEnchantments?.Any(e => HeroDamageRedirectEnchantments.Includes(e.Card)) == true;
+            && (hero.Controller.AppliedEnchantments?.Any(e => HeroDamageRedirectEnchantments.Includes(e.Card)) == true
+                || hero.Controller.BoardZone.AnyInteractable(m => Active(m) && !m.IsDead && !m.ToBeDestroyed
+                    && HeroDamageRedirectEnchantments.Includes(m.Card)));
         private static readonly CardDefinitionSet FreezeLockEnchantments = new CardDefinitionSet();
         internal static void DeclareFreezeLockEnchantment(Card enchantment) => FreezeLockEnchantments.Add(enchantment);
         internal static bool IsFreezeLocked(Minion minion) => !FreezeLockEnchantments.IsEmpty

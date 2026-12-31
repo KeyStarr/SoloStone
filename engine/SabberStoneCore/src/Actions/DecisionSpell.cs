@@ -141,8 +141,12 @@ namespace SabberStoneCore.Actions
                 if (game.State == State.COMPLETE) break;
                 completion.ThroughPower = true;
                 var target = RepeatRules.Target(spell, completion.TargetId, completion.ChooseOne);
+                int repeatSourceId = spell[RepeatRules.Origin] != 0 ? spell[RepeatRules.Origin] : spell.Id;
+                var repeatSource = game.IdEntityDic.TryGetValue(repeatSourceId, out var repeatEntity) ? repeatEntity : null;
                 if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER,
-                    spell[RepeatRules.Origin] != 0 ? spell[RepeatRules.Origin] : spell.Id,"",0,target?.Id ?? 0));
+                    repeatSourceId, "", 0, target?.Id ?? 0,
+                    effectIndex: Enchants.Power.TriggerEffectIndexFor(repeatSource?.Card),
+                    sourceCardId: repeatSource?.Card?.Id));
                 using var repeat = game.Facts.Cast(spell, HistoryCastKind.Repeat);
                 repeat.AllowBodyClaim = true;
                 ResolveSpell(c, game, spell, target, completion.ChooseOne, true, repeat: true);

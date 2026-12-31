@@ -592,8 +592,15 @@ namespace SabberStoneCore.Model.Entities
 			{
 				game.Log(LogLevel.VERBOSE, BlockType.TRIGGER, "TakeDamage", !_logging ? "" : $"{keywordSource}' Overkill is triggered.");
 
-				ISimpleTask task = keywordSource is Hero h ? h.Weapon.Card.Power.OverkillTask : keywordSource.Card.Power.OverkillTask;
-				game.TaskQueue.Enqueue(task, keywordSource.Controller, keywordSource, null);
+				ISimpleTask task = keywordSource is Hero h ? h.Weapon?.Card.Power?.OverkillTask : keywordSource.Card.Power?.OverkillTask;
+				if (task != null)
+					game.TaskQueue.Enqueue(task, keywordSource.Controller, keywordSource, null);
+				if (keywordSource.AppliedEnchantments != null)
+				{
+					foreach (var enchant in keywordSource.AppliedEnchantments.ToArray())
+						if (enchant.Power?.OverkillTask != null)
+							game.TaskQueue.Enqueue(enchant.Power.OverkillTask, keywordSource.Controller, keywordSource, null);
+				}
 			}
 
             bool poisonOnlyFatal = poisonSource != null && (amount < healthBefore || Health > 0);
@@ -704,6 +711,9 @@ namespace SabberStoneCore.Model.Entities
 		{
 			if (source is HeroPower && this is Hero && ReferenceEquals(Controller.Hero, this) && armor > 0)
 				armor += Controller[Actions.FestivalHandRules.HeroPowerExtraArmor];
+			if (armor > 0 && this is Hero && ReferenceEquals(Controller.Hero, this))
+				for (int i = 0, n = Actions.ShrineRules.DoubleArmorMinionCount(Controller); i < n; i++)
+					armor = Actions.DamageArithmetic.Add(armor, armor);
 			Game.Log(LogLevel.INFO, BlockType.ACTION, "Character", !Game.Logging? "":$"{this} gaining armor for {armor}.");
 			using (Game.History ? Game.PowerHistory.Visual(Game, Presentation.VisualPhase.Armor, source, this) : null)
 				Armor += armor;

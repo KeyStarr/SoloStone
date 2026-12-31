@@ -19,6 +19,7 @@ public sealed class RunAdmission
 
     public RunDefinition Definition { get; private set; }
     public IReadOnlyCollection<string> Classes { get; private set; }
+    public IReadOnlyCollection<string> Shrines { get; private set; }
     public IReadOnlyCollection<string> Bosses { get; private set; }
     public IReadOnlyCollection<string> Buckets { get; private set; }
     public IReadOnlyCollection<string> PassiveTreasures { get; private set; }
@@ -136,6 +137,7 @@ public sealed class RunAdmission
                 ? definition.Classes.Any(start => start.Hero == id) && labelled(id)
                 : cardPortraits ? labelled(id) : !string.IsNullOrEmpty(id) && playable(id),
             Classes = Admit("class", classStarts, cls => classPortraits ? definition.ClassStart(cls).Hero : null),
+            Shrines = Admit("shrine", definition.Shrines.Select(s => Entry(s.Id, s.AllCards()))),
             Bosses = Admit("boss", bossStarts,
                 id => cardPortraits || definition.Boss(id).HeistDeck ? definition.Boss(id).Hero : null),
             Buckets = bucketIds,
@@ -155,6 +157,12 @@ public sealed class RunAdmission
         var problems = new List<string>();
         foreach (RunClassStart start in Definition.Classes)
             if (!Classes.Contains(start.Class)) problems.Add("class " + start.Class + ": start deck is not playable");
+        if (Definition.Client.MustPickShrine)
+        {
+            int distinctShrineClasses = Definition.Shrines.Where(s => Shrines.Contains(s.Id)).Select(s => s.Class).Distinct(StringComparer.Ordinal).Count();
+            if (distinctShrineClasses < OfferSize)
+                problems.Add("shrines: only " + distinctShrineClasses + " admitted classes, needs " + OfferSize);
+        }
         if (!Definition.SimulatedOpponents)
             foreach (var chapter in Definition.Chapters.DefaultIfEmpty())
             {
@@ -208,7 +216,7 @@ public sealed class RunAdmission
         if (!BonusChallengeAdmitted) problems.Add("bonus challenge is not playable");
         if (MissingExtraCards.Count > 0) problems.Add("extra cards missing: " + string.Join(", ", MissingExtraCards));
         if (Definition.RequiresFullAdmission)
-            foreach (var group in Blocked.Where(entry => entry.Kind == "boss" || entry.Kind == "bucket" ||
+            foreach (var group in Blocked.Where(entry => entry.Kind == "boss" || entry.Kind == "bucket" || entry.Kind == "shrine" ||
                 (!Definition.UsesClientLoadouts && (entry.Kind == "passive" || entry.Kind == "active"))).GroupBy(entry => entry.Kind))
                 problems.Add(group.Count() + " blocked " + group.Key + " entries");
         return problems;

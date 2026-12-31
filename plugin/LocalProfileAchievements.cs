@@ -371,6 +371,7 @@ public sealed partial class LocalProfile
         if (MonsterHuntAchievements.IsFeat(id)) return RunModePaused(MonsterHuntAchievements.Mode);
         if (DalaranHeistAchievements.IsFeat(id)) return RunModePaused(DalaranHeistAchievements.Mode);
         if (TombsOfTerrorAchievements.IsFeat(id)) return RunModePaused(TombsOfTerrorAchievements.Mode);
+        if (RumbleRunAchievements.IsFeat(id)) return RunModePaused(RumbleRunAchievements.Mode);
         if (!SoloBrawlAchievements.IsFeat(id)) return false;
         if (SoloBrawlAchievements.ModeForFeat(id) is string brawlMode) return RunModePaused(brawlMode);
         return SoloBrawlAchievements.Brawls.All(brawl => RunModePaused(brawl.Mode));
@@ -607,6 +608,8 @@ public sealed partial class LocalProfile
             var heroic = next.Runs.FirstOrDefault(row => row.Definition == TombsOfTerrorAchievements.Mode && row.Difficulty == RunDifficulty.Heroic);
             GrantTombsOfTerrorFeats(next, UnclaimedTombsOfTerrorFeats(next, normal, heroic));
         }
+        else if (slot.Definition == RumbleRunAchievements.Mode)
+            GrantRumbleRunFeats(next, UnclaimedRumbleRunFeats(next, slot));
     }
 
     private void BackfillRunFeats()
@@ -619,20 +622,23 @@ public sealed partial class LocalProfile
         var dalaranHeroic = FeatSlot(DalaranHeistAchievements.Mode, RunDifficulty.Heroic);
         var tombsNormal = FeatSlot(TombsOfTerrorAchievements.Mode, RunDifficulty.Normal);
         var tombsHeroic = FeatSlot(TombsOfTerrorAchievements.Mode, RunDifficulty.Heroic);
+        var rumble = FeatSlot(RumbleRunAchievements.Mode);
         var dungeonIds = UnclaimedDungeonRunFeats(data, dungeon);
         var huntIds = UnclaimedMonsterHuntFeats(data, hunt);
         var brawlIds = UnclaimedSoloBrawlFeats(data);
         var dalaranIds = UnclaimedDalaranHeistFeats(data, dalaranNormal, dalaranHeroic);
         var tombsIds = UnclaimedTombsOfTerrorFeats(data, tombsNormal, tombsHeroic);
+        var rumbleIds = UnclaimedRumbleRunFeats(data, rumble);
         var coopIds = UnclaimedCoopFeats(data);
         if (dungeonIds.Count == 0 && huntIds.Count == 0 && brawlIds.Count == 0
-            && dalaranIds.Count == 0 && tombsIds.Count == 0 && coopIds.Count == 0) return;
+            && dalaranIds.Count == 0 && tombsIds.Count == 0 && rumbleIds.Count == 0 && coopIds.Count == 0) return;
         var next = Snapshot();
         GrantDungeonRunFeats(next, dungeonIds);
         GrantMonsterHuntFeats(next, huntIds);
         GrantSoloBrawlFeats(next, brawlIds);
         GrantDalaranHeistFeats(next, dalaranIds);
         GrantTombsOfTerrorFeats(next, tombsIds);
+        GrantRumbleRunFeats(next, rumbleIds);
         GrantCoopFeats(next, coopIds);
         Commit(next);
     }
@@ -675,6 +681,55 @@ public sealed partial class LocalProfile
         foreach (string id in ids)
         {
             next.DungeonRunFeatUnlocks.Add(new LocalDungeonRunFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+            ApplyAdventureFeatRewards(next, id);
+        }
+    }
+
+    private static List<string> UnclaimedRumbleRunFeats(LocalProfileData profile, LocalRunSlot slot)
+    {
+        var ids = new List<string>();
+        if (slot == null) return ids;
+        var earned = new HashSet<string>(profile.RumbleRunFeatUnlocks.Select(row => row.Id), StringComparer.Ordinal);
+        void Add(string id) { if (earned.Add(id)) ids.Add(id); }
+
+        foreach (var team in RumbleRunAchievements.Teams)
+            if (RumbleRunAchievements.Clears(slot, team.Class) > 0) Add(RumbleRunAchievements.ClassFeat(team.Class));
+        if (RumbleRunAchievements.Teams.All(team => RumbleRunAchievements.Clears(slot, team.Class) > 0))
+            Add(RumbleRunAchievements.AllClasses);
+        if (RumbleRunAchievements.Teams.Any(team => RumbleRunAchievements.Clears(slot, team.Class) >= 3))
+            Add(RumbleRunAchievements.ThreeClears);
+        if (slot.ClearedShrines != null && slot.ClearedShrines.Count >= RumbleRunAchievements.ShrineCount)
+            Add(RumbleRunAchievements.AllShrines);
+
+        var run = slot.Run;
+        if (run != null && !run.DebugRun && run.Status == "Won" && run.DefinitionVersion == 1 && run.Defeated.Count == 8
+            && RumbleRunAchievements.Teams.Any(team => team.Class == run.Class && RumbleRunAchievements.Clears(slot, team.Class) > 0))
+        {
+            foreach (string defeatedId in run.Defeated)
+            {
+                foreach (var team in RumbleRunAchievements.Teams)
+                    if (defeatedId.StartsWith(team.ChampionSlug + "-", StringComparison.Ordinal)
+                        || string.Equals(defeatedId, team.ChampionSlug, StringComparison.Ordinal))
+                        Add(RumbleRunAchievements.ChampionFeat(team.ChampionSlug));
+            }
+            if (RumbleRunAchievements.Teams.All(team => earned.Contains(RumbleRunAchievements.ChampionFeat(team.ChampionSlug))))
+                Add(RumbleRunAchievements.AllChampions);
+            int wins = 0;
+            foreach (string fought in run.BossesFought)
+                if (wins < run.Defeated.Count && fought == run.Defeated[wins]) wins++;
+            if (wins == run.Defeated.Count && run.BossesFought.Count > wins)
+                Add(RumbleRunAchievements.AfterTie);
+        }
+        return ids;
+    }
+
+    private static void GrantRumbleRunFeats(LocalProfileData next, List<string> ids)
+    {
+        if (ids.Count == 0) return;
+        string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        foreach (string id in ids)
+        {
+            next.RumbleRunFeatUnlocks.Add(new LocalRumbleRunFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
             ApplyAdventureFeatRewards(next, id);
         }
     }
@@ -952,6 +1007,7 @@ public sealed partial class LocalProfile
         + data.SoloBrawlFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.DalaranHeistFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.TombsOfTerrorFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
+        + data.RumbleRunFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.CoopFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
 
     // Rewards belong to settlement. Only dismissing the reveal consumes the marker.
@@ -965,6 +1021,7 @@ public sealed partial class LocalProfile
         var brawl = next.SoloBrawlFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var dalaran = next.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var tombs = next.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var rumble = next.RumbleRunFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var coop = next.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
         if (regular?.Unclaimed == true) regular.Unclaimed = false;
         else if (dungeon?.Unclaimed == true) dungeon.Unclaimed = false;
@@ -972,6 +1029,7 @@ public sealed partial class LocalProfile
         else if (brawl?.Unclaimed == true) brawl.Unclaimed = false;
         else if (dalaran?.Unclaimed == true) dalaran.Unclaimed = false;
         else if (tombs?.Unclaimed == true) tombs.Unclaimed = false;
+        else if (rumble?.Unclaimed == true) rumble.Unclaimed = false;
         else if (coop?.Unclaimed == true) coop.Unclaimed = false;
         else return false;
         Commit(next);
@@ -1040,11 +1098,12 @@ public sealed partial class LocalProfile
         var brawlUnlock = data.SoloBrawlFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var dalaranUnlock = data.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var tombsUnlock = data.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var rumbleUnlock = data.RumbleRunFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var coopUnlock = data.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
         if (!collection && unlock == null && huntUnlock == null && brawlUnlock == null
-            && dalaranUnlock == null && tombsUnlock == null && coopUnlock == null)
+            && dalaranUnlock == null && tombsUnlock == null && rumbleUnlock == null && coopUnlock == null)
             throw new InvalidOperationException("Unknown non-match achievement acknowledgement.");
-        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock?.Shown ?? dalaranUnlock?.Shown ?? tombsUnlock?.Shown ?? coopUnlock.Shown)) return false;
+        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock?.Shown ?? dalaranUnlock?.Shown ?? tombsUnlock?.Shown ?? rumbleUnlock?.Shown ?? coopUnlock.Shown)) return false;
         if (PendingNonMatchAchievementNoticeId != id)
             throw new InvalidOperationException("Non-match achievement acknowledgement does not match.");
         if (data.PackRevealPending)
@@ -1056,6 +1115,7 @@ public sealed partial class LocalProfile
         else if (brawlUnlock != null) next.SoloBrawlFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else if (dalaranUnlock != null) next.DalaranHeistFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else if (tombsUnlock != null) next.TombsOfTerrorFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else if (rumbleUnlock != null) next.RumbleRunFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else next.CoopFeatUnlocks.Single(row => row.Id == id).Shown = true;
         Commit(next);
         return true;
@@ -1161,6 +1221,12 @@ public sealed partial class LocalProfile
                 || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
             || tombsFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != tombsFeats.Count)
             throw new InvalidOperationException("Invalid Tombs of Terror feat ledger.");
+        var rumbleFeats = profile.RumbleRunFeatUnlocks;
+        if (rumbleFeats == null || rumbleFeats.Count > RumbleRunAchievements.Feats().Count()
+            || rumbleFeats.Any(row => row == null || !RumbleRunAchievements.IsFeat(row.Id)
+                || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
+            || rumbleFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != rumbleFeats.Count)
+            throw new InvalidOperationException("Invalid Rumble Run feat ledger.");
         var coopStats = profile.CoopStats;
         if (coopStats == null || coopStats.Any(row => row == null || string.IsNullOrEmpty(row.Id)
                 || row.Wins < 0 || row.DebugWins < 0 || row.DebugWins > row.Wins)

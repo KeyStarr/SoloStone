@@ -243,6 +243,7 @@ namespace SabberStoneCore.Model.Zones
             if (!returningFromFuture) Actions.StarshipRules.EnteredBoard(entity);
 
 			ActivateAura(entity);
+            if (!returningFromFuture) Actions.ShrineRules.ApplyActiveUpgrades(entity);
 
 			for (int i = AdjacentAuras.Count - 1; i >= 0; i--)
 				AdjacentAuras[i].BoardChanged = true;

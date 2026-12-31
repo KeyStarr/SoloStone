@@ -696,7 +696,7 @@ namespace SabberStoneCore.Model.Entities
 			}
 		}
 
-		public virtual bool HasOverkill => Card.Overkill;
+		public virtual bool HasOverkill => Card.Overkill || (AppliedEnchantments != null && AppliedEnchantments.Exists(e => e.Power?.OverkillTask != null));
 	}
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 }

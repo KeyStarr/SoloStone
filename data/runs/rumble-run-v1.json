@@ -1,0 +1,58 @@
+{
+  "schema": "solostone.run/1",
+  "id": "rumble-run",
+  "name": "Rumble Run",
+  "version": 1,
+  "enabled": true,
+  "requiresFullAdmission": true,
+  "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run",
+  "client": {
+    "adventure": 432,
+    "mode": 5,
+    "scenario": 2890,
+    "wing": 1662,
+    "serverKey": 51,
+    "clientKey": 52,
+    "board": 68,
+    "bossCardBack": 153,
+    "skipHeroSelect": true,
+    "mustPickShrine": true
+  },
+  "playerHealth": {
+    "base": 20,
+    "perWin": 5
+  },
+  "fight": {
+    "playerFirst": true,
+    "bossCoin": false
+  },
+  "distinctLootCards": true,
+  "classes": [
+    { "class": "DRUID", "hero": "TRLA_209h_Druid" },
+    { "class": "HUNTER", "hero": "TRLA_209h_Hunter" },
+    { "class": "MAGE", "hero": "TRLA_209h_Mage" },
+    { "class": "PALADIN", "hero": "TRLA_209h_Paladin" },
+    { "class": "PRIEST", "hero": "TRLA_209h_Priest" },
+    { "class": "ROGUE", "hero": "TRLA_209h_Rogue" },
+    { "class": "SHAMAN", "hero": "TRLA_209h_Shaman" },
+    { "class": "WARLOCK", "hero": "TRLA_209h_Warlock" },
+    { "class": "WARRIOR", "hero": "TRLA_209h_Warrior" }
+  ],
+  "rounds": [
+    { "round": 1, "bossHealth": 10, "bossStartingMana": 0, "rewards": ["loot"] },
+    { "round": 2, "bossHealth": 20, "bossStartingMana": 0, "rewards": ["activeTreasure", "loot"] },
+    { "round": 3, "bossHealth": 30, "bossStartingMana": 0, "rewards": ["loot"] },
+    { "round": 4, "bossHealth": 40, "bossStartingMana": 0, "rewards": ["activeTreasure", "loot"] },
+    { "round": 5, "bossHealth": 50, "bossStartingMana": 0, "rewards": ["loot"] },
+    { "round": 6, "bossHealth": 60, "bossStartingMana": 0, "rewards": ["passiveTreasure", "loot"] },
+    { "round": 7, "bossHealth": 70, "bossStartingMana": 1, "rewards": ["loot"] },
+    { "round": 8, "bossHealth": 80, "bossStartingMana": 2, "rewards": [] }
+  ],
+  "cardBackRewards": [
+    {
+      "when": "firstClear",
+      "cardBack": 153,
+      "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+    }
+  ]
+}

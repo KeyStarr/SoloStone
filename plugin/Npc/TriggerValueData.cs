@@ -316,6 +316,17 @@ TOY_821|OwnSpell|NoEffect|0|
 TOY_906|SelfDamage|Priced|1|0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,2,0,0,0,0
 TOY_913t2|HeroAttack|Priced|1|0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TOY_943|OwnCard|Priced|1|0,0,0,0,0,0,0,0,0,-0.5,0,0,-0.5,0,0,0,0,0,0,0
+TRLA_110|OwnSpell|Priced|1|0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0
+TRLA_115|OwnMinion|Priced|1|0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+TRLA_124|HeroAttack|Priced|1|0,6,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+TRLA_133|OwnSpell|Priced|1|0,0,0,0,0,0,0,0,0,-2.719,-0.438,-1.641,-1.844,0,0,0,0,0,0,0
+TRLA_138|OwnSpell|NoEffect|0|
+TRLA_146|OwnSpell|Priced|1|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0
+TRLA_163|OwnMinion|Partial|0.111|0,0,0,0,0.5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+TRLA_170|OwnMinion|NoEffect|0|
+TRLA_176|OwnCard|NoEffect|0|
+TRLA_187|OwnSpell|Priced|1|0,0,0,0,0,0,0.125,0,0,-1.813,-0.016,-0.047,-0.672,0,0,0,0,0,0,0
+TRLA_192|OwnSpell|Priced|1|0,0,0,0,0,0,1,0,0,0,0,0,0,0,-1.984,0,0,0,0,0
 TRL_060|OwnSpell|Priced|0.625|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0
 TRL_131|OwnSpell|Priced|1|1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 TRL_223|HeroAttack|NoEffect|0|

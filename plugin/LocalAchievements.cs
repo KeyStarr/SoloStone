@@ -110,6 +110,78 @@ internal static class DungeonRunAchievements
     }
 }
 
+internal static class RumbleRunAchievements
+{
+    internal const string Mode = "rumble-run";
+    internal const string AllClasses = "rumble-run-all-classes";
+    internal const string AllChampions = "rumble-run-all-champions";
+    internal const string AllShrines = "rumble-run-all-shrines";
+    internal const string AfterTie = "rumble-run-after-tie";
+    internal const string ThreeClears = "rumble-run-three-clears";
+    internal const int ShrineCount = 27;
+
+    internal static readonly (string Class, string RikkarSkin, string ChampionSlug, string ChampionName, string ChampionSkin)[] Teams = {
+        ("DRUID",   "TRLA_209h_Druid",   "wardruid-loti",          "Wardruid Loti",          "TRLA_205h"),
+        ("HUNTER",  "TRLA_209h_Hunter",  "zuljin",                 "Zul'jin",                "TRLA_204h"),
+        ("MAGE",    "TRLA_209h_Mage",    "hex-lord-malacrass",     "Hex Lord Malacrass",     "TRLA_207h"),
+        ("PALADIN", "TRLA_209h_Paladin", "high-priest-thekal",     "High Priest Thekal",     "TRLA_203h"),
+        ("PRIEST",  "TRLA_209h_Priest",  "princess-talanji",       "Princess Talanji",       "TRLA_208h"),
+        ("ROGUE",   "TRLA_209h_Rogue",   "captain-hooktusk",       "Captain Hooktusk",       "TRLA_202h"),
+        ("SHAMAN",  "TRLA_209h_Shaman",  "zentimo",                "Zentimo",                "TRLA_201h"),
+        ("WARLOCK", "TRLA_209h_Warlock", "high-priestess-jeklik",  "High Priestess Jeklik",  "TRLA_206h"),
+        ("WARRIOR", "TRLA_209h_Warrior", "war-master-voone",       "War Master Voone",       "TRLA_200h"),
+    };
+
+    private static string ClassTitle(string cls) => CultureInfo.InvariantCulture.TextInfo.ToTitleCase(cls.ToLowerInvariant());
+
+    internal static string ClassFeat(string cls) => "rumble-run-clear-" + cls.ToLowerInvariant();
+    internal static string ChampionFeat(string slug) => "rumble-run-champion-" + slug;
+    internal static string HeroSkinForFeat(string featId)
+    {
+        foreach (var team in Teams)
+        {
+            if (string.Equals(ClassFeat(team.Class), featId, StringComparison.Ordinal)) return team.RikkarSkin;
+            if (string.Equals(ChampionFeat(team.ChampionSlug), featId, StringComparison.Ordinal)) return team.ChampionSkin;
+        }
+        return null;
+    }
+    internal static bool IsHeroSkin(string cardId) =>
+        cardId != null && Teams.Any(team => string.Equals(team.RikkarSkin, cardId, StringComparison.Ordinal)
+            || string.Equals(team.ChampionSkin, cardId, StringComparison.Ordinal));
+    internal static bool IsFeat(string id) => id != null && id.StartsWith("rumble-run-", StringComparison.Ordinal);
+
+    internal static LocalAchievementReward RewardFor(string featId)
+    {
+        const string Pack = "TROLL";
+        if (featId == AllClasses) return new LocalAchievementReward(dust: 400, expansionPacks: 5, expansionPackType: Pack);
+        if (featId == AllChampions) return new LocalAchievementReward(gold: 400, expansionPacks: 4, expansionPackType: Pack);
+        if (featId == AllShrines) return new LocalAchievementReward(gold: 500, expansionPacks: 5, expansionPackType: Pack);
+        if (featId == AfterTie) return new LocalAchievementReward(dust: 200, expansionPacks: 1, expansionPackType: Pack);
+        if (featId == ThreeClears) return new LocalAchievementReward(gold: 250, expansionPacks: 2, expansionPackType: Pack);
+        string skin = HeroSkinForFeat(featId);
+        if (skin != null) return new LocalAchievementReward(heroSkinId: skin, expansionPacks: 1, expansionPackType: Pack);
+        return new LocalAchievementReward(gold: 100, expansionPacks: 1, expansionPackType: Pack);
+    }
+
+    internal static IEnumerable<(string Id, string Name, string Condition, int Points)> Feats()
+    {
+        foreach (var team in Teams)
+        {
+            string title = ClassTitle(team.Class);
+            yield return (ClassFeat(team.Class), "Rumble Run: " + title, "Clear Rumble Run as " + title + ".", 10);
+        }
+        yield return (AllClasses, "Rumble Run: All Teams", "Clear Rumble Run with all nine classes.", 50);
+        foreach (var team in Teams)
+            yield return (ChampionFeat(team.ChampionSlug), "Rumble Run: " + team.ChampionName, "Defeat " + team.ChampionName + " in a cleared Rumble Run.", 10);
+        yield return (AllChampions, "Rumble Run: Arena Conqueror", "Defeat all nine opposing Troll Champions across your Rumble Run clears.", 50);
+        yield return (AllShrines, "Rumble Run: Champion of the Loa", "Clear Rumble Run with all 27 Shrines.", 50);
+        yield return (AfterTie, "Rumble Run: Second Chance", "Clear Rumble Run after tying a fight in that run.", 25);
+        yield return (ThreeClears, "Rumble Run: Back for More", "Clear Rumble Run three times with the same class.", 25);
+    }
+
+    internal static int Clears(LocalRunSlot slot, string cls) => DungeonRunAchievements.Clears(slot, cls);
+}
+
 internal static class MonsterHuntAchievements
 {
     internal const string Mode = "gil";
@@ -468,18 +540,20 @@ internal static class LocalAchievementCatalog
     }).Concat(SoloBrawlAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, SoloBrawlAchievements.RewardFor(feat.Id))))
         .Concat(DalaranHeistAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, DalaranHeistAchievements.RewardFor(feat.Id))))
         .Concat(TombsOfTerrorAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, TombsOfTerrorAchievements.RewardFor(feat.Id))))
-        .Concat(CoopAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, CoopAchievements.RewardFor(feat.Id)))).ToArray();
+        .Concat(CoopAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, CoopAchievements.RewardFor(feat.Id))))
+        .Concat(RumbleRunAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, RumbleRunAchievements.RewardFor(feat.Id)))).ToArray();
 
     internal static bool IsArenaFeat(string id) => id != null && id.StartsWith("arena-", StringComparison.Ordinal);
 
     internal static bool IsRunFeat(string id) => DungeonRunAchievements.IsFeat(id) || MonsterHuntAchievements.IsFeat(id)
         || SoloBrawlAchievements.IsFeat(id) || DalaranHeistAchievements.IsFeat(id)
-        || TombsOfTerrorAchievements.IsFeat(id) || CoopAchievements.IsFeat(id);
+        || TombsOfTerrorAchievements.IsFeat(id) || RumbleRunAchievements.IsFeat(id) || CoopAchievements.IsFeat(id);
 
     internal static bool IsSyntheticHeroSkin(string cardId) =>
         MonsterHuntAchievements.IsHeroSkin(cardId) || SoloBrawlAchievements.IsHeroSkin(cardId)
         || DalaranHeistAchievements.IsHeroSkin(cardId) || TombsOfTerrorAchievements.IsHeroSkin(cardId)
-        || DungeonRunAchievements.IsHeroSkin(cardId) || CoopAchievements.IsHeroSkin(cardId);
+        || RumbleRunAchievements.IsHeroSkin(cardId) || DungeonRunAchievements.IsHeroSkin(cardId)
+        || CoopAchievements.IsHeroSkin(cardId);
 
     internal static IReadOnlyList<LocalAchievementDefinition> All => Definitions.Select(x => x.Copy()).ToArray();
 
@@ -539,6 +613,15 @@ public sealed class LocalDalaranHeistFeatUnlock
 }
 
 public sealed class LocalTombsOfTerrorFeatUnlock
+{
+    public string Id;
+    public string UnlockedUtc;
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
+    public bool Shown;
+}
+
+public sealed class LocalRumbleRunFeatUnlock
 {
     public string Id;
     public string UnlockedUtc;

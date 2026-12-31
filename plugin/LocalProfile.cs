@@ -412,6 +412,8 @@ public sealed class LocalProfileData
     public bool ShouldSerializeDalaranHeistFeatUnlocks() => DalaranHeistFeatUnlocks?.Count > 0;
     public List<LocalTombsOfTerrorFeatUnlock> TombsOfTerrorFeatUnlocks = new List<LocalTombsOfTerrorFeatUnlock>();
     public bool ShouldSerializeTombsOfTerrorFeatUnlocks() => TombsOfTerrorFeatUnlocks?.Count > 0;
+    public List<LocalRumbleRunFeatUnlock> RumbleRunFeatUnlocks = new List<LocalRumbleRunFeatUnlock>();
+    public bool ShouldSerializeRumbleRunFeatUnlocks() => RumbleRunFeatUnlocks?.Count > 0;
     public List<LocalCoopStats> CoopStats = new List<LocalCoopStats>();
     public bool ShouldSerializeCoopStats() => CoopStats?.Count > 0;
     public List<LocalCoopFeatUnlock> CoopFeatUnlocks = new List<LocalCoopFeatUnlock>();
@@ -565,6 +567,13 @@ public sealed class LocalRunSlot
     public bool ShouldSerializePaidRating() => PaidRating != 0;
     public int BestRunWins;
     public bool ShouldSerializeBestRunWins() => BestRunWins != 0;
+    // Rumble Run: last-run Shrine memory (loss guarantees offering both last-played and lost-to Shrines) and cleared Shrines.
+    public string LastPlayedShrineId;
+    public bool ShouldSerializeLastPlayedShrineId() => LastPlayedShrineId != null;
+    public string LastLostToShrineId;
+    public bool ShouldSerializeLastLostToShrineId() => LastLostToShrineId != null;
+    public List<string> ClearedShrines = new List<string>();
+    public bool ShouldSerializeClearedShrines() => ClearedShrines != null && ClearedShrines.Count != 0;
 }
 
 // Saved partial Duels starting-deck draft (class, hero, hero power, signature treasure, and selected cards).
@@ -635,7 +644,8 @@ public sealed class LocalRunRecord
     public string Status;
     public List<RunDeckSlot> DeckSlots = new List<RunDeckSlot>();
     public int NextDeckSlotId = 1;
-    public string StarterDeckId, SelectedHeroPowerId, CurrentHeroPowerId, SignatureTreasureId;
+    public string StarterDeckId, SelectedHeroPowerId, CurrentHeroPowerId, SignatureTreasureId, SelectedShrineId;
+    public bool ShouldSerializeSelectedShrineId() => SelectedShrineId != null;
     public int StartingHealthBonus, NextBossBonusMana, NextBossExtraDraws, PendingBossDamage;
     public string PendingTavernId;
     public bool TavernFromEscape;
@@ -796,7 +806,9 @@ public sealed partial class LocalProfile : IDisposable
     // active-run lists that V33 rejects on load; every V33 save upgrades with a .v33.bak backup.
     // V35: FairPackRules v3 Wild Signature pack receipts and premium Mass Disenchant receipts; V34 rejects both on
     // load. Every V34 save upgrades with a .v34.bak backup.
-    private const int CurrentVersion = 35;
+    // V36: Rumble Run feats, Rikkar & Troll Champion hero skins, and Shrine persistence (SelectedShrineId,
+    // LastPlayedShrineId, LastLostToShrineId, ClearedShrines) that V35 rejects on load; every V35 save upgrades with a .v35.bak backup.
+    private const int CurrentVersion = 36;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -1028,6 +1040,7 @@ public sealed partial class LocalProfile : IDisposable
         ?? data.SoloBrawlFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
         ?? data.DalaranHeistFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
         ?? data.TombsOfTerrorFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
+        ?? data.RumbleRunFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id
         ?? data.CoopFeatUnlocks.FirstOrDefault(row => !row.Shown && !RunFeatHidden(row.Id))?.Id;
 
 #if STANDARD_PROOF
@@ -1042,7 +1055,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == 34 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == 34 || version == 35 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -2741,6 +2754,8 @@ public sealed partial class LocalProfile : IDisposable
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         TombsOfTerrorFeatUnlocks = source.TombsOfTerrorFeatUnlocks.Select(row => new LocalTombsOfTerrorFeatUnlock {
             Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
+        RumbleRunFeatUnlocks = source.RumbleRunFeatUnlocks.Select(row => new LocalRumbleRunFeatUnlock {
+            Id = row.Id, UnlockedUtc = row.UnlockedUtc, Shown = row.Shown, Unclaimed = row.Unclaimed }).ToList(),
         CoopStats = source.CoopStats.Select(row => new LocalCoopStats {
             Id = row.Id, Wins = row.Wins, DebugWins = row.DebugWins }).ToList(),
         CoopFeatUnlocks = source.CoopFeatUnlocks.Select(row => new LocalCoopFeatUnlock {
@@ -3147,6 +3162,8 @@ public sealed partial class LocalProfile : IDisposable
                 && slot.RunRewards.All(r => r != null)
                 && slot.RunRewards.Select(r => r.Id).Distinct(StringComparer.Ordinal).Count() == slot.RunRewards.Count, slot.Definition + " run reward receipts");
             Require(slot.CasualRating >= 0 && slot.PaidRating >= 0 && slot.BestRunWins >= 0, slot.Definition + " duels ratings/wins");
+            Require(OptionalId(slot.LastPlayedShrineId) && OptionalId(slot.LastLostToShrineId), slot.Definition + " last shrines");
+            Require(Ids(slot.ClearedShrines) && slot.ClearedShrines.Distinct(StringComparer.Ordinal).Count() == slot.ClearedShrines.Count, slot.Definition + " cleared shrines");
             Require(slot.PendingHeroicHeroes != null
                 && (slot.PendingHeroic ? Ids(slot.PendingHeroicHeroes, false) : slot.PendingHeroicHeroes.Count == 0),
                 slot.Definition + " pending heroic heroes");
@@ -3826,7 +3843,10 @@ public sealed partial class LocalProfile : IDisposable
         PendingDuelsDraft = Copy(slot.PendingDuelsDraft),
         CasualRating = slot.CasualRating,
         PaidRating = slot.PaidRating,
-        BestRunWins = slot.BestRunWins
+        BestRunWins = slot.BestRunWins,
+        LastPlayedShrineId = slot.LastPlayedShrineId,
+        LastLostToShrineId = slot.LastLostToShrineId,
+        ClearedShrines = (slot.ClearedShrines ?? new List<string>()).ToList()
     };
     private static LocalDuelsDraft Copy(LocalDuelsDraft draft) => draft == null ? null : new LocalDuelsDraft {
         Heroic = draft.Heroic,
@@ -3848,7 +3868,7 @@ public sealed partial class LocalProfile : IDisposable
         DeckSlots = run.DeckSlots.Select(slot => slot.Copy()).ToList(),
         NextDeckSlotId = run.NextDeckSlotId, StarterDeckId = run.StarterDeckId,
         SelectedHeroPowerId = run.SelectedHeroPowerId, CurrentHeroPowerId = run.CurrentHeroPowerId,
-        SignatureTreasureId = run.SignatureTreasureId, StartingHealthBonus = run.StartingHealthBonus,
+        SignatureTreasureId = run.SignatureTreasureId, SelectedShrineId = run.SelectedShrineId, StartingHealthBonus = run.StartingHealthBonus,
         NextBossBonusMana = run.NextBossBonusMana, NextBossExtraDraws = run.NextBossExtraDraws,
         PendingBossDamage = run.PendingBossDamage, PendingTavernId = run.PendingTavernId,
         TavernFromEscape = run.TavernFromEscape,

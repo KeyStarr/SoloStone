@@ -862,6 +862,7 @@ internal static class RunProfileChecks
         DungeonRunFeatChecks.Run(dir);
         StageGrantFeatsChecks(dir);
         MonsterHuntFeatChecks.Run(dir);
+        RumbleRunFeatChecks.Run(dir);
         SoloBrawlFeatChecks.Run(dir);
         AdventureFeatChecks.Run(dir);
         RunCatalogChecks.Run();
@@ -1643,10 +1644,10 @@ internal static class RunProfileChecks
             upgraded.GrantGoldForTest(10);
         }
         var v34Xml = XDocument.Load(v33Path);
-        Check(LocalProfile.SaveVersion == 35 && v34Xml.Root.Element("Version").Value == "35" && goldBeforeUpgrade == 123,
-            "V33 profile upgrades cleanly to V35 without losing gold");
+        Check(LocalProfile.SaveVersion == 36 && v34Xml.Root.Element("Version").Value == "36" && goldBeforeUpgrade == 123,
+            "V33 profile upgrades cleanly to V36 without losing gold");
 
-        // 1b. V34 -> V35 upgrade creates .v34.bak and preserves gold.
+        // 1b. V34 -> V36 upgrade creates .v34.bak and preserves gold.
         string v34Path = Path.Combine(dir, "upgrade-v34.xml");
         using (var seeded = new LocalProfile(v34Path)) seeded.GrantGoldForTest(77);
         var seed34 = XDocument.Load(v34Path);
@@ -1658,9 +1659,25 @@ internal static class RunProfileChecks
             goldFromV34 = upgraded.StoredGoldBalance;
             upgraded.GrantGoldForTest(5);
         }
-        var v35Xml = XDocument.Load(v34Path);
-        Check(v35Xml.Root.Element("Version").Value == "35" && goldFromV34 == 77 && File.Exists(v34Path + ".v34.bak"),
-            "V34 profile upgrades cleanly to V35 with .v34.bak backup");
+        var v36FromV34Xml = XDocument.Load(v34Path);
+        Check(v36FromV34Xml.Root.Element("Version").Value == "36" && goldFromV34 == 77 && File.Exists(v34Path + ".v34.bak"),
+            "V34 profile upgrades cleanly to V36 with .v34.bak backup");
+
+        // 1c. V35 -> V36 upgrade creates .v35.bak and preserves gold.
+        string v35Path = Path.Combine(dir, "upgrade-v35.xml");
+        using (var seeded35 = new LocalProfile(v35Path)) seeded35.GrantGoldForTest(88);
+        var seed35 = XDocument.Load(v35Path);
+        seed35.Root.Element("Version").Value = "35";
+        seed35.Save(v35Path);
+        int goldFromV35;
+        using (var upgraded = new LocalProfile(v35Path))
+        {
+            goldFromV35 = upgraded.StoredGoldBalance;
+            upgraded.GrantGoldForTest(5);
+        }
+        var v36FromV35Xml = XDocument.Load(v35Path);
+        Check(v36FromV35Xml.Root.Element("Version").Value == "36" && goldFromV35 == 88 && File.Exists(v35Path + ".v35.bak"),
+            "V35 profile upgrades cleanly to V36 with .v35.bak backup");
 
         // 2. 12-boss unclipped payout & XP, plus Heroic Duels RecoverInterrupted() loss settlement and 3-loss payout.
         const string duelsJson = @"{

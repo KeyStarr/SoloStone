@@ -142,6 +142,8 @@ internal static class LocalAchievementFeatTable
                 DalaranHeistAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()),
             new Subcategory("tombs-of-terror", "Tombs of Terror", "GRYPHON",
                 TombsOfTerrorAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()),
+            new Subcategory("rumble-run", "Rumble Run", "GRYPHON",
+                RumbleRunAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()),
             new Subcategory("solo-brawls", "Solo Brawls", "GRYPHON",
                 SoloBrawlAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()),
             new Subcategory("couch-coop", "Couch Co-op", "GRYPHON",
@@ -263,6 +265,11 @@ internal sealed class LocalAchievementFeats
                 if (row.Unclaimed) unclaimed.Add(row.Id);
             }
             foreach (var row in profile.TombsOfTerrorFeatUnlocks.Where(feat => !LocalProfile.RunFeatHidden(feat.Id)))
+            {
+                unlocks.Add(row.Id, row.UnlockedUtc);
+                if (row.Unclaimed) unclaimed.Add(row.Id);
+            }
+            foreach (var row in profile.RumbleRunFeatUnlocks.Where(feat => !LocalProfile.RunFeatHidden(feat.Id)))
             {
                 unlocks.Add(row.Id, row.UnlockedUtc);
                 if (row.Unclaimed) unclaimed.Add(row.Id);
@@ -547,6 +554,10 @@ internal sealed class LocalAchievementFeats
             case TombsOfTerrorAchievements.AllHeroes: return TombsOfTerrorAchievements.Explorers.Length;
             case TombsOfTerrorAchievements.HeroicAllChapters: return TombsOfTerrorAchievements.PlagueLords.Length;
             case TombsOfTerrorAchievements.ThreeClears: return 3;
+            case RumbleRunAchievements.AllClasses: return RumbleRunAchievements.Teams.Length;
+            case RumbleRunAchievements.AllChampions: return RumbleRunAchievements.Teams.Length;
+            case RumbleRunAchievements.AllShrines: return RumbleRunAchievements.ShrineCount;
+            case RumbleRunAchievements.ThreeClears: return 3;
             default: return 1;
         }
     }
@@ -559,6 +570,7 @@ internal sealed class LocalAchievementFeats
         var dalaranHeroic = runs?.FirstOrDefault(slot => slot.Definition == DalaranHeistAchievements.Mode && slot.Difficulty == RunDifficulty.Heroic);
         var tombsNormal = runs?.FirstOrDefault(slot => slot.Definition == TombsOfTerrorAchievements.Mode && slot.Difficulty == RunDifficulty.Normal);
         var tombsHeroic = runs?.FirstOrDefault(slot => slot.Definition == TombsOfTerrorAchievements.Mode && slot.Difficulty == RunDifficulty.Heroic);
+        var rumble = runs?.FirstOrDefault(slot => slot.Definition == RumbleRunAchievements.Mode);
         switch (id)
         {
             case "a-hundred-good-games": return career.EligibleWins;
@@ -597,6 +609,14 @@ internal sealed class LocalAchievementFeats
                 return TombsOfTerrorAchievements.PlagueLords.Count(lord => LocalProfile.ChapterClearedNonDebug(tombsHeroic, lord.ChapterId));
             case TombsOfTerrorAchievements.ThreeClears:
                 return TombsOfTerrorAchievements.Explorers.Max(explorer => LocalProfile.TombsExplorerClears(tombsNormal, tombsHeroic, explorer.HeroId));
+            case RumbleRunAchievements.AllClasses:
+                return RumbleRunAchievements.Teams.Count(team => RumbleRunAchievements.Clears(rumble, team.Class) > 0);
+            case RumbleRunAchievements.AllChampions:
+                return RumbleRunAchievements.Teams.Count(team => unlocks.ContainsKey(RumbleRunAchievements.ChampionFeat(team.ChampionSlug)));
+            case RumbleRunAchievements.AllShrines:
+                return rumble?.ClearedShrines?.Count ?? 0;
+            case RumbleRunAchievements.ThreeClears:
+                return RumbleRunAchievements.Teams.Max(team => RumbleRunAchievements.Clears(rumble, team.Class));
             // made-to-measure is a per-match condition (ten crafted cards in the winning deck): a 0/1 bar, not an owned count.
             default: return 0;
         }
@@ -626,6 +646,8 @@ internal sealed class LocalAchievementFeats
             return "Completed Dalaran Heist chapters count. Debug scenarios do not count.";
         if (TombsOfTerrorAchievements.IsFeat(id))
             return "Completed Tombs of Terror chapters count. Debug scenarios do not count.";
+        if (RumbleRunAchievements.IsFeat(id))
+            return "Completed Rumble Runs count. Debug scenarios do not count.";
         if (CoopAchievements.IsFeat(id))
             return "Completed Couch Co-op matches count. Debug scenarios do not count.";
         if (SoloBrawlAchievements.IsFeat(id))

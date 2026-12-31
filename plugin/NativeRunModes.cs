@@ -124,6 +124,8 @@ internal static class NativeRunModes
             typeof(AnimationUtil.DelOnShownWithPunch), typeof(object)
         }), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ScaleRunReward)));
         harmony.Patch(AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "OnRewardOptionSelected"), postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(RewardChosen)));
+        harmony.Patch(AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetUpDeckListFromShrine"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(SetupShrineDeckList)));
+        harmony.Patch(AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetPlayMatStateFromGameSaveData"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(PrepareShrinePlayMat)));
         harmony.Patch(AccessTools.Method(typeof(AdventureConfig), "SetSelectedAdventureMode", new[] { typeof(AdventureDbId), typeof(AdventureModeDbId) }),
             postfix: new HarmonyMethod(typeof(NativeRunModes), nameof(DropStaleMission)));
         harmony.Patch(AccessTools.Method(typeof(AdventureLocationSelectBook), "PlayButtonRelease", new[] { typeof(UIEvent) }),
@@ -524,6 +526,17 @@ internal static class NativeRunModes
     // (the client's save request is answered in place), so the count is set from the run: its cards and passive treasures.
     private static readonly System.Reflection.FieldInfo TrayDeck = AccessTools.Field(typeof(AdventureDungeonCrawlDeckTray), "m_deck");
     private static readonly System.Reflection.MethodInfo TrayCountUpdated = AccessTools.Method(typeof(BasePhoneDeckTray), "OnCardCountUpdated");
+    private static readonly System.Reflection.FieldInfo DisplayNumBossesInRun = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_numBossesInRun");
+    private static readonly System.Reflection.FieldInfo DisplayNextBossCardId = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_nextBossCardId");
+    private static readonly System.Reflection.FieldInfo DisplayNextBossHealth = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_nextBossHealth");
+    private static readonly System.Reflection.FieldInfo DisplayHeroActor = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_heroActor");
+    private static readonly System.Reflection.FieldInfo DisplayHeroHealth = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_heroHealth");
+    private static readonly System.Reflection.FieldInfo DisplayRetireButton = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_retireButton");
+    private static readonly System.Reflection.FieldInfo DisplayBossHeroPowerDef = AccessTools.Field(typeof(AdventureDungeonCrawlDisplay), "m_currentBossHeroPowerFullDef");
+    private static readonly System.Reflection.MethodInfo DisplaySetUpDeckList = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetUpDeckList");
+    private static readonly System.Reflection.MethodInfo DisplaySetShowDeckButtonEnabled = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetShowDeckButtonEnabled");
+    private static readonly System.Reflection.MethodInfo DisplaySetHeroHealthVisual = AccessTools.Method(typeof(AdventureDungeonCrawlDisplay), "SetHeroHealthVisual");
+    private static readonly System.Reflection.FieldInfo PlayMatDefeatedBossesCompleted = AccessTools.Field(typeof(AdventureDungeonCrawlPlayMat), "m_setUpDefeatedBossesCompleted");
 
     private static void RewardChosen(AdventureDungeonCrawlDisplay __instance)
     {
@@ -533,12 +546,100 @@ internal static class NativeRunModes
             RunState run = LocalLadder.Profile?.RunOf(Shown, ShownDifficulty);
             var tray = __instance.m_dungeonCrawlDeckTray;
             if (run == null || run.Status != RunStatus.Active || tray == null) return;
-            int count = run.DeckSlots.Count;
+            int count = run.DeckSlots.Count + (string.IsNullOrEmpty(run.SelectedShrineId) ? 0 : 1);
             var deck = (CollectionDeck)TrayDeck.GetValue(tray);
             TrayCountUpdated.Invoke(tray, new object[] { count, deck?.GetMaxCardCount() ?? count });
             Trace("deck tray count " + count);
         }
         catch (Exception error) { log?.LogWarning("RUNMODE deck tray count not updated: " + error.Message); }
+    }
+
+    // After picking a Shrine in Rumble Run, populate the deck tray from the active run's actual starter deck (matching
+    // RunSaveData.DeckCardList) instead of the client's DBF PLAYER_BASE_SHRINE_DECK_ID, and refresh Rikkar's Health badge.
+    private static bool SetupShrineDeckList(AdventureDungeonCrawlDisplay __instance, long shrineCardId, bool playDeckGlowAnimation)
+    {
+        if (!InRunMode || Shown?.Client.MustPickShrine != true) return true;
+        RunState run = LocalLadder.Profile?.RunOf(Shown, ShownDifficulty);
+        if (run == null || run.Status != RunStatus.Active) return true;
+        try
+        {
+            var cards = new List<long>();
+            if (!string.IsNullOrEmpty(run.SelectedShrineId)) cards.Add(Dbf(run.SelectedShrineId));
+            foreach (var slot in run.VisibleSlots) cards.Add(Dbf(slot.CardId));
+            DisplaySetUpDeckList.Invoke(__instance, new object[] {
+                CardWithPremiumStatus.ConvertList(cards), false, playDeckGlowAnimation, null, null, null, null
+            });
+            DisplaySetShowDeckButtonEnabled.Invoke(__instance, new object[] { true });
+            RefreshShrineHeroHealth(__instance, run);
+            RewardChosen(__instance);
+            return false;
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("RUNMODE shrine deck tray sync failed: " + error.Message);
+            return true;
+        }
+    }
+
+    // ChooseShrine immediately activates the run and refreshes IsRunActive=1 before SetPlayMatStateFromGameSaveData runs,
+    // which would skip the client's `!isRunActive` boss-deck setup (leaving "Challenge 1/0" and no cardback stack).
+    // Initialize the PlayMat's boss count, cardback stack, Retire button, Hero Health badge, and updated Round 1 boss here.
+    private static void PrepareShrinePlayMat(AdventureDungeonCrawlDisplay __instance)
+    {
+        if (!InRunMode || Shown?.Client.MustPickShrine != true) return;
+        try
+        {
+            RunState run = LocalLadder.Profile?.RunOf(Shown, ShownDifficulty);
+            if (run == null || run.Status != RunStatus.Active) return;
+            var playMat = __instance.m_playMat;
+            if (playMat == null || (bool)PlayMatDefeatedBossesCompleted.GetValue(playMat)) return;
+            int bossesInRun = (int)DisplayNumBossesInRun.GetValue(__instance);
+            if (bossesInRun <= 0) bossesInRun = Shown.Rounds.Count;
+            playMat.SetUpDefeatedBosses(null, bossesInRun);
+            playMat.SetUpCardBacks(bossesInRun - 1, null);
+            RefreshShrineHeroHealth(__instance, run);
+            if (DisplayRetireButton.GetValue(__instance) is GameObject retireButton && retireButton != null)
+                retireButton.SetActive(true);
+            if (run.NextBoss != null)
+            {
+                RunBoss boss = Shown.Boss(run.NextBoss);
+                string bossHero = boss.Hero;
+                string shownBoss = DisplayNextBossCardId.GetValue(__instance) as string;
+                long bossHealth = RunEngine.EffectiveBossHealth(Shown, run, boss, Health(bossHero));
+                if (!string.Equals(shownBoss, bossHero, StringComparison.Ordinal))
+                {
+                    DisplayNextBossCardId.SetValue(__instance, bossHero);
+                    DisplayNextBossHealth.SetValue(__instance, bossHealth);
+                    DefLoader.Get().LoadFullDef(bossHero, (cardId, def, _) => {
+                        using (def)
+                        {
+                            if (def == null || __instance == null || playMat == null) return;
+                            string powerId = GameUtils.GetHeroPowerCardIdFromHero(def.EntityDef.GetCardId());
+                            if (!string.IsNullOrEmpty(powerId))
+                                DefLoader.Get().LoadFullDef(powerId, (pId, pDef, __) => {
+                                    if (pDef == null) return;
+                                    if (__instance == null) { pDef.Dispose(); return; }
+                                    (DisplayBossHeroPowerDef.GetValue(__instance) as DefLoader.DisposableFullDef)?.Dispose();
+                                    DisplayBossHeroPowerDef.SetValue(__instance, pDef);
+                                });
+                            EntityDef entityDef = def.EntityDef.Clone();
+                            if (bossHealth > 0) entityDef.SetTag(GAME_TAG.HEALTH, bossHealth);
+                            playMat.SetBossFullDef(def.DisposableCardDef, entityDef);
+                        }
+                    });
+                }
+            }
+        }
+        catch (Exception error) { log?.LogWarning("RUNMODE shrine playmat setup failed: " + error.Message); }
+    }
+
+    private static void RefreshShrineHeroHealth(AdventureDungeonCrawlDisplay display, RunState run)
+    {
+        int hp = EngineFor(Shown, ShownDifficulty).FightStartHealth(run);
+        if (hp <= 0) return;
+        DisplayHeroHealth.SetValue(display, (long)hp);
+        if (DisplayHeroActor.GetValue(display) is Actor heroActor && heroActor != null)
+            DisplaySetHeroHealthVisual.Invoke(display, new object[] { heroActor, true });
     }
 
     // A run fight ends on the client's own victory or defeat screen: its banner, then "Click to continue". A click goes back to
@@ -1764,8 +1865,14 @@ internal static class NativeRunModes
             var previews = preview != null && definition.UsesClientLoadouts
                 ? definition.Chapters.Select(chapter => engine.PreviewFirstBoss(PendingSeed(definition, difficulty), chapterId: chapter.Id)).ToArray()
                 : null;
+            IReadOnlyList<string> shrineOffer = null;
+            if (idle && IsVisible(definition) && definition.Client.MustPickShrine)
+            {
+                var (lastPlayed, lastLostTo) = profile.RunShrineMemory(definition, difficulty);
+                shrineOffer = engine.OfferShrines(PendingSeed(definition, difficulty), lastPlayed, lastLostTo);
+            }
             values = RunSaveData.Project(definition, run, wins, health, Dbf, ClassId, Health, preview,
-                profile.RunChapterProgress(definition, difficulty), difficulty, previews);
+                profile.RunChapterProgress(definition, difficulty), difficulty, previews, shrineOffer);
 #if ENGINE_SOURCE
             if (definition.PopulateClientSaveData != null)
             {
@@ -1840,6 +1947,26 @@ internal static class NativeRunModes
             case RunWriteKind.SelectClass:
             case RunWriteKind.SelectTreasure:
                 UpdateSelection(definition, difficulty, run, engine.Admission, write);
+                break;
+            case RunWriteKind.ChooseShrine:
+                if (definition.Client.MustPickShrine && (run == null || run.Status != RunStatus.Active))
+                {
+                    long seed = PendingSeed(definition, difficulty);
+                    var (lastPlayed, lastLostTo) = profile.RunShrineMemory(definition, difficulty);
+                    var offer = engine.OfferShrines(seed, lastPlayed, lastLostTo);
+                    if (write.Index >= 0 && write.Index < offer.Count)
+                    {
+                        string shrineId = offer[write.Index];
+                        profile.StartShrineRun(engine, shrineId, seed);
+                        pendingSeeds.Remove((definition.Id, difficulty));
+#if !SOLOSTONE_RELEASE
+                        stagedMatchSeeds.Remove((definition.Id, difficulty));
+                        lastMatchSeeds.Remove((definition.Id, difficulty));
+#endif
+                        RefreshSaveKey((GameSaveKeyId)definition.ServerKeyFor(difficulty));
+                        Trace("shrine chosen " + definition.Id + " shrine=" + shrineId + " seed=" + seed);
+                    }
+                }
                 break;
             case RunWriteKind.ChooseLoot:
             case RunWriteKind.ChooseTreasure:
@@ -1985,6 +2112,18 @@ internal static class NativeRunModes
             request.Has("tavern") && request.Integer("tavern") == 1,
             (chapter, progress, treasures, checkpoint, cleared) =>
             {
+                if (definition.Client.MustPickShrine)
+                {
+                    string shrineId = Read("shrine");
+                    if (string.IsNullOrEmpty(shrineId))
+                    {
+                        string requestedHero = Read("hero");
+                        shrineId = definition.Shrines.FirstOrDefault(s => engine.Admission.Shrines.Contains(s.Id)
+                            && (requestedHero == null || s.Hero == requestedHero))?.Id
+                            ?? throw new InvalidOperationException("No admitted Shrine available.");
+                    }
+                    return engine.StartWithShrine(shrineId, seed, treasures);
+                }
                 string heroId = Read("hero");
                 string power = Read("heroPower"), deck = Read("starterDeck"), treasure = Read("signatureTreasure");
                 bool hasLoadout = power != null || deck != null || treasure != null;
@@ -2101,7 +2240,18 @@ internal static class NativeRunModes
                 node["isRunActive"] = NativePackTestUi.Field(display, "m_isRunActive");
             }
         }
-        if (run == null) { node["status"] = "none"; return node; }
+        if (run == null)
+        {
+            node["status"] = "none";
+            if (definition.Client.MustPickShrine && IsVisible(definition))
+            {
+                if (testEngine == null || testEngine.Definition != definition || testEngine.Difficulty != difficulty)
+                    testEngine = EngineFor(definition, difficulty);
+                var (lastPlayed, lastLostTo) = profile.RunShrineMemory(definition, difficulty);
+                node["shrineOffer"] = List(testEngine.OfferShrines(PendingSeed(definition, difficulty), lastPlayed, lastLostTo));
+            }
+            return node;
+        }
         if (testEngine == null || testEngine.Definition != definition || testEngine.Difficulty != difficulty) testEngine = EngineFor(definition, difficulty);
         node["status"] = run.Status.ToString();
         node["class"] = run.Class;
@@ -2115,6 +2265,7 @@ internal static class NativeRunModes
         node["nextBoss"] = run.NextBoss == null ? null : TestCardName(definition.Boss(run.NextBoss).Hero) + " (" + run.NextBoss + ")";
         node["chapterId"] = run.ChapterId;
         node["hero"] = run.Hero;
+        node["selectedShrineId"] = run.SelectedShrineId;
         node["starterDeckId"] = run.StarterDeckId;
         node["selectedHeroPowerId"] = run.SelectedHeroPowerId;
         node["currentHeroPowerId"] = run.CurrentHeroPowerId;

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../data/adventure/TombsResources.props" />
+  <Import Project="../data/adventure/RumbleResources.props" />
   <Import Project="../data/packs/FairPackResources.props" />
   <PropertyGroup Condition="'$(MacClient)' == 'true'"><DefineConstants>$(DefineConstants);SOLOSTONE_MACOS</DefineConstants></PropertyGroup>
   <PropertyGroup>

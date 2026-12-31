@@ -119,6 +119,8 @@ namespace SabberStoneCore.Actions
                 // The tracked co-op boss is never bounced (he could then be discarded or milled away from his fight).
                 if (CoopRules.IsTrackedBoss(c?.Game, minion))
                     return false;
+                if (ShrineRules.InterceptRemovalOrControl(minion))
+                    return false;
                 var fromZone = minion.Zone?.Type ?? Zone.INVALID;
                 if (fromZone == Zone.PLAY && c.HandZone.IsFull)
                 {
@@ -145,8 +147,9 @@ namespace SabberStoneCore.Actions
         internal static bool ReturnToOtherHand(Controller receiver, Minion minion, IEntity source)
         {
             var owner = minion.Controller;
-            if (owner == receiver || minion.Zone != owner.BoardZone || receiver.HandZone.IsFull
-                || CoopRules.IsTrackedBoss(receiver.Game, minion)) return false;
+            if (owner == receiver || minion.Zone != owner.BoardZone) return false;
+            if (ShrineRules.InterceptRemovalOrControl(minion)) return false;
+            if (receiver.HandZone.IsFull || CoopRules.IsTrackedBoss(receiver.Game, minion)) return false;
             DarkGifts.RemoveForBackwardMove(minion, Zone.PLAY, Zone.HAND);
             if (!RemoveFromZone(owner, minion)) return false;
             minion.Reset();
@@ -417,7 +420,8 @@ namespace SabberStoneCore.Actions
 			=> delegate (Controller c, Card card, Minion oldMinion)
 			{
 				if (oldMinion?.Zone?.Type != Zone.PLAY || card.Type == CardType.LOCATION
-                    || CoopRules.LockedOnBoard(c.Game, oldMinion))
+                    || CoopRules.LockedOnBoard(c.Game, oldMinion)
+                    || ShrineRules.IsShrine(oldMinion))
 					return false;
 
 				TransformRules.Intercept(oldMinion, card, out card);
@@ -543,7 +547,7 @@ namespace SabberStoneCore.Actions
             Minion dormantCopy = null, bool resetHeldState = false, bool intercept = true)
 			{
                 // The tracked co-op boss keeps his card (Hex, Polymorph, Devolve): another body would drop his boss rules.
-                if (CoopRules.LockedOnBoard(c.Game, p)) return p;
+                if (CoopRules.LockedOnBoard(c.Game, p) || ShrineRules.IsShrine(p)) return p;
                 newCard = c.Game.MatchCard(newCard);
                 if (intercept) TransformRules.Intercept(p as Minion, newCard, out newCard);
                 if (newCard == null) return p;

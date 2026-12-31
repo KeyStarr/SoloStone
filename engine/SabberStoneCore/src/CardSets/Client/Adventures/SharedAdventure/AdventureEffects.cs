@@ -193,6 +193,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.SharedAdventure
         internal static bool MoveToDeck(Controller c, IEntity source, IPlayable p)
         {
             if (p.Zone?.Type == Zone.DECK) return false;
+            if (ShrineRules.InterceptRemovalOrControl(p)) return false;
             if (p.Zone?.Type == Zone.GRAVEYARD)
             {
                 if (!c.DeckZone.IsFull) Generic.ShuffleIntoDeck(c, source, NewFromGraveyard(c, p));

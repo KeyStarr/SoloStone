@@ -344,8 +344,8 @@ namespace SabberStoneCore.Actions
                         else
                         {
                             hero.ActivateTask(PowerActivation.POWER, target, chooseOne);
-                            // check if [LOE_077] Brann Bronzebeard aura is active
-                            if (c.ExtraBattlecry)
+                            // check if [LOE_077] Brann Bronzebeard / [TRLA_154] Tribute from the Tides aura is active
+                            for (int extra = 0; extra < c.ExtraBattlecryCount && game.State != State.COMPLETE; extra++)
                             {
                                 hero.ActivateTask(PowerActivation.POWER, target);
                             }
@@ -616,7 +616,7 @@ namespace SabberStoneCore.Actions
                         if (isOpu)
                         {
                             // Opu's Combo is an additional effect, not the legacy replacement branch.
-                            int repeats = shudderblock ? 3 : (DarkGifts.DoublesBattlecry(minion) || c.ExtraBattlecry ? 2 : 1);
+                            int repeats = shudderblock ? 3 : Math.Max(DarkGifts.DoublesBattlecry(minion) ? 2 : 1, 1 + c.ExtraBattlecryCount);
                             for (int i = 0; i < repeats && game.State != State.COMPLETE; i++)
                             {
                                 minion.ActivateTask(PowerActivation.POWER, target);
@@ -670,8 +670,11 @@ namespace SabberStoneCore.Actions
                             else
                                 minion.ActivateTask(PowerActivation.POWER, target, chooseOne);
 
-                            // check if [LOE_077] Brann Bronzebeard aura is active
-                            if ((c.ExtraBattlecry || CardSets.Client.Sets.MugZee.DoubleBattlecry(minion)) && minion.HasBattleCry)
+                            // check if [LOE_077] Brann Bronzebeard / [TRLA_154] Tribute from the Tides aura is active
+                            int extraBattlecries = minion.HasBattleCry
+                                ? Math.Max(c.ExtraBattlecryCount, CardSets.Client.Sets.MugZee.DoubleBattlecry(minion) ? 1 : 0)
+                                : 0;
+                            for (int extra = 0; extra < extraBattlecries && game.State != State.COMPLETE; extra++)
                             {
                                 minion.ActivateTask(PowerActivation.POWER, target, chooseOne);
                             }
@@ -967,8 +970,9 @@ namespace SabberStoneCore.Actions
                         {
                             weapon.ActivateTask(activation, target, chooseOne);
                             // An extra Battlecry repeats the base power only; the Combo replacement is never doubled.
-                            if (activation == PowerActivation.POWER && c.ExtraBattlecry && weapon.Card[GameTag.BATTLECRY] == 1)
-                                weapon.ActivateTask(PowerActivation.POWER, target, chooseOne);
+                            if (activation == PowerActivation.POWER && weapon.Card[GameTag.BATTLECRY] == 1)
+                                for (int extra = 0; extra < c.ExtraBattlecryCount && game.State != State.COMPLETE; extra++)
+                                    weapon.ActivateTask(PowerActivation.POWER, target, chooseOne);
                             game.ProcessTasks();
                         }
                     }

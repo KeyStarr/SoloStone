@@ -1347,6 +1347,7 @@ namespace SabberStoneCore.Model
 
 			//Game.TaskQueue.StartEvent();
 			Actions.DormantRules.TickControllerStart(CurrentPlayer);
+			Actions.ShrineRules.TickControllerStart(CurrentPlayer);
 			foreach (Minion minion in CurrentPlayer.BoardZone.GetSpan())
                 if (!Actions.DormantRules.HasState(minion)) minion.TickDormant();
 			TriggerManager.OnTurnStartTrigger(CurrentPlayer);
@@ -1719,10 +1720,11 @@ namespace SabberStoneCore.Model
 		public void GraveYard()
 		{
 			MarkMinionsWithNoHealth();
-			CreateDeaths();
+			List<Minion> ignoredShrines = null;
+			CreateDeaths(ref ignoredShrines);
 		}
 
-		private void CreateDeaths()
+		private void CreateDeaths(ref List<Minion> deadShrines)
 		{
             using var resolution = Resolution.Enter(ResolutionKind.DeathCreation);
             foreach (Minion minion in DeadMinions) minion.SettleDamageWound();
@@ -1737,7 +1739,7 @@ namespace SabberStoneCore.Model
 
 			if (this[Actions.CombatRules.PreparationDepth] > 0 && (DeadBoardObjects.Count > 0 || DeadMinions.Count > 0))
                 this[Actions.CombatRules.DeathPasses]++;
-            if (DeadBoardObjects.Count > 0) ResolveMixedBoardDeaths();
+            if (DeadBoardObjects.Count > 0) ResolveMixedBoardDeaths(ref deadShrines);
 
 			if (DeadMinions.Count > 0)
 			{
@@ -1749,7 +1751,7 @@ namespace SabberStoneCore.Model
 					minion.LastBoardPosition = minion.ZonePosition;
 				var deathCosts = DeadMinions.ToDictionary(m => m.Id, m => m.Cost);
 				foreach (Minion minion in DeadMinions)
-					ProcessDeadMinion(minion, deathCosts[minion.Id]);
+					ProcessDeadMinion(minion, deathCosts[minion.Id], ref deadShrines);
 
 				if (History)
 					PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
@@ -1760,7 +1762,7 @@ namespace SabberStoneCore.Model
             CheckDeadHeroes();
 		}
 
-		private void ProcessDeadMinion(Minion minion, int deathCost)
+		private void ProcessDeadMinion(Minion minion, int deathCost, ref List<Minion> deadShrines)
 		{
 			Log(LogLevel.INFO, BlockType.PLAY, "Game", !Logging ? "" : $"{minion} is Dead! Graveyard say 'Hello'!");
 			Actions.CorpseRules.RecordDeath(minion);
@@ -1783,6 +1785,8 @@ namespace SabberStoneCore.Model
 			NumMinionsKilledThisTurn++;
 			if (reborn)
 				_rebornMinions.Add(minion);
+			if (Actions.ShrineRules.IsShrine(minion))
+				(deadShrines ??= new List<Minion>()).Add(minion);
 		}
 
 		private (Minion[] Reborns, Dictionary<int, DarkGifts.Rebirth> DarkGifts) TakePendingReborns()
@@ -1945,9 +1949,11 @@ namespace SabberStoneCore.Model
 					? Auras.Where(aura => aura.Owner.Zone?.Type == Enums.Zone.PLAY
 						|| aura.Owner == Player1.Hero.Weapon || aura.Owner == Player2.Hero.Weapon).ToArray()
 					: Array.Empty<IAura>();
-				CreateDeaths();
-				// Detach this Death Phase's Reborn and Dark Gift state before Deathrattles can run nested cleanups.
+				List<Minion> deadShrines = null;
+				CreateDeaths(ref deadShrines);
+				// Detach this Death Phase's Reborn, Shrine respawn and Dark Gift state before Deathrattles can run nested cleanups.
 				var (pendingReborns, pendingDarkGifts) = TakePendingReborns();
+				var pendingShrines = deadShrines == null || deadShrines.Count == 0 ? Array.Empty<Minion>() : deadShrines.ToArray();
 				// Flush only owners that left play; live auras keep their normal update timing.
 				var removedAuras = playAuras.Where(aura => (aura.Owner is Weapon
 					? aura.Owner != aura.Owner.Controller.Hero.Weapon
@@ -1964,6 +1970,7 @@ namespace SabberStoneCore.Model
                     // sibling, whichever board clear created the deaths (Poison Seeds and Twisting Nether alike).
                     DrainTasks(true); // Death Resolution Phase
 				ResolveReborns(pendingReborns, pendingDarkGifts);
+				Actions.ShrineRules.ResolveRespawns(this, pendingShrines);
 				// The Death Phase ends: its Deathrattle and Reborn summons resolve before the next Death Creation Step.
 				if (SummonedMinions.Count != 0)
 				{

@@ -49,7 +49,7 @@ public sealed class RunState
     public RunStatus Status;
     public List<RunDeckSlot> DeckSlots = new List<RunDeckSlot>();
     public int NextDeckSlotId = 1;
-    public string StarterDeckId, SelectedHeroPowerId, CurrentHeroPowerId, SignatureTreasureId;
+    public string StarterDeckId, SelectedHeroPowerId, CurrentHeroPowerId, SignatureTreasureId, SelectedShrineId;
     public int StartingHealthBonus, NextBossBonusMana, NextBossExtraDraws, PendingBossDamage;
     public string PendingTavernId;
     public bool TavernFromEscape;
@@ -98,7 +98,7 @@ public sealed class RunState
         DeckSlots = this.DeckSlots.Select(slot => slot.Copy()).ToList(),
         NextDeckSlotId = this.NextDeckSlotId, StarterDeckId = this.StarterDeckId,
         SelectedHeroPowerId = this.SelectedHeroPowerId, CurrentHeroPowerId = this.CurrentHeroPowerId,
-        SignatureTreasureId = this.SignatureTreasureId, StartingHealthBonus = this.StartingHealthBonus,
+        SignatureTreasureId = this.SignatureTreasureId, SelectedShrineId = this.SelectedShrineId, StartingHealthBonus = this.StartingHealthBonus,
         NextBossBonusMana = this.NextBossBonusMana, NextBossExtraDraws = this.NextBossExtraDraws,
         PendingBossDamage = this.PendingBossDamage, PendingTavernId = this.PendingTavernId,
         TavernFromEscape = this.TavernFromEscape,

@@ -132,7 +132,8 @@ namespace SabberStoneCore.Loader
 			= (c, card) => c.Hero.Weapon != null;
 
 		public static readonly AvailabilityPredicate ReqFriendlyMinionDiedThisGame
-			= (c, card) => c.Game.HistoryFacts.Query.Deaths().Any(death => death.ControllerId == c.Id);
+			= (c, card) => c.Game.HistoryFacts.Query.Deaths().Any(death => death.ControllerId == c.Id
+				&& (!death.DefinitionKnown || !Actions.ShrineRules.IsShrineCard(death.Definition.ReadDefinition())));
 
 		public static AvailabilityPredicate ReqFriendlyMinionOfRaceDiedThisTurn(Race race)
 		{

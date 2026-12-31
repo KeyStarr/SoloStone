@@ -41,6 +41,14 @@ if (args.Contains("--blackrock-crash-only")) { BlackrockCrashProof.Run(); return
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
 if (args.Contains("--uldum")) { UldumProof.Run(); return; }
+if (args.Contains("--rumble-run"))
+{
+    RumbleRunShrineRulesProof.Run();
+    RumbleRunShrinesProof.Run();
+    RumbleRunTeammatesProof.Run();
+    RumbleRunUpgradesProof.Run();
+    return;
+}
 if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
 if (args.Contains("--wild-greatest-hits")) { WildGreatestHitsProof.Run(); return; }
 if (args.Contains("--stormwind-low-risk-only")) { StormwindLowRiskProof.Run(); return; }
@@ -621,6 +629,10 @@ proofs.AddRange(new (string Name, int Weight, Action Run)[]
     ("MammothIccLoot", 10, MammothIccLootProof.Run),
     ("RavenGilBot", 10, RavenGilBotProof.Run),
     ("RavenTrlDal", 10, RavenTrlDalProof.Run),
+    ("RumbleRunShrineRules", 5, RumbleRunShrineRulesProof.Run),
+    ("RumbleRunShrines", 5, RumbleRunShrinesProof.Run),
+    ("RumbleRunTeammates", 5, RumbleRunTeammatesProof.Run),
+    ("RumbleRunUpgrades", 5, RumbleRunUpgradesProof.Run),
     ("QuestLifecycle", 10, QuestLifecycleProof.Run),
     ("QuestOpening", 5, QuestOpeningProof.Run),
     ("QuestSnapshot", 5, QuestSnapshotProof.Run),

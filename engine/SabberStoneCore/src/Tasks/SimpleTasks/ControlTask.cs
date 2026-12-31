@@ -44,6 +44,9 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				if (p is BoardObject || p.Zone.Type != Zone.PLAY)
 					continue; //return;
 
+				if (SabberStoneCore.Actions.ShrineRules.InterceptRemovalOrControl(p))
+					continue;
+
 				if (!Opposite && controller.BoardZone.IsFull || Opposite && controller.Opponent.BoardZone.IsFull)
 				{
 					p.Destroy();

@@ -360,6 +360,32 @@ public sealed partial class LocalProfile
     // Test seam for deterministic run-duration checks (e.g. Blackrock Crash timed feats).
     internal static Func<DateTimeOffset> RunClock = () => DateTimeOffset.UtcNow;
 
+    internal (string LastPlayed, string LastLostTo) RunShrineMemory(RunDefinition definition, RunDifficulty difficulty = RunDifficulty.Normal)
+    {
+        var slot = VisibleSlot(definition, difficulty);
+        return (slot?.LastPlayedShrineId, slot?.LastLostToShrineId);
+    }
+
+    internal IReadOnlyList<string> ClearedRunShrines(RunDefinition definition, RunDifficulty difficulty = RunDifficulty.Normal) =>
+        VisibleSlot(definition, difficulty)?.ClearedShrines.ToList() ?? new List<string>();
+
+    internal RunState StartShrineRun(RunEngine engine, string shrineId, long seed) => CommitChange(next =>
+    {
+        RequireIdle(next);
+        RunDefinition definition = engine.Definition;
+        LocalRunSlot slot = Slot(next, definition, true, engine.Difficulty);
+#if !SOLOSTONE_RELEASE
+        slot.ChapterProgress.RemoveAll(row => row.ChapterId == TestBossHealth);
+#endif
+        RunState current = Usable(definition, slot);
+        if (current?.Status == RunStatus.Active) throw new InvalidOperationException("A run of " + definition.Id + " is already active.");
+        RunState state = engine.StartWithShrine(shrineId, seed, slot.UnlockedTreasures);
+        state.StartedUnixSeconds = RunClock().ToUnixTimeSeconds();
+        MarkDebugRun(engine, state);
+        slot.Run = ToRecord(state);
+        return state;
+    });
+
     // A new run. Refused while a ladder match or a run fight is pending, or while this mode's run is still active.
     internal RunState StartRun(RunEngine engine, string cls, string hero, long seed, int? scenario = null, RunLoadout loadout = null, IReadOnlyList<string> starterDeck = null) => CommitChange(next =>
     {
@@ -712,6 +738,13 @@ public sealed partial class LocalProfile
                     }
                     wins.Runs++;
                     if (state.DebugRun) wins.DebugRuns++;
+                    if (!string.IsNullOrEmpty(state.SelectedShrineId))
+                    {
+                        if (!state.DebugRun && !slot.ClearedShrines.Contains(state.SelectedShrineId))
+                            slot.ClearedShrines.Add(state.SelectedShrineId);
+                        slot.LastPlayedShrineId = null;
+                        slot.LastLostToShrineId = null;
+                    }
                     if (!excludedChapter && engine.Definition.ChapterClearCounterId != null)
                         AddRunCounter(slot, state.Hero, engine.Definition.ChapterClearCounterId, 1, debug: state.DebugRun);
                     foreach (int back in engine.Definition.EarnedCardBacks(cls => slot.Wins.FirstOrDefault(w => w.Class == cls)?.Runs ?? 0))
@@ -722,6 +755,11 @@ public sealed partial class LocalProfile
                             next.OwnedCardBacks.Add(back);
                         }
                 }
+            }
+            if (bossFight && result == RunFightResult.Lost && state.Status == RunStatus.Lost && !string.IsNullOrEmpty(state.SelectedShrineId))
+            {
+                slot.LastPlayedShrineId = state.SelectedShrineId;
+                slot.LastLostToShrineId = engine.Definition.Boss(bossId)?.ShrineId;
             }
             if (engine.Definition.SimulatedOpponents && !state.DebugRun
                 && (result == RunFightResult.Won || result == RunFightResult.Lost))
@@ -899,7 +937,10 @@ public sealed partial class LocalProfile
             state.DebugRun = true;
     }
 
-    internal RunState RetireRun(RunEngine engine) => ChangeRun(engine, engine.Retire, true);
+    internal RunState RetireRun(RunEngine engine) => ChangeRun(engine, state =>
+    {
+        engine.Retire(state);
+    }, true, clearLostShrine: true);
     internal RunState MarkRunEndSeen(RunEngine engine) => ChangeRun(engine, engine.MarkRunEndSeen);
 
     // Card backs the mode granted that the client has not presented yet.
@@ -1045,7 +1086,7 @@ public sealed partial class LocalProfile
         return 0;
     });
 
-    private RunState ChangeRun(RunEngine engine, Action<RunState> change, bool payEndReward = false) => CommitChange(next =>
+    private RunState ChangeRun(RunEngine engine, Action<RunState> change, bool payEndReward = false, bool clearLostShrine = false) => CommitChange(next =>
     {
         LocalRunSlot slot = Slot(next, engine.Definition, false, engine.Difficulty);
         if (slot?.FightId != null || slot?.BonusFightId != null) throw new InvalidOperationException("A run fight is under way.");
@@ -1054,6 +1095,7 @@ public sealed partial class LocalProfile
         state.UnlockedTreasures = slot.UnlockedTreasures.ToList();
         change(state);
         slot.Run = ToRecord(state);
+        if (clearLostShrine) { slot.LastPlayedShrineId = null; slot.LastLostToShrineId = null; }
         if (payEndReward && state.Status != RunStatus.Active) PayRunReward(next, slot, state, engine.Definition);
         return state;
     });
@@ -1129,7 +1171,7 @@ public sealed partial class LocalProfile
         DeckSlots = run.DeckSlots.Select(slot => slot.Copy()).ToList(),
         NextDeckSlotId = run.NextDeckSlotId, StarterDeckId = run.StarterDeckId,
         SelectedHeroPowerId = run.SelectedHeroPowerId, CurrentHeroPowerId = run.CurrentHeroPowerId,
-        SignatureTreasureId = run.SignatureTreasureId, StartingHealthBonus = run.StartingHealthBonus,
+        SignatureTreasureId = run.SignatureTreasureId, SelectedShrineId = run.SelectedShrineId, StartingHealthBonus = run.StartingHealthBonus,
         NextBossBonusMana = run.NextBossBonusMana, NextBossExtraDraws = run.NextBossExtraDraws,
         PendingBossDamage = run.PendingBossDamage, PendingTavernId = run.PendingTavernId,
         TavernFromEscape = run.TavernFromEscape,
@@ -1155,7 +1197,7 @@ public sealed partial class LocalProfile
         DeckSlots = state.DeckSlots.Select(slot => slot.Copy()).ToList(),
         NextDeckSlotId = state.NextDeckSlotId, StarterDeckId = state.StarterDeckId,
         SelectedHeroPowerId = state.SelectedHeroPowerId, CurrentHeroPowerId = state.CurrentHeroPowerId,
-        SignatureTreasureId = state.SignatureTreasureId, StartingHealthBonus = state.StartingHealthBonus,
+        SignatureTreasureId = state.SignatureTreasureId, SelectedShrineId = state.SelectedShrineId, StartingHealthBonus = state.StartingHealthBonus,
         NextBossBonusMana = state.NextBossBonusMana, NextBossExtraDraws = state.NextBossExtraDraws,
         PendingBossDamage = state.PendingBossDamage, PendingTavernId = state.PendingTavernId,
         TavernFromEscape = state.TavernFromEscape,

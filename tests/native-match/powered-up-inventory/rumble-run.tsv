@@ -1,0 +1,182 @@
+id	class	reason	inventory	name
+TRLA_065p	N	hero power	legacy	Steady Throw
+TRLA_104	N	no conditional pre-play effect	legacy	Akali's Champion
+TRLA_104t	N	no conditional pre-play effect	legacy	Akali's Champion
+TRLA_105	N	no conditional pre-play effect	legacy	Shirvallah's Protection
+TRLA_105t	N	no conditional pre-play effect	legacy	Shirvallah's Protection
+TRLA_106	N	no conditional pre-play effect	legacy	Bottled Terror
+TRLA_106e	N	enchantment	legacy	Bottled Terror
+TRLA_106t	N	no conditional pre-play effect	legacy	Bottled Terror
+TRLA_107	N	no conditional pre-play effect	legacy	Tribal Shrine
+TRLA_107t	N	no conditional pre-play effect	legacy	Tribal Shrine
+TRLA_108	N	no conditional pre-play effect	legacy	Jan'alai's Mantle
+TRLA_108t	N	no conditional pre-play effect	legacy	Jan'alai's Mantle
+TRLA_109	N	no conditional pre-play effect	legacy	Krag'wa's Lure
+TRLA_109e	N	enchantment	legacy	Overcharged
+TRLA_109t	N	no conditional pre-play effect	legacy	Krag'wa's Lure
+TRLA_110	N	no conditional pre-play effect	legacy	Halazzi's Trap
+TRLA_110t	N	no conditional pre-play effect	legacy	Halazzi's Trap
+TRLA_112	N	no conditional pre-play effect	legacy	Gonk's Armament
+TRLA_112t	N	no conditional pre-play effect	legacy	Gonk's Armament
+TRLA_113	N	no conditional pre-play effect	legacy	Blood Pact
+TRLA_113e	N	enchantment	legacy	Blood Pact Player Enchantment
+TRLA_113t	N	no conditional pre-play effect	legacy	Blood Pact
+TRLA_114	N	no conditional pre-play effect	legacy	Bwonsamdi's Sanctum
+TRLA_114e	N	enchantment	legacy	Bwonsamdi's Sanctum Player Enchant
+TRLA_114t	N	no conditional pre-play effect	legacy	Bwonsamdi's Sanctum
+TRLA_115	N	no conditional pre-play effect	legacy	Gonk's Mark
+TRLA_115e	N	enchantment	legacy	Gonk's Mark
+TRLA_115t	N	no conditional pre-play effect	legacy	Gonk's Mark
+TRLA_116	N	no conditional pre-play effect	legacy	Bonds of Balance
+TRLA_116e	N	enchantment	legacy	Gonk's Bond
+TRLA_116t	N	no conditional pre-play effect	legacy	Bonds of Balance
+TRLA_121	N	no conditional pre-play effect	legacy	Water Spirit
+TRLA_122	N	no conditional pre-play effect	legacy	Direhorn Stomper
+TRLA_123	N	no conditional pre-play effect	legacy	Succoring Skyscreamer
+TRLA_124	N	no conditional pre-play effect	legacy	Zandalari Striker
+TRLA_124e	N	enchantment	legacy	Empowered
+TRLA_125	N	no conditional pre-play effect	legacy	The Fan Favorite
+TRLA_125e	N	enchantment	legacy	The Fan Favorite
+TRLA_127	N	no conditional pre-play effect	legacy	Astral Raptor
+TRLA_128	N	no conditional pre-play effect	legacy	Jan'alai's Flame
+TRLA_128e	N	enchantment	legacy	Jan'alai's Flame Player Enchant
+TRLA_128t	N	no conditional pre-play effect	legacy	Jan'alai's Flame
+TRLA_129	N	no conditional pre-play effect	legacy	Jan'alai's Progeny
+TRLA_129s	N	no conditional pre-play effect	legacy	Frostfire
+TRLA_129t	N	no conditional pre-play effect	legacy	Jan'alai's Progeny
+TRLA_130	N	no conditional pre-play effect	legacy	Razzle Dazzler
+TRLA_131	N	no conditional pre-play effect	legacy	Glyph Guardian
+TRLA_131e	N	enchantment	legacy	Empowered Glyph
+TRLA_132	N	no conditional pre-play effect	legacy	Frostweaver
+TRLA_133	N	no conditional pre-play effect	legacy	Fireslinger
+TRLA_134	N	no conditional pre-play effect	legacy	Showstopping Conjurer
+TRLA_135	N	no conditional pre-play effect	legacy	Fan of Flames
+TRLA_137	N	no conditional pre-play effect	legacy	Shirvallah's Vengeance
+TRLA_137t	N	no conditional pre-play effect	legacy	Shirvallah's Vengeance
+TRLA_138	N	no conditional pre-play effect	legacy	Shirvallah's Grace
+TRLA_138t	N	no conditional pre-play effect	legacy	Shirvallah's Grace
+TRLA_139	N	no conditional pre-play effect	legacy	Parading Marshal
+TRLA_140	N	no conditional pre-play effect	legacy	Blessed One
+TRLA_141	N	no conditional pre-play effect	legacy	Lightchucker
+TRLA_142	N	no conditional pre-play effect	legacy	The Walking Fort
+TRLA_143	N	no conditional pre-play effect	legacy	Gloryseeker
+TRLA_144	N	no conditional pre-play effect	legacy	Exactor of Justice
+TRLA_146	N	no conditional pre-play effect	legacy	Bwonsamdi's Tome
+TRLA_146t	N	no conditional pre-play effect	legacy	Bwonsamdi's Tome
+TRLA_147	N	no conditional pre-play effect	legacy	Bwonsamdi's Covenant
+TRLA_147e	N	enchantment	legacy	Bwonsamdi's Covenant
+TRLA_147t	N	no conditional pre-play effect	legacy	Bwonsamdi's Covenant
+TRLA_148	N	no conditional pre-play effect	legacy	Weaponized Zombie
+TRLA_148e	N	enchantment	legacy	Repurposed Steel
+TRLA_149	N	no conditional pre-play effect	legacy	Ghastcoiler
+TRLA_150	N	no conditional pre-play effect	legacy	Bloodwash Medic
+TRLA_151	N	no conditional pre-play effect	legacy	Bwonsamdi's Keeper
+TRLA_152	N	no conditional pre-play effect	legacy	Soulsapper
+TRLA_153	N	no conditional pre-play effect	legacy	Conjuring Attendant
+TRLA_153e	N	enchantment	legacy	Attentive Conjuring
+TRLA_154	N	no conditional pre-play effect	legacy	Tribute from the Tides
+TRLA_154t	N	no conditional pre-play effect	legacy	Tribute from the Tides
+TRLA_155	N	no conditional pre-play effect	legacy	Krag'wa's Grace
+TRLA_155t	N	no conditional pre-play effect	legacy	Krag'wa's Grace
+TRLA_156	N	no conditional pre-play effect	legacy	Deepsea Diver
+TRLA_157	N	no conditional pre-play effect	legacy	Leap Frog
+TRLA_158	N	no conditional pre-play effect	legacy	Overcharged Totem
+TRLA_159	G	Overloaded mana crystals	existing	Croak Jouster
+TRLA_160	N	no conditional pre-play effect	legacy	Naga Tonguelasher
+TRLA_161	N	no conditional pre-play effect	legacy	War Heralder
+TRLA_162	N	no conditional pre-play effect	legacy	Halazzi's Hunt
+TRLA_162e	N	enchantment	legacy	Halazzi's Hunt
+TRLA_162e2	N	enchantment	legacy	Halazzi's Hunt Enchantment
+TRLA_162t	N	no conditional pre-play effect	legacy	Halazzi's Hunt
+TRLA_163	N	no conditional pre-play effect	legacy	Halazzi's Guise
+TRLA_163e	N	enchantment	legacy	Halazzi's Haste
+TRLA_163e3	N	enchantment	legacy	Halazzi's Protector
+TRLA_163e4	N	enchantment	legacy	Halazzi's Wrath
+TRLA_163t	N	no conditional pre-play effect	legacy	Halazzi's Guise
+TRLA_164	N	no conditional pre-play effect	legacy	Shadowmaw Panther
+TRLA_164e	N	enchantment	legacy	Panther's Lead
+TRLA_165	N	no conditional pre-play effect	legacy	Battlestarved Lynx
+TRLA_166	N	no conditional pre-play effect	legacy	Troll Harbinger
+TRLA_167	N	no conditional pre-play effect	legacy	Rabid Saurolisk
+TRLA_168	N	no conditional pre-play effect	legacy	Streetsmuggler
+TRLA_169	N	no conditional pre-play effect	legacy	Slamma Jamma
+TRLA_169e	N	enchantment	legacy	Slamm'd N Jamm'd
+TRLA_170	N	no conditional pre-play effect	legacy	Akali's War Drum
+TRLA_170t	N	no conditional pre-play effect	legacy	Akali's War Drum
+TRLA_171	N	no conditional pre-play effect	legacy	Akali's Horn
+TRLA_171e	N	enchantment	legacy	Fury of the Rhino
+TRLA_171t	N	no conditional pre-play effect	legacy	Akali's Horn
+TRLA_172	N	no conditional pre-play effect	legacy	Rallying Quilboar
+TRLA_172e	N	enchantment	legacy	Quilboar Rally
+TRLA_173	N	no conditional pre-play effect	legacy	Redcrest Rocker
+TRLA_174	N	no conditional pre-play effect	legacy	Ironhorn Drummer
+TRLA_174e	N	enchantment	legacy	Rocking Out
+TRLA_175	N	no conditional pre-play effect	legacy	Seasoned Pitbrawler
+TRLA_176	N	no conditional pre-play effect	legacy	Herald of Flame
+TRLA_176e	N	enchantment	legacy	Flamed
+TRLA_177	N	no conditional pre-play effect	legacy	Unbound Punisher
+TRLA_178	N	no conditional pre-play effect	legacy	Dark Reliquary
+TRLA_178t	N	no conditional pre-play effect	legacy	Dark Reliquary
+TRLA_179	N	no conditional pre-play effect	legacy	Hir'eek's Hunger
+TRLA_179t	N	no conditional pre-play effect	legacy	Hir'eek's Hunger
+TRLA_180	N	no conditional pre-play effect	legacy	Leering Bat
+TRLA_180e	N	enchantment	legacy	Leering
+TRLA_181	N	no conditional pre-play effect	legacy	Ravenous Familiar
+TRLA_182	N	no conditional pre-play effect	legacy	Vile Necrodoctor
+TRLA_183	N	no conditional pre-play effect	legacy	Warp Stalker
+TRLA_184	N	no conditional pre-play effect	legacy	Dark Diviner
+TRLA_185	N	no conditional pre-play effect	legacy	Blood Portal
+TRLA_186	N	no conditional pre-play effect	legacy	Treasure from Below
+TRLA_186t	N	no conditional pre-play effect	legacy	Treasure from Below
+TRLA_187	N	no conditional pre-play effect	legacy	Pirate's Mark
+TRLA_187t	N	no conditional pre-play effect	legacy	Pirate's Mark
+TRLA_188	N	no conditional pre-play effect	legacy	Pesky Rascal
+TRLA_189	G	Combo active	existing	Parrot Mascot
+TRLA_190	N	no conditional pre-play effect	legacy	Salty Looter
+TRLA_191	G	holding card that did not start in deck	existing	Sharktoothed Harpooner
+TRLA_192	N	no conditional pre-play effect	legacy	Lobstrok Tastetester
+TRLA_193	N	no conditional pre-play effect	legacy	Raging Contender
+TRLA_200h	N	hero identity	legacy	War Master Voone
+TRLA_201h	N	hero identity	legacy	Zentimo
+TRLA_202h	N	hero identity	legacy	Captain Hooktusk
+TRLA_203h	N	hero identity	legacy	High Priest Thekal
+TRLA_204h	N	hero identity	legacy	Zul'jin
+TRLA_205h	N	hero identity	legacy	Wardruid Loti
+TRLA_206h	N	hero identity	legacy	High Priestess Jeklik
+TRLA_207h	N	hero identity	legacy	Hex Lord Malacrass
+TRLA_208h	N	hero identity	legacy	Princess Talanji
+TRLA_209h	N	hero identity	legacy	Rikkar
+TRLA_209h_Druid	N	hero identity	legacy	Rikkar
+TRLA_209h_Hunter	N	hero identity	legacy	Rikkar
+TRLA_209h_Mage	N	hero identity	legacy	Rikkar
+TRLA_209h_Paladin	N	hero identity	legacy	Rikkar
+TRLA_209h_Priest	N	hero identity	legacy	Rikkar
+TRLA_209h_Rogue	N	hero identity	legacy	Rikkar
+TRLA_209h_Shaman	N	hero identity	legacy	Rikkar
+TRLA_209h_Warlock	N	hero identity	legacy	Rikkar
+TRLA_209h_Warrior	N	hero identity	legacy	Rikkar
+TRLA_801	N	no conditional pre-play effect	legacy	Sacred Ritual
+TRLA_801e	N	enchantment	legacy	Sacred
+TRLA_801e2	N	enchantment	legacy	Sacred Ritual Player Enchant
+TRLA_802	N	no conditional pre-play effect	legacy	Favor of the Gods
+TRLA_802e	N	enchantment	legacy	Favored
+TRLA_802e2	N	enchantment	legacy	Favor of the Gods Player Enchant
+TRLA_803	N	no conditional pre-play effect	legacy	Fortified Spirit
+TRLA_803e	N	enchantment	legacy	Fortified
+TRLA_803e2	N	enchantment	legacy	Fortified Spirit Player Enchant
+TRLA_804	N	no conditional pre-play effect	legacy	Everlasting Devotion
+TRLA_805	N	no conditional pre-play effect	legacy	Pact with the Loa
+TRLA_805e	N	enchantment	legacy	Pact with the Loa Player Enchant
+TRLA_806	N	no conditional pre-play effect	legacy	Wrath of the Loas
+TRLA_806e	N	enchantment	legacy	Wrath of the Loa Player Enchant
+TRLA_806e2	N	enchantment	legacy	Wrath of the Loas
+TRLA_807	N	no conditional pre-play effect	legacy	Boon Reaper
+TRLA_807e	N	enchantment	legacy	Boon Reaper Player Enchant
+TRLA_807e2	N	enchantment	legacy	Boon Reaper
+TRLA_808	N	no conditional pre-play effect	legacy	Roaring Edifice
+TRLA_808e	N	enchantment	legacy	Roaring Edifice Player Enchant
+TRLA_808e2	N	enchantment	legacy	Roaring Edifice
+TRLA_809	N	no conditional pre-play effect	legacy	Windfall Blessing
+TRLA_809e	N	enchantment	legacy	Windfall Blessing Player Enchant
+TRLA_809e2	N	enchantment	legacy	Windfall Glyph
+TRLA_809e3	N	enchantment	legacy	Windfall Blessing

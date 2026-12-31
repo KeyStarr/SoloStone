@@ -40,6 +40,13 @@ namespace SabberStoneCore.Enchants
 		internal static int? EffectIndexFor(Model.Card card) =>
 			card != null && CardEffectIndices.TryGetValue(card.AssetId, out int idx) ? idx : (int?)null;
 
+		private static readonly ConcurrentDictionary<int, int> CardTriggerEffectIndices = new ConcurrentDictionary<int, int>();
+
+		internal static void RegisterTriggerEffectIndex(int dbfId, int effectIndex) => CardTriggerEffectIndices[dbfId] = effectIndex;
+
+		internal static int? TriggerEffectIndexFor(Model.Card card) =>
+			card != null && CardTriggerEffectIndices.TryGetValue(card.AssetId, out int idx) ? idx : (int?)null;
+
 		public LocationActivation LocationActivation { get; set; }
         public LocationTargetKind BattlecryLocationTarget { get; set; }
 

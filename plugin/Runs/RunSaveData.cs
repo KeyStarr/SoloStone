@@ -9,7 +9,7 @@ public sealed class RunClassWinCount
 }
 
 // What the client wrote to the run mode's server save key, as a run operation.
-public enum RunWriteKind { Ignore, ChooseLoot, ChooseTreasure, RunEndSeen, Retire, SelectHeroPower, SelectDeck, SelectMission, SelectClass, SelectTreasure }
+public enum RunWriteKind { Ignore, ChooseLoot, ChooseTreasure, ChooseShrine, RunEndSeen, Retire, SelectHeroPower, SelectDeck, SelectMission, SelectClass, SelectTreasure }
 
 public sealed class RunWrite
 {
@@ -69,8 +69,8 @@ public static class AdventureMissionRules
 public static class RunSaveData
 {
     public const int BossesDefeated = 13, DeckCardList = 14, DeckClass = 15, BossesFoughtList = 18, NextBossFight = 19,
-        LootOptionA = 23, LootOptionB = 24, LootOptionC = 25, TreasureOption = 26, IsRunActive = 81, BossLostTo = 100,
-        ChosenLoot = 101, ChosenTreasure = 102, NextBossHealth = 123, HeroHealth = 130, SeenRunComplete = 168,
+        LootOptionA = 23, LootOptionB = 24, LootOptionC = 25, TreasureOption = 26, ShrineOptions = 247, IsRunActive = 81, BossLostTo = 100,
+        ChosenLoot = 101, ChosenTreasure = 102, ChosenShrine = 241, NextBossHealth = 123, HeroHealth = 130, SeenRunComplete = 168,
         HeroId = 155, HeroPowerId = 156, FirstTavern = 227, SecondTavern = 228, TotalBossWins = 248, TotalRunWins = 249, ScenarioOverride = 266,
         PowerWingWins = 299, DeckWingWins = 304, HeroWingWins = 309, EnchantSlots = 368, Enchantments = 369,
         Food = 370, ScenarioId = 375, CurrentHeroPower = 376, FinalBossHealth = 439,
@@ -91,9 +91,9 @@ public static class RunSaveData
 
     // Every subkey this projection owns, so a value it no longer sends is cleared, never left stale in the client.
     public static IEnumerable<int> Owned() => new[] { BossesDefeated, DeckCardList, DeckClass, BossesFoughtList, NextBossFight,
-        LootOptionA, LootOptionB, LootOptionC, TreasureOption, IsRunActive, BossLostTo, ChosenLoot, ChosenTreasure, NextBossHealth,
+        LootOptionA, LootOptionB, LootOptionC, TreasureOption, ShrineOptions, IsRunActive, BossLostTo, ChosenLoot, ChosenTreasure, ChosenShrine, NextBossHealth,
         HeroHealth, SeenRunComplete, ScenarioId, HeroCardDbId, IsRunRetired, HeroId, HeroPowerId, FirstTavern, SecondTavern,
-        ScenarioOverride, EnchantSlots, Enchantments, Food, CurrentHeroPower, FinalBossHealth }
+        TotalBossWins, TotalRunWins, ScenarioOverride, EnchantSlots, Enchantments, Food, CurrentHeroPower, FinalBossHealth }
         .Concat(ClearKeys.SelectMany(key => Enumerable.Range(key, 5))).Concat(ClassWinSubkeys.Values.SelectMany(v => v));
 
     // run: the stored run, or null before the first. previewFirstBoss: the upcoming Round 1 boss to display on the pre-run
@@ -101,14 +101,14 @@ public static class RunSaveData
     // health: a hero card's Health.
     public static IReadOnlyDictionary<int, long[]> Project(RunDefinition definition, RunState run, IEnumerable<RunClassWinCount> wins,
         int playerHealth, Func<string, int> dbf, Func<string, int> classId, Func<string, int> health, string previewFirstBoss = null, IEnumerable<LocalRunChapterProgress> progress = null,
-        RunDifficulty difficulty = RunDifficulty.Normal, IReadOnlyList<string> chapterPreviews = null)
+        RunDifficulty difficulty = RunDifficulty.Normal, IReadOnlyList<string> chapterPreviews = null, IReadOnlyList<string> shrineOffer = null)
     {
         var values = Owned().ToDictionary(subkey => subkey, subkey => new long[0]);
         if (!definition.Enabled) return values;
         long[] Ids(IEnumerable<string> cards) => cards.Select(id => (long)dbf(id)).ToArray();
         long[] Heroes(IEnumerable<string> bosses) => Ids(bosses.Select(id => definition.Boss(id).Hero));
         var classWins = (wins ?? Enumerable.Empty<RunClassWinCount>()).ToList();
-        if (definition.UsesClientLoadouts)
+        if (definition.UsesClientLoadouts || definition.Client.MustPickShrine)
         {
             values[TotalBossWins] = new long[] { classWins.Sum(win => (long)win.Bosses) };
             values[TotalRunWins] = new long[] { classWins.Sum(win => (long)win.Runs) };
@@ -152,8 +152,11 @@ public static class RunSaveData
         values[IsRunRetired] = new long[] { 0 };
         values[ChosenLoot] = new long[] { 0 };
         values[ChosenTreasure] = new long[] { 0 };
+        values[ChosenShrine] = new long[] { 0 };
         if (run == null)
         {
+            if (definition.Client.MustPickShrine && shrineOffer != null && shrineOffer.Count > 0)
+                values[ShrineOptions] = Ids(shrineOffer);
             if (definition.Client.SkipHeroSelect && definition.Classes.Count == 1 && definition.Classes[0].Hero != null)
             {
                 RunClassStart start = definition.Classes[0];
@@ -191,9 +194,12 @@ public static class RunSaveData
             .OrderBy(tavern => tavern.AfterRound).Take(2).ToArray() ?? Array.Empty<RunTavern>();
         for (int i = 0; i < chapterTaverns.Length; i++)
             values[i == 0 ? FirstTavern : SecondTavern] = new long[] { run.CompletedTavernIds.Contains(chapterTaverns[i].Id) ? 1 : 0 };
-        // The deck list shows the passive treasures with the cards, as the client itself does when one is chosen; the fights
-        // keep them apart (RunEncounter.Passives become the loadout).
-        values[DeckCardList] = Ids(slots.Select(slot => slot.CardId));
+        // The deck list shows the Shrine (when present) and passive treasures with the cards, as the client itself does;
+        // fights keep them apart (RunEncounter.PlayerBoard / RunEncounter.Passives).
+        IEnumerable<string> deckDisplay = slots.Select(slot => slot.CardId);
+        if (!string.IsNullOrEmpty(run.SelectedShrineId))
+            deckDisplay = new[] { run.SelectedShrineId }.Concat(deckDisplay);
+        values[DeckCardList] = Ids(deckDisplay);
         // The hero portrait's Health, on the run and on its end screen.
         values[HeroHealth] = new long[] { playerHealth };
         values[BossesDefeated] = Heroes(run.Defeated);
@@ -249,6 +255,7 @@ public static class RunSaveData
         long first = values != null && values.Count == 1 ? values[0] : 0;
         if (subkey == ChosenLoot && first > 0 && first <= int.MaxValue) return new RunWrite { Kind = RunWriteKind.ChooseLoot, Index = (int)first - 1 };
         if (subkey == ChosenTreasure && first > 0 && first <= int.MaxValue) return new RunWrite { Kind = RunWriteKind.ChooseTreasure, Index = (int)first - 1 };
+        if (subkey == ChosenShrine && first > 0 && first <= int.MaxValue) return new RunWrite { Kind = RunWriteKind.ChooseShrine, Index = (int)first - 1 };
         if (subkey == SeenRunComplete && first == 1) return new RunWrite { Kind = RunWriteKind.RunEndSeen };
         if (subkey == IsRunRetired && first == 1) return new RunWrite { Kind = RunWriteKind.Retire };
         var command = subkey == SelectHeroPower ? RunWriteKind.SelectHeroPower : subkey == SelectDeck ? RunWriteKind.SelectDeck

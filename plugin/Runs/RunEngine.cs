@@ -26,7 +26,7 @@ public sealed class RunEncounter
 // same choices give the same run.
 public sealed class RunEngine
 {
-    private const long BossDraw = 0x424F5353, OfferDraw = 0x4F464652, BundleDraw = 0x42554E44;
+    private const long BossDraw = 0x424F5353, OfferDraw = 0x4F464652, BundleDraw = 0x42554E44, ShrineDraw = 0x5348524E;
 
     public RunDefinition Definition { get; private set; }
     public RunDifficulty Difficulty { get; }
@@ -46,7 +46,7 @@ public sealed class RunEngine
         Admission = admission ?? throw new ArgumentNullException(nameof(admission));
         this.report = report;
         this.classPoolPicker = classPoolPicker;
-        this.bucketWeighter = bucketWeighter;
+        this.bucketWeighter = bucketWeighter ?? admission.Definition.BucketWeighter;
         Definition = admission.Definition;
         AllowIncomplete = allowIncomplete;
         if (!Definition.Difficulties().Contains(difficulty)) throw new ArgumentOutOfRangeException(nameof(difficulty));
@@ -61,6 +61,78 @@ public sealed class RunEngine
         if (!Admission.IsReady && !AllowIncomplete) throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
         return PickBoss(new RunState { Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = cls, Seed = seed, Difficulty = Difficulty, ChapterId = chapterId ?? Definition.Chapters.FirstOrDefault()?.Id },
             preview: true, cleared: cleared);
+    }
+
+    // Rumble Run: offer 3 distinct-class Shrines before Round 1.
+    // After a loss, always include the last-played Shrine and the Shrine of the boss lost to, plus 1 random 3rd Shrine.
+    public IReadOnlyList<string> OfferShrines(long seed, string lastPlayedShrine = null, string lastLostToShrine = null)
+    {
+        Definition.RequireEnabled();
+        if (!Admission.IsReady && !AllowIncomplete)
+            throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
+        var admitted = Definition.Shrines.Where(s => Admission.Shrines.Contains(s.Id)).ToList();
+        if (admitted.Count == 0) throw new InvalidOperationException(Definition.Id + " has no admitted Shrines.");
+
+        var random = new Random(StableSeed.Derive(seed, 0, ShrineDraw));
+        var picked = new List<RunShrine>();
+        var usedClasses = new HashSet<string>(StringComparer.Ordinal);
+
+        void TryAdd(string id)
+        {
+            if (string.IsNullOrEmpty(id) || picked.Count >= RunAdmission.OfferSize) return;
+            var shrine = admitted.FirstOrDefault(s => s.Id == id);
+            if (shrine == null || picked.Any(p => p.Id == shrine.Id)) return;
+            picked.Add(shrine);
+            usedClasses.Add(shrine.Class);
+        }
+
+        // Previous-loss guarantee: include both last-played Shrine and lost-to boss Shrine when both exist.
+        if (!string.IsNullOrEmpty(lastLostToShrine))
+        {
+            TryAdd(lastPlayedShrine);
+            TryAdd(lastLostToShrine);
+        }
+
+        // Fill remaining slots from distinct classes first, then any remaining Shrine if fewer than 3 classes are admitted.
+        while (picked.Count < RunAdmission.OfferSize)
+        {
+            var distinctClassPool = admitted.Where(s => !usedClasses.Contains(s.Class) && picked.All(p => p.Id != s.Id)).ToList();
+            var pool = distinctClassPool.Count > 0 ? distinctClassPool : admitted.Where(s => picked.All(p => p.Id != s.Id)).ToList();
+            if (pool.Count == 0) break;
+            var chosen = pool[random.Next(pool.Count)];
+            picked.Add(chosen);
+            usedClasses.Add(chosen.Class);
+        }
+
+        // Shuffle display order deterministically so guaranteed Shrines aren't stuck in fixed slots.
+        for (int i = picked.Count - 1; i > 0; i--)
+        {
+            int j = random.Next(i + 1);
+            var tmp = picked[i]; picked[i] = picked[j]; picked[j] = tmp;
+        }
+        return picked.Select(s => s.Id).ToList();
+    }
+
+    public RunState StartWithShrine(string shrineId, long seed, IReadOnlyList<string> unlockedTreasures = null)
+    {
+        Definition.RequireEnabled();
+        if (!Admission.IsReady && !AllowIncomplete)
+            throw new InvalidOperationException(Definition.Id + " is not ready: " + string.Join("; ", Admission.Problems()));
+        RunShrine shrine = Definition.Shrine(shrineId) ?? throw new ArgumentException(Definition.Id + " has no Shrine " + shrineId);
+        if (!Admission.Shrines.Contains(shrine.Id) && !AllowIncomplete)
+            throw new InvalidOperationException("Shrine is not available: " + shrineId);
+        RunClassStart start = Definition.ClassStart(shrine.Class) ?? throw new ArgumentException(Definition.Id + " has no class " + shrine.Class);
+        string resolvedHero = shrine.Hero ?? start.Hero ?? throw new ArgumentException("Shrine " + shrineId + " has no hero card.");
+        var state = new RunState {
+            Definition = Definition.Id, DefinitionVersion = Definition.Version, Class = shrine.Class, Hero = resolvedHero,
+            SelectedShrineId = shrine.Id, Seed = seed, Status = RunStatus.Active, Difficulty = Difficulty,
+            UnlockedTreasures = unlockedTreasures?.ToList() ?? new List<string>(),
+        };
+        foreach (string id in shrine.StarterDeck.Count > 0 ? shrine.StarterDeck : start.Deck) state.AddCard(id);
+        foreach (string id in start.StartingPassives ?? Array.Empty<string>()) state.AddCard(id, passive: true);
+        state.NextBoss = PickBoss(state);
+        state.BossesFought.Add(state.NextBoss);
+        return state;
     }
 
     public RunState Start(string cls, string hero, long seed, IReadOnlyList<string> unlockedTreasures = null, string chapterId = null, RunLoadout loadout = null,
@@ -246,6 +318,11 @@ public sealed class RunEngine
 #if ENGINE_SOURCE
         if (boss.HeistDeck) boss = boss.WithDeck(HeistCatalog.Deck(boss, state, Definition, Admission));
 #endif
+        if (Definition.DynamicBossDeck != null)
+            boss = boss.WithDeck(Definition.DynamicBossDeck(boss, state, Definition, Admission));
+        IReadOnlyList<string> playerBoard = !string.IsNullOrEmpty(state.SelectedShrineId)
+            ? new[] { state.SelectedShrineId }
+            : (Definition.ClassStart(state.Class)?.StartingBoard ?? Array.Empty<string>());
         var encounter = new RunEncounter {
             Boss = boss, Round = state.Round, PlayerHealth = PlayerHealth(state), Difficulty = Difficulty,
             Kind = tavern == null ? RunEncounterKind.Boss : RunEncounterKind.Tavern,
@@ -260,7 +337,7 @@ public sealed class RunEngine
             DeckSlots = state.VisibleSlots.Select(slot => slot.Copy()).ToList(),
             Class = state.Class, Hero = state.Hero, ChapterId = state.ChapterId, Deck = state.Deck,
             Passives = tavern == null ? state.Passives : Array.Empty<string>(),
-            PlayerBoard = Definition.ClassStart(state.Class)?.StartingBoard ?? Array.Empty<string>(),
+            PlayerBoard = playerBoard,
         };
         Definition.PrepareEncounter?.Invoke(encounter, state, Admission, unlockProgress);
         return encounter;

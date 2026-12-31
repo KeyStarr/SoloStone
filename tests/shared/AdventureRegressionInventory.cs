@@ -109,7 +109,7 @@ internal sealed class ShrineRunAdapter : IAdventureAdapter
     public string Name => "ShrineRun";
     public AdventureCapabilities Capabilities { get; } = new AdventureCapabilities {
         HasPersistentDeck = true,
-        HasPassives = false,
+        HasPassives = true,
         HasTaverns = false,
         HasBossCheckpoints = false,
         HasSignatureTreasures = false,
@@ -118,7 +118,7 @@ internal sealed class ShrineRunAdapter : IAdventureAdapter
         HasShrine = true,
     };
     public bool Supports(RunDefinition definition) =>
-        definition != null && definition.Classes.Any(cls => cls.StartingBoard.Count > 0);
+        definition != null && (definition.Client.MustPickShrine || definition.Classes.Any(cls => cls.StartingBoard.Count > 0));
 }
 
 internal sealed class AdventureStagePayload

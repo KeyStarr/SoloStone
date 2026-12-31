@@ -27,7 +27,7 @@ namespace SabberStoneCore.Model
             }
         }
 
-        private void ResolveMixedBoardDeaths()
+        private void ResolveMixedBoardDeaths(ref System.Collections.Generic.List<Minion> deadShrines)
         {
             var dead = DeadMinions.Cast<IPlayable>().Concat(DeadBoardObjects).OrderBy(p => p.OrderOfPlay).ToArray();
             foreach (Minion minion in DeadMinions) minion.LastBoardPosition = minion.ZonePosition;
@@ -39,7 +39,7 @@ namespace SabberStoneCore.Model
             {
                 if (entity is BoardObject location) { RetireBoardObject(location); continue; }
                 var minion = (Minion)entity;
-                ProcessDeadMinion(minion, deathCosts[minion.Id]);
+                ProcessDeadMinion(minion, deathCosts[minion.Id], ref deadShrines);
                 DeadMinions.Remove(minion);
             }
             if (History) PowerHistory.Add(PowerHistoryBuilder.BlockEnd());

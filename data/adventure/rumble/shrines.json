@@ -1,0 +1,650 @@
+[
+  {
+    "id": "TRLA_116",
+    "class": "DRUID",
+    "hero": "TRLA_209h_Druid",
+    "tier": "low",
+    "starterDeck": [
+      "TRL_243",
+      "CS2_005",
+      "KAR_300",
+      "EX1_160",
+      "TRL_240",
+      "TRL_507",
+      "TRL_407",
+      "ICC_079",
+      "EX1_570",
+      "AT_039"
+    ],
+    "favoredBuckets": [
+      "TRLA_Druid_02",
+      "TRLA_Druid_14",
+      "TRLA_Druid_01"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_115",
+    "class": "DRUID",
+    "hero": "TRLA_209h_Druid",
+    "tier": "med",
+    "starterDeck": [
+      "KAR_300",
+      "LOOT_117",
+      "CS2_172",
+      "EX1_160",
+      "GIL_663",
+      "LOE_050",
+      "OG_249",
+      "CS2_131",
+      "CS2_012",
+      "TRL_521"
+    ],
+    "favoredBuckets": [
+      "TRLA_Druid_03",
+      "TRLA_Druid_04",
+      "TRLA_Druid_07"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_112",
+    "class": "DRUID",
+    "hero": "TRLA_209h_Druid",
+    "tier": "high",
+    "starterDeck": [
+      "OG_051",
+      "LOOT_051",
+      "AT_082",
+      "TRL_407",
+      "EX1_154",
+      "GIL_637",
+      "GVG_032",
+      "TRL_010",
+      "LOOT_048",
+      "TRL_535"
+    ],
+    "favoredBuckets": [
+      "TRLA_Druid_01",
+      "TRLA_Druid_05",
+      "TRLA_Druid_13"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_163",
+    "class": "HUNTER",
+    "hero": "TRLA_209h_Hunter",
+    "tier": "low",
+    "starterDeck": [
+      "UNG_912",
+      "TRL_348",
+      "FP1_011",
+      "EX1_162",
+      "EX1_539",
+      "CFM_316",
+      "CS2_127",
+      "TRL_405",
+      "CS2_119",
+      "TRL_347"
+    ],
+    "favoredBuckets": [
+      "TRLA_Hunter_01",
+      "TRLA_Hunter_04",
+      "TRLA_Hunter_06"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_162",
+    "class": "HUNTER",
+    "hero": "TRLA_209h_Hunter",
+    "tier": "med",
+    "starterDeck": [
+      "TRL_506",
+      "EX1_162",
+      "GVG_043",
+      "BOT_437",
+      "CS2_084",
+      "EX1_017",
+      "CS2_124",
+      "DS1_070",
+      "EX1_028",
+      "EX1_534"
+    ],
+    "favoredBuckets": [
+      "TRLA_Hunter_02",
+      "TRLA_Hunter_06",
+      "TRLA_Hunter_03"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_110",
+    "class": "HUNTER",
+    "hero": "TRLA_209h_Hunter",
+    "tier": "high",
+    "starterDeck": [
+      "DS1_185",
+      "LOOT_222",
+      "BOT_402",
+      "EX1_610",
+      "CS2_084",
+      "BRM_013",
+      "NEW1_031",
+      "TRL_349",
+      "TRL_347",
+      "CFM_669"
+    ],
+    "favoredBuckets": [
+      "TRLA_Hunter_05",
+      "TRLA_Hunter_03",
+      "TRLA_Hunter_11"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_128",
+    "class": "MAGE",
+    "hero": "TRLA_209h_Mage",
+    "tier": "low",
+    "starterDeck": [
+      "ICC_092",
+      "AT_004",
+      "AT_003",
+      "AT_094",
+      "GIL_561",
+      "GIL_147",
+      "AT_083",
+      "AT_006",
+      "UNG_084",
+      "CS2_029"
+    ],
+    "favoredBuckets": [
+      "TRLA_Mage_01",
+      "TRLA_Mage_04",
+      "TRLA_Mage_09"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_108",
+    "class": "MAGE",
+    "hero": "TRLA_209h_Mage",
+    "tier": "med",
+    "starterDeck": [
+      "LOOT_104",
+      "KAR_009",
+      "AT_097",
+      "UNG_846",
+      "BOT_413",
+      "LOOT_101",
+      "AT_007",
+      "ICC_069",
+      "CFM_619",
+      "TRL_317"
+    ],
+    "favoredBuckets": [
+      "TRLA_Mage_07",
+      "TRLA_Mage_08",
+      "TRLA_Mage_10"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_129",
+    "class": "MAGE",
+    "hero": "TRLA_209h_Mage",
+    "tier": "high",
+    "starterDeck": [
+      "CFM_021",
+      "KAR_036",
+      "CS2_024",
+      "GVG_002",
+      "UNG_818",
+      "ICC_855",
+      "EX1_275",
+      "TRL_533",
+      "CS2_033",
+      "EX1_283"
+    ],
+    "favoredBuckets": [
+      "TRLA_Mage_05",
+      "TRLA_Mage_02",
+      "TRLA_Mage_06"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_138",
+    "class": "PALADIN",
+    "hero": "TRLA_209h_Paladin",
+    "tier": "low",
+    "starterDeck": [
+      "EX1_008",
+      "OG_223",
+      "EX1_371",
+      "TRL_307",
+      "LOOT_088",
+      "UNG_953",
+      "TRL_509",
+      "AT_074",
+      "CS2_092",
+      "CS2_097"
+    ],
+    "favoredBuckets": [
+      "TRLA_Paladin_06",
+      "TRLA_Paladin_03",
+      "TRLA_Paladin_05"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_137",
+    "class": "PALADIN",
+    "hero": "TRLA_209h_Paladin",
+    "tier": "med",
+    "starterDeck": [
+      "TRL_543",
+      "BOT_447",
+      "TRL_307",
+      "EX1_082",
+      "GVG_057",
+      "LOOT_398",
+      "ICC_700",
+      "ICC_820",
+      "CS2_097",
+      "GVG_090"
+    ],
+    "favoredBuckets": [
+      "TRLA_Paladin_04",
+      "TRLA_Paladin_02",
+      "TRLA_Paladin_07"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_105",
+    "class": "PALADIN",
+    "hero": "TRLA_209h_Paladin",
+    "tier": "high",
+    "starterDeck": [
+      "OG_223",
+      "CS2_189",
+      "AT_105",
+      "CFM_759",
+      "TRL_514",
+      "CFM_753",
+      "GIL_685",
+      "TRL_517",
+      "CS2_131",
+      "TRL_304"
+    ],
+    "favoredBuckets": [
+      "TRLA_Paladin_05",
+      "TRLA_Paladin_01",
+      "TRLA_Paladin_06"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_146",
+    "class": "PRIEST",
+    "hero": "TRLA_209h_Priest",
+    "tier": "low",
+    "starterDeck": [
+      "CS2_004",
+      "KAR_036",
+      "GVG_082",
+      "LOOT_353",
+      "ICC_802",
+      "NEW1_020",
+      "TRL_509",
+      "LOOT_534",
+      "TRL_131",
+      "EX1_345"
+    ],
+    "favoredBuckets": [
+      "TRLA_Priest_05",
+      "TRLA_Priest_04",
+      "TRLA_Priest_09"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_147",
+    "class": "PRIEST",
+    "hero": "TRLA_209h_Priest",
+    "tier": "med",
+    "starterDeck": [
+      "EX1_621",
+      "TRL_128",
+      "AT_055",
+      "AT_105",
+      "GVG_012",
+      "EX1_011",
+      "CFM_659",
+      "TRL_407",
+      "CS2_117",
+      "CS2_181"
+    ],
+    "favoredBuckets": [
+      "TRLA_Priest_02",
+      "TRLA_Priest_03",
+      "TRLA_Priest_06"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_114",
+    "class": "PRIEST",
+    "hero": "TRLA_209h_Priest",
+    "tier": "high",
+    "starterDeck": [
+      "UNG_032",
+      "CFM_120",
+      "BOT_509",
+      "LOE_006",
+      "ICC_802",
+      "EX1_556",
+      "ICC_702",
+      "OG_335",
+      "UNG_037",
+      "ICC_098"
+    ],
+    "favoredBuckets": [
+      "TRLA_Priest_01",
+      "TRLA_Priest_08",
+      "TRLA_Priest_10"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_106",
+    "class": "ROGUE",
+    "hero": "TRLA_209h_Rogue",
+    "tier": "low",
+    "starterDeck": [
+      "AT_029",
+      "CS2_146",
+      "NEW1_016",
+      "EX1_131",
+      "TRL_507",
+      "GVG_075",
+      "GIL_534",
+      "CFM_694",
+      "BOT_576",
+      "GVG_070"
+    ],
+    "favoredBuckets": [
+      "TRLA_Rogue_02",
+      "TRLA_Rogue_10",
+      "TRLA_Rogue_06"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_186",
+    "class": "ROGUE",
+    "hero": "TRLA_209h_Rogue",
+    "tier": "med",
+    "starterDeck": [
+      "CS2_072",
+      "CFM_630",
+      "EX1_145",
+      "EX1_128",
+      "CFM_325",
+      "CS2_146",
+      "EX1_126",
+      "NEW1_018",
+      "AT_030",
+      "UNG_061"
+    ],
+    "favoredBuckets": [
+      "TRLA_Rogue_01",
+      "TRLA_Rogue_05",
+      "TRLA_Rogue_08"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_187",
+    "class": "ROGUE",
+    "hero": "TRLA_209h_Rogue",
+    "tier": "high",
+    "starterDeck": [
+      "CS2_072",
+      "CFM_630",
+      "KAR_036",
+      "CS2_075",
+      "EX1_126",
+      "CS2_142",
+      "TRL_312",
+      "EX1_129",
+      "BOT_087",
+      "LOE_012"
+    ],
+    "favoredBuckets": [
+      "TRLA_Rogue_04",
+      "TRLA_Rogue_05",
+      "TRLA_Rogue_08"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_155",
+    "class": "SHAMAN",
+    "hero": "TRLA_209h_Shaman",
+    "tier": "low",
+    "starterDeck": [
+      "TRL_522",
+      "GVG_038",
+      "BRM_011",
+      "EX1_055",
+      "KAR_073",
+      "TRL_509",
+      "CS2_053",
+      "EX1_248",
+      "CFM_310",
+      "TRL_351"
+    ],
+    "favoredBuckets": [
+      "TRLA_Shaman_02",
+      "TRLA_Shaman_01",
+      "TRLA_Shaman_12"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_109",
+    "class": "SHAMAN",
+    "hero": "TRLA_209h_Shaman",
+    "tier": "med",
+    "starterDeck": [
+      "ICC_220",
+      "EX1_251",
+      "CS2_168",
+      "LOE_046",
+      "EX1_247",
+      "EX1_259",
+      "UNG_928",
+      "EX1_258",
+      "BRM_012",
+      "CFM_061"
+    ],
+    "favoredBuckets": [
+      "TRLA_Shaman_08",
+      "TRLA_Shaman_01",
+      "TRLA_Shaman_09"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_154",
+    "class": "SHAMAN",
+    "hero": "TRLA_209h_Shaman",
+    "tier": "high",
+    "starterDeck": [
+      "GIL_836",
+      "UNG_803",
+      "UNG_809",
+      "TRL_012",
+      "TRL_514",
+      "EX1_506",
+      "UNG_938",
+      "EX1_259",
+      "CS2_058",
+      "CS2_042"
+    ],
+    "favoredBuckets": [
+      "TRLA_Shaman_05",
+      "TRLA_Shaman_06",
+      "TRLA_Shaman_07"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_113",
+    "class": "WARLOCK",
+    "hero": "TRLA_209h_Warlock",
+    "tier": "low",
+    "starterDeck": [
+      "CS2_065",
+      "EX1_596",
+      "GVG_018",
+      "TRL_509",
+      "GIL_508",
+      "KAR_712",
+      "GIL_191",
+      "GVG_045",
+      "LOOT_043",
+      "EX1_320"
+    ],
+    "favoredBuckets": [
+      "TRLA_Warlock_11",
+      "TRLA_Warlock_03",
+      "TRLA_Warlock_06"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_178",
+    "class": "WARLOCK",
+    "hero": "TRLA_209h_Warlock",
+    "tier": "med",
+    "starterDeck": [
+      "TRL_245",
+      "EX1_308",
+      "CS2_065",
+      "TRL_514",
+      "OG_109",
+      "EX1_306",
+      "TRL_509",
+      "TRL_551",
+      "UNG_833",
+      "TRL_247"
+    ],
+    "favoredBuckets": [
+      "TRLA_Warlock_02",
+      "TRLA_Warlock_09",
+      "TRLA_Warlock_10"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_179",
+    "class": "WARLOCK",
+    "hero": "TRLA_209h_Warlock",
+    "tier": "high",
+    "starterDeck": [
+      "EX1_181",
+      "EX1_319",
+      "NEW1_019",
+      "BOT_222",
+      "TRL_407",
+      "GIL_561",
+      "EX1_597",
+      "CFM_900",
+      "GIL_693",
+      "CS2_062"
+    ],
+    "favoredBuckets": [
+      "TRLA_Warlock_08",
+      "TRLA_Warlock_01",
+      "TRLA_Warlock_03"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_171",
+    "class": "WARRIOR",
+    "hero": "TRLA_209h_Warrior",
+    "tier": "low",
+    "starterDeck": [
+      "EX1_607",
+      "GVG_051",
+      "EX1_393",
+      "EX1_603",
+      "NEW1_037",
+      "CS2_104",
+      "CS2_106",
+      "EX1_412",
+      "OG_218",
+      "CS2_226"
+    ],
+    "favoredBuckets": [
+      "TRLA_Warrior_02",
+      "TRLA_Warrior_06",
+      "TRLA_Warrior_10"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_170",
+    "class": "WARRIOR",
+    "hero": "TRLA_209h_Warrior",
+    "tier": "med",
+    "starterDeck": [
+      "TRL_362",
+      "NEW1_023",
+      "TRL_523",
+      "KAR_062",
+      "CS2_106",
+      "GIL_681",
+      "LOOT_118",
+      "AT_017",
+      "TRL_323",
+      "ICC_027"
+    ],
+    "favoredBuckets": [
+      "TRLA_Warrior_09",
+      "TRLA_Warrior_07",
+      "TRLA_Warrior_03"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  },
+  {
+    "id": "TRLA_104",
+    "class": "WARRIOR",
+    "hero": "TRLA_209h_Warrior",
+    "tier": "high",
+    "starterDeck": [
+      "BOT_059",
+      "EX1_402",
+      "LOOT_367",
+      "TRL_407",
+      "CS2_106",
+      "CFM_653",
+      "ICC_062",
+      "TRL_010",
+      "TRL_526",
+      "TRL_323"
+    ],
+    "favoredBuckets": [
+      "TRLA_Warrior_01",
+      "TRLA_Warrior_08",
+      "TRLA_Warrior_04"
+    ],
+    "source": "https://hearthstone.wiki.gg/wiki/Rumble_Run"
+  }
+]

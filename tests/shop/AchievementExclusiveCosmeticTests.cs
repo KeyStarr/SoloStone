@@ -64,10 +64,28 @@ internal static class AchievementExclusiveCosmeticTests
             ("heroskin-LOOTA_BOSS_49h", "HeroSkin", "The Darkness", 0, "LOOTA_BOSS_49h", "HERO_09"),
             ("heroskin-LOOTA_BOSS_25h", "HeroSkin", "Vustrasz the Ancient", 0, "LOOTA_BOSS_25h", "HERO_09"),
             ("heroskin-LOOTA_BOSS_26h", "HeroSkin", "Xol the Unscathed", 0, "LOOTA_BOSS_26h", "HERO_07"),
-            ("heroskin-TB_EVILBRM_Nefarian", "HeroSkin", "Nefarian", 0, "TB_EVILBRM_Nefarian", "HERO_07")
+            ("heroskin-TB_EVILBRM_Nefarian", "HeroSkin", "Nefarian", 0, "TB_EVILBRM_Nefarian", "HERO_07"),
+            ("heroskin-TRLA_209h_Druid", "HeroSkin", "Rikkar (Druid)", 0, "TRLA_209h_Druid", "HERO_06"),
+            ("heroskin-TRLA_209h_Hunter", "HeroSkin", "Rikkar (Hunter)", 0, "TRLA_209h_Hunter", "HERO_05"),
+            ("heroskin-TRLA_209h_Mage", "HeroSkin", "Rikkar (Mage)", 0, "TRLA_209h_Mage", "HERO_08"),
+            ("heroskin-TRLA_209h_Paladin", "HeroSkin", "Rikkar (Paladin)", 0, "TRLA_209h_Paladin", "HERO_04"),
+            ("heroskin-TRLA_209h_Priest", "HeroSkin", "Rikkar (Priest)", 0, "TRLA_209h_Priest", "HERO_09"),
+            ("heroskin-TRLA_209h_Rogue", "HeroSkin", "Rikkar (Rogue)", 0, "TRLA_209h_Rogue", "HERO_03"),
+            ("heroskin-TRLA_209h_Shaman", "HeroSkin", "Rikkar (Shaman)", 0, "TRLA_209h_Shaman", "HERO_02"),
+            ("heroskin-TRLA_209h_Warlock", "HeroSkin", "Rikkar (Warlock)", 0, "TRLA_209h_Warlock", "HERO_07"),
+            ("heroskin-TRLA_209h_Warrior", "HeroSkin", "Rikkar (Warrior)", 0, "TRLA_209h_Warrior", "HERO_01"),
+            ("heroskin-TRLA_205h", "HeroSkin", "Wardruid Loti", 0, "TRLA_205h", "HERO_06"),
+            ("heroskin-TRLA_204h", "HeroSkin", "Zul'jin", 0, "TRLA_204h", "HERO_05"),
+            ("heroskin-TRLA_207h", "HeroSkin", "Hex Lord Malacrass", 0, "TRLA_207h", "HERO_08"),
+            ("heroskin-TRLA_203h", "HeroSkin", "High Priest Thekal", 0, "TRLA_203h", "HERO_04"),
+            ("heroskin-TRLA_208h", "HeroSkin", "Princess Talanji", 0, "TRLA_208h", "HERO_09"),
+            ("heroskin-TRLA_202h", "HeroSkin", "Captain Hooktusk", 0, "TRLA_202h", "HERO_03"),
+            ("heroskin-TRLA_201h", "HeroSkin", "Zentimo", 0, "TRLA_201h", "HERO_02"),
+            ("heroskin-TRLA_206h", "HeroSkin", "High Priestess Jeklik", 0, "TRLA_206h", "HERO_07"),
+            ("heroskin-TRLA_200h", "HeroSkin", "War Master Voone", 0, "TRLA_200h", "HERO_01")
         };
         var all = AchievementExclusiveCosmetics.All.ToArray();
-        check(all.Length == 58 && all.Count(row => row.Kind == "CardBack") == 10 && all.Count(row => row.Kind == "HeroSkin") == 48,
+        check(all.Length == 76 && all.Count(row => row.Kind == "CardBack") == 10 && all.Count(row => row.Kind == "HeroSkin") == 66,
             "closed achievement cosmetic dimensions");
         check(all.Select(row => (row.Id, row.Kind, row.Name, row.CardBackId, row.HeroSkinId, row.Class)).SequenceEqual(expected),
             "closed achievement cosmetic metadata");

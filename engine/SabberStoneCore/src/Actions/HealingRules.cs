@@ -75,13 +75,14 @@ namespace SabberStoneCore.Actions
             var grants = owner.AppliedEnchantments?.Where(e => e.Card.Id == "CATA_301e" || e.Card.Id == "YOG_300e").ToArray()
                 ?? Array.Empty<Enchantment>();
             bool converted = owner.RestoreToDamage || grants.Length > 0;
+            bool enemyConverted = ShrineRules.HasEnemyHealConversion(owner);
             // Snapshot and consume before any recipient reactions; prevented/full-health attempts still consume.
             foreach (var grant in grants) grant.Remove();
             int directOverhealed = 0;
             foreach (var target in recipients)
             {
                 int heal = alreadyScaled ? amount : Amount(source, full ? target.Damage : amount, owner);
-                if (converted)
+                if (converted || (enemyConverted && target.Controller != owner))
                 {
                     if (source[ConvertedHeal] != 0) continue;
                     source[ConvertedHeal] = 1;

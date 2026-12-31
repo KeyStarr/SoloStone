@@ -276,6 +276,7 @@ namespace SabberStoneCore.Model
 		public IEnumerable<MinionDiedFact> Deaths(HistoryWindow? window=null) => Events<MinionDiedFact>(window);
 		internal IEnumerable<MinionDiedFact> FriendlyDeaths(int controllerId, HistoryWindow? window = null, Race? race = null) =>
 			Deaths(window).Where(death => death.ControllerId == controllerId && death.DefinitionKnown
+				&& !Actions.ShrineRules.IsShrineCard(death.Definition.ReadDefinition())
 				&& (!race.HasValue || death.Definition.ReadDefinition().IsRace(race.Value)));
         internal IEnumerable<MinionDiedFact> FriendlyDeathrattles(int controllerId) =>
             FriendlyDeaths(controllerId).Where(death => death.HadDeathrattle);

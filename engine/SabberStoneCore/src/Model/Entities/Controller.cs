@@ -1352,6 +1352,13 @@ namespace SabberStoneCore.Model.Entities
 		}
 
 		/// <summary>
+		/// Number of additional Battlecry triggers (0 = normal, 1 = twice e.g. Brann, 2 = three times e.g. Tribute from the Tides).
+		/// </summary>
+		public int ExtraBattlecryCount =>
+			Actions.ShrineRules.HasTripleBattlecryMinion(this) ? 2
+			: ExtraBattlecry ? 1 : 0;
+
+		/// <summary>
 		/// Returns true if for this player all end turn effects should be executed another time.
 		/// This is applicable when Drakkari Enchanter is in play.
 		/// </summary>

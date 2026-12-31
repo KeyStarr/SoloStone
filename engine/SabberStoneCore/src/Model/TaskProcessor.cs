@@ -327,10 +327,12 @@ namespace SabberStoneCore.Model
                 parentHadEffects = _game.PowerHistory.CurrentBlockHasEffects;
                 parentHadEntries = _game.PowerHistory.CurrentBlockHasEntries;
                 var replayEffect = CurrentQueue.Peek().ReplayEffect;
-                int? effectIndex = !historyTrigger ? Enchants.Power.EffectIndexFor(replayEffect ?? source.Card) : null;
                 // External granted Deathrattles run with the granting Enchantment as target on a card that already has its own printed Deathrattle;
                 // keep their slot at 0 instead of the host card's TriggerEffectSlots entry (while preserving companion enchantments like Frostmourne's ICC_314t1e).
                 bool grantedDeathrattle = IsGrantedDeathrattle(CurrentQueue.Peek().TriggerKeyword, source, target);
+                int? effectIndex = !historyTrigger
+                    ? Enchants.Power.EffectIndexFor(replayEffect ?? source.Card)
+                    : !grantedDeathrattle ? Enchants.Power.TriggerEffectIndexFor(source?.Card) : null;
 				historyStart = PowerHistoryBuilder.BlockStart(historyTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, replayEffect?.Id ?? "", historyTrigger ? -1 : CurrentQueue.Peek().SubOption, target?.Id ?? 0,
                     effectIndex: effectIndex, triggerKeyword: CurrentQueue.Peek().TriggerKeyword, sourceCardId: grantedDeathrattle ? null : source?.Card.Id);
 				_game.PowerHistory.Add(historyStart);
@@ -403,9 +405,12 @@ namespace SabberStoneCore.Model
             {
                 parentHadEffects = _game.PowerHistory.CurrentBlockHasEffects;
                 parentHadEntries = _game.PowerHistory.CurrentBlockHasEntries;
-                int? effectIndex = !historyTrigger && !task.IsTrigger ? Enchants.Power.EffectIndexFor(source.Card) : null;
+                bool isTrigger = historyTrigger || task.IsTrigger;
                 bool grantedDeathrattle = IsGrantedDeathrattle(triggerKeyword, source, resolvedTarget);
-				historyStart = PowerHistoryBuilder.BlockStart(historyTrigger || task.IsTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", historyTrigger || task.IsTrigger ? -1 : subOption, resolvedTarget?.Id ?? 0,
+                int? effectIndex = !isTrigger
+                    ? Enchants.Power.EffectIndexFor(source.Card)
+                    : !grantedDeathrattle ? Enchants.Power.TriggerEffectIndexFor(source.Card) : null;
+				historyStart = PowerHistoryBuilder.BlockStart(isTrigger ? BlockType.TRIGGER : BlockType.POWER, source.Id, "", isTrigger ? -1 : subOption, resolvedTarget?.Id ?? 0,
                     effectIndex: effectIndex, triggerKeyword: triggerKeyword, sourceCardId: grantedDeathrattle ? null : source?.Card.Id);
 				controller.Game.PowerHistory.Add(historyStart);
                 if (!historyTrigger && !task.IsTrigger) _game.PowerHistory.TargetHeader(source, resolvedTarget);

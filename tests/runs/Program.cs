@@ -69,6 +69,7 @@ internal static class Program
         TeaTimeOpeningDraws();
         BossWeights();
         MonsterHuntFrameworkRules();
+        RumbleRunChecks.Run(shipped.Single(d => d.Id == RumbleRunCatalog.Id), Check);
         LeagueRevivalRunRules(shipped.Single(d => d.Id == "loe-revival"));
         BlackrockCrashRunRules(shipped.Single(d => d.Id == "blackrock-crash"));
         ChapterRouting(shipped);
@@ -105,8 +106,8 @@ internal static class Program
             .ToDictionary(definition => definition.Id, definition =>
                 new RunEngine(RunAdmission.Evaluate(definition, id => Known(id) && Playable(id), Known, RunClassCards.ClassCards),
                     allowIncomplete: false), StringComparer.Ordinal);
-        Check(new[] { "loot", "gil", "dalaran-heist", "tombs-of-terror", "loe-revival" }.All(engines.ContainsKey),
-            "all five release adventures are enabled");
+        Check(new[] { "loot", "gil", "rumble-run", "dalaran-heist", "tombs-of-terror", "loe-revival" }.All(engines.ContainsKey),
+            "all six release adventures are enabled");
         foreach (var engine in engines.Values)
             Check(engine.Admission.IsReady, engine.Definition.Id + " strict admission: " + string.Join("; ", engine.Admission.Problems()));
 

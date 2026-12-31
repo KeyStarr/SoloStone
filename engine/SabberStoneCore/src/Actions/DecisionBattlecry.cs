@@ -45,8 +45,13 @@ namespace SabberStoneCore.Actions
             PayloadRules.CaptureGeneratedDecision(c, source.Card);
             bool comboTwice = source.Combo && c.IsComboActive && ConsumeNextComboTwice(c, source);
             bool shudderblock = !(source.Combo && c.IsComboActive) && ShudderblockRules.TryConsume(c, source);
-            c[DecisionRemaining] = shudderblock ? 3 : (((c.ExtraBattlecry || CardSets.Client.Sets.MugZee.DoubleBattlecry(source)) && (source is not Minion m || m.HasBattleCry) || DarkGifts.DoublesBattlecry(source)
-                || source.Combo && c.IsComboActive && (c.ControllerAuraEffects[GameTag.EXTRA_MINION_BATTLECRIES_BASE] == 1 || comboTwice)) ? 2 : 1);
+            int battlecryTotal = source is not Minion dm || dm.HasBattleCry
+                ? 1 + Math.Max(c.ExtraBattlecryCount, CardSets.Client.Sets.MugZee.DoubleBattlecry(source) ? 1 : 0)
+                : 1;
+            int minTotal = DarkGifts.DoublesBattlecry(source)
+                || source.Combo && c.IsComboActive && (c.ControllerAuraEffects[GameTag.EXTRA_MINION_BATTLECRIES_BASE] == 1 || comboTwice)
+                ? 2 : 1;
+            c[DecisionRemaining] = shudderblock ? 3 : Math.Max(battlecryTotal, minTotal);
             OverloadBlock(c, source, c.Game.History);
             RunDecisionBattlecries(c, task);
             if (!c.Game.Resolution.HasSuspendedEffect)

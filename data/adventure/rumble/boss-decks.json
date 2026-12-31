@@ -1,0 +1,2810 @@
+[
+  {
+    "id": "wardruid-loti-low",
+    "family": "wardruid-loti",
+    "tier": "low",
+    "excludeClasses": [
+      "DRUID"
+    ],
+    "hero": "TRLA_205h",
+    "heroPower": "CS2_017",
+    "shrine": "TRLA_116",
+    "rounds": [
+      1,
+      2
+    ],
+    "sizes": [
+      10,
+      13
+    ],
+    "pool": true,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Wardruid_Loti_(boss)",
+    "cards": [
+      {
+        "id": "TRL_243",
+        "count": 2
+      },
+      {
+        "id": "CS2_005",
+        "count": 2
+      },
+      {
+        "id": "LOOT_051",
+        "count": 2
+      },
+      {
+        "id": "EX1_578",
+        "count": 2
+      },
+      {
+        "id": "TRL_223",
+        "count": 2
+      },
+      {
+        "id": "TRL_240",
+        "count": 2
+      },
+      {
+        "id": "UNG_078",
+        "count": 2
+      },
+      {
+        "id": "OG_047",
+        "count": 2
+      },
+      {
+        "id": "ICC_079",
+        "count": 2
+      },
+      {
+        "id": "CS2_012",
+        "count": 2
+      },
+      {
+        "id": "EX1_570",
+        "count": 2
+      },
+      {
+        "id": "AT_039",
+        "count": 2
+      },
+      {
+        "id": "TRL_241",
+        "count": 1
+      },
+      {
+        "id": "EX1_055",
+        "count": 2
+      },
+      {
+        "id": "TRL_407",
+        "count": 2
+      },
+      {
+        "id": "EX1_093",
+        "count": 2
+      },
+      {
+        "id": "TRL_015",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "id": "wardruid-loti-med",
+    "family": "wardruid-loti",
+    "tier": "med",
+    "excludeClasses": [
+      "DRUID"
+    ],
+    "hero": "TRLA_205h",
+    "heroPower": "CS2_017",
+    "shrine": "TRLA_115",
+    "rounds": [
+      3,
+      4,
+      5
+    ],
+    "sizes": [
+      17,
+      29,
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Wardruid_Loti_(boss)",
+    "cards": [
+      {
+        "id": "AT_037",
+        "count": 2
+      },
+      {
+        "id": "OG_048",
+        "count": 2
+      },
+      {
+        "id": "BOT_420",
+        "count": 2
+      },
+      {
+        "id": "AT_044",
+        "count": 2
+      },
+      {
+        "id": "CS2_012",
+        "count": 2
+      },
+      {
+        "id": "GIL_571",
+        "count": 2
+      },
+      {
+        "id": "BOT_404",
+        "count": 1
+      },
+      {
+        "id": "TRL_254",
+        "count": 2
+      },
+      {
+        "id": "TRL_244",
+        "count": 1
+      },
+      {
+        "id": "GIL_553",
+        "count": 2
+      },
+      {
+        "id": "KAR_065",
+        "count": 2
+      },
+      {
+        "id": "TRL_255",
+        "count": 2
+      },
+      {
+        "id": "TRL_232",
+        "count": 2
+      },
+      {
+        "id": "UNG_852",
+        "count": 1
+      },
+      {
+        "id": "TRL_506",
+        "count": 1
+      },
+      {
+        "id": "UNG_099",
+        "count": 2
+      },
+      {
+        "id": "TRL_542",
+        "count": 1
+      }
+    ],
+    "round5Extras": [
+      {
+        "id": "TRLA_122",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "wardruid-loti-high",
+    "family": "wardruid-loti",
+    "tier": "high",
+    "excludeClasses": [
+      "DRUID"
+    ],
+    "hero": "TRLA_205h",
+    "heroPower": "CS2_017",
+    "shrine": "TRLA_112",
+    "rounds": [
+      6,
+      7,
+      8
+    ],
+    "sizes": [
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Wardruid_Loti_(boss)",
+    "cards": [
+      {
+        "id": "TRL_223",
+        "count": 2
+      },
+      {
+        "id": "UNG_078",
+        "count": 2
+      },
+      {
+        "id": "GIL_637",
+        "count": 2
+      },
+      {
+        "id": "TRLA_123",
+        "count": 1
+      },
+      {
+        "id": "CS2_012",
+        "count": 1
+      },
+      {
+        "id": "LOOT_056",
+        "count": 2
+      },
+      {
+        "id": "EX1_570",
+        "count": 2
+      },
+      {
+        "id": "EX1_166",
+        "count": 2
+      },
+      {
+        "id": "LOOT_309",
+        "count": 2
+      },
+      {
+        "id": "TRLA_122",
+        "count": 1
+      },
+      {
+        "id": "TRLA_125",
+        "count": 1
+      },
+      {
+        "id": "TRL_241",
+        "count": 1
+      },
+      {
+        "id": "TRL_232",
+        "count": 2
+      },
+      {
+        "id": "GVG_035",
+        "count": 1
+      },
+      {
+        "id": "CFM_308",
+        "count": 1
+      },
+      {
+        "id": "ICC_085",
+        "count": 1
+      },
+      {
+        "id": "LOOT_413",
+        "count": 2
+      },
+      {
+        "id": "UNG_851",
+        "count": 1
+      },
+      {
+        "id": "BRM_031",
+        "count": 1
+      },
+      {
+        "id": "ICC_314",
+        "count": 1
+      },
+      {
+        "id": "EX1_572",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "zuljin-low",
+    "family": "zuljin",
+    "tier": "low",
+    "excludeClasses": [
+      "HUNTER"
+    ],
+    "hero": "TRLA_204h",
+    "heroPower": "TRLA_065p",
+    "shrine": "TRLA_163",
+    "rounds": [
+      1,
+      2
+    ],
+    "sizes": [
+      10,
+      13
+    ],
+    "pool": true,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Zul%27jin_(boss)",
+    "cards": [
+      {
+        "id": "DS1_185",
+        "count": 2
+      },
+      {
+        "id": "EX1_610",
+        "count": 2
+      },
+      {
+        "id": "EX1_611",
+        "count": 2
+      },
+      {
+        "id": "EX1_531",
+        "count": 2
+      },
+      {
+        "id": "EX1_554",
+        "count": 2
+      },
+      {
+        "id": "NEW1_031",
+        "count": 2
+      },
+      {
+        "id": "TRL_349",
+        "count": 2
+      },
+      {
+        "id": "EX1_536",
+        "count": 2
+      },
+      {
+        "id": "EX1_539",
+        "count": 2
+      },
+      {
+        "id": "EX1_538",
+        "count": 2
+      },
+      {
+        "id": "LOOT_077",
+        "count": 2
+      },
+      {
+        "id": "DS1_070",
+        "count": 2
+      },
+      {
+        "id": "DS1_178",
+        "count": 2
+      },
+      {
+        "id": "EX1_534",
+        "count": 2
+      },
+      {
+        "id": "EX1_543",
+        "count": 1
+      },
+      {
+        "id": "EX1_029",
+        "count": 2
+      },
+      {
+        "id": "CS2_172",
+        "count": 2
+      },
+      {
+        "id": "EX1_162",
+        "count": 2
+      },
+      {
+        "id": "EX1_017",
+        "count": 2
+      },
+      {
+        "id": "TRL_015",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "id": "zuljin-med",
+    "family": "zuljin",
+    "tier": "med",
+    "excludeClasses": [
+      "HUNTER"
+    ],
+    "hero": "TRLA_204h",
+    "heroPower": "TRLA_065p",
+    "shrine": "TRLA_162",
+    "rounds": [
+      3,
+      4,
+      5
+    ],
+    "sizes": [
+      16,
+      28,
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Zul%27jin_(boss)",
+    "cards": [
+      {
+        "id": "TRL_348",
+        "count": 2
+      },
+      {
+        "id": "GVG_017",
+        "count": 2
+      },
+      {
+        "id": "TRL_901",
+        "count": 1
+      },
+      {
+        "id": "LOOT_077",
+        "count": 2
+      },
+      {
+        "id": "TRL_900",
+        "count": 1
+      },
+      {
+        "id": "EX1_534",
+        "count": 2
+      },
+      {
+        "id": "UNG_919",
+        "count": 1
+      },
+      {
+        "id": "LOOT_522",
+        "count": 1
+      },
+      {
+        "id": "GVG_049",
+        "count": 1
+      },
+      {
+        "id": "OG_308",
+        "count": 2
+      },
+      {
+        "id": "LOOT_511",
+        "count": 1
+      },
+      {
+        "id": "EX1_543",
+        "count": 1
+      },
+      {
+        "id": "TRL_505",
+        "count": 2
+      },
+      {
+        "id": "EX1_017",
+        "count": 2
+      },
+      {
+        "id": "GIL_682",
+        "count": 2
+      },
+      {
+        "id": "TRL_550",
+        "count": 2
+      },
+      {
+        "id": "UNG_099",
+        "count": 2
+      },
+      {
+        "id": "TRL_542",
+        "count": 1
+      }
+    ],
+    "round5Extras": [
+      {
+        "id": "TRLA_165",
+        "count": 1
+      },
+      {
+        "id": "TRLA_169",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "zuljin-high",
+    "family": "zuljin",
+    "tier": "high",
+    "excludeClasses": [
+      "HUNTER"
+    ],
+    "hero": "TRLA_204h",
+    "heroPower": "TRLA_065p",
+    "shrine": "TRLA_110",
+    "rounds": [
+      6,
+      7,
+      8
+    ],
+    "sizes": [
+      31
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Zul%27jin_(boss)",
+    "cards": [
+      {
+        "id": "CS2_084",
+        "count": 2
+      },
+      {
+        "id": "BOT_402",
+        "count": 2
+      },
+      {
+        "id": "AT_060",
+        "count": 2
+      },
+      {
+        "id": "KAR_004",
+        "count": 1
+      },
+      {
+        "id": "EX1_611",
+        "count": 1
+      },
+      {
+        "id": "ICC_200",
+        "count": 2
+      },
+      {
+        "id": "NEW1_031",
+        "count": 2
+      },
+      {
+        "id": "EX1_536",
+        "count": 2
+      },
+      {
+        "id": "AT_056",
+        "count": 1
+      },
+      {
+        "id": "TRLA_167",
+        "count": 1
+      },
+      {
+        "id": "LOOT_077",
+        "count": 2
+      },
+      {
+        "id": "TRLA_168",
+        "count": 1
+      },
+      {
+        "id": "GIL_518",
+        "count": 2
+      },
+      {
+        "id": "TRL_347",
+        "count": 2
+      },
+      {
+        "id": "LOOT_080",
+        "count": 2
+      },
+      {
+        "id": "TRLA_166",
+        "count": 1
+      },
+      {
+        "id": "LOOT_522",
+        "count": 1
+      },
+      {
+        "id": "OG_211",
+        "count": 2
+      },
+      {
+        "id": "EX1_543",
+        "count": 1
+      },
+      {
+        "id": "TRL_564",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "hex-lord-malacrass-low",
+    "family": "hex-lord-malacrass",
+    "tier": "low",
+    "excludeClasses": [
+      "MAGE"
+    ],
+    "hero": "TRLA_207h",
+    "heroPower": "CS2_034",
+    "shrine": "TRLA_128",
+    "rounds": [
+      1,
+      2
+    ],
+    "sizes": [
+      10,
+      13
+    ],
+    "pool": true,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Hex_Lord_Malacrass_(boss)",
+    "cards": [
+      {
+        "id": "TRL_390",
+        "count": 2
+      },
+      {
+        "id": "AT_003",
+        "count": 2
+      },
+      {
+        "id": "TRL_057",
+        "count": 2
+      },
+      {
+        "id": "TRL_319",
+        "count": 2
+      },
+      {
+        "id": "TRL_315",
+        "count": 2
+      },
+      {
+        "id": "AT_006",
+        "count": 2
+      },
+      {
+        "id": "TRL_317",
+        "count": 2
+      },
+      {
+        "id": "CS2_032",
+        "count": 2
+      },
+      {
+        "id": "TRL_316",
+        "count": 1
+      },
+      {
+        "id": "TRL_524",
+        "count": 2
+      },
+      {
+        "id": "GIL_561",
+        "count": 2
+      },
+      {
+        "id": "AT_083",
+        "count": 2
+      },
+      {
+        "id": "TRL_096",
+        "count": 1
+      },
+      {
+        "id": "GIL_646",
+        "count": 2
+      },
+      {
+        "id": "AT_132",
+        "count": 1
+      },
+      {
+        "id": "TRL_532",
+        "count": 2
+      },
+      {
+        "id": "AT_127",
+        "count": 1
+      },
+      {
+        "id": "AT_099",
+        "count": 2
+      },
+      {
+        "id": "EX1_298",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "hex-lord-malacrass-med",
+    "family": "hex-lord-malacrass",
+    "tier": "med",
+    "excludeClasses": [
+      "MAGE"
+    ],
+    "hero": "TRLA_207h",
+    "heroPower": "CS2_034",
+    "shrine": "TRLA_108",
+    "rounds": [
+      3,
+      4,
+      5
+    ],
+    "sizes": [
+      17,
+      29,
+      30
+    ],
+    "pool": false,
+    "highlander": true,
+    "source": "https://hearthstone.wiki.gg/wiki/Hex_Lord_Malacrass_(boss)",
+    "cards": [
+      {
+        "id": "AT_004",
+        "count": 1
+      },
+      {
+        "id": "BOT_453",
+        "count": 1
+      },
+      {
+        "id": "CS2_025",
+        "count": 1
+      },
+      {
+        "id": "UNG_941",
+        "count": 1
+      },
+      {
+        "id": "BOT_600",
+        "count": 1
+      },
+      {
+        "id": "EX1_608",
+        "count": 1
+      },
+      {
+        "id": "CS2_023",
+        "count": 1
+      },
+      {
+        "id": "GIL_147",
+        "count": 1
+      },
+      {
+        "id": "LOE_002",
+        "count": 1
+      },
+      {
+        "id": "EX1_295",
+        "count": 1
+      },
+      {
+        "id": "UNG_024",
+        "count": 1
+      },
+      {
+        "id": "AT_007",
+        "count": 1
+      },
+      {
+        "id": "BOT_254",
+        "count": 1
+      },
+      {
+        "id": "CFM_065",
+        "count": 1
+      },
+      {
+        "id": "OG_090",
+        "count": 1
+      },
+      {
+        "id": "TRL_317",
+        "count": 1
+      },
+      {
+        "id": "LOOT_106",
+        "count": 1
+      },
+      {
+        "id": "LOE_003",
+        "count": 1
+      },
+      {
+        "id": "CS2_028",
+        "count": 1
+      },
+      {
+        "id": "UNG_955",
+        "count": 1
+      },
+      {
+        "id": "EX1_559",
+        "count": 1
+      },
+      {
+        "id": "KAR_076",
+        "count": 1
+      },
+      {
+        "id": "CS2_032",
+        "count": 1
+      },
+      {
+        "id": "CFM_687",
+        "count": 1
+      },
+      {
+        "id": "AT_009",
+        "count": 1
+      },
+      {
+        "id": "EX1_100",
+        "count": 1
+      },
+      {
+        "id": "CFM_621",
+        "count": 1
+      },
+      {
+        "id": "LOE_011",
+        "count": 1
+      },
+      {
+        "id": "OG_134",
+        "count": 1
+      }
+    ],
+    "round5Extras": [
+      {
+        "id": "TRLA_134",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "hex-lord-malacrass-high",
+    "family": "hex-lord-malacrass",
+    "tier": "high",
+    "excludeClasses": [
+      "MAGE"
+    ],
+    "hero": "TRLA_207h",
+    "heroPower": "CS2_034",
+    "shrine": "TRLA_129",
+    "rounds": [
+      6,
+      7,
+      8
+    ],
+    "sizes": [
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Hex_Lord_Malacrass_(boss)",
+    "cards": [
+      {
+        "id": "NEW1_012",
+        "count": 2
+      },
+      {
+        "id": "GIL_801",
+        "count": 2
+      },
+      {
+        "id": "CS2_024",
+        "count": 2
+      },
+      {
+        "id": "TRLA_132",
+        "count": 1
+      },
+      {
+        "id": "EX1_179",
+        "count": 1
+      },
+      {
+        "id": "GVG_002",
+        "count": 2
+      },
+      {
+        "id": "ICC_252",
+        "count": 1
+      },
+      {
+        "id": "BRM_002",
+        "count": 2
+      },
+      {
+        "id": "CS2_026",
+        "count": 2
+      },
+      {
+        "id": "TRLA_131",
+        "count": 1
+      },
+      {
+        "id": "GIL_664",
+        "count": 2
+      },
+      {
+        "id": "CS2_033",
+        "count": 2
+      },
+      {
+        "id": "TRLA_133",
+        "count": 1
+      },
+      {
+        "id": "CS2_028",
+        "count": 2
+      },
+      {
+        "id": "EX1_559",
+        "count": 1
+      },
+      {
+        "id": "UNG_205",
+        "count": 2
+      },
+      {
+        "id": "EX1_012",
+        "count": 1
+      },
+      {
+        "id": "EX1_284",
+        "count": 2
+      },
+      {
+        "id": "EX1_563",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "high-priest-thekal-low",
+    "family": "high-priest-thekal",
+    "tier": "low",
+    "excludeClasses": [
+      "PALADIN"
+    ],
+    "hero": "TRLA_203h",
+    "heroPower": "CS2_101",
+    "shrine": "TRLA_138",
+    "rounds": [
+      1,
+      2
+    ],
+    "sizes": [
+      10,
+      13
+    ],
+    "pool": true,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/High_Priest_Thekal_(boss)",
+    "cards": [
+      {
+        "id": "UNG_961",
+        "count": 2
+      },
+      {
+        "id": "CS2_087",
+        "count": 2
+      },
+      {
+        "id": "OG_223",
+        "count": 2
+      },
+      {
+        "id": "LOOT_088",
+        "count": 2
+      },
+      {
+        "id": "UNG_953",
+        "count": 2
+      },
+      {
+        "id": "GVG_058",
+        "count": 2
+      },
+      {
+        "id": "AT_074",
+        "count": 2
+      },
+      {
+        "id": "CS2_092",
+        "count": 2
+      },
+      {
+        "id": "TRL_309",
+        "count": 2
+      },
+      {
+        "id": "UNG_952",
+        "count": 2
+      },
+      {
+        "id": "UNG_004",
+        "count": 2
+      },
+      {
+        "id": "LOOT_216",
+        "count": 1
+      },
+      {
+        "id": "TRL_300",
+        "count": 1
+      },
+      {
+        "id": "KAR_036",
+        "count": 2
+      },
+      {
+        "id": "BOT_413",
+        "count": 2
+      },
+      {
+        "id": "NEW1_026",
+        "count": 2
+      },
+      {
+        "id": "LOE_053",
+        "count": 2
+      },
+      {
+        "id": "LOOT_414",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "id": "high-priest-thekal-med",
+    "family": "high-priest-thekal",
+    "tier": "med",
+    "excludeClasses": [
+      "PALADIN"
+    ],
+    "hero": "TRLA_203h",
+    "heroPower": "CS2_101",
+    "shrine": "TRLA_137",
+    "rounds": [
+      3,
+      4,
+      5
+    ],
+    "sizes": [
+      17,
+      29,
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/High_Priest_Thekal_(boss)",
+    "cards": [
+      {
+        "id": "OG_198",
+        "count": 2
+      },
+      {
+        "id": "TRL_543",
+        "count": 2
+      },
+      {
+        "id": "EX1_619",
+        "count": 1
+      },
+      {
+        "id": "GVG_057",
+        "count": 2
+      },
+      {
+        "id": "EX1_382",
+        "count": 1
+      },
+      {
+        "id": "CFM_815",
+        "count": 1
+      },
+      {
+        "id": "CS2_097",
+        "count": 2
+      },
+      {
+        "id": "TRL_545",
+        "count": 2
+      },
+      {
+        "id": "BOT_234",
+        "count": 1
+      },
+      {
+        "id": "EX1_354",
+        "count": 1
+      },
+      {
+        "id": "OG_229",
+        "count": 1
+      },
+      {
+        "id": "GIL_596",
+        "count": 1
+      },
+      {
+        "id": "EX1_383",
+        "count": 1
+      },
+      {
+        "id": "BOT_447",
+        "count": 2
+      },
+      {
+        "id": "UNG_803",
+        "count": 2
+      },
+      {
+        "id": "TRL_546",
+        "count": 2
+      },
+      {
+        "id": "UNG_087",
+        "count": 2
+      },
+      {
+        "id": "CFM_667",
+        "count": 2
+      },
+      {
+        "id": "BOT_548",
+        "count": 1
+      }
+    ],
+    "round5Extras": [
+      {
+        "id": "TRLA_143",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "high-priest-thekal-high",
+    "family": "high-priest-thekal",
+    "tier": "high",
+    "excludeClasses": [
+      "PALADIN"
+    ],
+    "hero": "TRLA_203h",
+    "heroPower": "CS2_101",
+    "shrine": "TRLA_105",
+    "rounds": [
+      6,
+      7,
+      8
+    ],
+    "sizes": [
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/High_Priest_Thekal_(boss)",
+    "cards": [
+      {
+        "id": "GIL_145",
+        "count": 2
+      },
+      {
+        "id": "EX1_382",
+        "count": 2
+      },
+      {
+        "id": "OG_222",
+        "count": 1
+      },
+      {
+        "id": "ICC_071",
+        "count": 2
+      },
+      {
+        "id": "ICC_858",
+        "count": 2
+      },
+      {
+        "id": "TRLA_144",
+        "count": 1
+      },
+      {
+        "id": "UNG_952",
+        "count": 2
+      },
+      {
+        "id": "UNG_015",
+        "count": 1
+      },
+      {
+        "id": "TRLA_142",
+        "count": 1
+      },
+      {
+        "id": "LOOT_500",
+        "count": 1
+      },
+      {
+        "id": "AT_081",
+        "count": 1
+      },
+      {
+        "id": "OG_229",
+        "count": 1
+      },
+      {
+        "id": "FP1_024",
+        "count": 2
+      },
+      {
+        "id": "EX1_590",
+        "count": 1
+      },
+      {
+        "id": "CS2_181",
+        "count": 2
+      },
+      {
+        "id": "TRL_535",
+        "count": 2
+      },
+      {
+        "id": "BOT_448",
+        "count": 2
+      },
+      {
+        "id": "ICC_705",
+        "count": 2
+      },
+      {
+        "id": "TRL_513",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "id": "princess-talanji-low",
+    "family": "princess-talanji",
+    "tier": "low",
+    "excludeClasses": [
+      "PRIEST"
+    ],
+    "hero": "TRLA_208h",
+    "heroPower": "CS1h_001",
+    "shrine": "TRLA_146",
+    "rounds": [
+      1,
+      2
+    ],
+    "sizes": [
+      10,
+      13
+    ],
+    "pool": true,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Princess_Talanji_(boss)",
+    "cards": [
+      {
+        "id": "TRL_128",
+        "count": 2
+      },
+      {
+        "id": "GVG_012",
+        "count": 2
+      },
+      {
+        "id": "CS2_235",
+        "count": 2
+      },
+      {
+        "id": "CS2_004",
+        "count": 2
+      },
+      {
+        "id": "BOT_558",
+        "count": 2
+      },
+      {
+        "id": "CS2_236",
+        "count": 2
+      },
+      {
+        "id": "UNG_034",
+        "count": 2
+      },
+      {
+        "id": "UNG_029",
+        "count": 2
+      },
+      {
+        "id": "LOOT_209",
+        "count": 1
+      },
+      {
+        "id": "BOT_219",
+        "count": 2
+      },
+      {
+        "id": "GIL_813",
+        "count": 2
+      },
+      {
+        "id": "LOOT_410",
+        "count": 2
+      },
+      {
+        "id": "UNG_963",
+        "count": 1
+      },
+      {
+        "id": "BOT_529",
+        "count": 2
+      },
+      {
+        "id": "BOT_258",
+        "count": 1
+      },
+      {
+        "id": "GIL_681",
+        "count": 2
+      },
+      {
+        "id": "EX1_043",
+        "count": 2
+      },
+      {
+        "id": "EX1_572",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "princess-talanji-med",
+    "family": "princess-talanji",
+    "tier": "med",
+    "excludeClasses": [
+      "PRIEST"
+    ],
+    "hero": "TRLA_208h",
+    "heroPower": "CS1h_001",
+    "shrine": "TRLA_147",
+    "rounds": [
+      3,
+      4,
+      5
+    ],
+    "sizes": [
+      17,
+      29,
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Princess_Talanji_(boss)",
+    "cards": [
+      {
+        "id": "CS2_235",
+        "count": 2
+      },
+      {
+        "id": "TRL_501",
+        "count": 2
+      },
+      {
+        "id": "AT_011",
+        "count": 2
+      },
+      {
+        "id": "GIL_835",
+        "count": 2
+      },
+      {
+        "id": "GVG_010",
+        "count": 2
+      },
+      {
+        "id": "OG_234",
+        "count": 2
+      },
+      {
+        "id": "GIL_156",
+        "count": 1
+      },
+      {
+        "id": "GIL_190",
+        "count": 2
+      },
+      {
+        "id": "EX1_350",
+        "count": 1
+      },
+      {
+        "id": "TRL_407",
+        "count": 1
+      },
+      {
+        "id": "CS2_117",
+        "count": 2
+      },
+      {
+        "id": "CS2_181",
+        "count": 2
+      },
+      {
+        "id": "CFM_067",
+        "count": 2
+      },
+      {
+        "id": "AT_085",
+        "count": 2
+      },
+      {
+        "id": "LOOT_291",
+        "count": 2
+      },
+      {
+        "id": "GIL_646",
+        "count": 2
+      }
+    ],
+    "round5Extras": [
+      {
+        "id": "TRLA_150",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "princess-talanji-high",
+    "family": "princess-talanji",
+    "tier": "high",
+    "excludeClasses": [
+      "PRIEST"
+    ],
+    "hero": "TRLA_208h",
+    "heroPower": "CS1h_001",
+    "shrine": "TRLA_114",
+    "rounds": [
+      6,
+      7,
+      8
+    ],
+    "sizes": [
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Princess_Talanji_(boss)",
+    "cards": [
+      {
+        "id": "TRLA_148",
+        "count": 1
+      },
+      {
+        "id": "BOT_509",
+        "count": 2
+      },
+      {
+        "id": "TRLA_150",
+        "count": 1
+      },
+      {
+        "id": "UNG_037",
+        "count": 2
+      },
+      {
+        "id": "LOOT_187",
+        "count": 2
+      },
+      {
+        "id": "OG_335",
+        "count": 2
+      },
+      {
+        "id": "GIL_805",
+        "count": 2
+      },
+      {
+        "id": "TRLA_149",
+        "count": 1
+      },
+      {
+        "id": "ICC_214",
+        "count": 2
+      },
+      {
+        "id": "FP1_029",
+        "count": 2
+      },
+      {
+        "id": "ICC_702",
+        "count": 2
+      },
+      {
+        "id": "OG_256",
+        "count": 1
+      },
+      {
+        "id": "UNG_900",
+        "count": 1
+      },
+      {
+        "id": "OG_147",
+        "count": 2
+      },
+      {
+        "id": "FP1_015",
+        "count": 1
+      },
+      {
+        "id": "FP1_014",
+        "count": 1
+      },
+      {
+        "id": "EX1_016",
+        "count": 1
+      },
+      {
+        "id": "TRL_537",
+        "count": 1
+      },
+      {
+        "id": "GVG_114",
+        "count": 1
+      },
+      {
+        "id": "TRL_541",
+        "count": 1
+      },
+      {
+        "id": "OG_133",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "captain-hooktusk-low",
+    "family": "captain-hooktusk",
+    "tier": "low",
+    "excludeClasses": [
+      "ROGUE"
+    ],
+    "hero": "TRLA_202h",
+    "heroPower": "CS2_083b",
+    "shrine": "TRLA_106",
+    "rounds": [
+      1,
+      2
+    ],
+    "sizes": [
+      10,
+      15
+    ],
+    "pool": true,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Captain_Hooktusk_(boss)",
+    "cards": [
+      {
+        "id": "TRL_074",
+        "count": 2
+      },
+      {
+        "id": "KAR_069",
+        "count": 2
+      },
+      {
+        "id": "TRL_071",
+        "count": 2
+      },
+      {
+        "id": "EX1_131",
+        "count": 2
+      },
+      {
+        "id": "GVG_025",
+        "count": 2
+      },
+      {
+        "id": "TRL_124",
+        "count": 2
+      },
+      {
+        "id": "ICC_850",
+        "count": 2
+      },
+      {
+        "id": "AT_032",
+        "count": 2
+      },
+      {
+        "id": "OG_267",
+        "count": 2
+      },
+      {
+        "id": "GIL_557",
+        "count": 2
+      },
+      {
+        "id": "CFM_637",
+        "count": 1
+      },
+      {
+        "id": "CS2_146",
+        "count": 2
+      },
+      {
+        "id": "TRL_507",
+        "count": 2
+      },
+      {
+        "id": "GVG_075",
+        "count": 2
+      },
+      {
+        "id": "NEW1_027",
+        "count": 2
+      },
+      {
+        "id": "NEW1_024",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "captain-hooktusk-med",
+    "family": "captain-hooktusk",
+    "tier": "med",
+    "excludeClasses": [
+      "ROGUE"
+    ],
+    "hero": "TRLA_202h",
+    "heroPower": "CS2_083b",
+    "shrine": "TRLA_186",
+    "rounds": [
+      3,
+      4,
+      5
+    ],
+    "sizes": [
+      17,
+      29,
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Captain_Hooktusk_(boss)",
+    "cards": [
+      {
+        "id": "KAR_069",
+        "count": 2
+      },
+      {
+        "id": "TRL_071",
+        "count": 2
+      },
+      {
+        "id": "GVG_025",
+        "count": 2
+      },
+      {
+        "id": "OG_267",
+        "count": 2
+      },
+      {
+        "id": "GIL_672",
+        "count": 2
+      },
+      {
+        "id": "TRL_157",
+        "count": 2
+      },
+      {
+        "id": "KAR_070",
+        "count": 2
+      },
+      {
+        "id": "TRL_409",
+        "count": 1
+      },
+      {
+        "id": "TRL_127",
+        "count": 2
+      },
+      {
+        "id": "GIL_598",
+        "count": 1
+      },
+      {
+        "id": "CS2_146",
+        "count": 2
+      },
+      {
+        "id": "TRL_507",
+        "count": 2
+      },
+      {
+        "id": "GVG_075",
+        "count": 2
+      },
+      {
+        "id": "GIL_681",
+        "count": 2
+      },
+      {
+        "id": "NEW1_027",
+        "count": 2
+      },
+      {
+        "id": "NEW1_024",
+        "count": 1
+      }
+    ],
+    "round5Extras": [
+      {
+        "id": "TRLA_193",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "captain-hooktusk-high",
+    "family": "captain-hooktusk",
+    "tier": "high",
+    "excludeClasses": [
+      "ROGUE"
+    ],
+    "hero": "TRLA_202h",
+    "heroPower": "CS2_083b",
+    "shrine": "TRLA_187",
+    "rounds": [
+      6,
+      7,
+      8
+    ],
+    "sizes": [
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Captain_Hooktusk_(boss)",
+    "cards": [
+      {
+        "id": "CS2_072",
+        "count": 2
+      },
+      {
+        "id": "CFM_630",
+        "count": 2
+      },
+      {
+        "id": "EX1_126",
+        "count": 1
+      },
+      {
+        "id": "GIL_506",
+        "count": 2
+      },
+      {
+        "id": "AT_031",
+        "count": 2
+      },
+      {
+        "id": "EX1_124",
+        "count": 1
+      },
+      {
+        "id": "EX1_129",
+        "count": 2
+      },
+      {
+        "id": "AT_035",
+        "count": 2
+      },
+      {
+        "id": "TRLA_189",
+        "count": 1
+      },
+      {
+        "id": "OG_176",
+        "count": 2
+      },
+      {
+        "id": "BOT_087",
+        "count": 2
+      },
+      {
+        "id": "ICC_811",
+        "count": 1
+      },
+      {
+        "id": "TRLA_192",
+        "count": 1
+      },
+      {
+        "id": "LOE_012",
+        "count": 2
+      },
+      {
+        "id": "TRLA_193",
+        "count": 1
+      },
+      {
+        "id": "EX1_012",
+        "count": 1
+      },
+      {
+        "id": "EX1_044",
+        "count": 2
+      },
+      {
+        "id": "EX1_284",
+        "count": 2
+      },
+      {
+        "id": "EX1_563",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "zentimo-low",
+    "family": "zentimo",
+    "tier": "low",
+    "excludeClasses": [
+      "SHAMAN"
+    ],
+    "hero": "TRLA_201h",
+    "heroPower": "CS2_049",
+    "shrine": "TRLA_155",
+    "rounds": [
+      1,
+      2
+    ],
+    "sizes": [
+      10,
+      13
+    ],
+    "pool": true,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Zentimo_(boss)",
+    "cards": [
+      {
+        "id": "EX1_238",
+        "count": 2
+      },
+      {
+        "id": "AT_053",
+        "count": 2
+      },
+      {
+        "id": "TRL_082",
+        "count": 2
+      },
+      {
+        "id": "ICC_089",
+        "count": 2
+      },
+      {
+        "id": "CS2_053",
+        "count": 2
+      },
+      {
+        "id": "TRL_058",
+        "count": 2
+      },
+      {
+        "id": "UNG_817",
+        "count": 2
+      },
+      {
+        "id": "KAR_021",
+        "count": 2
+      },
+      {
+        "id": "UNG_025",
+        "count": 2
+      },
+      {
+        "id": "TRL_345",
+        "count": 1
+      },
+      {
+        "id": "TRL_351",
+        "count": 2
+      },
+      {
+        "id": "EX1_509",
+        "count": 2
+      },
+      {
+        "id": "LOE_046",
+        "count": 2
+      },
+      {
+        "id": "EX1_506",
+        "count": 2
+      },
+      {
+        "id": "NEW1_020",
+        "count": 2
+      },
+      {
+        "id": "EX1_507",
+        "count": 2
+      },
+      {
+        "id": "UNG_937",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "id": "zentimo-med",
+    "family": "zentimo",
+    "tier": "med",
+    "excludeClasses": [
+      "SHAMAN"
+    ],
+    "hero": "TRLA_201h",
+    "heroPower": "CS2_049",
+    "shrine": "TRLA_109",
+    "rounds": [
+      3,
+      4,
+      5
+    ],
+    "sizes": [
+      17,
+      29,
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Zentimo_(boss)",
+    "cards": [
+      {
+        "id": "CFM_313",
+        "count": 2
+      },
+      {
+        "id": "LOOT_060",
+        "count": 2
+      },
+      {
+        "id": "OG_026",
+        "count": 2
+      },
+      {
+        "id": "BRM_011",
+        "count": 2
+      },
+      {
+        "id": "TRL_352",
+        "count": 2
+      },
+      {
+        "id": "AT_052",
+        "count": 2
+      },
+      {
+        "id": "ICC_081",
+        "count": 2
+      },
+      {
+        "id": "EX1_248",
+        "count": 2
+      },
+      {
+        "id": "EX1_259",
+        "count": 2
+      },
+      {
+        "id": "EX1_258",
+        "count": 1
+      },
+      {
+        "id": "OG_024",
+        "count": 2
+      },
+      {
+        "id": "BOT_407",
+        "count": 1
+      },
+      {
+        "id": "EX1_250",
+        "count": 2
+      },
+      {
+        "id": "TRL_060",
+        "count": 1
+      },
+      {
+        "id": "TRL_351",
+        "count": 2
+      },
+      {
+        "id": "ICC_090",
+        "count": 2
+      }
+    ],
+    "round5Extras": [
+      {
+        "id": "TRLA_159",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "zentimo-high",
+    "family": "zentimo",
+    "tier": "high",
+    "excludeClasses": [
+      "SHAMAN"
+    ],
+    "hero": "TRLA_201h",
+    "heroPower": "CS2_049",
+    "shrine": "TRLA_154",
+    "rounds": [
+      6,
+      7,
+      8
+    ],
+    "sizes": [
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/Zentimo_(boss)",
+    "cards": [
+      {
+        "id": "GIL_531",
+        "count": 2
+      },
+      {
+        "id": "TRLA_159",
+        "count": 1
+      },
+      {
+        "id": "UNG_938",
+        "count": 1
+      },
+      {
+        "id": "TRLA_157",
+        "count": 1
+      },
+      {
+        "id": "CS2_042",
+        "count": 2
+      },
+      {
+        "id": "TRL_345",
+        "count": 1
+      },
+      {
+        "id": "CFM_312",
+        "count": 2
+      },
+      {
+        "id": "AT_054",
+        "count": 1
+      },
+      {
+        "id": "GIL_820",
+        "count": 1
+      },
+      {
+        "id": "ICC_851",
+        "count": 1
+      },
+      {
+        "id": "LOOT_347",
+        "count": 1
+      },
+      {
+        "id": "EX1_019",
+        "count": 1
+      },
+      {
+        "id": "EX1_093",
+        "count": 1
+      },
+      {
+        "id": "GIL_622",
+        "count": 2
+      },
+      {
+        "id": "OG_320",
+        "count": 1
+      },
+      {
+        "id": "ICC_025",
+        "count": 1
+      },
+      {
+        "id": "LOOT_526",
+        "count": 1
+      },
+      {
+        "id": "EX1_043",
+        "count": 1
+      },
+      {
+        "id": "GVG_099",
+        "count": 1
+      },
+      {
+        "id": "CFM_668",
+        "count": 1
+      },
+      {
+        "id": "LOOT_167",
+        "count": 1
+      },
+      {
+        "id": "BOT_511",
+        "count": 2
+      },
+      {
+        "id": "NEW1_041",
+        "count": 1
+      },
+      {
+        "id": "CFM_902",
+        "count": 1
+      },
+      {
+        "id": "EX1_112",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "high-priestess-jeklik-low",
+    "family": "high-priestess-jeklik",
+    "tier": "low",
+    "excludeClasses": [
+      "WARLOCK"
+    ],
+    "hero": "TRLA_206h",
+    "heroPower": "CS2_056",
+    "shrine": "TRLA_113",
+    "rounds": [
+      1,
+      2
+    ],
+    "sizes": [
+      10,
+      13
+    ],
+    "pool": true,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/High_Priestess_Jeklik_(boss)",
+    "cards": [
+      {
+        "id": "EX1_181",
+        "count": 2
+      },
+      {
+        "id": "BOT_568",
+        "count": 1
+      },
+      {
+        "id": "CS2_065",
+        "count": 2
+      },
+      {
+        "id": "ICC_041",
+        "count": 2
+      },
+      {
+        "id": "BOT_913",
+        "count": 2
+      },
+      {
+        "id": "AT_021",
+        "count": 2
+      },
+      {
+        "id": "BOT_443",
+        "count": 2
+      },
+      {
+        "id": "BRM_005",
+        "count": 2
+      },
+      {
+        "id": "CS2_062",
+        "count": 2
+      },
+      {
+        "id": "ICC_218",
+        "count": 2
+      },
+      {
+        "id": "BOT_226",
+        "count": 2
+      },
+      {
+        "id": "EX1_317",
+        "count": 2
+      },
+      {
+        "id": "LOOT_018",
+        "count": 2
+      },
+      {
+        "id": "FP1_022",
+        "count": 2
+      },
+      {
+        "id": "GIL_565",
+        "count": 2
+      },
+      {
+        "id": "ICC_075",
+        "count": 2
+      },
+      {
+        "id": "GVG_100",
+        "count": 2
+      },
+      {
+        "id": "BOT_521",
+        "count": 2
+      },
+      {
+        "id": "CFM_663",
+        "count": 2
+      },
+      {
+        "id": "LOOT_415",
+        "count": 1
+      },
+      {
+        "id": "CFM_751",
+        "count": 2
+      },
+      {
+        "id": "LOOT_368",
+        "count": 2
+      },
+      {
+        "id": "ICC_905",
+        "count": 2
+      }
+    ]
+  },
+  {
+    "id": "high-priestess-jeklik-med",
+    "family": "high-priestess-jeklik",
+    "tier": "med",
+    "excludeClasses": [
+      "WARLOCK"
+    ],
+    "hero": "TRLA_206h",
+    "heroPower": "CS2_056",
+    "shrine": "TRLA_178",
+    "rounds": [
+      3,
+      4,
+      5
+    ],
+    "sizes": [
+      17,
+      29,
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/High_Priestess_Jeklik_(boss)",
+    "cards": [
+      {
+        "id": "KAR_089",
+        "count": 2
+      },
+      {
+        "id": "TRL_245",
+        "count": 2
+      },
+      {
+        "id": "EX1_308",
+        "count": 2
+      },
+      {
+        "id": "UNG_836",
+        "count": 1
+      },
+      {
+        "id": "OG_109",
+        "count": 2
+      },
+      {
+        "id": "AT_021",
+        "count": 2
+      },
+      {
+        "id": "ICC_218",
+        "count": 2
+      },
+      {
+        "id": "TRL_551",
+        "count": 2
+      },
+      {
+        "id": "KAR_205",
+        "count": 2
+      },
+      {
+        "id": "UNG_832",
+        "count": 1
+      },
+      {
+        "id": "LOOT_417",
+        "count": 1
+      },
+      {
+        "id": "EX1_310",
+        "count": 2
+      },
+      {
+        "id": "UNG_830",
+        "count": 2
+      },
+      {
+        "id": "AT_025",
+        "count": 2
+      },
+      {
+        "id": "TRL_247",
+        "count": 2
+      },
+      {
+        "id": "NEW1_030",
+        "count": 1
+      }
+    ],
+    "round5Extras": [
+      {
+        "id": "UNG_829",
+        "count": 1
+      },
+      {
+        "id": "TRLA_181",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "high-priestess-jeklik-high",
+    "family": "high-priestess-jeklik",
+    "tier": "high",
+    "excludeClasses": [
+      "WARLOCK"
+    ],
+    "hero": "TRLA_206h",
+    "heroPower": "CS2_056",
+    "shrine": "TRLA_179",
+    "rounds": [
+      6,
+      7,
+      8
+    ],
+    "sizes": [
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/High_Priestess_Jeklik_(boss)",
+    "cards": [
+      {
+        "id": "EX1_319",
+        "count": 2
+      },
+      {
+        "id": "LOOT_014",
+        "count": 2
+      },
+      {
+        "id": "LOOT_013",
+        "count": 2
+      },
+      {
+        "id": "AT_026",
+        "count": 2
+      },
+      {
+        "id": "UNG_835",
+        "count": 2
+      },
+      {
+        "id": "OG_116",
+        "count": 2
+      },
+      {
+        "id": "CFM_900",
+        "count": 2
+      },
+      {
+        "id": "TRLA_183",
+        "count": 1
+      },
+      {
+        "id": "LOOT_043",
+        "count": 2
+      },
+      {
+        "id": "EX1_313",
+        "count": 2
+      },
+      {
+        "id": "TRLA_182",
+        "count": 2
+      },
+      {
+        "id": "CS2_064",
+        "count": 2
+      },
+      {
+        "id": "CFM_751",
+        "count": 2
+      },
+      {
+        "id": "LOE_077",
+        "count": 1
+      },
+      {
+        "id": "LOE_110",
+        "count": 1
+      },
+      {
+        "id": "CFM_667",
+        "count": 2
+      },
+      {
+        "id": "TRL_541",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "war-master-voone-low",
+    "family": "war-master-voone",
+    "tier": "low",
+    "excludeClasses": [
+      "WARRIOR"
+    ],
+    "hero": "TRLA_200h",
+    "heroPower": "CS2_102",
+    "shrine": "TRLA_171",
+    "rounds": [
+      1,
+      2
+    ],
+    "sizes": [
+      10,
+      13
+    ],
+    "pool": true,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/War_Master_Voone_(boss)",
+    "cards": [
+      {
+        "id": "EX1_603",
+        "count": 2
+      },
+      {
+        "id": "EX1_604",
+        "count": 2
+      },
+      {
+        "id": "OG_218",
+        "count": 2
+      },
+      {
+        "id": "AT_067",
+        "count": 2
+      },
+      {
+        "id": "GIL_803",
+        "count": 2
+      },
+      {
+        "id": "GIL_547",
+        "count": 1
+      },
+      {
+        "id": "GIL_655",
+        "count": 2
+      },
+      {
+        "id": "KAR_028",
+        "count": 2
+      },
+      {
+        "id": "EX1_414",
+        "count": 1
+      },
+      {
+        "id": "TRL_506",
+        "count": 2
+      },
+      {
+        "id": "ICC_467",
+        "count": 2
+      },
+      {
+        "id": "BOT_296",
+        "count": 2
+      },
+      {
+        "id": "TRL_532",
+        "count": 2
+      },
+      {
+        "id": "LOOT_365",
+        "count": 2
+      },
+      {
+        "id": "TRL_528",
+        "count": 2
+      },
+      {
+        "id": "GVG_113",
+        "count": 1
+      },
+      {
+        "id": "OG_300",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "war-master-voone-med",
+    "family": "war-master-voone",
+    "tier": "med",
+    "excludeClasses": [
+      "WARRIOR"
+    ],
+    "hero": "TRLA_200h",
+    "heroPower": "CS2_102",
+    "shrine": "TRLA_170",
+    "rounds": [
+      3,
+      4,
+      5
+    ],
+    "sizes": [
+      16,
+      28,
+      30
+    ],
+    "pool": false,
+    "highlander": true,
+    "source": "https://hearthstone.wiki.gg/wiki/War_Master_Voone_(boss)",
+    "cards": [
+      {
+        "id": "TRL_321",
+        "count": 1
+      },
+      {
+        "id": "AT_071",
+        "count": 1
+      },
+      {
+        "id": "ICC_091",
+        "count": 1
+      },
+      {
+        "id": "TRL_362",
+        "count": 1
+      },
+      {
+        "id": "LOE_022",
+        "count": 1
+      },
+      {
+        "id": "TRL_326",
+        "count": 1
+      },
+      {
+        "id": "EX1_407",
+        "count": 1
+      },
+      {
+        "id": "UNG_957",
+        "count": 1
+      },
+      {
+        "id": "TRL_323",
+        "count": 1
+      },
+      {
+        "id": "TRL_325",
+        "count": 1
+      },
+      {
+        "id": "GVG_052",
+        "count": 1
+      },
+      {
+        "id": "LOOT_380",
+        "count": 1
+      },
+      {
+        "id": "BOT_069",
+        "count": 1
+      },
+      {
+        "id": "GIL_681",
+        "count": 1
+      },
+      {
+        "id": "LOOT_118",
+        "count": 1
+      },
+      {
+        "id": "CFM_621",
+        "count": 1
+      },
+      {
+        "id": "EX1_043",
+        "count": 1
+      },
+      {
+        "id": "AT_017",
+        "count": 1
+      },
+      {
+        "id": "ICC_029",
+        "count": 1
+      },
+      {
+        "id": "TRL_526",
+        "count": 1
+      },
+      {
+        "id": "ICC_027",
+        "count": 1
+      },
+      {
+        "id": "KAR_033",
+        "count": 1
+      },
+      {
+        "id": "TRL_569",
+        "count": 1
+      },
+      {
+        "id": "KAR_061",
+        "count": 1
+      },
+      {
+        "id": "UNG_848",
+        "count": 1
+      },
+      {
+        "id": "EX1_572",
+        "count": 1
+      },
+      {
+        "id": "NEW1_030",
+        "count": 1
+      },
+      {
+        "id": "OG_317",
+        "count": 1
+      }
+    ],
+    "round5Extras": [
+      {
+        "id": "TRLA_173",
+        "count": 1
+      },
+      {
+        "id": "TRLA_176",
+        "count": 1
+      }
+    ]
+  },
+  {
+    "id": "war-master-voone-high",
+    "family": "war-master-voone",
+    "tier": "high",
+    "excludeClasses": [
+      "WARRIOR"
+    ],
+    "hero": "TRLA_200h",
+    "heroPower": "CS2_102",
+    "shrine": "TRLA_104",
+    "rounds": [
+      6,
+      7,
+      8
+    ],
+    "sizes": [
+      30
+    ],
+    "pool": false,
+    "highlander": false,
+    "source": "https://hearthstone.wiki.gg/wiki/War_Master_Voone_(boss)",
+    "cards": [
+      {
+        "id": "CS2_108",
+        "count": 2
+      },
+      {
+        "id": "EX1_410",
+        "count": 2
+      },
+      {
+        "id": "EX1_402",
+        "count": 2
+      },
+      {
+        "id": "EX1_603",
+        "count": 1
+      },
+      {
+        "id": "EX1_606",
+        "count": 2
+      },
+      {
+        "id": "BOT_042",
+        "count": 2
+      },
+      {
+        "id": "EX1_604",
+        "count": 2
+      },
+      {
+        "id": "ICC_062",
+        "count": 2
+      },
+      {
+        "id": "KAR_091",
+        "count": 2
+      },
+      {
+        "id": "TRLA_175",
+        "count": 1
+      },
+      {
+        "id": "CFM_756",
+        "count": 2
+      },
+      {
+        "id": "TRLA_174",
+        "count": 1
+      },
+      {
+        "id": "GVG_053",
+        "count": 2
+      },
+      {
+        "id": "TRL_324",
+        "count": 2
+      },
+      {
+        "id": "TRL_325",
+        "count": 1
+      },
+      {
+        "id": "LOOT_519",
+        "count": 1
+      },
+      {
+        "id": "TRLA_177",
+        "count": 1
+      },
+      {
+        "id": "BOT_447",
+        "count": 2
+      }
+    ]
+  }
+]

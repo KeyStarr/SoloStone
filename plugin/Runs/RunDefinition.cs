@@ -61,7 +61,7 @@ public sealed class RunClientIds
         difficulty == RunDifficulty.Heroic && HeroicBossCardBack > 0 ? HeroicBossCardBack : BossCardBack;
     public IReadOnlyList<int> ExtraWings = Array.Empty<int>();
     // Solo-brawl chooser shell & fixed-hero options (issue #5 / #3): optional, default off/0 for Dungeon Run & Monster Hunt.
-    public bool SkipHeroSelect, ScenarioWings;
+    public bool SkipHeroSelect, MustPickShrine, ScenarioWings;
     public int ChooserSortOrder, ChooserTemplateAdventure, ChooserTemplateMode;
     public string ChooserArtCard, ChooserTitle, ChooserDescription, CompleteBanner;
 
@@ -130,6 +130,9 @@ public sealed class RunBoss
     public int Weight;
     // Empty = any class; non-empty = only offered to runs of those classes.
     public IReadOnlyList<string> Classes = Array.Empty<string>();
+    // Classes that must never face this boss (Rumble Run: never fight your own class Champion).
+    public IReadOnlyList<string> ExcludeClasses = Array.Empty<string>();
+    public string ShrineId;
     public bool MirrorsPlayerDeck;
     public string StartingWeapon;
     public string TreasureDrop;
@@ -161,13 +164,15 @@ public sealed class RunBoss
     }
 
     public bool MatchesClass(string heroClass) =>
-        Classes == null || Classes.Count == 0 || Classes.Contains(heroClass, StringComparer.Ordinal);
+        (Classes == null || Classes.Count == 0 || Classes.Contains(heroClass, StringComparer.Ordinal))
+        && (ExcludeClasses == null || ExcludeClasses.Count == 0 || !ExcludeClasses.Contains(heroClass, StringComparer.Ordinal));
 
     public IEnumerable<string> AllCards()
     {
         yield return Hero;
         yield return HeroPower;
         if (HeroicHeroPower != null) yield return HeroicHeroPower;
+        if (ShrineId != null) yield return ShrineId;
         if (StartingWeapon != null) yield return StartingWeapon;
         if (TreasureDrop != null) yield return TreasureDrop;
         if (!HeistDeck) foreach (string id in Deck.Concat(HeroicDeck)) yield return id;
@@ -218,6 +223,20 @@ public sealed class RunBucket
     public bool ClassPool, SampleDistinct;
 }
 
+public sealed class RunShrine
+{
+    public string Id, Class, Hero, Tier, Source;
+    public IReadOnlyList<string> StarterDeck = Array.Empty<string>();
+    public IReadOnlyList<string> FavoredBuckets = Array.Empty<string>();
+
+    public IEnumerable<string> AllCards()
+    {
+        yield return Id;
+        if (Hero != null) yield return Hero;
+        foreach (string id in StarterDeck) yield return id;
+    }
+}
+
 // A cosmetic the run mode grants once (retail Dungeon Run: the Candle King card back for a run won with every class).
 public sealed class RunCardBackReward
 {
@@ -248,6 +267,10 @@ public sealed class RunDefinition
     public string BossWinCounterId { get; internal set; }
     public string ChapterClearCounterId { get; internal set; }
     internal Func<RunChapter, RunClassStart, string, RunLoadout, Func<string, string, long>, IReadOnlyList<string>, RunAdmission, long, RunDifficulty, IReadOnlyList<string>> ResolveStartingDeck;
+    internal Func<RunState, RunBucket, int> BucketWeighter;
+    internal Func<RunBoss, RunState, RunDefinition, RunAdmission, IReadOnlyList<string>> DynamicBossDeck;
+    public IReadOnlyList<RunShrine> Shrines { get; internal set; } = Array.Empty<RunShrine>();
+    public RunShrine Shrine(string id) => Shrines.FirstOrDefault(s => s.Id == id);
     internal Action<RunEncounter, RunState, RunAdmission, Func<string, string, long>> PrepareEncounter;
     internal Func<int, RunDifficulty, int> OrdinaryBossHealthOverride;
     internal Func<string, int, string, RunAdmission, Random, string[]> OrdinaryBossDeck;
@@ -507,6 +530,7 @@ public sealed class RunDefinition
         };
 #if ENGINE_SOURCE
         if (definition.Id == HeistCatalog.Id) HeistCatalog.Populate(definition, root);
+        if (definition.Id == RumbleRunCatalog.Id) RumbleRunCatalog.Populate(definition, root);
 #endif
         var client = NpcWorldJson.Object(root.TryGetValue("client", out object clientValue) ? clientValue : null);
         var extraWings = NpcWorldJson.List(client, "extraWings", false).Cast<object>()
@@ -532,6 +556,7 @@ public sealed class RunDefinition
             BossCardBack = NonNegative(client.ContainsKey("bossCardBack") ? NpcWorldJson.Integer(client, "bossCardBack") : 0, "client.bossCardBack"),
             HeroicBossCardBack = NonNegative(client.ContainsKey("heroicBossCardBack") ? NpcWorldJson.Integer(client, "heroicBossCardBack") : 0, "client.heroicBossCardBack"),
             SkipHeroSelect = NpcWorldJson.Boolean(client, "skipHeroSelect", false),
+            MustPickShrine = NpcWorldJson.Boolean(client, "mustPickShrine", false),
             ChooserSortOrder = NonNegative(client.ContainsKey("chooserSortOrder") ? NpcWorldJson.Integer(client, "chooserSortOrder") : 0, "client.chooserSortOrder"),
             ChooserTemplateAdventure = NonNegative(client.ContainsKey("chooserTemplateAdventure") ? NpcWorldJson.Integer(client, "chooserTemplateAdventure") : 0, "client.chooserTemplateAdventure"),
             ChooserTemplateMode = NonNegative(client.ContainsKey("chooserTemplateMode") ? NpcWorldJson.Integer(client, "chooserTemplateMode") : 0, "client.chooserTemplateMode"),
@@ -597,9 +622,32 @@ public sealed class RunDefinition
             });
         }
         if (classes.Count == 0) throw new InvalidDataException("A run needs at least one class.");
-        if (definition.Client.SkipHeroSelect && (classes.Count != 1 || classes[0].Hero == null))
+        if (definition.Client.SkipHeroSelect && !definition.Client.MustPickShrine && (classes.Count != 1 || classes[0].Hero == null))
             throw new InvalidDataException("client.skipHeroSelect requires exactly one class with an explicit hero.");
         definition.Classes = classes;
+
+        var shrines = new List<RunShrine>();
+        foreach (object item in NpcWorldJson.List(root, "shrines", definition.Client.MustPickShrine))
+        {
+            var row = NpcWorldJson.Object(item);
+            string id = CardId(NpcWorldJson.Text(row, "id"), "shrines.id");
+            if (shrines.Any(s => s.Id == id)) throw new InvalidDataException("Duplicate shrine: " + id);
+            string cls = NpcWorldJson.Text(row, "class");
+            if (classes.All(c => c.Class != cls)) throw new InvalidDataException(id + ": shrine class is not a run class: " + cls);
+            string hero = NpcWorldJson.Text(row, "hero", false);
+            shrines.Add(new RunShrine {
+                Id = id,
+                Class = cls,
+                Hero = hero == null ? classes.First(c => c.Class == cls).Hero : CardId(hero, id + ".hero"),
+                Tier = NpcWorldJson.Text(row, "tier", false),
+                Source = NonEmpty(NpcWorldJson.Text(row, "source"), id + ".source"),
+                StarterDeck = CardIds(NpcWorldJson.Strings(row, "starterDeck", true), id + ".starterDeck", false),
+                FavoredBuckets = Unique(NpcWorldJson.Strings(row, "favoredBuckets"), id + ".favoredBuckets"),
+            });
+        }
+        if (definition.Client.MustPickShrine && shrines.Select(s => s.Class).Distinct(StringComparer.Ordinal).Count() < 3)
+            throw new InvalidDataException("client.mustPickShrine requires shrines from at least 3 distinct classes.");
+        definition.Shrines = shrines;
 
         var bosses = new List<RunBoss>();
         foreach (object item in NpcWorldJson.List(root, "bosses", !definition.SimulatedOpponents))
@@ -614,6 +662,10 @@ public sealed class RunDefinition
             var bossClasses = Unique(NpcWorldJson.Strings(row, "classes"), id + ".classes");
             string badBossClass = bossClasses.FirstOrDefault(c => classes.All(k => k.Class != c));
             if (badBossClass != null) throw new InvalidDataException(id + ": unknown class " + badBossClass);
+            var excludeClasses = Unique(NpcWorldJson.Strings(row, "excludeClasses"), id + ".excludeClasses");
+            string badExcludeClass = excludeClasses.FirstOrDefault(c => classes.All(k => k.Class != c));
+            if (badExcludeClass != null) throw new InvalidDataException(id + ": unknown excludeClass " + badExcludeClass);
+            string shrineId = NpcWorldJson.Text(row, "shrine", false);
             string weapon = NpcWorldJson.Text(row, "startingWeapon", false);
             string drop = NpcWorldJson.Text(row, "treasureDrop", false);
             string heroSkin = NpcWorldJson.Text(row, "heroSkin", false);
@@ -639,6 +691,8 @@ public sealed class RunDefinition
                     .Select(v => RoundNumber(v, NpcWorldJson.Integer(row, "health", 0) - 1, id)).ToArray(),
                 Weight = DraftWeight(NpcWorldJson.Integer(row, "weight", DefaultWeight), id + ".weight"),
                 Classes = bossClasses,
+                ExcludeClasses = excludeClasses,
+                ShrineId = shrineId == null ? null : CardId(shrineId, id + ".shrine"),
                 MirrorsPlayerDeck = NpcWorldJson.Boolean(row, "mirrorsPlayerDeck", false),
                 StartingWeapon = weapon == null ? null : CardId(weapon, id + ".startingWeapon"),
                 TreasureDrop = drop == null ? null : CardId(drop, id + ".treasureDrop"),

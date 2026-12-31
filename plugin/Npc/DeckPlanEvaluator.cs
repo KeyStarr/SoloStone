@@ -331,11 +331,13 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
             + (Tag(c, GameTag.TITAN_ABILITY_USED_3) != 0 ? 1 : 0) : 3;
         double attackWeight = lockedTitan && titanUsed < 3 ? 0.35 : 1.0;
         double titanBonus = lockedTitan && titanUsed < 3 ? (3 - titanUsed) * 3.5 : 0;
+        double shrineBonus = printed != null && printed[GameTag.SHRINE] > 0 && !c.Untouchable
+            ? (8.0 + 0.8 * Math.Min(12, Math.Max(0, c.Health))) * k.MinionBase : 0;
         return (c.PassiveCantAttack ? .1 : 1)
             * (2 * k.MinionBase + (EffectReplacesAttack(c) ? 0 : c.Attack * attackWeight) * (W.BoardAttack * k.BoardAttack)
             + (HitPays(c) ? (double)c.Health + c.Damage : (DeathChip ? ChipShare(c) : 1) * c.Health) * (W.BoardHealth * k.BoardHealth)
             + c.Cost * (.6 * k.BoardCost) + (c.Taunt ? 2 * k.Taunt : 0) + (c.DivineShield ? W.DivineShield * k.DivineShield : 0)
-            + titanBonus
+            + titanBonus + shrineBonus
             - (c.Frozen && !EffectReplacesAttack(c) ? Math.Min(6, c.Attack) * k.Frozen : 0));
     }
     private double OwnBoard(FairCard c) => Priced(c);
