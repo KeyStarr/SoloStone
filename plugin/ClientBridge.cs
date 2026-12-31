@@ -65,7 +65,7 @@ internal static partial class ClientBridge
     internal static string DiagnosticRunId => runId;
     // The match test control names: the ladder's, or a run mode's fight (which has no ladder record).
     internal static string TestControlMatchId => LocalLadder.MatchId.Length > 0 ? LocalLadder.MatchId
-        : NativeRunModes.OwnsMatch || NativeDuelsMode.OwnsMatch || match?.HotSeat == true ? matchId ?? "" : "";
+        : NativeRunModes.OwnsMatch || NativeDuelsMode.OwnsMatch || NativeCavalcadeBrawl.OwnsMatch || NativeBossBrawlMode.OwnsMatch || match?.HotSeat == true ? matchId ?? "" : "";
     internal static bool OwnsClassicMatch => staged && match?.IsClassic == true;
     internal static bool OwnsLocalPostMatch => staged && match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE
         && matchId == LocalLadder.MatchId && SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY;
@@ -1364,7 +1364,8 @@ internal static partial class ClientBridge
     private static bool SkipAccountPrompt() { return false; }
     private static bool AllowIdleThinkEmotes() { return OfflineProbe.IdleThinkEmotes.Value; }
     // A run fight's own end screen loads no rewards either; NativeRunModes.EndScreenShowing marks it loaded for that.
-    private static bool SkipLocalRewards(EndGameScreen __instance) => !NativeResultsUI.OwnsScreen(__instance) && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch;
+    private static bool SkipLocalRewards(EndGameScreen __instance) => !NativeResultsUI.OwnsScreen(__instance)
+        && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch && !NativeCavalcadeBrawl.OwnsMatch && !NativeBossBrawlMode.OwnsMatch;
     private static bool ShowLocalResult(EndGameScreen __instance)
     {
         if (!OwnsLocalPostMatch && !NativeResultsUI.OwnsScreen(__instance)) return true;
@@ -1433,6 +1434,7 @@ internal static partial class ClientBridge
     {
         if (match?.Game == null || match.Game.State == SabberStoneCore.Enums.State.COMPLETE) return;
         LocalLadder.MarkConcede();
+        NativeCavalcadeBrawl.MarkConceded();
         Concede?.Invoke();
     }
 

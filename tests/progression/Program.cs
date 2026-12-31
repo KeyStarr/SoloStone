@@ -71,6 +71,15 @@ if (args.SequenceEqual(new[] { "--grind-tiers-only" }))
     return;
 }
 
+if (args.SequenceEqual(new[] { "--tavern-brawl-only" }))
+{
+    string tbRoot = Path.Combine(Path.GetTempPath(), "hs-tavern-brawl-" + Guid.NewGuid());
+    Directory.CreateDirectory(tbRoot);
+    try { TavernBrawlChecks.Run(tbRoot); }
+    finally { Directory.Delete(tbRoot, true); }
+    return;
+}
+
 if (args.SequenceEqual(new[] { "--arena-groups" }))
 {
     ArenaChecks.ReportedGroups();
@@ -101,7 +110,7 @@ if (args.Length == 0 || args.SequenceEqual(new[] { "--arena" }))
     // The gate runs only this no-argument path; keep the save-catalog/cheat checks in it.
     var gateCatalogRoot = Path.Combine(Path.GetTempPath(), "hs-profile-catalog-" + Guid.NewGuid());
     Directory.CreateDirectory(gateCatalogRoot);
-    try { RewardV5Checks.Run(gateCatalogRoot); MatchTimingChecks.Run(gateCatalogRoot); GrindTierChecks.Run(gateCatalogRoot); NpcDifficultyChecks.Run(gateCatalogRoot); ProfileCatalogChecks.Run(gateCatalogRoot); StartupSaveChecks.Run(gateCatalogRoot); SaveHoldChecks.Run(gateCatalogRoot); HiddenLoanerChecks.Run(gateCatalogRoot); TestLoanerGateChecks.Run(gateCatalogRoot); MassPackChecks.Run(gateCatalogRoot); DeathKnightTipChecks.Run(gateCatalogRoot); PremiumPackChecks.Run(gateCatalogRoot); DeckRecordChecks.Run(gateCatalogRoot); RunProfileChecks.Run(gateCatalogRoot); BonusRewardChecks.Run(gateCatalogRoot); }
+    try { RewardV5Checks.Run(gateCatalogRoot); MatchTimingChecks.Run(gateCatalogRoot); GrindTierChecks.Run(gateCatalogRoot); NpcDifficultyChecks.Run(gateCatalogRoot); ProfileCatalogChecks.Run(gateCatalogRoot); StartupSaveChecks.Run(gateCatalogRoot); SaveHoldChecks.Run(gateCatalogRoot); HiddenLoanerChecks.Run(gateCatalogRoot); TestLoanerGateChecks.Run(gateCatalogRoot); MassPackChecks.Run(gateCatalogRoot); DeathKnightTipChecks.Run(gateCatalogRoot); PremiumPackChecks.Run(gateCatalogRoot); DeckRecordChecks.Run(gateCatalogRoot); RunProfileChecks.Run(gateCatalogRoot); BonusRewardChecks.Run(gateCatalogRoot); TavernBrawlChecks.Run(gateCatalogRoot); BossBrawlChecks.Run(gateCatalogRoot); }
     finally { Directory.Delete(gateCatalogRoot, true); }
     return;
 }

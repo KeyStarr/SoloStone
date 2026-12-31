@@ -282,6 +282,9 @@ namespace SabberStoneCore.Triggers
 						case TriggerSource.HERO:
 							(source as Hero ?? source.Controller.Hero).PreDamageTrigger += instance._processHandler;
 							break;
+						case TriggerSource.OP_HERO:
+							source.Controller.Opponent.Hero.PreDamageTrigger += instance._processHandler;
+							break;
 						case TriggerSource.SELF:
 							((Minion)source).PreDamageTrigger += instance._processHandler;
 							break;
@@ -574,6 +577,9 @@ namespace SabberStoneCore.Triggers
 						case TriggerSource.HERO:
 							_owner.Controller.Hero.PreDamageTrigger -= _processHandler;
 							break;
+						case TriggerSource.OP_HERO:
+							_owner.Controller.Opponent.Hero.PreDamageTrigger -= _processHandler;
+							break;
 						case TriggerSource.SELF:
 							((Minion)_owner).PreDamageTrigger -= _processHandler;
 							break;
@@ -703,7 +709,9 @@ namespace SabberStoneCore.Triggers
 
 	    private void Validate(IEntity source)
 	    {
-		    if (_isSecret && (_owner.IsExhausted && _triggerType != TriggerType.TURN_START || Actions.SecretRules.Firing(_owner) || Actions.SecretRules.Suppressed(Game)))
+		    if (_isSecret && (_owner.IsExhausted && _triggerType != TriggerType.TURN_START
+		        && !(_triggerType == TriggerType.PREDAMAGE && TriggerSource == TriggerSource.OP_HERO)
+		        || Actions.SecretRules.Firing(_owner) || Actions.SecretRules.Suppressed(Game)))
 			    return;
 
 		    switch (TriggerSource)
@@ -738,6 +746,9 @@ namespace SabberStoneCore.Triggers
 					break;
 			    case TriggerSource.HERO:
 				    if (!(source is Hero) || source.Controller != _owner.Controller) return;
+				    break;
+			    case TriggerSource.OP_HERO:
+				    if (!(source is Hero) || source.Controller == _owner.Controller) return;
 				    break;
 			    case TriggerSource.ENCHANTMENT_TARGET:
 				    if (!(_owner is Enchantment e) || e.Target.Id != source.Id) return;

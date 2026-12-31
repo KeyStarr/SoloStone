@@ -611,7 +611,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         }
     }
 
-    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); }
+    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); NativeBossBrawlMode.Draw(); }
     private void OnApplicationPause(bool paused)
     {
         if (paused) NativeMatchTracker.EndDrag();

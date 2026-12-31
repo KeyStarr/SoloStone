@@ -386,6 +386,96 @@ internal static class CoopAchievements
     }
 }
 
+internal static class TavernBrawlAchievements
+{
+    internal const string CavalcadeMode = "cavalcade";
+    internal const string CavalcadeAllClasses = "tavern-brawl-cavalcade-all-classes";
+
+    internal static readonly string[] CavalcadeClasses = {
+        "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK"
+    };
+
+    internal static bool IsFeat(string id) => id != null && id.StartsWith("tavern-brawl-", StringComparison.Ordinal);
+
+    internal static LocalAchievementReward RewardFor(string featId)
+    {
+        if (featId == CavalcadeAllClasses)
+            return new LocalAchievementReward(dust: 400, expansionPacks: 3, expansionPackType: "WILD");
+        return new LocalAchievementReward();
+    }
+
+    internal static IEnumerable<(string Id, string Name, string Condition, int Points)> Feats()
+    {
+        yield return (CavalcadeAllClasses, "A Cavalcade of Brawls: Master of Brawls",
+            "Win A Cavalcade of Brawls! with all 8 classes.", 50);
+    }
+
+    internal static int ClassWins(LocalProfileData profile, string brawlId, string heroClass)
+    {
+        var row = profile?.TavernBrawlStats?.FirstOrDefault(item => string.Equals(item.Id, brawlId, StringComparison.Ordinal));
+        var cls = row?.ClassWins?.FirstOrDefault(item => string.Equals(item.Class, heroClass, StringComparison.Ordinal));
+        return cls == null ? 0 : Math.Max(0, cls.Wins - cls.DebugWins);
+    }
+
+    internal static int CompletedCavalcadeClasses(LocalProfileData profile) =>
+        CavalcadeClasses.Count(cls => ClassWins(profile, CavalcadeMode, cls) > 0);
+}
+
+internal static class BossBrawlAchievements
+{
+    internal const string DarkWanderer2017Variant = "dark-wanderer:2017-classic";
+    internal const string DarkWanderer2023Variant = "dark-wanderer:2023-diablo4";
+
+    internal const string DarkWanderer2017 = "boss-brawl-dark-wanderer-2017";
+    internal const string CowKing2017 = "boss-brawl-cow-king-2017";
+    internal const string DarkWanderer2023 = "boss-brawl-dark-wanderer-2023";
+    internal const string LordOfTerror2023 = "boss-brawl-lord-of-terror-2023";
+
+    internal const int SecretLevelCardBack = 65;
+    internal const int LilithCardBack = 379;
+    internal const string CowKingHeroSkin = "TB_SPT_DPromo_Hero2";
+    internal const string DiabloHeroSkin = "PVPDR_Hero_Diablo";
+
+    internal static bool IsKnownVariant(string variantKey) =>
+        string.Equals(variantKey, DarkWanderer2017Variant, StringComparison.Ordinal)
+        || string.Equals(variantKey, DarkWanderer2023Variant, StringComparison.Ordinal);
+
+    internal static bool IsFeat(string id) => id != null && id.StartsWith("boss-brawl-", StringComparison.Ordinal);
+
+    internal static bool IsHeroSkin(string cardId) =>
+        string.Equals(cardId, CowKingHeroSkin, StringComparison.Ordinal)
+        || string.Equals(cardId, DiabloHeroSkin, StringComparison.Ordinal);
+
+    internal static LocalAchievementReward RewardFor(string featId)
+    {
+        if (featId == DarkWanderer2017) return new LocalAchievementReward(cardBackId: SecretLevelCardBack);
+        if (featId == CowKing2017) return new LocalAchievementReward(heroSkinId: CowKingHeroSkin, expansionPacks: 2, expansionPackType: "WILD");
+        if (featId == DarkWanderer2023) return new LocalAchievementReward(cardBackId: LilithCardBack);
+        if (featId == LordOfTerror2023) return new LocalAchievementReward(heroSkinId: DiabloHeroSkin, expansionPacks: 2, expansionPackType: "WILD");
+        return new LocalAchievementReward();
+    }
+
+    internal static IEnumerable<(string Id, string Name, string Condition, int Points)> Feats()
+    {
+        yield return (DarkWanderer2017, "The Dark Wanderer (2017)", "Defeat The Dark Wanderer in the 2017 boss brawl.", 25);
+        yield return (CowKing2017, "There Is No Cow Level", "Enter the Secret Cow Level and defeat The Cow King in the 2017 Dark Wanderer brawl.", 25);
+        yield return (DarkWanderer2023, "The Dark Wanderer (2023)", "Defeat The Dark Wanderer and Diablo in the 2023 boss brawl.", 25);
+        yield return (LordOfTerror2023, "Lord of Terror", "Slay Diablo, Lord of Terror, in the 2023 Dark Wanderer boss brawl.", 25);
+    }
+
+    internal static int Wins(LocalProfileData profile, string variantKey)
+    {
+        var row = profile?.BossBrawlStats?.FirstOrDefault(item => string.Equals(item.Id, variantKey, StringComparison.Ordinal));
+        return row == null ? 0 : Math.Max(0, row.Wins - row.DebugWins);
+    }
+
+    internal static int SecretLevelWins(LocalProfileData profile, string variantKey)
+    {
+        var row = profile?.BossBrawlStats?.FirstOrDefault(item => string.Equals(item.Id, variantKey, StringComparison.Ordinal));
+        return row == null ? 0 : Math.Max(0, row.SecretLevelWins - row.DebugSecretLevelWins);
+    }
+}
+
 internal static class LocalAchievementCatalog
 {
     internal const int Version = 1;
@@ -468,18 +558,22 @@ internal static class LocalAchievementCatalog
     }).Concat(SoloBrawlAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, SoloBrawlAchievements.RewardFor(feat.Id))))
         .Concat(DalaranHeistAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, DalaranHeistAchievements.RewardFor(feat.Id))))
         .Concat(TombsOfTerrorAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, TombsOfTerrorAchievements.RewardFor(feat.Id))))
-        .Concat(CoopAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, CoopAchievements.RewardFor(feat.Id)))).ToArray();
+        .Concat(CoopAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, CoopAchievements.RewardFor(feat.Id))))
+        .Concat(TavernBrawlAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, TavernBrawlAchievements.RewardFor(feat.Id))))
+        .Concat(BossBrawlAchievements.Feats().Select(feat => A(feat.Id, feat.Name, feat.Condition, BossBrawlAchievements.RewardFor(feat.Id)))).ToArray();
 
     internal static bool IsArenaFeat(string id) => id != null && id.StartsWith("arena-", StringComparison.Ordinal);
 
     internal static bool IsRunFeat(string id) => DungeonRunAchievements.IsFeat(id) || MonsterHuntAchievements.IsFeat(id)
         || SoloBrawlAchievements.IsFeat(id) || DalaranHeistAchievements.IsFeat(id)
-        || TombsOfTerrorAchievements.IsFeat(id) || CoopAchievements.IsFeat(id);
+        || TombsOfTerrorAchievements.IsFeat(id) || CoopAchievements.IsFeat(id)
+        || TavernBrawlAchievements.IsFeat(id) || BossBrawlAchievements.IsFeat(id);
 
     internal static bool IsSyntheticHeroSkin(string cardId) =>
         MonsterHuntAchievements.IsHeroSkin(cardId) || SoloBrawlAchievements.IsHeroSkin(cardId)
         || DalaranHeistAchievements.IsHeroSkin(cardId) || TombsOfTerrorAchievements.IsHeroSkin(cardId)
-        || DungeonRunAchievements.IsHeroSkin(cardId) || CoopAchievements.IsHeroSkin(cardId);
+        || DungeonRunAchievements.IsHeroSkin(cardId) || CoopAchievements.IsHeroSkin(cardId)
+        || BossBrawlAchievements.IsHeroSkin(cardId);
 
     internal static IReadOnlyList<LocalAchievementDefinition> All => Definitions.Select(x => x.Copy()).ToArray();
 
@@ -556,11 +650,61 @@ public sealed class LocalCoopFeatUnlock
     public bool Shown;
 }
 
+public sealed class LocalBossBrawlFeatUnlock
+{
+    public string Id;
+    public string UnlockedUtc;
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
+    public bool Shown;
+}
+
+public sealed class LocalBossBrawlStats
+{
+    public string Id;
+    public int Wins;
+    public int DebugWins;
+    public bool ShouldSerializeDebugWins() => DebugWins > 0;
+    public int SecretLevelWins;
+    public bool ShouldSerializeSecretLevelWins() => SecretLevelWins > 0;
+    public int DebugSecretLevelWins;
+    public bool ShouldSerializeDebugSecretLevelWins() => DebugSecretLevelWins > 0;
+    public int CheckpointBossHealth;
+    public bool ShouldSerializeCheckpointBossHealth() => CheckpointBossHealth > 0;
+    public string CheckpointSoulstone;
+    public bool ShouldSerializeCheckpointSoulstone() => !string.IsNullOrEmpty(CheckpointSoulstone);
+}
+
 public sealed class LocalCoopStats
 {
     public string Id;
     public int Wins;
     public int DebugWins;
+}
+
+public sealed class LocalTavernBrawlClassWins
+{
+    public string Class;
+    public int Wins;
+    public int DebugWins;
+}
+
+public sealed class LocalTavernBrawlStats
+{
+    public string Id;
+    public int Wins;
+    public int DebugWins;
+    public List<LocalTavernBrawlClassWins> ClassWins = new List<LocalTavernBrawlClassWins>();
+    public bool ShouldSerializeClassWins() => ClassWins?.Count > 0;
+}
+
+public sealed class LocalTavernBrawlFeatUnlock
+{
+    public string Id;
+    public string UnlockedUtc;
+    public bool Unclaimed;
+    public bool ShouldSerializeUnclaimed() => Unclaimed;
+    public bool Shown;
 }
 
 public sealed class LocalAchievementState

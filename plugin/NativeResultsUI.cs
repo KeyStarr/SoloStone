@@ -165,7 +165,7 @@ internal static class NativeResultsUI
 
     private static bool BeforeHeroRewardText(TAG_CLASS __0, int __1, ref string __3, ref string __4, ref bool __result)
     {
-        string hero = Active ? flow.Receipt.HeroClass : NativeRunModes.FightXpHero;
+        string hero = Active ? flow.Receipt.HeroClass : (NativeRunModes.FightXpHero ?? NativeCavalcadeBrawl.MatchXpHero);
         if (hero == null || (!Active && (TAG_CLASS)(int)SabberStoneCore.Model.Cards.FromId(hero).Class != __0)) return true;
         __3 = LocalResultsXp.NextCoreRewardText(hero, __1);
         __4 = ""; __result = __3.Length > 0;
@@ -284,6 +284,11 @@ internal static class NativeResultsUI
         if (NativeRunModes.OwnsMatch && __instance == EndGameScreen.Get()?.m_twoScoop)
         {
             showXPBar = NativeRunModes.PresentFightXp();
+            return;
+        }
+        if (NativeCavalcadeBrawl.OwnsMatch && __instance == EndGameScreen.Get()?.m_twoScoop)
+        {
+            showXPBar = NativeCavalcadeBrawl.PresentMatchXp();
             return;
         }
         if (screen == null || __instance != screen.m_twoScoop) return;

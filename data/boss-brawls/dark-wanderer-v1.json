@@ -1,0 +1,129 @@
+{
+  "schema": "solostone.boss-brawl/1",
+  "id": "dark-wanderer",
+  "version": 1,
+  "name": "The Dark Wanderer",
+  "description": "Face the mysterious Dark Wanderer and unravel his deadly Visions—if you dare uncover what lies beyond the portal.",
+  "source": "https://hearthstone.wiki.gg/wiki/The_Dark_Wanderer",
+  "client": {
+    "adventure": 1890500,
+    "chooserSortOrder": 20,
+    "chooserTemplateAdventure": 4,
+    "chooserTemplateMode": 1,
+    "chooserArtCard": "TB_SPT_DPromo_Hero"
+  },
+  "variants": [
+    {
+      "id": "2017-classic",
+      "name": "The Dark Wanderer (2017)",
+      "description": "Build a Wild deck, start at 3 Mana, and trigger all three of the Dark Wanderer's Secrets to open the portal to the Secret Cow Level.",
+      "completeBanner": "Secret Level Cleared!",
+      "source": "https://hearthstone.wiki.gg/wiki/The_Dark_Wanderer",
+      "mode": 1,
+      "scenario": 2127,
+      "wing": 1890501,
+      "board": 12,
+      "bossCardBack": 65,
+      "rewardCardBack": 65,
+      "secretLevelHeroSkin": "TB_SPT_DPromo_Hero2",
+      "playerStartingMana": 2,
+      "bossStartingMana": 2,
+      "playerFirst": true,
+      "bossCoin": false,
+      "persistentBossHealth": false,
+      "bannedCards": ["EX1_544", "EX1_186", "GVG_074", "OG_254", "GIL_648", "BAR_430", "MAW_032"],
+      "phase1": {
+        "hero": "TB_SPT_DPromo_Hero",
+        "heroPower": "TB_SPT_DPromoHP",
+        "health": 30,
+        "startingSecretCount": 3,
+        "startingSecrets": [
+          "TB_SPT_DPromoSecret1", "TB_SPT_DPromoSecret2", "TB_SPT_DPromoSecret3", "TB_SPT_DPromoSecret4",
+          "TB_SPT_DPromoSecret5", "TB_SPT_DPromoSecret6", "TB_SPT_DPromoSecret7", "TB_SPT_DPromoSecre8",
+          "TB_SPT_DPromoSecret9", "TB_SPT_DPromoSecret10"
+        ],
+        "deck": [
+          "CS2_065", "CS2_065", "OG_241", "OG_241", "CS2_059", "EX1_319", "LOE_023", "BRM_006",
+          "EX1_597", "CS2_042", "EX1_596", "EX1_596", "CS2_062", "CS2_062", "EX1_316", "EX1_316",
+          "CS2_057", "CS2_057", "TB_SPT_DPromoSpell1", "TB_SPT_DPromoSpell1", "EX1_320", "OG_114",
+          "GVG_045", "EX1_345", "EX1_303", "EX1_309", "EX1_308", "CS2_106", "EX1_398t", "OG_033"
+        ]
+      },
+      "phase2": {
+        "hero": "TB_SPT_DPromo_Hero2",
+        "heroPower": "TB_SPT_DPromoHP2",
+        "health": 30,
+        "startingSecrets": [],
+        "deck": [
+          "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion",
+          "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion",
+          "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion",
+          "TB_SPT_DPromoMinion", "TB_SPT_DPromoMinion",
+          "TB_SPT_DPromoMinionChamp", "TB_SPT_DPromoMinionChamp", "TB_SPT_DPromoMinionChamp",
+          "TB_SPT_DPromoMinionChamp", "TB_SPT_DPromoMinionChamp", "TB_SPT_DPromoMinionChamp",
+          "TB_SPT_DPromoSpellBovine1", "TB_SPT_DPromoSpellBovine1", "TB_SPT_DPromoSpellBovine1", "TB_SPT_DPromoSpellBovine1",
+          "TB_SPT_DPromoSpellPortal2", "TB_SPT_DPromoSpellPortal2", "TB_SPT_DPromoSpellPortal2", "TB_SPT_DPromoSpellPortal2",
+          "TB_SPT_DPromoSpell2", "TB_SPT_DPromoSpell2", "TB_SPT_DPromoSpell2",
+          "TB_SPT_DPromoSpell1", "TB_SPT_DPromoSpell1",
+          "TB_SPT_DPromoCrate1", "TB_SPT_DPromoCrate1",
+          "TB_SPT_DPromoCrate2", "TB_SPT_DPromoCrate2",
+          "TB_SPT_DPromoCrate3", "TB_SPT_DPromoCrate3",
+          "CS2_106", "CS2_106",
+          "AT_093", "EX1_391", "CS2_077", "EX1_317"
+        ]
+      }
+    },
+    {
+      "id": "2023-diablo4",
+      "name": "The Dark Wanderer (2023)",
+      "description": "Build a Wild deck, start at 3 Mana, and survive The Dark Wanderer's Visions to face Diablo, Lord of Terror—with persistent health and Soulstones across attempts.",
+      "completeBanner": "Lord of Terror Slain!",
+      "source": "https://hearthstone.wiki.gg/wiki/The_Dark_Wanderer",
+      "mode": 3,
+      "scenario": 1890502,
+      "wing": 1890503,
+      "board": 126,
+      "bossCardBack": 379,
+      "rewardCardBack": 379,
+      "rewardHeroSkin": "PVPDR_Hero_Diablo",
+      "playerStartingMana": 2,
+      "bossStartingMana": 2,
+      "playerFirst": true,
+      "bossCoin": false,
+      "persistentBossHealth": true,
+      "bannedCards": ["EX1_544", "EX1_186", "GVG_074", "OG_254", "GIL_648", "BAR_430", "MAW_032"],
+      "phase1": {
+        "hero": "TB_Diablo4_Promo_Hero",
+        "heroPower": "TB_SPT_DPromoHP",
+        "health": 50,
+        "startingSecretCount": 0,
+        "startingSecrets": [
+          "TB_Diablo4_Promo_Secret3", "TB_Diablo4_Promo_Secret2", "TB_Diablo4_Promo_Secret1"
+        ],
+        "deck": [
+          "AT_026", "AT_026", "BRM_005", "BRM_005", "BRM_006", "BRM_006", "CS2_064", "CS2_064",
+          "CFM_751", "CFM_751", "CS2_042", "CS2_065", "CS2_065", "FP1_022", "FP1_022", "ICC_075",
+          "ICC_075", "CS2_062", "CS2_062", "EX1_308", "EX1_317", "EX1_317", "GVG_019", "GVG_045",
+          "GVG_045", "LOOT_018", "LOOT_018", "LOOT_368", "LOOT_368", "LOOT_529", "EX1_596", "EX1_596",
+          "TB_Diablo4_Promo_Card1", "TB_Diablo4_Promo_Card1", "TB_Diablo4_Promo_Card2", "TB_Diablo4_Promo_Card2",
+          "TB_Diablo4_Promo_Card3", "TB_Diablo4_Promo_Card3", "TB_Diablo4_Promo_Card5", "TB_Diablo4_Promo_Card5"
+        ]
+      },
+      "phase2": {
+        "hero": "TB_Diablo4_Promo_Hero2",
+        "heroPower": "TB_Diablo4_promo_HP",
+        "health": 150,
+        "startingSecretCount": 0,
+        "startingSecrets": ["TB_Diablo4_Promo_Card4"],
+        "deck": [
+          "AT_026", "AT_026", "BRM_005", "BRM_005", "BRM_006", "BRM_006", "CS2_064", "CS2_064",
+          "CFM_751", "CFM_751", "CS2_042", "CS2_065", "CS2_065", "FP1_022", "FP1_022", "ICC_075",
+          "ICC_075", "CS2_062", "CS2_062", "EX1_308", "EX1_317", "EX1_317", "GVG_019", "GVG_045",
+          "GVG_045", "LOOT_018", "LOOT_018", "LOOT_368", "LOOT_368", "LOOT_529", "EX1_596", "EX1_596",
+          "TB_Diablo4_Promo_Card1", "TB_Diablo4_Promo_Card1", "TB_Diablo4_Promo_Card2", "TB_Diablo4_Promo_Card2",
+          "TB_Diablo4_Promo_Card3", "TB_Diablo4_Promo_Card3", "TB_Diablo4_Promo_Card5", "TB_Diablo4_Promo_Card5"
+        ]
+      }
+    }
+  ]
+}

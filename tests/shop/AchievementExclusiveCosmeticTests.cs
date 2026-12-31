@@ -17,6 +17,8 @@ internal static class AchievementExclusiveCosmeticTests
             ("cardback-169", "CardBack", "Heist Master", 169, (string)null, (string)null),
             ("cardback-178", "CardBack", "Titanic", 178, (string)null, (string)null),
             ("cardback-179", "CardBack", "Heroic Tombs", 179, (string)null, (string)null),
+            ("cardback-65", "CardBack", "Secret Level", 65, (string)null, (string)null),
+            ("cardback-379", "CardBack", "Diablo Lilith", 379, (string)null, (string)null),
             ("heroskin-HERO_11n", "HeroSkin", "Zombie Queen Scarlet", 0, "HERO_11n", "HERO_11"),
             ("heroskin-HERO_10bm", "HeroSkin", "Gunglaive Kurtrus", 0, "HERO_10bm", "HERO_10"),
             ("heroskin-HERO_06k", "HeroSkin", "Guff Runetotem", 0, "HERO_06k", "HERO_06"),
@@ -64,10 +66,12 @@ internal static class AchievementExclusiveCosmeticTests
             ("heroskin-LOOTA_BOSS_49h", "HeroSkin", "The Darkness", 0, "LOOTA_BOSS_49h", "HERO_09"),
             ("heroskin-LOOTA_BOSS_25h", "HeroSkin", "Vustrasz the Ancient", 0, "LOOTA_BOSS_25h", "HERO_09"),
             ("heroskin-LOOTA_BOSS_26h", "HeroSkin", "Xol the Unscathed", 0, "LOOTA_BOSS_26h", "HERO_07"),
-            ("heroskin-TB_EVILBRM_Nefarian", "HeroSkin", "Nefarian", 0, "TB_EVILBRM_Nefarian", "HERO_07")
+            ("heroskin-TB_EVILBRM_Nefarian", "HeroSkin", "Nefarian", 0, "TB_EVILBRM_Nefarian", "HERO_07"),
+            ("heroskin-TB_SPT_DPromo_Hero2", "HeroSkin", "The Cow King", 0, "TB_SPT_DPromo_Hero2", "HERO_01"),
+            ("heroskin-PVPDR_Hero_Diablo", "HeroSkin", "Diablo", 0, "PVPDR_Hero_Diablo", "HERO_01")
         };
         var all = AchievementExclusiveCosmetics.All.ToArray();
-        check(all.Length == 58 && all.Count(row => row.Kind == "CardBack") == 10 && all.Count(row => row.Kind == "HeroSkin") == 48,
+        check(all.Length == 62 && all.Count(row => row.Kind == "CardBack") == 12 && all.Count(row => row.Kind == "HeroSkin") == 50,
             "closed achievement cosmetic dimensions");
         check(all.Select(row => (row.Id, row.Kind, row.Name, row.CardBackId, row.HeroSkinId, row.Class)).SequenceEqual(expected),
             "closed achievement cosmetic metadata");
