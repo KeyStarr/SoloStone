@@ -135,24 +135,36 @@ namespace SabberStoneCore.Actions
                 history.Add(PowerHistoryBuilder.MetaData(MetaDataType.EFFECT_TIMING, 0, outer.Source));
             }
             int previous = history?.DelegatedPowerSource ?? 0;
-            if (history != null)
+            // Repeat sources such as Sing-Along Buddy double a Hero Power trigger, including a delegated one. Keep the
+            // delegated history scopes and never charge or exhaust the power for the repeat.
+            int triggers = RepeatRules.DoublesHeroPower(controller) ? 2 : 1;
+            TaskState result = TaskState.STOP;
+            for (int i = 0; i < triggers; i++)
             {
-                history.DelegatedPowerSource = power.Id;
-                history.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, power.Id, "", -1, target?.Id ?? 0));
-            }
-            try
-            {
-                return power.Power?.PowerTask?.Process(game, controller, power, target, new TaskStack())
-                    ?? TaskState.STOP;
-            }
-            finally
-            {
+                if (i > 0 && (game.State == State.COMPLETE
+                    || (target != null && (!(target is ICharacter character) || !power.IsValidPlayTarget(character)))))
+                    break;
                 if (history != null)
                 {
-                    history.Add(PowerHistoryBuilder.BlockEnd());
-                    history.DelegatedPowerSource = previous;
+                    history.DelegatedPowerSource = power.Id;
+                    history.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, power.Id, "", -1, target?.Id ?? 0));
                 }
+                try
+                {
+                    result = power.Power?.PowerTask?.Process(game, controller, power, target, new TaskStack())
+                        ?? TaskState.STOP;
+                }
+                finally
+                {
+                    if (history != null)
+                    {
+                        history.Add(PowerHistoryBuilder.BlockEnd());
+                        history.DelegatedPowerSource = previous;
+                    }
+                }
+                if (power.Power?.PowerTask == null) break;
             }
+            return result;
         }
     }
 }

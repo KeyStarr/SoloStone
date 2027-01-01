@@ -586,6 +586,22 @@ internal static class BarrensProof
             .OfType<PowerHistoryMetaData>().Any(meta => meta.Type == MetaDataType.EFFECT_TIMING),
             "BAR_544 keeps its outer Battlecry activation non-empty for the card animation");
 
+        // Sing-Along Buddy repeats every delegated Hero Power trigger, including targeted Fireblast at each enemy
+        // and an untargeted Imbued power.
+        var g4 = NewGame(p1: CardClass.MAGE);
+        Summon(g4.Player1, "TOY_528");
+        var enemy4 = Summon(g4.Player2, "CS2_182");
+        Play(g4, PutInHand(g4.Player1, "BAR_544"));
+        Check(g4.Player2.Hero.Damage == 2 && enemy4.Damage == 2,
+            "TOY_528 doubles BAR_544's targeted Hero Power at the hero and a minion");
+
+        var g5 = NewGame(p1: CardClass.MAGE);
+        Summon(g5.Player1, "TOY_528");
+        ImbueRules.Imbue(g5.Player1, g5.Player1.Hero);
+        Play(g5, PutInHand(g5.Player1, "BAR_544"));
+        Check(g5.Player1.BoardZone.Count(m => m.Card.Id == "EDR_851t") == 2 && g5.Player2.Hero.Damage == 2,
+            "TOY_528 doubles BAR_544's untargeted Imbued Hero Power");
+
         g.Player1.UsedMana = 0;
         g.Player1.NumHeroPowerDamageThisGame = 10;
         int hp2 = g.Player2.Hero.Health;
