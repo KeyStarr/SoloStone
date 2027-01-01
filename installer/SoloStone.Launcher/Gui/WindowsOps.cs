@@ -16,8 +16,17 @@ namespace SoloStone
         internal WindowsWizardOps(string root) { this.root = root; bundle = AppDomain.CurrentDomain.BaseDirectory; }
         public string[] FindClients() {
             string[] found = WindowsHost.FindClients(true);
-            if (found.Length > 0) return found;
-            return KeptClient.HasMarker(DefaultTarget) ? new[] { DefaultTarget } : found;
+            if (KeptClient.HasMarker(DefaultTarget)) {
+                // If no retail client was found, or none of the found retail clients is allowed, prefer the verified kept copy.
+                if (found.Length == 0) return new[] { DefaultTarget };
+                bool anyAllowed = found.Any(path => {
+                    try { return CheckClient(path).Kind == VerdictKind.Allow; }
+                    catch (Exception) { return false; }
+                });
+                if (!anyAllowed && CheckClient(DefaultTarget).Kind != VerdictKind.Block)
+                    return new[] { DefaultTarget }.Concat(found).ToArray();
+            }
+            return found;
         }
         public string DefaultTarget => Installer.DefaultClient(root);
         public bool UpdatesConfigured => UpdateConfig.Compiled().Configured;
@@ -62,8 +71,11 @@ namespace SoloStone
             bool reusingKept = facts.KeptCopyFound && facts.KeptCopyProblem == null && problem == null;
             Verdict keptVerdict = null;
             if (reusingKept) {
-                // IdleFailures are enforced in step 2 and step 5; step 3 checks compatibility of the kept copy itself.
-                keptVerdict = global::SoloStone.CheckClient.RunKept(root, target, TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), new string[0]);
+                // Reuse the single inspection already performed by Gather (avoiding a duplicate full-tree walk);
+                // IdleFailures are enforced in step 2 and step 5, while step 3 checks compatibility of the kept copy itself.
+                keptVerdict = facts.KeptInspection != null && facts.KeptInspection.Valid
+                    ? ClientGate.Evaluate(facts.KeptInspection.Facts, TestedClient.Compiled(), new ManifestStore(root, UpdateConfig.Compiled()).Current(), new ReleaseBindingCheck(), new string[0])
+                    : global::SoloStone.CheckClient.RunKept(root, target, TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), new string[0]);
                 if (keptVerdict.Kind == VerdictKind.Block) {
                     problem = "The kept Hearthstone copy in this folder cannot be used with this SoloStone release: " + Texts.Headline(keptVerdict) + " Choose a new empty folder, or delete this folder to copy fresh.";
                     reusingKept = false;

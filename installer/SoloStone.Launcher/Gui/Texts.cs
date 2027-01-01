@@ -22,14 +22,14 @@ namespace SoloStone
         internal const string FreeNoticeWithUrl = FreeNoticePrefix + ProjectUrl + FreeNoticeSuffix;
         public const string FolderTitle = "Your Hearthstone folder";
         public const string FolderHint = "Not sure where it is? In Battle.net, open Hearthstone, click the gear next to Play, then Show in Explorer.";
-        public const string FolderHelp = "Choose the folder where Hearthstone is installed. SoloStone only reads it.";
+        public const string FolderHelp = "Choose the folder where Hearthstone is installed (SoloStone only reads it), or choose a kept SoloStone copy to reuse it.";
         public const string FolderBrowse = "Browse…";
         public const string Recheck = "Check again";
         public const string FolderNone = "No Hearthstone folder was found. Choose it with Browse.";
         public const string FolderChecking = "Checking this folder…";
         public const string AcceptWarning = "I understand. Continue with this client anyway.";
         public const string CopyTitle = "Where to put the offline copy";
-        public const string CopyHelp = "The copy takes a lot of space. It must be a new or empty folder, outside your Hearthstone folder.";
+        public const string CopyHelp = "The copy takes a lot of space. Choose a new or empty folder outside your Hearthstone folder, or a kept SoloStone copy to reuse it.";
         public const string ReviewTitle = "What will happen";
         public const string ReviewUpdates = "Check for updates when SoloStone starts";
         public const string ReviewUpdatesOff = "Updates are not set up in this build, so there is nothing to check.";

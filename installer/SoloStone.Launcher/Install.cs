@@ -11,6 +11,8 @@ namespace SoloStone
     {
         public const int CurrentSchema=1;
         [DataMember(Name="schema")] public int Schema;
+        [DataMember(Name="installId")] public string InstallId;
+        [DataMember(Name="clientPath")] public string ClientPath;
         [DataMember(Name="source",EmitDefaultValue=false)] public string Source;
         [DataMember(Name="clientVersion")] public string ClientVersion;
         [DataMember(Name="files")] public Dictionary<string,string> Files;
@@ -31,6 +33,7 @@ namespace SoloStone
     public static class KeptClient
     {
         public const string Marker=".solostone-kept.json";
+        public const int MaxRecordedFiles=4096;
         public static string MarkerPath(string folder) => Path.Combine(folder,Marker);
         public static bool HasMarker(string folder) {
             if(string.IsNullOrWhiteSpace(folder)) return false;
@@ -42,28 +45,74 @@ namespace SoloStone
                 return File.Exists(path);
             } catch(Exception e) when(e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { return false; }
         }
+        // Writes a file through a unique CreateNew temp path so an existing hard-linked scratch file can never be truncated.
+        internal static void WriteUnique(string path,byte[] bytes) {
+            Safety.NoLinks(path);
+            if(File.Exists(path)) ConfigRepair.RequireSingleLink(path);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+            Safety.NoLinks(temp);
+            bool created=false;
+            try {
+                Atomic.Transient(()=>{
+                    using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                        created=true;
+                        stream.Write(bytes,0,bytes.Length);
+                        stream.Flush(Atomic.FlushToDisk);
+                    }
+                });
+                Atomic.Publish(temp,path);
+                created=false;
+            } finally {
+                if(created) { try { Atomic.DeleteWritable(temp); } catch { } }
+            }
+        }
+        public static bool ValidRecordedFiles(IDictionary<string,string> files) {
+            if(files==null || files.Count==0 || files.Count>MaxRecordedFiles || !files.ContainsKey("Hearthstone.exe")) return false;
+            foreach(var row in files) {
+                string key=row.Key, val=row.Value;
+                if(string.IsNullOrEmpty(key) || key.Length>260 || key.Contains(":") || key.Contains("\\") || key.StartsWith("/")
+                    || key.Split('/').Any(p=>p.Length==0 || p=="." || p=="..")) return false;
+                if(val==null || val.Length!=64 || !val.All(Uri.IsHexDigit)) return false;
+            }
+            return true;
+        }
         public static void Save(string folder,KeptClientRecord record) {
             Safety.NoLinks(folder);
-            Atomic.Save(MarkerPath(folder),record);
+            WriteUnique(MarkerPath(folder),JsonBytes.ToBytes(record));
         }
         public static KeptClientRecord Read(string folder) {
+            folder=Safety.Canonical(folder);
             Safety.NoLinks(folder);
             string path=MarkerPath(folder); Safety.NoLinks(path);
             if(!File.Exists(path)) throw new InvalidOperationException("No kept SoloStone copy record exists in "+folder+".");
             if(new FileInfo(path).Length>PlainJson.MaxBytes) throw new InvalidOperationException("Kept SoloStone copy metadata is too large.");
             var record=Json.Read<KeptClientRecord>(path);
-            if(record==null || record.Schema!=KeptClientRecord.CurrentSchema || record.Files==null || record.Files.Count==0
-                || !record.Files.ContainsKey("Hearthstone.exe") || !ClientPolicy.ValidFiles(record.Files))
-                throw new InvalidOperationException("Kept SoloStone copy metadata is invalid.");
+            Guid id;
+            if(record==null || record.Schema!=KeptClientRecord.CurrentSchema
+                || !Guid.TryParseExact(record.InstallId,"N",out id)
+                || string.IsNullOrEmpty(record.ClientPath) || !Safety.Same(Safety.Canonical(record.ClientPath),folder)
+                || !ValidRecordedFiles(record.Files))
+                throw new InvalidOperationException("Kept SoloStone copy metadata is invalid or does not belong to this folder.");
             if(record.IdentityFiles==null || record.IdentityFiles.Count!=ClientIdentity.Paths.Length
                 || ClientIdentity.Paths.Any(p=>!record.IdentityFiles.TryGetValue(p,out string h) || h==null || h.Length!=64 || !h.All(Uri.IsHexDigit)))
                 throw new InvalidOperationException("Kept SoloStone copy settings metadata is missing or invalid.");
             return record;
         }
-        public static KeptClientInspection Inspect(string folder,Func<ClientFacts,Verdict> check=null) {
+        // allowActiveInstallId: when recovering an interrupted reuse, permits the pending record's own .solostone-client marker.
+        public static KeptClientInspection Inspect(string folder,Func<ClientFacts,Verdict> check=null,string allowActiveInstallId=null) {
             folder=Safety.Canonical(folder);
             string[] allFiles=Safety.Tree(folder).ToArray();
             var record=Read(folder);
+            string activeMarker=Path.Combine(folder,InstallRecord.Marker);
+            Safety.NoLinks(activeMarker);
+            if(File.Exists(activeMarker)) {
+                string activeId=new FileInfo(activeMarker).Length<=64 ? File.ReadAllText(activeMarker).Trim() : null;
+                bool interruptedKeepUninstall=activeId==record.InstallId;
+                bool ownPendingReuse=allowActiveInstallId!=null && activeId==allowActiveInstallId;
+                if(!interruptedKeepUninstall && !ownPendingReuse)
+                    throw new InvalidOperationException("This folder carries an active SoloStone ownership marker from another installation and cannot be reused.");
+            }
             Hashes.Verify(folder,record.Files);
             ClientIdentity.Verify(folder,record.IdentityFiles);
             var identityHashes=new Dictionary<string,string>(record.IdentityFiles,StringComparer.Ordinal);
@@ -73,8 +122,8 @@ namespace SoloStone
             Verdict verdict=check?.Invoke(facts);
             return new KeptClientInspection { Record=record, Facts=facts, Verdict=verdict, IdentityHashes=identityHashes, AllFiles=allFiles };
         }
-        public static KeptClientInspection TryInspect(string folder,Func<ClientFacts,Verdict> check=null) {
-            try { return Inspect(folder,check); }
+        public static KeptClientInspection TryInspect(string folder,Func<ClientFacts,Verdict> check=null,string allowActiveInstallId=null) {
+            try { return Inspect(folder,check,allowActiveInstallId); }
             catch(Exception e) when(e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException || e is ArgumentException) {
                 return new KeptClientInspection { Problem=e.Message };
             }
@@ -83,6 +132,7 @@ namespace SoloStone
     public sealed class TargetFacts
     {
         public string Target, Root, Source, SaveRoot, LinkProblem, KeptCopyProblem, KeptCopyVersion;
+        public KeptClientInspection KeptInspection;
         public IEnumerable<string> Registered=new string[0];
         public Func<string,string> Resolve=PhysicalPaths.Resolve;
         public bool TargetIsFile, TargetHasContent, KeptCopyFound, StageExists, StageOwned;
@@ -109,7 +159,7 @@ namespace SoloStone
                 if(!f.KeptCopyFound) return "That folder already contains files. Choose an empty folder or a new one.";
                 if(f.KeptCopyProblem!=null) return f.KeptCopyProblem;
             }
-            if(!f.KeptCopyFound && f.StageExists && !f.StageOwned) return "A folder named "+Path.GetFileName(InstallRecord.StageOf(target))+" already sits next to that location and SoloStone does not own it. Move it away or choose another folder.";
+            if(f.StageExists && !f.StageOwned) return "A folder named "+Path.GetFileName(InstallRecord.StageOf(target))+" already sits next to that location and SoloStone does not own it. Move it away or choose another folder.";
             if(!f.KeptCopyFound && f.LongestRelative>0 && target.Length+".solostone-staging".Length+1+f.LongestRelative>MaxPath) return "That folder's path is too long for the game's deepest file. Choose a shorter path.";
             if(f.FreeBytes<f.RequiredBytes) return "Not enough available space: "+Gb(f.RequiredBytes)+" needed, "+Gb(Math.Max(0,f.FreeBytes))+" available on that drive.";
             return null;
@@ -133,6 +183,7 @@ namespace SoloStone
                 if(f.TargetHasContent && KeptClient.HasMarker(full)) {
                     f.KeptCopyFound=true;
                     var inspected=KeptClient.TryInspect(full);
+                    f.KeptInspection=inspected;
                     if(!inspected.Valid) {
                         f.KeptCopyProblem="The kept Hearthstone copy in this folder could not be verified ("+inspected.Problem+") Delete it or choose a different empty folder to copy fresh.";
                     } else {
@@ -275,7 +326,9 @@ namespace SoloStone
             Preflight(root,app,folders,true);
             if(File.Exists(Path.Combine(root,"install.pending.json"))) {
                 try { RemovePartial(root,folders); }
-                catch(InvalidOperationException) { File.Delete(Path.Combine(root,"install.pending.json")); }
+                catch(InvalidOperationException e) when(e.Message.Contains("does not carry SoloStone's marker")) {
+                    Atomic.DeleteWritable(Path.Combine(root,"install.pending.json"));
+                }
             }
             foreach(string name in new[]{"updates","releases","state"}) FsOps.DeleteTree(Path.Combine(root,name));
         }
@@ -289,11 +342,15 @@ namespace SoloStone
                 || Safety.Same(name,InstallRecord.Marker) || Safety.Same(name,KeptClient.Marker);
         }
         // Removes SoloStone's loader, plugin, config and runtime logs from a client copy while keeping Hearthstone's own files and identity intact.
-        internal static void CleanSoloStoneFiles(string client,Payload payload) {
-            if(payload?.Files!=null) {
+        // Always validates recorded payload paths against PayloadRules and protected client files before deleting anything.
+        internal static void CleanSoloStoneFiles(string client,Payload payload,IEnumerable<string> protectedClientFiles=null) {
+            if(payload?.Files!=null && payload.Files.Count>0) {
+                string problem=PayloadRules.Problem(payload.Files.Keys,protectedClientFiles);
+                if(problem!=null) throw new InvalidOperationException(problem);
+                var protectedSet=new HashSet<string>((protectedClientFiles??Array.Empty<string>()).Concat(ClientIdentity.Paths),StringComparer.OrdinalIgnoreCase);
                 foreach(string relative in payload.Files.Keys) {
                     string name=Path.GetFileName(relative);
-                    if(Safety.Same(name,InstallRecord.Marker) || Safety.Same(name,KeptClient.Marker)) continue;
+                    if(Safety.Same(name,InstallRecord.Marker) || Safety.Same(name,KeptClient.Marker) || protectedSet.Contains(relative)) continue;
                     string target=Safety.Child(client,relative);
                     if(File.Exists(target)) Atomic.DeleteWritable(target);
                 }
@@ -366,8 +423,10 @@ namespace SoloStone
             if(sourceArg!=null && (Safety.Same(sourceArg,client) || KeptClient.HasMarker(sourceArg))) sourceArg=null;
             if(sourceArg!=null) Safety.Pair(sourceArg,root,registered);
             Say(o.Progress,SetupStep.CheckTarget,"Checking the kept Hearthstone copy…");
+            string stagePath=InstallRecord.StageOf(client); Safety.NoLinks(stagePath);
             var pathFacts=new TargetFacts { Target=client, Root=root, Source=sourceArg, SaveRoot=o.SaveRoot, Registered=registered,
-                TargetHasContent=true, KeptCopyFound=true, RequiredBytes=TargetCheck.Headroom, FreeBytes=FsOps.DriveFor(client).AvailableFreeSpace };
+                TargetHasContent=true, KeptCopyFound=true, StageExists=Exists(stagePath), StageOwned=false,
+                RequiredBytes=TargetCheck.Headroom, FreeBytes=FsOps.DriveFor(client).AvailableFreeSpace };
             string problem=TargetCheck.Problem(pathFacts);
             if(problem!=null) throw new InvalidOperationException(problem);
             Say(o.Progress,SetupStep.CheckClient,"Verifying the kept Hearthstone copy…");
@@ -414,9 +473,9 @@ namespace SoloStone
                 ClientIdentity.Verify(record.Client,record.IdentityFiles);
             }
             cancel.ThrowIfCancellationRequested();
-            Atomic.Write(Path.Combine(record.Client,InstallRecord.Marker),new System.Text.UTF8Encoding(false).GetBytes(record.InstallId));
+            KeptClient.WriteUnique(Path.Combine(record.Client,InstallRecord.Marker),new System.Text.UTF8Encoding(false).GetBytes(record.InstallId));
             Say(progress,SetupStep.InstallMods,"Installing verified offline loader and plugin…");
-            CleanSoloStoneFiles(record.Client,record.Payload);
+            CleanSoloStoneFiles(record.Client,record.Payload,record.Files.Keys);
             foreach(var row in record.Payload.Files) {
                 cancel.ThrowIfCancellationRequested();
                 string target=Safety.Child(record.Client,row.Key); Directory.CreateDirectory(Path.GetDirectoryName(target));
@@ -519,7 +578,7 @@ namespace SoloStone
                 bool reusingKept=!committed && hasKeptMarker;
                 if(!InstallRecord.OwnsCopy(copy,record.InstallId)) {
                     if(reusingKept) {
-                        KeptClient.Inspect(copy);
+                        KeptClient.Inspect(copy,allowActiveInstallId:record.InstallId);
                         Hashes.Verify(copy,record.Files);
                         return FinishRecovery(CompleteKeptReuse(record,bundle,progress,cancel));
                     }
@@ -543,7 +602,7 @@ namespace SoloStone
                     return FinishRecovery(record);
                 }
                 if(reusingKept) {
-                    KeptClient.Inspect(copy);
+                    KeptClient.Inspect(copy,allowActiveInstallId:record.InstallId);
                     Hashes.Verify(copy,record.Files);
                     return FinishRecovery(CompleteKeptReuse(record,bundle,progress,cancel));
                 }
@@ -572,7 +631,7 @@ namespace SoloStone
         }
         // Wizard's "Remove partial copy": only an uncommitted record and a stage carrying its marker.
         public static void RemovePartial(string root,IEnumerable<string> registered) {
-            root=Safety.Canonical(root); Safety.Destination(root,registered);
+            root=Safety.Canonical(root); var folders=registered.ToArray(); Safety.Destination(root,folders);
             string pending=Path.Combine(root,"install.pending.json");
             if(File.Exists(Path.Combine(root,"install.json"))) throw new InvalidOperationException("SoloStone is fully installed. Use uninstall instead.");
             if(!File.Exists(pending)) return;
@@ -580,25 +639,25 @@ namespace SoloStone
             // Json.Save can leave its scratch file beside a valid pending record after a crash.
             // A scratch file alone never establishes ownership.
             string scratch=pending+".tmp";
-            if(record.Sandbox!=null) {
-                Safety.NoLinks(scratch);
-                if(Directory.Exists(scratch)) throw new InvalidOperationException(InstallRecord.MoveAside(root,record.Sandbox));
-            }
+            Safety.NoLinks(scratch);
+            if(Directory.Exists(scratch)) throw new InvalidOperationException(InstallRecord.MoveAside(root,record.Sandbox));
             string stage=record.Stage; Safety.NoLinks(stage);
             if(Exists(stage)) {
                 if(!Directory.Exists(stage) || !InstallRecord.OwnsCopy(stage,record.InstallId))
                     throw new InvalidOperationException("The partial copy at "+stage+" does not carry SoloStone's marker. It was left in place.");
                 FsOps.DeleteTree(stage);
             }
-            // Interrupted kept-copy reuse: never delete the kept Hearthstone copy; only clear our uncommitted marker and loader files.
+            // Interrupted kept-copy reuse: never delete the kept Hearthstone copy; validate destinations & tree first, then clear our uncommitted marker and loader files.
             if(record.Sandbox==null && Directory.Exists(record.Client) && KeptClient.HasMarker(record.Client) && InstallRecord.OwnsCopy(record.Client,record.InstallId)) {
-                CleanSoloStoneFiles(record.Client,record.Payload);
+                Safety.Destinations(record,folders);
+                Safety.Tree(record.Client).ToArray();
+                CleanSoloStoneFiles(record.Client,record.Payload,record.Files.Keys);
                 Atomic.DeleteWritable(Path.Combine(record.Client,InstallRecord.Marker));
             }
             // Setup writes this before copying. Left behind, it blocks the next setup, recovery and Inno's checks.
             string marker=Path.Combine(root,"app",".solostone-app"); Safety.NoLinks(marker);
             if(File.Exists(marker) && File.ReadAllText(marker).Trim()==record.InstallId) Atomic.DeleteWritable(marker);
-            if(record.Sandbox!=null) Atomic.DeleteWritable(scratch);
+            if(File.Exists(scratch)) { ConfigRepair.RequireSingleLink(scratch); Atomic.DeleteWritable(scratch); }
             Atomic.DeleteWritable(pending);
         }
         // A launcher can't delete the folder it runs from, and by then the journal may be gone. Null when this place is safe.
@@ -627,6 +686,39 @@ namespace SoloStone
             Safety.NoLinks(options); if(Directory.Exists(options)) Safety.Tree(options).ToArray();
             if(registry!=null && localLow!=null) ClientIdentity.Precheck(localLow);
         }
+        // Persists the player's keep-client choice before handing off to Inno's unins000.exe, so upgraded installations
+        // still running an older unins000.exe (which ignores /KEEPCLIENT=1) honor Keep instead of deleting the copy.
+        internal static string KeepClientIntentPath(string root) => Path.Combine(Safety.Canonical(root),"state","uninstall-keep-client.txt");
+        public static void SaveKeepClientIntent(string root,string installId) {
+            Guid id;
+            if(!Guid.TryParseExact(installId,"N",out id)) throw new InvalidOperationException("Invalid installation id.");
+            KeptClient.WriteUnique(KeepClientIntentPath(root),new System.Text.UTF8Encoding(false).GetBytes(installId));
+        }
+        public static void ClearKeepClientIntent(string root) {
+            string path=KeepClientIntentPath(root); Safety.NoLinks(path);
+            if(File.Exists(path)) { ConfigRepair.RequireSingleLink(path); Atomic.DeleteWritable(path); }
+        }
+        public static bool HasKeepClientIntent(string root,string installId) {
+            string path=KeepClientIntentPath(root); Safety.NoLinks(path);
+            if(!File.Exists(path) || new FileInfo(path).Length>64) return false;
+            return string.Equals(File.ReadAllText(path).Trim(),installId,StringComparison.Ordinal);
+        }
+        // Verifies every keep-client requirement BEFORE removing firewall rules, account traces, backups, or state.
+        public static void PrecheckKeepClient(string root,InstallRecord record,IEnumerable<string> registered) {
+            var folders=registered.ToArray();
+            Safety.Destinations(record,folders);
+            Safety.Tree(record.Client).ToArray();
+            if(record.IdentityFiles==null || record.IdentityFiles.Count!=ClientIdentity.Paths.Length)
+                throw new InvalidOperationException("This older copy predates separate settings and cannot be kept across uninstall. Uninstall normally, then run setup again.");
+            if(!KeptClient.ValidRecordedFiles(record.Files))
+                throw new InvalidOperationException("This installation's file record cannot be saved for kept-copy reuse. Uninstall normally, then run setup again.");
+            Hashes.Verify(record.Client,record.Files);
+            ClientIdentity.Verify(record.Client,record.IdentityFiles);
+            if(record.Payload?.Files!=null && record.Payload.Files.Count>0) {
+                string problem=PayloadRules.Problem(record.Payload.Files.Keys,record.Files.Keys);
+                if(problem!=null) throw new InvalidOperationException(problem);
+            }
+        }
         // Removes what SoloStone owns; the marker goes last so an interrupted uninstall can run again.
         // registry and localLow (the account's own HKCU and LocalLow) are used only when localData is: the three belong to the account running this, never one named in a record.
         // When keepClient is true, SoloStone's loader/mod files are stripped from record.Client and a verified .solostone-kept.json marker is written so a clean setup can reuse the ~12 GB copy.
@@ -637,6 +729,7 @@ namespace SoloStone
             Safety.Tree(record.Client).ToArray();
             ConfigRepair.ResumeBackup(record);
             PrecheckAccountTraces(localData,registry,localLow);
+            if(keepClient) PrecheckKeepClient(root,record,folders);
             if(localData!=null) {
                 RemoveGameOptions(localData);
                 if(registry!=null && localLow!=null) ClientIdentity.RemoveTraces(registry,localLow);
@@ -647,12 +740,11 @@ namespace SoloStone
             if(Directory.Exists(stage) && InstallRecord.OwnsCopy(stage,record.InstallId)) FsOps.DeleteTree(stage);
             string marker=Path.Combine(record.Client,InstallRecord.Marker);
             if(keepClient) {
-                if(record.IdentityFiles==null || record.IdentityFiles.Count!=ClientIdentity.Paths.Length)
-                    throw new InvalidOperationException("This older copy predates separate settings and cannot be kept across uninstall. Uninstall normally, then run setup again.");
-                ClientIdentity.Verify(record.Client,record.IdentityFiles);
-                CleanSoloStoneFiles(record.Client,record.Payload);
+                CleanSoloStoneFiles(record.Client,record.Payload,record.Files.Keys);
                 KeptClient.Save(record.Client,new KeptClientRecord {
                     Schema=KeptClientRecord.CurrentSchema,
+                    InstallId=record.InstallId,
+                    ClientPath=record.Client,
                     Source=record.Source,
                     ClientVersion=record.ClientVersion,
                     Files=new Dictionary<string,string>(record.Files,StringComparer.Ordinal),

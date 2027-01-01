@@ -211,18 +211,24 @@ begin
     end;
   end;
 end;
-var UninstallBody: TNewStaticText; UninstallKeepBox: TNewCheckBox;
+var UninstallBody: TNewStaticText; UninstallKeepBox: TNewCheckBox; UninstallDeleteSaves: Boolean;
 procedure UpdateUninstallPrompt(Sender: TObject);
+var SavesLine: String;
 begin
-  if (UninstallKeepBox <> nil) and UninstallKeepBox.Checked then
-    UninstallBody.Caption := 'Remove SoloStone, keeping its copied Hearthstone folder?' + #13#10#13#10 + 'SoloStone''s mod files and firewall rules are removed so setup can reuse the copy without copying Hearthstone again. Your own Hearthstone and your saves are kept.'
+  if UninstallDeleteSaves then
+    SavesLine := 'Your own Hearthstone is kept. Your saves will be permanently deleted.'
   else
-    UninstallBody.Caption := 'Remove SoloStone and its offline copy of Hearthstone?' + #13#10#13#10 + 'Your own Hearthstone and your saves are kept.' + #13#10 + 'Anything you added to the copy folder is deleted too.';
+    SavesLine := 'Your own Hearthstone and your saves are kept.';
+  if (UninstallKeepBox <> nil) and UninstallKeepBox.Checked then
+    UninstallBody.Caption := 'Remove SoloStone, keeping its copied Hearthstone folder?' + #13#10#13#10 + 'SoloStone''s mod files and firewall rules are removed so setup can reuse the copy without copying Hearthstone again. ' + SavesLine
+  else
+    UninstallBody.Caption := 'Remove SoloStone and its offline copy of Hearthstone?' + #13#10#13#10 + SavesLine + #13#10 + 'Anything you added to the copy folder is deleted too.';
 end;
-function ConfirmUninstall(Root: String; var KeepClient: Boolean): Boolean;
+function ConfirmUninstall(Root: String; DeleteSaves: Boolean; var KeepClient: Boolean): Boolean;
 var Form: TSetupForm; YesBtn, CancelBtn: TNewButton; HasInstall: Boolean;
 begin
   Result := False;
+  UninstallDeleteSaves := DeleteSaves;
   HasInstall := FileExists(Root + '\install.json');
   Form := CreateCustomForm();
   try
@@ -285,15 +291,17 @@ begin
   end;
 end;
 function InitializeUninstall: Boolean;
-var Code: Integer; App: String; Root: String; Params: String; Launcher: String; KeepClient: Boolean;
+var Code: Integer; App: String; Root: String; Params: String; Launcher: String; KeepClient, DeleteSaves, KeepExplicit: Boolean;
 begin
   Result := False;
   App := ExpandConstant('{app}');
   Root := ExtractFileDir(App);
+  DeleteSaves := ExpandConstant('{param:DELETESAVES|0}') = '1';
   KeepClient := ExpandConstant('{param:KEEPCLIENT|0}') = '1';
+  KeepExplicit := (not UninstallSilent) or (ExpandConstant('{param:KEEPCLIENT|}') <> '');
   { The launcher window warns before it starts this silently. From Windows Settings this is the only warning. }
   if not UninstallSilent then
-    if not ConfirmUninstall(Root, KeepClient) then exit;
+    if not ConfirmUninstall(Root, DeleteSaves, KeepClient) then exit;
   { Do not execute a helper through a redirected app path. The helper then checks ownership/registry. }
   Result := PlainTree(App) and DirExists(App);
   Code := 1;
@@ -306,8 +314,9 @@ begin
   if Result then begin
     Code := 1;
     Params := 'uninstall --quiet --root "' + Root + '" --inno';
-    if ExpandConstant('{param:DELETESAVES|0}') = '1' then Params := Params + ' --delete-saves';
-    if KeepClient then Params := Params + ' --keep-client';
+    if DeleteSaves then Params := Params + ' --delete-saves';
+    if KeepClient then Params := Params + ' --keep-client'
+    else if KeepExplicit then Params := Params + ' --no-keep-client';
     Result := Exec(Launcher,
       Params,
       '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);
