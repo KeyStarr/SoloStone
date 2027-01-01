@@ -54,6 +54,7 @@ public sealed class ReplyJob : INodeJob
     private readonly DeckPlanEvaluator evaluator;
     private readonly int seed, replyNodes, samples;
     private readonly bool fairReplyPolicy;
+    private bool UseFairReplyPolicy => fairReplyPolicy && ended?.IsUnfairFullInfo != true;
     private readonly double uncertainValue;
     private readonly string[] played;
     private FairBotState ended;
@@ -158,6 +159,10 @@ public sealed class ReplyJob : INodeJob
             return;
         }
         if (Samples.Count == 0) {
+            if (ended.IsUnfairFullInfo) {
+                Samples = new[] { new HandSample(Array.Empty<string>(), 1.0) };
+                return;
+            }
             var f = ended.Facts;
             var brain = profile.Budget.Brain;
             Samples = brain != null && brain.ReplyPrior != ReplyPrior.Class
@@ -207,16 +212,17 @@ public sealed class ReplyJob : INodeJob
                 return;
             }
             if (beam == null) {
-                var roots = ReplyModel.SampleRoots(ended, Samples[index], SampleSeed, KeepDeckOrder, searchPolicy: true, maskOwnerDeckInPolicy: fairReplyPolicy);
+                bool useFairReply = UseFairReplyPolicy;
+                var roots = ReplyModel.SampleRoots(ended, Samples[index], SampleSeed, KeepDeckOrder, searchPolicy: !ended.IsUnfairFullInfo, maskOwnerDeckInPolicy: useFairReply);
                 actualRoot = roots.Policy != null ? roots.Actual : null;
                 sampleRoot = roots.Policy ?? roots.Actual;
                 Func<FairBotState, double> policyEval = GoldenAblation.LegacyEval
                     ? (Func<FairBotState, double>)(s => s.Evaluate())
-                    : fairReplyPolicy
+                    : useFairReply
                         ? (Func<FairBotState, double>)(s => evaluator.ReplierPolicyValue(s.Facts))
                         : s => -evaluator.ReplyValue(s.Facts, facts, s.ForReplyHand(facts), s.ForReplySecrets(facts));
                 beam = new TurnBeam(sampleRoot, policyEval, replyNodes, ReplyModel.BeamWidth, true,
-                    prune: !GoldenAblation.LegacyEval && !fairReplyPolicy && profile.Budget.Brain != null && profile.Budget.Brain.Prune);
+                    prune: !GoldenAblation.LegacyEval && !useFairReply && profile.Budget.Brain != null && profile.Budget.Brain.Prune);
                 beam.SettleFallback = profile.Fixes.On("settle-fallback");
                 return;
             }
@@ -236,7 +242,7 @@ public sealed class ReplyJob : INodeJob
                         : actualRoot != null
                             ? (GoldenAblation.LegacyEval ? -actualRoot.Evaluate()
                                 : evaluator.ReplyValue(actualRoot.Facts, facts, actualRoot.ForReplyHand(facts), actualRoot.ForReplySecrets(facts)))
-                            : fairReplyPolicy && best.State != null
+                            : UseFairReplyPolicy && best.State != null
                                 ? evaluator.ReplyValue(best.State.Facts, facts, best.State.ForReplyHand(facts), best.State.ForReplySecrets(facts))
                                 : -best.Value;
                     ScoreSample(score, best?.Actions, scoredState);

@@ -129,6 +129,16 @@ internal static class WildBench
     private const string DefaultDumpFilter =
         "kingsbane-rogue,hostage-waygate-mage,warlock-discard,won-discard-warlock,infinite-shudderwock-shaman,big-priest,sparring-greedy-reno-priest";
 
+    private static readonly string[] UnfairOpponentIds =
+    {
+        "npc-wild-priest-shadow-pirate",
+        "npc-wild-won-even-shaman",
+        "npc-wild-paladin-handbuff",
+        "npc-wild-xl-blood-dk",
+        "sparring-sargeras-vona-warlock",
+        "sparring-greedy-reno-priest"
+    };
+
     private sealed class SeatSpec
     {
         public NpcDeckEntry Deck;
@@ -136,6 +146,7 @@ internal static class WildBench
         public DeckPlan Plan;
         public SkillProfile Skill;
         public AiFixes Fixes;
+        public bool UnfairFullInfo;
     }
 
     private sealed class DumpConfig
@@ -185,6 +196,18 @@ internal static class WildBench
         public List<BlunderHit> Blunders;
         public string Replay;
         public string Error;
+    }
+
+    private sealed class UnfairAbJob
+    {
+        public int Index;
+        public bool UnfairArm;
+        public string Category;
+        public string TargetId;
+        public string OpponentId;
+        public int PairIndex;
+        public bool TargetIsSeat1;
+        public int Seed;
     }
 
     private sealed class ActiveJobState
@@ -850,6 +873,216 @@ internal static class WildBench
         }
     }
 
+    internal static void RunUnfairAb(int pairsPerDeck, string skillId, string filter)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        Program.Require(pairsPerDeck >= 1, "pairsPerDeck must be >= 1");
+        var sparringDecks = BuildSparringDecks(NpcDeckLibrary.Parse(Program.Data("wild-decks-v1.json")));
+        var ctx = LoadContext(sparringDecks);
+        var hardSkill = ResolveSkill(ctx.Skills, skillId);
+        var unfairSkill = BuildUnfairSkill(hardSkill, ctx.Skills);
+
+        var targets = new List<KeyValuePair<string, string>>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var cat in AbCategories)
+        {
+            foreach (var id in cat.DeckIds)
+            {
+                if (!ctx.DecksById.ContainsKey(id)) continue;
+                if (!string.IsNullOrEmpty(filter) && id.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (seen.Add(id))
+                {
+                    targets.Add(new KeyValuePair<string, string>(cat.Name, id));
+                    ctx.CategoryById[id] = cat.Name;
+                }
+            }
+        }
+        Program.Require(targets.Count > 0, "no Unfair A/B target decks matched filter: " + (filter ?? "<none>"));
+
+        var opponents = UnfairOpponentIds.Where(id => ctx.DecksById.ContainsKey(id)).ToArray();
+        Program.Require(opponents.Length > 0, "no Unfair A/B opponents found");
+
+        PrepareDecks(ctx, targets.Select(t => t.Value).Concat(opponents));
+
+        var jobs = new List<UnfairAbJob>();
+        int idx = 0;
+        for (int p = 0; p < pairsPerDeck; p++)
+        {
+            foreach (var target in targets)
+            {
+                var oppId = opponents[p % opponents.Length];
+                if (oppId == target.Value && opponents.Length > 1)
+                    oppId = opponents[(p + 1) % opponents.Length];
+                int seed = StableSeed.Derive(882001, StableHash(target.Value), StableHash(oppId), p);
+                for (int swap = 0; swap < 2; swap++)
+                {
+                    bool targetIsSeat1 = swap == 0;
+                    jobs.Add(new UnfairAbJob
+                    {
+                        Index = idx++, UnfairArm = true, Category = target.Key,
+                        TargetId = target.Value, OpponentId = oppId, PairIndex = p,
+                        TargetIsSeat1 = targetIsSeat1, Seed = seed
+                    });
+                    jobs.Add(new UnfairAbJob
+                    {
+                        Index = idx++, UnfairArm = false, Category = target.Key,
+                        TargetId = target.Value, OpponentId = oppId, PairIndex = p,
+                        TargetIsSeat1 = targetIsSeat1, Seed = seed
+                    });
+                }
+            }
+        }
+
+        int threads = BenchThreads();
+        Console.WriteLine(string.Format(
+            "Wild Unfair A/B: targets={0} opponents={1} pairsPerDeck={2} games={3} baseSkill={4} unfairSkill={5} threads={6}",
+            targets.Count, opponents.Length, pairsPerDeck, jobs.Count, hardSkill.Id, unfairSkill.Id, threads));
+        Console.Out.Flush();
+
+        var dump = DumpConfig.FromEnv();
+        var fixesOn = MakeFixes(true);
+        var results = new GameResult[jobs.Count];
+        int done = 0;
+        var wall = Stopwatch.StartNew();
+        InstallHooks(ctx);
+        using (var watchdog = new Watchdog())
+        try
+        {
+            Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = threads }, job =>
+            {
+                var targetEntry = ctx.DecksById[job.TargetId];
+                var oppEntry = ctx.DecksById[job.OpponentId];
+
+                var targetSeat = new SeatSpec
+                {
+                    Deck = targetEntry, Local = ctx.LocalDecksById[job.TargetId],
+                    Plan = ctx.PlansOnByDeckId[job.TargetId],
+                    Skill = job.UnfairArm ? unfairSkill : hardSkill,
+                    Fixes = fixesOn,
+                    UnfairFullInfo = job.UnfairArm
+                };
+
+                var oppSeat = new SeatSpec
+                {
+                    Deck = oppEntry, Local = ctx.LocalDecksById[job.OpponentId],
+                    Plan = ctx.PlansOnByDeckId[job.OpponentId],
+                    Skill = hardSkill, Fixes = fixesOn, UnfairFullInfo = false
+                };
+
+                var s1 = job.TargetIsSeat1 ? targetSeat : oppSeat;
+                var s2 = job.TargetIsSeat1 ? oppSeat : targetSeat;
+                string arm = "unfair-ab:" + (job.UnfairArm ? "UNFAIR" : "HARD");
+                var state = watchdog.Enter(job.Index, arm, s1.Deck.Id, s2.Deck.Id, job.Seed);
+                try
+                {
+                    bool recordReplay = dump.Enabled && dump.Matches(job.TargetId);
+                    var r = PlayGameSeats(s1, s2, ctx.DefaultPersonality, job.Seed, recordReplay, recordReplay,
+                        arm, state);
+                    results[job.Index] = r;
+                }
+                finally
+                {
+                    watchdog.Exit(job.Index);
+                }
+                int c = Interlocked.Increment(ref done);
+                if (c % 20 == 0 || c == jobs.Count)
+                {
+                    Console.WriteLine(string.Format("  progress {0}/{1} ({2:0.0}s)", c, jobs.Count, wall.Elapsed.TotalSeconds));
+                    Console.Out.Flush();
+                }
+            });
+        }
+        finally
+        {
+            NpcWorldHooks.Reset();
+        }
+        wall.Stop();
+
+        if (dump.Enabled)
+        {
+            var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            var selectedReplays = new List<string>();
+            for (int i = 0; i < jobs.Count; i++)
+            {
+                var job = jobs[i];
+                var r = results[i];
+                if (string.IsNullOrEmpty(r.Replay)) continue;
+                bool targetLostOrDrew = r.Winner == 0 || (r.Winner == 1) != job.TargetIsSeat1;
+                if (job.UnfairArm && targetLostOrDrew && dump.Matches(job.TargetId))
+                {
+                    int cur; counts.TryGetValue(job.TargetId, out cur);
+                    if (cur < dump.MaxPerDeck)
+                    {
+                        counts[job.TargetId] = cur + 1;
+                        selectedReplays.Add(r.Replay);
+                    }
+                }
+            }
+            WriteReplayDump(dump.OutputPath, selectedReplays);
+        }
+
+        var unfairStats = targets.ToDictionary(t => t.Value, t => new DeckStats { DeckId = t.Value, Category = t.Key }, StringComparer.Ordinal);
+        var hardStats = targets.ToDictionary(t => t.Value, t => new DeckStats { DeckId = t.Value, Category = t.Key }, StringComparer.Ordinal);
+        var allUnfairLat = new List<double>();
+        var allHardLat = new List<double>();
+        int totalErrors = 0;
+        for (int i = 0; i < jobs.Count; i++)
+        {
+            var job = jobs[i];
+            var r = results[i];
+            if (r.Error != null) totalErrors++;
+            var s = (job.UnfairArm ? unfairStats : hardStats)[job.TargetId];
+            RecordTarget(s, r, job.TargetIsSeat1);
+            var lats = job.TargetIsSeat1 ? r.LatenciesA : r.LatenciesB;
+            if (r.Error == null && lats != null && lats.Length > 0)
+                (job.UnfairArm ? allUnfairLat : allHardLat).AddRange(lats);
+        }
+
+        Console.WriteLine();
+        Console.WriteLine(string.Format("{0,-38} {1,-17} {2,7} {3,7} {4,7} {5,7} {6,7} {7,7} {8,7} {9,6} {10,6}",
+            "Deck", "Category", "WR_UNF", "WR_HARD", "dElo", "avgMs", "p50Ms", "p95Ms", "maxMs", "sec/g", "fbUNF"));
+        Console.WriteLine(new string('-', 127));
+        foreach (var target in targets)
+        {
+            var uf = unfairStats[target.Value];
+            var hd = hardStats[target.Value];
+            double dElo = EloFromWinRate(uf.WinRate) - EloFromWinRate(hd.WinRate);
+            double maxMs = uf.Latencies.Count == 0 ? 0.0 : uf.Latencies.Max();
+            Console.WriteLine(string.Format("{0,-38} {1,-17} {2,6:0.0}% {3,6:0.0}% {4,7:+0.0;-0.0;0.0} {5,7:0.0} {6,7:0.0} {7,7:0.0} {8,7:0.0} {9,6:0.0} {10,6}",
+                target.Value, target.Key, uf.WinRate * 100.0, hd.WinRate * 100.0, dElo,
+                Mean(uf.Latencies), Percentile(uf.Latencies, 0.50), Percentile(uf.Latencies, 0.95), maxMs, uf.SecPerGame, uf.Fallbacks));
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("Think-Time Latency Summary (whole-turn ms/turn):");
+        Console.WriteLine(string.Format("  Unfair ({0}): n={1} avg={2:0.0} p50={3:0.0} p95={4:0.0} max={5:0.0}",
+            unfairSkill.Id, allUnfairLat.Count, Mean(allUnfairLat), Percentile(allUnfairLat, 0.50), Percentile(allUnfairLat, 0.95),
+            allUnfairLat.Count == 0 ? 0.0 : allUnfairLat.Max()));
+        Console.WriteLine(string.Format("  Hard   ({0}): n={1} avg={2:0.0} p50={3:0.0} p95={4:0.0} max={5:0.0}",
+            hardSkill.Id, allHardLat.Count, Mean(allHardLat), Percentile(allHardLat, 0.50), Percentile(allHardLat, 0.95),
+            allHardLat.Count == 0 ? 0.0 : allHardLat.Max()));
+
+        Console.WriteLine();
+        Console.WriteLine("Category Rollups:");
+        Console.WriteLine(string.Format("  {0,-20} {1,5} {2,7} {3,7} {4,7} {5,7}", "Category", "Decks", "WR_UNF", "WR_HARD", "dElo", "Errors"));
+        foreach (var grp in targets.GroupBy(t => t.Key))
+        {
+            double wUf = grp.Sum(g => unfairStats[g.Value].Wins + 0.5 * unfairStats[g.Value].Draws);
+            int nUf = grp.Sum(g => unfairStats[g.Value].Games);
+            double wHd = grp.Sum(g => hardStats[g.Value].Wins + 0.5 * hardStats[g.Value].Draws);
+            int nHd = grp.Sum(g => hardStats[g.Value].Games);
+            int errs = grp.Sum(g => unfairStats[g.Value].Errors + hardStats[g.Value].Errors);
+            double pUf = nUf == 0 ? 0.5 : wUf / nUf;
+            double pHd = nHd == 0 ? 0.5 : wHd / nHd;
+            Console.WriteLine(string.Format("  {0,-20} {1,5} {2,6:0.0}% {3,6:0.0}% {4,7:+0.0;-0.0;0.0} {5,7}",
+                grp.Key, grp.Count(), pUf * 100.0, pHd * 100.0, EloFromWinRate(pUf) - EloFromWinRate(pHd), errs));
+        }
+        Console.WriteLine(string.Format("Done in {0:0.0}s (errors={1}).", wall.Elapsed.TotalSeconds, totalErrors));
+    }
+
+    private static SkillProfile BuildUnfairSkill(SkillProfile baseSkill, SkillCatalog skills) =>
+        NpcDifficultyShaper.UnfairSkill(baseSkill, skills);
+
     // =========================================================================
     // Headless game runner + blunder mining
     // =========================================================================
@@ -865,7 +1098,8 @@ internal static class WildBench
             Local = ctx.LocalDecksById[deckA.Id],
             Plan = (playbooksA ? ctx.PlansOnByDeckId : ctx.PlansOffByDeckId)[deckA.Id],
             Skill = skill,
-            Fixes = fixesA
+            Fixes = fixesA,
+            UnfairFullInfo = false
         };
         var seatB = new SeatSpec
         {
@@ -873,7 +1107,8 @@ internal static class WildBench
             Local = ctx.LocalDecksById[deckB.Id],
             Plan = (playbooksB ? ctx.PlansOnByDeckId : ctx.PlansOffByDeckId)[deckB.Id],
             Skill = skill,
-            Fixes = fixesB
+            Fixes = fixesB,
+            UnfairFullInfo = false
         };
         return PlayGameSeats(seatA, seatB, personality, seed, trackBlunders, recordReplay, modeLabel, watch);
     }
@@ -906,14 +1141,16 @@ internal static class WildBench
                     decks[i].Id + ".p" + (i + 1), 1, decks[i].Name, decks[i].Id, null, 0,
                     pers, sp.Skill.Budget, decks[i].EffectivePlanId,
                     fixes: sp.Fixes.ForSoftmax(sp.Skill.Temperature));
+                if (sp.UnfairFullInfo) prof = prof.WithUnfairFullInfo(true);
                 profiles[i] = prof;
                 pilots[i] = new GoldenPilot(profiles[i], plans[i]);
             }
 
             if (replay != null)
             {
-                replay.AppendLine(string.Format("=== GAME mode={0} seat1={1} seat2={2} seed={3} ===",
-                    modeLabel ?? "bench", deckA.Id, deckB.Id, seed));
+                replay.AppendLine(string.Format("=== GAME mode={0} seat1={1} seat2={2} seed={3} unfair1={4} unfair2={5} ===",
+                    modeLabel ?? "bench", deckA.Id, deckB.Id, seed,
+                    seatSpecA.UnfairFullInfo ? 1 : 0, seatSpecB.UnfairFullInfo ? 1 : 0));
             }
 
             Game game;
@@ -986,6 +1223,17 @@ internal static class WildBench
             int lastReplayTurn = -1;
             int lastReplaySeat = -1;
             int actionsThisTurn = 0;
+            int activeTurn = -1;
+            double seat0TurnMs = 0.0, seat1TurnMs = 0.0;
+            bool seat0Acted = false, seat1Acted = false;
+            Action flushTurnLatency = () =>
+            {
+                if (seat0Acted) latA.Add(seat0TurnMs);
+                if (seat1Acted) latB.Add(seat1TurnMs);
+                activeTurn = -1;
+                seat0TurnMs = 0.0; seat1TurnMs = 0.0;
+                seat0Acted = false; seat1Acted = false;
+            };
             while (game.State != State.COMPLETE && game.Turn <= MaxHalfTurns && result.Moves < MaxMovesPerGame)
             {
                 if (gameWatch.Elapsed.TotalSeconds > MaxGameWallSeconds)
@@ -1016,8 +1264,13 @@ internal static class WildBench
                 }, ref indices[i], pilots[i].Options);
                 decWatch.Stop();
 
-                if (i == 0) latA.Add(decWatch.Elapsed.TotalMilliseconds);
-                else latB.Add(decWatch.Elapsed.TotalMilliseconds);
+                if (game.Turn != activeTurn)
+                {
+                    flushTurnLatency();
+                    activeTurn = game.Turn;
+                }
+                if (i == 0) { seat0TurnMs += decWatch.Elapsed.TotalMilliseconds; seat0Acted = true; }
+                else { seat1TurnMs += decWatch.Elapsed.TotalMilliseconds; seat1Acted = true; }
 
                 if (decision.Trace.FallbackReason != null)
                 {
@@ -1070,6 +1323,7 @@ internal static class WildBench
                 result.Moves++;
                 if (pending == null) actionsThisTurn++;
             }
+            flushTurnLatency();
 
             result.Turns = game.Turn;
             if (game.State == State.COMPLETE)
