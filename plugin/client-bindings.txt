@@ -229,6 +229,7 @@ F	Assembly-CSharp	ActorAttackSpell	m_waitingToAct	*
 F	Assembly-CSharp	AdjustBuyingAmount	m_decrementClickable	*
 F	Assembly-CSharp	AdjustBuyingAmount	m_incrementClickable	*
 F	Assembly-CSharp	AdventureBonusChallengeDisplay	m_playButton	PlayButton
+F	Assembly-CSharp	AdventureClassChallenge	m_portraitMaterialHandle	*
 F	Assembly-CSharp	AdventureConfig	m_SelectedMission	*
 F	Assembly-CSharp	AdventureConfig	m_SelectedMission	ScenarioDbId
 F	Assembly-CSharp	AdventureDef	m_AdventureCompleteQuotePrefab	System.String
@@ -1051,6 +1052,8 @@ M	Assembly-CSharp	Actor	UpdateTextComponents	System.Void()
 M	Assembly-CSharp	ActorNames	GetHandActor	System.String(EntityDef,TAG_PREMIUM)
 M	Assembly-CSharp	AdjustBuyingAmount	RefreshQuantity	()
 M	Assembly-CSharp	AdventureChooserTray	BackToGameModes	*
+M	Assembly-CSharp	AdventureClassChallenge	OnButtonCardDefLoaded	*
+M	Assembly-CSharp	AdventureClassChallengeButton	SetPortraitMaterial	System.Void(UnityEngine.Material)
 M	Assembly-CSharp	AdventureConfig	CanPlayMode	*
 M	Assembly-CSharp	AdventureConfig	ChangeSubScene	System.Void(Assets.AdventureData+Adventuresubscene,System.Boolean)
 M	Assembly-CSharp	AdventureConfig	ChangeSubSceneToSelectedAdventure	*
@@ -4243,6 +4246,8 @@ T	Assembly-CSharp	ActorNames
 T	Assembly-CSharp	AdjustBuyingAmount		
 T	Assembly-CSharp	AdventureBonusChallengeDisplay		
 T	Assembly-CSharp	AdventureChooserTray		
+T	Assembly-CSharp	AdventureClassChallenge		
+T	Assembly-CSharp	AdventureClassChallengeButton		
 T	Assembly-CSharp	AdventureConfig		
 T	Assembly-CSharp	AdventureDataDbfRecord		
 T	Assembly-CSharp	AdventureDbId		
