@@ -367,6 +367,11 @@ internal static class DeckLibrarySuite
         Program.Require((CardRoleClassifier.Classify("CS2_013").Roles & CardRole.Development) != 0, "Wild Growth included in Development");
         Program.Require((CardRoleClassifier.Classify("JAM_013").Auto & AutoRole.ImmediateClear) == 0, "Jam Session not ImmediateClear");
         Program.Require((CardRoleClassifier.Classify("WW_0700").Auto & AutoRole.ImmediateClear) != 0, "Reno Lone Ranger is ImmediateClear");
+        // #981: Tag-3429 Paladin Auras (no literal "aura" in card text) must get CardRole.Aura and sufficient ActiveAura weight.
+        foreach (string auraId in new[] { "TTN_908", "END_011", "JAIL_327", "TIME_700", "TOY_808", "BE_146" })
+            Program.Require((CardRoleClassifier.Classify(auraId).Roles & CardRole.Aura) != 0, auraId + " classified as CardRole.Aura");
+        var lynessaPlan = AutoDeckPlan.Derive(wild.Find("npc-wild-lynessa-libram-paladin"));
+        Program.Require(lynessaPlan.Weights.ActiveAura >= 5.0, "Lynessa Libram Paladin derives ActiveAura >= 5, got " + lynessaPlan.Weights.ActiveAura);
     }
 
     private static string Fingerprint(DeckPlan plan) => string.Join("|",

@@ -26,6 +26,12 @@ namespace SabberStoneCore.Tasks.SimpleTasks
         public MagneticTask() : this(Race.INVALID) { }
         public MagneticTask(Race additionalHostRace, string attachmentId = null) { _additionalHostRace=additionalHostRace; _attachmentId=attachmentId; }
 
+        public static bool CanHost(Card source, Card host)
+        {
+            if (source == null || host == null || !source.Modular || !(source.Power?.PowerTask is MagneticTask magnetic)) return false;
+            return host.IsRace(Race.MECHANICAL) || (magnetic._additionalHostRace != Race.INVALID && host.IsRace(magnetic._additionalHostRace));
+        }
+
         internal static bool CanHost(Minion source, Minion host)
         {
             if(host==null || host.Untouchable || host.ToBeDestroyed || host.IsDead || host.Controller!=source.Controller) return false;

@@ -15,7 +15,7 @@ internal static class FairnessClosureTests
     internal static void Run()
     {
         var failures = new List<string>();
-        foreach (Action test in new Action[] { PhoenixPrivacyTests.Run, HiddenChildTopology, PublicOverdrawDeparture, SameEntityDeckTransform, OffboardSetaside, StormfuryDeparture, NabShuffle, EventTimelines, EventQueuedChoice, RetiredPublicBranches, PromotedPrivateOffer, TombsPhases })
+        foreach (Action test in new Action[] { PhoenixPrivacyTests.Run, HiddenChildTopology, TitanHiddenTopology, PublicOverdrawDeparture, SameEntityDeckTransform, OffboardSetaside, StormfuryDeparture, NabShuffle, EventTimelines, EventQueuedChoice, RetiredPublicBranches, PromotedPrivateOffer, TombsPhases })
             try { test(); Console.WriteLine("PASS fairness closure " + test.Method.Name); }
             catch (Exception e) { failures.Add(test.Method.Name + ": " + e); }
         DriverTests.Check(failures.Count == 0, string.Join("\n", failures));
@@ -141,6 +141,55 @@ internal static class FairnessClosureTests
                         "Phoenix schedule must not identify a hidden hand slot");
             }
             DriverTests.Check(before.SequenceEqual(game.SaveSnapshot()), "EVENT projection changed authoritative state");
+        }
+    }
+    private static void TitanHiddenTopology()
+    {
+        foreach (int seat in new[] { 1, 2 })
+        {
+            var game = DriverTests.Fixture(seat);
+            var twin = game.CloneExact(history: true);
+            twin.PowerHistory.Full.AddRange(game.PowerHistory.Full);
+            foreach (var variant in new[] { game, twin })
+            {
+                var bot = variant.CurrentPlayer;
+                var enemy = bot.Opponent;
+                var titanCard = Entity.FromCard(bot, Cards.FromId("TTN_858"), zone: bot.HandZone);
+                titanCard.Cost = 0;
+                Entity.FromCard(bot, Cards.FromId("CS2_182"), zone: bot.BoardZone);
+                Entity.FromCard(enemy, Cards.FromId("CS2_182"), zone: enemy.BoardZone);
+                // Hidden Choose One card allocates private child entities BEFORE the Titan enters play.
+                Entity.FromCard(enemy, Cards.FromId(variant == game ? "EDR_525" : "CS2_182"), zone: enemy.HandZone);
+                Entity.FromCard(enemy, Cards.FromId("EX1_289"), zone: enemy.SecretZone);
+                Entity.FromCard(enemy, Cards.FromId("FP1_018"), zone: enemy.SecretZone);
+                DriverTests.Check(variant.Process(bot.Options().First(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source == titanCard)),
+                    "play Amitus after hidden allocation");
+            }
+            var liveA = game.CurrentPlayer.BoardZone.Single(m => m.Card.Id == "TTN_858");
+            var liveB = twin.CurrentPlayer.BoardZone.Single(m => m.Card.Id == "TTN_858");
+            DriverTests.Check(TitanRules.Actor(liveA, 1).Id != TitanRules.Actor(liveB, 1).Id,
+                "fixture must allocate shifted live Titan actor IDs under hidden Choose One topology");
+            var before = game.SaveSnapshot();
+            var first = View(game, seat);
+            var second = View(twin, seat);
+            DriverTests.Check(FairViewTests.Fingerprint(first) == FairViewTests.Fingerprint(second)
+                && AiFingerprint.Public(first) == AiFingerprint.Public(second),
+                "Hidden Choose One topology leaked through Titan ability actor IDs or tags");
+            DriverTests.Check(FairViewTests.Copy(first).NextId == FairViewTests.Copy(second).NextId,
+                "Hidden Choose One topology leaked through post-Titan NextId");
+            var actsFirst = first.Actions.Where(a => a.Type == PlayerTaskType.ACTIVATE_TITAN).OrderBy(a => a.ToString(), StringComparer.Ordinal).ToArray();
+            var actsSecond = second.Actions.Where(a => a.Type == PlayerTaskType.ACTIVATE_TITAN).OrderBy(a => a.ToString(), StringComparer.Ordinal).ToArray();
+            DriverTests.Check(actsFirst.Length == 3 && actsFirst.SequenceEqual(actsSecond),
+                "Titan activation options diverged under hidden topology");
+            foreach (var act in actsFirst)
+            {
+                var nextA = first.Apply(act);
+                var nextB = second.Apply(act);
+                DriverTests.Check(FairViewTests.Fingerprint(nextA) == FairViewTests.Fingerprint(nextB)
+                    && AiFingerprint.Public(nextA) == AiFingerprint.Public(nextB),
+                    "Titan activation outcome diverged under hidden topology for " + act);
+            }
+            DriverTests.Check(before.SequenceEqual(game.SaveSnapshot()), "Titan canonicalization mutated authority");
         }
     }
     private static void HiddenChildTopology()

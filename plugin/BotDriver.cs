@@ -305,7 +305,10 @@ internal sealed class BoundedFallbackJob : INodeJob
         this.requireUsableTemporaryAttack = requireUsableTemporaryAttack;
         this.evaluator = evaluator;
         var allowed = new HashSet<BotAction>(legal);
-        var ordered = state.OrderedActions.Where(allowed.Contains).GroupBy(a => a.WithoutPosition).Select(g => g.First()).ToArray();
+        var ordered = state.OrderedActions.Where(allowed.Contains)
+            .GroupBy(a => a.WithoutPosition)
+            .SelectMany(g => FairBotState.MagneticPlacements(state.Facts, g) ?? new[] { g.First() })
+            .ToArray();
         Result = ordered.FirstOrDefault(a => a.Type == PlayerTaskType.END_TURN);
         passValue = Result == null ? double.NegativeInfinity : ScoreState(state);
         value = passValue;
