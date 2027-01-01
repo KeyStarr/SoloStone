@@ -15,6 +15,7 @@ internal static class Program
             NativeFxTelemetry.Run();
             BoardCornerHookSmoke.Run();
             SpellStartupGuardSmoke.Run();
+            TitanPipsSmoke.Run();
             WeaponDurabilityGateSmoke.Run();
             BigCardLoadRecoverySmoke.Run();
             // The sub-spell pin reads the client's own library and the plugin built against it (run.py builds the plugin when a client is set up).

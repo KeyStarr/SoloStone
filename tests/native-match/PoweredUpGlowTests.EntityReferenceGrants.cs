@@ -29,6 +29,7 @@ internal static partial class PoweredUpGlowTests
             DevouredSoulNamesTheDeadMinion(opponent);
             ShadestoneSkulkerNamesItsWeapon(opponent);
             LichKingReferenceHostsNameTheirEntity(opponent);
+            NathriaAndWhizbangReferenceHostsNameTheirEntity(opponent);
         }
         HiddenDonorIsNeverNamed();
         WildMinionReferencesRespectVisibility();
@@ -390,6 +391,101 @@ internal static partial class PoweredUpGlowTests
         AssertNamesCard(sf, slimeGrant, undead.Card.Id, "Amorphous Slime", stored.Id);
     }
 
+    private static void NathriaAndWhizbangReferenceHostsNameTheirEntity(bool opponent)
+    {
+        void AnswerSingleOffer(SabberStoneCore.Model.Game g)
+        {
+            var dec = g.GetPendingDecisions().Single();
+            int choiceId = (dec.ControllerId == g.Player1.Id ? g.Player1 : g.Player2).Choice.Choices[0];
+            Check(g.TryAnswer(new SabberStoneCore.Model.Decisions.DecisionAnswer(dec.Id, dec.ControllerId, new[] { choiceId }), out string err), err);
+        }
+
+        // MAW_011e: Defense Attorney Nathanos names the dead friendly Deathrattle minion.
+        {
+            var f = EntityReferenceFixture(opponent, out var owner);
+            f.Game[PayloadRules.Tracking] = 1;
+            var donor = f.Summon("EX1_029", owner); f.Flush();
+            donor.Destroy(); f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
+            var nathanos = Generic.DrawCard(owner, Cards.FromId("MAW_011")); f.Flush();
+            Check(f.Game.Process(PlayCardTask.Any(owner, nathanos)), "Defense Attorney Nathanos play"); f.Flush();
+            AnswerSingleOffer(f.Game); f.Flush();
+            var grant = nathanos.AppliedEnchantments.Single(e => e.Card.Id == "MAW_011e");
+            AssertNamesCard(f, grant, donor.Card.Id, "Defense Attorney Nathanos", donor.Id);
+        }
+
+        // REV_310e: Death Blossom Whomper names the drawn Deathrattle minion to its owner, never to the opponent while hidden in hand.
+        {
+            var f = EntityReferenceFixture(opponent, out var owner);
+            while (owner.DeckZone.Count > 0) owner.SetasideZone.Add(owner.DeckZone.Remove(owner.DeckZone[0]));
+            var drawn = SabberStoneCore.Model.Entities.Entity.FromCard(owner, Cards.FromId("EX1_029"), zone: owner.DeckZone);
+            f.Flush();
+            var whomper = Generic.DrawCard(owner, Cards.FromId("REV_310")); f.Flush();
+            Check(f.Game.Process(PlayCardTask.Any(owner, whomper)), "Death Blossom Whomper play"); f.Flush();
+            var grant = whomper.AppliedEnchantments.Single(e => e.Card.Id == "REV_310e");
+            if (opponent)
+                AssertNamesNothing(f, grant, new[] { drawn.Id }, "opposing Death Blossom Whomper");
+            else
+                AssertNamesCard(f, grant, drawn.Card.Id, "Death Blossom Whomper", drawn.Id);
+        }
+
+        // REV_373e: Lady Darkvein's Shadowborn shades name the stored Shadow spell publicly on board.
+        {
+            var f = EntityReferenceFixture(opponent, out var owner);
+            var victim = f.Summon("CS2_182", owner.Opponent);
+            var shadowBolt = Generic.DrawCard(owner, Cards.FromId("CS2_057")); f.Flush();
+            Check(f.Game.Process(PlayCardTask.Any(owner, shadowBolt, victim)), "Shadow Bolt cast"); f.Flush();
+            var darkvein = Generic.DrawCard(owner, Cards.FromId("REV_373")); f.Flush();
+            Check(f.Game.Process(PlayCardTask.Any(owner, darkvein)), "Lady Darkvein play"); f.Flush();
+            var shade = owner.BoardZone.Interactable.First(m => m.Card.Id == "REV_373t");
+            var grant = shade.AppliedEnchantments.Single(e => e.Card.Id == "REV_373e");
+            var stored = PayloadRules.Entries(shade).Single();
+            AssertNamesCard(f, grant, "CS2_057", "Lady Darkvein shade", stored.Id);
+        }
+
+        // REV_828e: Kidnap's Sack names the kidnapped minion publicly on board.
+        {
+            var f = EntityReferenceFixture(opponent, out var owner);
+            var secret = Generic.DrawCard(owner, Cards.FromId("REV_828")); f.Flush();
+            Check(f.Game.Process(PlayCardTask.Any(owner, secret)), "Kidnap play"); f.Flush();
+            Check(f.Game.Process(EndTurnTask.Any(owner)), "end turn into opponent"); f.Flush();
+            owner.Opponent.BaseMana = 10; owner.Opponent.UsedMana = 0;
+            var kidnapped = Generic.DrawCard(owner.Opponent, Cards.FromId("CS2_182")); f.Flush();
+            Check(f.Game.Process(PlayCardTask.Any(owner.Opponent, kidnapped)), "opponent plays minion into Kidnap"); f.Flush();
+            var sack = owner.BoardZone.Interactable.Single(m => m.Card.Id == "REV_828t");
+            var grant = sack.AppliedEnchantments.Single(e => e.Card.Id == "REV_828e");
+            var stored = PayloadRules.Entries(sack).Single();
+            AssertNamesCard(f, grant, "CS2_182", "Kidnap sack", stored.Id);
+        }
+
+        // TOY_504t: Hagatha the Fabled's Fairy Tale Slime names the drawn 5+ Cost spell to its owner only.
+        {
+            var f = EntityReferenceFixture(opponent, out var owner);
+            while (owner.DeckZone.Count > 0) owner.SetasideZone.Add(owner.DeckZone.Remove(owner.DeckZone[0]));
+            SabberStoneCore.Model.Entities.Entity.FromCard(owner, Cards.FromId("CS2_032"), zone: owner.DeckZone);
+            f.Flush();
+            var hagatha = Generic.DrawCard(owner, Cards.FromId("TOY_504")); f.Flush();
+            Check(f.Game.Process(PlayCardTask.Any(owner, hagatha)), "Hagatha the Fabled play"); f.Flush();
+            var slime = owner.HandZone.Single(c => c.Card.Id == "TOY_504t");
+            var stored = PayloadRules.Entries(slime).Single();
+            if (opponent)
+                Check(!IsNamedToViewer(f, slime.Id) && !IsNamedToViewer(f, stored.Id), "opposing Fairy Tale Slime and stored spell stay hidden");
+            else
+                AssertNamesCard(f, slime, "CS2_032", "Fairy Tale Slime", stored.Id);
+        }
+
+        // TOY_822e: Silk Stitching's Darkness Within names the discovered spell publicly on the enchanted board minion.
+        {
+            var f = EntityReferenceFixture(opponent, out var owner);
+            var host = f.Summon("CS2_182", owner);
+            var silk = Generic.DrawCard(owner, Cards.FromId("TOY_822")); f.Flush();
+            Check(f.Game.Process(PlayCardTask.Any(owner, silk, host)), "Silk Stitching play"); f.Flush();
+            AnswerSingleOffer(f.Game); f.Flush();
+            var grant = host.AppliedEnchantments.Single(e => e.Card.Id == "TOY_822e");
+            var stored = PayloadRules.Entries(grant).Single();
+            AssertNamesCard(f, grant, stored.Card.Id, "Silk Stitching", stored.Id);
+        }
+    }
+
     // Class inventory (scenario coverage): a card that names a stored or referenced card must have a scenario above or in the
     // earlier entity-reference tests, and no card still sending "another card" may be reachable in a shipped meta.
     private static void StoredClassIsCovered()
@@ -397,7 +493,8 @@ internal static partial class PoweredUpGlowTests
         var covered = new HashSet<string>(StringComparer.Ordinal) {
             "DAL_431t", "MEND_046t", "TIME_704t", "BE_055t", "EDR_454t", "CATA_563e2", "CATA_897e3", "EDR_494e", "EDR_259e1", "TLC_841e", "DALA_BOSS_59t3", // EntityReferenceText
             "CATA_567e", "EDR_491e", "BE_731e", "BE_044e", "GIL_614e2", "ICC_314t1e", "ULD_163e", "ULD_286t",
-            "TTN_717t2", "TTN_717t3", "DEEP_012e", "RLK_538e", "RLK_540e" };
+            "TTN_717t2", "TTN_717t3", "DEEP_012e", "RLK_538e", "RLK_540e",
+            "MAW_011e", "REV_310e", "REV_373e", "REV_828e", "TOY_504t", "TOY_822e" };
         var declared = PayloadRules.EntityReferenceCardIds.ToArray();
         var missing = declared.Where(id => !covered.Contains(id)).ToArray();
         Check(missing.Length == 0, "declared reference hosts without a native scenario: " + string.Join(" ", missing));

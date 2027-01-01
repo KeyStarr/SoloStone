@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
@@ -36,8 +37,18 @@ namespace SabberStoneCore.Actions
         public const GameTag HideAttackNumberTag = (GameTag)3472;
         public const GameTag TerranTag = (GameTag)3458;
 
-        // Private per-Starship tag linking to its SetasideZone launch ability actor (filtered from wire/snapshots).
+        // Private per-Starship tags (filtered from wire/snapshots).
         private const GameTag LaunchActorTag = (GameTag)33770;
+        private const GameTag AssemblyRevisionTag = (GameTag)33771;
+
+        private sealed class CachedAssemblyStats
+        {
+            internal int Revision = -1;
+            internal int PieceCount = -1;
+            internal (int Atk, int Health, int Cost) Stats;
+        }
+
+        private static readonly ConditionalWeakTable<Minion, CachedAssemblyStats> AssembledStatsCache = new ConditionalWeakTable<Minion, CachedAssemblyStats>();
 
         // PayloadRules key for uncapped stored Starship Piece card records on a Starship entity.
         public const int PiecePayloadKey = 19350;
@@ -64,7 +75,7 @@ namespace SabberStoneCore.Actions
             LaunchTriggerTag, GameTag.CHARGE, GameTag.REBORN
         };
 
-        public static bool IsInternalTag(GameTag tag) => tag == LaunchActorTag;
+        public static bool IsInternalTag(GameTag tag) => tag == LaunchActorTag || tag == AssemblyRevisionTag;
 
         internal static bool RetainActor(Card enchantmentCard) =>
             enchantmentCard != null && (enchantmentCard[PieceEffectTag] > 0 || LaunchEffects.ContainsKey(enchantmentCard.Id));
@@ -138,6 +149,40 @@ namespace SabberStoneCore.Actions
 
         public static int PieceCount(Minion starship) =>
             starship == null ? 0 : PayloadRules.Entries(starship, PiecePayloadKey).Length;
+
+        public static int AssemblyRevision(IPlayable starship) => starship?[AssemblyRevisionTag] ?? 0;
+
+        public static (int Atk, int Health, int Cost) AssembledDefinitionStats(IPlayable starship)
+        {
+            if (!(starship is Minion minion)) return (0, 0, 0);
+            int rev = minion[AssemblyRevisionTag];
+            int countTag = minion[GameTag.TAG_SCRIPT_DATA_NUM_1];
+            if (rev > 0 && countTag > 0 && AssembledStatsCache.TryGetValue(minion, out var cached)
+                && cached.Revision == rev && cached.PieceCount == countTag)
+                return cached.Stats;
+
+            var entries = PayloadRules.Entries(minion, PiecePayloadKey);
+            if (entries.Length == 0)
+                return (Math.Max(0, minion._modifiedATK ?? 0), Math.Max(0, minion._modifiedHealth ?? 0), Math.Max(0, ((Playable)minion)._modifiedCost ?? 0));
+            long atk = 0, health = 0;
+            int cost = 0;
+            for (int i = 0; i < entries.Length; i++)
+            {
+                Card piece = entries[i].Card;
+                atk += piece.ATK;
+                health += piece.Health;
+                cost += piece.Cost;
+            }
+            var computed = (DamageArithmetic.Cap(atk), AttributeArithmetic.Clamp(health), Math.Max(0, cost));
+            if (rev > 0)
+            {
+                var entry = AssembledStatsCache.GetOrCreateValue(minion);
+                entry.Revision = rev;
+                entry.PieceCount = entries.Length;
+                entry.Stats = computed;
+            }
+            return computed;
+        }
 
         public static Card StarshipCardFor(CardClass heroClass)
         {
@@ -241,6 +286,7 @@ namespace SabberStoneCore.Actions
                 if (starship[GameTag.UNTOUCHABLE] != 0) starship[GameTag.UNTOUCHABLE] = 0;
                 if (starship[GameTag.HIDE_STATS] != 0) starship[GameTag.HIDE_STATS] = 0;
                 if (starship[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] != 0) starship[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] = 0;
+                if (starship[GameTag.HIDE_COST] != 0) starship[GameTag.HIDE_COST] = 0;
                 if (starship[HideHealthNumberTag] != 0) starship[HideHealthNumberTag] = 0;
                 if (starship[HideAttackNumberTag] != 0) starship[HideAttackNumberTag] = 0;
             }
@@ -266,6 +312,8 @@ namespace SabberStoneCore.Actions
             ClearOverride(IsRelaunchedTag);
             ClearOverride(LaunchTriggerTag);
             ClearOverride(GameTag.SPELLBURST);
+            starship.NativeTags.Remove(AssemblyRevisionTag);
+            AssembledStatsCache.Remove(starship);
         }
 
         internal static AssemblySnapshot CaptureAssemblyForReset(Minion starship)
@@ -323,6 +371,7 @@ namespace SabberStoneCore.Actions
             if (premium > ship[GameTag.PREMIUM]) ship[GameTag.PREMIUM] = premium;
             ship[GameTag.TAG_SCRIPT_DATA_NUM_1] = pieces.Count;
             ship[GameTag.USE_ALTERNATE_CARD_TEXT] = 1;
+            ship[AssemblyRevisionTag] = ship[AssemblyRevisionTag] + 1;
 
             IPlayable attachmentCreator = creator ?? ship;
             for (int i = 0; i < pieces.Count; i++)
@@ -376,7 +425,7 @@ namespace SabberStoneCore.Actions
                 return;
             }
 
-            foreach (var tag in new[] { GameTag.ELITE, GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.USE_ALTERNATE_CARD_TEXT, IsRelaunchedTag })
+            foreach (var tag in new[] { GameTag.ELITE, GameTag.TAG_SCRIPT_DATA_NUM_1, GameTag.USE_ALTERNATE_CARD_TEXT, IsRelaunchedTag, AssemblyRevisionTag })
                 if (source[tag] != 0) copy[tag] = source[tag];
 
             // Copy intrinsic/non-aura Starship keywords for copiers (e.g. Mirage Caller) that start from empty NativeTags.
@@ -509,6 +558,7 @@ namespace SabberStoneCore.Actions
                     [GameTag.UNTOUCHABLE] = 1,
                     [GameTag.HIDE_STATS] = 1,
                     [GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] = 1,
+                    [GameTag.HIDE_COST] = 0,
                     [HideHealthNumberTag] = 0,
                     [HideAttackNumberTag] = 0,
                     [GameTag.CREATOR] = owner.PlayerId,
@@ -556,6 +606,7 @@ namespace SabberStoneCore.Actions
             int count = PieceCount(ship);
             ship[GameTag.TAG_SCRIPT_DATA_NUM_1] = count;
             if (ship[GameTag.USE_ALTERNATE_CARD_TEXT] == 0) ship[GameTag.USE_ALTERNATE_CARD_TEXT] = 1;
+            ship[AssemblyRevisionTag] = ship[AssemblyRevisionTag] + 1;
 
             if (PieceEffectOf(card) is Card effect)
             {
@@ -596,6 +647,7 @@ namespace SabberStoneCore.Actions
             starship[GameTag.UNTOUCHABLE] = 0;
             starship[GameTag.HIDE_STATS] = 0;
             starship[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] = 0;
+            starship[GameTag.HIDE_COST] = 0;
             starship[HideHealthNumberTag] = 0;
             starship[HideAttackNumberTag] = 0;
             starship[GameTag.ELITE] = 1;
@@ -692,6 +744,7 @@ namespace SabberStoneCore.Actions
             {
                 [GameTag.ELITE] = 1,
                 [IsRelaunchedTag] = 1,
+                [GameTag.HIDE_COST] = 0,
                 [HideHealthNumberTag] = 0,
                 [HideAttackNumberTag] = 0,
                 [GameTag.CREATOR] = source?.Id ?? controller.PlayerId,
@@ -729,6 +782,7 @@ namespace SabberStoneCore.Actions
             {
                 data[GameTag.TAG_SCRIPT_DATA_NUM_1] = pieces.Count;
                 data[GameTag.USE_ALTERNATE_CARD_TEXT] = 1;
+                data[AssemblyRevisionTag] = 1;
             }
 
             var ship = (Minion)Entity.FromCard(controller, shipCard, data);

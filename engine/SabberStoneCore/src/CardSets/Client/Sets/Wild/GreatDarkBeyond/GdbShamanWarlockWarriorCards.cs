@@ -285,13 +285,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.GreatDarkBeyond
             });
 
             // [GDB_125] Healthstone (0, Tradeable) — Restore all damage your hero has taken this turn.
-            Reg(111177, "GDB_125", card => card.Power = new Power
+            Reg(111177, "GDB_125", card =>
             {
-                PowerTask = new CustomTask((g, c, s, t, stack) =>
+                card.ConsumesHistory = true;
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, HealthstoneProgress);
+                card.Power = new Power
                 {
-                    int taken = c.Hero.DamageTakenThisTurn;
-                    if (taken > 0) c.Hero.TakeHeal((IPlayable)s, taken);
-                })
+                    PowerTask = new CustomTask((g, c, s, t, stack) =>
+                    {
+                        int taken = c.Hero.DamageTakenThisTurn;
+                        if (taken > 0) c.Hero.TakeHeal((IPlayable)s, taken);
+                    })
+                };
             });
 
             // [GDB_126] Black Hole (8) — Destroy all minions except Demons.
@@ -518,6 +523,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.GreatDarkBeyond
                 }
             });
         }
+
+        private static int HealthstoneProgress(IPlayable card) => card?.Controller?.Hero?.DamageTakenThisTurn ?? 0;
 
         private static bool HasTwoArmor(IPlayable card) => card != null && card.Controller.Hero.Armor >= 2;
 

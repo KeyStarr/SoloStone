@@ -351,8 +351,18 @@ internal sealed class Actor
     internal int FullUpdates;
     internal int TextUpdates;
     internal bool ThrowOnBirth;
+    internal Card Card;
+    internal Entity Entity;
+    internal readonly Dictionary<SpellType, Spell> Spells = new Dictionary<SpellType, Spell>();
+    internal readonly List<string> FsmEvents = new List<string>();
     public void SetBlockTextComponentUpdate(bool value) => TextBlocked = value;
-    public object GetSpell(SpellType type) { Preloads++; return null; }
+    public Entity GetEntity() => Entity ?? Card?.Entity;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public Spell GetSpell(SpellType type)
+    {
+        Preloads++;
+        return Spells.TryGetValue(type, out var spell) ? spell : null;
+    }
     public void ActivateSpellBirthState(SpellType type)
     {
         if (ThrowOnBirth) throw new InvalidOperationException("injected visual fault");
@@ -360,9 +370,62 @@ internal sealed class Actor
     }
     public void UpdateAllComponents(bool value) => FullUpdates++;
     public void UpdateTextComponents() => TextUpdates++;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void UpdateActivatableMinionPips(GAME_TAG tagChanged = GAME_TAG.TAG_NOT_SET, int newValue = 1)
+    {
+        var ent = Card?.GetEntity() ?? Entity;
+        if (ent == null || ent.GetZone() != TAG_ZONE.PLAY) return;
+        bool isOldGod = ent.GetTag((int)GAME_TAG.OLD_GOD) != 0;
+        bool isActivatable = isOldGod || ent.GetTag((int)GAME_TAG.TITAN) != 0 || ent.GetTag((int)GAME_TAG.ACTIVATABLE_MINION) != 0;
+        if (!isActivatable) return;
+        var spell = GetSpell(isOldGod ? SpellType.OLD_GOD_PIPS : SpellType.TITAN_PIPS);
+        if (spell == null || spell.State == FixtureState.Birth) return;
+        if (newValue == 0) { FsmEvents.Add("Birth"); return; }
+        switch (tagChanged)
+        {
+            case GAME_TAG.ACTIVATABLE_MINION_ABILITY_USED_1: FsmEvents.Add("DeactivateLeftPip"); break;
+            case GAME_TAG.ACTIVATABLE_MINION_ABILITY_USED_2: FsmEvents.Add("DeactivateCenterPip"); break;
+            case GAME_TAG.ACTIVATABLE_MINION_ABILITY_USED_3: FsmEvents.Add("DeactivateRightPip"); break;
+            case GAME_TAG.ACTIVATABLE_MINION_ABILITY_USED_4: FsmEvents.Add("DeactivateFourthPip"); break;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void UpdateUldirQuarantinePips(GAME_TAG tagChanged = GAME_TAG.TAG_NOT_SET, int newValue = 1)
+    {
+        var ent = Card?.GetEntity() ?? Entity;
+        if (ent == null || ent.GetZone() != TAG_ZONE.PLAY || ent.GetTag((int)GAME_TAG.ULDIR_QUARANTINE_TRACKER) == 0) return;
+        var spell = GetSpell(SpellType.ULDIR_QUARANTINE_TRACKER);
+        if (spell == null || spell.State == FixtureState.Birth) return;
+        if (newValue == 0) { FsmEvents.Add("Birth"); return; }
+        switch (tagChanged)
+        {
+            case GAME_TAG.ULDIR_QUARANTINE_PIP_BLOOD: FsmEvents.Add("ActivateBloodRune"); break;
+            case GAME_TAG.ULDIR_QUARANTINE_PIP_FROST: FsmEvents.Add("ActivateFrostRune"); break;
+            case GAME_TAG.ULDIR_QUARANTINE_PIP_UNHOLY: FsmEvents.Add("ActivateUnholyRune"); break;
+        }
+    }
 }
 
-internal enum SpellType { NONE, DAMAGE }
+internal enum GAME_TAG
+{
+    TAG_NOT_SET = 0,
+    ZONE = 49,
+    TITAN = 2772,
+    ACTIVATABLE_MINION_ABILITY_USED_1 = 3140,
+    ACTIVATABLE_MINION_ABILITY_USED_2 = 3141,
+    ACTIVATABLE_MINION_ABILITY_USED_3 = 3142,
+    OLD_GOD = 4754,
+    ACTIVATABLE_MINION = 4786,
+    ACTIVATABLE_MINION_ABILITY_USED_4 = 4790,
+    ULDIR_QUARANTINE_TRACKER = 4947,
+    ULDIR_QUARANTINE_PIP_BLOOD = 4948,
+    ULDIR_QUARANTINE_PIP_FROST = 4949,
+    ULDIR_QUARANTINE_PIP_UNHOLY = 4950,
+}
+
+internal enum SpellType { NONE, DAMAGE, TITAN_PIPS = 242, OLD_GOD_PIPS = 320, ULDIR_QUARANTINE_TRACKER = 333 }
 internal enum TAG_ZONE { INVALID, PLAY, GRAVEYARD, HAND }
 internal class Zone
 {
@@ -397,6 +460,7 @@ internal sealed class Entity
     internal Card Card;
     internal string Name;
     internal TAG_ZONE Zone = TAG_ZONE.PLAY;
+    internal readonly Dictionary<int, int> Tags = new Dictionary<int, int>();
     public int GetEntityId() => Id;
     public string GetName() => Name;
     public bool IsHero() => Hero;
@@ -404,6 +468,8 @@ internal sealed class Entity
     public int GetDamage() => Damage;
     public Card GetCard() => Card;
     public TAG_ZONE GetZone() => Zone;
+    public int GetTag(int tag) => tag == (int)GAME_TAG.ZONE ? (Tags.TryGetValue(tag, out int z) ? z : (int)Zone)
+        : Tags.TryGetValue(tag, out int value) ? value : 0;
 }
 
 internal static class Network

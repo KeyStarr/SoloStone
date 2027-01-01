@@ -39,6 +39,7 @@ if (args.Contains("--nefarian-only")) { NefarianRisesProof.Run(); return; }
 if (args.Contains("--league-revival-only")) { LeagueRevivalProof.Run(); return; }
 if (args.Contains("--blackrock-crash-only")) { BlackrockCrashProof.Run(); return; }
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
+if (args.Contains("--wire-presentation-batch-only")) { WirePresentationBatchProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
 if (args.Contains("--uldum")) { UldumProof.Run(); return; }
 if (args.Contains("--wild-sets-only")) { WildSetsProof.Run(); return; }
@@ -683,6 +684,7 @@ proofs.AddRange(new (string Name, int Weight, Action Run)[]
     ("PinnedReplayEngine", 15, PinnedReplayEngineProof.Run),
     ("PinnedReplayRenewSelfTest", 5, PinnedReplayEngineProof.RenewSelfTest),
     ("ElekkAndWeaponDeath", 5, ElekkAndWeaponDeathProof.Run),
+    ("WirePresentationBatch", 5, WirePresentationBatchProof.Run),
 });
 
 var allProofs = proofs.Select(p => (p.Name, p.Weight, IsStandardSets: false, p.Run)).ToList();

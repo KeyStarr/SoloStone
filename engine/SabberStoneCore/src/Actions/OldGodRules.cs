@@ -35,6 +35,12 @@ namespace SabberStoneCore.Actions
                 source.Controller.BoardZone.Any(m => m.Id != source.Id && !m.IsDead && !m.Untouchable
                     && (i == 2 || m.HasDeathrattle)))).ToArray();
         private static GameTag SpentTag(int index) => index == 3 ? TitanRules.FourthUnavailable : (GameTag)((int)GameTag.TITAN_ABILITY_USED_1 + index);
+        internal static void MarkAbilitySpent(IEntity body, IPlayable ability)
+        {
+            if (body == null || ability == null) return;
+            int index = Array.IndexOf(Catalog(body.Card.Id), ability.Card.Id);
+            if (index >= 0) body[SpentTag(index)] = 1;
+        }
         public static int UsedAbilities(Minion source) => source[Used];
         public static bool HasAbilities(Minion source) => !source.IsSilenced && Catalog(source.Card.Id).Length != 0;
         public static bool BlocksAttack(Minion source) => HasAbilities(source) && source[Used] != 15;
@@ -71,7 +77,6 @@ namespace SabberStoneCore.Actions
                     stack.Number2 = ability.Id;
                     stack.Number3 = s.Card.Id == "BE_013" && CthunRules.Progress(c) == 15 ? 3 : 1;
                     s[Used] |= 1 << stack.Number1;
-                    s[SpentTag(stack.Number1)] = 1;
                     if (s[FreeTurn] == g.Turn + 1) body.NumAttacksThisTurn++;
                     else s[FreeTurn] = g.Turn + 1;
                     body.IsExhausted = body.NumAttacksThisTurn >= CombatRules.AttackLimit(body);
@@ -95,7 +100,7 @@ namespace SabberStoneCore.Actions
                 if (target != null) g.PowerHistory.Add(new PowerHistoryMetaData { Type = MetaDataType.TARGET,
                     Info = new System.Collections.Generic.List<int> { target.Id } });
             }
-            try { effect(g,c,s,t,stack); g.DeathProcessingAndAuraUpdate(); }
+            try { MarkAbilitySpent(s, ability); effect(g,c,s,t,stack); g.DeathProcessingAndAuraUpdate(); }
             finally { if (g.History) g.PowerHistory.Add(PowerHistoryBuilder.BlockEnd()); }
         });
 

@@ -135,10 +135,14 @@ namespace SabberStoneCore.Actions
             var game=owner.Game;int scale=1<<UsedAbilities(body);
             EnsureActors(body);var actor=Actor(body,ability);if(actor==null)return false;
             game.Facts.AcceptPlayerAction(body);owner.NumOptionsPlayedThisTurn++;
-            body[SpentTag(ability)]=1;actor[AbilityLocked]=1;
-            body.NumAttacksThisTurn++;body.IsExhausted=body.NumAttacksThisTurn>=CombatRules.AttackLimit(body);
             if(game.History)game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER,actor.Id,"",-1,target?.Id??0));
-            try { actor.Card.Power.PowerTask.Process(game,owner,body,target,new TaskStack{Number=scale});game.DeathProcessingAndAuraUpdate(); }
+            try
+            {
+                body[SpentTag(ability)]=1;actor[AbilityLocked]=1;
+                body.NumAttacksThisTurn++;body.IsExhausted=body.NumAttacksThisTurn>=CombatRules.AttackLimit(body);
+                actor.Card.Power.PowerTask.Process(game,owner,body,target,new TaskStack{Number=scale});
+                game.DeathProcessingAndAuraUpdate();
+            }
             finally { if(game.History)game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd()); }
             return true;
         }
