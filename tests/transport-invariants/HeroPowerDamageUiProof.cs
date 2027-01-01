@@ -3,6 +3,7 @@ using System.Reflection;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
@@ -27,8 +28,13 @@ internal static class HeroPowerDamageUiProof
         var player = game.Player1;
         player.BaseMana = 10;
         player.UsedMana = 0;
+        var captured = new List<PegasusGame.PowerHistory>();
         NativeSession session = null;
-        var match = new NativeMatch((id, packet) => session.Receive(id, packet));
+        var match = new NativeMatch((id, packet) =>
+        {
+            if (packet is PegasusGame.PowerHistory historyPacket) captured.Add(historyPacket);
+            session.Receive(id, packet);
+        });
         typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, game);
         session = new NativeSession(match);
         session.Flush();
@@ -53,6 +59,29 @@ internal static class HeroPowerDamageUiProof
         Check(session.Client.Entities[player.Id].Get(GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS) == 2,
             "a second Wildfire increments the published UI damage bonus");
         Check(!Invariants.Compare(game, session.Client).Any(), "client state parity after Wildfire");
-        Console.WriteLine("PASS hero-power damage UI: Wildfire publishes CURRENT_HEROPOWER_DAMAGE_BONUS on the player entity and increments it");
+
+        // Rewind reset snapshots must stamp the frozen reset-boundary bonus onto ResetGame rather than live hero state,
+        // and still emit a batch-end update if live hero-power damage changed later in the same batch.
+        var resetAtTwo = PowerHistoryBuilder.ResetGame(game);
+        var fullsAtTwo = game.IdEntityDic.Values.Select(entity => PowerHistoryBuilder.FullEntity(entity)).ToArray();
+        player.Hero.HeroPowerDamage = 5;
+        game.PowerHistory.Last.Clear();
+        var resetBatch = new List<IPowerHistoryEntry> {
+            PowerHistoryBuilder.BlockStart(BlockType.GAME_RESET, player.Id, "", -1, 0),
+            resetAtTwo
+        };
+        resetBatch.AddRange(fullsAtTwo);
+        resetBatch.Add(PowerHistoryBuilder.BlockEnd());
+        int beforeReset = captured.Count;
+        session.Invoke("SendHistory", resetBatch);
+        var resetRows = captured.Skip(beforeReset).SelectMany(p => p.List).ToArray();
+        var resetPlayer = resetRows.First(r => r.HasResetGame).ResetGame.CreateGame.Players
+            .Single(p => p.Id == player.PlayerId).Entity;
+        int resetBonus = resetPlayer.Tags.Single(t => t.Name == (int)GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS).Value;
+        Check(resetBonus == 2, $"ResetGame keeps the frozen bonus (2), not live post-batch state (got {resetBonus})");
+        Check(session.Client.Entities[player.Id].Get(GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS) == 5,
+            "batch-end summary updates the player entity after ResetGame to the post-batch bonus");
+        Check(!Invariants.Compare(game, session.Client, reset: true).Any(), "client state parity after ResetGame");
+        Console.WriteLine("PASS hero-power damage UI: Wildfire publishes CURRENT_HEROPOWER_DAMAGE_BONUS, increments it, and preserves Rewind snapshot boundary");
     }
 }

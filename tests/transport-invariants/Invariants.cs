@@ -196,6 +196,9 @@ internal static class Invariants
                 }
                 int spellpower = shown?.Tags.GetValueOrDefault(291) ?? 0;
                 if (spellpower != owner.CurrentSpellPower) yield return new("", owner.Id, "CURRENT_SPELLPOWER_BASE", owner.CurrentSpellPower.ToString(), spellpower.ToString());
+                int heroPowerDamage = shown?.Get(GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS) ?? 0;
+                int expectedHeroPowerDamage = owner.Hero?.HeroPowerDamage ?? 0;
+                if (heroPowerDamage != expectedHeroPowerDamage) yield return new("", owner.Id, "CURRENT_HEROPOWER_DAMAGE_BONUS", expectedHeroPowerDamage.ToString(), heroPowerDamage.ToString());
             }
         foreach (var violation in CardStateChecks.Compare(game, client)) yield return violation;
         foreach (var entity in game.IdEntityDic.Values.OrderBy(e => e.Id))

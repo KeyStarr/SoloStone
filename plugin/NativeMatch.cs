@@ -7469,7 +7469,9 @@ public sealed class NativeMatch
                 entity.Tags.RemoveAll(tag => tag.Name == CurrentSpellPowerBaseTag);
                 entity.Tags.Add(new NativeTag
                     { Name = CurrentSpellPowerBaseTag, Value = reset ? TagValue(player.PowerEntity.Tags, (GameTag)CurrentSpellPowerBaseTag) : controller.CurrentSpellPower });
-                int heroPowerDamage = controller.Hero?.HeroPowerDamage ?? 0;
+                int heroPowerDamage = reset
+                    ? TagValue(player.PowerEntity.Tags, GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS)
+                    : (controller.Hero?.HeroPowerDamage ?? 0);
                 entity.Tags.RemoveAll(tag => tag.Name == (int)GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS);
                 entity.Tags.Add(new NativeTag { Name = (int)GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS, Value = heroPowerDamage });
 #if ENGINE_SOURCE

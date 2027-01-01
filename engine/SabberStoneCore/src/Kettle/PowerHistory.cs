@@ -110,6 +110,7 @@ namespace SabberStoneCore.Kettle
                 player.PowerEntity.Tags.Remove(GameTag.MAIN_GALAKROND);
                 foreach (var tag in ControllerAuraState(controller)) player.PowerEntity.Tags[tag.Key] = tag.Value;
                 player.PowerEntity.Tags[(GameTag)291] = controller.CurrentSpellPower;
+                player.PowerEntity.Tags[GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS] = controller.Hero?.HeroPowerDamage ?? 0;
                 // Pinned Entity.GetHealingBonus reads the accumulated player bonus, at this immutable reset boundary.
                 int healing = Actions.HealingRules.Bonus(controller);
                 if (healing != 0) player.PowerEntity.Tags[(GameTag)2333] = healing;
