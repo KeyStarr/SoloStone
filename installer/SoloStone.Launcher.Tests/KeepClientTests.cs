@@ -226,6 +226,15 @@ static partial class Program
             "program", "keep-client uninstall refuses record with Hearthstone.exe smuggled into payload");
         Check(File.Exists(preExe) && File.Exists(Path.Combine(preRoot, "state", "keep-intact")),
             "smuggled exe payload refusal left Hearthstone.exe and state untouched");
+        // Unsafe traversal path in record.Payload.Files must be rejected in PrecheckKeepClient before any deletion.
+        Json.Save(Path.Combine(preRoot, "install.json"), preFirst);
+        tamperedRec = InstallRecord.Load(preRoot);
+        tamperedRec.Payload.Files["../bad.dll"] = new string('b', 64);
+        Json.Save(Path.Combine(preRoot, "install.json"), tamperedRec);
+        RejectsBecause(() => Installer.Uninstall(preRoot, new string[0], keepClient: true),
+            "unsafe relative path", "PrecheckKeepClient rejects traversal path in payload before deleting state or files");
+        Check(File.Exists(Path.Combine(preRoot, "state", "keep-intact")) && File.Exists(Path.Combine(preFirst.Client, "winhttp.dll")),
+            "traversal payload refusal left state and loader completely untouched");
         Json.Save(Path.Combine(preRoot, "install.json"), preFirst);
 
         // 3i-5. Legacy unins000.exe intent persistence & clearing.
@@ -343,6 +352,17 @@ static partial class Program
         RejectsBecause(() => Installer.UninstallAppOnly(crashRoot, new[] { crashClient }),
             "registered game folder", "UninstallAppOnly does not swallow registered-client refusal");
         Check(File.Exists(Path.Combine(crashRoot, "install.pending.json")), "UninstallAppOnly preserves pending record when client cleanup fails");
+        // Symlinked .solostone-kept.json must NOT be swallowed by RemovePartial (pending record must be preserved).
+        string keptMarkerPath = KeptClient.MarkerPath(crashClient);
+        string keptBackup = keptMarkerPath + ".bak";
+        File.Move(keptMarkerPath, keptBackup);
+        if (LinkFile(keptMarkerPath, keptBackup, "symlinked kept marker blocks RemovePartial")) {
+            RejectsBecause(() => Installer.RemovePartial(crashRoot, new string[0]),
+                "Linked", "RemovePartial refuses symlinked .solostone-kept.json instead of dropping pending record");
+            Check(File.Exists(Path.Combine(crashRoot, "install.pending.json")), "symlinked kept marker refusal preserved install.pending.json");
+            File.Delete(keptMarkerPath);
+        }
+        File.Move(keptBackup, keptMarkerPath);
         Installer.RemovePartial(crashRoot, new string[0]);
         Check(!File.Exists(Path.Combine(crashRoot, "install.pending.json")), "RemovePartial clears install.pending.json");
         Check(!File.Exists(Path.Combine(crashRoot, "install.pending.json.tmp")), "RemovePartial clears install.pending.json.tmp for standard installs");
@@ -424,11 +444,12 @@ static partial class Program
         string iss = Source("SoloStone.iss");
         Check(iss.Contains("KEEPCLIENT") && iss.Contains("--keep-client") && iss.Contains("--no-keep-client") && iss.Contains("ConfirmUninstall") && iss.Contains("UninstallKeepBox") && iss.Contains("Your saves will be permanently deleted."),
             "SoloStone.iss supports interactive keep-client checkbox, /KEEPCLIENT=1, --no-keep-client, and accurate /DELETESAVES=1 wording");
-        string progSrc = Source("Program.cs");
+        string progSrc = Source("Program.cs"), winOpsSrc = Source("Gui/WindowsOps.cs");
         int preKeep = progSrc.IndexOf("Installer.PrecheckKeepClient(", StringComparison.Ordinal);
         int fwDel = progSrc.IndexOf("if(WindowsHost.HasRules(record)) WindowsHost.Firewall(record,false);", StringComparison.Ordinal);
         Check(preKeep > 0 && preKeep < fwDel && progSrc.Contains("Installer.SaveKeepClientIntent(") && progSrc.Contains("Installer.HasKeepClientIntent("),
             "Program.cs prechecks keep-client before firewall removal and persists keep intent for legacy unins000.exe");
+        Check(winOpsSrc.Contains("Installer.ClearKeepClientIntent(root)"), "WindowsLauncherOps.Launch clears any stale keep-client intent on GUI launch");
         string launcherSrc = Source("Gui/LauncherForm.cs"), guiHostSrc = Source("Gui/GuiHost.cs");
         Check(launcherSrc.Contains("uninstall.keep-client") && launcherSrc.Contains("KeepClientChosen") && launcherSrc.Contains("Texts.UninstallKeepClientAskFor("),
             "LauncherForm wires keep-client checkbox and dynamic confirmation text");

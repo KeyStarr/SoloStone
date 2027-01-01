@@ -348,12 +348,15 @@ namespace SoloStone
                 string problem=PayloadRules.Problem(payload.Files.Keys,protectedClientFiles);
                 if(problem!=null) throw new InvalidOperationException(problem);
                 var protectedSet=new HashSet<string>((protectedClientFiles??Array.Empty<string>()).Concat(ClientIdentity.Paths),StringComparer.OrdinalIgnoreCase);
+                var targets=new List<string>();
                 foreach(string relative in payload.Files.Keys) {
                     string name=Path.GetFileName(relative);
-                    if(Safety.Same(name,InstallRecord.Marker) || Safety.Same(name,KeptClient.Marker) || protectedSet.Contains(relative)) continue;
                     string target=Safety.Child(client,relative);
-                    if(File.Exists(target)) Atomic.DeleteWritable(target);
+                    if(Safety.Same(name,InstallRecord.Marker) || Safety.Same(name,KeptClient.Marker) || protectedSet.Contains(relative)) continue;
+                    targets.Add(target);
                 }
+                foreach(string target in targets)
+                    if(File.Exists(target)) Atomic.DeleteWritable(target);
             }
             foreach(string dir in SoloStoneDirs) FsOps.DeleteTree(Path.Combine(client,dir));
             foreach(string file in SoloStoneRootFiles) {
@@ -647,12 +650,17 @@ namespace SoloStone
                     throw new InvalidOperationException("The partial copy at "+stage+" does not carry SoloStone's marker. It was left in place.");
                 FsOps.DeleteTree(stage);
             }
-            // Interrupted kept-copy reuse: never delete the kept Hearthstone copy; validate destinations & tree first, then clear our uncommitted marker and loader files.
-            if(record.Sandbox==null && Directory.Exists(record.Client) && KeptClient.HasMarker(record.Client) && InstallRecord.OwnsCopy(record.Client,record.InstallId)) {
-                Safety.Destinations(record,folders);
-                Safety.Tree(record.Client).ToArray();
-                CleanSoloStoneFiles(record.Client,record.Payload,record.Files.Keys);
-                Atomic.DeleteWritable(Path.Combine(record.Client,InstallRecord.Marker));
+            // Interrupted kept-copy reuse: never delete the kept Hearthstone copy; do not swallow link/access checks on the kept marker.
+            if(record.Sandbox==null && Directory.Exists(record.Client)) {
+                Safety.NoLinks(record.Client);
+                string keptPath=KeptClient.MarkerPath(record.Client);
+                Safety.NoLinks(keptPath);
+                if(File.Exists(keptPath) && InstallRecord.OwnsCopy(record.Client,record.InstallId)) {
+                    Safety.Destinations(record,folders);
+                    Safety.Tree(record.Client).ToArray();
+                    CleanSoloStoneFiles(record.Client,record.Payload,record.Files.Keys);
+                    Atomic.DeleteWritable(Path.Combine(record.Client,InstallRecord.Marker));
+                }
             }
             // Setup writes this before copying. Left behind, it blocks the next setup, recovery and Inno's checks.
             string marker=Path.Combine(root,"app",".solostone-app"); Safety.NoLinks(marker);
@@ -714,9 +722,13 @@ namespace SoloStone
                 throw new InvalidOperationException("This installation's file record cannot be saved for kept-copy reuse. Uninstall normally, then run setup again.");
             Hashes.Verify(record.Client,record.Files);
             ClientIdentity.Verify(record.Client,record.IdentityFiles);
+            string keptMarker=KeptClient.MarkerPath(record.Client);
+            Safety.NoLinks(keptMarker);
+            if(File.Exists(keptMarker)) ConfigRepair.RequireSingleLink(keptMarker);
             if(record.Payload?.Files!=null && record.Payload.Files.Count>0) {
                 string problem=PayloadRules.Problem(record.Payload.Files.Keys,record.Files.Keys);
                 if(problem!=null) throw new InvalidOperationException(problem);
+                foreach(string relative in record.Payload.Files.Keys) Safety.Child(record.Client,relative);
             }
         }
         // Removes what SoloStone owns; the marker goes last so an interrupted uninstall can run again.

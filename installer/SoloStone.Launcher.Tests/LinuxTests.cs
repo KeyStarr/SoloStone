@@ -137,6 +137,7 @@ static partial class Program
             WriteRel(client,"winhttp.dll","fake loader");
             WriteRel(client,"Hearthstone_Data/globalgamemanagers","prefix "+ClientIdentity.NewName+" suffix");
             WriteRel(client,"Hearthstone_Data/app.info",ClientIdentity.NewName+"\nHearthstone");
+            record.Files["Hearthstone.exe"]=Hashes.FileHash(Path.Combine(client,"Hearthstone.exe"));
             record.IdentityFiles=new Dictionary<string,string> {
                 {"Hearthstone_Data/globalgamemanagers",Hashes.FileHash(Path.Combine(client,"Hearthstone_Data","globalgamemanagers"))},
                 {"Hearthstone_Data/app.info",Hashes.FileHash(Path.Combine(client,"Hearthstone_Data","app.info"))}

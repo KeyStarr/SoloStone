@@ -153,6 +153,7 @@ namespace SoloStone
             var record = InstallRecord.Load(root);
             Safety.Destinations(record, WindowsHost.RegisteredFolders());
             WindowsHost.RequireIdle(root);
+            if (File.Exists(Installer.KeepClientIntentPath(root))) Installer.ClearKeepClientIntent(root);
             return WindowsHost.Launch(record, bundle, Engine(progress), acceptWarning, progress);
         }
         public RollbackResult Rollback() {
