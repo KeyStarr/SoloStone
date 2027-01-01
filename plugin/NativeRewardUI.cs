@@ -1168,8 +1168,60 @@ internal static class NativeRewardUI
         else if (attempt != null) Loaded(attempt.MatchId, attempt.Generation, raw);
     }
 
+    private sealed class DustLabelWidened : MonoBehaviour { }
+
+    // Native m_RewardDust UberText is sized for 2-3 digit Arena dust payouts; widen it for 4+ digits so sides do not clip.
+    private static void FitLargeDustLabel(RewardData reward, GameObject actor)
+    {
+        if (!(reward is ArcaneDustRewardData dust) || dust.Amount < 1000 || actor == null) return;
+        try
+        {
+            Type uberType = GameTypes.ByName("UberText");
+            if (uberType == null) return;
+            string amountText = dust.Amount.ToString();
+            float factor = Mathf.Max(1.6f, amountText.Length / 2.4f);
+            PropertyInfo textProp = AccessTools.Property(uberType, "Text");
+            PropertyInfo widthProp = AccessTools.Property(uberType, "Width");
+            PropertyInfo wordWrap = AccessTools.Property(uberType, "WordWrap");
+            Component[] all = actor.GetComponentsInChildren(uberType, true);
+            var targets = new List<Component>();
+            foreach (Component ut in all)
+            {
+                if (ut == null) continue;
+                string txt = textProp?.GetValue(ut, null) as string;
+                if (!string.IsNullOrEmpty(txt) && txt.Trim() == amountText)
+                    targets.Add(ut);
+            }
+            if (targets.Count == 0) return;
+            foreach (Component ut in targets)
+            {
+                if (ut.gameObject.GetComponent<DustLabelWidened>() != null) continue;
+                ut.gameObject.AddComponent<DustLabelWidened>();
+                float origWidth = widthProp != null && widthProp.CanRead && widthProp.PropertyType == typeof(float)
+                    ? (float)widthProp.GetValue(ut, null)
+                    : 0f;
+                var wt = ut.GetComponent<Hearthstone.UI.WidgetTransform>();
+                if (wt != null)
+                {
+                    Rect r = wt.Rect;
+                    float widened = r.width * factor;
+                    wt.Rect = new Rect(r.center.x - widened * 0.5f, r.y, widened, r.height);
+                }
+                if (origWidth > 0f && widthProp != null && widthProp.CanWrite)
+                    widthProp.SetValue(ut, origWidth * factor, null);
+                if (wordWrap != null && wordWrap.CanWrite) wordWrap.SetValue(ut, false, null);
+                ProfileFormKit.UpdateNow(ut);
+            }
+        }
+        catch (Exception error)
+        {
+            log?.LogWarning("REWARD dust label widen failed: " + error.Message);
+        }
+    }
+
     private static void ObserveRewardActor(RewardBoxesDisplay __instance, RewardData __0, int __1, ref GameObject __result)
     {
+        FitLargeDustLabel(__0, __result);
         if (__instance != display || phase != LocalRewardPhase.Revealing) return;
         try
         {

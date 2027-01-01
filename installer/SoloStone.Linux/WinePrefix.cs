@@ -28,10 +28,11 @@ namespace SoloStone
             catch(InvalidOperationException) { return false; }
         }
         // The prefix's Windows user, e.g. drive_c/users/<name>. Wine names it after the Unix account, Proton "steamuser".
+        // Public and Default (which GE-Proton 11 adds) are Windows' own folders, not users.
         internal string User {
             get {
                 string users=System.IO.Path.Combine(DriveC,"users");
-                var names=Directory.Exists(users) ? Directory.GetDirectories(users).Select(System.IO.Path.GetFileName).Where(n=>n!="Public").ToArray() : new string[0];
+                var names=Directory.Exists(users) ? Directory.GetDirectories(users).Select(System.IO.Path.GetFileName).Where(n=>n!="Public" && n!="Default").ToArray() : new string[0];
                 if(names.Contains(Environment.UserName)) return Environment.UserName;
                 if(names.Length==1) return names[0];
                 throw new InvalidOperationException("SoloStone's Wine prefix has "+(names.Length==0?"no user folder":"several user folders")+" in "+users+". Use a new prefix.");

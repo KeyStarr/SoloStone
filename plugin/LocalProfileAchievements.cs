@@ -6,6 +6,15 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using EngineCard = SabberStoneCore.Model.Card;
 
+public sealed class LocalDuelsFightFacts
+{
+    public bool PlayedSignatureTreasure;
+    public int DistinctActiveTreasuresPlayed;
+    public bool PlayedForgedQuelDelar;
+    public bool CastRodOfRoasting;
+    public int MaxPlayerTurns;
+}
+
 public sealed partial class LocalProfile
 {
     internal const int AchievementCollectionRosterVersion = 1;
@@ -607,6 +616,8 @@ public sealed partial class LocalProfile
             var heroic = next.Runs.FirstOrDefault(row => row.Definition == TombsOfTerrorAchievements.Mode && row.Difficulty == RunDifficulty.Heroic);
             GrantTombsOfTerrorFeats(next, UnclaimedTombsOfTerrorFeats(next, normal, heroic));
         }
+        else if (slot.Definition == DuelsAchievements.Mode)
+            GrantDuelsFeats(next, UnclaimedDuelsFeats(next, slot));
     }
 
     private void BackfillRunFeats()
@@ -619,21 +630,46 @@ public sealed partial class LocalProfile
         var dalaranHeroic = FeatSlot(DalaranHeistAchievements.Mode, RunDifficulty.Heroic);
         var tombsNormal = FeatSlot(TombsOfTerrorAchievements.Mode, RunDifficulty.Normal);
         var tombsHeroic = FeatSlot(TombsOfTerrorAchievements.Mode, RunDifficulty.Heroic);
+        var duels = data.Runs.FirstOrDefault(row => row.Definition == DuelsAchievements.Mode);
+        bool needsDuelsHpSeed = duels?.Run != null && !duels.Run.DebugRun && duels.Run.BossesDefeated > 0
+            && !string.IsNullOrEmpty(duels.Run.Hero) && !string.IsNullOrEmpty(duels.Run.HeroPower)
+            && !duels.Counters.Any(c => c != null && string.Equals(c.HeroId, duels.Run.Hero, StringComparison.Ordinal)
+                && string.Equals(c.CounterId, DuelsAchievements.HeroPowerCounterKey(duels.Run.HeroPower), StringComparison.Ordinal)
+                && c.Value - c.DebugValue > 0);
         var dungeonIds = UnclaimedDungeonRunFeats(data, dungeon);
         var huntIds = UnclaimedMonsterHuntFeats(data, hunt);
         var brawlIds = UnclaimedSoloBrawlFeats(data);
         var dalaranIds = UnclaimedDalaranHeistFeats(data, dalaranNormal, dalaranHeroic);
         var tombsIds = UnclaimedTombsOfTerrorFeats(data, tombsNormal, tombsHeroic);
         var coopIds = UnclaimedCoopFeats(data);
+        var duelsIds = UnclaimedDuelsFeats(data, duels);
         if (dungeonIds.Count == 0 && huntIds.Count == 0 && brawlIds.Count == 0
-            && dalaranIds.Count == 0 && tombsIds.Count == 0 && coopIds.Count == 0) return;
+            && dalaranIds.Count == 0 && tombsIds.Count == 0 && coopIds.Count == 0 && duelsIds.Count == 0 && !needsDuelsHpSeed) return;
         var next = Snapshot();
+        if (needsDuelsHpSeed)
+        {
+            var nextDuels = next.Runs.FirstOrDefault(row => row.Definition == DuelsAchievements.Mode);
+            if (nextDuels?.Run != null && !nextDuels.Run.DebugRun && nextDuels.Run.BossesDefeated > 0
+                && !string.IsNullOrEmpty(nextDuels.Run.Hero) && !string.IsNullOrEmpty(nextDuels.Run.HeroPower))
+            {
+                string hpKey = DuelsAchievements.HeroPowerCounterKey(nextDuels.Run.HeroPower);
+                var existing = nextDuels.Counters.FirstOrDefault(c => c != null
+                    && string.Equals(c.HeroId, nextDuels.Run.Hero, StringComparison.Ordinal)
+                    && string.Equals(c.CounterId, hpKey, StringComparison.Ordinal));
+                if (existing == null)
+                    nextDuels.Counters.Add(new LocalRunCounter { HeroId = nextDuels.Run.Hero, CounterId = hpKey, Value = 1 });
+                else if (existing.Value - existing.DebugValue <= 0)
+                    existing.Value = checked(existing.Value + 1);
+                duelsIds = UnclaimedDuelsFeats(next, nextDuels);
+            }
+        }
         GrantDungeonRunFeats(next, dungeonIds);
         GrantMonsterHuntFeats(next, huntIds);
         GrantSoloBrawlFeats(next, brawlIds);
         GrantDalaranHeistFeats(next, dalaranIds);
         GrantTombsOfTerrorFeats(next, tombsIds);
         GrantCoopFeats(next, coopIds);
+        GrantDuelsFeats(next, duelsIds);
         Commit(next);
     }
 
@@ -933,6 +969,95 @@ public sealed partial class LocalProfile
         }
     }
 
+    private static bool IsDuelsDeckSingleton(List<RunDeckSlot> slots)
+    {
+        if (slots == null) return false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        int count = 0;
+        foreach (var card in slots)
+        {
+            if (card == null || card.IsPassive) continue;
+            if (string.IsNullOrEmpty(card.CardId)) return false;
+            string group = LocalCardCatalog.DeckCopyGroup(card.CardId);
+            if (!seen.Add(group)) return false;
+            count++;
+        }
+        return count > 0;
+    }
+
+    private static bool HasForgedQuelDelar(LocalRunRecord run) =>
+        run?.DeckSlots != null && run.DeckSlots.Any(card =>
+            card != null && !card.IsPassive && string.Equals(card.CardId, DuelsAchievements.ForgedQuelDelar, StringComparison.Ordinal));
+
+    private static List<string> UnclaimedDuelsFeats(LocalProfileData profile, LocalRunSlot slot, LocalDuelsFightFacts facts = null)
+    {
+        var ids = new List<string>();
+        if (slot == null) return ids;
+        var earned = new HashSet<string>(profile.DuelsFeatUnlocks.Select(row => row.Id), StringComparer.Ordinal);
+        void Add(string id) { if (earned.Add(id)) ids.Add(id); }
+
+        foreach (var hero in DuelsAchievements.Heroes)
+            if (NonDebugClassClears(slot, hero.Class) > 0)
+                Add(DuelsAchievements.HeroFeat(hero.Slug));
+
+        var run = slot.Run;
+        if (run != null && !run.DebugRun)
+        {
+            if (run.BossesDefeated >= DuelsAchievements.ProfessorWinsRequired)
+            {
+                foreach (var hero in DuelsAchievements.Heroes)
+                {
+                    if (string.Equals(hero.HeroSkin, run.Hero, StringComparison.Ordinal)
+                        || (string.IsNullOrEmpty(run.Hero) && string.Equals(hero.Class, run.Class, StringComparison.Ordinal)))
+                        Add(DuelsAchievements.HeroFeat(hero.Slug));
+                }
+            }
+            if (!run.Heroic && run.BossesDefeated >= DuelsAchievements.CasualMilestoneWins)
+                Add(DuelsAchievements.Tuition);
+            if (run.Heroic && run.BossesDefeated >= DuelsAchievements.HeroicMilestoneWins)
+                Add(DuelsAchievements.HighStakes);
+            if (run.Heroic && run.BossesDefeated >= DuelsAchievements.HeroicFullRunWins)
+            {
+                Add(DuelsAchievements.Graduation);
+                if (run.Losses == 0) Add(DuelsAchievements.Flawless);
+            }
+            if (run.BossesDefeated >= DuelsAchievements.SingletonWinsRequired && IsDuelsDeckSingleton(run.DeckSlots))
+                Add(DuelsAchievements.OriginalWork);
+            if (run.WinsAfterSecondLoss >= DuelsAchievements.WinsAfterSecondLossRequired)
+                Add(DuelsAchievements.LastChance);
+            if (HasForgedQuelDelar(run))
+                Add(DuelsAchievements.QuelDelar);
+            if (facts != null)
+            {
+                if (facts.PlayedSignatureTreasure) Add(DuelsAchievements.SignHere);
+                if (facts.DistinctActiveTreasuresPlayed >= 2 || facts.PlayedForgedQuelDelar)
+                    Add(DuelsAchievements.TwoForOne);
+                if (facts.MaxPlayerTurns > 0 && facts.MaxPlayerTurns <= DuelsAchievements.EarlyDismissalMaxTurn)
+                    Add(DuelsAchievements.EarlyDismissal);
+                if (facts.CastRodOfRoasting)
+                    Add(DuelsAchievements.RoastMaster);
+            }
+        }
+        if (Math.Max(slot.CasualRating, slot.PaidRating) >= DuelsAchievements.DeansListRatingRequired)
+            Add(DuelsAchievements.DeansList);
+        if (DuelsAchievements.Heroes.All(hero => earned.Contains(DuelsAchievements.HeroFeat(hero.Slug))))
+            Add(DuelsAchievements.AllFaculty);
+        if (DuelsAchievements.Heroes.Any(hero => DuelsAchievements.DistinctHeroPowerWins(slot, hero.HeroSkin) >= DuelsAchievements.TripleMajorHeroPowersRequired))
+            Add(DuelsAchievements.TripleMajor);
+        return ids;
+    }
+
+    private static void GrantDuelsFeats(LocalProfileData next, List<string> ids)
+    {
+        if (ids.Count == 0) return;
+        string utc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        foreach (string id in ids)
+        {
+            next.DuelsFeatUnlocks.Add(new LocalDuelsFeatUnlock { Id = id, UnlockedUtc = utc, Unclaimed = true });
+            ApplyAdventureFeatRewards(next, id);
+        }
+    }
+
     internal void RecordCoopWin(string coopId, bool debug = false)
     {
         if (coopId != CoopAchievements.NefarianMode)
@@ -952,7 +1077,8 @@ public sealed partial class LocalProfile
         + data.SoloBrawlFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.DalaranHeistFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
         + data.TombsOfTerrorFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
-        + data.CoopFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
+        + data.CoopFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id))
+        + data.DuelsFeatUnlocks.Count(row => row.Unclaimed && !RunFeatHidden(row.Id));
 
     // Rewards belong to settlement. Only dismissing the reveal consumes the marker.
     internal bool ClaimFeat(string id)
@@ -966,6 +1092,7 @@ public sealed partial class LocalProfile
         var dalaran = next.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var tombs = next.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var coop = next.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var duels = next.DuelsFeatUnlocks.SingleOrDefault(row => row.Id == id);
         if (regular?.Unclaimed == true) regular.Unclaimed = false;
         else if (dungeon?.Unclaimed == true) dungeon.Unclaimed = false;
         else if (hunt?.Unclaimed == true) hunt.Unclaimed = false;
@@ -973,6 +1100,7 @@ public sealed partial class LocalProfile
         else if (dalaran?.Unclaimed == true) dalaran.Unclaimed = false;
         else if (tombs?.Unclaimed == true) tombs.Unclaimed = false;
         else if (coop?.Unclaimed == true) coop.Unclaimed = false;
+        else if (duels?.Unclaimed == true) duels.Unclaimed = false;
         else return false;
         Commit(next);
         return true;
@@ -1041,10 +1169,11 @@ public sealed partial class LocalProfile
         var dalaranUnlock = data.DalaranHeistFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var tombsUnlock = data.TombsOfTerrorFeatUnlocks.SingleOrDefault(row => row.Id == id);
         var coopUnlock = data.CoopFeatUnlocks.SingleOrDefault(row => row.Id == id);
+        var duelsUnlock = data.DuelsFeatUnlocks.SingleOrDefault(row => row.Id == id);
         if (!collection && unlock == null && huntUnlock == null && brawlUnlock == null
-            && dalaranUnlock == null && tombsUnlock == null && coopUnlock == null)
+            && dalaranUnlock == null && tombsUnlock == null && coopUnlock == null && duelsUnlock == null)
             throw new InvalidOperationException("Unknown non-match achievement acknowledgement.");
-        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock?.Shown ?? dalaranUnlock?.Shown ?? tombsUnlock?.Shown ?? coopUnlock.Shown)) return false;
+        if (collection ? data.PendingNonMatchAchievementNoticeId == null : (unlock?.Shown ?? huntUnlock?.Shown ?? brawlUnlock?.Shown ?? dalaranUnlock?.Shown ?? tombsUnlock?.Shown ?? coopUnlock?.Shown ?? duelsUnlock.Shown)) return false;
         if (PendingNonMatchAchievementNoticeId != id)
             throw new InvalidOperationException("Non-match achievement acknowledgement does not match.");
         if (data.PackRevealPending)
@@ -1056,7 +1185,8 @@ public sealed partial class LocalProfile
         else if (brawlUnlock != null) next.SoloBrawlFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else if (dalaranUnlock != null) next.DalaranHeistFeatUnlocks.Single(row => row.Id == id).Shown = true;
         else if (tombsUnlock != null) next.TombsOfTerrorFeatUnlocks.Single(row => row.Id == id).Shown = true;
-        else next.CoopFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else if (coopUnlock != null) next.CoopFeatUnlocks.Single(row => row.Id == id).Shown = true;
+        else next.DuelsFeatUnlocks.Single(row => row.Id == id).Shown = true;
         Commit(next);
         return true;
     }
@@ -1172,6 +1302,12 @@ public sealed partial class LocalProfile
                 || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
             || coopFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != coopFeats.Count)
             throw new InvalidOperationException("Invalid co-op feat ledger.");
+        var duelsFeats = profile.DuelsFeatUnlocks;
+        if (duelsFeats == null || duelsFeats.Count > DuelsAchievements.Feats().Count()
+            || duelsFeats.Any(row => row == null || !DuelsAchievements.IsFeat(row.Id)
+                || LocalAchievementCatalog.Get(row.Id) == null || !ValidAchievementDate(row.UnlockedUtc))
+            || duelsFeats.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != duelsFeats.Count)
+            throw new InvalidOperationException("Invalid Duels feat ledger.");
         if (state.Unlocks.Any(row => row == null || !known.Contains(row.Id) || row.CatalogVersion != LocalAchievementCatalog.Version
                 || !ValidAchievementDate(row.UnlockedUtc) || !ValidAchievementWitness(row.Id, row.Witness))
             || state.Unlocks.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != state.Unlocks.Count

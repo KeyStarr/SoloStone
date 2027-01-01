@@ -100,6 +100,8 @@ internal static class NativeRunModes
         harmony.Patch(AccessTools.Method(typeof(AdventureChooserTray), "BackToGameModes"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ChooserBackToModes)));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(GuestHeroPickerTrayDisplay), "OnDestroy"),
             prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetGuestPickerNavigation)));
+        harmony.Patch(AccessTools.DeclaredMethod(typeof(DeckPickerTrayDisplay), "OnDestroy"),
+            prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetClassPickerNavigation)));
         harmony.Patch(AccessTools.DeclaredMethod(typeof(AdventureDungeonCrawlDisplay), "OnDestroy"),
             prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetDisplayNavigation)));
         harmony.Patch(AccessTools.Method(typeof(AdventureProgressMgr), "OwnsWing"), prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(OwnsWing)));
@@ -299,6 +301,15 @@ internal static class NativeRunModes
         var picker = GuestHeroPickerTrayDisplay.Get();
         if (picker == null || ReferenceEquals(picker, __instance))
             Navigation.RemoveHandler(GuestHeroPickerTrayDisplay.OnNavigateBack);
+    }
+
+    private static void ForgetClassPickerNavigation(DeckPickerTrayDisplay __instance)
+    {
+        // An adventure without guest heroes (Dungeon Run) picks its class on the client's own deck picker. A run's fight
+        // returns without the client's Navigation.Clear, so its handler would stay above the chooser's and refuse every Back.
+        var picker = DeckPickerTrayDisplay.Get();
+        if (picker == null || ReferenceEquals(picker, __instance))
+            Navigation.RemoveHandler(DeckPickerTrayDisplay.OnNavigateBack);
     }
 
     private static readonly Navigation.NavigateBackHandler LoadoutBackHandler =

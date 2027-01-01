@@ -428,6 +428,7 @@ public sealed class RunEngine
             case RunFightResult.Won:
                 string defeatedId = state.NextBoss;
                 state.BossesDefeated++;
+                if (state.Losses == 2) state.WinsAfterSecondLoss++;
                 if (defeatedId != null) state.Defeated.Add(defeatedId);
                 if (defeatedId != null && state.CheckpointBossId == defeatedId)
                 {

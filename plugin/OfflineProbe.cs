@@ -123,6 +123,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
             : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string[] args = Environment.GetCommandLineArgs();
         bool wine = !MacHost.IsMacOS && RunningUnderWine();
+        if (wine) WineQuitImport.Repair(message => Logger.LogInfo(message)); // Before anything can quit, so refusal codes survive too.
         int lane = OfflineGuard.LaunchLane(args);
         bool installed = false, installerBuild = false;
 #if SOLOSTONE_INSTALLER

@@ -29,7 +29,7 @@ internal static class AchievementCatalogChecks
         var catalog = LocalAchievementCatalog.All;
         var milestones = catalog.Skip(60).Take(4).ToArray();
         var arena = catalog.Skip(90).Take(9).ToArray();
-        Check(catalog.Count == 143 && arena.Length == 9 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
+        Check(catalog.Count == 167 && arena.Length == 9 && arena.All(row => LocalAchievementCatalog.IsArenaFeat(row.Id)
             && row.Reward.GrantKindCount == 1), "Arena feat rewards");
         var soloBrawlFeats = catalog.Skip(99).Take(7).ToArray();
         Check(soloBrawlFeats.Length == 7 && soloBrawlFeats.All(row => SoloBrawlAchievements.IsFeat(row.Id)
@@ -76,6 +76,17 @@ internal static class AchievementCatalogChecks
             && row.Reward.ExpansionPackType == "WILD" && row.Reward.ExpansionPacks == 2)
             && coopFeats[0].Reward.HeroSkinId == CoopAchievements.NefarianHeroSkin,
             "Couch Co-op catalog must append one Nefarian Rises feat");
+        var duelsFeats = catalog.Skip(143).Take(24).ToArray();
+        Check(duelsFeats.Length == 24 && duelsFeats.All(row => DuelsAchievements.IsFeat(row.Id)
+            && row.Reward.GrantKindCount >= 1), "Duels catalog must append 24 rewarded feats");
+        Check(DuelsAchievements.Heroes.All(hero => duelsFeats.Any(row =>
+            row.Id == DuelsAchievements.HeroFeat(hero.Slug) && row.Reward.HeroSkinId == hero.HeroSkin
+            && row.Reward.ExpansionPackType == "SCHOLOMANCE" && row.Reward.ExpansionPacks == 1)),
+            "Duels professor feats must unlock their PVPDR hero skins and 1 Scholomance pack");
+        Check(duelsFeats.Single(row => row.Id == DuelsAchievements.AllFaculty).Reward.CardBackId == 208
+            && duelsFeats.Single(row => row.Id == DuelsAchievements.Graduation).Reward.CardBackId == 216
+            && duelsFeats.Single(row => row.Id == DuelsAchievements.Flawless).Reward.CardBackId == 219,
+            "Duels card backs must be 208, 216, and 219");
         Check(catalog.Select(row => row.Id).Distinct().Count() == catalog.Count
             && milestones.Select(row => row.Id).SequenceEqual(new[] { "first-signature-mastery", "first-diamond-mastery", "fifty-golden-masteries", "all-premium-deck" })
             && milestones.All(row => row.Reward.GrantKindCount == 0), "mastery milestone catalog changed");
