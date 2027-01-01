@@ -10,6 +10,7 @@
     <Compile Include="../../plugin/Runs/*.cs" LinkBase="Runs" />
     <Compile Include="../../plugin/StableSeed.cs" Link="StableSeed.cs" />
     <Compile Include="../../plugin/LegacyAdventure.cs" Link="LegacyAdventure.cs" />
+    <Compile Include="../../plugin/LegacyLocks.cs" Link="LegacyLocks.cs" />
     <Compile Include="../../plugin/Npc/EncounterSpec.cs" Link="EncounterSpec.cs" />
     <Compile Include="../../plugin/Npc/World/NpcWorldJson.cs" Link="NpcWorldJson.cs" />
     <!-- GrindTiers (with LadderRules' LadderPace): the reward table's payout check scales its rows by the real paces. -->
