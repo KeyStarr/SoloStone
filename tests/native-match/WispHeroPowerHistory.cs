@@ -174,6 +174,23 @@ internal static partial class Program
                 && starts.Count(s => s.SpellPrefabGuid == hop) == 3
                 && starts.All(s => s.SourceEntityId == power.Id && s.TargetEntityIds.Count == 0),
                 "Reckless Apprentice's Wisp volley carries the crystal and Hop sub-spells from the power");
+            var faults = NativeAdmission.ValidatePackets(capture.HistorySnapshots(0).Select(p => p.List)).ToArray();
+            Check(faults.Length == 0, "Reckless Apprentice passes R1-R7 native admission: " + string.Join("; ", faults));
+            capture.SerializeAll();
+        }
+        // When no live enemies remain, Wisp does not open an empty Crystal_Quick volley scope.
+        {
+            var (match, capture) = AnimationMatch(false);
+            var game = match.Game; var owner = game.CurrentPlayer; var foe = owner.Opponent;
+            ImbueRules.Imbue(owner, owner.Hero);
+            foe.Hero.ToBeDestroyed = true;
+            FlushFieldHistory(match);
+            int cursor = capture.Packets.Count;
+            InvokeProcess(match, HeroPowerTask.Any(owner));
+            FlushFieldHistory(match);
+            var rows = History(capture, cursor);
+            Check(!rows.Any(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == crystal),
+                "Wisp does not emit an empty Crystal_Quick scope when no live enemies remain");
             capture.SerializeAll();
         }
         Console.WriteLine("PASS Wisp hero-power FX: one no-target Crystal_Quick volley scope from the power, a Hop per Wisp, both seats, full board, bonuses, zero, state/RNG equality");

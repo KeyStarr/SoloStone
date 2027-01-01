@@ -57,20 +57,23 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     ctx.Summon("EDR_851t");
                 }
                 int damage = (n + c.Hero.HeroPowerDamage) * (int)Math.Pow(2, c.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
-                using var volley = damage > 0
-                    ? ImbueHistory.Cue(g, (HeroPower)s, ImbueHistory.WispVolley)
-                    : null;
-                for (int i = 0; i < damage; i++)
+                IDisposable volley = null;
+                try
                 {
-                    var enemies = IncludeTask.GetEntities(EntityType.ENEMIES, c, s, null, null)
-                        .OfType<ICharacter>().Where(enemy => !enemy.ToBeDestroyed).ToArray();
-                    if (enemies.Length == 0) break;
-                    // Bonuses scale the total, not each one-damage missile.
-                    var target = enemies.Choose(g.Random);
-                    if (g.History) g.PowerHistory.SelectResolvedTarget(target);
-                    target.TakeDamage((IPlayable)s, 1);
-                    g.OnRandomHappened(true);
+                    for (int i = 0; i < damage; i++)
+                    {
+                        var enemies = IncludeTask.GetEntities(EntityType.ENEMIES, c, s, null, null)
+                            .OfType<ICharacter>().Where(enemy => !enemy.ToBeDestroyed).ToArray();
+                        if (enemies.Length == 0) break;
+                        volley ??= ImbueHistory.Cue(g, (HeroPower)s, ImbueHistory.WispVolley);
+                        // Bonuses scale the total, not each one-damage missile.
+                        var target = enemies.Choose(g.Random);
+                        if (g.History) g.PowerHistory.SelectResolvedTarget(target);
+                        target.TakeDamage((IPlayable)s, 1);
+                        g.OnRandomHappened(true);
+                    }
                 }
+                finally { volley?.Dispose(); }
             }) };
         }
 

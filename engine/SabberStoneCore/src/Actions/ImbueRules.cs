@@ -141,28 +141,47 @@ namespace SabberStoneCore.Actions
             TaskState result = TaskState.STOP;
             for (int i = 0; i < triggers; i++)
             {
-                if (i > 0 && (game.State == State.COMPLETE
-                    || (target != null && (!(target is ICharacter character) || !power.IsValidPlayTarget(character)))))
-                    break;
+                if (i > 0)
+                {
+                    game.DeathProcessingAndAuraUpdate();
+                    if (game.State == State.COMPLETE || game.Resolution.HasSuspendedEffect
+                        || controller.Hero.HeroPower != power
+                        || (target != null && (!(target is ICharacter character)
+                            || character.IsDead || character.ToBeDestroyed
+                            || (character != character.Controller.Hero && character.Zone != character.Controller.BoardZone)
+                            || !power.IsValidPlayTarget(character))))
+                        break;
+                }
                 if (history != null)
                 {
                     history.DelegatedPowerSource = power.Id;
                     history.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, power.Id, "", -1, target?.Id ?? 0));
                 }
+                var powerTask = power.Power?.PowerTask;
+                bool automaticSuspendable = powerTask is SuspendableTask;
+                int previousAutomatic = automaticSuspendable ? controller[Generic.AutomaticDecisionTag] : 0;
+                if (automaticSuspendable) controller[Generic.AutomaticDecisionTag] = 1;
+                RepeatRules.BeginHeroPowerEffect(controller);
                 try
                 {
-                    result = power.Power?.PowerTask?.Process(game, controller, power, target, new TaskStack())
+                    result = powerTask?.Process(game, controller, power, target, new TaskStack())
                         ?? TaskState.STOP;
                 }
                 finally
                 {
+                    RepeatRules.EndHeroPowerEffect(controller);
+                    if (automaticSuspendable)
+                    {
+                        if (previousAutomatic != 0) controller[Generic.AutomaticDecisionTag] = previousAutomatic;
+                        else controller.NativeTags.Remove(Generic.AutomaticDecisionTag);
+                    }
                     if (history != null)
                     {
                         history.Add(PowerHistoryBuilder.BlockEnd());
                         history.DelegatedPowerSource = previous;
                     }
                 }
-                if (power.Power?.PowerTask == null) break;
+                if (powerTask == null) break;
             }
             return result;
         }
