@@ -46,13 +46,13 @@ namespace SoloStone
         }
         static int Finish(Options options,int code) {
             // Start app removal only after the progress window closes and the lifecycle lease is released.
-            if(code==0 && options.Uninstaller!=null) StartUninstaller(options.Uninstaller,options.DeleteSaves);
+            if(code==0 && options.Uninstaller!=null) StartUninstaller(options.Uninstaller,options.DeleteSaves,options.KeepClient);
             // A helper's last act, after its lease is released: open the launcher it just put in place.
             if(options.StartAppAfter) { string exe=Path.Combine(options.Root,"app","SoloStone.exe"); Process.Start(new ProcessStartInfo(exe,"launch --after-helper --root "+FirewallPlan.Quote(options.Root)) { UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(exe) }).Dispose(); }
             return code;
         }
-        internal static void StartUninstaller(string path,bool deleteSaves)
-            => Process.Start(new ProcessStartInfo(path,"/SILENT"+(deleteSaves?" /DELETESAVES=1":"")) { UseShellExecute=true });
+        internal static void StartUninstaller(string path,bool deleteSaves,bool keepClient=false)
+            => Process.Start(new ProcessStartInfo(path,"/SILENT"+(deleteSaves?" /DELETESAVES=1":"")+(keepClient?" /KEEPCLIENT=1":"")) { UseShellExecute=true });
         internal static string Friendly(Exception e) => Messages.Friendly(e);
         static string[] NoSafetyFailures => new string[0];
         internal static Verdict CheckFolder(ClientFacts facts,Options o,string[] safety)
@@ -109,12 +109,14 @@ namespace SoloStone
                 if(o.Command=="setup") {
                     WindowsHost.RequireIdle(o.Root);
                     string source=o.Source;
-                    if(source==null) {
+                    string targetClient=o.ClientPath??Installer.DefaultClient(o.Root);
+                    bool reusingKept=o.Sandbox==null && KeptClient.HasMarker(targetClient);
+                    if(source==null && !reusingKept) {
                         string[] found=WindowsHost.FindClients();
                         if(found.Length==1) source=found[0];
                         else throw new InvalidOperationException("Choose your Hearthstone client folder using setup's Browse button, or pass --source <folder>.");
                     }
-                    progress("Preparing your offline copy…");
+                    progress(reusingKept?"Verifying your kept offline copy…":"Preparing your offline copy…");
                     var installed=Installer.Setup(new SetupOptions { Source=source, Root=o.Root, ClientPath=o.ClientPath, Bundle=bundle, SaveRoot=o.SaveFolder, Sandbox=o.Sandbox, Registered=WindowsHost.RegisteredFolders(),
                         Check=facts=>CheckFolder(facts,o,WindowsHost.IdleFailures(o.Root)), AcceptedWarning=o.AcceptWarning, Progress=step=>progress(step.Message) });
                     if (o.Sandbox != null) {
@@ -219,7 +221,7 @@ namespace SoloStone
                 if(!o.Inno && File.Exists(uninstaller)) {
                     // Inno's callback needs the intact ownership record, then removes copy/rules itself.
                     o.Uninstaller=uninstaller;
-                    progress("Opening the verified SoloStone uninstaller."+(o.DeleteSaves?" Saves will be removed.":" Saves will be kept.")); return 0;
+                    progress("Opening the verified SoloStone uninstaller."+(o.KeepClient?" Copied Hearthstone folder will be kept.":"")+(o.DeleteSaves?" Saves will be removed.":" Saves will be kept.")); return 0;
                 }
                 // This account's HKCU and LocalLow: the account that runs SoloStone is the one the copy wrote to, elevated or not.
                 bool own=true;
@@ -229,9 +231,9 @@ namespace SoloStone
                 // A link in what uninstall will delete is refused here, before firewall rules or anything else is removed, so a retry is not stuck behind a half-done uninstall.
                 Installer.PrecheckAccountTraces(localData,own?new WindowsRegistry():null,own?localLow:null);
                 if(WindowsHost.HasRules(record)) WindowsHost.Firewall(record,false);
-                Installer.Uninstall(o.Root,WindowsHost.RegisteredFolders(),localData,own?new WindowsRegistry():null,own?localLow:null);
+                Installer.Uninstall(o.Root,WindowsHost.RegisteredFolders(),localData,own?new WindowsRegistry():null,own?localLow:null,o.KeepClient);
                 if(o.DeleteSaves) Installer.DeleteSaves(o.Root,WindowsHost.SaveRoot);
-                progress("Copied client removed. "+(o.DeleteSaves?"Saves removed.":"Saves kept in "+WindowsHost.SaveRoot+"."));
+                progress((o.KeepClient?"SoloStone removed. Copied Hearthstone folder kept in "+record.Client+". ":"Copied client removed. ")+(o.DeleteSaves?"Saves removed.":"Saves kept in "+WindowsHost.SaveRoot+"."));
                 return 0;
             }
         }
@@ -342,7 +344,7 @@ namespace SoloStone
         internal void Raise() { if(IsHandleCreated) BeginInvoke((Action)(()=>{ if(WindowState==FormWindowState.Minimized) WindowState=FormWindowState.Normal; Activate(); })); }
         void Progress(string message) { if(IsHandleCreated) BeginInvoke((Action)(()=>status.Text=message)); }
         async Task Start() {
-            if(options.Command=="setup" && options.Source==null) {
+            if(options.Command=="setup" && options.Source==null && !KeptClient.HasMarker(options.ClientPath??Installer.DefaultClient(options.Root))) {
                 string[] found=WindowsHost.FindClients();
                 using(var picker=new FolderBrowserDialog { Description="Select your own Hearthstone client. SoloStone will only read it.", SelectedPath=found.FirstOrDefault()??"" }) {
                     if(picker.ShowDialog(this)!=DialogResult.OK) { Close(); return; }

@@ -186,6 +186,13 @@ namespace SoloStone
             }
             return verdict;
         }
+        // Checks a kept SoloStone copy (whose ClientIdentity is already patched and verified by KeptClient.Inspect).
+        public static Verdict RunKept(string root,string folder,TestedClient compiled,UpdateConfig config,IBindingCheck binding,IEnumerable<string> safetyFailures) {
+            var safety=(safetyFailures??new string[0]).ToList();
+            var inspected=KeptClient.TryInspect(folder);
+            if(!inspected.Valid) return ClientPolicy.Blocked("The kept Hearthstone copy in this folder could not be verified ("+inspected.Problem+")",compiled.Version);
+            return ClientGate.Evaluate(inspected.Facts,compiled,new ManifestStore(root,config).Current(),binding,safety);
+        }
     }
     [DataContract] public sealed class StatusReport
     {

@@ -82,7 +82,7 @@ namespace SoloStone
                     }
                     using (var form = new LauncherForm(new WindowsLauncherOps(options.Root, options.AfterHelper), options.AcceptWarning)) {
                         Application.Run(form);
-                        if (form.UninstallerPath != null) Program.StartUninstaller(form.UninstallerPath, form.DeleteSavesChosen);
+                        if (form.UninstallerPath != null) Program.StartUninstaller(form.UninstallerPath, form.DeleteSavesChosen, form.KeepClientChosen);
                         return form.ExitCode;
                     }
                 }

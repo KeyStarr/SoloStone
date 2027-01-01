@@ -36,7 +36,7 @@ namespace SoloStone
         internal string Command="launch", Source, ClientPath, BackupId, UpdatesSwitch, Uninstaller, App, Version, FilePath, Root=DefaultRoot();
         internal int WaitPid; internal bool StartAppAfter, HookBuild, NoSetup, AfterHelper, AllowUpgrade, NoLaunch; internal string ClientReference, OutFolder;
         internal static string DefaultRoot() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SoloStone");
-        internal bool Quiet, Apply, Remove, DryRun, DeleteSaves, Inno, Json, CheckOnly, AcceptWarning, NoRollback, Prepared, RollbackBackup, ReturnStableBackup;
+        internal bool Quiet, Apply, Remove, DryRun, DeleteSaves, KeepClient, Inno, Json, CheckOnly, AcceptWarning, NoRollback, Prepared, RollbackBackup, ReturnStableBackup;
         // The command line a launcher hands its work to. Parse below is the other half; a test round-trips the two.
         internal static string HelperArguments(string command,string root,string version,int waitPid,string source=null,bool acceptWarning=false)
             => command+(version==null?"":" --version "+version)+" --root "+FirewallPlan.Quote(root)+" --wait-pid "+waitPid
@@ -72,6 +72,7 @@ namespace SoloStone
                 case "--remove": o.Remove=true; break;
                 case "--dry-run": o.DryRun=true; break;
                 case "--delete-saves": o.DeleteSaves=true; break;
+                case "--keep-client": o.KeepClient=true; break;
                 case "--inno": o.Inno=true; break;
                 case "--json": o.Json=true; o.Quiet=true; break;
                 case "--prepared": o.Prepared=true; break;
@@ -90,7 +91,7 @@ namespace SoloStone
             if(o.App!=null && o.Command!="preflight" && o.Command!="preflight-uninstall" && o.Command!="check-payload") throw new InvalidOperationException("--app requires preflight.");
             if(o.AllowUpgrade && o.Command!="preflight") throw new InvalidOperationException("--allow-upgrade requires preflight.");
             if(o.NoLaunch && o.Command!="install-staged") throw new InvalidOperationException("--no-launch requires install-staged.");
-            if((o.DeleteSaves || o.Inno) && o.Command!="uninstall") throw new InvalidOperationException("Uninstall options require the uninstall command.");
+            if((o.DeleteSaves || o.KeepClient || o.Inno) && o.Command!="uninstall") throw new InvalidOperationException("Uninstall options require the uninstall command.");
             if((o.Apply || o.Remove || o.DryRun) && o.Command!="firewall") throw new InvalidOperationException("Firewall options require the firewall command.");
             if(o.Json && o.Command!="check-client" && o.Command!="status") throw new InvalidOperationException("--json requires check-client or status.");
             if(o.Prepared && (o.Command!="check-client" || o.Source==null)) throw new InvalidOperationException("--prepared requires check-client --source.");
@@ -113,7 +114,7 @@ namespace SoloStone
             if(o.Command=="check-release" && (o.OutFolder==null || o.Version==null)) throw new InvalidOperationException("Use check-release --out <build folder> --version <version>.");
             if (o.Sandbox != null) {
                 if (!new[]{"setup","launch","recover","uninstall"}.Contains(o.Command)
-                    || args.Contains("--root") || o.ClientPath != null || o.Inno || o.DeleteSaves || o.AfterHelper)
+                    || args.Contains("--root") || o.ClientPath != null || o.Inno || o.DeleteSaves || o.KeepClient || o.AfterHelper)
                     throw new InvalidOperationException("Preview modes use their own copy and saves. Use setup, launch, recover or uninstall without custom paths.");
                 o.Root = PreviewRoot(o.Sandbox);
             }

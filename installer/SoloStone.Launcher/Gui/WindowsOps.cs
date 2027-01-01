@@ -14,18 +14,30 @@ namespace SoloStone
         readonly string root, bundle;
         string cachedSource; long cachedRequired; int cachedLongest;
         internal WindowsWizardOps(string root) { this.root = root; bundle = AppDomain.CurrentDomain.BaseDirectory; }
-        public string[] FindClients() => WindowsHost.FindClients(true);
+        public string[] FindClients() {
+            string[] found = WindowsHost.FindClients(true);
+            if (found.Length > 0) return found;
+            return KeptClient.HasMarker(DefaultTarget) ? new[] { DefaultTarget } : found;
+        }
         public string DefaultTarget => Installer.DefaultClient(root);
         public bool UpdatesConfigured => UpdateConfig.Compiled().Configured;
-        public Verdict CheckClient(string folder)
-            => global::SoloStone.CheckClient.Run(root, folder, TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
+        public Verdict CheckClient(string folder) {
+            if (KeptClient.HasMarker(folder))
+                return global::SoloStone.CheckClient.RunKept(root, folder, TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
+            return global::SoloStone.CheckClient.Run(root, folder, TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
+        }
         public TargetResult CheckTarget(string target, string source) {
             string ownerId = File.Exists(Path.Combine(root, "install.json")) ? InstallRecord.Load(root).InstallId : null;
             target = TargetCheck.SuggestedFolder(target, ownerId);
             // The source tree is walked once per folder, not once per keystroke in the location box.
             var facts = TargetCheck.Gather(target, root, null, WindowsHost.RegisteredFolders(), WindowsHost.SaveRoot);
-            facts.Source = source;
-            if (!string.IsNullOrEmpty(source) && Directory.Exists(source)) {
+            bool sameAsKept = false;
+            if (facts.KeptCopyFound && !string.IsNullOrEmpty(source)) {
+                try { sameAsKept = Safety.Same(Safety.Canonical(target), Safety.Canonical(source)); }
+                catch (InvalidOperationException) { } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+            facts.Source = sameAsKept ? null : source;
+            if (!facts.KeptCopyFound && !string.IsNullOrEmpty(source) && Directory.Exists(source)) {
                 string canonical = Safety.Canonical(source);
                 if (!Safety.Same(canonical, cachedSource ?? "")) {
                     var files = Installer.SourceFiles(canonical);
@@ -39,7 +51,21 @@ namespace SoloStone
                 try { facts.FreeBytes = new DriveInfo(Path.GetPathRoot(Safety.Canonical(target))).AvailableFreeSpace; }
                 catch (Exception e) when (e is InvalidOperationException || e is ArgumentException || e is IOException) { }
             }
-            return new TargetResult { Target = target, Problem = TargetCheck.Problem(facts), Required = facts.RequiredBytes, Free = facts.FreeBytes };
+            string problem = TargetCheck.Problem(facts);
+            bool reusingKept = facts.KeptCopyFound && facts.KeptCopyProblem == null;
+            Verdict keptVerdict = null;
+            if (reusingKept && problem == null) {
+                keptVerdict = global::SoloStone.CheckClient.RunKept(root, target, TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
+                if (keptVerdict.Kind == VerdictKind.Block)
+                    problem = "The kept Hearthstone copy in this folder cannot be used with this SoloStone release: " + Texts.Headline(keptVerdict) + " Choose a new empty folder, or delete this folder to copy fresh.";
+            }
+            string keptVersion = keptVerdict != null
+                ? Texts.Version(keptVerdict.FoundVersion ?? facts.KeptCopyVersion, keptVerdict.FoundBuild)
+                : facts.KeptCopyVersion;
+            return new TargetResult {
+                Target = target, Problem = problem, Required = facts.RequiredBytes, Free = facts.FreeBytes,
+                ReusingKeptCopy = reusingKept, KeptClientVersion = keptVersion, KeptVerdict = keptVerdict
+            };
         }
         public InstallState State() {
             if (File.Exists(Path.Combine(root, "install.json"))) return InstallState.Committed;
@@ -155,8 +181,8 @@ namespace SoloStone
             return ClientUpgrade.DeleteBackup(root, WindowsHost.RegisteredFolders());
         }
         // Goes through the same command as the command line, so every uninstall check still runs. Returns the Inno uninstaller to start after this window closes.
-        public string Uninstall(bool deleteSaves, Action<string> progress) {
-            var own = new Options { Command = "uninstall", Root = root, DeleteSaves = deleteSaves };
+        public string Uninstall(bool deleteSaves, bool keepClient, Action<string> progress) {
+            var own = new Options { Command = "uninstall", Root = root, DeleteSaves = deleteSaves, KeepClient = keepClient };
             if (Program.Execute(own, progress) != 0) throw new InvalidOperationException("SoloStone could not be uninstalled. Nothing was removed.");
             return own.Uninstaller;
         }

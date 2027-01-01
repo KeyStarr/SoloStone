@@ -27,7 +27,9 @@ namespace SoloStone
         public static string Problem(IEnumerable<string> payloadFiles,IEnumerable<string> recordedClientFiles) {
             var recorded=new HashSet<string>((recordedClientFiles??new string[0]).Concat(ClientIdentity.Paths),StringComparer.OrdinalIgnoreCase);
             foreach(string file in payloadFiles) {
+                string name=Path.GetFileName(file);
                 if(file.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) return "The mod payload contains a program ("+file+"), which SoloStone never ships.";
+                if(Safety.Same(name,InstallRecord.Marker) || Safety.Same(name,KeptClient.Marker) || Safety.Same(name,".solostone-app")) return "The mod payload contains a file SoloStone manages itself ("+file+").";
                 if(recorded.Contains(file) || IsClientFile(file)) return "The mod payload contains a Hearthstone client file ("+file+"), which SoloStone never ships.";
             }
             return null;
@@ -37,7 +39,7 @@ namespace SoloStone
             foreach(string file in appFiles) {
                 string name=Path.GetFileName(file);
                 if(IsClientFile(file)) return "The update contains a Hearthstone client file ("+file+"), which SoloStone never ships.";
-                if(name.StartsWith("unins",StringComparison.OrdinalIgnoreCase) || Safety.Same(name,".solostone-app") || Safety.Same(name,InstallRecord.Marker)) return "The update contains a file SoloStone manages itself ("+file+").";
+                if(name.StartsWith("unins",StringComparison.OrdinalIgnoreCase) || Safety.Same(name,".solostone-app") || Safety.Same(name,InstallRecord.Marker) || Safety.Same(name,KeptClient.Marker)) return "The update contains a file SoloStone manages itself ("+file+").";
                 if(name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase) && !Safety.Same(file,"SoloStone.exe")) return "The update contains an unexpected program ("+file+").";
             }
             return null;

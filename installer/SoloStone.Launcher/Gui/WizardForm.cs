@@ -25,6 +25,7 @@ namespace SoloStone
         readonly Button recheck = Ui.Button("source.recheck", Texts.Recheck);
         readonly CheckBox acceptWarning = Ui.Check("source.accept", Texts.AcceptWarning);
         readonly WrapText copyHelp = new WrapText("target.help"), space = new WrapText("target.space"), targetProblem = new WrapText("target.problem");
+        readonly CheckBox acceptKeptWarning = Ui.Check("target.accept", Texts.AcceptWarning);
         readonly Row targetRow = new Row("target.path", "target.browse", Texts.FolderBrowse);
         readonly WrapText reviewText = new WrapText("review.text") { MaxHeight = 600 }, reviewNote = new WrapText("review.updates-note");
         readonly RadioButton firewall = new RadioButton { Name = "review.firewall", Text = Texts.Firewall, AutoSize = true, Checked = true };
@@ -81,7 +82,7 @@ namespace SoloStone
             var hint = new WrapText("source.hint") { ForeColor = SystemColors.GrayText, Font = new Font(Font.FontFamily, Font.Size * 0.9f) }; hint.SetText(Texts.FolderHint);
             folder.Controls.AddRange(new Control[] { folderHelp, sourceRow, hint, recheck, sourceHeadline, sourceTested, sourceYours, sourceDetail, acceptWarning });
             copyHelp.SetText(Texts.CopyHelp);
-            copy.Controls.AddRange(new Control[] { copyHelp, targetRow, space, targetProblem });
+            copy.Controls.AddRange(new Control[] { copyHelp, targetRow, space, targetProblem, acceptKeptWarning });
             var reviewHeading = Ui.Line("review.heading", "When you click Install, SoloStone will:");
             reviewHeading.Font = new Font(Font, FontStyle.Bold);
             reviewNote.ForeColor = SystemColors.GrayText; reviewNote.Font = new Font(Font.FontFamily, Font.Size * 0.9f);
@@ -115,6 +116,7 @@ namespace SoloStone
             targetRow.Box.TextChanged += (s, e) => { if (!updating) StartTargetCheckSoon(); };
             targetRow.Action.Click += (s, e) => Browse(targetRow.Box, "Choose or create the folder for the offline copy.");
             acceptWarning.CheckedChanged += (s, e) => { if (!updating) { model.AcceptWarning(acceptWarning.Checked); Render(); } };
+            acceptKeptWarning.CheckedChanged += (s, e) => { if (!updating) { model.AcceptKeptWarning(acceptKeptWarning.Checked); Render(); } };
             updates.CheckedChanged += (s, e) => { if (!updating) { model.SetUpdates(updates.Checked); Render(); } };
             retryTimer.Tick += (s, e) => { retryTimer.Stop(); if (model.Page == WizardPage.Folder && model.Verdict?.RetryRunning == true && !model.Checking) StartSourceCheck(sourceRow.Box.Text); };
             sourceTimer.Tick += (s, e) => { sourceTimer.Stop(); StartSourceCheck(sourceRow.Box.Text); };
@@ -123,7 +125,11 @@ namespace SoloStone
         // ---- Pages ----
         void EnterPage() {
             if (model.Page == WizardPage.Folder && sourceRow.Box.Text.Length == 0 && !model.Checking) Detect();
-            if (model.Page == WizardPage.CopyTo) StartTargetCheck(targetRow.Box.Text);
+            if (model.Page == WizardPage.CopyTo) {
+                if (!string.IsNullOrWhiteSpace(model.Source) && KeptClient.HasMarker(model.Source) && !KeptClient.HasMarker(targetRow.Box.Text))
+                    SetBox(targetRow.Box, model.Source);
+                StartTargetCheck(targetRow.Box.Text);
+            }
             if (model.Page == WizardPage.Run) StartRun();
             Render();
         }
@@ -251,14 +257,20 @@ namespace SoloStone
             recheck.Enabled = !model.Checking && model.Source.Trim().Length != 0;
         }
         void RefreshCopy() {
-            space.Visible = model.TargetKnown; targetProblem.Visible = model.TargetKnown && model.TargetProblem != null;
+            space.Visible = model.TargetKnown; targetProblem.Visible = model.TargetKnown && (model.TargetProblem != null || model.NeedsKeptWarning);
             if (model.TargetChecking) { space.Visible = true; space.SetText("Checking this location…"); }
-            else if (model.TargetKnown) space.SetText(Texts.SpaceLine(model.Required, model.Free));
-            targetProblem.SetText(model.TargetProblem ?? "");
+            else if (model.TargetKnown) {
+                string sourceVer = model.Verdict != null ? Texts.Version(model.Verdict.FoundVersion, model.Verdict.FoundBuild) : null;
+                space.SetText(model.ReusingKeptCopy ? Texts.KeptCopySpaceLine(model.KeptClientVersion, model.Required, model.Free, sourceVer) : Texts.SpaceLine(model.Required, model.Free));
+            }
+            targetProblem.SetText(model.TargetProblem ?? (model.NeedsKeptWarning ? model.KeptVerdict?.Message ?? "" : ""));
+            targetProblem.ForeColor = model.TargetProblem != null ? Color.Firebrick : WrapText.VerdictColor(VerdictKind.Warning);
+            acceptKeptWarning.Visible = model.TargetKnown && model.TargetProblem == null && model.NeedsKeptWarning;
+            acceptKeptWarning.Checked = model.KeptWarningAccepted;
         }
         void RefreshReview() {
             if (model.Page != WizardPage.Review) return;
-            reviewText.SetText(Texts.ReviewBody(model.Source, model.Target, model.UpdatesConfigured));
+            reviewText.SetText(Texts.ReviewBody(model.Source, model.Target, model.UpdatesConfigured, model.ReusingKeptCopy));
             sandbox.Checked = model.AppContainer;
             firewall.Checked = !model.AppContainer;
             updates.Enabled = model.UpdatesConfigured; updates.Checked = model.CheckForUpdates;

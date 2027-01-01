@@ -211,15 +211,89 @@ begin
     end;
   end;
 end;
+var UninstallBody: TNewStaticText; UninstallKeepBox: TNewCheckBox;
+procedure UpdateUninstallPrompt(Sender: TObject);
+begin
+  if (UninstallKeepBox <> nil) and UninstallKeepBox.Checked then
+    UninstallBody.Caption := 'Remove SoloStone, keeping its copied Hearthstone folder?' + #13#10#13#10 + 'SoloStone''s mod files and firewall rules are removed so setup can reuse the copy without copying Hearthstone again. Your own Hearthstone and your saves are kept.'
+  else
+    UninstallBody.Caption := 'Remove SoloStone and its offline copy of Hearthstone?' + #13#10#13#10 + 'Your own Hearthstone and your saves are kept.' + #13#10 + 'Anything you added to the copy folder is deleted too.';
+end;
+function ConfirmUninstall(Root: String; var KeepClient: Boolean): Boolean;
+var Form: TSetupForm; YesBtn, CancelBtn: TNewButton; HasInstall: Boolean;
+begin
+  Result := False;
+  HasInstall := FileExists(Root + '\install.json');
+  Form := CreateCustomForm();
+  try
+    Form.ClientWidth := ScaleX(430);
+    Form.ClientHeight := ScaleY(196);
+    Form.Caption := 'Uninstall SoloStone';
+    Form.Position := poScreenCenter;
+    Form.BorderStyle := bsDialog;
+
+    UninstallBody := TNewStaticText.Create(Form);
+    UninstallBody.Parent := Form;
+    UninstallBody.Left := ScaleX(16);
+    UninstallBody.Top := ScaleY(16);
+    UninstallBody.Width := Form.ClientWidth - ScaleX(32);
+    UninstallBody.Height := ScaleY(96);
+    UninstallBody.WordWrap := True;
+    UninstallBody.AutoSize := False;
+
+    UninstallKeepBox := TNewCheckBox.Create(Form);
+    UninstallKeepBox.Parent := Form;
+    UninstallKeepBox.Left := ScaleX(16);
+    UninstallKeepBox.Top := ScaleY(118);
+    UninstallKeepBox.Width := Form.ClientWidth - ScaleX(32);
+    UninstallKeepBox.Height := ScaleY(22);
+    UninstallKeepBox.Caption := 'Keep the copied Hearthstone folder so setup can reuse it later';
+    UninstallKeepBox.Checked := KeepClient and HasInstall;
+    UninstallKeepBox.Visible := HasInstall;
+    UninstallKeepBox.OnClick := @UpdateUninstallPrompt;
+
+    UpdateUninstallPrompt(nil);
+
+    CancelBtn := TNewButton.Create(Form);
+    CancelBtn.Parent := Form;
+    CancelBtn.Caption := 'Cancel';
+    CancelBtn.Width := ScaleX(84);
+    CancelBtn.Height := ScaleY(26);
+    CancelBtn.Left := Form.ClientWidth - CancelBtn.Width - ScaleX(16);
+    CancelBtn.Top := Form.ClientHeight - CancelBtn.Height - ScaleY(14);
+    CancelBtn.ModalResult := mrCancel;
+    CancelBtn.Cancel := True;
+
+    YesBtn := TNewButton.Create(Form);
+    YesBtn.Parent := Form;
+    YesBtn.Caption := 'Uninstall';
+    YesBtn.Width := ScaleX(84);
+    YesBtn.Height := ScaleY(26);
+    YesBtn.Left := CancelBtn.Left - YesBtn.Width - ScaleX(8);
+    YesBtn.Top := CancelBtn.Top;
+    YesBtn.ModalResult := mrYes;
+    YesBtn.Default := True;
+
+    Form.ActiveControl := YesBtn;
+    Result := Form.ShowModal() = mrYes;
+    if Result and HasInstall then
+      KeepClient := UninstallKeepBox.Checked;
+  finally
+    UninstallBody := nil;
+    UninstallKeepBox := nil;
+    Form.Free;
+  end;
+end;
 function InitializeUninstall: Boolean;
-var Code: Integer; App: String; Root: String; Params: String; Launcher: String;
+var Code: Integer; App: String; Root: String; Params: String; Launcher: String; KeepClient: Boolean;
 begin
   Result := False;
   App := ExpandConstant('{app}');
   Root := ExtractFileDir(App);
+  KeepClient := ExpandConstant('{param:KEEPCLIENT|0}') = '1';
   { The launcher window warns before it starts this silently. From Windows Settings this is the only warning. }
   if not UninstallSilent then
-    if MsgBox('Remove SoloStone and its offline copy of Hearthstone?' + #13#10#13#10 + 'Your own Hearthstone and your saves are kept.' + #13#10 + 'Anything you added to the copy folder is deleted too.', mbConfirmation, MB_YESNO) <> IDYES then exit;
+    if not ConfirmUninstall(Root, KeepClient) then exit;
   { Do not execute a helper through a redirected app path. The helper then checks ownership/registry. }
   Result := PlainTree(App) and DirExists(App);
   Code := 1;
@@ -233,6 +307,7 @@ begin
     Code := 1;
     Params := 'uninstall --quiet --root "' + Root + '" --inno';
     if ExpandConstant('{param:DELETESAVES|0}') = '1' then Params := Params + ' --delete-saves';
+    if KeepClient then Params := Params + ' --keep-client';
     Result := Exec(Launcher,
       Params,
       '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);

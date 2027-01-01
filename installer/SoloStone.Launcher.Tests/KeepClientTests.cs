@@ -1,0 +1,254 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using SoloStone;
+
+static partial class Program
+{
+    static void KeepClientTests(string temp, string source, string bundle, TestedClient tested, string saves)
+    {
+        // 1. Keep-client uninstall strips SoloStone files, keeps Hearthstone + identity + marker, and reinstall reuses without recopying.
+        string root = Path.Combine(temp, "keep-default-root");
+        var first = Installer.Setup(SetupOf(source, root, bundle, tested, saves));
+        string client = first.Client;
+        File.WriteAllText(Path.Combine(client, "extra.log"), "runtime log");
+        Directory.CreateDirectory(Path.Combine(client, "Logs"));
+        File.WriteAllText(Path.Combine(client, "Logs", "game.log"), "log");
+        File.WriteAllText(Path.Combine(client, "BepInEx", "LogOutput.log"), "bepinex log");
+        File.SetAttributes(Path.Combine(client, "client.config"), FileAttributes.ReadOnly);
+        Directory.CreateDirectory(Path.Combine(root, "state"));
+        File.WriteAllText(Path.Combine(root, "state", "x"), "1");
+        Directory.CreateDirectory(Path.Combine(root, "backups"));
+        File.WriteAllText(Path.Combine(root, "backups", "save.zip"), "keep-me");
+
+        Installer.Uninstall(root, new string[0], keepClient: true);
+
+        Check(!File.Exists(Path.Combine(root, "install.json")), "keep-client uninstall removes install.json");
+        Check(!Directory.Exists(Path.Combine(root, "state")), "keep-client uninstall removes state");
+        Check(File.Exists(Path.Combine(root, "backups", "save.zip")), "keep-client uninstall keeps backups");
+        Check(Directory.Exists(client), "keep-client uninstall leaves client folder intact");
+        Check(File.Exists(Path.Combine(client, "Hearthstone.exe")), "kept copy preserves Hearthstone.exe");
+        Check(KeptClient.HasMarker(client), "kept copy carries .solostone-kept.json marker");
+        Check(!File.Exists(Path.Combine(client, InstallRecord.Marker)), "kept copy removes active .solostone-client marker");
+        Check(!Directory.Exists(Path.Combine(client, "BepInEx")), "keep-client uninstall removes BepInEx");
+        Check(!Directory.Exists(Path.Combine(client, "Logs")), "keep-client uninstall removes Logs");
+        Check(!File.Exists(Path.Combine(client, "winhttp.dll")), "keep-client uninstall removes winhttp.dll");
+        Check(!File.Exists(Path.Combine(client, "doorstop_config.ini")), "keep-client uninstall removes doorstop_config.ini");
+        Check(!File.Exists(Path.Combine(client, "client.config")), "keep-client uninstall removes read-only client.config");
+        Check(!File.Exists(Path.Combine(client, "extra.log")), "keep-client uninstall removes root log files");
+        ClientIdentity.Verify(client, first.IdentityFiles); Check(true, "kept copy preserves SoloStone ClientIdentity patch");
+
+        // Fresh Inno preflight succeeds even though root/client exists.
+        Installer.Preflight(root, Path.Combine(root, "app"), new string[0], false);
+        Check(true, "fresh setup preflight passes when kept client folder sits inside root");
+
+        // CheckClient.RunKept accepts a kept copy whose ClientIdentity is already patched (unlike retail CheckClient.Run).
+        var keptVerdict = CheckClient.RunKept(root, client, tested, new UpdateConfig(), new NoBindingManifest(), new string[0]);
+        Check(keptVerdict.Kind == VerdictKind.Allow, "CheckClient.RunKept returns Allow on a patched kept copy; got " + keptVerdict.KindName + ": " + keptVerdict.Message);
+        var retailCheckOnKept = CheckClient.Run(root, client, tested, new UpdateConfig(), new NoBindingManifest(), new string[0]);
+        Check(retailCheckOnKept.Kind == VerdictKind.Block, "retail CheckClient.Run still rejects a patched copy as retail source");
+
+        // Reinstall with a newer bundle payload: reuses kept copy with zero CopyClient steps.
+        string bundle2 = Path.Combine(temp, "keep-bundle-v2");
+        CopyFixture(bundle, bundle2);
+        string plugin2 = Path.Combine(bundle2, "payload", "BepInEx", "plugins", "SoloStone.Plugin.dll");
+        File.WriteAllText(plugin2, "fake SoloStone.Plugin.dll v2");
+        var p2 = Json.Read<Payload>(Path.Combine(bundle2, "payload.json"));
+        p2.PluginSha256 = Hashes.FileHash(plugin2);
+        p2.Files["BepInEx/plugins/SoloStone.Plugin.dll"] = p2.PluginSha256;
+        Json.Save(Path.Combine(bundle2, "payload.json"), p2);
+        // Drop a read-only stray client.config while uninstalled to verify reuse cleans it cleanly.
+        string strayCfg = Path.Combine(client, "client.config");
+        File.WriteAllText(strayCfg, "tracker wrote this while uninstalled");
+        File.SetAttributes(strayCfg, FileAttributes.ReadOnly);
+
+        bool sawCopyStep = false;
+        var reuseOpts = SetupOf(source, root, bundle2, tested, saves);
+        reuseOpts.Progress = p => { if (p.Step == SetupStep.CopyClient) sawCopyStep = true; };
+        var second = Installer.Setup(reuseOpts);
+
+        Check(!sawCopyStep, "reinstall onto kept copy never runs CopyClient");
+        Check(second.InstallId != first.InstallId, "reinstall onto kept copy assigns a fresh InstallId");
+        Check(Safety.Same(second.Client, client), "reinstall keeps the exact client folder");
+        Check(Safety.Same(second.Source, source), "reinstall keeps the retail source path");
+        Check(!KeptClient.HasMarker(client), "reinstall removes .solostone-kept.json after commit");
+        Check(InstallRecord.OwnsCopy(client, second.InstallId), "reinstall writes the new .solostone-client marker");
+        Check(File.ReadAllText(Path.Combine(client, "BepInEx", "plugins", "SoloStone.Plugin.dll")) == "fake SoloStone.Plugin.dll v2",
+            "reinstall installs the new bundle's payload");
+        second.Payload.Verify(client);
+        Hashes.Verify(client, second.Files);
+        ClientIdentity.Verify(client, second.IdentityFiles);
+        Check(true, "reinstalled kept copy passes payload, file hash, and identity verification");
+
+        // 2. Custom copy folder (not named SoloStone) + SuggestedFolder + reinstall with Source == null (retail uninstalled) + extra exe firewall coverage.
+        string customRoot = Path.Combine(temp, "keep-custom-root");
+        string customClient = Path.Combine(temp, "my-hs-copy");
+        var customFirst = Installer.Setup(SetupOf(source, customRoot, bundle, tested, saves, customClient));
+        Installer.Uninstall(customRoot, new string[0], keepClient: true);
+
+        Check(TargetCheck.SuggestedFolder(customClient) == customClient, "SuggestedFolder does not append SoloStone to a kept copy folder");
+        var gather = TargetCheck.Gather(customClient, customRoot, source, new string[0], saves);
+        Check(gather.KeptCopyFound && gather.KeptCopyProblem == null && gather.RequiredBytes == TargetCheck.Headroom,
+            "TargetCheck.Gather recognizes a valid kept copy and needs only headroom space");
+        Check(TargetCheck.Problem(gather) == null, "TargetCheck.Problem allows reusing a valid kept copy");
+        var gatherSelf = TargetCheck.Gather(customClient, customRoot, customClient, new string[0], saves);
+        Check(TargetCheck.Problem(gatherSelf) == null, "TargetCheck allows reusing a kept copy when chosen as source too");
+
+        // Add an extra .exe while uninstalled; reuse must record it so Windows Firewall blocks it.
+        WriteRel(customClient, "tools/helper.exe", "extra exe");
+        var noSourceOpts = SetupOf(null, customRoot, bundle, tested, saves, customClient);
+        var customSecond = Installer.Setup(noSourceOpts);
+        Check(Safety.Same(customSecond.Source, source), "reinstall with null source preserves kept copy's recorded source");
+        Check(customSecond.Files.ContainsKey("tools/helper.exe"), "reinstall hashes extra .exe inside kept copy for firewall blocking");
+        Check(FirewallPlan.Programs(customSecond).Any(p => p.EndsWith("helper.exe", StringComparison.OrdinalIgnoreCase)),
+            "FirewallPlan includes extra .exe recorded from kept copy");
+        Installer.Uninstall(customRoot, new string[0]);
+        Check(!Directory.Exists(customClient), "normal uninstall after reuse deletes the client folder");
+
+        // 3. Security & tampering refusals.
+        string secRoot = Path.Combine(temp, "keep-sec-root");
+        var secFirst = Installer.Setup(SetupOf(source, secRoot, bundle, tested, saves));
+        string secClient = secFirst.Client;
+        Installer.Uninstall(secRoot, new string[0], keepClient: true);
+
+        // 3a. Registered retail folder overlap still refuses even if .solostone-kept.json exists.
+        RejectsBecause(() => Installer.Setup(new SetupOptions {
+            Source = source, Root = secRoot, ClientPath = secClient, Bundle = bundle, SaveRoot = saves,
+            Registered = new[] { secClient }, Check = Policy(tested)
+        }), "registered game folder", "kept copy inside registered retail folder is refused");
+
+        // 3b. Tampered pinned file refused.
+        string exePath = Path.Combine(secClient, "Hearthstone.exe");
+        byte[] origExe = File.ReadAllBytes(exePath);
+        File.WriteAllText(exePath, "tampered exe");
+        var tamperedGather = TargetCheck.Gather(secClient, secRoot, source, new string[0], saves);
+        Check(tamperedGather.KeptCopyFound && tamperedGather.KeptCopyProblem != null && TargetCheck.Problem(tamperedGather) != null,
+            "TargetCheck refuses a tampered kept copy");
+        RejectsBecause(() => Installer.Setup(SetupOf(source, secRoot, bundle, tested, saves)), "File check failed", "setup refuses tampered kept copy");
+        File.WriteAllBytes(exePath, origExe);
+
+        // 3c. Tampered ClientIdentity (reverted to retail name) refused.
+        string ggmPath = Path.Combine(secClient, "Hearthstone_Data", "globalgamemanagers");
+        byte[] origGgm = File.ReadAllBytes(ggmPath);
+        File.WriteAllText(ggmPath, "prefix Blizzard Entertainment suffix");
+        RejectsBecause(() => Installer.Setup(SetupOf(source, secRoot, bundle, tested, saves)), "settings files", "setup refuses kept copy with reverted ClientIdentity");
+        File.WriteAllBytes(ggmPath, origGgm);
+
+        // 3d. Symlink inside kept copy refused.
+        string outside = Path.Combine(temp, "keep-link-outside");
+        Directory.CreateDirectory(outside);
+        string linkDir = Path.Combine(secClient, "linked-dir");
+        LinkDirectory(linkDir, outside);
+        RejectsBecause(() => Installer.Setup(SetupOf(source, secRoot, bundle, tested, saves)), "Linked", "setup refuses symlink inside kept copy");
+        Directory.Delete(linkDir);
+
+        // 3e. Incompatible major version (Block) refused.
+        var blockSpec = new TestedClient { Schema = 1, Version = "38.0.0", Files = tested.Files };
+        RejectsBecause(() => Installer.Setup(SetupOf(source, secRoot, bundle, blockSpec, saves)), "38.0.0", "setup refuses kept copy with blocked major version");
+
+        // 3f. Untested minor version (Warning) requires AcceptedWarning.
+        var warnSpec = new TestedClient { Schema = 1, Version = "37.1.0", Files = tested.Files };
+        RejectsBecause(() => Installer.Setup(SetupOf(source, secRoot, bundle, warnSpec, saves, accept: false)), "Confirm the warning",
+            "setup refuses kept copy warning until accepted");
+        var warnedReuse = Installer.Setup(SetupOf(source, secRoot, bundle, warnSpec, saves, accept: true));
+        Check(warnedReuse.ClientVersion == "37.0.0", "setup allows kept copy warning when accepted");
+
+        // 3g. Ordinary non-empty folder without .solostone-kept.json is still refused.
+        string nonEmpty = Path.Combine(temp, "ordinary-non-empty");
+        Directory.CreateDirectory(nonEmpty);
+        File.WriteAllText(Path.Combine(nonEmpty, "notes.txt"), "user file");
+        RejectsBecause(() => Installer.Setup(SetupOf(source, Path.Combine(temp, "ordinary-root"), bundle, tested, saves, nonEmpty)),
+            "already contains files", "ordinary non-empty folder is still refused");
+
+        // 3h. PayloadRules forbids shipping .solostone-kept.json in payload or app.
+        Check(PayloadRules.Problem(new[] { KeptClient.Marker }, null) != null, "PayloadRules rejects .solostone-kept.json in payload");
+        Check(PayloadRules.AppProblem(new[] { KeptClient.Marker }) != null, "PayloadRules rejects .solostone-kept.json in app");
+
+        // 4. Crash recovery and RemovePartial during kept-copy reuse.
+        string crashRoot = Path.Combine(temp, "keep-crash-root");
+        var crashFirst = Installer.Setup(SetupOf(source, crashRoot, bundle, tested, saves));
+        string crashClient = crashFirst.Client;
+        Installer.Uninstall(crashRoot, new string[0], keepClient: true);
+
+        // 4a. Crash after install.pending.json written, BEFORE .solostone-client written -> Recover completes cleanly.
+        var keptRec = KeptClient.Read(crashClient);
+        var pendingRec = new InstallRecord {
+            Schema = InstallRecord.CurrentSchema, InstallId = Guid.NewGuid().ToString("N"), Root = crashRoot,
+            Source = source, ClientPath = crashClient, ClientVersion = keptRec.ClientVersion,
+            Files = new Dictionary<string, string>(keptRec.Files), IdentityFiles = new Dictionary<string, string>(keptRec.IdentityFiles),
+            Payload = Installer.ReadBundlePayload(bundle)
+        };
+        Json.Save(Path.Combine(crashRoot, "install.pending.json"), pendingRec);
+        var recovered1 = Installer.Recover(crashRoot, bundle, new string[0], saves, _ => { });
+        Check(File.Exists(Path.Combine(crashRoot, "install.json")) && !KeptClient.HasMarker(crashClient) && InstallRecord.OwnsCopy(crashClient, recovered1.InstallId),
+            "Recover finishes kept-copy reuse interrupted before .solostone-client was written");
+
+        // 4b. Crash after .solostone-client written and mid-payload install -> Recover finishes cleanly.
+        Installer.Uninstall(crashRoot, new string[0], keepClient: true);
+        keptRec = KeptClient.Read(crashClient);
+        pendingRec.InstallId = Guid.NewGuid().ToString("N");
+        Json.Save(Path.Combine(crashRoot, "install.pending.json"), pendingRec);
+        File.WriteAllText(Path.Combine(crashClient, InstallRecord.Marker), pendingRec.InstallId);
+        File.WriteAllText(Path.Combine(crashClient, "winhttp.dll"), "half-written");
+        var recovered2 = Installer.Recover(crashRoot, bundle, new string[0], saves, _ => { });
+        Check(File.Exists(Path.Combine(crashRoot, "install.json")) && !KeptClient.HasMarker(crashClient),
+            "Recover finishes kept-copy reuse interrupted mid-payload install");
+        recovered2.Payload.Verify(crashClient);
+
+        // 4c. RemovePartial on interrupted kept-copy reuse NEVER deletes the kept Hearthstone copy.
+        Installer.Uninstall(crashRoot, new string[0], keepClient: true);
+        keptRec = KeptClient.Read(crashClient);
+        pendingRec.InstallId = Guid.NewGuid().ToString("N");
+        Json.Save(Path.Combine(crashRoot, "install.pending.json"), pendingRec);
+        File.WriteAllText(Path.Combine(crashClient, InstallRecord.Marker), pendingRec.InstallId);
+        File.WriteAllText(Path.Combine(crashClient, "winhttp.dll"), "half-written");
+        Installer.RemovePartial(crashRoot, new string[0]);
+        Check(!File.Exists(Path.Combine(crashRoot, "install.pending.json")), "RemovePartial clears install.pending.json");
+        Check(!File.Exists(Path.Combine(crashClient, InstallRecord.Marker)), "RemovePartial clears uncommitted .solostone-client");
+        Check(!File.Exists(Path.Combine(crashClient, "winhttp.dll")), "RemovePartial strips partial loader files");
+        Check(File.Exists(Path.Combine(crashClient, "Hearthstone.exe")) && KeptClient.HasMarker(crashClient),
+            "RemovePartial preserves the kept Hearthstone copy and .solostone-kept.json");
+
+        // 5. CLI Options, Texts, WizardModel, LauncherForm, and Inno Setup checks.
+        var oKeep = Options.Parse(new[] { "uninstall", "--keep-client", "--root", crashRoot });
+        Check(oKeep.Command == "uninstall" && oKeep.KeepClient && !oKeep.DeleteSaves, "Options.Parse parses uninstall --keep-client");
+        var oKeepAndSaves = Options.Parse(new[] { "uninstall", "--keep-client", "--delete-saves", "--root", crashRoot });
+        Check(oKeepAndSaves.KeepClient && oKeepAndSaves.DeleteSaves, "Options.Parse allows combining --keep-client and --delete-saves");
+        Refuses(() => Options.Parse(new[] { "setup", "--keep-client", "--root", crashRoot }), "--keep-client refused on setup");
+        Refuses(() => Options.Parse(new[] { "uninstall", "--sandbox", "--keep-client" }), "--keep-client refused on preview sandbox");
+
+        Check(Texts.UninstallKeepClientAskFor(@"D:\HS").Contains(@"D:\HS") && Texts.UninstallKeepClientAskFor(@"D:\HS").Contains("reuse"),
+            "UninstallKeepClientAskFor explains reuse and names client path");
+        Check(Texts.ReviewBody(@"C:\HS", @"D:\Copy", true, reusingKeptCopy: true).Contains("Verify and reuse the kept Hearthstone copy")
+            && !Texts.ReviewBody(@"C:\HS", @"D:\Copy", true, reusingKeptCopy: true).Contains("Copy and check Hearthstone"),
+            "ReviewBody adapts wording when reusing a kept copy");
+        Check(Texts.KeptCopySpaceLine("37.0.0", TargetCheck.Headroom, 10L * 1024 * 1024 * 1024, "37.2.0").Contains("37.2.0"),
+            "KeptCopySpaceLine notes when selected Hearthstone version differs from kept copy");
+
+        var wm = new WizardModel(@"C:\SoloStone\client", true);
+        wm.Next(); // Folder
+        int g1 = wm.BeginSourceCheck(@"C:\HS");
+        wm.FinishSourceCheck(g1, new Verdict { KindName = "Allow", TestedVersion = "37.2.0", FoundVersion = "37.2.0", Reasons = new string[0], Message = "OK" });
+        wm.Next(); // CopyTo
+        int g2 = wm.BeginTargetCheck(@"C:\SoloStone\client");
+        wm.FinishTargetCheck(g2, new TargetResult {
+            Target = @"C:\SoloStone\client", Required = TargetCheck.Headroom, Free = 10L * 1024 * 1024 * 1024,
+            ReusingKeptCopy = true, KeptClientVersion = "37.1.0",
+            KeptVerdict = new Verdict { KindName = "Warning", TestedVersion = "37.2.0", FoundVersion = "37.1.0", Reasons = new[] { "Different minor" }, Message = "Different minor" }
+        });
+        Check(wm.ReusingKeptCopy && wm.NeedsKeptWarning && !wm.CanNext, "WizardModel blocks Next until kept-copy warning is confirmed");
+        Check(wm.Rows[2].Text.Contains("Verify the kept Hearthstone copy"), "WizardModel updates step 5 row text for kept copy");
+        Check(wm.Snapshot().ReusingKeptCopy, "WizardSnapshot reports ReusingKeptCopy");
+        wm.AcceptKeptWarning(true);
+        Check(wm.CanNext && wm.Args().AcceptedWarning, "confirming kept-copy warning enables Next and propagates AcceptedWarning");
+
+        string iss = Source("SoloStone.iss");
+        Check(iss.Contains("KEEPCLIENT") && iss.Contains("--keep-client") && iss.Contains("ConfirmUninstall") && iss.Contains("UninstallKeepBox"),
+            "SoloStone.iss supports interactive keep-client checkbox and /KEEPCLIENT=1 parameter");
+        string launcherSrc = Source("Gui/LauncherForm.cs"), guiHostSrc = Source("Gui/GuiHost.cs");
+        Check(launcherSrc.Contains("uninstall.keep-client") && launcherSrc.Contains("KeepClientChosen") && launcherSrc.Contains("Texts.UninstallKeepClientAskFor("),
+            "LauncherForm wires keep-client checkbox and dynamic confirmation text");
+        Check(guiHostSrc.Contains("form.KeepClientChosen"), "GuiHost forwards KeepClientChosen to StartUninstaller");
+    }
+}
