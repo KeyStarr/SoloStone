@@ -31,7 +31,7 @@ internal static class MasteryChecks
     internal static void Run()
     {
         using var cosmetics = new CosmeticsFixture();
-        PaceThresholds(); Thresholds(); WildAndClassicSignatures(); Eligibility(); Ownership(); Decks(); Results(); Validation();
+        PaceThresholds(); Thresholds(); WildAndClassicSignatures(); WildAndClassicDiamonds(); RustrotViperAndCoreChecks(); Eligibility(); Ownership(); Decks(); Results(); Validation();
         string root = Path.Combine(Path.GetTempPath(), "hs-mastery-" + Guid.NewGuid()); Directory.CreateDirectory(root);
         try { PremiumRewardChecks.Run(root); MixedPace(root); PacePersistence(root); FeatsPool(root); Persistence(root); Settlement(root); MetaSwitch(root); Achievements(root); CraftUpgrade(root); } finally { Directory.Delete(root, true); }
         Console.WriteLine("PASS card mastery: thresholds, exclusions, ownership/next tiers, deck upgrades, results, receipts, abandon, meta catch-up, class reward collision, Core achievements, replay/reload, atomic failures, legacy bytes");
@@ -95,6 +95,61 @@ internal static class MasteryChecks
             Check(data.MasteryGrants.Any(g => g.CardId == id && g.Premium == 3 && g.Copies == LocalCrafting.Playset(id)),
                 "Signature mastery grant missing for " + id);
         }
+    }
+
+    private static void WildAndClassicDiamonds()
+    {
+        var targets = new[] {
+            "AV_100", "BAR_048", "BOT_548", "CFM_637", "ETC_080", "FP1_030", "GDB_145", "GIFT_01",
+            "GIL_820", "LOE_011", "LOOT_516", "RLK_082", "SC_013", "SW_448", "TOY_357", "TTN_429",
+            "ULD_003", "VAC_415", "WON_066", "WW_364", "YOG_516"
+        };
+        foreach (string id in targets) {
+            Check(LocalClassRewards.IsAvailable(id), "LocalClassRewards.IsAvailable missing Diamond " + id);
+            var tiers = LocalCardMastery.Tiers(id, 0).ToArray();
+            Check(tiers.Any(t => t.Premium == 2 && t.Threshold == 150), "Diamond mastery tier missing for " + id);
+            var data = History(38, id); // 38 * 4 = 152 >= 150
+            foreach (var match in data.Matches) match.GrindTier = GrindTiers.Standard2xId;
+            Check(LocalCardMastery.Grant(data, null), "Mastery failed to grant Diamond for " + id);
+            Check(data.MasteryGrants.Any(g => g.CardId == id && g.Premium == 2 && g.Copies == LocalCrafting.Playset(id)),
+                "Diamond mastery grant missing for " + id);
+        }
+        // Invariant sweep: every implemented collectible card with HAS_DIAMOND_QUALITY (1932) in the active meta
+        // must have a Diamond Mastery tier, and no card without 1932 may be listed in Diamond Mastery.
+        var activeCards = LocalCardCatalog.Supported
+            .Concat(LocalDecks.WildCards.Value)
+            .Concat(LocalShop.StandardCollectionCards)
+            .Where(c => c != null && c.Collectible && c.Implemented && LocalCardCatalog.InActiveMeta(c))
+            .GroupBy(c => c.Id, StringComparer.Ordinal).Select(g => g.First()).ToArray();
+        var missingDiamond = activeCards.Where(c => c[(GameTag)1932] == 1 && !LocalCardPremium.HasDiamond(c.Id, LocalClassRewards.ActiveMeta))
+            .Select(c => c.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        Check(missingDiamond.Length == 0, "Collectible Diamond cards missing from card-mastery.json: " + string.Join(", ", missingDiamond));
+        var invalidDiamond = activeCards.Where(c => c[(GameTag)1932] != 1 && LocalCardPremium.HasDiamond(c.Id, LocalClassRewards.ActiveMeta))
+            .Select(c => c.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        Check(invalidDiamond.Length == 0, "Non-Diamond cards listed in card-mastery.json: " + string.Join(", ", invalidDiamond));
+    }
+
+    private static void RustrotViperAndCoreChecks()
+    {
+        // #176: CORE_SW_072 (Rustrot Viper) unlocks at combined class level 1 on every fresh profile;
+        // SW_072 (Stormwind) is craftable and in Wild packs.
+        Check(LocalCoreProgression.ById.TryGetValue("CORE_SW_072", out var viper) && viper.Threshold == 1 && viper.Copies == 2,
+            "CORE_SW_072 unlock entry missing or not level 1");
+        Check(LocalCoreProgression.IsAvailable("CORE_SW_072"), "CORE_SW_072 is not available");
+        var freshOwned = LocalCoreProgression.Owned(new Dictionary<string, int>());
+        Check(freshOwned.TryGetValue("CORE_SW_072", out int viperCopies) && viperCopies == 2,
+            "Fresh profile does not receive 2 copies of CORE_SW_072");
+        Check(LocalCrafting.GetIneligibility("SW_072") == CraftIneligibility.None
+            && LocalCrafting.TryGetPrice("SW_072", out int buy, out int sell) && buy == 40 && sell == 20,
+            "SW_072 is not craftable at Common price");
+        Check(FairPackRules.Eligible(FairPackRules.Wild, FairPackRules.RuleVersion).Any(c => c.Id == "SW_072"),
+            "SW_072 missing from Wild packs");
+        // Every Core unlock card has a Golden mastery tier (Core cards are non-craftable progression rewards,
+        // matching retail; their Golden copies unlock through Card Mastery).
+        var coreMissingGolden = LocalCoreProgression.Unlocks
+            .Where(u => !LocalCardMastery.Tiers(u.Id, 0).Any(t => t.Premium == 1))
+            .Select(u => u.Id).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        Check(coreMissingGolden.Length == 0, "Core cards missing Golden mastery tier: " + string.Join(", ", coreMissingGolden));
     }
 
     private static void PaceThresholds()
