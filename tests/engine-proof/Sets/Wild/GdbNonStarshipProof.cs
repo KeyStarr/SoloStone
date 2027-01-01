@@ -623,6 +623,21 @@ internal static class GdbNonStarshipProof
         g.AuraUpdate();
         Check(solo.AttackDamage == 4 && solo.BaseHealth == 5, "GDB_140 removes 10/10 when 2nd minion enters");
 
+        // A minion that dies in a trade is still in play until the death check removes it, so the aura cannot save it.
+        // Counting only living minions switched the aura on for the dying one, then off again, and the cleanup never ended.
+        g = NewGame(CardClass.PALADIN, CardClass.WARRIOR);
+        var survivor = PutBoard(g.Player1, "CS2_231"); // 1/1
+        var trader = PutBoard(g.Player1, "CS2_200"); // 6/7
+        var defender = PutBoard(g.Player2, "CS2_186"); // 7/7
+        Play(g, PutHand(g.Player1, "GDB_140"));
+        Check(trader.AttackDamage == 6 && trader.Health == 7 && survivor.Health == 1, "GDB_140 does nothing with two minions");
+        trader.IsExhausted = false;
+        Check(g.Process(MinionAttackTask.Any(g.Player1, trader, defender)), "GDB_140 trade accepted");
+        Check(trader.Zone.Type == Zone.GRAVEYARD && defender.Zone.Type == Zone.PLAY && defender.Health == 1,
+            "GDB_140 does not save a minion that died next to another one");
+        Check(survivor.AttackDamage == 10 && survivor.Health == 10 && g.State == State.RUNNING && !g.CycleBudgetExhausted,
+            "GDB_140 makes the last minion 10/10 once the other has died");
+
         // GDB_144 Lumia (after hero takes damage, becomes Immune for rest of turn)
         g = NewGame(CardClass.PALADIN, CardClass.WARRIOR);
         PutBoard(g.Player1, "GDB_144");

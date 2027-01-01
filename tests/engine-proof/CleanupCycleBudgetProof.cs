@@ -5,6 +5,9 @@ using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 using SabberStoneCore.Model.Events;
+using SabberStoneCore.Auras;
+using SabberStoneCore.Conditions;
+using SabberStoneCore.Enchants;
 using static Core2026Proof;
 
 // The death loop and the Summon Resolution Step share one cycle budget per outermost cleanup (Game.MaxCleanupCycles).
@@ -26,6 +29,7 @@ internal static class CleanupCycleBudgetProof
         NestedCleanupsShareTheBudget();
         HeroLostBeforeTheBudgetKeepsTheResult();
         FiniteCycleUnderTheBudgetResolves();
+        DeathThatNeverResolvesEndsInDraw();
         Console.WriteLine($"PASS cleanup cycle budget: summon/death loops end in a draw after {Game.MaxCleanupCycles} cycles with bounded memory; finite chains resolve in one cleanup");
     }
 
@@ -71,6 +75,22 @@ internal static class CleanupCycleBudgetProof
         Verify(g.SummonedMinions.Count == 0 && g.DeadMinions.Count == 0 && g.DeadBoardObjects.Count == 0,
             $"{name}: nothing left pending, summoned={g.SummonedMinions.Count} dead={g.DeadMinions.Count}");
         Verify(allocated < AllocationLimit, $"{name}: the stopped loop allocates under {AllocationLimit >> 20} MB, got {allocated >> 20} MB");
+    }
+
+    // An aura that heals a minion because it is dying: dead after one aura update, alive after the next, so every pass finds
+    // a death pending and none to resolve.
+    private static void DeathThatNeverResolvesEndsInDraw()
+    {
+        var g = Fixture(); var p = g.Player1;
+        var source = Summon(p, "CS2_231"); var dying = Summon(p, "CS2_182");
+        new Aura(AuraType.BOARD_EXCEPT_SOURCE, Effects.SetMaxHealth(10))
+        {
+            Condition = new SelfCondition(m => ((Minion)m).IsDead), Restless = true
+        }.Activate(source);
+        var diagnostics = Diagnostics(g);
+        dying.Damage = 7;
+        long allocated = Allocated(g.DeathProcessingAndAuraUpdate);
+        Drawn(g, diagnostics, allocated, "DeathThatNeverResolves");
     }
 
     private static void SummonDeathCycleEndsInDraw()

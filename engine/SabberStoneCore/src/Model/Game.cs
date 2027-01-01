@@ -1919,8 +1919,10 @@ namespace SabberStoneCore.Model
 		{
             using var resolution = Resolution.Enter(ResolutionKind.Cleanup);
             using var deathContext = Actions.DeathContextRules.EnterDeaths(this);
+			int spent;
 			do
 			{
+				spent = _cleanupCycles;
 				AuraUpdate();
 				SummonResolutionStep();
 				ResolveDeathPhases();
@@ -1929,7 +1931,9 @@ namespace SabberStoneCore.Model
 				AuraUpdate();
 				// Each deferred summon runs its own cleanup. An aura change can also leave new deaths.
 				Actions.Generic.ResolveDeferredSummons(this);
-			} while (!CycleBudgetExhausted && HasPendingDeaths());
+				// A pass that found no death to resolve but leaves one pending (an aura that heals only the dying) spends
+				// a cycle too, so the loop always ends.
+			} while (!CycleBudgetExhausted && HasPendingDeaths() && (_cleanupCycles != spent || SpendCleanupCycle()));
 			CardSets.Client.WildEffectHooks.OnAuraUpdate?.Invoke(this);
 		}
 
