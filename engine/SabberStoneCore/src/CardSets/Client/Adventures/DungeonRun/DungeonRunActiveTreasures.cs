@@ -138,8 +138,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
                 {
                     IPlayable stolen = opponent.HandZone[DungeonRunCards.Pick(game, opponent.HandZone.Count)];
                     opponent.HandZone.Remove(stolen);
-                    stolen.Controller = controller;
-                    stolen[GameTag.CONTROLLER] = controller.PlayerId;
+                    SwapRules.TransferController(stolen, controller);
                     Generic.AddHandPhase(controller, stolen);
                 }
             })));
@@ -206,7 +205,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DungeonRun
                 {
                     Controller owner = i < (pool.Count + 1) / 2 ? controller : opponent;
                     var p = pool[i];
-                    if (p.Controller != owner) { p.Controller = owner; p[GameTag.CONTROLLER] = owner.PlayerId; }
+                    if (p.Controller != owner) SwapRules.TransferController(p, owner);
                     owner.DeckZone.Add(p);
                 }
                 Card discount = Cards.FromId("LOOTA_820e");

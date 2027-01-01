@@ -124,8 +124,8 @@ internal static partial class NativeAdmission
             {
                 if (!state.TryGetValue(id, out var target))
                     faults.Add(new("R1", row, sourceId, id, kind + " target does not exist at entry", source.Card));
-                else if (typedRequired && target.Type is 0 or 1 or 2 or 6)
-                    faults.Add(new("R1", row, sourceId, id, kind + " target has unsupported logical CARDTYPE=" + target.Type, source.Card));
+                else if (typedRequired && (target.Type is 0 or 1 or 2 or 6 or 45 || target.Zone == 9))
+                    faults.Add(new("R1", row, sourceId, id, kind + " target has unsupported logical CARDTYPE=" + target.Type + " ZONE=" + target.Zone, source.Card));
             }
             if (segment.SubSpell?.TargetEntityIds.Count > 0)
             {
@@ -157,8 +157,10 @@ internal static partial class NativeAdmission
             }
             // Unknown FX may intentionally consume hidden cards (e.g. Vanessa's spawn-to-hand).
             // Mixed typed/untyped inference still admits unnecessary hidden targets; explicit IDs remain checked above.
-            if (inferred.Any(id => state[id].Type != 0) || requiresTyped)
-                foreach (int id in inferred.Where(id => state[id].Type == 0)) CheckTarget(id, "inferred");
+            // Cosmetic pet entities (CARDTYPE=45, ZONE=9) also lack a PlayMaker SpellCardTypeAction branch (#969).
+            static bool UnsupportedInferred(EntityState target) => target.Type is 0 or 45 || target.Zone == 9;
+            if (inferred.Any(id => !UnsupportedInferred(state[id])) || requiresTyped)
+                foreach (int id in inferred.Where(id => UnsupportedInferred(state[id]))) CheckTarget(id, "inferred");
         }
         // R7 (#118, #82, #116). A card the human drops from the hand has a local prediction (InputManager.DropHeldMinionLikeCard /
         // DropHeldSpellLikeCard add a HAND -> PLAY zone change). ZoneMgr.CheckAndIgnoreServerChangeList pairs it with the server's own

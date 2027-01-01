@@ -191,14 +191,22 @@ namespace SabberStoneCore.Actions
             card[GameTag.CONTROLLER] = receiver.PlayerId;
             foreach (var actor in card.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>())
                 actor.RebindController(receiver, refreshAuras: false);
-            if (card.ChooseOnePlayables != null)
-                foreach (var option in card.ChooseOnePlayables)
-                {
-                    option.Zone?.Remove(option);
-                    option.Controller = receiver;
-                    option[GameTag.CONTROLLER] = receiver.PlayerId;
-                    receiver.SetasideZone.Add(option);
-                }
+            TransferChooseOneOptions(card, receiver);
+        }
+
+        // Choose One sub-options live in the owner's SETASIDE zone; their CONTROLLER must follow their parent so
+        // ChoiceCardMgr.DisplaySubOptions renders them face-up and clickable when the new owner plays the card (#968).
+        internal static void TransferChooseOneOptions(IPlayable card, Controller receiver)
+        {
+            if (card?.ChooseOnePlayables == null || receiver == null) return;
+            foreach (var option in card.ChooseOnePlayables)
+            {
+                if (option == null) continue;
+                if (option.Zone != receiver.SetasideZone) option.Zone?.Remove(option);
+                option.Controller = receiver;
+                option[GameTag.CONTROLLER] = receiver.PlayerId;
+                if (option.Zone != receiver.SetasideZone) receiver.SetasideZone.Add(option);
+            }
         }
     }
 }

@@ -2310,8 +2310,7 @@ namespace SabberStoneCore.CardSets.Standard
 						g.OnRandomHappened(true);
 						int pick = g.Random.Next(2);
 						IPlayable giveaway = stack.Playables[pick];
-						giveaway.Controller = c.Opponent;
-						giveaway[GameTag.CONTROLLER] = c.Opponent.PlayerId;
+						SwapRules.TransferController(giveaway, c.Opponent);
 						Generic.AddHandPhase(c.Opponent, giveaway);
 						Generic.AddHandPhase(c, stack.Playables[(pick + 1) % 2]);
 					}),

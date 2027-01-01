@@ -4510,6 +4510,16 @@ public sealed class NativeMatch
                     packet.List.Add(marker);
                     TrackVisibility(marker);
                 }
+                if (forging)
+                {
+                    // PowerProcessor pre-applies 3070 (FORGE_REVEALED) inside DECK_ACTION; hidden opponent Forge BigCard otherwise stalls until watchdog (#979).
+                    var marker = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
+                        Entity = native.PowerStart.Source, Tag = 3070,
+                        Value = 1
+                    } };
+                    packet.List.Add(marker);
+                    TrackVisibility(marker);
+                }
 #endif
                 // Engine resets Combo at the next own turn; retail clears it when this turn ends.
                 if (native.HasTagChange && native.TagChange.Entity == HumanSeat.Id
@@ -6308,8 +6318,8 @@ public sealed class NativeMatch
         if (segment.Sub == null && start.Type == HistoryBlock.Type.POWER
             && SabberStoneCore.Kettle.PowerHistory.IsHandSpawnPower(effectCard, start.EffectIndex, start.SubOption))
             return null;
-        bool Typed(int id) => wireEntities.TryGetValue(id, out var entity) && entity.CardType is not (0 or 1 or 2 or 6)
-            && entity.Zone != (int)EngineZone.REMOVEDFROMGAME
+        bool Typed(int id) => wireEntities.TryGetValue(id, out var entity) && entity.CardType is not (0 or 1 or 2 or 6 or 45)
+            && entity.Zone != (int)EngineZone.REMOVEDFROMGAME && entity.Zone != 9
             && (segment.Sub == null || !retiring.Contains(id));
         // A card's own deck-spawn spell (SpawnToDeckSpell) targets the DECK FULL_ENTITYs it creates; those anonymous
         // targets are the spawn's own and are never an impact target, so they are not rewritten to a typed anchor (#153).
@@ -6334,7 +6344,7 @@ public sealed class NativeMatch
             int id = task.TagChange.Entity;
             if (id == sourceId || !seen.Add(id) || !wireEntities.TryGetValue(id, out var target)
                 || segment.Sub == null && target.Zone == (int)EngineZone.SETASIDE || target.CardType is 1 or 2 or 6) continue;
-            if (target.CardType == 0) untyped = true;
+            if (target.CardType == 0 || target.CardType == 45 || target.Zone == 9) untyped = true;
             else if (Typed(id)) typed.Add(id);
         }
         // Spawn-to-hand FX can animate this anchor itself. Invent one only for proven no-INVALID-exit impacts.

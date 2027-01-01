@@ -356,7 +356,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Festival
                     {
                         if (c.BoardZone.IsFull) break;
                         Generic.RemoveFromZone(c.Opponent, bot);
-                        bot.Controller = c;
+                        SwapRules.TransferController(bot, c);
                         Generic.SummonBlock(g, (Minion)bot, -1, s);
                     }
                 })
@@ -494,7 +494,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Festival
                 {
                     if (spell.Zone != c.HandZone) continue;
                     c.HandZone.Remove(spell);
-                    spell.Controller = c.Opponent;
+                    SwapRules.TransferController(spell, c.Opponent);
                     if (!c.Opponent.HandZone.IsFull) Generic.AddHandPhase(c.Opponent, spell);
                     else c.Opponent.GraveyardZone.Add(spell);
                 }

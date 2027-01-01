@@ -46,7 +46,13 @@ internal class Spell
     internal bool m_finished;
     internal PowerTaskList m_taskList;
     internal int ForceDeactivates;
+    internal string Name = "Spell";
+    internal bool HasDeathState = true;
     internal FixtureState State => m_activeStateType;
+    public override string ToString() => Name;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public virtual bool IsValidSpellTarget(Entity ent) => ent != null && !ent.Enchantment;
+    public bool HasUsableState(FixtureState state) => state != FixtureState.Death || HasDeathState;
     internal void AddFinishedCallback(Action callback) => finishedCallbacks.Add(callback);
     internal void AddStateStartedCallback(Action<Spell, FixtureState> callback) => stateStartedCallbacks.Add(callback);
     internal void RemoveStateStartedCallback(Action<Spell, FixtureState> callback) => stateStartedCallbacks.Remove(callback);
