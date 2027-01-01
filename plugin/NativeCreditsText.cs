@@ -31,58 +31,64 @@ internal static class NativeCreditsText
             "Built on SabberStone, BepInEx, and Harmony."),
         new CreditsPage("stonesmiths", "STONESMITHS",
             "Code, modes, tools, and fixes.\n\n" +
-            "KeyStarr - Creator: offline engine, plugin, launcher, ladder, Wild, Arena, AI\n" +
-            "Slayer - Dungeon Run, Monster Hunt, Classic, co-op, LoE, macOS, Wild sets, CI\n" +
-            "bubbl3 - Deck Tracker and Stats, Linux/Wine, Options, languages, Demon Hunter\n" +
-            "blamefire - The Dalaran Heist, Tombs of Terror, chapter-based run framework\n" +
-            "AyLmao - Resizable Deck Tracker, Classic glows/UI, Feats icon, backup/Sylvanas\n" +
-            "CR.OVER.9.8 & Tom - Catrina Muerte, Floop, buff thumbnails, weapon/hand fixes\n" +
-            "Mryicode - Turn-90 draw rule, retail mulligan order, hero-replacement triggers\n" +
-            "Molter - Arena NPC difficulty scaling, Classic/Underground Arena, 200-deck pool\n" +
-            "kaister1231 - Simplified Chinese save picker and Sandbox options\n" +
-            "youlingse - Persistent free/anti-scam notice in launchers and in-game Help"),
+            "KeyStarr - Creator: engine, plugin, launcher, Wild, Arena, Duels, AI\n" +
+            "Slayer - Dungeon Run, Monster Hunt, Classic, Blackrock, Duels, macOS, CI\n" +
+            "bubbl3 - Deck Tracker, Stats, Linux/Wine, Options, languages, DH\n" +
+            "Vladislove - Tracker locales, 37.0 fix, card flight, save/FPS, VFX audit\n" +
+            "AyLmao - AI wave 1, resizable tracker, Classic UI, Feats, Sylvanas\n" +
+            "blamefire - Dalaran Heist, Tombs of Terror, chapter run framework\n" +
+            "HY-Kai741 - Path of Arthas, Scholomance, Barrens, Stormwind, Nathria, Tides\n" +
+            "Mryicode - Turn-90 draw, mulligan order, hero triggers, taught spells\n" +
+            "Ruslikisss - TITANS, March of the Lich King, Badlands and minisets\n" +
+            "CR.OVER.9.8 & Tom - Catrina, Floop, buff thumbnails, weapon/hand\n" +
+            "More PRs: Wiggy (Proton/Linux, UI), evelasq3 (60 FPS, loaners), Molter (Arena),\n" +
+            "Zephyrus00 (synergy), Malekabokhatwa (Vek'lor), kaister1231 (zhCN), youlingse (notice)"),
         new CreditsPage("lorekeepers", "LOREKEEPERS",
             "Retail rules checks and Wild animation logs.\n\n" +
-            "Zephyrus00 - Retail rules across 16+ threads, 37.2 logs, 8 engine bug catches\n" +
-            "Evan - 874 scrubbed retail replays (5,578 cards) powering +56 retail animations\n" +
+            "Zephyrus00 - Retail rules across 18+ threads, 37.2/Brawl logs, video proofs\n" +
+            "Evan - 874 scrubbed retail replays (5,578 cards) powering +56 animations\n" +
+            "Vladislove - 591 HSReplay diff (923 missing effects across 699 cards, #746)\n" +
             "Zercrow - 6 build 37.2 Wild log drops, 7 rules verified, 26 card animations\n" +
-            "krushkavodu - Build 37.2 Acolyte of Infinity logs and Azalina empty-deck proof"),
+            "krushkavodu - Build 37.2 Acolyte of Infinity logs and Azalina proof"),
         new CreditsPage("bugbanes", "BUGBANES",
             "Bug reports, logs, and playtesting.\n\n" +
-            "SteamPoweredBot (36) - Rafaam portal, Watfin, -1 HP heal, Aldrachi fatigue heal\n" +
-            "From Lions (23) - Lethal-blow lag, Classic crashes, Sylvanas AoE, Phone rewards\n" +
-            "tsukii (22) - Jin'zo + Barnes softlock, Cultist S'thara, Renounce Darkness\n" +
-            "krushkavodu (21) - Dungeon Run heroes, Jaraxxus/Murmuring freezes, Deathwing\n" +
-            "Blaidd (11) - Death Knight turn-end locks, Amirdrassil, Dormant Rush\n" +
-            "Zephyrus00 (9) - Wild Legacy cards, Morchie Rewind, Stormbrewer, Arena groups\n" +
-            "johnny tightlips (8) - Dungeon Run secrets, C'Thun, Legend card back, Fatespinner\n" +
-            "yakikorosu (7) - Time Warp and Forefather softlocks, Classic in Wild, tooltips\n" +
-            "voodoodeer (6) - Missing animations thread, Wild cards in Standard\n\n" +
-            "Also helped test: wegg, xiebian, stevenc, fiambre, Zercrow, Queen Chrysalis,\n" +
-            "Bergium, Arn, bodelaier, Circular, Sheikah, Flandre, TheBathMan"),
+            "SteamPoweredBot (38) - Rafaam portal, Watfin, -1 HP heal, C'Thun handbuff\n" +
+            "krushkavodu (38) - Dungeon heroes, Betrug, Sargeras, Tamsin, N'Zoth, logs\n" +
+            "tsukii (24) - Jin'zo + Barnes, S'thara, LoE Reno HP, Origin Stone\n" +
+            "From Lions (24) - Lethal lag, Classic crashes, Sylvanas AoE, Phone rewards\n" +
+            "TheBathMan (18) - Titan pips, Vol'jin, Zzeraku, Kil'jaeden, Starships, VFX\n" +
+            "Blaidd (11) - DK turn-end locks, Amirdrassil, Dormant Rush\n" +
+            "wegg (11) - Reno glow, Corrupted Awakening\n" +
+            "Zephyrus00 (10) - Wild Legacy, Morchie Rewind, Stormbrewer, outdated Wild\n" +
+            "johnny tightlips (9) - Dungeon secrets, C'Thun, Legend back, Fatespinner\n\n" +
+            "Also: fiambre (8), yakikorosu (7), voodoodeer (6), Queen Chrysalis (6),\n" +
+            "Zercrow (5), xiebian, Sheikah, Kingleo, Decoy13, Jennifer, stevenc, Arn, Bergium, Circular, bodelaier, Flandre"),
         new CreditsPage("hearthkeepers", "HEARTHKEEPERS",
             "Player support and bug triage.\n\n" +
-            "Zephyrus00 - 19 bug threads triaged, card IDs, retail vs. mod rule checks\n" +
-            "krushkavodu - Live tech support, EaseUS fix, 37.2.0 help, starter deck tips\n" +
+            "Zephyrus00 - 19+ bug threads triaged, card IDs, retail vs. mod checks\n" +
+            "krushkavodu - Live support, EaseUS/Malwarebytes help, 37.2.0, starter decks\n" +
             "bubbl3 - Firewall, VPN, and antivirus help, plus fixes on 9 bug threads\n" +
-            "Slayer - Android/GameNative GPU driver guide, engine Q&A, quick bug fixes\n" +
+            "Slayer - Android/GameNative GPU guide, Steam Deck help, engine Q&A, PRs\n" +
             "Zercrow - General Q&A, log scrubber help, match freeze repros\n" +
             "Grayenjoyer50 - Steam Deck installs, error logs, log scrubber help\n" +
-            "Cristian-Lucian - Steam Link touch setup, 37.2.0 recovery, save backups"),
+            "Cristian-Lucian - Steam Link touch setup, 37.2.0 recovery, save backups\n" +
+            "From Lions - GameNative/AYN Thor guide, handheld sizing, Arena feedback"),
         new CreditsPage("dreamweavers", "DREAMWEAVERS",
             "Ideas that shaped SoloStone.\n\n" +
             "Grayenjoyer50 - Crowdsourced Wild animation logs, offline HSReplay scrubber\n" +
             "Fanny Chmelar - Classic mode (2014 Hearthstone)\n" +
-            "Jennifer - Wave-by-wave Wild rollout (2,332 cards across 14 expansions)\n" +
+            "Jennifer - Wave-by-wave Wild rollout (29 expansions, 5,000+ cards), logo\n" +
             "mallery - Experimental custom cards collab (Kael'thas)\n" +
             "LetGaming - Selectable NPC difficulty tiers\n" +
-            "From Lions - Random post-game drops, Phone tracker side, Arena wheel and skip\n\n" +
-            "More ideas: tsukii (Ranked chest), Blaidd (AI concedes), fiambre (tracker UI),\n" +
+            "From Lions - Random post-game drops, Phone tracker side, Arena wheel/skip\n\n" +
+            "More ideas: tsukii (Ranked chest), Blaidd (AI concedes), fiambre (tracker),\n" +
             "xiebian (deck export), Liukupukki (multi-pack), Sheikah (Arena), Slayer (concede)"),
         new CreditsPage("modmancers", "MODMANCERS",
-            "Community mods, custom campaigns, and standalone experiences.\n\n" +
-            "Lucho - ChronoClash: enhanced Dungeon Run roguelike with 11 classes, 250+ bosses,\n" +
-            "branching map, 160+ custom relics, 4,600+ card smart draft, 33 Hero Powers, Ascension")
+            "Community mods, plugins, and standalone experiences.\n\n" +
+            "Lucho - ChronoClash: Dungeon Run roguelike with 11 classes, 250+ bosses,\n" +
+            "branching map, 160+ relics, 4,600+ card smart draft, 33 HPs, Ascension\n" +
+            "justincasen1 - SoloStoneCardInfo: right-click card-info overlay plugin\n" +
+            "salvadorbastard - Source-only native Android port prototype (build notes)")
     };
 
     internal static int PageCount => Pages.Length;

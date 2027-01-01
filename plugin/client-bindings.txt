@@ -389,6 +389,7 @@ F	Assembly-CSharp	CardEffect	m_owner	*
 F	Assembly-CSharp	CardEffect	m_spell	*
 F	Assembly-CSharp	CardEffect	m_spellPath	*
 F	Assembly-CSharp	CardEffectDef	m_SpellPath	System.String
+F	Assembly-CSharp	CardInfoPane	m_flavorText	*
 F	Assembly-CSharp	CardListPopup	m_info	*
 F	Assembly-CSharp	CardListPopup	m_okayButton	UIBButton
 F	Assembly-CSharp	CardListPopup+Info	m_callbackOnHide	DialogBase+HideCallback
@@ -463,6 +464,8 @@ F	Assembly-CSharp	CollectionManager+TemplateDeck	m_rune3	PegasusShared.RuneType
 F	Assembly-CSharp	CollectionManager+TemplateDeck	m_sideboardCardIds	Blizzard.T5.Core.Map`2<System.String,System.Collections.Generic.List`1<System.String>>
 F	Assembly-CSharp	CollectionManager+TemplateDeck	m_sortOrder	System.Int32
 F	Assembly-CSharp	CollectionManager+TemplateDeck	m_title	System.String
+F	Assembly-CSharp	CraftingManager	m_cardInfoPane	*
+F	Assembly-CSharp	CraftingManager	m_craftingUI	CraftingUI
 F	Assembly-CSharp	CraftingManager	m_pendingClientTransaction	*
 F	Assembly-CSharp	CraftingManager	m_pendingServerTransaction	*
 F	Assembly-CSharp	CraftingPendingTransaction	CardID	System.String
@@ -1376,6 +1379,7 @@ M	Assembly-CSharp	CardDef	GetPortraitTexturePath	System.String(TAG_PREMIUM,Syste
 M	Assembly-CSharp	CardEffect	GetSpell	(System.Boolean)
 M	Assembly-CSharp	CardHeroDbfRecord	get_Description	DbfLocValue()
 M	Assembly-CSharp	CardInfoPane	UpdateContent	()
+M	Assembly-CSharp	CardInfoPane	UpdateContent	*
 M	Assembly-CSharp	CardRewardData	get_CardID	System.String()
 M	Assembly-CSharp	CardRewardData	get_Count	System.Int32()
 M	Assembly-CSharp	CardRewardData	get_Premium	TAG_PREMIUM()
@@ -1621,6 +1625,7 @@ M	Assembly-CSharp	CosmeticCoinManager	Get	*
 M	Assembly-CSharp	CosmeticCoinManager	RequestSetFavoriteCosmeticCoin	(System.Int32,System.Boolean)
 M	Assembly-CSharp	CosmeticCoinManager	RequestSetFavoriteCosmeticCoin	*
 M	Assembly-CSharp	CraftingButton	DisableButton	System.Void(System.String)
+M	Assembly-CSharp	CraftingButton	GetCraftingState	CraftingButton+CraftingState()
 M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM) | M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,EntityDef) | M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,System.Int32,EntityDef)
 M	Assembly-CSharp	CraftingManager	CancelCraftMode	System.Boolean()
@@ -1699,12 +1704,15 @@ M	Assembly-CSharp	DeckOptionsMenu	ShowConvertButton	()
 M	Assembly-CSharp	DeckOptionsMenu	ShowConvertButton	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	Awake	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	Deselect	()
+M	Assembly-CSharp	DeckPickerTrayDisplay	Get	DeckPickerTrayDisplay()
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetFormatPickerEvent	()
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetLastChosenDeckId	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetSelectedCollectionDeck	CollectionDeck()
 M	Assembly-CSharp	DeckPickerTrayDisplay	NavigateToCollectionManager	()
 M	Assembly-CSharp	DeckPickerTrayDisplay	NavigateToCollectionManager	*
+M	Assembly-CSharp	DeckPickerTrayDisplay	OnDestroy	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	OnFormatTypePickerPopupEvent	(System.String)
+M	Assembly-CSharp	DeckPickerTrayDisplay	OnNavigateBack	System.Boolean()
 M	Assembly-CSharp	DeckPickerTrayDisplay	OverridePlayButtonCallback	System.Void(UIEvent+Handler)
 M	Assembly-CSharp	DeckPickerTrayDisplay	SetReplayableTutorialActive	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	SetupDeckPages	*
@@ -2119,7 +2127,6 @@ M	Assembly-CSharp	GameState	WasRestartRequested	System.Boolean()
 M	Assembly-CSharp	GameStrings	Format	System.String(System.String,System.Object[])
 M	Assembly-CSharp	GameStrings	Get	System.String(System.String)
 M	Assembly-CSharp	GameUtils	GetAllCollectibleCardIds	*
-M	Assembly-CSharp	GameUtils	GetAllCollectibleCardIds	System.Collections.Generic.List`1<System.String>()
 M	Assembly-CSharp	GameUtils	GetAllWildPlayableSets	TAG_CARD_SET[]()
 M	Assembly-CSharp	GameUtils	GetCardHeroRecordForCardId	CardHeroDbfRecord(System.Int32)
 M	Assembly-CSharp	GameUtils	GetCardSetFormat	PegasusShared.FormatType(TAG_CARD_SET)
@@ -2128,6 +2135,8 @@ M	Assembly-CSharp	GameUtils	GetCardTagValue	(System.String,GAME_TAG)
 M	Assembly-CSharp	GameUtils	GetCardTagValue	*
 M	Assembly-CSharp	GameUtils	GetCardTagValue	System.Int32(System.String,GAME_TAG)
 M	Assembly-CSharp	GameUtils	GetFakePackCount	*
+M	Assembly-CSharp	GameUtils	GetHeroPowerCardIdFromHero	(System.String)
+M	Assembly-CSharp	GameUtils	GetHeroPowerCardIdFromHero	*
 M	Assembly-CSharp	GameUtils	GetHeroPowerCardIdFromHero	System.String(System.String)
 M	Assembly-CSharp	GameUtils	GetStandardSets	TAG_CARD_SET[]()
 M	Assembly-CSharp	GameUtils	HasUnlockedClass	System.Boolean(TAG_CLASS)
@@ -4374,6 +4383,7 @@ T	Assembly-CSharp	CornerReplacementPosition
 T	Assembly-CSharp	CosmeticCoinDbfRecord		
 T	Assembly-CSharp	CosmeticCoinManager		
 T	Assembly-CSharp	CraftingButton		
+T	Assembly-CSharp	CraftingButton+CraftingState		
 T	Assembly-CSharp	CraftingManager		
 T	Assembly-CSharp	CraftingManager+CanCraftCardResult		
 T	Assembly-CSharp	CraftingPendingTransaction		
@@ -5138,6 +5148,7 @@ V	Assembly-CSharp	CornerReplacementPosition	BOTTOM_LEFT	2
 V	Assembly-CSharp	CornerReplacementPosition	BOTTOM_RIGHT	3
 V	Assembly-CSharp	CornerReplacementPosition	TOP_LEFT	0
 V	Assembly-CSharp	CornerReplacementPosition	TOP_RIGHT	1
+V	Assembly-CSharp	CraftingButton+CraftingState	Disabled	0
 V	Assembly-CSharp	CraftingManager+CanCraftCardResult	NotCraftable	9
 V	Assembly-CSharp	CurrencyType	DUST	2
 V	Assembly-CSharp	CurrencyType	GOLD	1

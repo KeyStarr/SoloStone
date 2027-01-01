@@ -196,8 +196,9 @@ internal static class NativeDuelsLobbyUI
             if (UniversalInputManager.UsePhoneUI && !phoneFitted && phoneFitRetries < 20)
             {
                 phoneFitRetries++;
-                if (NativeDuelsVaultUI.FitPopupToScreen(widget.gameObject, 0.94f, 0.88f, out Rect fitted))
+                if (NativeDuelsVaultUI.FitPopupToScreen(widget.gameObject, 0.97f, 0.96f, out Rect fitted))
                 {
+                    AdaptPhoneLobbyControls(widget.gameObject);
                     phoneFitted = true;
                     log?.LogInfo("DUELS lobby phone layout rect=" + fitted.width.ToString("0") + "x" + fitted.height.ToString("0")
                         + " at (" + fitted.x.ToString("0") + "," + fitted.y.ToString("0") + ")");
@@ -252,6 +253,109 @@ internal static class NativeDuelsLobbyUI
         try { UIContext.GetRoot()?.DismissPopup(widget.gameObject); } catch { }
         try { widget.gameObject.SetActive(false); UnityEngine.Object.Destroy(widget.gameObject); } catch { }
         widget = null;
+    }
+
+    private static Bounds ButtonVisualOrColliderBounds(GameObject root)
+    {
+        if (root == null) return default(Bounds);
+        bool any = false;
+        var b = new Bounds();
+        foreach (Collider c in root.GetComponentsInChildren<Collider>(false))
+        {
+            if (c == null || !c.enabled || c.bounds.size.sqrMagnitude < 1e-6f) continue;
+            if (!any) { b = c.bounds; any = true; } else b.Encapsulate(c.bounds);
+        }
+        return any ? b : NativeDuelsVaultUI.VisibleBounds(root);
+    }
+
+    private static void AdaptPhoneLobbyControls(GameObject root)
+    {
+        Camera cam = NativeUiTree.CameraOf(root);
+        if (cam == null) return;
+        float k = Screen.height / 1080f;
+        float margin = 10f * k;
+        float gap = 6f * k;
+        Transform play = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == "Button_Play");
+        Transform back = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t != null && t.name == "Button_Back");
+
+        Vector2 ClampCenter(Vector2 center, Rect sizeRect) => new Vector2(
+            Mathf.Clamp(center.x, margin + sizeRect.width * 0.5f, Mathf.Max(margin + sizeRect.width * 0.5f, Screen.width - margin - sizeRect.width * 0.5f)),
+            Mathf.Clamp(center.y, margin + sizeRect.height * 0.5f, Mathf.Max(margin + sizeRect.height * 0.5f, Screen.height - margin - sizeRect.height * 0.5f)));
+
+        Rect playRect = Rect.zero;
+        if (play != null)
+        {
+            Bounds pb0 = ButtonVisualOrColliderBounds(play.gameObject);
+            if (pb0.size.sqrMagnitude > 1e-6f)
+            {
+                Rect r0 = NativeDuelsVaultUI.ScreenRect(cam, pb0);
+                play.localScale *= 1.08f;
+                Bounds pb1 = ButtonVisualOrColliderBounds(play.gameObject);
+                Rect r1 = NativeDuelsVaultUI.ScreenRect(cam, pb1);
+                Vector2 desiredPlay = ClampCenter(new Vector2(r0.center.x, r0.center.y + 44f * k), r1);
+                NativeDuelsVaultUI.MoveTo(cam, play, pb1.center, desiredPlay);
+                playRect = NativeDuelsVaultUI.ScreenRect(cam, ButtonVisualOrColliderBounds(play.gameObject));
+            }
+        }
+        if (back != null)
+        {
+            Bounds bb0 = NativeDuelsVaultUI.VisibleBounds(back.gameObject);
+            if (bb0.size.sqrMagnitude > 1e-6f)
+            {
+                Rect r0 = NativeDuelsVaultUI.ScreenRect(cam, bb0);
+                Vector3 baseScale = back.localScale;
+                Vector3 basePos = back.position;
+                bool placed = false;
+                foreach (float scaleFactor in new[] { 1.50f, 1.38f, 1.26f, 1.15f, 1.0f })
+                {
+                    back.localScale = baseScale * scaleFactor;
+                    back.position = basePos;
+                    Bounds bb1 = NativeDuelsVaultUI.VisibleBounds(back.gameObject);
+                    Rect r1 = NativeDuelsVaultUI.ScreenRect(cam, bb1);
+                    float desiredY = playRect.width > 1f
+                        ? Mathf.Min(r0.center.y, playRect.yMin - gap - r1.height * 0.5f)
+                        : r0.center.y;
+                    Vector2 target = ClampCenter(new Vector2(r0.center.x, desiredY), r1);
+                    Rect candidate = new Rect(target.x - r1.width * 0.5f, target.y - r1.height * 0.5f, r1.width, r1.height);
+                    Rect paddedPlay = playRect.width > 1f
+                        ? Rect.MinMaxRect(playRect.xMin, playRect.yMin - gap, playRect.xMax, playRect.yMax)
+                        : Rect.zero;
+                    if (playRect.width <= 1f || !candidate.Overlaps(paddedPlay))
+                    {
+                        NativeDuelsVaultUI.MoveTo(cam, back, bb1.center, target);
+                        placed = true;
+                        break;
+                    }
+                }
+                if (!placed)
+                {
+                    back.localScale = baseScale;
+                    back.position = basePos;
+                }
+            }
+        }
+
+        // Scale up the desktop-sized top "Duels" title and bottom Season subtitle for handheld readability.
+        if (UberTextType != null)
+        {
+            PropertyInfo textProp = AccessTools.Property(UberTextType, "Text");
+            foreach (Component ut in root.GetComponentsInChildren(UberTextType, true))
+            {
+                if (ut == null) continue;
+                string name = ut.gameObject.name;
+                string txt = textProp?.GetValue(ut, null) as string;
+                if (name == "HeaderLabel")
+                {
+                    ut.transform.localScale *= 1.45f;
+                }
+                else if (name.IndexOf("TimeRemaining", StringComparison.OrdinalIgnoreCase) >= 0
+                    || name.IndexOf("Season", StringComparison.OrdinalIgnoreCase) >= 0
+                    || (!string.IsNullOrEmpty(txt) && txt.IndexOf("Season ", StringComparison.OrdinalIgnoreCase) >= 0))
+                {
+                    ut.transform.localScale *= 1.42f;
+                }
+            }
+        }
     }
 
     private static void WirePlayButton(GameObject root)

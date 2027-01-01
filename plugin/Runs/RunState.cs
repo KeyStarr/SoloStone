@@ -75,6 +75,7 @@ public sealed class RunState
     public List<string> Defeated = new List<string>();
     public int BossesDefeated;
     public int Losses;
+    public int WinsAfterSecondLoss;
     public string NextBoss, LostTo;
     // Rewards still to offer after the last win (the current offer is not in it).
     public List<RunRewardKind> PendingRewards = new List<RunRewardKind>();
@@ -105,7 +106,7 @@ public sealed class RunState
         CompletedTavernIds = this.CompletedTavernIds.ToList(),
         BossesFought = BossesFought.ToList(), Defeated = Defeated.ToList(),
         ChosenBuckets = ChosenBuckets.ToList(),
-        BossesDefeated = BossesDefeated, Losses = Losses, NextBoss = NextBoss, LostTo = LostTo,
+        BossesDefeated = BossesDefeated, Losses = Losses, WinsAfterSecondLoss = WinsAfterSecondLoss, NextBoss = NextBoss, LostTo = LostTo,
         PendingRewards = PendingRewards.ToList(),
         Offer = Offer?.Clone(), RunEndSeen = RunEndSeen, DebugRun = DebugRun, HadTie = HadTie, Heroic = Heroic,
         StartedUnixSeconds = StartedUnixSeconds, CompletedSeconds = CompletedSeconds,

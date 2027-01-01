@@ -263,24 +263,50 @@ internal static class NativeDuelsVaultUI
                 return;
             }
 
-            float targetVaultHeight = (phone ? 530f : 430f) * k;
-            float targetLivesHeight = (phone ? 112f : 89f) * k;
+            float targetVaultHeight = (phone ? 560f : 430f) * k;
+            float targetLivesHeight = (phone ? 118f : 89f) * k;
             vaultWidget.transform.localScale *= targetVaultHeight / vault0.height;
             livesWidget.transform.localScale *= targetLivesHeight / lives0.height;
 
-            Vector2 vaultCenter = phone ? at(960f, 405f) : at(790f, 342f) + delta;
-            Vector2 livesCenter = phone ? at(990f, 765f) : at(795f, 603f) + delta;
-            Vector2 labelCenter = phone ? at(835f, 770f) : at(677f, 608f) + delta;
+            Vector2 vaultCenter = phone ? at(955f, 438f) : at(790f, 342f) + delta;
+            Vector2 livesCenter = phone ? at(960f, 782f) : at(795f, 603f) + delta;
+            Vector2 labelCenter = phone ? at(832f, 787f) : at(677f, 608f) + delta;
 
             vb = vaultFace == null ? VisibleBounds(vaultWidget.gameObject) : vaultFace.bounds;
             MoveTo(cam, vaultWidget.transform, vb.center, vaultCenter);
             vb = vaultFace == null ? VisibleBounds(vaultWidget.gameObject) : vaultFace.bounds;
+            if (phone && activePlayButton != null)
+            {
+                Rect playRect = ScreenRect(cam, VisibleBounds(activePlayButton));
+                Rect scaledVault = ScreenRect(cam, vb);
+                float rightLimit = playRect.xMin - 8f * k;
+                if (playRect.width > 1f && scaledVault.width > 1f && scaledVault.xMax > rightLimit)
+                {
+                    float leftLimit = 24f * k;
+                    float availHalfW = rightLimit - vaultCenter.x;
+                    float maxSpan = rightLimit - leftLimit;
+                    float targetCenterX = vaultCenter.x;
+                    float shrink = 1f;
+                    if (availHalfW > 1f)
+                        shrink = Mathf.Clamp(availHalfW / (scaledVault.width * 0.5f), 0.45f, 1f);
+                    if (scaledVault.width * shrink > maxSpan && maxSpan > 1f)
+                        shrink = Mathf.Clamp(maxSpan / scaledVault.width, 0.35f, shrink);
+                    if (shrink < 0.999f)
+                        vaultWidget.transform.localScale *= shrink;
+                    vb = vaultFace == null ? VisibleBounds(vaultWidget.gameObject) : vaultFace.bounds;
+                    Rect afterScale = ScreenRect(cam, vb);
+                    if (targetCenterX + afterScale.width * 0.5f > rightLimit)
+                        targetCenterX = Mathf.Max(leftLimit + afterScale.width * 0.5f, rightLimit - afterScale.width * 0.5f);
+                    MoveTo(cam, vaultWidget.transform, vb.center, new Vector2(targetCenterX, vaultCenter.y));
+                    vb = vaultFace == null ? VisibleBounds(vaultWidget.gameObject) : vaultFace.bounds;
+                }
+            }
 
             lb = VisibleBounds(livesWidget.gameObject);
             MoveTo(cam, livesWidget.transform, lb.center, livesCenter);
 
             lb = VisibleBounds(livesWidget.gameObject);
-            ShowLivesLabel(cam, lb.center - cam.transform.forward * 0.5f, labelCenter, phone ? 1.2f : 1f);
+            ShowLivesLabel(cam, lb.center - cam.transform.forward * 0.5f, labelCenter, phone ? 0.92f : 1f);
 
             vaultWidget.Show();
             livesWidget.Show();
@@ -390,16 +416,17 @@ internal static class NativeDuelsVaultUI
                     Mathf.Clamp(center.x, margin + halfW, Mathf.Max(margin + halfW, Screen.width - margin - halfW)),
                     Mathf.Clamp(center.y, margin + halfH, Mathf.Max(margin + halfH, Screen.height - margin - halfH)));
 
-                Vector2 preferred = at(1545f, 340f) + delta;
-                float minX = hasVault ? vaultRect.xMax + 24f * k + halfW : preferred.x;
-                float maxX = Screen.width - 52f * k - halfW;
+                // Anchor horizontally over the Play wheel and flush with the Vault's top edge.
+                Vector2 fallbackPos = at(1545f, 215f) + delta;
+                Vector2 preferred = new Vector2(
+                    hasPlay ? playRect.center.x : fallbackPos.x,
+                    hasVault ? vaultRect.yMax - vaultRect.height * 0.04f - halfH : fallbackPos.y);
+                float minX = hasVault ? vaultRect.xMax + 18f * k + halfW : preferred.x;
+                float maxX = Screen.width - 28f * k - halfW;
                 if (minX <= maxX) preferred.x = Mathf.Clamp(preferred.x, minX, maxX);
-                if (hasPlay)
-                {
-                    float minY = playRect.yMax + 24f * k + halfH;
-                    float maxY = Screen.height - 110f * k - halfH;
-                    if (minY <= maxY) preferred.y = Mathf.Clamp(preferred.y, minY, maxY);
-                }
+                float minY = hasPlay ? playRect.yMax + 24f * k + halfH : margin + halfH;
+                float maxY = Screen.height - 135f * k - halfH;
+                if (minY <= maxY) preferred.y = Mathf.Clamp(preferred.y, minY, maxY);
 
                 Vector2[] candidates = {
                     preferred,
@@ -626,13 +653,42 @@ internal static class NativeDuelsVaultUI
         what.position += cam.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth)) - current;
     }
 
+    private static bool IsOverlayBackdrop(Transform target, Transform stop)
+    {
+        for (Transform cur = target; cur != null && cur != stop; cur = cur.parent)
+        {
+            string n = cur.name;
+            if (n.IndexOf("scrim", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("dimmed", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("clickcatcher", StringComparison.OrdinalIgnoreCase) >= 0
+                || n.IndexOf("blocker", StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+        }
+        return false;
+    }
+
+    internal static Bounds VisiblePopupBounds(GameObject root)
+    {
+        bool any = false;
+        var b = new Bounds();
+        if (root == null) return b;
+        Transform rootTransform = root.transform;
+        foreach (Renderer r in root.GetComponentsInChildren<Renderer>(false))
+        {
+            if (!r.enabled || r.GetType().Name.Contains("Particle") || r.GetType().Name.Contains("Trail")) continue;
+            if (r.bounds.size.sqrMagnitude < 1e-6f || IsOverlayBackdrop(r.transform, rootTransform)) continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        return any ? b : VisibleBounds(root);
+    }
+
     internal static bool FitPopupToScreen(GameObject root, float widthShare, float heightShare, out Rect afterRect)
     {
         afterRect = default(Rect);
         if (root == null) return false;
         Camera cam = NativeUiTree.CameraOf(root);
         if (cam == null) return false;
-        Bounds b = VisibleBounds(root);
+        Bounds b = VisiblePopupBounds(root);
         if (b.size.sqrMagnitude < 1e-6f) return false;
         Rect rect = ScreenRect(cam, b);
         if (rect.width <= 1f || rect.height <= 1f) return false;
@@ -640,9 +696,9 @@ internal static class NativeDuelsVaultUI
             Mathf.Min((Screen.height * heightShare) / rect.height, (Screen.width * widthShare) / rect.width),
             0.5f, 4.0f);
         root.transform.localScale *= scale;
-        b = VisibleBounds(root);
+        b = VisiblePopupBounds(root);
         MoveTo(cam, root.transform, b.center, new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
-        afterRect = ScreenRect(cam, VisibleBounds(root));
+        afterRect = ScreenRect(cam, VisiblePopupBounds(root));
         return true;
     }
 }

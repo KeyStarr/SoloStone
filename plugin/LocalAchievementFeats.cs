@@ -145,7 +145,9 @@ internal static class LocalAchievementFeatTable
             new Subcategory("solo-brawls", "Solo Brawls", "GRYPHON",
                 SoloBrawlAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()),
             new Subcategory("couch-coop", "Couch Co-op", "GRYPHON",
-                CoopAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()))
+                CoopAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()),
+            new Subcategory("duels", "Duels", "DUELS",
+                DuelsAchievements.Feats().Select(feat => R(feat.Id, feat.Points, feat.Condition)).ToArray()))
     };
 }
 
@@ -268,6 +270,11 @@ internal sealed class LocalAchievementFeats
                 if (row.Unclaimed) unclaimed.Add(row.Id);
             }
             foreach (var row in profile.CoopFeatUnlocks.Where(feat => !LocalProfile.RunFeatHidden(feat.Id)))
+            {
+                unlocks.Add(row.Id, row.UnlockedUtc);
+                if (row.Unclaimed) unclaimed.Add(row.Id);
+            }
+            foreach (var row in profile.DuelsFeatUnlocks.Where(feat => !LocalProfile.RunFeatHidden(feat.Id)))
             {
                 unlocks.Add(row.Id, row.UnlockedUtc);
                 if (row.Unclaimed) unclaimed.Add(row.Id);
@@ -547,6 +554,10 @@ internal sealed class LocalAchievementFeats
             case TombsOfTerrorAchievements.AllHeroes: return TombsOfTerrorAchievements.Explorers.Length;
             case TombsOfTerrorAchievements.HeroicAllChapters: return TombsOfTerrorAchievements.PlagueLords.Length;
             case TombsOfTerrorAchievements.ThreeClears: return 3;
+            case DuelsAchievements.AllFaculty: return DuelsAchievements.Heroes.Length;
+            case DuelsAchievements.TripleMajor: return DuelsAchievements.TripleMajorHeroPowersRequired;
+            case DuelsAchievements.LastChance: return DuelsAchievements.WinsAfterSecondLossRequired;
+            case DuelsAchievements.DeansList: return DuelsAchievements.DeansListRatingRequired;
             default: return 1;
         }
     }
@@ -559,6 +570,7 @@ internal sealed class LocalAchievementFeats
         var dalaranHeroic = runs?.FirstOrDefault(slot => slot.Definition == DalaranHeistAchievements.Mode && slot.Difficulty == RunDifficulty.Heroic);
         var tombsNormal = runs?.FirstOrDefault(slot => slot.Definition == TombsOfTerrorAchievements.Mode && slot.Difficulty == RunDifficulty.Normal);
         var tombsHeroic = runs?.FirstOrDefault(slot => slot.Definition == TombsOfTerrorAchievements.Mode && slot.Difficulty == RunDifficulty.Heroic);
+        var duels = runs?.FirstOrDefault(slot => slot.Definition == DuelsAchievements.Mode);
         switch (id)
         {
             case "a-hundred-good-games": return career.EligibleWins;
@@ -597,6 +609,15 @@ internal sealed class LocalAchievementFeats
                 return TombsOfTerrorAchievements.PlagueLords.Count(lord => LocalProfile.ChapterClearedNonDebug(tombsHeroic, lord.ChapterId));
             case TombsOfTerrorAchievements.ThreeClears:
                 return TombsOfTerrorAchievements.Explorers.Max(explorer => LocalProfile.TombsExplorerClears(tombsNormal, tombsHeroic, explorer.HeroId));
+            case DuelsAchievements.AllFaculty:
+                return DuelsAchievements.Heroes.Count(hero => unlocks.ContainsKey(DuelsAchievements.HeroFeat(hero.Slug)));
+            case DuelsAchievements.TripleMajor:
+                return duels == null ? 0 : DuelsAchievements.Heroes.Max(hero => DuelsAchievements.DistinctHeroPowerWins(duels, hero.HeroSkin));
+            case DuelsAchievements.LastChance:
+                return duels?.Run != null && !duels.Run.DebugRun && duels.Run.Status == "Active"
+                    ? Math.Max(0, duels.Run.WinsAfterSecondLoss) : 0;
+            case DuelsAchievements.DeansList:
+                return duels == null ? 0 : Math.Max(0, Math.Max(duels.CasualRating, duels.PaidRating));
             // made-to-measure is a per-match condition (ten crafted cards in the winning deck): a 0/1 bar, not an owned count.
             default: return 0;
         }
@@ -628,6 +649,8 @@ internal sealed class LocalAchievementFeats
             return "Completed Tombs of Terror chapters count. Debug scenarios do not count.";
         if (CoopAchievements.IsFeat(id))
             return "Completed Couch Co-op matches count. Debug scenarios do not count.";
+        if (DuelsAchievements.IsFeat(id))
+            return "Wizard Duels matches count. Heroic-only feats require Heroic Duels. Debug runs do not count.";
         if (SoloBrawlAchievements.IsFeat(id))
             return "Completed Solo Brawl runs count. Debug scenarios do not count.";
         if (id == "the-complete-works")

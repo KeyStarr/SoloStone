@@ -617,7 +617,7 @@ public sealed partial class LocalProfile
     internal RunState ResolveRunFight(RunEngine engine, string fightId, RunFightResult result, out RunFightXp xp,
         IReadOnlyList<string> deckAdditions = null, IReadOnlyList<string> passiveRemovals = null, bool conceded = false, bool debugFight = false,
         int? remainingBossHealth = null, IReadOnlyList<RunDeckEdit> edits = null,
-        IReadOnlyDictionary<string, long> counterDeltas = null)
+        IReadOnlyDictionary<string, long> counterDeltas = null, LocalDuelsFightFacts duelsFacts = null)
     {
         var settled = CommitChange(next =>
         {
@@ -731,7 +731,18 @@ public sealed partial class LocalProfile
             }
             slot.FightId = null;
             slot.Run = ToRecord(state);
-            if (state.Status == RunStatus.Won && !state.DebugRun)
+            if (slot.Definition == DuelsAchievements.Mode && result == RunFightResult.Won && !state.DebugRun)
+            {
+                if (!string.IsNullOrEmpty(state.Hero) && !string.IsNullOrEmpty(state.HeroPower))
+                {
+                    string hpKey = DuelsAchievements.HeroPowerCounterKey(state.HeroPower);
+                    var existingHp = slot.Counters.FirstOrDefault(row => row.HeroId == state.Hero && row.CounterId == hpKey);
+                    if (existingHp == null || existingHp.Value - existingHp.DebugValue <= 0)
+                        AddRunCounter(slot, state.Hero, hpKey, 1, debug: false);
+                }
+                GrantDuelsFeats(next, UnclaimedDuelsFeats(next, slot, duelsFacts));
+            }
+            else if (state.Status == RunStatus.Won && !state.DebugRun)
                 GrantRunFeats(next, slot);
             if (state.Status != RunStatus.Active) PayRunReward(next, slot, state, engine.Definition);
             // Commit grants Core and class rewards from this updated snapshot before saving it.
@@ -886,10 +897,22 @@ public sealed partial class LocalProfile
         return new RunFightXp(xpHero ?? hero, classBefore, progress?.Xp ?? 0, pet?.Pet, petBefore, pet?.Xp ?? 0);
     }
 
-    internal RunState ChooseRunReward(RunEngine engine, int index) => ChangeRun(engine, state =>
+    internal RunState ChooseRunReward(RunEngine engine, int index) => CommitChange(next =>
     {
+        LocalRunSlot slot = Slot(next, engine.Definition, false, engine.Difficulty);
+        if (slot?.FightId != null || slot?.BonusFightId != null) throw new InvalidOperationException("A run fight is under way.");
+        RunState state = Usable(engine.Definition, slot);
+        if (state == null) throw new InvalidOperationException("No run of " + engine.Definition.Id + ".");
+        bool hadQuelDelar = slot.Definition == DuelsAchievements.Mode
+            && state.Deck.Contains(DuelsAchievements.ForgedQuelDelar);
+        state.UnlockedTreasures = slot.UnlockedTreasures.ToList();
         engine.Choose(state, index);
         MarkDebugRun(engine, state);
+        slot.Run = ToRecord(state);
+        if (slot.Definition == DuelsAchievements.Mode && !state.DebugRun && !hadQuelDelar
+            && state.Deck.Contains(DuelsAchievements.ForgedQuelDelar))
+            GrantDuelsFeats(next, UnclaimedDuelsFeats(next, slot));
+        return state;
     });
 
     // A resumed run can be using a different admission check than the one it started with.
@@ -1135,7 +1158,7 @@ public sealed partial class LocalProfile
         TavernFromEscape = run.TavernFromEscape,
         CompletedTavernIds = run.CompletedTavernIds.ToList(),
         BossesFought = run.BossesFought.ToList(), Defeated = run.Defeated.ToList(), BossesDefeated = run.BossesDefeated,
-        Losses = run.Losses, HeroPower = run.HeroPower, SignatureTreasure = run.SignatureTreasure,
+        Losses = run.Losses, WinsAfterSecondLoss = run.WinsAfterSecondLoss, HeroPower = run.HeroPower, SignatureTreasure = run.SignatureTreasure,
         // Old saves only have the deck. Owning the guaranteed card is the closest evidence of a past pick.
         ChosenBuckets = run.ChosenBuckets?.ToList() ?? definition.Buckets
             .Where(b => b.Class == run.Class && b.ChosenWeight != RunDefinition.DefaultWeight
@@ -1162,7 +1185,7 @@ public sealed partial class LocalProfile
         CompletedTavernIds = state.CompletedTavernIds.ToList(),
         ChosenBuckets = state.ChosenBuckets.ToArray(),
         BossesFought = state.BossesFought.ToList(), Defeated = state.Defeated.ToList(), BossesDefeated = state.BossesDefeated,
-        Losses = state.Losses, HeroPower = state.HeroPower, SignatureTreasure = state.SignatureTreasure,
+        Losses = state.Losses, WinsAfterSecondLoss = state.WinsAfterSecondLoss, HeroPower = state.HeroPower, SignatureTreasure = state.SignatureTreasure,
         NextBoss = state.NextBoss, LostTo = state.LostTo,
         PendingRewards = state.PendingRewards.Select(kind => kind.ToString()).ToList(),
         Offer = state.Offer == null ? null : new LocalRunOffer { Kind = state.Offer.Kind.ToString(),

@@ -483,6 +483,14 @@ internal static class PluginSourcePins
             || guestPickerDestroyed.Contains("Enabled", StringComparison.Ordinal)
             || !guestPickerDestroyed.Contains("Navigation.RemoveHandler(GuestHeroPickerTrayDisplay.OnNavigateBack);", StringComparison.Ordinal))
             failures.Add("Solo Adventures must remove the departing guest picker's Back handler, including when runs are disabled");
+        // #494: a class picked on the client's deck picker strands that picker's callback the same way.
+        string classPickerDestroyed = Body(runs, "private static void ForgetClassPickerNavigation(");
+        if (!runs.Contains("AccessTools.DeclaredMethod(typeof(DeckPickerTrayDisplay), \"OnDestroy\")", StringComparison.Ordinal)
+            || !runs.Contains("prefix: new HarmonyMethod(typeof(NativeRunModes), nameof(ForgetClassPickerNavigation))", StringComparison.Ordinal)
+            || !classPickerDestroyed.Contains("picker == null || ReferenceEquals(picker, __instance)", StringComparison.Ordinal)
+            || classPickerDestroyed.Contains("Enabled", StringComparison.Ordinal)
+            || !classPickerDestroyed.Contains("Navigation.RemoveHandler(DeckPickerTrayDisplay.OnNavigateBack);", StringComparison.Ordinal))
+            failures.Add("Solo Adventures must remove the departing class picker's Back handler, including when runs are disabled (#494)");
         // #494: leaving the crawl directly can strand both the display and loadout callbacks above the book or chooser.
         string displayDestroyed = Body(runs, "private static void ForgetDisplayNavigation(");
         if (!runs.Contains("AccessTools.DeclaredMethod(typeof(AdventureDungeonCrawlDisplay), \"OnDestroy\")", StringComparison.Ordinal)
@@ -944,5 +952,20 @@ internal static class PluginSourcePins
             || !mode.Contains("profile.UnshownRunRewards(definition).Count == 0)", StringComparison.Ordinal)
             || !mode.Contains("var primary = receipts.Count > 0 ? receipts[0] : null;", StringComparison.Ordinal))
             failures.Add("Duels reward chest must guard the full chest lifecycle, invalidate stale callbacks, reset if bone disappears, disarm box timeout once shown, guard exit timeout, guard AfterRewardSelected, guard RunEndSeen, and present receipts one at a time");
+        string pollPopups = Body(mode, "private static void PollDuelsPopups(");
+        if (!pollPopups.Contains("if (primary != null)", StringComparison.Ordinal)
+            || !pollPopups.Contains("OpenDuelsRewardChest(", StringComparison.Ordinal)
+            || pollPopups.Contains("\"Open Vault\"", StringComparison.Ordinal))
+            failures.Add("Duels run end with rewards must open the native reward chest directly instead of showing an extra Open Vault popup");
+        string lobby = File.ReadAllText(Path.Combine(root, "plugin/NativeDuelsLobbyUI.cs"));
+        if (!lobby.Contains("AdaptPhoneLobbyControls(", StringComparison.Ordinal)
+            || !vault.Contains("VisiblePopupBounds(", StringComparison.Ordinal))
+            failures.Add("Duels Phone UI must exclude overlay backdrops in FitPopupToScreen and adapt lobby Play/Back controls for mobile");
+        string rewardUi = File.ReadAllText(Path.Combine(root, "plugin/NativeRewardUI.cs"));
+        string observeActor = Body(rewardUi, "private static void ObserveRewardActor(");
+        int fitDust = observeActor.IndexOf("FitLargeDustLabel(__0, __result);", StringComparison.Ordinal);
+        int ownerGuard = observeActor.IndexOf("if (__instance != display", StringComparison.Ordinal);
+        if (fitDust < 0 || ownerGuard < 0 || fitDust >= ownerGuard)
+            failures.Add("NativeRewardUI.ObserveRewardActor must widen 4+ digit dust labels before the post-match owner guard so Duels/Arena/Ranked chests are covered");
     }
 }

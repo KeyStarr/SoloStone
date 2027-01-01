@@ -23,11 +23,11 @@ internal static class NativeHelpText
     internal static readonly string Body = string.Format(BodyFormat, DiscordInvite);
     internal const string BodyFormat =
         FreeNotice + "\n\n" +
-        "<b>Constructed</b> Ranked and Casual in Standard, Wild and Classic.\n" +
-        "<b>Arena</b> Regular, Classic and Underground.\n" +
-        "<b>Solo Adventures</b> Dungeon Run and The Witchwood's Monster Hunt.\n" +
-        "<b>Couch Co-op</b> Nefarian Rises! Tavern Brawl for two on one PC.\n" +
-        "<b>Collection</b> Feats, gold Shop packs and decks, and dust crafting.\n" +
+        "<b>Constructed</b> Ranked & Casual: Standard, Wild, Classic.\n" +
+        "<b>Arena & Duels</b> Regular, Classic, Underground & Duels.\n" +
+        "<b>Solo</b> Dungeon Run, Monster Hunt, Dalaran, Tombs, Blackrock.\n" +
+        "<b>Couch Co-op</b> Nefarian Rises! Brawl for two on one PC.\n" +
+        "<b>Collection</b> Feats, gold Shop packs/decks, dust crafting.\n" +
         "<b>Options</b> Deck Tracker, Phone UI. Try unlocks in Sandbox.\n\n" +
         "Requires Hearthstone. Blizzard IP & contributors: see Credits.\n" +
         "Discord: {0}\n\n" +

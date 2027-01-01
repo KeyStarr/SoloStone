@@ -33,6 +33,8 @@ internal static partial class NativeUIProbe
             postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(CosmeticHeroDefHealth)));
         harmony.Patch(Required(typeof(Card), "InitEmoteList", Type.EmptyTypes),
             postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(FallbackSyntheticHeroEmotes)));
+        harmony.Patch(Required(typeof(GameUtils), "GetHeroPowerCardIdFromHero", new[] { typeof(string) }),
+            postfix: new HarmonyMethod(typeof(NativeUIProbe), nameof(FallbackSyntheticHeroPower)));
         // The LoadHeroDef fallback writes BaseHeroSkinInfoManager's private fields directly; all three are load-bearing.
         if (HeroInfoCurrentCardId == null || HeroInfoCurrentCardDef == null || HeroInfoCurrentHeroDef == null)
             throw new InvalidOperationException("BaseHeroSkinInfoManager hero-def fields not found by name.");
@@ -80,7 +82,18 @@ internal static partial class NativeUIProbe
         (1890000404, "LOOTA_BOSS_25h", "HERO_09", "Vustrasz the Ancient guards his treasure chests beneath the earth."),
         (1890000405, "LOOTA_BOSS_26h", "HERO_07", "Xol the Unscathed watches the catacombs with every single eye."),
         // Couch Co-op (1890000501)
-        (1890000501, "TB_EVILBRM_Nefarian", "HERO_07", "Nefarian delights in testing mortals at the peak of Blackrock Mountain.")
+        (1890000501, "TB_EVILBRM_Nefarian", "HERO_07", "Nefarian delights in testing mortals at the peak of Blackrock Mountain."),
+        // Wizard Duels Season 1 (1890000601..610)
+        (1890000601, "PVPDR_Hero_Turalyon", "HERO_04", "High Exarch Turalyon grades every duel by the light of the Silver Hand."),
+        (1890000602, "PVPDR_Hero_Stelina", "HERO_10", "Star Student Stelina cuts class and carves through rivals with twin warglaives."),
+        (1890000603, "PVPDR_Hero_Mozaki", "HERO_08", "Mozaki, Master Duelist turns every spell into a masterclass in arcane firepower."),
+        (1890000604, "PVPDR_Hero_Illucia", "HERO_09", "Mindrender Illucia always knows what is in your hand before you play it."),
+        (1890000605, "PVPDR_Hero_Omu", "HERO_06", "Forest Warden Omu lets the wilds of Scholomance grow unchecked."),
+        (1890000606, "PVPDR_Hero_Lilian", "HERO_03", "Infiltrator Lilian leaves her rivals guessing until the blade strikes."),
+        (1890000607, "PVPDR_Hero_Slate", "HERO_05", "Professor Slate brings venomous experiments straight to the dueling pit."),
+        (1890000608, "PVPDR_Hero_Willow", "HERO_07", "Archwitch Willow summons her favorites from the darkest halls of Scholomance."),
+        (1890000609, "PVPDR_Hero_Fireheart", "HERO_02", "Instructor Fireheart conducts lightning and fury with effortless poise."),
+        (1890000610, "PVPDR_Hero_Rattlegore", "HERO_01", "Rattlegore never skips a lecture—no matter how many times you knock him down.")
     };
     private static readonly Dictionary<string, (int Id, string CardId, string BaseHero, string Flavor)> SyntheticHeroSkinById =
         SyntheticHeroSkins.ToDictionary(row => row.CardId, StringComparer.Ordinal);
@@ -163,6 +176,17 @@ internal static partial class NativeUIProbe
         if (string.IsNullOrEmpty(cardId) || !SyntheticHeroSkinById.ContainsKey(cardId)) return;
         var match = BridgeMatchField?.GetValue(null) as NativeMatch;
         if (match != null && match.IsCosmeticHeroSkin(__instance.GetEntityId(), cardId)) __result = 30;
+    }
+
+    // Duels professor hero cards carry Blizzard's dummy LOEA10_2 ("Mrglmrgl MRGL!") placeholder in HERO_POWER
+    // because Duels assigns a drafted power separately. When shown as a cosmetic skin in Deck Picker, Collection,
+    // or Arena, fall back to the base class hero's standard Hero Power.
+    private static void FallbackSyntheticHeroPower(string __0, ref string __result)
+    {
+        if (!active || string.IsNullOrEmpty(__0)) return;
+        if (!SyntheticHeroSkinById.TryGetValue(__0, out var entry) || string.IsNullOrEmpty(entry.BaseHero)) return;
+        if (!string.IsNullOrEmpty(__result) && !string.Equals(__result, "LOEA10_2", StringComparison.Ordinal)) return;
+        __result = GameUtils.GetHeroPowerCardIdFromHero(entry.BaseHero);
     }
 
     // Adventure hero/boss skins lack standard player EmoteEntryDef entries; fill any missing EmoteType from the base class hero

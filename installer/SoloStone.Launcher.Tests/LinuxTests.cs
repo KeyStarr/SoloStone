@@ -238,6 +238,11 @@ static partial class Program
         Check(!new WinePrefix(fullPrefix,"/usr/bin/wine").HasInstall(),"prefix without install.json has no install");
         File.WriteAllText(Path.Combine(fullRoot,"install.json"),"{}");
         Check(new WinePrefix(fullPrefix,"/usr/bin/wine").HasInstall(),"prefix with install.json reports installed");
+        // GE-Proton 11 makes an empty Default folder beside the real user, as Windows does.
+        Directory.CreateDirectory(Path.Combine(fullPrefix,"drive_c","users","Public")); Directory.CreateDirectory(Path.Combine(fullPrefix,"drive_c","users","Default"));
+        Check(new WinePrefix(fullPrefix,"/usr/bin/wine").HasInstall(),"Public and Default folders do not hide the prefix's user");
+        Directory.CreateDirectory(Path.Combine(fullPrefix,"drive_c","users","someone-else"));
+        Check(!new WinePrefix(fullPrefix,"/usr/bin/wine").HasInstall(),"two real user folders are still refused");
 
         // IdleFailures blocks retail Hearthstone as well as Battle.net, Agent and our own wineserver.
         Check(LinuxHost.IdleFailures(new HashSet<string>(StringComparer.Ordinal),false,"srv").Length==0,"no running programs: idle");
