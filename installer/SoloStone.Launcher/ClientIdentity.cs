@@ -72,20 +72,6 @@ namespace SoloStone
             return hashes;
         }
         public const string NotRecorded="This copy was made before SoloStone kept its settings apart from Hearthstone's. ";
-        // Verifies each identity file carries SoloStone's name once and never Blizzard's, returning current hashes.
-        public static Dictionary<string,string> VerifyPatched(string copy) {
-            const string Lost="The copy's settings files no longer carry SoloStone's own name, so starting it would write into your own Hearthstone's Windows settings. ";
-            var hashes=new Dictionary<string,string>(StringComparer.Ordinal);
-            foreach(string path in Paths) {
-                string file=Safety.Child(copy,path); Safety.NoLinks(file);
-                if(!File.Exists(file)) throw new InvalidOperationException(Lost+InstallRecord.StartOver);
-                byte[] data=File.ReadAllBytes(file);
-                if(Matches(data,NewName).Count!=1 || Matches(data,OldName).Count!=0)
-                    throw new InvalidOperationException(Lost+InstallRecord.StartOver);
-                hashes[path]=Hashes.FileHash(file);
-            }
-            return hashes;
-        }
         // Before a launch and when recovery decides a copy is whole: the recorded hashes, and the names themselves, so an edited record can't bless an unpatched file.
         public static void Verify(string copy,IDictionary<string,string> recorded) {
             if(recorded==null || recorded.Count!=Paths.Length || Paths.Any(p=>!recorded.ContainsKey(p)))

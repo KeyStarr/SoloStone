@@ -226,8 +226,8 @@ begin
   HasInstall := FileExists(Root + '\install.json');
   Form := CreateCustomForm();
   try
-    Form.ClientWidth := ScaleX(430);
-    Form.ClientHeight := ScaleY(196);
+    Form.ClientWidth := ScaleX(460);
+    Form.ClientHeight := ScaleY(206);
     Form.Caption := 'Uninstall SoloStone';
     Form.Position := poScreenCenter;
     Form.BorderStyle := bsDialog;
@@ -246,7 +246,7 @@ begin
     UninstallKeepBox.Left := ScaleX(16);
     UninstallKeepBox.Top := ScaleY(118);
     UninstallKeepBox.Width := Form.ClientWidth - ScaleX(32);
-    UninstallKeepBox.Height := ScaleY(22);
+    UninstallKeepBox.Height := ScaleY(32);
     UninstallKeepBox.Caption := 'Keep the copied Hearthstone folder so setup can reuse it later';
     UninstallKeepBox.Checked := KeepClient and HasInstall;
     UninstallKeepBox.Visible := HasInstall;
@@ -254,30 +254,30 @@ begin
 
     UpdateUninstallPrompt(nil);
 
+    YesBtn := TNewButton.Create(Form);
+    YesBtn.Parent := Form;
+    YesBtn.Caption := 'Uninstall';
+    YesBtn.Width := ScaleX(84);
+    YesBtn.Height := ScaleY(26);
+    YesBtn.Left := Form.ClientWidth - ScaleX(84) - ScaleX(8) - YesBtn.Width - ScaleX(16);
+    YesBtn.Top := Form.ClientHeight - YesBtn.Height - ScaleY(14);
+    YesBtn.ModalResult := mrYes;
+    YesBtn.Default := True;
+
     CancelBtn := TNewButton.Create(Form);
     CancelBtn.Parent := Form;
     CancelBtn.Caption := 'Cancel';
     CancelBtn.Width := ScaleX(84);
     CancelBtn.Height := ScaleY(26);
     CancelBtn.Left := Form.ClientWidth - CancelBtn.Width - ScaleX(16);
-    CancelBtn.Top := Form.ClientHeight - CancelBtn.Height - ScaleY(14);
+    CancelBtn.Top := YesBtn.Top;
     CancelBtn.ModalResult := mrCancel;
     CancelBtn.Cancel := True;
 
-    YesBtn := TNewButton.Create(Form);
-    YesBtn.Parent := Form;
-    YesBtn.Caption := 'Uninstall';
-    YesBtn.Width := ScaleX(84);
-    YesBtn.Height := ScaleY(26);
-    YesBtn.Left := CancelBtn.Left - YesBtn.Width - ScaleX(8);
-    YesBtn.Top := CancelBtn.Top;
-    YesBtn.ModalResult := mrYes;
-    YesBtn.Default := True;
-
     Form.ActiveControl := YesBtn;
     Result := Form.ShowModal() = mrYes;
-    if Result and HasInstall then
-      KeepClient := UninstallKeepBox.Checked;
+    if Result then
+      KeepClient := HasInstall and UninstallKeepBox.Checked;
   finally
     UninstallBody := nil;
     UninstallKeepBox := nil;

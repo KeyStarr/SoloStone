@@ -10,7 +10,7 @@ namespace SoloStone
     public enum RunPhase { Idle, Running, Failed, NeedsFirewall, Cancelled, Done }
     public enum InstallState { None, Pending, Committed }
     public enum RowState { Pending, Active, Done, Failed }
-    public sealed class TargetResult { public string Problem, Target, KeptClientVersion; public long Required, Free; public bool ReusingKeptCopy; public Verdict KeptVerdict; }
+    public sealed class TargetResult { public string Problem, Target, KeptClientVersion; public long Required, Free; public bool ReusingKeptCopy, SameAsSource; public Verdict KeptVerdict; }
     public sealed class WizardRow { public string Text; public RowState State; }
 
     // Everything the wizard needs from the system. The real one is in WindowsOps.cs; tests use a fake.
@@ -65,10 +65,11 @@ namespace SoloStone
         public long Required { get; private set; }
         public long Free { get; private set; }
         public bool ReusingKeptCopy { get; private set; }
+        public bool KeptSameAsSource { get; private set; }
         public string KeptClientVersion { get; private set; }
         public Verdict KeptVerdict { get; private set; }
         public bool KeptWarningAccepted { get; private set; }
-        public bool NeedsKeptWarning => ReusingKeptCopy && KeptVerdict != null && KeptVerdict.Kind == VerdictKind.Warning && !WarningAccepted;
+        public bool NeedsKeptWarning => ReusingKeptCopy && KeptVerdict != null && KeptVerdict.Kind == VerdictKind.Warning && !(KeptSameAsSource && WarningAccepted);
         public bool UpdatesConfigured { get; }
         public bool CheckForUpdates { get; private set; }
         public RunPhase Phase { get; private set; }
@@ -109,14 +110,14 @@ namespace SoloStone
         // ---- Target (step 3) ----
         public int BeginTargetCheck(string path) {
             Target = path ?? ""; TargetKnown = false; TargetProblem = null; TargetChecking = true;
-            ReusingKeptCopy = false; KeptClientVersion = null; KeptVerdict = null; KeptWarningAccepted = false;
+            ReusingKeptCopy = false; KeptSameAsSource = false; KeptClientVersion = null; KeptVerdict = null; KeptWarningAccepted = false;
             Rows[2].Text = RowTexts[2];
             return ++targetGeneration;
         }
         public bool FinishTargetCheck(int generation, TargetResult result) {
             if (generation != targetGeneration) return false;
             TargetChecking = false; TargetKnown = true; Target = result.Target ?? Target; TargetProblem = result.Problem; Required = result.Required; Free = result.Free;
-            ReusingKeptCopy = result.ReusingKeptCopy; KeptClientVersion = result.KeptClientVersion; KeptVerdict = result.KeptVerdict;
+            ReusingKeptCopy = result.ReusingKeptCopy; KeptSameAsSource = result.SameAsSource; KeptClientVersion = result.KeptClientVersion; KeptVerdict = result.KeptVerdict;
             Rows[2].Text = ReusingKeptCopy ? "Verify the kept Hearthstone copy" : RowTexts[2];
             return true;
         }
@@ -164,7 +165,7 @@ namespace SoloStone
             if (Phase == RunPhase.Running) return false;
             Closed = true; return true;
         }
-        public RunArgs Args() => new RunArgs { Source = Source, Target = Target, AcceptedWarning = WarningAccepted || (ReusingKeptCopy && KeptWarningAccepted), CheckForUpdates = CheckForUpdates, AppContainer = AppContainer };
+        public RunArgs Args() => new RunArgs { Source = Source, Target = Target, AcceptedWarning = ReusingKeptCopy ? (KeptSameAsSource ? WarningAccepted : KeptWarningAccepted) : WarningAccepted, CheckForUpdates = CheckForUpdates, AppContainer = AppContainer };
 
         // ---- Step 5 ----
         public void RunStarted() {

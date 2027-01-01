@@ -23,7 +23,6 @@ namespace SoloStone
         public Verdict Verdict;
         public Dictionary<string,string> IdentityHashes;
         public string[] AllFiles;
-        public bool NeedsIdentityPatch;
         public string Problem;
         public bool Valid => Problem==null && Record!=null && Facts!=null;
     }
@@ -45,7 +44,7 @@ namespace SoloStone
         }
         public static void Save(string folder,KeptClientRecord record) {
             Safety.NoLinks(folder);
-            Json.Save(MarkerPath(folder),record);
+            Atomic.Save(MarkerPath(folder),record);
         }
         public static KeptClientRecord Read(string folder) {
             Safety.NoLinks(folder);
@@ -56,9 +55,9 @@ namespace SoloStone
             if(record==null || record.Schema!=KeptClientRecord.CurrentSchema || record.Files==null || record.Files.Count==0
                 || !record.Files.ContainsKey("Hearthstone.exe") || !ClientPolicy.ValidFiles(record.Files))
                 throw new InvalidOperationException("Kept SoloStone copy metadata is invalid.");
-            if(record.IdentityFiles!=null && (record.IdentityFiles.Count!=ClientIdentity.Paths.Length
-                || ClientIdentity.Paths.Any(p=>!record.IdentityFiles.TryGetValue(p,out string h) || h==null || h.Length!=64 || !h.All(Uri.IsHexDigit))))
-                throw new InvalidOperationException("Kept SoloStone copy settings metadata is invalid.");
+            if(record.IdentityFiles==null || record.IdentityFiles.Count!=ClientIdentity.Paths.Length
+                || ClientIdentity.Paths.Any(p=>!record.IdentityFiles.TryGetValue(p,out string h) || h==null || h.Length!=64 || !h.All(Uri.IsHexDigit)))
+                throw new InvalidOperationException("Kept SoloStone copy settings metadata is missing or invalid.");
             return record;
         }
         public static KeptClientInspection Inspect(string folder,Func<ClientFacts,Verdict> check=null) {
@@ -66,21 +65,13 @@ namespace SoloStone
             string[] allFiles=Safety.Tree(folder).ToArray();
             var record=Read(folder);
             Hashes.Verify(folder,record.Files);
-            Dictionary<string,string> identityHashes=null;
-            bool needsPatch=false;
-            if(record.IdentityFiles!=null) {
-                ClientIdentity.Verify(folder,record.IdentityFiles);
-                identityHashes=new Dictionary<string,string>(record.IdentityFiles,StringComparer.Ordinal);
-            } else if(ClientIdentity.SourceProblem(folder)==null) {
-                needsPatch=true;
-            } else {
-                identityHashes=ClientIdentity.VerifyPatched(folder);
-            }
+            ClientIdentity.Verify(folder,record.IdentityFiles);
+            var identityHashes=new Dictionary<string,string>(record.IdentityFiles,StringComparer.Ordinal);
             var facts=ClientFacts.Read(folder);
             if(facts.Missing.Count!=0)
                 throw new InvalidOperationException("The kept Hearthstone copy is missing required game files ("+string.Join(", ",facts.Missing)+").");
             Verdict verdict=check?.Invoke(facts);
-            return new KeptClientInspection { Record=record, Facts=facts, Verdict=verdict, IdentityHashes=identityHashes, AllFiles=allFiles, NeedsIdentityPatch=needsPatch };
+            return new KeptClientInspection { Record=record, Facts=facts, Verdict=verdict, IdentityHashes=identityHashes, AllFiles=allFiles };
         }
         public static KeptClientInspection TryInspect(string folder,Func<ClientFacts,Verdict> check=null) {
             try { return Inspect(folder,check); }
@@ -126,14 +117,12 @@ namespace SoloStone
         static string Gb(long bytes) => (bytes/(1024.0*1024*1024)).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+" GB";
         public static TargetFacts Gather(string target,string root,string source,IEnumerable<string> registered,string saveRoot,string ownerId=null) {
             var f=new TargetFacts { Target=target, Root=root, Source=source, SaveRoot=saveRoot, Registered=registered };
-            bool sameAsKept=false;
+            bool sourceIsKept=false, targetIsKept=false;
             try {
-                if(!string.IsNullOrWhiteSpace(target) && !string.IsNullOrWhiteSpace(source)) {
-                    string fullTarget=Safety.Canonical(target), fullSource=Safety.Canonical(source);
-                    sameAsKept=Safety.Same(fullTarget,fullSource) && KeptClient.HasMarker(fullTarget);
-                }
+                if(!string.IsNullOrWhiteSpace(source)) sourceIsKept=KeptClient.HasMarker(Safety.Canonical(source));
+                if(!string.IsNullOrWhiteSpace(target)) targetIsKept=KeptClient.HasMarker(Safety.Canonical(target));
             } catch(InvalidOperationException) { } catch(IOException) { } catch(UnauthorizedAccessException) { }
-            if(sameAsKept) { f.Source=null; source=null; }
+            if(sourceIsKept && targetIsKept) { f.Source=null; source=null; }
             if(Safety.ClientPathProblem(target,root,source,saveRoot)!=null) return f;
             string full=Safety.Canonical(target);
             if(!string.IsNullOrEmpty(source)) source=Safety.Canonical(source);
@@ -150,6 +139,8 @@ namespace SoloStone
                         f.KeptCopyVersion=Texts.Version(inspected.Facts.Version,inspected.Facts.Build);
                         f.RequiredBytes=Headroom;
                     }
+                } else if(sourceIsKept) {
+                    f.LinkProblem="The folder selected in step 2 is a kept SoloStone copy, so it can only be reused in place. Choose that kept folder here, or go back and choose an unpatched Hearthstone folder to make a new copy.";
                 }
                 string stage=InstallRecord.StageOf(full);
                 Safety.NoLinks(stage);
@@ -372,7 +363,7 @@ namespace SoloStone
                 throw new InvalidOperationException("SoloStone is already installed or a previous copy is incomplete. " + RecoveryStep(root,o.Sandbox));
             if(Exists(Path.Combine(root,"app",".solostone-app"))) throw new InvalidOperationException("An app ownership marker already exists. " + RecoveryStep(root,o.Sandbox));
             string sourceArg=string.IsNullOrWhiteSpace(o.Source)?null:Safety.Canonical(o.Source);
-            if(sourceArg!=null && Safety.Same(sourceArg,client)) sourceArg=null;
+            if(sourceArg!=null && (Safety.Same(sourceArg,client) || KeptClient.HasMarker(sourceArg))) sourceArg=null;
             if(sourceArg!=null) Safety.Pair(sourceArg,root,registered);
             Say(o.Progress,SetupStep.CheckTarget,"Checking the kept Hearthstone copy…");
             var pathFacts=new TargetFacts { Target=client, Root=root, Source=sourceArg, SaveRoot=o.SaveRoot, Registered=registered,
@@ -385,11 +376,16 @@ namespace SoloStone
             if(inspected.Verdict.Kind==VerdictKind.Warning && !o.AcceptedWarning) throw new InvalidOperationException(inspected.Verdict.Message+" Confirm the warning to continue.");
             var payload=BundlePayload(o.Bundle);
             var files=new Dictionary<string,string>(inspected.Record.Files,StringComparer.Ordinal);
-            foreach(var row in inspected.Facts.Files) files[row.Key]=row.Value;
+            var existingKeys=new HashSet<string>(files.Keys,StringComparer.OrdinalIgnoreCase);
+            foreach(var row in inspected.Facts.Files) {
+                if(!existingKeys.Contains(row.Key)) { files[row.Key]=row.Value; existingKeys.Add(row.Key); }
+            }
             string prefix=client+Path.DirectorySeparatorChar;
             foreach(string exe in inspected.AllFiles.Where(path=>path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))) {
                 string rel=exe.Substring(prefix.Length).Replace(Path.DirectorySeparatorChar,'/');
-                if(!files.ContainsKey(rel)) files[rel]=Hashes.FileHash(exe);
+                if(Excluded(rel) || existingKeys.Contains(rel)) continue;
+                files[rel]=Hashes.FileHash(exe);
+                existingKeys.Add(rel);
             }
             string payloadProblem=PayloadRules.Problem(payload.Files.Keys,files.Keys);
             if(payloadProblem!=null) throw new InvalidOperationException(payloadProblem);
@@ -404,22 +400,21 @@ namespace SoloStone
             Directory.CreateDirectory(root);
             try {
                 Json.Save(Path.Combine(root,"install.pending.json"),record);
-                return CompleteKeptReuse(record,o.Bundle,inspected.NeedsIdentityPatch,o.Progress,o.Cancel,alreadyVerified:true);
+                return CompleteKeptReuse(record,o.Bundle,o.Progress,o.Cancel,alreadyVerified:true);
             } catch(Exception error) when(error is IOException || error is UnauthorizedAccessException || error is InvalidOperationException) {
                 throw new InvalidOperationException("Setup stopped; your kept Hearthstone copy and saves were preserved. " + RecoveryStep(root,o.Sandbox),error);
             }
         }
-        static InstallRecord CompleteKeptReuse(InstallRecord record,string bundle,bool needsIdentityPatch,Action<SetupProgress> progress,CancellationToken cancel,bool alreadyVerified=false) {
+        static InstallRecord CompleteKeptReuse(InstallRecord record,string bundle,Action<SetupProgress> progress,CancellationToken cancel,bool alreadyVerified=false) {
             BundlePayload(bundle); record.Payload.Verify(Path.Combine(bundle,"payload"));
             AppOwnership(record);
             if(!alreadyVerified) {
                 Say(progress,SetupStep.VerifyCopy,"Verifying the kept Hearthstone copy…");
                 Hashes.Verify(record.Client,record.Files);
+                ClientIdentity.Verify(record.Client,record.IdentityFiles);
             }
             cancel.ThrowIfCancellationRequested();
             Atomic.Write(Path.Combine(record.Client,InstallRecord.Marker),new System.Text.UTF8Encoding(false).GetBytes(record.InstallId));
-            if(needsIdentityPatch) record.IdentityFiles=ClientIdentity.Apply(record.Client);
-            else if(!alreadyVerified) ClientIdentity.Verify(record.Client,record.IdentityFiles);
             Say(progress,SetupStep.InstallMods,"Installing verified offline loader and plugin…");
             CleanSoloStoneFiles(record.Client,record.Payload);
             foreach(var row in record.Payload.Files) {
@@ -428,11 +423,12 @@ namespace SoloStone
                 File.Copy(Safety.Child(Path.Combine(bundle,"payload"),row.Key),target,false);
             }
             record.Payload.Verify(record.Client);
-            if(needsIdentityPatch) ClientIdentity.Verify(record.Client,record.IdentityFiles);
             Say(progress,SetupStep.Finish,"Finishing…");
-            Json.Save(Path.Combine(record.Root,"install.pending.json"),record);
+            string pending=Path.Combine(record.Root,"install.pending.json"), committed=Path.Combine(record.Root,"install.json");
+            Json.Save(pending,record);
+            // Publish install.json BEFORE removing .solostone-kept.json so a crash or transient lock never orphans the kept copy.
+            Atomic.Publish(pending,committed);
             Atomic.DeleteWritable(KeptClient.MarkerPath(record.Client));
-            File.Move(Path.Combine(record.Root,"install.pending.json"),Path.Combine(record.Root,"install.json"));
             return record;
         }
         static void AppOwnership(InstallRecord record) {
@@ -519,13 +515,13 @@ namespace SoloStone
             }
             if(Directory.Exists(copy)) {
                 Safety.Tree(copy).ToArray();
-                bool reusingKept=!committed && record.Sandbox==null && copy==record.Client && KeptClient.HasMarker(copy);
+                bool hasKeptMarker=record.Sandbox==null && copy==record.Client && KeptClient.HasMarker(copy);
+                bool reusingKept=!committed && hasKeptMarker;
                 if(!InstallRecord.OwnsCopy(copy,record.InstallId)) {
                     if(reusingKept) {
-                        var inspected=KeptClient.Inspect(copy);
+                        KeptClient.Inspect(copy);
                         Hashes.Verify(copy,record.Files);
-                        if(record.IdentityFiles==null && !inspected.NeedsIdentityPatch) record.IdentityFiles=inspected.IdentityHashes;
-                        return FinishRecovery(CompleteKeptReuse(record,bundle,inspected.NeedsIdentityPatch,progress,cancel));
+                        return FinishRecovery(CompleteKeptReuse(record,bundle,progress,cancel));
                     }
                     throw new InvalidOperationException("Copy ownership could not be verified for "+copy+". No files were changed. " + InstallRecord.MoveAside(root,record.Sandbox));
                 }
@@ -535,19 +531,21 @@ namespace SoloStone
                 if(complete) {
                     AppOwnership(record);
                     // Every copied EXE needs a recorded firewall rule, including ones a pending record has not listed yet.
-                    foreach(string exe in Safety.Tree(copy).Where(path=>path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)))
-                        record.Files[exe.Substring(copy.Length+1).Replace(Path.DirectorySeparatorChar,'/')]=Hashes.FileHash(exe);
+                    var existingKeys=new HashSet<string>(record.Files.Keys,StringComparer.OrdinalIgnoreCase);
+                    foreach(string exe in Safety.Tree(copy).Where(path=>path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))) {
+                        string rel=exe.Substring(copy.Length+1).Replace(Path.DirectorySeparatorChar,'/');
+                        if(!Excluded(rel) && !existingKeys.Contains(rel)) { record.Files[rel]=Hashes.FileHash(exe); existingKeys.Add(rel); }
+                    }
                     Json.Save(committed?Path.Combine(root,"install.json"):pending,record);
                     if(copy==stage) { if(Directory.Exists(record.Client)) Directory.Delete(record.Client); Directory.Move(stage,record.Client); }
-                    if(reusingKept) Atomic.DeleteWritable(KeptClient.MarkerPath(copy));
-                    if(!committed) File.Move(pending,Path.Combine(root,"install.json"));
+                    if(!committed) Atomic.Publish(pending,Path.Combine(root,"install.json"));
+                    if(hasKeptMarker) Atomic.DeleteWritable(KeptClient.MarkerPath(copy));
                     return FinishRecovery(record);
                 }
                 if(reusingKept) {
-                    var inspected=KeptClient.Inspect(copy);
+                    KeptClient.Inspect(copy);
                     Hashes.Verify(copy,record.Files);
-                    if(record.IdentityFiles==null && !inspected.NeedsIdentityPatch) record.IdentityFiles=inspected.IdentityHashes;
-                    return FinishRecovery(CompleteKeptReuse(record,bundle,inspected.NeedsIdentityPatch,progress,cancel));
+                    return FinishRecovery(CompleteKeptReuse(record,bundle,progress,cancel));
                 }
                 // A crash can leave the final directory in place before install.json is published.
                 // Uninstall requires that record, so sending the player there would loop back to recovery.
@@ -649,13 +647,16 @@ namespace SoloStone
             if(Directory.Exists(stage) && InstallRecord.OwnsCopy(stage,record.InstallId)) FsOps.DeleteTree(stage);
             string marker=Path.Combine(record.Client,InstallRecord.Marker);
             if(keepClient) {
+                if(record.IdentityFiles==null || record.IdentityFiles.Count!=ClientIdentity.Paths.Length)
+                    throw new InvalidOperationException("This older copy predates separate settings and cannot be kept across uninstall. Uninstall normally, then run setup again.");
+                ClientIdentity.Verify(record.Client,record.IdentityFiles);
                 CleanSoloStoneFiles(record.Client,record.Payload);
                 KeptClient.Save(record.Client,new KeptClientRecord {
                     Schema=KeptClientRecord.CurrentSchema,
                     Source=record.Source,
                     ClientVersion=record.ClientVersion,
                     Files=new Dictionary<string,string>(record.Files,StringComparer.Ordinal),
-                    IdentityFiles=record.IdentityFiles==null?null:new Dictionary<string,string>(record.IdentityFiles,StringComparer.Ordinal)
+                    IdentityFiles=new Dictionary<string,string>(record.IdentityFiles,StringComparer.Ordinal)
                 });
                 // Delete install.json before .solostone-client so an interrupted uninstall before this point can retry cleanly.
                 Atomic.DeleteWritable(Path.Combine(root,"install.json"));

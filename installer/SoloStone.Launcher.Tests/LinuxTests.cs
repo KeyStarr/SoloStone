@@ -135,6 +135,13 @@ static partial class Program
             Check(badKeep.Code==1 && badKeep.Error.Contains("--keep-client"),"Linux rejects --keep-client outside uninstall");
             WriteRel(client,"Hearthstone.exe","fake exe");
             WriteRel(client,"winhttp.dll","fake loader");
+            WriteRel(client,"Hearthstone_Data/globalgamemanagers","prefix "+ClientIdentity.NewName+" suffix");
+            WriteRel(client,"Hearthstone_Data/app.info",ClientIdentity.NewName+"\nHearthstone");
+            record.IdentityFiles=new Dictionary<string,string> {
+                {"Hearthstone_Data/globalgamemanagers",Hashes.FileHash(Path.Combine(client,"Hearthstone_Data","globalgamemanagers"))},
+                {"Hearthstone_Data/app.info",Hashes.FileHash(Path.Combine(client,"Hearthstone_Data","app.info"))}
+            };
+            Json.Save(Path.Combine(prefix.Root,"install.json"),record);
             // macOS has no /proc for RequireIdle; finish a pending restore through uninstall --keep-client just like line 96 so the CLI path runs on macOS too.
             if(!OperatingSystem.IsLinux()) {
                 var keepEngine=new UpdateEngine(prefix.Root,new FakeHost { Root=prefix.Root, SaveRoot=prefix.SaveRoot });

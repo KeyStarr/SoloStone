@@ -27,17 +27,24 @@ namespace SoloStone
             return global::SoloStone.CheckClient.Run(root, folder, TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
         }
         public TargetResult CheckTarget(string target, string source) {
+            bool sourceIsKept = !string.IsNullOrWhiteSpace(source) && KeptClient.HasMarker(source);
+            if (sourceIsKept && !string.IsNullOrWhiteSpace(target)) {
+                try {
+                    if (Safety.Same(Safety.Canonical(target), Safety.Canonical(DefaultTarget)) && !KeptClient.HasMarker(target))
+                        target = source;
+                } catch (InvalidOperationException) { } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
             string ownerId = File.Exists(Path.Combine(root, "install.json")) ? InstallRecord.Load(root).InstallId : null;
             target = TargetCheck.SuggestedFolder(target, ownerId);
             // The source tree is walked once per folder, not once per keystroke in the location box.
-            var facts = TargetCheck.Gather(target, root, null, WindowsHost.RegisteredFolders(), WindowsHost.SaveRoot);
+            var facts = TargetCheck.Gather(target, root, sourceIsKept ? source : null, WindowsHost.RegisteredFolders(), WindowsHost.SaveRoot);
             bool sameAsKept = false;
             if (facts.KeptCopyFound && !string.IsNullOrEmpty(source)) {
                 try { sameAsKept = Safety.Same(Safety.Canonical(target), Safety.Canonical(source)); }
                 catch (InvalidOperationException) { } catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
-            facts.Source = sameAsKept ? null : source;
-            if (!facts.KeptCopyFound && !string.IsNullOrEmpty(source) && Directory.Exists(source)) {
+            facts.Source = (facts.KeptCopyFound && (sameAsKept || sourceIsKept)) ? null : source;
+            if (!facts.KeptCopyFound && !sourceIsKept && !string.IsNullOrEmpty(source) && Directory.Exists(source)) {
                 string canonical = Safety.Canonical(source);
                 if (!Safety.Same(canonical, cachedSource ?? "")) {
                     var files = Installer.SourceFiles(canonical);
@@ -52,19 +59,22 @@ namespace SoloStone
                 catch (Exception e) when (e is InvalidOperationException || e is ArgumentException || e is IOException) { }
             }
             string problem = TargetCheck.Problem(facts);
-            bool reusingKept = facts.KeptCopyFound && facts.KeptCopyProblem == null;
+            bool reusingKept = facts.KeptCopyFound && facts.KeptCopyProblem == null && problem == null;
             Verdict keptVerdict = null;
-            if (reusingKept && problem == null) {
-                keptVerdict = global::SoloStone.CheckClient.RunKept(root, target, TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
-                if (keptVerdict.Kind == VerdictKind.Block)
+            if (reusingKept) {
+                // IdleFailures are enforced in step 2 and step 5; step 3 checks compatibility of the kept copy itself.
+                keptVerdict = global::SoloStone.CheckClient.RunKept(root, target, TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), new string[0]);
+                if (keptVerdict.Kind == VerdictKind.Block) {
                     problem = "The kept Hearthstone copy in this folder cannot be used with this SoloStone release: " + Texts.Headline(keptVerdict) + " Choose a new empty folder, or delete this folder to copy fresh.";
+                    reusingKept = false;
+                }
             }
             string keptVersion = keptVerdict != null
                 ? Texts.Version(keptVerdict.FoundVersion ?? facts.KeptCopyVersion, keptVerdict.FoundBuild)
                 : facts.KeptCopyVersion;
             return new TargetResult {
                 Target = target, Problem = problem, Required = facts.RequiredBytes, Free = facts.FreeBytes,
-                ReusingKeptCopy = reusingKept, KeptClientVersion = keptVersion, KeptVerdict = keptVerdict
+                ReusingKeptCopy = reusingKept, SameAsSource = sameAsKept, KeptClientVersion = keptVersion, KeptVerdict = keptVerdict
             };
         }
         public InstallState State() {

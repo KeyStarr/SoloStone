@@ -125,11 +125,7 @@ namespace SoloStone
         // ---- Pages ----
         void EnterPage() {
             if (model.Page == WizardPage.Folder && sourceRow.Box.Text.Length == 0 && !model.Checking) Detect();
-            if (model.Page == WizardPage.CopyTo) {
-                if (!string.IsNullOrWhiteSpace(model.Source) && KeptClient.HasMarker(model.Source) && !KeptClient.HasMarker(targetRow.Box.Text))
-                    SetBox(targetRow.Box, model.Source);
-                StartTargetCheck(targetRow.Box.Text);
-            }
+            if (model.Page == WizardPage.CopyTo) StartTargetCheck(targetRow.Box.Text);
             if (model.Page == WizardPage.Run) StartRun();
             Render();
         }

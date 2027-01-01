@@ -96,11 +96,15 @@ static partial class Program
         Check(TargetCheck.Problem(gatherSelf) == null, "TargetCheck allows reusing a kept copy when chosen as source too");
 
         // Add an extra .exe while uninstalled; reuse must record it so Windows Firewall blocks it.
+        // Also drop an .exe inside BepInEx/ — it must NOT be recorded in record.Files since CleanSoloStoneFiles deletes BepInEx/.
         WriteRel(customClient, "tools/helper.exe", "extra exe");
+        WriteRel(customClient, "BepInEx/stray-tool.exe", "stray exe in excluded folder");
         var noSourceOpts = SetupOf(null, customRoot, bundle, tested, saves, customClient);
         var customSecond = Installer.Setup(noSourceOpts);
         Check(Safety.Same(customSecond.Source, source), "reinstall with null source preserves kept copy's recorded source");
         Check(customSecond.Files.ContainsKey("tools/helper.exe"), "reinstall hashes extra .exe inside kept copy for firewall blocking");
+        Check(!customSecond.Files.ContainsKey("BepInEx/stray-tool.exe"), "reinstall ignores .exe under excluded BepInEx/ folder");
+        Hashes.Verify(customClient, customSecond.Files); Check(true, "Hashes.Verify passes after CleanSoloStoneFiles removed excluded .exe");
         Check(FirewallPlan.Programs(customSecond).Any(p => p.EndsWith("helper.exe", StringComparison.OrdinalIgnoreCase)),
             "FirewallPlan includes extra .exe recorded from kept copy");
         Installer.Uninstall(customRoot, new string[0]);
@@ -165,6 +169,30 @@ static partial class Program
         Check(PayloadRules.Problem(new[] { KeptClient.Marker }, null) != null, "PayloadRules rejects .solostone-kept.json in payload");
         Check(PayloadRules.AppProblem(new[] { KeptClient.Marker }) != null, "PayloadRules rejects .solostone-kept.json in app");
 
+        // 3i. Unpatched retail folder with a forged .solostone-kept.json lacking identityFiles MUST be refused (no in-place adoption of retail).
+        string unregRetail = Path.Combine(temp, "unregistered-retail-hs");
+        var unregTested = FakeClient(unregRetail, "37.0.0");
+        KeptClient.Save(unregRetail, new KeptClientRecord {
+            Schema = KeptClientRecord.CurrentSchema, ClientVersion = "37.0.0",
+            Files = new Dictionary<string, string>(unregTested.Files), IdentityFiles = null
+        });
+        RejectsBecause(() => Installer.Setup(SetupOf(source, Path.Combine(temp, "forged-root"), bundle, unregTested, saves, unregRetail)),
+            "settings metadata", "forged .solostone-kept.json without identityFiles cannot adopt an unpatched retail folder");
+
+        // 3j. Kept copy chosen as Step 2 Source cannot be copied to a different empty target, and choosing KeptA as source + KeptB as target preserves KeptB's retail source.
+        string keepARoot = Path.Combine(temp, "keep-a-root"), keepAClient = Path.Combine(temp, "keep-a-copy");
+        string keepBRoot = Path.Combine(temp, "keep-b-root"), keepBClient = Path.Combine(temp, "keep-b-copy");
+        Installer.Setup(SetupOf(source, keepARoot, bundle, tested, saves, keepAClient));
+        Installer.Uninstall(keepARoot, new string[0], keepClient: true);
+        Installer.Setup(SetupOf(source, keepBRoot, bundle, tested, saves, keepBClient));
+        Installer.Uninstall(keepBRoot, new string[0], keepClient: true);
+        string emptyOther = Path.Combine(temp, "empty-other-target");
+        var badCopyFromKept = TargetCheck.Gather(emptyOther, keepARoot, keepAClient, new string[0], saves);
+        Check(TargetCheck.Problem(badCopyFromKept) != null && TargetCheck.Problem(badCopyFromKept).Contains("reused in place"),
+            "TargetCheck rejects copying a kept copy from step 2 into a different empty folder");
+        var reusedBFromA = Installer.Setup(SetupOf(keepAClient, keepBRoot, bundle, tested, saves, keepBClient));
+        Check(Safety.Same(reusedBFromA.Source, source), "reusing KeptB with KeptA as step 2 source preserves KeptB's original retail source");
+
         // 4. Crash recovery and RemovePartial during kept-copy reuse.
         string crashRoot = Path.Combine(temp, "keep-crash-root");
         var crashFirst = Installer.Setup(SetupOf(source, crashRoot, bundle, tested, saves));
@@ -210,6 +238,13 @@ static partial class Program
         Check(File.Exists(Path.Combine(crashClient, "Hearthstone.exe")) && KeptClient.HasMarker(crashClient),
             "RemovePartial preserves the kept Hearthstone copy and .solostone-kept.json");
 
+        // 4d. Crash after install.json committed and BEFORE .solostone-kept.json deleted -> committed Recover cleans up leftover .solostone-kept.json.
+        Installer.Setup(SetupOf(source, crashRoot, bundle, tested, saves));
+        KeptClient.Save(crashClient, keptRec);
+        Installer.Recover(crashRoot, bundle, new string[0], saves, _ => { });
+        Check(File.Exists(Path.Combine(crashRoot, "install.json")) && !KeptClient.HasMarker(crashClient),
+            "committed Recover cleans up a leftover .solostone-kept.json after install.json was published");
+
         // 5. CLI Options, Texts, WizardModel, LauncherForm, and Inno Setup checks.
         var oKeep = Options.Parse(new[] { "uninstall", "--keep-client", "--root", crashRoot });
         Check(oKeep.Command == "uninstall" && oKeep.KeepClient && !oKeep.DeleteSaves, "Options.Parse parses uninstall --keep-client");
@@ -242,6 +277,31 @@ static partial class Program
         Check(wm.Snapshot().ReusingKeptCopy, "WizardSnapshot reports ReusingKeptCopy");
         wm.AcceptKeptWarning(true);
         Check(wm.CanNext && wm.Args().AcceptedWarning, "confirming kept-copy warning enables Next and propagates AcceptedWarning");
+
+        // Step 2 Warning accepted for a different source folder must NOT suppress Step 3 kept-copy Warning.
+        var wmDiff = new WizardModel(@"C:\SoloStone\client", true);
+        wmDiff.Next();
+        int gd1 = wmDiff.BeginSourceCheck(@"C:\Retail37_4");
+        wmDiff.FinishSourceCheck(gd1, new Verdict { KindName = "Warning", TestedVersion = "37.2.0", FoundVersion = "37.4.0", Reasons = new[] { "Different minor" }, Message = "Retail 37.4 warning" });
+        wmDiff.AcceptWarning(true);
+        wmDiff.Next();
+        int gd2 = wmDiff.BeginTargetCheck(@"C:\SoloStone\client");
+        wmDiff.FinishTargetCheck(gd2, new TargetResult {
+            Target = @"C:\SoloStone\client", Required = TargetCheck.Headroom, Free = 10L * 1024 * 1024 * 1024,
+            ReusingKeptCopy = true, SameAsSource = false, KeptClientVersion = "37.1.0",
+            KeptVerdict = new Verdict { KindName = "Warning", TestedVersion = "37.2.0", FoundVersion = "37.1.0", Reasons = new[] { "Different minor" }, Message = "Kept 37.1 warning" }
+        });
+        Check(wmDiff.NeedsKeptWarning && !wmDiff.CanNext && !wmDiff.Args().AcceptedWarning,
+            "Step 2 warning acceptance for another folder does not auto-accept Step 3 kept-copy warning");
+        // When Step 3 target IS the same kept copy as Step 2 source, Step 2 acceptance suffices without double-prompting.
+        int gd3 = wmDiff.BeginTargetCheck(@"C:\Retail37_4");
+        wmDiff.FinishTargetCheck(gd3, new TargetResult {
+            Target = @"C:\Retail37_4", Required = TargetCheck.Headroom, Free = 10L * 1024 * 1024 * 1024,
+            ReusingKeptCopy = true, SameAsSource = true, KeptClientVersion = "37.4.0",
+            KeptVerdict = new Verdict { KindName = "Warning", TestedVersion = "37.2.0", FoundVersion = "37.4.0", Reasons = new[] { "Different minor" }, Message = "Same kept warning" }
+        });
+        Check(!wmDiff.NeedsKeptWarning && wmDiff.CanNext && wmDiff.Args().AcceptedWarning,
+            "SameAsSource kept copy reuses Step 2 warning acceptance without double-prompting");
 
         string iss = Source("SoloStone.iss");
         Check(iss.Contains("KEEPCLIENT") && iss.Contains("--keep-client") && iss.Contains("ConfirmUninstall") && iss.Contains("UninstallKeepBox"),
