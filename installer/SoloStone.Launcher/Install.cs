@@ -286,7 +286,7 @@ namespace SoloStone
             Say(progress,SetupStep.InstallMods,"Installing verified offline loader and plugin…");
             foreach(var row in record.Payload.Files) {
                 string target=Safety.Child(stage,row.Key); Directory.CreateDirectory(Path.GetDirectoryName(target));
-                File.Copy(Safety.Child(Path.Combine(bundle,"payload"),row.Key),target,false);
+                FsOps.CopyFresh(Safety.Child(Path.Combine(bundle,"payload"),row.Key),target);
             }
             record.Payload.Verify(stage);
             Say(progress,SetupStep.Finish,"Finishing…");
