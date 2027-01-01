@@ -390,6 +390,7 @@ public sealed class NativeMatch
 #endif
     private readonly Dictionary<int, (int Used, int Locked)> historicalMana = new Dictionary<int, (int Used, int Locked)>();
     private readonly Dictionary<int, int> lastSpellPower = new Dictionary<int, int>();
+    private readonly Dictionary<int, int> lastHeroPowerDamage = new Dictionary<int, int>();
     private readonly List<CopyCompletion> copyCompletions = new List<CopyCompletion>();
 #if ENGINE_SOURCE
     // Retain the complete client map across HIDE; the ordinary visibility cache intentionally forgets private stats.
@@ -522,6 +523,7 @@ public sealed class NativeMatch
     public Func<bool> NativeNpcStartingTaunt { get; set; }
     public bool OpponentConceded { get; private set; }
     internal bool NpcConcededForTest { get; private set; }
+    internal bool HumanDefeatedForTest { get; private set; }
     public bool HumanConceded { get; private set; }
     private int npcTurn = -1, recorderOptionIndex = -1, publicEventIndex;
     private bool npcStopped, resultRecorded;
@@ -1844,6 +1846,10 @@ public sealed class NativeMatch
             {
                 NpcConcededForTest = Game.State == State.COMPLETE;
                 OpponentConceded = wasConceded || NpcConcededForTest;
+            }
+            else if (Game.State == State.COMPLETE)
+            {
+                HumanDefeatedForTest = true;
             }
         }
         SendHistory(Game.PowerHistory.Last);
@@ -4538,6 +4544,8 @@ public sealed class NativeMatch
         // shortcut: batch-end summary covers current static Azure/Thalnos; upgrade exact history timing before intra-action spellpower-changing damage cards.
         AppendSpellPowerSummary(packet, Game.Player1);
         AppendSpellPowerSummary(packet, Game.Player2);
+        AppendHeroPowerDamageSummary(packet, Game.Player1);
+        AppendHeroPowerDamageSummary(packet, Game.Player2);
 #if ENGINE_SOURCE || STANDARD_PROOF
         AppendPoweredUpHighlights(packet);
 #endif
@@ -5196,6 +5204,24 @@ public sealed class NativeMatch
         packet.List.Add(update);
         TrackVisibility(update);
         lastSpellPower[controller.PlayerId] = current;
+    }
+
+    // The client's hero-power text and history tile read the player's CURRENT_HEROPOWER_DAMAGE_BONUS (395), while the
+    // engine applies its effective bonus to the hero as HEROPOWER_DAMAGE (396). Publish the derived value on the player
+    // entity at the end of every batch, the same way player spell power is projected.
+    private void AppendHeroPowerDamageSummary(NativePowerHistory packet, Controller controller)
+    {
+        int current = controller.Hero?.HeroPowerDamage ?? 0;
+        if (lastHeroPowerDamage.TryGetValue(controller.PlayerId, out int previous) && current == previous)
+            return;
+        var update = new PowerHistoryData
+        {
+            TagChange = new PegasusGame.PowerHistoryTagChange
+            { Entity = controller.Id, Tag = (int)GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS, Value = current }
+        };
+        packet.List.Add(update);
+        TrackVisibility(update);
+        lastHeroPowerDamage[controller.PlayerId] = current;
     }
 
 #if ENGINE_SOURCE
@@ -6581,7 +6607,7 @@ public sealed class NativeMatch
         retiredChooseOneActors.UnionWith(reset.RetiredChooseOneOptions());
         revealedEntities.Clear(); visibleTransportTags.Clear(); clientTransportTags.Clear(); clientTransportCards.Clear();
         historicalControllers.Clear(); historicalZones.Clear(); historicalPositions.Clear(); historicalTemporaryVisuals.Clear(); temporaryDiscardVisuals.Clear();
-        privacyTargets.Clear(); retiredChoiceActors.Clear(); opposingProxies.Clear(); deckChoiceOriginals.Clear(); privateDeckOffers.Clear(); privateChoiceOffers.Clear(); visibleSubSpells.Clear(); visualBlockSources.Clear(); replacedHeroBlockDepths.Clear(); revealedTriggerScopes.Clear(); pendingTriggerReveals.Clear(); lastSpellPower.Clear(); poweredUpHighlights.Clear();
+        privacyTargets.Clear(); retiredChoiceActors.Clear(); opposingProxies.Clear(); deckChoiceOriginals.Clear(); privateDeckOffers.Clear(); privateChoiceOffers.Clear(); visibleSubSpells.Clear(); visualBlockSources.Clear(); replacedHeroBlockDepths.Clear(); revealedTriggerScopes.Clear(); pendingTriggerReveals.Clear(); lastSpellPower.Clear(); lastHeroPowerDamage.Clear(); poweredUpHighlights.Clear();
         opposingChoices = null; opposingChoiceSource = null; opposingChoiceOriginals = null; opposingPicks = null; opposingPacing = null; deferredOpposing.Clear();
         decisionHandTargetSource = 0;
         substitutedTargetSource = 0;
@@ -7443,12 +7469,18 @@ public sealed class NativeMatch
                 entity.Tags.RemoveAll(tag => tag.Name == CurrentSpellPowerBaseTag);
                 entity.Tags.Add(new NativeTag
                     { Name = CurrentSpellPowerBaseTag, Value = reset ? TagValue(player.PowerEntity.Tags, (GameTag)CurrentSpellPowerBaseTag) : controller.CurrentSpellPower });
+                int heroPowerDamage = reset
+                    ? TagValue(player.PowerEntity.Tags, GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS)
+                    : (controller.Hero?.HeroPowerDamage ?? 0);
+                entity.Tags.RemoveAll(tag => tag.Name == (int)GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS);
+                entity.Tags.Add(new NativeTag { Name = (int)GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS, Value = heroPowerDamage });
 #if ENGINE_SOURCE
                 // An omitted zero must clear a bonus earned during the discarded attempt.
                 if (reset && !entity.Tags.Any(tag => tag.Name == 2333))
                     entity.Tags.Add(new NativeTag { Name = 2333, Value = 0 });
 #endif
                 lastSpellPower[controller.PlayerId] = entity.Tags.Last(tag => tag.Name == CurrentSpellPowerBaseTag).Value;
+                lastHeroPowerDamage[controller.PlayerId] = heroPowerDamage;
                 if (player.PlayerId == HumanPlayerId && cosmeticPet != null) {
                     entity.Tags.Add(new NativeTag { Name = 4017, Value = cosmeticPetEntityId });
                     // CornerSpellReplacementManager reads the player's variant to create the pet's layout anchor.
@@ -9081,7 +9113,7 @@ public sealed class NativeMatch
         if (privateOffer == BotPlayerId && (zone == EngineZone.SETASIDE || zone == EngineZone.REMOVEDFROMGAME)) return true;
         if (privateOffer == HumanPlayerId && (zone == EngineZone.SETASIDE || zone == EngineZone.INVALID))
             for (var next = HumanSeat.Choice?.NextChoice; next != null; next = next.NextChoice)
-                if (next.Choices.Contains(id)) return true;
+                if (next.Choices != null && next.Choices.Contains(id)) return true;
         int privateHandOwner = resetEntities != null ? TagValue(tags, SabberStoneCore.Actions.ShatterRules.PrivateHandOwner)
             : Game.IdEntityDic.TryGetValue(id, out var shatter) ? shatter[SabberStoneCore.Actions.ShatterRules.PrivateHandOwner] : 0;
         if (privateHandOwner == BotPlayerId &&

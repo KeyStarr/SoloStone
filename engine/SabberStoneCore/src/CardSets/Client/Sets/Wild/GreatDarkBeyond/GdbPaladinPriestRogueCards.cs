@@ -109,7 +109,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.GreatDarkBeyond
             register(111651, "GDB_140", card => AuraSpellRules.Declare(card, ticks: 3, clock: AuraSpellClock.OwnerEnd,
                 aura: new Aura(AuraType.BOARD, Effects.SetAttack(10), Effects.SetMaxHealth(10))
                 {
-                    Condition = new SelfCondition(p => p.Controller.BoardZone.CountInteractable(m => !m.IsDead && !m.ToBeDestroyed) == 1),
+                    // A dying minion is in play until the death check removes it. Counting living minions only would heal
+                    // it, count two again, and repeat without end.
+                    Condition = new SelfCondition(p => p.Controller.BoardZone.CountInteractable() == 1),
                     Restless = true
                 }));
             Reg(117898, "GDB_140e", card => card.Power = new Power

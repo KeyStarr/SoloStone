@@ -176,6 +176,9 @@ public static class Canonical
                 keys = keys.Where(tag => tag != SabberStoneCore.Actions.CombatRules.SecretTriggeredCount
                     && tag != SabberStoneCore.Actions.LocationRules.UsesThisGame
                     && tag != GameTag.AMOUNT_HEALED_THIS_GAME);
+            // Existing recorded fingerprints predate tracking non-forced hero-to-hero attacks per turn (#956).
+            if (recorded && entity is Hero)
+                keys = keys.Where(tag => tag != SabberStoneCore.Actions.CombatRules.EnemyHeroAttacksThisTurn);
 #endif
             // Ignore visibility assigned to a specific enchantment actor in published fingerprints.
             if (recorded && entity is Enchantment && !entity.Card.Tags.ContainsKey(GameTag.ENCHANTMENT_INVISIBLE))

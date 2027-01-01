@@ -38,7 +38,7 @@ internal static class ArenaChecks
 
     internal static void Run(string root)
     {
-        ReportedGroups(); Offers(); SynergyNudge(); Rewards(); RegularRewards();
+        ReportedGroups(); Offers(); SynergyNudge(); Rewards(); RegularRewards(); UndergroundRewards();
         using (var poor = new LocalProfile(Path.Combine(root, "arena-poor.xml"))) {
             Fund(poor, 40);
             Check(new ArenaService(poor, () => true).Begin("poor-1").Error == "Arena costs 150 gold. You have 40 gold.", "refusal names the cost and the gold");
@@ -441,6 +441,36 @@ internal static class ArenaChecks
         Check(Math.Abs(gold - rules.EntryGold) <= 5 && packValue > rules.EntryGold, "historical 1× Standard Regular at 50% is near gold-neutral with packs worth the entry");
         double defaultGold = defaultPay.Select((row, i) => row.Gold * probability[i]).Sum();
         Check(Math.Abs(defaultGold - 2 * rules.EntryGold) <= 10, "default 2× Standard Regular at 50% returns about twice the entry in gold");
+    }
+
+    private static void UndergroundRewards()
+    {
+        var rules = DraftRules.For(ArenaMode.Underground);
+        Check(rules.EntryGold == 300 && rules.MaxWins == 12 && rules.MaxLosses == 3, "Underground stays 300g / 12W / 3L");
+        foreach (var tier in GrindTiers.All) {
+            var reward = rules.RewardTable(tier.Id, FairPackRules.NewestSet).ToArray();
+            Check(reward.Length == 13 && reward[0].Gold == 0 && reward[0].Dust == 0 && reward[0].PackTypes.Count == 2
+                && reward[12].Gold == tier.Gold(1500) && reward[12].Dust == tier.Dust(600) && reward[12].PackTypes.Count == 6,
+                "Underground reward bounds and pace " + tier.Id);
+            for (int i = 1; i < reward.Length; i++)
+                Check(reward[i].Gold >= reward[i - 1].Gold && reward[i].Dust >= reward[i - 1].Dust
+                    && reward[i].PackTypes.Count >= reward[i - 1].PackTypes.Count, "Underground rewards grow with wins");
+        }
+        var basePay = rules.RewardTable(GrindTiers.Standard.Id, FairPackRules.NewestSet);
+        for (int i = 2; i < basePay.Count; i++)
+            Check(basePay[i].Gold - basePay[i - 1].Gold >= basePay[i - 1].Gold - basePay[i - 2].Gold,
+                "Underground gold steps are back-loaded");
+        var normie = rules.RewardTable(GrindTiers.Standard2xId, FairPackRules.NewestSet);
+        Check(normie[1].Gold == 80 && normie[1].Dust == 32 && normie[1].PackTypes.Count == 2
+            && normie[2].Gold == 180 && normie[2].Dust == 72 && normie[2].PackTypes.Count == 2
+            && normie[3].Gold == 300 && normie[3].Dust == 120 && normie[3].PackTypes.Count == 2
+            && normie[12].Gold == 3000 && normie[12].Dust == 1200 && normie[12].PackTypes.Count == 6,
+            "Normie 2× Underground breaks even on gold at 3 wins and pays 3000g / 1200d / 6 packs at 12 wins");
+        var dad = rules.RewardTable(GrindTiers.Relaxed6xId, FairPackRules.NewestSet);
+        Check(dad[1].Gold == 240 && dad[1].Dust == 96 && dad[1].Gold < rules.EntryGold
+            && dad[2].Gold == 540 && dad[2].Dust == 216 && dad[2].PackTypes.Count == 2
+            && dad[12].Gold == 9000 && dad[12].Dust == 3600 && dad[12].PackTypes.Count == 6,
+            "Dad-gamer 6× Underground stays below entry at 1 win, pays 540g / 216d at 2 wins, and 9000g / 3600d at 12 wins");
     }
 
     private static void V19Migration(string root)

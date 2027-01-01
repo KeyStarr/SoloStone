@@ -101,6 +101,7 @@ internal static partial class NativeRewardBoundary
 
     private static void RetireRevealButton() { }
     private static void RetireDetailedButton() { }
+    private static void FitLargeDustLabel(RewardData _, GameObject __) { }
     private static void ReleaseInputCamera() { }
     private static void DropDone(Button _, Camera __) { }
     private static string RevealedOffScreen(RewardBoxesDisplay _, Camera __) => null;

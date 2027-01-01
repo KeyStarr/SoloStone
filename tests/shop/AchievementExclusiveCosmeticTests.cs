@@ -17,6 +17,9 @@ internal static class AchievementExclusiveCosmeticTests
             ("cardback-169", "CardBack", "Heist Master", 169, (string)null, (string)null),
             ("cardback-178", "CardBack", "Titanic", 178, (string)null, (string)null),
             ("cardback-179", "CardBack", "Heroic Tombs", 179, (string)null, (string)null),
+            ("cardback-208", "CardBack", "Kel'Thuzad", 208, (string)null, (string)null),
+            ("cardback-216", "CardBack", "Sideshow Glow", 216, (string)null, (string)null),
+            ("cardback-219", "CardBack", "Year of the Phoenix", 219, (string)null, (string)null),
             ("heroskin-HERO_11n", "HeroSkin", "Zombie Queen Scarlet", 0, "HERO_11n", "HERO_11"),
             ("heroskin-HERO_10bm", "HeroSkin", "Gunglaive Kurtrus", 0, "HERO_10bm", "HERO_10"),
             ("heroskin-HERO_06k", "HeroSkin", "Guff Runetotem", 0, "HERO_06k", "HERO_06"),
@@ -64,10 +67,20 @@ internal static class AchievementExclusiveCosmeticTests
             ("heroskin-LOOTA_BOSS_49h", "HeroSkin", "The Darkness", 0, "LOOTA_BOSS_49h", "HERO_09"),
             ("heroskin-LOOTA_BOSS_25h", "HeroSkin", "Vustrasz the Ancient", 0, "LOOTA_BOSS_25h", "HERO_09"),
             ("heroskin-LOOTA_BOSS_26h", "HeroSkin", "Xol the Unscathed", 0, "LOOTA_BOSS_26h", "HERO_07"),
-            ("heroskin-TB_EVILBRM_Nefarian", "HeroSkin", "Nefarian", 0, "TB_EVILBRM_Nefarian", "HERO_07")
+            ("heroskin-TB_EVILBRM_Nefarian", "HeroSkin", "Nefarian", 0, "TB_EVILBRM_Nefarian", "HERO_07"),
+            ("heroskin-PVPDR_Hero_Turalyon", "HeroSkin", "Turalyon", 0, "PVPDR_Hero_Turalyon", "HERO_04"),
+            ("heroskin-PVPDR_Hero_Stelina", "HeroSkin", "Stelina", 0, "PVPDR_Hero_Stelina", "HERO_10"),
+            ("heroskin-PVPDR_Hero_Mozaki", "HeroSkin", "Mozaki", 0, "PVPDR_Hero_Mozaki", "HERO_08"),
+            ("heroskin-PVPDR_Hero_Illucia", "HeroSkin", "Illucia", 0, "PVPDR_Hero_Illucia", "HERO_09"),
+            ("heroskin-PVPDR_Hero_Omu", "HeroSkin", "Omu", 0, "PVPDR_Hero_Omu", "HERO_06"),
+            ("heroskin-PVPDR_Hero_Lilian", "HeroSkin", "Lilian", 0, "PVPDR_Hero_Lilian", "HERO_03"),
+            ("heroskin-PVPDR_Hero_Slate", "HeroSkin", "Slate", 0, "PVPDR_Hero_Slate", "HERO_05"),
+            ("heroskin-PVPDR_Hero_Willow", "HeroSkin", "Willow", 0, "PVPDR_Hero_Willow", "HERO_07"),
+            ("heroskin-PVPDR_Hero_Fireheart", "HeroSkin", "Fireheart", 0, "PVPDR_Hero_Fireheart", "HERO_02"),
+            ("heroskin-PVPDR_Hero_Rattlegore", "HeroSkin", "Rattlegore", 0, "PVPDR_Hero_Rattlegore", "HERO_01")
         };
         var all = AchievementExclusiveCosmetics.All.ToArray();
-        check(all.Length == 58 && all.Count(row => row.Kind == "CardBack") == 10 && all.Count(row => row.Kind == "HeroSkin") == 48,
+        check(all.Length == 71 && all.Count(row => row.Kind == "CardBack") == 13 && all.Count(row => row.Kind == "HeroSkin") == 58,
             "closed achievement cosmetic dimensions");
         check(all.Select(row => (row.Id, row.Kind, row.Name, row.CardBackId, row.HeroSkinId, row.Class)).SequenceEqual(expected),
             "closed achievement cosmetic metadata");

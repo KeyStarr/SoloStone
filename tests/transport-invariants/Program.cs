@@ -135,6 +135,7 @@ internal static class Program
             if (args.Length >= 1 && args[0] == "--b14-privacy-only") { TransportHooks.Install(); B14PrivacyProof.Run(args.ElementAtOrDefault(1)); return 0; }
             if (args is ["--b14-presentation-only"]) { TransportHooks.Install(); HistoryShapeProof.B14Presentation(); return 0; }
             if (args is ["--imbue-only"]) { TransportHooks.Install(); ImbueProof.Run(); return 0; }
+            if (args is ["--hero-power-damage-only"]) { TransportHooks.Install(); HeroPowerDamageUiProof.Run(); return 0; }
             if (args is ["--result-settlement-only"]) { TransportHooks.Install(); ResultSettlementObserverProof.Run(); return 0; }
             if (args is ["--prepare-only"]) { TransportHooks.Install(); PrepareProof.Run(); return 0; }
             if (args is ["--colossal-only"]) { TransportHooks.Install(); ColossalAppendageProof.Run(); return 0; }

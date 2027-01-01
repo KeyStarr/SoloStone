@@ -124,7 +124,11 @@ internal static partial class Program
                 (Deck: "player-core-mage", BaseHero: "HERO_08", Skin: "ULDA_Reno", Power: "HERO_08bp"),
                 (Deck: "player-core-shaman", BaseHero: "HERO_02", Skin: "ULDA_BOSS_39h", Power: "HERO_02bp"),
                 (Deck: "player-core-warlock", BaseHero: "HERO_07", Skin: "LOOTA_BOSS_34h", Power: "HERO_07bp"),
-                (Deck: "player-core-warlock", BaseHero: "HERO_07", Skin: "TB_EVILBRM_Nefarian", Power: "HERO_07bp")
+                (Deck: "player-core-warlock", BaseHero: "HERO_07", Skin: "TB_EVILBRM_Nefarian", Power: "HERO_07bp"),
+                (Deck: "player-core-mage", BaseHero: "HERO_08", Skin: "PVPDR_Hero_Mozaki", Power: "HERO_08bp"),
+                (Deck: "player-core-paladin", BaseHero: "HERO_04", Skin: "PVPDR_Hero_Turalyon", Power: "HERO_04bp"),
+                (Deck: "player-core-demonhunter", BaseHero: "HERO_10", Skin: "PVPDR_Hero_Stelina", Power: "HERO_10bp"),
+                (Deck: "player-core-warrior", BaseHero: "HERO_01", Skin: "PVPDR_Hero_Rattlegore", Power: "HERO_01bp")
             })
             {
                 profile.SetFavoriteHeroSkin(sample.BaseHero, sample.Skin);

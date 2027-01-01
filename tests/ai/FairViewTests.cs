@@ -131,7 +131,33 @@ internal static class FairViewTests
             try { leaf.Determinize(new string[0], 1); } catch (ArgumentException) { badLength = true; }
             try { root.ForReply(); } catch (InvalidOperationException) { earlyReply = true; }
             DriverTests.Check(badLength && earlyReply, "Invalid determinization/reply boundary accepted");
+
+            // Lazy multi-Discover NextChoice (e.g., TRL_096 Griftah with DiscoverTask repeat: 2) leaves NextChoice.Choices
+            // null until TryPopNextChoice prepares it; FairBotState projection and canonicalization must tolerate that.
+            var griftahGame = DriverTests.Fixture(seat);
+            var griftahBot = griftahGame.CurrentPlayer;
+            griftahBot.BaseMana = 10; griftahBot.UsedMana = 0;
+            var griftah = Entity.FromCard(griftahBot, Cards.FromId("TRL_096"), zone: griftahBot.HandZone);
+            DriverTests.Check(griftahGame.Process(PlayCardTask.Minion(griftahBot, griftah, 0)), "Griftah play rejected");
+            DriverTests.Check(griftahBot.Choice != null && griftahBot.Choice.NextChoice != null && griftahBot.Choice.NextChoice.Choices == null,
+                "Griftah must open a chained lazy NextChoice with null Choices");
+            var griftahBefore = griftahGame.SaveSnapshot();
+            var griftahState = FairBotState.Create(griftahGame, seat, 101, DeckStyle.Tempo, golden);
+            var griftahVariant = HiddenVariant(griftahGame, seat, false);
+            DriverTests.Check(Fingerprint(griftahState) == Fingerprint(FairBotState.Create(griftahVariant, seat, 101, DeckStyle.Tempo, golden)),
+                "Lazy NextChoice fair view leaked hidden deck state");
+            DriverTests.Check(griftahBefore.SequenceEqual(griftahGame.SaveSnapshot()), "Lazy NextChoice fair view mutated authority");
+            var firstDecision = Decide(griftahGame, seat, kdriver);
+            DriverTests.Check(firstDecision.Trace.Kind == "search" && firstDecision.Task is ChooseTask,
+                "Griftah first Discover choice fell back instead of searching: " + Trace(firstDecision.Trace));
+            DriverTests.Check(griftahGame.Process(firstDecision.Task), "Griftah first Discover pick rejected");
+            DriverTests.Check(griftahBot.Choice != null && griftahBot.Choice.Choices != null && griftahBot.Choice.NextChoice == null,
+                "Griftah second Discover choice did not prepare");
+            var secondDecision = Decide(griftahGame, seat, kdriver);
+            DriverTests.Check(secondDecision.Trace.Kind == "search" && secondDecision.Task is ChooseTask,
+                "Griftah second Discover choice fell back: " + Trace(secondDecision.Trace));
+            DriverTests.Check(griftahGame.Process(secondDecision.Task) && griftahBot.Choice == null, "Griftah second Discover pick did not complete");
         }
-        Console.WriteLine("PASS fair view both seats: inert opponent secrets, own-secret rejection, evaluator facts, own origins/Hogger, canonical Warptooth, determinization/reply isolation");
+        Console.WriteLine("PASS fair view both seats: inert opponent secrets, own-secret rejection, evaluator facts, own origins/Hogger, canonical Warptooth, determinization/reply isolation, lazy NextChoice");
     }
 }
