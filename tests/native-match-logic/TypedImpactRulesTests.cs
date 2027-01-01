@@ -66,6 +66,16 @@ internal static class TypedImpactRulesTests
         Check(TypedImpactRules.SupportedCardTypes((int)BlockType.POWER, 0, -1, "", "JAIL_407",
                 "ReuseFX_Frost_DeathKnight_BuffImpact_CardDraw_Super.prefab:2084d102cd356b04ca792130b749cc21")
             == TypedImpactRules.FrostAndNecroticMask, "Frost subspell GUID resolves with path prefix");
+        Check(TypedImpactRules.SupportedCardTypes((int)BlockType.POWER, 0, -1, "", "TOY_822")
+            == TypedImpactRules.FrostAndNecroticMask, "TOY_822 POWER must use FrostAndNecroticMask");
+        Check(TypedImpactRules.SupportedCardTypes((int)BlockType.POWER, 0, -1, "", "YOG_511") == 0UL,
+            "YOG_511 POWER itself is not the subspell and must stay 0");
+        Check(TypedImpactRules.SupportedCardTypes((int)BlockType.POWER, 0, -1, "", "YOG_511",
+                "ReuseFX_Blood_DeathKnight_BuffImpact_Weapon_Super.prefab:2b3f69ec8febd4b4392dc696e31e2942")
+            == TypedImpactRules.FrostAndNecroticMask, "YOG_511 weapon-buff subspell GUID must use FrostAndNecroticMask");
+        Check(TypedImpactRules.SupportedCardTypes((int)BlockType.POWER, 0, -1, "", "TOY_822",
+                "ReuseFX_Necrotic_DeathKnight_IdleOnly_Super.prefab:ed0447c7d0044064d9d9f4c72cccdd67")
+            == TypedImpactRules.FrostAndNecroticMask, "TOY_822 subspell GUID must use FrostAndNecroticMask");
         Check(TypedImpactRules.SupportedCardTypes((int)BlockType.POWER, 0, -1, "", "RLK_101", "unknown-subspell-guid") == 0UL,
             "Unknown subspell GUID must never inherit parent card classification");
 

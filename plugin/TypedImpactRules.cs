@@ -45,6 +45,8 @@ internal static class TypedImpactRules
                 "2084d102cd356b04ca792130b749cc21" => FrostAndNecroticMask,
                 "826a514f97c88fd47bc3fb4b526660d2" => FrostAndNecroticMask,
                 "edb60c2d98d0a3f4eb308a8c563e8fec" => FrostAndNecroticMask,
+                "ed0447c7d0044064d9d9f4c72cccdd67" => FrostAndNecroticMask,
+                "2b3f69ec8febd4b4392dc696e31e2942" => FrostAndNecroticMask,
                 "4694fc2ee619cd54c9352938dbf84940" => DemonHunterMask,
                 "7d6b21e193de5cc44a280f817f088120" => DemonHunterMask,
                 "299873da0c1faae468c2a1f5b89ae46a" => DemonHunterMask,
@@ -65,7 +67,7 @@ internal static class TypedImpactRules
             return card switch
             {
                 "RLK_101" or "LEG_RLK_101" or "RLK_708"
-                    or "CORE_EDR_002" or "GDB_475" or "YOG_513" => FrostAndNecroticMask,
+                    or "CORE_EDR_002" or "GDB_475" or "YOG_513" or "TOY_822" => FrostAndNecroticMask,
                 "CORE_BT_035" or "BT_035" or "CORE_BT_491" or "BT_491"
                     or "BT_142" or "BT_175" or "BT_175t" or "TOY_400t3" or "TOY_400t3t"
                     or "BT_496" or "BT_512"
