@@ -2810,8 +2810,11 @@ public sealed class FairBotState
     private static bool HasBoundaryState(IEntity entity) =>
         (entity.AppliedEnchantments?.Count ?? 0) != 0
         // Custom rule state lives in tags; unfamiliar state is never certified quiet.
-        // Starting deck eligibility is immutable across turn boundaries.
-        || entity.NativeTags.Any(t => t.Value != 0 && (int)t.Key >= 30000 && t.Key != EngineController.SingletonOverride)
+        // Starting deck eligibility is immutable across turn boundaries; per-turn hero attack counters reset in MainReady.
+        || entity.NativeTags.Any(t => t.Value != 0 && (int)t.Key >= 30000
+            && t.Key != EngineController.SingletonOverride
+            && t.Key != SabberStoneCore.Actions.CombatRules.MinionOnlyExtraAttacksThisTurn
+            && t.Key != SabberStoneCore.Actions.CombatRules.EnemyHeroAttacksThisTurn)
         || entity[SabberStoneCore.Actions.TemporaryRules.Temporary] != 0;
     private int ExpiringAttack(Character character) => (int)Math.Min(character.AttackDamage, Math.Max(0, ExpiringAttack(character.Id)));
 #endif

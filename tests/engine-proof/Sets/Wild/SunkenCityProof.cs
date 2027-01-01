@@ -724,6 +724,39 @@ internal static class SunkenCityProof
         Check(lateSpell.Process(HeroAttackTask.Any(lateSpell.Player1, lateSpell.Player2.Hero)),
             "TSC_006 allows the reserve hero attack after an earlier minion attack");
         Check(lateSpell.Player1.Hero.EnemyHeroAttacksThisTurn == 1, "reserved hero attack is counted once");
+
+        // Zephrys lethal estimation must not count Multi-Strike's minion-only extra swing as a second face attack,
+        // while still counting Windfury plus an unrestricted extra swing.
+        var zeph = NewGame(p1: CardClass.DEMONHUNTER);
+        var zephMinion = Board(zeph.Player2, "CS2_182");
+        Check(Play(zeph.Player1, Hand(zeph.Player1, "TSC_006")), "TSC_006 plays for Zephrys face check");
+        zeph.Player1.UsedMana = zeph.Player1.BaseMana; // exclude Demon Claws from FaceNow
+        Check(ZephrysWish.FaceNow(zeph.Player1) == 2, "Zephrys counts only one hero face swing after Multi-Strike");
+        Check(zeph.Process(HeroAttackTask.Any(zeph.Player1, zephMinion)), "hero spends minion swing first");
+        Check(ZephrysWish.FaceNow(zeph.Player1) == 2, "Zephrys still counts the remaining hero face swing after hitting a minion");
+        Check(zeph.Process(HeroAttackTask.Any(zeph.Player1, zeph.Player2.Hero)), "hero spends face swing");
+        Check(ZephrysWish.FaceNow(zeph.Player1) == 0, "Zephrys counts zero hero face swings after both attacks");
+
+        var windfuryExtra = NewGame(p1: CardClass.DEMONHUNTER);
+        windfuryExtra.Player1.UsedMana = windfuryExtra.Player1.BaseMana;
+        windfuryExtra.Player1.Hero.AttackDamage = 2;
+        windfuryExtra.Player1.Hero[GameTag.WINDFURY] = 1;
+        windfuryExtra.Player1.Hero.NumAttacksThisTurn = 2;
+        windfuryExtra.Player1.Hero.IsExhausted = true;
+        windfuryExtra.Player1.Hero.ExtraAttacksThisTurn = 1;
+        Check(ZephrysWish.FaceNow(windfuryExtra.Player1) == 2,
+            "Zephrys counts an unrestricted extra swing on top of Windfury's AttackLimit");
+
+        // Warglaives of Azzinoth readying the hero after hitting a minion keeps a ready face swing in Zephrys too.
+        var warglaives = NewGame(p1: CardClass.DEMONHUNTER);
+        Check(Play(warglaives.Player1, Hand(warglaives.Player1, "BT_430")), "Warglaives equips");
+        var wgTarget = Board(warglaives.Player2, "CS2_182");
+        Check(Play(warglaives.Player1, Hand(warglaives.Player1, "TSC_006")), "TSC_006 plays with Warglaives equipped");
+        warglaives.Player1.UsedMana = warglaives.Player1.BaseMana;
+        Check(warglaives.Process(HeroAttackTask.Any(warglaives.Player1, warglaives.Player2.Hero)), "Warglaives hits enemy hero first");
+        Check(warglaives.Process(HeroAttackTask.Any(warglaives.Player1, wgTarget)), "Multi-Strike hits minion and Warglaives readies hero");
+        Check(!warglaives.Player1.Hero.IsExhausted && ZephrysWish.FaceNow(warglaives.Player1) == warglaives.Player1.Hero.AttackDamage,
+            "Zephrys counts the ready Warglaives face swing after hitting a minion");
     }
 
     private static void TestQueenAzsharaAndHooktusk()

@@ -86,8 +86,6 @@ namespace SabberStoneCore.Model.Entities
 			Auras = new List<Aura>(hero.Auras.Count);
 			DamageTakenThisTurn = hero.DamageTakenThisTurn;
 			_extraAttacksThisTurn = hero._extraAttacksThisTurn;
-			_minionOnlyExtraAttacksThisTurn = hero._minionOnlyExtraAttacksThisTurn;
-			_enemyHeroAttacksThisTurn = hero._enemyHeroAttacksThisTurn;
 		}
 
 #pragma warning disable CS1591 // Missing XML comment for publicly visible type or member
@@ -316,10 +314,10 @@ namespace SabberStoneCore.Model.Entities
 					return true;
 
 				long heroAttacksAllowed = (long)AttackLimit
-					+ Math.Max(0, _extraAttacksThisTurn - _minionOnlyExtraAttacksThisTurn);
+					+ Math.Max(0, _extraAttacksThisTurn - MinionOnlyExtraAttacksThisTurn);
 				// Only the exhausted extra-attack path is capped here. An effect that explicitly readies the hero
 				// (e.g. Warglaives of Azzinoth) keeps its own extra hero attempt.
-				if (IsExhausted && _enemyHeroAttacksThisTurn >= heroAttacksAllowed)
+				if (IsExhausted && EnemyHeroAttacksThisTurn >= heroAttacksAllowed)
 					return true;
 
 				return base.CantAttackHeroes;
@@ -328,8 +326,6 @@ namespace SabberStoneCore.Model.Entities
 		}
 
 		private int _extraAttacksThisTurn;
-		private int _minionOnlyExtraAttacksThisTurn;
-		private int _enemyHeroAttacksThisTurn;
 
 		public int ExtraAttacksThisTurn
 		{
@@ -345,18 +341,27 @@ namespace SabberStoneCore.Model.Entities
 		/// <summary>
 		/// Extra attacks this turn that do not increase how often the hero may attack the enemy hero. Multi-Strike grants
 		/// one of these: the hero may use it on a minion, or on the hero only while the normal hero-attack allowance lasts.
+		/// Stored as an internal CombatRules tag so Hero's SnapshotSchema layout fingerprint stays stable.
 		/// </summary>
 		public int MinionOnlyExtraAttacksThisTurn
 		{
-			get => _minionOnlyExtraAttacksThisTurn;
-			set => _minionOnlyExtraAttacksThisTurn = value;
+			get => this[Actions.CombatRules.MinionOnlyExtraAttacksThisTurn];
+			set
+			{
+				if (value > 0) _data[Actions.CombatRules.MinionOnlyExtraAttacksThisTurn] = value;
+				else _data.Remove(Actions.CombatRules.MinionOnlyExtraAttacksThisTurn);
+			}
 		}
 
 		/// <summary>Non-forced attacks this hero has made on the enemy hero this turn.</summary>
 		public int EnemyHeroAttacksThisTurn
 		{
-			get => _enemyHeroAttacksThisTurn;
-			set => _enemyHeroAttacksThisTurn = value;
+			get => this[Actions.CombatRules.EnemyHeroAttacksThisTurn];
+			set
+			{
+				if (value > 0) _data[Actions.CombatRules.EnemyHeroAttacksThisTurn] = value;
+				else _data.Remove(Actions.CombatRules.EnemyHeroAttacksThisTurn);
+			}
 		}
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member
 	}

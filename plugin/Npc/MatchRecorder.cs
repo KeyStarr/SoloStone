@@ -62,7 +62,17 @@ public sealed class MatchRecorder : IMatchRecorder
     {
         var text = new StringBuilder("game:").Append(Tags(game.NativeTags));
         foreach (var entity in game.IdEntityDic.Values.OrderBy(e => e.Id))
+        {
+#if ENGINE_SOURCE
+            // Preserves v1 journal fingerprints recorded before per-turn enemy-hero attack tracking (#956).
+            var entityTags = entity is SabberStoneCore.Model.Entities.Hero
+                ? entity.NativeTags.Where(pair => pair.Key != SabberStoneCore.Actions.CombatRules.EnemyHeroAttacksThisTurn)
+                : entity.NativeTags;
+            text.Append(';').Append(Number(entity.Id)).Append(':').Append(entity.Card?.Id).Append(':').Append(Tags(entityTags));
+#else
             text.Append(';').Append(Number(entity.Id)).Append(':').Append(entity.Card?.Id).Append(':').Append(Tags(entity.NativeTags));
+#endif
+        }
         foreach (var player in new[] { game.Player1, game.Player2 })
         {
 #if ENGINE_SOURCE
