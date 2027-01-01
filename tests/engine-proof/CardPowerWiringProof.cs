@@ -1,6 +1,7 @@
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Enchants;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.SimpleTasks;
@@ -69,7 +70,116 @@ internal static class CardPowerWiringProof
         Kill(game, executus);
         Core2026Proof.Check(p.Hero.Card.Id == "BRM_027h" && p.Hero.HeroPower.Card.Id == "BRM_027p" && p.Hero.Health == 8,
             "Majordomo Executus replaces the hero on death");
-        Console.WriteLine($"PASS card power wiring: {cards.Length} cards swept, {attachments.Count} payload Deathrattles and 2 play/death proofs");
+        DrMorriganGraveyardHide();
+        DrMorriganAliveFullBoardSwap();
+        DrMorriganDoubleDeathrattle();
+        SoulSeekerBoardHide();
+        Console.WriteLine($"PASS card power wiring: {cards.Length} cards swept, {attachments.Count} payload Deathrattles and 6 play/death proofs");
+    }
+
+    private static void DrMorriganGraveyardHide()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var p = game.Player1;
+        // Start with only a single minion in deck so morrigan1 -> CS2_182, morrigan2 -> morrigan1, morrigan3 -> morrigan2 deterministically.
+        foreach (var c in p.DeckZone.ToArray())
+            p.DeckZone.Remove(c);
+        p.DeckZone.Add(Entity.FromCard(p, Cards.FromId("CS2_182")));
+
+        var morrigan1 = (Minion)Play(game, p, "BOT_433");
+        morrigan1.Damage = 4; // 1 HP remaining
+        var morrigan2 = (Minion)Entity.FromCard(p, Cards.FromId("BOT_433"));
+        Generic.SummonBlock(game, morrigan2, 0, p.Hero);
+        Generic.AddEnchantmentBlock(game, Cards.FromId("ULDA_403e"), p.Hero, morrigan2, 0, 0, 0);
+        var morrigan3 = (Minion)Entity.FromCard(p, Cards.FromId("BOT_433"));
+        Generic.SummonBlock(game, morrigan3, 0, p.Hero);
+        Generic.AddEnchantmentBlock(game, Cards.FromId("ULDA_403e"), p.Hero, morrigan3, 0, 0, 0);
+
+        int historyStart = game.PowerHistory.Full.Count;
+        var whirlwind = Add(p, "EX1_400");
+        PlayEntity(game, p, whirlwind);
+
+        var recent = game.PowerHistory.Full.Skip(historyStart).ToList();
+        int[] morriganIds = { morrigan1.Id, morrigan2.Id, morrigan3.Id };
+        foreach (int id in morriganIds)
+        {
+            int hideIdx = recent.FindIndex(entry => entry is PowerHistoryHideEntity hide && hide.EntityID == id && hide.Zone == Zone.DECK);
+            int zoneDeckIdx = recent.FindIndex(entry => entry is PowerHistoryTagChange tc && tc.EntityId == id && tc.Tag == GameTag.ZONE && tc.Value == (int)Zone.DECK);
+            Core2026Proof.Check(hideIdx >= 0 && zoneDeckIdx > hideIdx,
+                $"BOT_433 #{id} emits HIDE_ENTITY(DECK) before ZONE=DECK on graveyard->deck shuffle (hide={hideIdx}, zone={zoneDeckIdx})");
+        }
+        // Both re-summoned Dr. Morrigans (including enchanted morrigan2) must be clean 5/5s with no leftover ULDA_403e enchantments.
+        var resummoned = p.BoardZone.Where(m => m.Card.Id == "BOT_433").ToList();
+        Core2026Proof.Check(resummoned.Count == 2,
+            $"Expected 2 re-summoned BOT_433 minions on board (got {resummoned.Count})");
+        foreach (var m in resummoned)
+            Core2026Proof.Check(m.AttackDamage == 5 && m.Health == 5 && !(m.AppliedEnchantments?.Any(e => e.Card.Id == "ULDA_403e") ?? false),
+                $"Re-summoned BOT_433 #{m.Id} is a clean 5/5 (got {m.AttackDamage}/{m.Health}, ench={m.AppliedEnchantments?.Count ?? 0})");
+    }
+
+    private static void DrMorriganAliveFullBoardSwap()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var p = game.Player1;
+        p.DeckZone.Add(Entity.FromCard(p, Cards.FromId("CS2_182")));
+
+        var morrigan = (Minion)Play(game, p, "BOT_433");
+        for (int i = 0; i < 6; i++)
+            Generic.SummonBlock(game, (Minion)Entity.FromCard(p, Cards.FromId("CS2_231")), -1, p.Hero);
+        Core2026Proof.Check(p.BoardZone.Count == 7, "Fixture starts with a full 7-minion board");
+
+        int historyStart = game.PowerHistory.Full.Count;
+        var playDead = Add(p, "ICC_052");
+        PlayEntity(game, p, playDead, morrigan);
+
+        Core2026Proof.Check(p.BoardZone.Count == 7, $"Alive full-board BOT_433 swap keeps 7 minions (got {p.BoardZone.Count})");
+        Core2026Proof.Check(p.BoardZone.Any(m => m.Card.Id == "CS2_182"), "Deck minion is summoned onto the freed slot");
+        Core2026Proof.Check(p.DeckZone.Any(c => c.Id == morrigan.Id), "BOT_433 is shuffled into the deck");
+        var recent = game.PowerHistory.Full.Skip(historyStart).ToList();
+        int hideIdx = recent.FindIndex(entry => entry is PowerHistoryHideEntity hide && hide.EntityID == morrigan.Id && hide.Zone == Zone.DECK);
+        int zoneDeckIdx = recent.FindIndex(entry => entry is PowerHistoryTagChange tc && tc.EntityId == morrigan.Id && tc.Tag == GameTag.ZONE && tc.Value == (int)Zone.DECK);
+        Core2026Proof.Check(hideIdx >= 0 && zoneDeckIdx > hideIdx,
+            $"Alive BOT_433 #{morrigan.Id} emits HIDE_ENTITY(DECK) before ZONE=DECK (hide={hideIdx}, zone={zoneDeckIdx})");
+    }
+
+    private static void DrMorriganDoubleDeathrattle()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var p = game.Player1;
+        foreach (var c in p.DeckZone.ToArray())
+            p.DeckZone.Remove(c);
+        p.DeckZone.Add(Entity.FromCard(p, Cards.FromId("CS2_182")));
+
+        var morrigan = (Minion)Play(game, p, "BOT_433");
+        Generic.SummonBlock(game, (Minion)Entity.FromCard(p, Cards.FromId("FP1_031")), -1, p.Hero);
+        var playDead = Add(p, "ICC_052");
+        PlayEntity(game, p, playDead, morrigan);
+
+        // Trigger 1 swaps morrigan into deck and summons CS2_182.
+        // Trigger 2 pulls morrigan back out of deck; MoveToDeck must skip the zoneless entity so it is not left in both zones.
+        Core2026Proof.Check(p.BoardZone.Any(m => m.Id == morrigan.Id), "Doubled BOT_433 Deathrattle re-summons morrigan onto board");
+        Core2026Proof.Check(!p.DeckZone.Any(c => c.Id == morrigan.Id), "Doubled BOT_433 Deathrattle does not leave morrigan duplicated in deck");
+        Core2026Proof.Check(p.BoardZone.Any(m => m.Card.Id == "CS2_182"), "First trigger's deck minion stays on board");
+        Core2026Proof.Check(p.BoardZone.Count == 3, $"Doubled BOT_433 board has Baron Rivendare + CS2_182 + morrigan (got {p.BoardZone.Count})");
+        Core2026Proof.Check(p.DeckZone.Count == 0, $"Doubled BOT_433 leaves deck empty (got {p.DeckZone.Count})");
+    }
+
+    private static void SoulSeekerBoardHide()
+    {
+        var game = QuestLifecycleProof.Fixture();
+        var p = game.Player1;
+        game.Player2.DeckZone.Add(Entity.FromCard(game.Player2, Cards.FromId("CS2_182")));
+
+        int historyStart = game.PowerHistory.Full.Count;
+        var seeker = (Minion)Play(game, p, "MAW_004");
+
+        Core2026Proof.Check(game.Player2.DeckZone.Any(c => c.Id == seeker.Id), "MAW_004 is shuffled into opponent deck");
+        Core2026Proof.Check(p.BoardZone.Any(m => m.Card.Id == "CS2_182"), "Opponent deck minion is summoned on friendly board");
+        var recent = game.PowerHistory.Full.Skip(historyStart).ToList();
+        int hideIdx = recent.FindIndex(entry => entry is PowerHistoryHideEntity hide && hide.EntityID == seeker.Id && hide.Zone == Zone.DECK);
+        int zoneDeckIdx = recent.FindIndex(entry => entry is PowerHistoryTagChange tc && tc.EntityId == seeker.Id && tc.Tag == GameTag.ZONE && tc.Value == (int)Zone.DECK);
+        Core2026Proof.Check(hideIdx >= 0 && zoneDeckIdx > hideIdx,
+            $"MAW_004 #{seeker.Id} emits HIDE_ENTITY(DECK) before ZONE=DECK (hide={hideIdx}, zone={zoneDeckIdx})");
     }
 
     // The retired pre-rework Malorne shuffle-on-death behavior, kept as a cloned card so the canonical

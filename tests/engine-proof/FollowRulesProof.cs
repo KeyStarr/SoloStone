@@ -149,10 +149,18 @@ internal static class FollowRulesProof
         Core2026Proof.Check(!g.Process(PlayCardTask.Minion(p, discounted)) && discounted.Zone == p.HandZone,
             "recipient selection does not bypass later board legality");
         p.HandZone.Remove(discounted); p.SetasideZone.Add(discounted);
-        source = Add(p, "CAP_802"); p.UsedMana = 0;
+        source = Add(p, "CAP_802"); p.UsedMana = 0; p.BaseMana = 2;
+        Core2026Proof.Check(g.Process(PlayCardTask.Spell(p, source)), "zero remaining mana fallback play");
+        Core2026Proof.Check(p.RemainingMana == 0 && overBudget.AppliedEnchantments.Single().Card.Id == "CAP_802e1",
+            "Follow falls back to eligible unaffordable card when none are affordable (#816)");
+        End(g);
+        Core2026Proof.Check(overBudget.AppliedEnchantments.Count == 0, "fallback grant still expires at turn end");
+        End(g);
+        foreach (var card in p.HandZone.ToArray()) p.SetasideZone.Add(p.HandZone.Remove(card));
+        source = Add(p, "CAP_802"); p.BaseMana = 2; p.UsedMana = 0;
         var rng = g.Random.Clone();
         Core2026Proof.Check(g.Process(PlayCardTask.Spell(p, source)) && g.Random.Next() == rng.Next()
-            && p.Choice == null && overBudget.AppliedEnchantments?.Count is null or 0,
+            && p.Choice == null,
             "empty eligible set consumes no random value and creates no choice");
     }
 }

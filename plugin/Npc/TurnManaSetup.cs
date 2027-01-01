@@ -11,10 +11,10 @@ internal struct TurnManaSetup
 {
     private int smallestGrant;
     private IReadOnlyList<FairCard> spellCosts, elementalCosts;
-    private bool enabledCombo, noManaGain, wasted;
+    private bool enabledCombo, enabledOverload, noManaGain, wasted;
     internal bool Pending => smallestGrant > 0 || spellCosts != null || elementalCosts != null || noManaGain || wasted;
     internal bool Wasted => wasted;
-    internal string Key => !Pending ? "" : "|mana-setup:" + smallestGrant + ":" + enabledCombo + ":" + noManaGain + ":" + wasted
+    internal string Key => !Pending ? "" : "|mana-setup:" + smallestGrant + ":" + enabledCombo + ":" + enabledOverload + ":" + noManaGain + ":" + wasted
         + ":" + CostKey(spellCosts) + ":" + CostKey(elementalCosts);
 
     private static string CostKey(IReadOnlyList<FairCard> hand) =>
@@ -28,6 +28,7 @@ internal struct TurnManaSetup
 
     internal static bool IsSetup(FairCard card) => card?.Type == CardType.SPELL
         && (IsPreparation(card) || card.CardId == "TRL_310" || card.CardId == "RLK_042"
+            || card.CardId == "SCH_427" || card.CardId == "YOP_019t"
             || Cards.FromId(card.CardId).Power?.PowerTask is TempManaTask);
 
     internal TurnManaSetup After(FairFacts before, FairFacts after, FairCard card)
@@ -38,7 +39,10 @@ internal struct TurnManaSetup
         if (Pending)
         {
             bool combo = enabledCombo && card != null && Cards.FromId(card.CardId)[GameTag.COMBO] != 0;
-            if (combo) result = default;
+            bool overloadPayoff = enabledOverload && !setup && ((card != null && UsesOverload(card))
+                || after.Own.OverloadOwed < before.Own.OverloadOwed
+                || after.Own.OverloadLocked < before.Own.OverloadLocked);
+            if (combo || overloadPayoff) result = default;
             else if (spellCosts != null && card?.Type == CardType.SPELL)
             {
                 result.wasted = !UsesDiscount(spellCosts, card);
@@ -64,7 +68,15 @@ internal struct TurnManaSetup
             else result.smallestGrant = result.smallestGrant == 0 ? grant : Math.Min(grant, result.smallestGrant);
         }
         result.enabledCombo = !before.Own.ComboActive;
+        if (after.Own.OverloadOwed > before.Own.OverloadOwed) result.enabledOverload = true;
         return result;
+    }
+
+    private static bool UsesOverload(FairCard card)
+    {
+        var def = Cards.FromId(card.CardId);
+        string text = def?.Text;
+        return text != null && text.IndexOf("Overloaded", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
     private static bool UsesDiscount(IReadOnlyList<FairCard> before, FairCard card) =>
@@ -85,6 +97,72 @@ internal struct TurnManaSetup
         || !Same(before.Board, after.Board) || !Same(before.Locations, after.Locations)
         || !Same(before.Quests, after.Quests) || !Same(before.QuestEffects, after.QuestEffects) || !Same(before.Auras, after.Auras)
         || !before.SecretEntityIds.SequenceEqual(after.SecretEntityIds);
+
+    // True when an untargeted spell deterministically spends a card with no payoff anywhere (at best hurting own hero or owing Overload).
+    internal static bool IsNoPayoffUntargetedSpell(FairBotState before, BotAction action)
+    {
+#if ENGINE_SOURCE
+        if (before == null || action == null || action.Type != PlayerTaskType.PLAY_CARD || action.Target != 0) return false;
+        var facts = before.Facts;
+        if (before.HasPendingChoice || facts.OpponentSecretCount > 0 || facts.Own.Hand.Count >= 10) return false;
+        var card = facts.Own.Hand.FirstOrDefault(c => c.EntityId == action.Source && !c.Unknown && c.Type == CardType.SPELL);
+        if (card == null) return false;
+        if (!facts.Own.ComboActive && facts.Own.Hand.Any(c => c.EntityId != card.EntityId && !c.Unknown && Cards.FromId(c.CardId)[GameTag.COMBO] != 0))
+            return false;
+        FairBotState after;
+        try { after = before.Apply(action); }
+        catch (Exception e) when (FairHistory.IsPrivate(e) || e is SimulationFailureException) { return false; }
+        if (after == null || after.HasPendingChoice || after.IsTerminal || after.RandomDraws != before.RandomDraws) return false;
+        if (after.WaitsUnseen(card.EntityId)) return false;
+        var next = after.Facts;
+        if (next.Own.Mana > facts.Own.Mana || next.Own.BaseMana > facts.Own.BaseMana || next.Own.MaxMana > facts.Own.MaxMana) return false;
+        if (next.Own.OverloadOwed > facts.Own.OverloadOwed
+            && facts.Own.Hand.Any(c => c.EntityId != card.EntityId && !c.Unknown && UsesOverload(c)))
+            return false;
+        if (next.Own.Hand.Count != facts.Own.Hand.Count - 1 || next.Own.DeckCount != facts.Own.DeckCount
+            || next.Opponent.Hand.Count != facts.Opponent.Hand.Count || next.Opponent.DeckCount != facts.Opponent.DeckCount) return false;
+        if (Changed(facts.Opponent, next.Opponent) || ChangedExceptHeroLoss(facts.Own, next.Own)) return false;
+        return !next.Own.Hand.Any(c => facts.Own.Hand.Any(b => b.EntityId == c.EntityId
+            && (DifferentMaterial(b, c) || b.Cost != c.Cost)));
+#else
+        return false;
+#endif
+    }
+
+    private static bool ChangedExceptHeroLoss(FairPlayer before, FairPlayer after) =>
+        before.PlayState != after.PlayState || !HeroSameExceptLoss(before.Hero, after.Hero)
+        || Different(before.HeroPower, after.HeroPower) || Different(before.Weapon, after.Weapon)
+        || !Same(before.Board, after.Board) || !Same(before.Locations, after.Locations)
+        || !Same(before.Quests, after.Quests) || !Same(before.QuestEffects, after.QuestEffects) || !Same(before.Auras, after.Auras)
+        || !before.SecretEntityIds.SequenceEqual(after.SecretEntityIds);
+
+    private static bool HeroSameExceptLoss(FairCard before, FairCard after)
+    {
+        if (before == after) return true;
+        if (before == null || after == null) return false;
+        if (before.EntityId != after.EntityId || before.CardId != after.CardId
+            || before.Durability != after.Durability || before.HasAttachedEffects != after.HasAttachedEffects) return false;
+        if (after.Health > before.Health || after.Armor > before.Armor || after.Attack > before.Attack) return false;
+        return HeroTagsEqualExceptLoss(before.Tags, after.Tags);
+    }
+
+    private static bool HeroTagsEqualExceptLoss(IReadOnlyDictionary<GameTag, int> before, IReadOnlyDictionary<GameTag, int> after)
+    {
+        foreach (var pair in before)
+        {
+            if (pair.Key == GameTag.DAMAGE || pair.Key == GameTag.ARMOR) continue;
+            int next = after.TryGetValue(pair.Key, out var v) ? v : 0;
+            if (pair.Key == GameTag.PREDAMAGE && pair.Value == 0 && next == 0) continue;
+            if (!after.ContainsKey(pair.Key) && pair.Key != GameTag.PREDAMAGE || next != pair.Value) return false;
+        }
+        foreach (var pair in after)
+        {
+            if (pair.Key == GameTag.DAMAGE || pair.Key == GameTag.ARMOR) continue;
+            if (pair.Key == GameTag.PREDAMAGE && pair.Value == 0 && !before.ContainsKey(pair.Key)) continue;
+            if (!before.ContainsKey(pair.Key)) return false;
+        }
+        return true;
+    }
 
     private static bool Same(IReadOnlyList<FairCard> before, IReadOnlyList<FairCard> after) =>
         before.Count == after.Count && !before.Where((card, index) => Different(card, after[index])).Any();

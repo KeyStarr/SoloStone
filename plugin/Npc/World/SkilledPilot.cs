@@ -247,6 +247,9 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
         private string rawLethal;
         private List<KeyValuePair<BotAction, double>> ranked;
         private MistakeContext mistakes;
+        private Queue<BotAction> filterQueue;
+        private HashSet<BotAction> filteredBlocked;
+        private int filterNodes;
         private Func<int> planCap;
         // plan-reuse mistake probe: candidates for a continued plan step (see StartProbe); the reused decision it serves.
         private readonly bool probeWanted;
@@ -264,7 +267,7 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
         private bool holdExpired, externalPoll;
         private int previousBackgroundNodes;
         public int BackgroundNodes => previousBackgroundNodes + ((current as INpcBackgroundSearch)?.BackgroundNodes ?? 0);
-        public bool Waiting => !IsDone && pricing == null && (current as INpcBackgroundSearch)?.Waiting == true;
+        public bool Waiting => !IsDone && pricing == null && filterQueue == null && (current as INpcBackgroundSearch)?.Waiting == true;
         public bool BackgroundClock => (current as INpcBackgroundSearch)?.BackgroundClock == true;
         public bool BackgroundRunning => (current as INpcBackgroundSearch)?.BackgroundRunning == true;
         public void LimitBackground(double milliseconds) { deadline.Limit(milliseconds); (current as INpcBackgroundSearch)?.LimitBackground(milliseconds); }
@@ -299,6 +302,7 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
             try
             {
                 if (pricing != null) { PriceStep(); return; }
+                if (filterQueue != null) { FilterStep(); return; }
                 if (probe != null) { ProbeStep(); return; }
                 if (!current.IsDone) { current.StepNode(); if (!current.IsDone) return; }
                 var result = current.Result;
@@ -387,6 +391,45 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
             mistakes = new MistakeContext(context.Turn, false, 0, false, facts.Opponent.Hero.EntityId,
                 facts.Opponent.Board.Select(c => c.EntityId), null, owner.held, onlyHeld,
                 facts.Own.Hand.Any(c => c.EntityId == best.Source && c.Cost <= 0), facts);
+            if (QueueNoPayoffCandidates()) return;
+            Select();
+        }
+        private bool QueueNoPayoffCandidates()
+        {
+            if (ranked.Count <= 1 || !owner.RollsCouldFire(context)) return false;
+            var best = ranked[0];
+            if (best.Value >= 999000) return false;
+            bool doomed = best.Value <= -999000;
+            double maxLoss = owner.Skill.Temperature > 0 && owner.Skill.TopN > 1 ? owner.Skill.SoftmaxMaxValueLoss : 0;
+            foreach (var kind in SkilledPilot.Order)
+            {
+                var rule = owner.Skill.Rule(kind);
+                if (rule != null && rule.Chance > 0) maxLoss = Math.Max(maxLoss, rule.MaxValueLoss);
+            }
+            var hand = view.Facts.Own.Hand;
+            Queue<BotAction> queue = null;
+            for (int i = 1; i < ranked.Count; i++)
+            {
+                var entry = ranked[i];
+                var action = entry.Key;
+                if (action.Type != PlayerTaskType.PLAY_CARD || action.Target != 0) continue;
+                if ((!doomed && entry.Value <= -999000) || entry.Value < best.Value - maxLoss - 1e-9) continue;
+                if (!hand.Any(c => c.EntityId == action.Source && !c.Unknown && c.Type == SabberStoneCore.Enums.CardType.SPELL)) continue;
+                (queue ?? (queue = new Queue<BotAction>())).Enqueue(action);
+            }
+            if (queue == null) return false;
+            filterQueue = queue;
+            return true;
+        }
+        private void FilterStep()
+        {
+            var action = filterQueue.Dequeue();
+            filterNodes++; primary?.ChargePlan(1);
+            if (TurnManaSetup.IsNoPayoffUntargetedSpell(view, action))
+                (filteredBlocked ?? (filteredBlocked = new HashSet<BotAction>())).Add(action);
+            if (filterQueue.Count > 0) return;
+            filterQueue = null;
+            if (filteredBlocked != null) mistakes.WithBlockedAlternatives(filteredBlocked);
             Select();
         }
         private void Select()
@@ -478,7 +521,7 @@ public sealed class SkilledPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
             StopBackground();
             // No probed mistake taken: publish the continued plan step itself (its value, candidates and reuse).
             if (probed != null && decision == raw) decision = probed;
-            int extra = (decision == raw || decision == baseline ? pricingNodes : 0) + probeNodes;
+            int extra = (decision == raw || decision == baseline ? pricingNodes : 0) + probeNodes + filterNodes;
             if (variantKind.HasValue && current.IsDone && current.Result != baseline)
                 extra += decision == current.Result ? baseline.Nodes : current.Result.Nodes;
             if (decision != null && extra > 0) decision = new GoldenDecision(decision.Action, decision.Value,
@@ -598,7 +641,11 @@ public sealed class MistakeContext
     public IReadOnlyList<BotAction> PlanLine { get; }            // the search's own line when known (Misorder), else null
     public IReadOnlyCollection<int> HeldSources { get; }         // cards this turn's HoldTooLong already kept back
     private readonly MistakeTargetGuard targets;
-    internal bool AllowsTarget(BotAction best, BotAction alternative) => targets == null || targets.Allows(best, alternative);
+    private HashSet<BotAction> blockedAlternatives;
+    internal MistakeContext WithBlockedAlternatives(HashSet<BotAction> blocked) { blockedAlternatives = blocked; return this; }
+    internal bool AllowsTarget(BotAction best, BotAction alternative) =>
+        (blockedAlternatives == null || !blockedAlternatives.Contains(alternative))
+        && (targets == null || targets.Allows(best, alternative));
     public bool FreeBestCard { get; }
     public bool EndTurnDropsOnlyHeld { get; }                    // every non-END_TURN legal action plays the best's card
     public MistakeContext(int turn, bool lethalFound, int lethalActions, bool humanMisplayDetected = false,

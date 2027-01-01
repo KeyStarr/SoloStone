@@ -33,6 +33,7 @@ namespace SabberStoneCore.Actions
         public const GameTag LaunchTriggerTag = (GameTag)4013;
         public const GameTag IsRelaunchedTag = (GameTag)4030;
         public const GameTag HideHealthNumberTag = (GameTag)3471;
+        public const GameTag HideAttackNumberTag = (GameTag)3472;
         public const GameTag TerranTag = (GameTag)3458;
 
         // Private per-Starship tag linking to its SetasideZone launch ability actor (filtered from wire/snapshots).
@@ -239,6 +240,9 @@ namespace SabberStoneCore.Actions
                 starship[LaunchpadTag] = 0;
                 if (starship[GameTag.UNTOUCHABLE] != 0) starship[GameTag.UNTOUCHABLE] = 0;
                 if (starship[GameTag.HIDE_STATS] != 0) starship[GameTag.HIDE_STATS] = 0;
+                if (starship[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] != 0) starship[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] = 0;
+                if (starship[HideHealthNumberTag] != 0) starship[HideHealthNumberTag] = 0;
+                if (starship[HideAttackNumberTag] != 0) starship[HideAttackNumberTag] = 0;
             }
         }
 
@@ -504,6 +508,9 @@ namespace SabberStoneCore.Actions
                     [LaunchpadTag] = 1,
                     [GameTag.UNTOUCHABLE] = 1,
                     [GameTag.HIDE_STATS] = 1,
+                    [GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] = 1,
+                    [HideHealthNumberTag] = 0,
+                    [HideAttackNumberTag] = 0,
                     [GameTag.CREATOR] = owner.PlayerId,
                 });
                 int pos = Math.Max(0, Math.Min(piece.LastBoardPosition, owner.BoardZone.SlotCount));
@@ -588,6 +595,9 @@ namespace SabberStoneCore.Actions
             starship[LaunchpadTag] = 0;
             starship[GameTag.UNTOUCHABLE] = 0;
             starship[GameTag.HIDE_STATS] = 0;
+            starship[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] = 0;
+            starship[HideHealthNumberTag] = 0;
+            starship[HideAttackNumberTag] = 0;
             starship[GameTag.ELITE] = 1;
 
             if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
@@ -682,6 +692,8 @@ namespace SabberStoneCore.Actions
             {
                 [GameTag.ELITE] = 1,
                 [IsRelaunchedTag] = 1,
+                [HideHealthNumberTag] = 0,
+                [HideAttackNumberTag] = 0,
                 [GameTag.CREATOR] = source?.Id ?? controller.PlayerId,
             };
             var keywordSet = new HashSet<GameTag>();

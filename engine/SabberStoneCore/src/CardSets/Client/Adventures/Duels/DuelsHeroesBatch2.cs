@@ -307,7 +307,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         int count = DuelsCards.ScriptCount(s, 1);
-                        var pool = DuelsCards.RandomPool(g, cardDef => cardDef.Type == CardType.MINION && cardDef.IsRace(Race.DEMON));
+                        var pool = DuelsCards.RandomPool(g, cardDef => cardDef.Type == CardType.MINION && cardDef.IsRace(Race.DEMON), c);
                         for (int i = 0; i < count && !c.HandZone.IsFull; i++)
                         {
                             var picked = DuelsCards.PickOne(g, pool);
@@ -339,7 +339,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         if (overloaded)
                         {
                             var nonBasic = DuelsCards.RandomPool(g, cardDef => cardDef.Type == CardType.MINION
-                                && cardDef.IsRace(Race.TOTEM) && !BasicTotemIds.Contains(cardDef.Id));
+                                && cardDef.IsRace(Race.TOTEM) && !BasicTotemIds.Contains(cardDef.Id), c);
                             var picked = DuelsCards.PickOne(g, nonBasic);
                             if (picked != null) DuelsCards.Summon(c, picked, s);
                         }

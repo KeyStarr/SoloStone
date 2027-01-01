@@ -52,6 +52,11 @@ public sealed class EncounterSpec
     // presentation (e.g. a mission boss whose portrait and voice come from the client).
     public string NpcPersonalityId;
     public int MaxWins;
+    // Duels difficulty inputs (opt-in so non-Duels adventures stay on the legacy round curve byte-for-byte).
+    public bool IsDuels;
+    public bool DuelsHeroic;
+    public int PlayerLosses;
+    public int? PlayerDuelsRating;
     // The boss has no deck at all (Dungeon Run's Treasure Vault): an empty NpcDeck then replaces the opponent's deck.
     public bool NpcHasNoDeck;
     public string NpcName;

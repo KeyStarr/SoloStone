@@ -199,10 +199,14 @@ namespace SabberStoneCore.Actions
         {
             if (excess > 0) source.Controller.Opponent.Hero.TakeDamage(source, excess);
         }
+        public const GameTag DivineShieldDamage = (GameTag)3859;
+        public static bool HasShieldAura(ICharacter target) =>
+            target?.Controller?.BoardZone != null
+            && target.Controller.BoardZone.Any(m => m[ShieldAura] != 0 && m.Zone == m.Controller.BoardZone && !m.IsSilenced && !m.Untouchable);
         public static void ResetShield(IEntity target) => target.NativeTags.Remove(ShieldHits);
         internal static bool KeepShield(ICharacter target)
         {
-            if (!target.Controller.BoardZone.Any(m => m[ShieldAura] != 0 && m.Zone == m.Controller.BoardZone && !m.IsSilenced && !m.Untouchable)) return false;
+            if (!HasShieldAura(target)) return false;
             return ++target[ShieldHits] < 3;
         }
         internal static void ClearTransient(Minion source)

@@ -55,6 +55,13 @@ internal static partial class PoweredUpGlowTests
             Generic.Copy(owner,god,raptor,SabberStoneCore.Enums.Zone.PLAY);
             g.DeathProcessingAndAuraUpdate(); f.Flush();
             Check(owner[(GameTag)32702] == 1,"native fixture records granted Deathrattle summon correction");
+            Check(f.Entries.Any(x=>x.HasTagChange && x.TagChange.Entity==god.Id && x.TagChange.Tag==(int)GameTag.TITAN_ABILITY_USED_3 && x.TagChange.Value==1),
+                "Old God ability 3 emits TITAN_ABILITY_USED_3 (3142=1)");
+            f.Process(new ActivateOldGodTask(owner,god));
+            int fourthPick=owner.Choice.Choices.Single(id=>g.IdEntityDic[id].Card.Id=="BE_784t4");
+            f.Process(ChooseTask.Pick(owner,fourthPick));
+            Check(f.Entries.Any(x=>x.HasTagChange && x.TagChange.Entity==god.Id && x.TagChange.Tag==4790 && x.TagChange.Value==1),
+                "Old God ability 4 emits fourth pip used (4790=1)");
             var snapshots=f.Entries.SelectMany(x=>new[]{x.FullEntity,x.ShowEntity,x.ChangeEntity}).Where(x=>x!=null).ToArray();
             if(opponent) {
                 Check(snapshots.Where(x=>x.Entity==generated.Id).All(x=>string.IsNullOrEmpty(x.Name)),"opponent generated hand identity stays private");

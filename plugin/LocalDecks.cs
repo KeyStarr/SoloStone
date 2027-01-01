@@ -1511,8 +1511,41 @@ public static class LocalDecks
     internal static LocalDeck ArenaDeck;
     internal static LocalDeck ArenaDeckFor(string deckKey, string hero, IEnumerable<string> cardIds, bool classic = false) => new LocalDeck(deckKey,
         "Arena Deck", hero, "Arena opponent", "Arena drafted deck", DeckStyle.Value, new string[0], cardIds.ToArray(), classic: classic, drafted: true);
-    public static LocalDeck Get(string id) => ArenaDeck != null && ArenaDeck.Id == id ? ArenaDeck : ClassicStarters.Concat(All).Concat(TestLoaners).Concat(TestOpponents).Concat(PlayerStarterDecks).Concat(NpcDecks).SingleOrDefault(d => d.Id == id)
-        ?? External(id) ?? throw new InvalidOperationException("Unknown local deck: " + id);
+    private static readonly Lazy<Dictionary<string, LocalDeck>> StaticDecksById = new Lazy<Dictionary<string, LocalDeck>>(() =>
+    {
+        var map = new Dictionary<string, LocalDeck>(StringComparer.Ordinal);
+        void AddRange(IReadOnlyList<LocalDeck> list)
+        {
+            for (int i = 0; i < list.Count; i++)
+                map.Add(list[i].Id, list[i]);
+        }
+        AddRange(All);
+        AddRange(TestLoaners);
+        AddRange(TestOpponents);
+        AddRange(PlayerStarterDecks);
+        AddRange(NpcDecks);
+        return map;
+    });
+
+    public static LocalDeck Get(string id)
+    {
+        if (ArenaDeck != null && ArenaDeck.Id == id) return ArenaDeck;
+        LocalDeck found = null;
+        var classic = ClassicStarters;
+        for (int i = 0; i < classic.Count; i++)
+        {
+            if (classic[i].Id != id) continue;
+            if (found != null) throw new InvalidOperationException("Sequence contains more than one matching element");
+            found = classic[i];
+        }
+        if (id != null && StaticDecksById.Value.TryGetValue(id, out var staticDeck))
+        {
+            if (found != null) throw new InvalidOperationException("Sequence contains more than one matching element");
+            return staticDeck;
+        }
+        if (found != null) return found;
+        return External(id) ?? throw new InvalidOperationException("Unknown local deck: " + id);
+    }
     // Stable identity wins; catalogue order retains ownership of ambiguous legacy display-name aliases.
     internal static LocalDeck Resolve(IEnumerable<LocalDeck> decks, string key)
     {
@@ -1681,28 +1714,35 @@ public static class LocalDecks
         return visited;
     }
 
+    internal static bool IsNativeTouristCard(string cardId) =>
+        TryGetCard(cardId, out var card) && IsTourist(card);
+
     internal static bool AllowsNativeCollectionCard(string hero, IEnumerable<string> deckCardIds, string cardId,
         int nativeCardSet, IEnumerable<int> nativeCardClasses, int nativeTouristTag, bool allowOffClassTouristForFilter)
     {
         if (string.IsNullOrEmpty(hero) || !PlayerHeroes.Contains(hero)) return true;
         var heroClass = HeroClass(hero);
-        var touristClass = ResolveActiveTourist(deckCardIds, heroClass, out _);
         if (TryGetCard(cardId, out var card))
         {
             if (IsAllowedInDeck(card, heroClass)) return true;
-            if (touristClass == SabberStoneCore.Enums.CardClass.INVALID || touristClass == SabberStoneCore.Enums.CardClass.NEUTRAL)
-                return false;
             if ((int)card.Set != 1905) return false;
             if (!allowOffClassTouristForFilter && IsTourist(card)) return false;
-            return (card.Class != SabberStoneCore.Enums.CardClass.NEUTRAL || card[(SabberStoneCore.Enums.GameTag)476] != 0 || card.MultiClassGroup != 0)
-                && IsAllowedInDeck(card, touristClass);
+            if (card.Class == SabberStoneCore.Enums.CardClass.NEUTRAL && card[(SabberStoneCore.Enums.GameTag)476] == 0 && card.MultiClassGroup == 0)
+                return false;
+            var touristClass = ResolveActiveTourist(deckCardIds, heroClass, out _);
+            if (touristClass == SabberStoneCore.Enums.CardClass.INVALID || touristClass == SabberStoneCore.Enums.CardClass.NEUTRAL)
+                return false;
+            return IsAllowedInDeck(card, touristClass);
         }
         if (nativeCardClasses == null) return true;
         bool matchesTourist = false;
+        var fallbackTourist = SabberStoneCore.Enums.CardClass.INVALID;
+        bool touristResolved = false;
         foreach (int cls in nativeCardClasses)
         {
             if (cls == (int)SabberStoneCore.Enums.CardClass.NEUTRAL || cls == (int)heroClass) return true;
-            if (touristClass != SabberStoneCore.Enums.CardClass.INVALID && cls == (int)touristClass) matchesTourist = true;
+            if (!touristResolved) { fallbackTourist = ResolveActiveTourist(deckCardIds, heroClass, out _); touristResolved = true; }
+            if (fallbackTourist != SabberStoneCore.Enums.CardClass.INVALID && cls == (int)fallbackTourist) matchesTourist = true;
         }
         if (!matchesTourist || nativeCardSet != 1905) return false;
         return allowOffClassTouristForFilter || nativeTouristTag <= 0;
@@ -1710,7 +1750,7 @@ public static class LocalDecks
 
     internal static bool ExceedsNativeTouristLimit(IEnumerable<string> deckCardIds, string candidateCardId, int candidateTouristTag)
     {
-        bool isTourist = candidateTouristTag > 0 || (TryGetCard(candidateCardId, out var card) && IsTourist(card));
+        bool isTourist = candidateTouristTag > 0 || IsNativeTouristCard(candidateCardId);
         return isTourist && CountNativeTourists(deckCardIds) >= 1;
     }
 

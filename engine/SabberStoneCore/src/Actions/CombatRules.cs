@@ -31,10 +31,12 @@ namespace SabberStoneCore.Actions
         public const GameTag ScratchTag4 = (GameTag)31382;
         public const GameTag ScratchTag5 = (GameTag)31383;
         private const GameTag RedirectingHeroDamage = (GameTag)31384;
+        public const GameTag MinionOnlyExtraAttacksThisTurn = (GameTag)31385;
+        public const GameTag EnemyHeroAttacksThisTurn = (GameTag)31386;
         // Unnamed client tag. The card data puts it on Fyrakk the Blazing, Captain Crowley, Tortolla, The Great Dracorex, Razidir and
         // some spells and locations; its meaning is unknown and it is not fire immunity, so no rule reads it. Silence still clears it.
         public const GameTag Tag4128 = (GameTag)4128;
-        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= (int)RedirectingHeroDamage;
+        public static bool IsInternalTag(GameTag tag) => (int)tag >= 31360 && (int)tag <= (int)EnemyHeroAttacksThisTurn;
 
         private static readonly CardDefinitionSet NoOutgoingAttackDamage = new CardDefinitionSet();
         private static readonly CardDefinitionSet BrawlWinners = new CardDefinitionSet();

@@ -408,18 +408,24 @@ internal sealed class TurnBeam : INodeJob
         }
         if (!endTurn) TurnSearchTrace.Observe?.Invoke("generated", line.Actions, line.Value);
         if (line.Actions.Count > Deepest) Deepest = line.Actions.Count;
-        if (selected.Type == PlayerTaskType.CHOOSE && plan != null) {
-            var before = node.State.Facts.Own.Hand.Select(c => c.EntityId).ToArray();
-            var added = child.Facts.Own.Hand.Where(c => !before.Contains(c.EntityId)).ToArray();
-            double Bonus(string id) => plan.DiscoverBonus(id, inputs?.DiscoverSource)
-                + (arena?.DiscoverBonus(id, inputs?.DiscoverSource) ?? 0);
-            line.Preference += added.Sum(c => Bonus(c.CardId));
-            if (added.Length == 0 && inputs != null) {
+        if (selected.Type == PlayerTaskType.CHOOSE) {
+            int chosenId = 0;
+            bool parsedChoice = false;
+            if (inputs != null) {
                 string text = selected.ToString(); string choice = text.Substring(text.LastIndexOf(':') + 1);
-                int id;
-                if (int.TryParse(choice, out id)) line.Preference += inputs.Offered.Where(o => o.Key == id)
-                    .Sum(o => Bonus(o.Value));
+                parsedChoice = int.TryParse(choice, out chosenId);
             }
+            if (plan != null) {
+                var before = node.State.Facts.Own.Hand.Select(c => c.EntityId).ToArray();
+                var added = child.Facts.Own.Hand.Where(c => !before.Contains(c.EntityId)).ToArray();
+                double Bonus(string id) => plan.DiscoverBonus(id, inputs?.DiscoverSource)
+                    + (arena?.DiscoverBonus(id, inputs?.DiscoverSource) ?? 0);
+                line.Preference += added.Sum(c => Bonus(c.CardId));
+                if (added.Length == 0 && parsedChoice)
+                    line.Preference += inputs.Offered.Where(o => o.Key == chosenId).Sum(o => Bonus(o.Value));
+            }
+            if (parsedChoice && IsGuessChoiceSource(inputs.DiscoverSource))
+                line.Preference += GuessChoicePreference(node.State, inputs, chosenId, arena);
         }
         bool ends = !child.CanExpand || selected.Type == PlayerTaskType.END_TURN;
         if (ends) { line.Completed = selected.Type == PlayerTaskType.END_TURN || child.IsTerminal; Leaves.Add(line); }
@@ -436,6 +442,47 @@ internal sealed class TurnBeam : INodeJob
     {
         if (startingBoardMinions != null && line.Actions.Count > 0)
             line.DevelopsBoard = facts.Own.Board.Any(c => !startingBoardMinions.Contains(c.EntityId));
+    }
+
+    private static bool IsGuessChoiceSource(string source) =>
+        source == "DRG_306" || source == "TIME_041" || source == "UNG_035" || source == "CORE_UNG_035" || source == "REV_022";
+
+    // Strictly fair belief preference for opponent hand/deck guess choices (#787):
+    // uses only publicly known opponent hand cards, publicly played opponent deck cards,
+    // public DeckInference / ArenaReplyTable priors, and the opponent's hero class.
+    private static double GuessChoicePreference(FairBotState state, GoldenPublicInputs inputs, int chosenId, ArenaPlay arena)
+    {
+        string cardId = inputs.Offered.FirstOrDefault(o => o.Key == chosenId).Value;
+        if (string.IsNullOrEmpty(cardId)) return 0;
+        bool startingDeckGuess = inputs.DiscoverSource == "UNG_035" || inputs.DiscoverSource == "CORE_UNG_035";
+        bool holmes = inputs.DiscoverSource == "REV_022";
+        bool currentHandGuess = inputs.DiscoverSource == "DRG_306" || inputs.DiscoverSource == "TIME_041" || (holmes && inputs.GuessClueStage == 2);
+        bool remainingDeckGuess = holmes && inputs.GuessClueStage == 3;
+        int playedCopies = inputs.OpponentPlayed.Count(id => string.Equals(id, cardId, StringComparison.Ordinal));
+        if (startingDeckGuess && playedCopies > 0) return 10.0;
+        int knownHandCopies = state.Facts.Opponent.Hand.Count(h => !h.Unknown && string.Equals(h.CardId, cardId, StringComparison.Ordinal));
+        if (currentHandGuess && knownHandCopies > 0) return 10.0;
+        var card = Cards.FromId(cardId);
+        var table = arena != null
+            ? ArenaReplyTable.For(state.ReplyClass)
+            : DeckInference.Table(state.ReplyClass, inputs.OpponentPlayed, null);
+        double weight = 0;
+        for (int i = 0; i < table.Count; i++)
+            if (string.Equals(table[i].CardId, cardId, StringComparison.Ordinal)) { weight = table[i].Weight; break; }
+        double expected;
+        if (startingDeckGuess)
+            expected = weight;
+        else if (remainingDeckGuess)
+            expected = Math.Max(0, weight - playedCopies - knownHandCopies);
+        else if (currentHandGuess)
+            expected = Math.Max(0, weight - playedCopies) + (playedCopies > 0 && card?.Rarity != Rarity.LEGENDARY ? 0.05 * weight : 0);
+        else
+            // REV_022 Clue 1 (opening hand) or unspecified clue stage: never boost revealed generated/late-drawn hand cards;
+            // prefer cards supported by deck inference and confirmed started-in-deck plays.
+            expected = weight + (playedCopies > 0 ? 0.5 : 0);
+        double classPrior = card != null && card.Class == state.ReplyClass ? 0.05 : 0;
+        double valueTie = card != null ? 0.001 * Math.Min(10, Math.Max(0, card.Cost)) : 0;
+        return expected * 0.5 + classPrior + valueTie;
     }
     // A legal swing can still spend Stealth, trigger a Secret or cost a body. Check the actual fair
     // child while both clones are held, before release and without another simulation.

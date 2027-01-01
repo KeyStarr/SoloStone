@@ -946,10 +946,13 @@ internal static partial class Program
         Check(first.Id == original.Id && first.AttackDamage == 1 && first.Health == 1 &&
             original.Zone == human.BoardZone && quest[GameTag.QUEST_PROGRESS] == 0,
             "Illusionist moves the original actor into play as a 1/1 and skips quest progress");
-        var updates = NativeHistory(capture, cursor).Where(row => row.HasTagChange && row.TagChange.Entity == original.Id).ToList();
+        var history = NativeHistory(capture, cursor);
+        var updates = history.Where(row => row.HasTagChange && row.TagChange.Entity == original.Id).ToList();
         Check(updates.Any(row => row.TagChange.Tag == (int)GameTag.ATK && row.TagChange.Value == 1) &&
             updates.Any(row => row.TagChange.Tag == (int)GameTag.HEALTH && row.TagChange.Value == 1) &&
-            updates.Any(row => row.TagChange.Tag == (int)GameTag.ZONE && row.TagChange.Value == (int)SabberStoneCore.Enums.Zone.PLAY),
+            history.Any(row => IsZone(row, original.Id, SabberStoneCore.Enums.Zone.PLAY)
+                || row.ShowEntity?.Entity == original.Id
+                    && row.ShowEntity.Tags.Any(t => t.Name == (int)GameTag.ZONE && t.Value == (int)SabberStoneCore.Enums.Zone.PLAY)),
             "the native updates move and set both stats on the same actor");
         SendCardOption(match, capture, human.HandZone.Single(c => c.Card.Id == "ICC_235").Id);
         var second = human.BoardZone.Single(c => c.Id != first.Id);

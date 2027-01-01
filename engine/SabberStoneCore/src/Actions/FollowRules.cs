@@ -35,10 +35,11 @@ namespace SabberStoneCore.Actions
         public static void Handoff(IPlayable source, string enchantment, bool pirate = false)
         {
             var c = source.Controller;
-            var candidates = c.HandZone.Where(p => p.Cost <= c.RemainingMana
-                && (!pirate || p.Card.IsRace(Race.PIRATE))).ToArray();
-            if (candidates.Length != 0)
-                Grant(source, candidates[c.Game.Random.Next(candidates.Length)], enchantment);
+            var eligible = c.HandZone.Where(p => !pirate || p.Card.IsRace(Race.PIRATE)).ToArray();
+            if (eligible.Length == 0) return;
+            var affordable = eligible.Where(p => p.Cost <= c.RemainingMana).ToArray();
+            var candidates = affordable.Length != 0 ? affordable : eligible;
+            Grant(source, candidates[c.Game.Random.Next(candidates.Length)], enchantment);
         }
 
         public static Trigger AfterPlay(ISimpleTask payload) => new Trigger(TriggerType.AFTER_PLAY_CARD) {

@@ -17,6 +17,8 @@ def block(pattern, source=source):
 
 names = ["TryReadBatch", "CanCraft", "Price", "CraftingEvent", "Permission", "BeforeClose", "CommitBatch", "ClearPending", "AfterClose",
          "AllowAction", "AllowUpgrade", "BeforeCreate", "BeforeDisenchant", "BeforeUpgradeEvent", "PendingDisenchants", "ProtectPremiumButton",
+         "LockedPremiumCount", "SetFieldText", "SetSoulboundText", "ShowSoulboundNotification", "CurrentProgressionNote",
+         "ApplyFlavorNote", "ShowProgressionNote", "GetCardInfoPane", "RefreshCardInfoNote", "MassSellValue", "MapPremiumDisenchantBar",
          "CloseFailed", "CommitMass", "MassResponse", "MassUnblocked", "SafeStep", "TryMassTotals",
          "PreviewMass", "MassCompleted", "Synchronize", "RefreshDust", "RefreshPage", "ShowError",
          "FinishClose", "HasMassExtras", "LedgerPreviewCard", "WarnMassRefresh", "ShowRefreshError", "SettlementDust", "RefreshProfileDust",
@@ -34,8 +36,11 @@ body.append(re.search(r"    private static bool Eligible\([^;]+;", source).group
 body.append(re.search(r"    private static bool Disenchantable\([^;]+;", source).group())
 body.append(re.search(r"    private static bool PresentationEligible\([^;]+;", source).group())
 body.append(re.search(r"    private static bool PremiumSaleAvailable\([^;]+;", source).group())
-for name in ["TokenOneCopy"]:
+body.append(re.search(r"    private static bool IsCreateButtonActive\([^;]+;", source).group())
+for name in ["TokenOneCopy", "ProgressionLockedTitle", "ProgressionLockedDesc", "ProgressionNoteTag", "ProgressionNoteMarker"]:
     body.append(re.search(r"    internal const string " + name + r" = [^;]+;", source).group())
+for name in ["MixedPremiumDesc", "LockedPremiumNote"]:
+    body.append(re.search(r"    internal static string " + name + r"\([^;]+;", source).group())
 plans = (Path(__file__).parents[2] / "plugin/LocalCrafting.cs").read_text()
 for name in ["CraftPlan", "CraftCardDelta", "CraftLedgerView"]:
     match = re.search(r"public sealed class " + name + r"\s*\{[^}]+\}", plans)

@@ -937,6 +937,7 @@ namespace SabberStoneCore.Model
 			ApplyStartingMana(Player1, _gameConfig.Player1StartingMana);
 			ApplyExtraOpeningDraws(_gameConfig.Player1ExtraOpeningDraws);
 			ApplyStartingMana(Player2, _gameConfig.Player2StartingMana);
+			if (_gameConfig.RunSetupEntityIdFloor > _idIndex) _idIndex = _gameConfig.RunSetupEntityIdFloor;
 			StartOfGameRules.AddLoadout(Player1, _gameConfig.Player1Loadout, passiveSlots, slottedCards);
             if (slotIds != null || passiveSlots != null)
                 RunDeckRules.InitializeSlots(Player1, slottedCards, _gameConfig.Player1RunLastSlot);
@@ -1291,6 +1292,9 @@ namespace SabberStoneCore.Model
 
 				//c.Hero.NumTurnsInPlay++;
 				c.Hero.NumAttacksThisTurn = 0;
+				c.Hero.ExtraAttacksThisTurn = 0;
+				c.Hero.MinionOnlyExtraAttacksThisTurn = 0;
+				c.Hero.EnemyHeroAttacksThisTurn = 0;
 
 				c.NumCardsDrawnThisTurn = 0;
 				PlayLockRules.ResetPlayedCount(c);
@@ -1918,8 +1922,10 @@ namespace SabberStoneCore.Model
 		{
             using var resolution = Resolution.Enter(ResolutionKind.Cleanup);
             using var deathContext = Actions.DeathContextRules.EnterDeaths(this);
+			int spent;
 			do
 			{
+				spent = _cleanupCycles;
 				AuraUpdate();
 				SummonResolutionStep();
 				ResolveDeathPhases();
@@ -1928,7 +1934,9 @@ namespace SabberStoneCore.Model
 				AuraUpdate();
 				// Each deferred summon runs its own cleanup. An aura change can also leave new deaths.
 				Actions.Generic.ResolveDeferredSummons(this);
-			} while (!CycleBudgetExhausted && HasPendingDeaths());
+				// A pass that found no death to resolve but leaves one pending (an aura that heals only the dying) spends
+				// a cycle too, so the loop always ends.
+			} while (!CycleBudgetExhausted && HasPendingDeaths() && (_cleanupCycles != spent || SpendCleanupCycle()));
 			CardSets.Client.WildEffectHooks.OnAuraUpdate?.Invoke(this);
 		}
 

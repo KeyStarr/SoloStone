@@ -116,6 +116,8 @@ namespace SabberStoneCore.Actions
                     {
                         var attacker = HeroSwapRules.ResolvePhaseHero(source);
                         attacker.NumAttacksThisTurn++;
+                        if (attacker is Hero cancellingHero && (ICharacter)g.CurrentEventData.EventTarget is Hero)
+                            cancellingHero.EnemyHeroAttacksThisTurn++;
                         if (!skipDeathPhase && attacker.NumAttacksThisTurn >= CombatRules.AttackLimit(attacker)) attacker.IsExhausted = true;
                     }
 					// end block
@@ -449,6 +451,8 @@ namespace SabberStoneCore.Actions
 
 				// Forced combat keeps normal attack allowance; events and damage still count.
 				if (!forcedAttack) attacker.NumAttacksThisTurn = numAtk;
+				if (!forcedAttack && hero != null && target is Hero)
+					hero.EnemyHeroAttacksThisTurn++;
 
 				game.Log(LogLevel.INFO, BlockType.ATTACK, "AttackPhase", !game.Logging? "":$"[AttackPhase]{source}[ATK:{source.AttackDamage}/HP:{source.Health}{(hero != null ? $"/ARM:{hero.Armor}" : "")}] " +
 						$"{(hero?.Weapon != null ? $"[{hero.Weapon}[A:{hero.Weapon.AttackDamage}/D:{hero.Weapon.Durability}]] " : "")}attacked " +

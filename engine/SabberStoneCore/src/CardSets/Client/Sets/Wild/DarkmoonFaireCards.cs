@@ -512,18 +512,25 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         private static void WheelResult(Game g, Controller c, IEntity s, TaskStack stack, int result)
         {
             bool Active() => !c.Hero.IsDead && !c.Opponent.Hero.IsDead && g.State != State.COMPLETE;
+            bool duelsSeason1 = g.IdEntityDic.TryGetValue(s[GameTag.CREATOR], out var creator)
+                && creator.Card?.Id == "PVPDR_YOP_MageT1";
             switch (result)
             {
                 case 1:
                     int count = PlayerCasts(c);
                     for (int i = 0; i < count && Active(); i++)
                     {
-                        new CastRandomSpellTask().Process(g, c, s, null, new TaskStack());
+                        var castTask = duelsSeason1
+                            ? new CastRandomSpellTask(poolOverride: (game, ctrl, src) => Adventures.DuelsCards.RandomPool(game, card => card.Type == CardType.SPELL, ctrl))
+                            : new CastRandomSpellTask();
+                        castTask.Process(g, c, s, null, new TaskStack());
                         g.DeathProcessingAndAuraUpdate();
                     }
                     break;
                 case 2:
-                    var spells = RandomCardTask.GetCardList(s, CardType.SPELL, controller: c);
+                    var spells = duelsSeason1
+                        ? (IReadOnlyList<Card>)Adventures.DuelsCards.RandomPool(g, card => card.Type == CardType.SPELL, c)
+                        : RandomCardTask.GetCardList(s, CardType.SPELL, controller: c);
                     for (int i = c.HandZone.FreeSpace; i > 0 && spells.Count > 0; i--)
                     {
                         g.OnRandomHappened(true);
@@ -533,8 +540,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     }
                     break;
                 case 3:
-                    var pool = Cards.RandomPool(g, PoolDestination.Other, s, c).All
-                        .Where(card => card.Type == CardType.MINION).ToArray();
+                    var pool = (duelsSeason1
+                        ? Adventures.DuelsCards.RandomPool(g, card => card.Type == CardType.MINION && !GenerationBans.IsColossal(card), c)
+                        : Cards.RandomPool(g, PoolDestination.Other, s, c).All.Where(card => card.Type == CardType.MINION)).ToArray();
                     foreach (var owner in new[] { c, c.Opponent })
                     {
                         for (int i = owner.BoardZone.FreeSpace; i > 0 && pool.Length > 0 && !owner.BoardZone.IsFull; i--)

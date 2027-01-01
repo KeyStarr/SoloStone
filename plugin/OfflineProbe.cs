@@ -62,8 +62,12 @@ public sealed class OfflineProbe : BaseUnityPlugin
 
     private void Awake()
     {
-        StartupTiming.Begin(message => Logger.LogInfo(message), Time.realtimeSinceStartup);
-        try { InitializeProbe(); StartupTiming.End(); }
+        try
+        {
+            StartupTiming.Begin(message => Logger.LogInfo(message), Time.realtimeSinceStartup);
+            InitializeProbe();
+            StartupTiming.End();
+        }
         catch (Exception error) { Fatal(error); }
     }
 
@@ -119,6 +123,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
             : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string[] args = Environment.GetCommandLineArgs();
         bool wine = !MacHost.IsMacOS && RunningUnderWine();
+        if (wine) WineQuitImport.Repair(message => Logger.LogInfo(message)); // Before anything can quit, so refusal codes survive too.
         int lane = OfflineGuard.LaunchLane(args);
         bool installed = false, installerBuild = false;
 #if SOLOSTONE_INSTALLER

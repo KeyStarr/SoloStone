@@ -82,14 +82,19 @@ public sealed class GoldenPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
                 .GroupBy(f => f.EntityId).Select(g => g.First())
                 .Select(f => Cards.FromAssetId(f.DbfId).Id).ToArray();
             string source = null; var offers = new List<KeyValuePair<int, string>>();
+            int guessClueStage = 0;
             if (bot.Choice != null) {
                 SabberStoneCore.Model.Entities.IPlayable actor;
                 if (projected.IdEntityDic.TryGetValue(bot.Choice.SourceId, out actor)) source = actor.Card.Id;
                 foreach (int id in bot.Choice.Choices) {
                     if (projected.IdEntityDic.TryGetValue(id, out actor)) offers.Add(new KeyValuePair<int, string>(id, actor.Card.Id));
                 }
+                if (source == "REV_022") {
+                    int step = projected.Resolution.SuspendedStep;
+                    guessClueStage = step == 2 ? 1 : step == 4 ? 2 : step == 6 ? 3 : 0;
+                }
             }
-            factoryInputs = new GoldenPublicInputs(played, source, offers);
+            factoryInputs = new GoldenPublicInputs(played, source, offers, guessClueStage);
             if (fallbackEval != null)
             {
                 fallbackEval.SetOpponentEvidence(factoryView.ReplyClass, played);

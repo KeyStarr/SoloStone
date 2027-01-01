@@ -11,7 +11,8 @@ public sealed class DuelsOpponent
 
     public EncounterSpec ToSpec(RunDefinition definition, RunState playerState, RunEngine engine,
         IReadOnlyDictionary<string, int> playerScriptData = null,
-        IReadOnlyDictionary<string, int> npcScriptData = null)
+        IReadOnlyDictionary<string, int> npcScriptData = null,
+        int? playerDuelsRating = null)
     {
         if (definition == null) throw new ArgumentNullException(nameof(definition));
         if (playerState == null) throw new ArgumentNullException(nameof(playerState));
@@ -29,6 +30,10 @@ public sealed class DuelsOpponent
             PlayerDeckName = playerState.Heroic ? "Heroic Duels" : "Duels",
             PlayerStartingHealth = engine.PlayerHealth(playerState),
             PlayerBossesDefeated = playerState.BossesDefeated,
+            PlayerLosses = playerState.Losses,
+            PlayerDuelsRating = playerDuelsRating,
+            IsDuels = true,
+            DuelsHeroic = playerState.Heroic,
             PlayerLoadout = playerState.Passives.Count == 0 ? null : playerState.Passives.Select(RunEncounterSpec.CurrentPrinting).ToList(),
             PlayerScriptDataNum1 = playerScriptData ?? BuildScriptDataNum1(playerState.Deck, playerState.BossesDefeated, playerState.CompletedMatches),
             NpcHero = Hero,
@@ -127,7 +132,8 @@ public sealed class DuelsMatchmaker
 
     public IReadOnlyList<DuelsOpponentArchetype> AdmittedArchetypes => admittedArchetypes;
 
-    public DuelsOpponent Choose(long runSeed, int playerWins, int playerLosses, int matchNumber)
+    public DuelsOpponent Choose(long runSeed, int playerWins, int playerLosses, int matchNumber,
+        bool heroic = false, string difficultyId = null)
     {
         if (playerWins < 0 || playerLosses < 0 || matchNumber < 1)
             throw new ArgumentOutOfRangeException(nameof(matchNumber));
@@ -152,7 +158,7 @@ public sealed class DuelsMatchmaker
             if (dist < bestDistance)
             {
                 bestDistance = dist;
-                best = Simulate(persona, arch, oppWins, oppLosses, StableSeed.Derive(cSeed, 2));
+                best = Simulate(persona, arch, oppWins, oppLosses, StableSeed.Derive(cSeed, 2), heroic, difficultyId);
                 if (bestDistance == 0) break;
             }
         }
@@ -177,7 +183,8 @@ public sealed class DuelsMatchmaker
         return Math.Max(0, Math.Min(max, value));
     }
 
-    private DuelsOpponent Simulate(DuelsVirtualPersona persona, DuelsOpponentArchetype arch, int wins, int losses, long oppSeed)
+    private DuelsOpponent Simulate(DuelsVirtualPersona persona, DuelsOpponentArchetype arch, int wins, int losses, long oppSeed,
+        bool heroic = false, string difficultyId = null)
     {
         RunState state = engine.StartDuels(arch.Class, arch.HeroPower, arch.SignatureTreasure, arch.Deck, oppSeed);
         int totalMatches = wins + losses;
@@ -198,7 +205,9 @@ public sealed class DuelsMatchmaker
             engine.ResolveFight(state, winMatch ? RunFightResult.Won : RunFightResult.Lost);
             while (state.Offer != null && state.Status == RunStatus.Active)
             {
-                int pick = StableSeed.Index(StableSeed.Derive(oppSeed, ChoiceDraw, choiceStep++), state.Offer.Options.Count);
+                int pick = DuelsBotDrafter.ChooseOptionIndex(
+                    catalog, arch, state, state.Offer, wins, heroic, difficultyId,
+                    StableSeed.Derive(oppSeed, ChoiceDraw, choiceStep++));
                 engine.Choose(state, pick);
             }
         }

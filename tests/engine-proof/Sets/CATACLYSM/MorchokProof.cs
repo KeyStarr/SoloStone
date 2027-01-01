@@ -51,8 +51,10 @@ internal static class MorchokProof
         int discards = p.DiscardedEntities.Count;
         PlayEntity(g, p, source);
         Core2026Proof.Check(p.HandZone.Count == 10 && p.HandZone.Last().Card.Id == "CS2_029" && p.HandZone.Last().Cost == 0
-            && p.DeckZone.IsEmpty && p.GraveyardZone.Count(c => new[] { "CS2_200", "CS2_182", "GAME_005" }.Contains(c.Card.Id)) == 3
-            && p.DiscardedEntities.Count == discards && p.Hero.Fatigue == fatigue, "burns keep budget and consume remaining deck without discard/fatigue");
+            && p.DeckZone.Count == 2 && p.DeckZone.Select(c => c.Card.Id).SequenceEqual(new[] { "GAME_005", "CS2_182" })
+            && p.GraveyardZone.Count(c => c.Card.Id == "CS2_200") == 1
+            && p.DiscardedEntities.Count == discards && p.Hero.Fatigue == fatigue,
+            "burned card spends remaining budget and stops before milling the rest of deck (#809)");
         Reset(p); Deck(p, "CS2_029", "CS2_200", "CS2_182", "CS2_182");
         var apprentice = Summon(p, "EX1_608"); Play(g, p, id);
         Core2026Proof.Check(p.HandZone.Select(c => c.Cost).SequenceEqual(new[] { 1, 0, 2 })

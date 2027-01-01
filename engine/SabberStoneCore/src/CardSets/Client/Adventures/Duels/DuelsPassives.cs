@@ -39,7 +39,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             // Mysterious Tome: At the start of the game, play 2 random Secrets.
             register(65633, "PVPDR_SCH_Passive06", card => Passive(card, s => {
                 var c = s.Controller;
-                var pool = DuelsCards.RandomPool(c.Game, def => def[GameTag.SECRET] == 1);
+                var pool = DuelsCards.RandomPool(c.Game, def => def[GameTag.SECRET] == 1, c);
                 for (int i = 0; i < 2 && c.SecretZone.Count < 5; i++)
                 {
                     var available = pool.Where(def => !c.SecretZone.Any(sec => sec.Card.IsSameCardAs(def))).ToList();
@@ -152,7 +152,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             var broken = t as Weapon ?? g.CurrentEventData?.EventSource as Weapon;
                             if (broken == null || broken.Controller != c) return;
                             if (c.Hero?.Weapon != null && c.Hero.Weapon.Id != broken.Id) return;
-                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.WEAPON && def.Cost == broken.Card.Cost);
+                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.WEAPON && def.Cost == broken.Card.Cost, c);
                             var picked = DuelsCards.PickOne(g, pool);
                             if (picked == null) return;
                             new WeaponTask(picked.Id).Process(g, c, s, t, stack);

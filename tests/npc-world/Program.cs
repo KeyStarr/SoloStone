@@ -27,7 +27,7 @@ internal static class Program
             }
             if (args.Length == 1 && args[0] == "--world")
             {
-                DeckLibrarySuite.Run(); SkillSuite.Run(); QuestSuite.Run(); MistakeTargetSuite.Run();
+                DeckLibrarySuite.Run(); SkillSuite.Run(); QuestSuite.Run(); MistakeTargetSuite.Run(); ZeroCostBlunderSuite.Run(); DuelsDifficultyCurveSuite.Run();
                 PopulationSuite.Run(); MatchmakerSuite.Run(); PetSuite.Run(); CasualSuite.Run(); ArenaSuite.Run(); WildSuite.Run(); CastSuite.Run();
                 Console.WriteLine("npc-world deck and world suites passed");
                 return 0;
@@ -63,6 +63,8 @@ internal static class Program
             SkillSuite.Run();         // WP2
             QuestSuite.Run();
             MistakeTargetSuite.Run();
+            ZeroCostBlunderSuite.Run();
+            DuelsDifficultyCurveSuite.Run();
             PopulationSuite.Run();    // WP3
             MatchmakerSuite.Run();    // WP4
             PetSuite.Run();           // NPC pets (PROPOSED)

@@ -110,16 +110,19 @@ namespace SabberStoneCore.Model.Entities
 		public override bool CanAttack
 			=> !IsDead && AttackDamage > 0
 			   && (!IsExhausted
-                   || (_extraAttacksThisTurn > 0 && _extraAttacksThisTurn >= _numAttackThisTurn))
+                   || (_extraAttacksThisTurn > 0
+                       && _numAttackThisTurn < (long)AttackLimit + _extraAttacksThisTurn))
 			   && !IsFrozen
 			   && HasAnyValidAttackTargets;
 
         internal void CarryAttackStateFrom(Hero previous)
         {
-            NumAttacksThisTurn = previous.NumAttacksThisTurn;
-            ExtraAttacksThisTurn = previous.ExtraAttacksThisTurn;
-            IsExhausted = previous.IsExhausted;
-        }
+			NumAttacksThisTurn = previous.NumAttacksThisTurn;
+			ExtraAttacksThisTurn = previous.ExtraAttacksThisTurn;
+			MinionOnlyExtraAttacksThisTurn = previous.MinionOnlyExtraAttacksThisTurn;
+			EnemyHeroAttacksThisTurn = previous.EnemyHeroAttacksThisTurn;
+			IsExhausted = previous.IsExhausted;
+		}
 
 		public override bool HasWindfury
 		{
@@ -310,6 +313,13 @@ namespace SabberStoneCore.Model.Entities
 				if (AuraEffects?.CannotAttackHeroes ?? false)
 					return true;
 
+				long heroAttacksAllowed = (long)AttackLimit
+					+ Math.Max(0, _extraAttacksThisTurn - MinionOnlyExtraAttacksThisTurn);
+				// Only the exhausted extra-attack path is capped here. An effect that explicitly readies the hero
+				// (e.g. Warglaives of Azzinoth) keeps its own extra hero attempt.
+				if (IsExhausted && EnemyHeroAttacksThisTurn >= heroAttacksAllowed)
+					return true;
+
 				return base.CantAttackHeroes;
 			}
 			set => base.CantAttackHeroes = value;
@@ -325,6 +335,32 @@ namespace SabberStoneCore.Model.Entities
 				_extraAttacksThisTurn = value;
 				if (_history)
 					this[GameTag.EXTRA_ATTACKS_THIS_TURN] = value;
+			}
+		}
+
+		/// <summary>
+		/// Extra attacks this turn that do not increase how often the hero may attack the enemy hero. Multi-Strike grants
+		/// one of these: the hero may use it on a minion, or on the hero only while the normal hero-attack allowance lasts.
+		/// Stored as an internal CombatRules tag so Hero's SnapshotSchema layout fingerprint stays stable.
+		/// </summary>
+		public int MinionOnlyExtraAttacksThisTurn
+		{
+			get => this[Actions.CombatRules.MinionOnlyExtraAttacksThisTurn];
+			set
+			{
+				if (value > 0) _data[Actions.CombatRules.MinionOnlyExtraAttacksThisTurn] = value;
+				else _data.Remove(Actions.CombatRules.MinionOnlyExtraAttacksThisTurn);
+			}
+		}
+
+		/// <summary>Non-forced attacks this hero has made on the enemy hero this turn.</summary>
+		public int EnemyHeroAttacksThisTurn
+		{
+			get => this[Actions.CombatRules.EnemyHeroAttacksThisTurn];
+			set
+			{
+				if (value > 0) _data[Actions.CombatRules.EnemyHeroAttacksThisTurn] = value;
+				else _data.Remove(Actions.CombatRules.EnemyHeroAttacksThisTurn);
 			}
 		}
 #pragma warning restore CS1591 // Missing XML comment for publicly visible type or member

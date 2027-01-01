@@ -11,6 +11,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU Affero General Public License for more details.
 #endregion
+using System;
 using System.Collections.Generic;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Auras;
@@ -141,7 +142,11 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					if (minion.Controller != controller)
 						tags[GameTag.CONTROLLER] = controller.PlayerId;
 
-					int zonePosition = SummonTask.GetPosition(in source, _side, stack?.Number ?? 0, ref alternateCount);
+					bool sourceRemovedMinion = source is Minion && source.Zone != controller.BoardZone;
+					int zonePosition = _side == SummonSide.DEFAULT && !sourceRemovedMinion
+						&& minion.Controller == controller && minion.Zone == controller.BoardZone
+						? Math.Min(minion.ZonePosition + 1, controller.BoardZone.SlotCount)
+						: SummonTask.GetPosition(in source, _side, stack?.Number ?? 0, ref alternateCount);
 
 					var copy = (Minion)Entity.FromCard(in controller, minion.Card, tags);
 					minion.CopyInternalAttributes(copy);

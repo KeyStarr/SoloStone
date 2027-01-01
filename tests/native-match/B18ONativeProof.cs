@@ -417,6 +417,9 @@ internal static partial class Program
         var eonar = (Minion)Generic.DrawCard(g.Player1, Cards.FromId("TTN_903"));
         Check(g.Process(PlayCardTask.Any(g.Player1, eonar)), "play Eonar");
         FlushHistory(match);
+        Check(NativeHistory(capture).Any(r => r.HasTagChange && r.TagChange.Entity == eonar.Id
+            && r.TagChange.Tag == 4790 && r.TagChange.Value == 1),
+            "playing Titan emits fourth-pip unavailable tag (4790=1)");
         var allOptions = SabberStoneCore.Kettle.PowerOptionsBuilder.AllOptions(g, g.Player1.Options());
         var titanOption = allOptions.PowerOptionList.Single(o => o.MainOption?.EntityId == eonar.Id);
         var actorIds = Enumerable.Range(1, 3).Select(n => TitanRules.Actor(eonar, n).Id).ToArray();
@@ -443,8 +446,120 @@ internal static partial class Program
         int eonarIdx = optionsMsg.Options.FindIndex(o => o.MainOption?.Id == eonar.Id);
         Check(eonarIdx >= 0 && optionsMsg.Options[eonarIdx].SubOptions.Count == 3,
             "Restored Titan option still exposes three native SubOptions");
+        capture.Packets.Clear();
         match.SendOption(optionsMsg.Id, eonarIdx, 0, 2, 0);
         Check(TitanRules.UsedAbilities(eonar) == 1, "Titan ability activates through restored native SubOptions");
+        Check(NativeHistory(capture).Any(r => r.HasTagChange && r.TagChange.Entity == eonar.Id
+            && r.TagChange.Tag == (int)GameTag.TITAN_ABILITY_USED_3 && r.TagChange.Value == 1),
+            "activating Titan ability 3 emits TITAN_ABILITY_USED_3 (3142=1)");
+        Check(NativeHistory(capture).Any(r => r.HasTagChange && r.TagChange.Entity == actorIds[2]
+            && r.TagChange.Tag == 1020 && r.TagChange.Value == 1),
+            "activating Titan ability 3 emits LITERALLY_UNPLAYABLE (1020=1) on ability actor");
+        // Transform-copy (Faceless Manipulator) of a partially spent Titan keeps spent pips, independent actors, and wire tags.
+        capture.Packets.Clear();
+        g.Player1.BaseMana = 10; g.Player1.UsedMana = 0;
+        var faceless = (Minion)Generic.DrawCard(g.Player1, Cards.FromId("EX1_564"));
+        g.PowerHistory.Last.Clear();
+        Check(g.Process(PlayCardTask.Any(g.Player1, faceless, eonar)), "Faceless copies partially spent Eonar");
+        var facelessBatch = g.PowerHistory.Last.ToList();
+        match.RecordCopyCompletion(facelessBatch, facelessBatch.Count, faceless);
+        g.PowerHistory.Last.Clear();
+        SendHistoryEntries(match, facelessBatch);
+        Check(TitanRules.UsedAbilities(faceless) == 1 && faceless[GameTag.TITAN_ABILITY_USED_3] == 1,
+            "transform-copy retains spent Titan pip 3");
+        Check(g.Player1.Options().OfType<ActivateTitanTask>().Where(t => t.Source == faceless).Select(t => t.ChooseOne).OrderBy(n => n).SequenceEqual(new[] { 1, 2 }),
+            "transform-copy exposes only unspent Titan abilities 1 and 2");
+        Check(Enumerable.Range(1, 3).All(n => TitanRules.Actor(faceless, n) != null && TitanRules.Actor(faceless, n).Id != actorIds[n - 1]),
+            "transform-copy gets independent Titan ability actors");
+        Check(NativeHistory(capture).Any(r => r.HasTagChange && r.TagChange.Entity == faceless.Id
+            && r.TagChange.Tag == (int)GameTag.TITAN_ABILITY_USED_3 && r.TagChange.Value == 1),
+            "transform-copy replays spent TITAN_ABILITY_USED_3 (3142=1) via CopyCompletionTags");
+        Check(NativeHistory(capture).Any(r => r.HasTagChange && r.TagChange.Entity == faceless.Id
+            && r.TagChange.Tag == 4790 && r.TagChange.Value == 1),
+            "transform-copy replays fourth-pip unavailable tag (4790=1) via CopyCompletionTags");
+        // Exercise remaining two Titan abilities on subsequent turns and verify TITAN_ABILITY_USED_1 and TITAN_ABILITY_USED_2 reach the wire.
+        foreach (var (abilityIdx, spentTag, label) in new[]
+        {
+            (0, GameTag.TITAN_ABILITY_USED_1, "TITAN_ABILITY_USED_1"),
+            (1, GameTag.TITAN_ABILITY_USED_2, "TITAN_ABILITY_USED_2")
+        })
+        {
+            Check(g.Process(EndTurnTask.Any(g.Player1)) && g.Process(EndTurnTask.Any(g.Player2)),
+                $"advance turn before {label}");
+            FlushHistory(match);
+            typeof(NativeMatch).GetMethod("SendHumanOptions", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(match, null);
+            var turnOpts = capture.Last<AllOptions>(14);
+            int idx = turnOpts.Options.FindIndex(o => o.MainOption?.Id == eonar.Id);
+            Check(idx >= 0, $"Titan option available before {label}");
+            int subIdx = turnOpts.Options[idx].SubOptions.FindIndex(s => s.Id == actorIds[abilityIdx]);
+            Check(subIdx >= 0, $"Titan sub-option available for {label}");
+            capture.Packets.Clear();
+            match.SendOption(turnOpts.Id, idx, 0, subIdx, 0);
+            var rows = NativeHistory(capture);
+            Check(rows.Any(r => r.HasTagChange && r.TagChange.Entity == eonar.Id
+                && r.TagChange.Tag == (int)spentTag && r.TagChange.Value == 1),
+                $"wire TAG_CHANGE emits {label}=1 on Titan body");
+            Check(rows.Any(r => r.HasTagChange && r.TagChange.Entity == actorIds[abilityIdx]
+                && r.TagChange.Tag == 1020 && r.TagChange.Value == 1),
+                $"wire TAG_CHANGE emits LITERALLY_UNPLAYABLE=1 on used ability actor for {label}");
+        }
+        Check(TitanRules.UsedAbilities(eonar) == 3, "all three Titan abilities marked used");
+        capture.Packets.Clear();
+        eonar.Silence();
+        FlushHistory(match);
+        Check(NativeHistory(capture).Any(r => r.HasTagChange && r.TagChange.Entity == eonar.Id
+            && r.TagChange.Tag == (int)GameTag.TITAN && r.TagChange.Value == 0),
+            "silencing Titan emits TITAN (2772=0)");
+        // Uldir Quarantine rune pip wire TAG_CHANGEs (4948/4949/4950) and partial/complete Scrapbooking Student copies.
+        foreach (var existing in g.Player1.BoardZone.ToArray()) g.Player1.SetasideZone.Add(g.Player1.BoardZone.Remove(existing));
+        g.Player1.BaseMana = 10; g.Player1.UsedMana = 0;
+        var uldir = (BoardObject)Generic.DrawCard(g.Player1, Cards.FromId("BE_780"));
+        Check(g.Process(PlayCardTask.Any(g.Player1, uldir)), "play Uldir Quarantine");
+        FlushHistory(match);
+        BoardObject partialCopy = null;
+        foreach (var (cardId, pipTag, label) in new[] {
+            ("CORE_RLK_506", 4948, "Blood"),
+            ("RLK_511", 4949, "Frost"),
+            ("RLK_060", 4950, "Unholy")
+        })
+        {
+            foreach (var existing in g.Player1.BoardZone.ToArray()) g.Player1.SetasideZone.Add(g.Player1.BoardZone.Remove(existing));
+            capture.Packets.Clear();
+            g.Player1.BaseMana = 10; g.Player1.UsedMana = 0;
+            var runeCard = Generic.DrawCard(g.Player1, Cards.FromId(cardId));
+            Check(g.Process(PlayCardTask.Any(g.Player1, runeCard)), $"play {label} rune card");
+            FlushHistory(match);
+            Check(NativeHistory(capture).Any(r => r.HasTagChange && r.TagChange.Entity == uldir.Id
+                && r.TagChange.Tag == pipTag && r.TagChange.Value == 1),
+                $"Uldir Quarantine emits {label} pip TAG_CHANGE ({pipTag}=1)");
+            if (pipTag == 4948)
+            {
+                foreach (var existing in g.Player1.BoardZone.ToArray()) g.Player1.SetasideZone.Add(g.Player1.BoardZone.Remove(existing));
+                capture.Packets.Clear();
+                g.Player1.BaseMana = 10; g.Player1.UsedMana = 0;
+                var student = Generic.DrawCard(g.Player1, Cards.FromId("VAC_529"));
+                Check(g.Process(PlayCardTask.Any(g.Player1, student, uldir)), "Scrapbooking Student copies partial Uldir Quarantine");
+                FlushHistory(match);
+                partialCopy = g.Player1.BoardZone.GetLocations().Single(l => l.Id != uldir.Id && l.Card.Id == "BE_780");
+                Check(partialCopy[(GameTag)4948] == 1 && partialCopy[(GameTag)4949] == 0 && partialCopy[(GameTag)4950] == 0,
+                    "partial Uldir copy retains only Blood pip tag");
+                Check(NativeHistory(capture).Any(r => r.HasTagChange && r.TagChange.Entity == partialCopy.Id
+                    && r.TagChange.Tag == 4948 && r.TagChange.Value == 1),
+                    "partial Uldir copy emits Blood pip TAG_CHANGE (4948=1)");
+            }
+        }
+        foreach (var existing in g.Player1.BoardZone.ToArray()) g.Player1.SetasideZone.Add(g.Player1.BoardZone.Remove(existing));
+        capture.Packets.Clear();
+        g.Player1.BaseMana = 10; g.Player1.UsedMana = 0;
+        var studentFull = Generic.DrawCard(g.Player1, Cards.FromId("VAC_529"));
+        Check(g.Process(PlayCardTask.Any(g.Player1, studentFull, uldir)), "Scrapbooking Student copies complete Uldir Quarantine");
+        FlushHistory(match);
+        var fullCopy = g.Player1.BoardZone.GetLocations().Single(l => l.Id != uldir.Id && l.Id != partialCopy.Id && l.Card.Id == "BE_780");
+        Check(fullCopy[(GameTag)4948] == 1 && fullCopy[(GameTag)4949] == 1 && fullCopy[(GameTag)4950] == 1,
+            "complete Uldir copy retains all three rune pip tags");
+        Check(new[] { 4948, 4949, 4950 }.All(tag => NativeHistory(capture).Any(r =>
+            r.HasTagChange && r.TagChange.Entity == fullCopy.Id && r.TagChange.Tag == tag && r.TagChange.Value == 1)),
+            "complete Uldir copy emits all three rune pip TAG_CHANGEs");
         capture.SerializeAll();
     }
 

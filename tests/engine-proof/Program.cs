@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using HsSim;
 using SabberStoneCore.Config;
@@ -49,6 +50,7 @@ if (args.Contains("--duels-primitives")) { DuelsEnginePrimitivesProof.Run(); ret
 if (args.Contains("--duels-heroes")) { DuelsHeroesProof.Run(); return; }
 if (args.Contains("--duels-treasures")) { DuelsTreasuresProof.Run(); return; }
 if (args.Contains("--duels-season1")) { DuelsSeason1Proof.Run(); return; }
+if (args.Contains("--duels-combos")) { DuelsCombosProof.Run(); return; }
 if (args.Contains("--darkmoon")) { DarkmoonFaireProof.Run(); return; }
 if (args.Contains("--dragons")) { DragonsProof.Run(); return; }
 if (args.Contains("--wild-quick-wins")) { WildQuickWinsProof.Run(); return; }
@@ -514,45 +516,380 @@ if (GroupProofs.TryRun(args.Where(arg => arg != "--after-admission-only").ToArra
 ClientTier.Run();
 return;
 #endif
-if (!args.Contains("--after-admission-only"))
-{
-    AutomaticCastProof.Run();
-    AutomaticCastRepeatProof.Run();
-    CompanionProof.Run();
-    BasicHeroPowerProof.Run();
-    RewindProof.Run();
-    SplitEffectProof.Run();
-    CardStateRound3Proof.Run();
-    DormantRulesProof.Run();
-    TemporaryRulesProof.Run();
-    CostMemoryProof.Run();
-CostRulesProof.Run();
-    CostPaymentProof.Run();
-    CostCopySnapshotProof.Run();
-    CostCompositionProof.Run();
-    LocationProofs.Run();
+bool full = args.Contains("--full");
+bool afterAdmissionOnly = args.Contains("--after-admission-only");
+bool showTimings = args.Contains("--timings");
+int workers = ParseWorkers(args);
+(int SliceIndex, int SliceTotal)? slice = ParseSlice(args);
+string provenOut = ParseOptionValue(args, "--proven-out");
 
-    DarkGiftProof.Run();
-    DarkGiftBehaviourProof.Run();
-    PoolPilotDeckProof.Run();
-    OfflinePoolAdmissionProof.Run();
+var proofs = new List<(string Name, int Weight, Action Run)>();
+if (!afterAdmissionOnly)
+{
+    proofs.Add(("AutomaticCast", 5, AutomaticCastProof.Run));
+    proofs.Add(("AutomaticCastRepeat", 5, AutomaticCastRepeatProof.Run));
+    proofs.Add(("Companion", 5, CompanionProof.Run));
+    proofs.Add(("BasicHeroPower", 5, BasicHeroPowerProof.Run));
+    proofs.Add(("Rewind", 10, () => RewindProof.Run()));
+    proofs.Add(("SplitEffect", 10, () => SplitEffectProof.Run()));
+    proofs.Add(("CardStateRound3", 5, () => CardStateRound3Proof.Run()));
+    proofs.Add(("DormantRules", 5, DormantRulesProof.Run));
+    proofs.Add(("TemporaryRules", 5, TemporaryRulesProof.Run));
+    proofs.Add(("CostMemory", 10, CostMemoryProof.Run));
+    proofs.Add(("CostRules", 5, CostRulesProof.Run));
+    proofs.Add(("CostPayment", 5, CostPaymentProof.Run));
+    proofs.Add(("CostCopySnapshot", 5, CostCopySnapshotProof.Run));
+    proofs.Add(("CostComposition", 5, CostCompositionProof.Run));
+    proofs.Add(("LocationProofs", 10, LocationProofs.Run));
+    proofs.Add(("DarkGift", 5, DarkGiftProof.Run));
+    proofs.Add(("DarkGiftBehaviour", 5, DarkGiftBehaviourProof.Run));
+    proofs.Add(("PoolPilotDeck", 5, PoolPilotDeckProof.Run));
+    proofs.Add(("OfflinePoolAdmission", 5, OfflinePoolAdmissionProof.Run));
 }
-OfflinePoolEligibilityProof.Run();
-OfflinePoolFilterProof.Run();
-OfflinePoolSamplingProof.Run();
-OfflinePoolManifestProof.Run();
-OfflinePoolDecisionProof.Run();
-OfflinePoolSnapshotProof.Run();
-OfflinePoolReplayProof.Run();
-LegacyPoolEligibilityProof.Run();
-OfflinePoolLegacyCompatibilityProof.Run();
-PoolCacheIsolationProof.Run();
-DiscoverFlatWeightProof.Run();
-MatchRandomPoolProof.Run();
-GenerationBansProof.Run();
-MatchRandomRegressionProof.Run();
-MatchRandomSamplerProof.Run(quick: true);
-PoolInitOrderProof.Run();
+
+proofs.AddRange(new (string Name, int Weight, Action Run)[]
+{
+    ("OfflinePoolEligibility", 5, OfflinePoolEligibilityProof.Run),
+    ("OfflinePoolFilter", 5, OfflinePoolFilterProof.Run),
+    ("OfflinePoolSampling", 5, OfflinePoolSamplingProof.Run),
+    ("OfflinePoolManifest", 5, OfflinePoolManifestProof.Run),
+    ("OfflinePoolDecision", 5, OfflinePoolDecisionProof.Run),
+    ("OfflinePoolSnapshot", 5, OfflinePoolSnapshotProof.Run),
+    ("OfflinePoolReplay", 5, OfflinePoolReplayProof.Run),
+    ("LegacyPoolEligibility", 5, LegacyPoolEligibilityProof.Run),
+    ("OfflinePoolLegacyCompatibility", 5, OfflinePoolLegacyCompatibilityProof.Run),
+    ("PoolCacheIsolation", 5, PoolCacheIsolationProof.Run),
+    ("DiscoverFlatWeight", 5, DiscoverFlatWeightProof.Run),
+    ("MatchRandomPool", 5, MatchRandomPoolProof.Run),
+    ("GenerationBans", 5, GenerationBansProof.Run),
+    ("MatchRandomRegression", 5, MatchRandomRegressionProof.Run),
+    ("MatchRandomSampler", 10, () => MatchRandomSamplerProof.Run(quick: true)),
+    ("PoolInitOrder", 10, PoolInitOrderProof.Run),
+    ("RngAndCloneIsolation", 10, RunRngAndCloneIsolationProofs),
+    ("DeathAuraTiming", 5, DeathAuraTimingProof.Run),
+    ("NefarianRises", 5, NefarianRisesProof.Run),
+    ("LeagueRevival", 5, LeagueRevivalProof.Run),
+    ("BlackrockCrash", 5, BlackrockCrashProof.Run),
+    ("Brawl", 5, BrawlProof.Run),
+    ("PoisonousDamage", 5, PoisonousDamageProof.Run),
+    ("TargetingRules", 5, TargetingRulesProof.Run),
+    ("UntouchableBoard", 5, UntouchableBoardProof.Run),
+    ("UntouchableBoardSourceCheck", 5, UntouchableBoardSourceCheck.Run),
+    ("HistoryDisplayFairView", 5, HistoryDisplayFairViewProof.Run),
+    ("ReprintIdentity", 5, ReprintIdentityProof.Run),
+    ("ReprintIdentitySourceCheck", 5, ReprintIdentitySourceCheck.Run),
+    ("DamageWeaponTask", 5, DamageWeaponTaskProof.Run),
+    ("WeaponKeyword", 5, WeaponKeywordProof.Run),
+    ("MultiAuraCleanup", 5, MultiAuraCleanupProof.Run),
+    ("DrawEvent", 5, DrawEventProof.Run),
+    ("DiscoverReal", 15, DiscoverRealProof.Run),
+    ("ClassHeroes", 5, ClassHeroesProof.Run),
+    ("DeathKnightRules", 5, DeathKnightRulesProof.Run),
+    ("Corpse", 5, CorpseProof.Run),
+    ("TokenMetadata", 5, TokenMetadataProof.Run),
+    ("CardFacts", 5, CardFactsProof.RunWithoutClient),
+    ("WildPrinting", 5, WildPrintingProof.Run),
+    ("CoreReprints", 45, CoreReprintsProof.Run),
+    ("Core2026", 5, Core2026Proof.Run),
+    ("ForcedAttackBudget", 2, ForcedAttackBudgetProof.Run),
+    ("IgnisWeapon", 2, IgnisWeaponProof.Run),
+    ("IgnisBattlecry", 2, IgnisBattlecryProof.Run),
+    ("BonusEffects", 2, BonusEffectsProof.Run),
+    ("EnemyBoardCopy", 2, EnemyBoardCopyProof.Run),
+    ("Uldum", 10, UldumProof.Run),
+    ("WildSets", 26, () => WildSetsProof.Run()),
+    ("WildGreatestHits", 10, WildGreatestHitsProof.Run),
+    ("BlackTemple", 10, BlackTempleProof.Run),
+    ("DuelsEnginePrimitives", 10, DuelsEnginePrimitivesProof.Run),
+    ("DuelsHeroes", 10, DuelsHeroesProof.Run),
+    ("DuelsTreasures", 10, DuelsTreasuresProof.Run),
+    ("DuelsSeason1", 10, DuelsSeason1Proof.Run),
+    ("DuelsCombos", 10, DuelsCombosProof.Run),
+    ("DarkmoonFaire", 15, DarkmoonFaireProof.Run),
+    ("Dragons", 10, DragonsProof.Run),
+    ("WildQuickWins", 10, WildQuickWinsProof.Run),
+    ("BarrensBattlecries", 10, BarrensBattlecriesProof.Run),
+    ("StormwindLowRisk", 10, StormwindLowRiskProof.Run),
+    ("WildNathriaLowRisk", 10, WildNathriaLowRiskProof.Run),
+    ("BarrensRankedSpells", 10, BarrensRankedSpellsProof.Run),
+    ("EarlyWildNaxxBrmLoe", 10, SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run),
+    ("EarlyWildGvg", 10, EarlyWildGvgProof.Run),
+    ("KrakenOg", 10, KrakenOgProof.Run),
+    ("KrakenKaraGangs", 10, KrakenKaraGangsProof.Run),
+    ("TgtCompletion", 10, TgtCompletionProof.Run),
+    ("MammothUngoro", 10, MammothUngoroProof.Run),
+    ("MammothIccLoot", 10, MammothIccLootProof.Run),
+    ("RavenGilBot", 10, RavenGilBotProof.Run),
+    ("RavenTrlDal", 10, RavenTrlDalProof.Run),
+    ("QuestLifecycle", 10, QuestLifecycleProof.Run),
+    ("QuestOpening", 5, QuestOpeningProof.Run),
+    ("QuestSnapshot", 5, QuestSnapshotProof.Run),
+    ("CopyInitialization", 5, CopyInitializationProof.Run),
+    ("DungeonRunPresentation", 10, DungeonRunPresentationProof.Run),
+    ("PayloadRules", 5, PayloadRulesProof.Run),
+    ("Imbue", 5, ImbueProof.Run),
+    ("SilenceValue", 5, SilenceValueProof.Run),
+    ("SilenceKeywords", 5, SilenceKeywordsProof.Run),
+    ("SilenceCantAttack", 5, SilenceCantAttackProof.Run),
+    ("FloopTaunt", 5, FloopTauntProof.Run),
+    ("CatrinaMuerte", 5, CatrinaMuerteProof.Run),
+    ("Clone", 5, CloneProof.Run),
+    ("EventTrace", 5, EventTraceProof.Run),
+    ("EventDispatch", 5, EventDispatchProof.Run),
+    ("Decision", 28, () => DecisionProof.Run(full)),
+    ("Snapshot", 60, () => SnapshotProof.Run(full)),
+    ("Resolution", 6, () => ResolutionProof.Run(full)),
+    ("EffectFrame", 5, EffectFrameProof.Run),
+    ("IndirectSpell", 5, IndirectSpellProof.Run),
+    ("DecisionSpell", 5, DecisionSpellProof.Run),
+    ("TurnQueue", 5, TurnQueueProof.Run),
+    ("MatchSoftlock", 10, MatchSoftlockProof.Run),
+    ("Dec20CardRules", 10, () => Dec20CardRulesProof.Run()),
+    ("ForestLordCenarius", 5, ForestLordCenariusProof.Run),
+    ("PlayerDecision", 5, PlayerDecisionProof.Run),
+    ("EffectContext", 25, () => EffectContextProof.Run(full)),
+    ("HeroDivineShield", 5, HeroDivineShieldProof.Run),
+    ("LifestealArmor", 5, LifestealArmorProof.Run),
+    ("SilenceAuraHealth", 5, SilenceAuraHealthProof.Run),
+    ("HeroImmuneTargeting", 5, HeroImmuneTargetingProof.Run),
+    ("MultipleMinionTypes", 5, MultipleMinionTypesProof.Run),
+    ("ShatterRules", 5, ShatterRulesProof.Run),
+    ("HandProgressRules", 5, HandProgressRulesProof.Run),
+    ("SplitEffectHandProgress", 5, () => SplitEffectProof.Run("hand-progress")),
+    ("SplitEffectWeaponBattlecry", 5, () => SplitEffectProof.Run("weapon-battlecry")),
+    ("Herald", 5, HeraldProof.Run),
+    ("CrossClassPlayability", 72, () => CrossClassPlayabilityProof.Run(keywordOnly: false)),
+    ("Colossal", 10, ColossalProof.Run),
+    ("Fabled", 5, FabledProof.Run),
+    ("Forge", 10, ForgeProof.Run),
+    ("TitansCardWaveOne", 10, TitansCardWaveOneProof.Run),
+    ("TitansMagnetic", 5, TitansMagneticProof.Run),
+    ("TitansCardWaveTwo", 10, TitansCardWaveTwoProof.Run),
+    ("TitansCardWaveThree", 10, TitansCardWaveThreeProof.Run),
+    ("TitansCardWaveFour", 10, TitansCardWaveFourProof.Run),
+    ("TitansConductivity", 5, TitansConductivityProof.Run),
+    ("TitansDruidPaladin", 10, TitansDruidPaladinProof.Run),
+    ("TitansClassWaveA", 10, TitansClassWaveAProof.Run),
+    ("NativeTitans", 10, NativeTitansProof.Run),
+    ("TitansPlague", 5, TitansPlagueProof.Run),
+    ("TitansNeutralDiscover", 5, TitansNeutralDiscoverProof.Run),
+    ("Prepare", 5, PrepareProof.Run),
+    ("Outcast", 5, OutcastProof.Run),
+    ("StateTaskListDeterminism", 10, StateTaskListDeterminismProof.Run),
+    ("HistoryFacts", 10, HistoryFactsProof.Run),
+    ("CanonicalPolicy", 10, CanonicalPolicyChecks.Run),
+    ("ShadowTrial", 25, ShadowTrialProof.Run),
+    ("AiFrontier", 25, AiFrontierProof.Run),
+    ("PinnedReplayEngine", 15, PinnedReplayEngineProof.Run),
+    ("PinnedReplayRenewSelfTest", 5, PinnedReplayEngineProof.RenewSelfTest),
+    ("ElekkAndWeaponDeath", 5, ElekkAndWeaponDeathProof.Run),
+});
+
+var allProofs = proofs.Select(p => (p.Name, p.Weight, IsStandardSets: false, p.Run)).ToList();
+if (slice == null && workers == 1)
+    allProofs.Add(("StandardSets", 660, true, () => StandardSetsProof.Run()));
+else
+    allProofs.AddRange(StandardSetsProof.Units().Select(u => (u.Name, u.Weight, true, u.Run)));
+
+if (slice == null && workers > 1)
+{
+    int sliceCount = Math.Min(workers, allProofs.Count);
+    Environment.ExitCode = RunSlicesInParallel(sliceCount, full, afterAdmissionOnly, showTimings);
+    return;
+}
+
+var selected = slice is { } s ? SelectSlice(allProofs, s.SliceIndex, s.SliceTotal) : allProofs;
+var timings = showTimings ? new List<(string Name, double Seconds)>() : null;
+// Run non-StandardSets proofs first, then unconditionally reset StandardSetsProof state so earlier proofs
+// (e.g. OfflinePoolAdmissionProof or Core2026Proof) can never leak ProvenIds/Failures into --proven-out.
+foreach (var entry in selected.Where(e => !e.IsStandardSets))
+{
+    var sw = showTimings ? Stopwatch.StartNew() : null;
+    entry.Run();
+    if (sw != null) timings!.Add((entry.Name, sw.Elapsed.TotalSeconds));
+}
+StandardSetsProof.Reset();
+foreach (var entry in selected.Where(e => e.IsStandardSets))
+{
+    var sw = showTimings ? Stopwatch.StartNew() : null;
+    entry.Run();
+    if (sw != null) timings!.Add((entry.Name, sw.Elapsed.TotalSeconds));
+}
+if (!string.IsNullOrEmpty(provenOut))
+    StandardSetsProof.WriteProvenIds(provenOut);
+ClientExport.PrintSkips();
+if (timings != null)
+{
+    Console.WriteLine("--- Top proof timings ---");
+    foreach (var t in timings.OrderByDescending(x => x.Seconds).Take(25))
+        Console.WriteLine($"  {t.Seconds,6:F2}s  {t.Name}");
+}
+Console.WriteLine(slice is { } done ? $"engine-proof slice {done.SliceIndex}/{done.SliceTotal}: PASS" : "engine-proof: PASS");
+return;
+
+static int ParseWorkers(string[] args)
+{
+    for (int i = 0; i < args.Length; i++)
+    {
+        string raw = null;
+        if (args[i] == "--workers" && i + 1 < args.Length) raw = args[i + 1];
+        else if (args[i].StartsWith("--workers=", StringComparison.Ordinal)) raw = args[i].Substring("--workers=".Length);
+        if (raw == null) continue;
+        if (string.Equals(raw, "auto", StringComparison.OrdinalIgnoreCase))
+            return Math.Max(1, Math.Min(Environment.ProcessorCount, 8));
+        if (!int.TryParse(raw, out int parsed) || parsed < 1)
+            throw new ArgumentException($"invalid --workers {raw}: expected positive integer or 'auto'");
+        return parsed;
+    }
+    return 1;
+}
+
+static (int Index, int Total)? ParseSlice(string[] args)
+{
+    for (int i = 0; i < args.Length; i++)
+    {
+        string raw = null;
+        if (args[i] == "--slice" && i + 1 < args.Length) raw = args[i + 1];
+        else if (args[i].StartsWith("--slice=", StringComparison.Ordinal)) raw = args[i].Substring("--slice=".Length);
+        if (raw == null) continue;
+        var parts = raw.Split('/');
+        if (parts.Length != 2 || !int.TryParse(parts[0], out int index) || !int.TryParse(parts[1], out int total)
+            || index < 1 || total < 1 || index > total)
+            throw new ArgumentException($"invalid --slice {raw}: expected K/N (1-based)");
+        return (index, total);
+    }
+    return null;
+}
+
+static List<(string Name, int Weight, bool IsStandardSets, Action Run)> SelectSlice(
+    List<(string Name, int Weight, bool IsStandardSets, Action Run)> all, int index, int total)
+{
+    var loads = new int[total];
+    var buckets = Enumerable.Range(0, total)
+        .Select(_ => new List<(int Order, (string Name, int Weight, bool IsStandardSets, Action Run) Entry)>())
+        .ToArray();
+    foreach (var item in all.Select((entry, i) => (Order: i, Entry: entry)).OrderByDescending(x => x.Entry.Weight).ThenBy(x => x.Order))
+    {
+        int best = 0;
+        for (int b = 1; b < total; b++)
+            if (loads[b] < loads[best]) best = b;
+        buckets[best].Add(item);
+        loads[best] += item.Entry.Weight;
+    }
+    return buckets[index - 1].OrderBy(x => x.Order).Select(x => x.Entry).ToList();
+}
+
+static string ParseOptionValue(string[] args, string flag)
+{
+    string prefix = flag + "=";
+    for (int i = 0; i < args.Length; i++)
+    {
+        if (args[i] == flag && i + 1 < args.Length) return args[i + 1];
+        if (args[i].StartsWith(prefix, StringComparison.Ordinal)) return args[i].Substring(prefix.Length);
+    }
+    return null;
+}
+
+static int RunSlicesInParallel(int total, bool full, bool afterAdmissionOnly, bool showTimings)
+{
+    string assemblyPath = Assembly.GetExecutingAssembly().Location;
+    string dotnetPath = Environment.ProcessPath ?? "dotnet";
+    bool directHost = !Path.GetFileNameWithoutExtension(dotnetPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
+    string provenDir = Path.Combine(Path.GetTempPath(), "solostone-engine-proof-" + Guid.NewGuid().ToString("N"));
+    Directory.CreateDirectory(provenDir);
+    var provenPaths = Enumerable.Range(1, total).Select(i => Path.Combine(provenDir, $"proven-{i}.txt")).ToArray();
+
+    try
+    {
+        var tasks = Enumerable.Range(1, total).Select(index => Task.Run(() =>
+        {
+            var psi = new ProcessStartInfo(dotnetPath)
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = Environment.CurrentDirectory,
+            };
+            if (!directHost) psi.ArgumentList.Add(assemblyPath);
+            if (full) psi.ArgumentList.Add("--full");
+            if (afterAdmissionOnly) psi.ArgumentList.Add("--after-admission-only");
+            if (showTimings) psi.ArgumentList.Add("--timings");
+            psi.ArgumentList.Add("--slice");
+            psi.ArgumentList.Add($"{index}/{total}");
+            psi.ArgumentList.Add("--proven-out");
+            psi.ArgumentList.Add(provenPaths[index - 1]);
+
+            var sw = Stopwatch.StartNew();
+            using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start engine-proof slice process");
+            var outTask = proc.StandardOutput.ReadToEndAsync();
+            var errTask = proc.StandardError.ReadToEndAsync();
+            proc.WaitForExit();
+            Task.WaitAll(outTask, errTask);
+            return (Index: index, ExitCode: proc.ExitCode, Seconds: sw.Elapsed.TotalSeconds, Stdout: outTask.Result, Stderr: errTask.Result);
+        })).ToArray();
+
+        Task.WaitAll(tasks);
+        int failed = 0;
+        var skipNotices = new HashSet<string>(StringComparer.Ordinal);
+        var skippedTotals = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var t in tasks.Select(x => x.Result).OrderBy(x => x.Index))
+        {
+            if (t.ExitCode != 0)
+            {
+                failed++;
+                Console.Error.WriteLine($"=== FAIL engine-proof slice {t.Index}/{total} (exit {t.ExitCode}, {t.Seconds:F1}s) ===");
+                if (!string.IsNullOrEmpty(t.Stdout)) Console.Error.WriteLine(t.Stdout);
+                if (!string.IsNullOrEmpty(t.Stderr)) Console.Error.WriteLine(t.Stderr);
+                continue;
+            }
+            var lines = t.Stdout.Split('\n');
+            foreach (var raw in lines)
+            {
+                string line = raw.TrimEnd('\r');
+                if (line.StartsWith("SKIP ", StringComparison.Ordinal))
+                {
+                    skipNotices.Add(line);
+                }
+                else if (line.StartsWith("SKIPPED ", StringComparison.Ordinal))
+                {
+                    const string sep = " x ";
+                    string rest = line.Substring("SKIPPED ".Length);
+                    int sepIdx = rest.IndexOf(sep, StringComparison.Ordinal);
+                    if (sepIdx > 0 && int.TryParse(rest.Substring(0, sepIdx), out int count))
+                    {
+                        string what = rest.Substring(sepIdx + sep.Length);
+                        skippedTotals[what] = skippedTotals.GetValueOrDefault(what) + count;
+                    }
+                    else
+                    {
+                        skipNotices.Add(line);
+                    }
+                }
+            }
+            if (showTimings)
+            {
+                Console.WriteLine($"=== slice {t.Index}/{total} ({t.Seconds:F1}s) ===");
+                foreach (var line in lines.Where(l => l.Contains("--- Top") || l.StartsWith("  ")))
+                    Console.WriteLine(line.TrimEnd());
+            }
+        }
+        if (failed > 0) return 1;
+        StandardSetsProof.VerifyMergedProvenIds(provenPaths);
+        foreach (var notice in skipNotices.OrderBy(x => x, StringComparer.Ordinal))
+            Console.WriteLine(notice);
+        foreach (var skip in skippedTotals.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            Console.WriteLine($"SKIPPED {skip.Value} x {skip.Key}");
+        Console.WriteLine($"engine-proof ({total} slices): PASS");
+        return 0;
+    }
+    finally
+    {
+        try { Directory.Delete(provenDir, true); } catch { }
+    }
+}
+
+static void RunRngAndCloneIsolationProofs()
+{
 
 static void Check(bool condition, string message)
 {
@@ -692,121 +1029,4 @@ for (int i = 0; i < parallel.Length; i++)
     Check(Rng(parallel[i]).CaptureState().Equals(Rng(reference).CaptureState()), "parallel games keep independent RNG state");
 }
 Console.WriteLine("PASS parallel seeded game isolation");
-DeathAuraTimingProof.Run();
-NefarianRisesProof.Run();
-LeagueRevivalProof.Run();
-BlackrockCrashProof.Run();
-BrawlProof.Run();
-PoisonousDamageProof.Run();
-TargetingRulesProof.Run();
-UntouchableBoardProof.Run();
-UntouchableBoardSourceCheck.Run();
-HistoryDisplayFairViewProof.Run();
-ReprintIdentityProof.Run();
-ReprintIdentitySourceCheck.Run();
-DamageWeaponTaskProof.Run();
-WeaponKeywordProof.Run();
-MultiAuraCleanupProof.Run();
-DrawEventProof.Run();
-DiscoverRealProof.Run();
-ClassHeroesProof.Run();
-DeathKnightRulesProof.Run();
-CorpseProof.Run();
-TokenMetadataProof.Run();
-CardFactsProof.RunWithoutClient();
-WildPrintingProof.Run();
-CoreReprintsProof.Run();
-Core2026Proof.Run();
-ForcedAttackBudgetProof.Run();
-IgnisWeaponProof.Run();
-IgnisBattlecryProof.Run();
-BonusEffectsProof.Run();
-EnemyBoardCopyProof.Run();
-StandardSetsProof.Run();
-UldumProof.Run();
-WildSetsProof.Run();
-WildGreatestHitsProof.Run();
-BlackTempleProof.Run();
-DuelsEnginePrimitivesProof.Run();
-DuelsHeroesProof.Run();
-DuelsTreasuresProof.Run();
-DuelsSeason1Proof.Run();
-DarkmoonFaireProof.Run();
-DragonsProof.Run();
-WildQuickWinsProof.Run();
-BarrensBattlecriesProof.Run();
-StormwindLowRiskProof.Run();
-WildNathriaLowRiskProof.Run();
-BarrensRankedSpellsProof.Run();
-SabberStoneCore.EngineProof.EarlyWildNaxxBrmLoeProof.Run();
-EarlyWildGvgProof.Run();
-KrakenOgProof.Run();
-KrakenKaraGangsProof.Run();
-TgtCompletionProof.Run();
-MammothUngoroProof.Run();
-MammothIccLootProof.Run();
-RavenGilBotProof.Run();
-RavenTrlDalProof.Run();
-QuestLifecycleProof.Run();
-QuestOpeningProof.Run();
-QuestSnapshotProof.Run();
-CopyInitializationProof.Run();
-DungeonRunPresentationProof.Run();
-PayloadRulesProof.Run();
-ImbueProof.Run();
-SilenceValueProof.Run();
-SilenceKeywordsProof.Run();
-SilenceCantAttackProof.Run();
-FloopTauntProof.Run();
-CatrinaMuerteProof.Run();
-CloneProof.Run();
-EventTraceProof.Run();
-EventDispatchProof.Run();
-DecisionProof.Run(args.Contains("--full"));
-SnapshotProof.Run(args.Contains("--full"));
-ResolutionProof.Run(args.Contains("--full"));
-EffectFrameProof.Run();
-IndirectSpellProof.Run();
-DecisionSpellProof.Run();
-TurnQueueProof.Run();
-MatchSoftlockProof.Run();
-Dec20CardRulesProof.Run();
-ForestLordCenariusProof.Run();
-PlayerDecisionProof.Run();
-EffectContextProof.Run(args.Contains("--full"));
-HeroDivineShieldProof.Run();
-LifestealArmorProof.Run();
-SilenceAuraHealthProof.Run();
-HeroImmuneTargetingProof.Run();
-MultipleMinionTypesProof.Run();
-ShatterRulesProof.Run();
-HandProgressRulesProof.Run();
-SplitEffectProof.Run("hand-progress");
-SplitEffectProof.Run("weapon-battlecry");
-HeraldProof.Run();
-CrossClassPlayabilityProof.Run(keywordOnly: false); // ~10 s for every implemented collectible: no sample mode
-ColossalProof.Run();
-FabledProof.Run();
-ForgeProof.Run();
-TitansCardWaveOneProof.Run();
-TitansMagneticProof.Run();
-TitansCardWaveTwoProof.Run();
-TitansCardWaveThreeProof.Run();
-TitansCardWaveFourProof.Run();
-TitansConductivityProof.Run();
-TitansDruidPaladinProof.Run();
-TitansClassWaveAProof.Run();
-NativeTitansProof.Run();
-TitansPlagueProof.Run();
-TitansNeutralDiscoverProof.Run();
-PrepareProof.Run();
-OutcastProof.Run();
-StateTaskListDeterminismProof.Run();
-HistoryFactsProof.Run();
-CanonicalPolicyChecks.Run();
-ShadowTrialProof.Run();
-AiFrontierProof.Run();
-PinnedReplayEngineProof.Run();
-PinnedReplayEngineProof.RenewSelfTest();
-ClientExport.PrintSkips();
-Console.WriteLine("engine-proof: PASS");
+}

@@ -575,7 +575,10 @@ namespace SoloStone
         internal const string FileName = "startup-stage.txt";
         internal const string Client = "checking client bindings", Network = "checking network isolation",
             Cards = "loading card data and game features", Save = "opening saves";
-        internal static string Last(string reports, string run) {
+        internal static string Last(string reports, string run) =>
+            TryRead(reports, run) ?? "starting the game and loading the plugin";
+        internal static bool HasRun(string reports, string run) => TryRead(reports, run) != null;
+        static string TryRead(string reports, string run) {
             try {
                 string path = Safety.Child(reports, FileName);
                 if (File.Exists(path) && new FileInfo(path).Length < 256) {
@@ -584,7 +587,7 @@ namespace SoloStone
                         return lines[1];
                 }
             } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
-            return "starting the game and loading the plugin";
+            return null;
         }
     }
 

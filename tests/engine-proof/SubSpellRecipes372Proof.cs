@@ -59,6 +59,7 @@ internal static class SubSpellRecipes372Proof
             Verify(p.BoardZone.Any(m => HeraldRules.IsSoldier(m.Card)), card + " resolves its Herald Soldier");
             Cue(g, card, HeraldRules.OverrideSpawnPrefab);
             Cue(g, card, HeraldRules.BuffPrefab);
+            VerifyHeraldBuffWrapsProgress(g, p.Id, 1, card);
         }
 
         // CATA_158 Deathrattle: the Soldier resolves in the dying minion's TRIGGER block.
@@ -268,6 +269,29 @@ internal static class SubSpellRecipes372Proof
         }
         Verify(fired.Contains(prefab), $"{card} fired {prefab} inside its {block} block"
             + $" (seen in matching blocks: {(fired.Count == 0 ? "none" : string.Join(",", fired))})");
+    }
+
+    private static void VerifyHeraldBuffWrapsProgress(Game g, int playerId, int expectedCount, string card)
+    {
+        var full = g.PowerHistory.Full;
+        bool found = false;
+        for (int i = 0; i < full.Count; i++)
+        {
+            if (full[i] is PowerHistorySubSpellStart start && start.SpellPrefabGuid == HeraldRules.BuffPrefab)
+            {
+                Verify(start.Source == 0 && start.Targets.Count == 0,
+                    $"{card}: BuffPrefab keeps Source=0 and no targets");
+                bool sawTag = false;
+                for (int j = i + 1; j < full.Count && full[j] is not PowerHistorySubSpellEnd; j++)
+                    if (full[j] is PowerHistoryTagChange change && change.EntityId == playerId
+                        && change.Tag == HeraldRules.Progress && change.Value == expectedCount)
+                        sawTag = true;
+                Verify(sawTag, $"{card}: BuffPrefab wraps player tag 4327={expectedCount} so the client does not drop an empty sub-spell (#813)");
+                found = true;
+                break;
+            }
+        }
+        Verify(found, $"{card}: BuffPrefab sub-spell missing");
     }
 
     private static Game New(CardClass cls, bool corpses = false, CardClass opponent = CardClass.MAGE)

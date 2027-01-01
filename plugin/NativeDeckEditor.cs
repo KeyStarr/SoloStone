@@ -469,6 +469,9 @@ internal static partial class NativeUIProbe
         catch (Exception statusError) { log.LogError("NATIVE_DECK hide status write failed: " + statusError); }
     }
 
+    private static PropertyInfo draggingDeckBoxProperty;
+    private static MethodInfo isEditingCardsMethod;
+
     // Native hover shows a box's delete button only when it is unlocked; starter loaners stay locked (no card edits),
     // so their delete button is shown here under the same conditions the native hover uses.
     private static void ShowStarterDeleteButton(DeckTrayDeckListContent __instance, CollectionDeckBoxVisual __0)
@@ -477,9 +480,10 @@ internal static partial class NativeUIProbe
         {
             if (!active || !CurrentCollectionScene() || __0 == null || !__0.IsLocked()
                 || NativeUIProjection.HideableLoanerKey(__0.GetDeckID()) == null || !decks.ContainsKey(__0.GetDeckID())
-                || UniversalInputManager.Get()?.IsTouchMode() == true || !__instance.IsModeTryingOrActive()
-                || AccessTools.Property(typeof(DeckTrayReorderableContent), "DraggingDeckBox")?.GetValue(__instance, null) != null
-                || (bool)Required(typeof(DeckTrayDeckListContent), "IsEditingCards").Invoke(__instance, null)) return;
+                || UniversalInputManager.Get()?.IsTouchMode() == true || !__instance.IsModeTryingOrActive()) return;
+            var draggingProp = draggingDeckBoxProperty ?? (draggingDeckBoxProperty = AccessTools.Property(typeof(DeckTrayReorderableContent), "DraggingDeckBox"));
+            var editingMethod = isEditingCardsMethod ?? (isEditingCardsMethod = Required(typeof(DeckTrayDeckListContent), "IsEditingCards"));
+            if (draggingProp?.GetValue(__instance, null) != null || (bool)editingMethod.Invoke(__instance, null)) return;
             __0.ShowDeleteButton(true);
         }
         catch (Exception error) { log.LogWarning("NATIVE_DECK starter delete button: " + error.Message); }
@@ -643,12 +647,19 @@ internal static partial class NativeUIProbe
         return (NetCache.NetCacheDecks)value;
     }
 
+    private static int SessionLoanerCount()
+    {
+        int count = 0;
+        foreach (long id in decks.Keys)
+            if (NativeUIProjection.IsLoanerId(id)) count++;
+        return count;
+    }
     private static IEnumerable<string> SessionLoanerKeys() => decks
         .Where(pair => NativeUIProjection.IsLoanerId(pair.Key)).Select(pair => pair.Value.Id);
     // Shop/test-control seam: null when the live tray (this session's personal decks + bootstrap loaners + one new
     // deck) has room for another personal deck, else the refusal text.
     internal static string PersonalDeckBlocker() =>
-        NativeUIProjection.PersonalDeckBlocker(Profile.CustomDeckCount, SessionLoanerKeys().Count()); // non-copying: shop availability runs it per product
+        NativeUIProjection.PersonalDeckBlocker(Profile.CustomDeckCount, SessionLoanerCount()); // non-copying: shop availability runs it per product
 
     private static IReadOnlyDictionary<long, long> ExpectedRanks() =>
         NativeUIProjection.ExpectedNativeSortOrders(Profile.CustomDecks.Select(deck =>

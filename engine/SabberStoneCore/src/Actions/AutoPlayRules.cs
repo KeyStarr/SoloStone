@@ -46,7 +46,7 @@ namespace SabberStoneCore.Actions
             var stone = c.Hero.Weapon;
             if (stone?.Card.Id != "TLC_460t" || stone.ToBeDestroyed || stone.Durability <= 0) return null;
             sourceId = DarkGifts.RecipeSource(c.Game, sourceId);
-            if (!c.Game.IdEntityDic.TryGetValue(sourceId, out var source) || source is HeroPower) return null;
+            if (!c.Game.IdEntityDic.TryGetValue(sourceId, out var source)) return null;
             // Reserve once per Discover before nested work or retained-card delivery.
             stone.Damage++;
             return stone;

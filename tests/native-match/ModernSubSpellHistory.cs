@@ -465,7 +465,7 @@ internal static partial class Program
                 "CAP_803" => "ReuseFX_Necrotic_Missile_Bone_Small_Super:d25c28f8f4b12964d8ab765bac643495",
                 "EDR_110" => "ReuseFX_Decay_Missile_AcidGlob_Super_Simultaneous:1e8b03e89cf4f7a4d8dc823cf8132ad1",
                 "EDR_421" => "ReuseFX_Shadow_Missile_Blast_Small_Super_Simultaneous:e39b07044149c034d9b1d70182afe5b0",
-                "TLC_401" => "ReuseFX_Frost_Missile_Snowball_Medium_Fast_Super_Simultaneous:4fecda861d7d78b4186c3a3c3091c1e5",
+                "TLC_401" => "ReuseFX_Frost_DeathKnight_Missile_VerySmall_Super_Simultaneous:829c6e1a69a97a845a7b4812a15bb366",
                 "FIR_778" or "JAIL_007" or "CORE_WC_701" => "ReuseFX_Fire_AE_Flood_OpponentSide_Super:0b9b3e4ef9b62a240b4cbf362c0511b4",
                 "JAIL_398" => "ReuseFX_Fire_AE_Flood_BothSides_Super:1d77444aaeef20d4494e2ad82c551341",
                 // Owner 2026-11-16: the client authors no Cinder / Destructive Blaze effect; a small Fireblast missile per hit.
@@ -473,9 +473,12 @@ internal static partial class Program
                 "CATA_586" => "ReuseFX_Missile_Fire_Fireball_Small_Super:b8e7bb6e0944d204297efdc937967085",
                 _ => "ReuseFX_Fire_Missile_Fireball_Medium_Super_Simultaneous:161d5760bd9de1e41baf4c5611e61eed" };
             bool quarantined = FireQuarantined(id);
+            bool zeroTarget = id == "TLC_401";
             Check(damage.Length > 0 && shots.Length == (quarantined ? 0 : group ? 1 : damage.Length), id + " Deathrattle cue count");
             if (!quarantined) Check(shots.All(s => s.SourceEntityId == dead.Id && s.SpellPrefabGuid == prefab)
-                && (group ? shots[0].TargetEntityIds.Count == 0 : shots.Select(s => s.TargetEntityIds.Single()).SequenceEqual(damage)),
+                && (group ? shots[0].TargetEntityIds.Count == 0
+                    : zeroTarget ? shots.All(s => s.TargetEntityIds.Count == 0)
+                    : shots.Select(s => s.TargetEntityIds.Single()).SequenceEqual(damage)),
                 id + " Deathrattle starts at the dying minion and keeps target order");
             Check(body.Count(e => e.HasSubSpellStart) == body.Count(e => e.HasSubSpellEnd), id + " Deathrattle scopes balanced");
             if (!group && !quarantined) Check(match.Game.PowerHistory.Full.OfType<SabberStoneCore.Kettle.PowerHistorySubSpellStart>()
@@ -539,7 +542,7 @@ internal static partial class Program
                 FlushFieldHistory(match); int cursor = match.Game.PowerHistory.Full.Count;
                 var destroy = typeof(SabberStoneCore.Model.Game).Assembly.GetType("SabberStoneCore.Actions.DrawReplacementRules")
                     .GetMethod("DestroyOffboard", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-                Check((bool)destroy.Invoke(null, new object[] { imp }) && imp.Zone.Type == SabberStoneCore.Enums.Zone.GRAVEYARD, "setup: Impfernal destroyed in the hand is in the graveyard");
+                Check((bool)destroy.Invoke(null, new object[] { imp, null }) && imp.Zone.Type == SabberStoneCore.Enums.Zone.GRAVEYARD, "setup: Impfernal destroyed in the hand is in the graveyard");
                 var shots = match.Game.PowerHistory.Full.Skip(cursor).OfType<SabberStoneCore.Kettle.PowerHistorySubSpellStart>().ToArray();
                 Check(shots.Length == 1 && shots[0].Source == owner.Hero.Id,
                     "a Deathrattle of a card destroyed in the hand starts at the hero, not at the graveyard card (got " + shots.Length + ")");
@@ -1163,11 +1166,11 @@ internal static partial class Program
             // CATA_526 draws once per casualty inside its own POWER block (#746), one Draw cue after the wave pulse.
             int draws = id == "CATA_526" && !immune ? 1 : 0;
             Check(starts.Length == waves + draws && entries.Count(e => e.HasSubSpellEnd) == waves + draws, id + " emits one pulse per wave, prevented or not");
-            string prefab = id == "CATA_491" ? "ReuseFX_Shadow_Fire_AE_Shockwave_Small_BothSides_Super:1f77cfbb2d94e3f4982cf07e849fa699"
+            string prefab = id == "CATA_491" ? "ReuseFX_Shadow_Fire_AE_Flood_BothSides_Super:20f805fbdfd518a49beada54dcfa042d"
                 : id == "CATA_526" ? "ReuseFX_Fel_DemonHunter_AE_Shockwave_Small_BothSides_Super:8d7d4fcf0635dbb46be3326b4df922e9"
                 : "ReuseFX_Physical_DemonHunter_AE_Whirlwind_BothSides_Small_Super_Quick:bc23f3d70f7ba4a4aa4ec2f8b4163e46";
             foreach (var shot in starts.Take(waves))
-                Check(shot.entry.SubSpellStart.SourceEntityId == source.Id && shot.entry.SubSpellStart.TargetEntityIds.Count == 0
+                Check(shot.entry.SubSpellStart.SourceEntityId == (id == "CATA_491" ? owner.Hero.Id : source.Id) && shot.entry.SubSpellStart.TargetEntityIds.Count == 0
                     && shot.entry.SubSpellStart.SpellPrefabGuid == prefab && entries[shot.index + 1].HasSubSpellEnd, id + " emits a source-only pulse");
             if (!immune && waves > 1)
                 Check(entries.Skip(starts[0].index + 1).Take(starts[1].index - starts[0].index - 1)
@@ -1464,8 +1467,8 @@ internal static partial class Program
                 {
                     Check(powerDepth > 0, card + " scope belongs to causal POWER");
                     scopes.Push(entry.SubSpellStart);
-                    // Sylvanas's area volley comes from the card, as her CardDef authors it; the rest from the hero.
-                    Check(entry.SubSpellStart.SourceEntityId == (card == "TIME_609" ? source.Id : owner.Hero.Id), card + " public visual origin");
+                    // Sylvanas's area volley comes from the card, Soulrest Ceremony from source 0 (retail b258741); the rest from the hero.
+                    Check(entry.SubSpellStart.SourceEntityId == (card == "TIME_609" ? source.Id : card == "DINO_417" ? 0 : owner.Hero.Id), card + " public visual origin");
                     if (card is "TIME_601" or "CATA_556" or "JAIL_454" or "TIME_609")
                         Check(entry.SubSpellStart.TargetEntityIds.Count == 0,
                             card + " future/private targets omitted; no invented origin target");

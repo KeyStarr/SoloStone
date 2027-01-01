@@ -140,7 +140,7 @@ internal static partial class Program
         if (args.Contains("--local-reconnect-only")) { NativeMatch.ClockFreeBot = true; RubySanctumLocalTimeout(); return; }
         if (args.Contains("--choice-timeout-only")) { NativeMatch.ClockFreeBot = true; TimedChoiceCompletionNative(); return; }
         if (args.Contains("--forefather-npc-only")) { ForefatherNpcGuessNative(); return; }
-        if (args.Contains("--softlock-only")) { NativeMatch.ClockFreeBot = true; ForefatherGuessNative(); AnnouncerRewindDeathKnightNative(); ForefatherFromDiscoverNative(); ForefatherNpcGuessNative(); NpcGuessForcedPicksNative(); NpcGuessTwoHeldNative(); NpcGuessHeldThenHumanGuessNative(); GlimmerrootGuessNative(); TimedChoiceCompletionNative(); return; }
+        if (args.Contains("--softlock-only")) { NativeMatch.ClockFreeBot = true; ForefatherGuessNative(); AnnouncerRewindDeathKnightNative(); ForefatherFromDiscoverNative(); ForefatherNpcGuessNative(); NpcGuessForcedPicksNative(); NpcGuessTwoHeldNative(); NpcGuessHeldThenHumanGuessNative(); GlimmerrootGuessNative(); EnvoyOfLazulNative(); TimedChoiceCompletionNative(); return; }
         if (args.Contains("--ledgerline-only")) { NativeMatch.ClockFreeBot = true; NpcWorldIntegrationTests.LedgerlineForefatherGuess(); return; }
         if (args.Contains("--match-event-log-review-only")) { NativeMatch.ClockFreeBot = true; MatchEventLogReview(); return; }
         if (args.Contains("--event-log-corrections-only")) { NativeMatch.ClockFreeBot = true; EventLogFollowsTransportCorrections(); return; }
@@ -202,6 +202,7 @@ internal static partial class Program
         if (args.Contains("--tombs-admission-only")) { NativeMatch.ClockFreeBot = true; TombsChapterAdmission(); FinishAdmissionSweep(); return; }
         if (args.Contains("--adventure-regression-only")) { NativeMatch.ClockFreeBot = true; AdventureRegressionNative(); FinishAdmissionSweep(); return; }
         if (args.Contains("--run-admission-only")) { NativeMatch.ClockFreeBot = true; RunTreasureAdmission(); FinishAdmissionSweep(); return; }
+        if (args.Contains("--duels-admission-only")) { NativeMatch.ClockFreeBot = true; DuelsAdmissionHistory(); FinishAdmissionSweep(); return; }
         if (args.Contains("--tourists-admission-only")) { NativeMatch.ClockFreeBot = true; WildTouristsAdmission(); FinishAdmissionSweep(); return; }
         if (args.Contains("--freeze-regressions-only")) { NativeMatch.ClockFreeBot = true; FreezeRegressions(); return; }
         if (args.Contains("--choice-admission-only")) { NativeMatch.ClockFreeBot = true; ChoiceAdmission(); return; }
@@ -251,6 +252,7 @@ internal static partial class Program
         TrackerFacts();
         RunTreasureAdmission();
         HeistChapterAdmission();
+        DuelsAdmissionHistory();
         Check(admissionResults.All(result => result.Faults.Count == 0), "run treasure native admission");
         HeroSkinPresentationTests();
         BoardIdentityHistory();
@@ -268,6 +270,7 @@ internal static partial class Program
         if (args.Contains("--start-universe-only")) { StartUniverseAndTrap(); return; }
         if (args.Contains("--deck-discover-hand-only")) { DeckDiscoverHandActor(); return; }
         if (args.Contains("--choice-retire-only")) { ChoiceActorRetirement(); DeckDiscoverHandActor(); return; }
+        if (args.Contains("--threshold-only")) { ThresholdCounterHistory(); return; }
         if (args.Contains("--opposing-choice-only")) { OpposingChoiceBacks(); return; }
         if (args.Contains("--choose-one-only")) { ChooseOneSubOptionHistory(); return; }
         if (args.Contains("--holy-bola-live-replay")) { HolyBolaLiveReplay(); return; }
@@ -377,6 +380,7 @@ internal static partial class Program
         ForefatherNpcGuessNative();
         NpcGuessForcedPicksNative(); NpcGuessTwoHeldNative(); NpcGuessHeldThenHumanGuessNative();
         GlimmerrootGuessNative();
+        EnvoyOfLazulNative();
         TimedChoiceCompletionNative();
         MorchieRewindChoices();
         RewindSettlementNoOp();
@@ -422,6 +426,7 @@ internal static partial class Program
         DeckDiscoverHandActor();
         FinleyChoiceOverlay();
         ChoiceActorRetirement();
+        ThresholdCounterHistory();
         OpposingChoiceBacks();
         LocationOptions();
         LocationActivationHistory();

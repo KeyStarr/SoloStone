@@ -76,6 +76,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             }});
             Register(87325,"NX2_035",card=>{
                 card.ConsumesHistory=true;card.PoweredUpWhen(SirenReady);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1,SirenProgress);
                 SetPower(card,(g,c,s,t,k)=>{
                     if(!SirenReady((IPlayable)s))return;
                     var victims=Sample(g,c.Opponent.BoardZone.Interactable.ToArray(),3);
@@ -229,12 +230,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             }});
         }
 
-        private static bool SirenReady(IPlayable source){
+        private static int SirenProgress(IPlayable source){
             var query=source.Game.HistoryFacts.Query;
             long from=query.LatestHandEntry(source.Id)?.Sequence??long.MaxValue;
-            return query.Casts(new HistoryWindow(from,long.MaxValue)).Count(f=>f.ControllerId==source.Controller.Id
-                &&f.CasterKind==HistoryCastKind.Player&&f.Outcome==HistoryCastOutcome.Completed)>=3;
+            return Math.Min(3,query.Casts(new HistoryWindow(from,long.MaxValue)).Count(f=>f.ControllerId==source.Controller.Id
+                &&f.CasterKind==HistoryCastKind.Player&&f.Outcome==HistoryCastOutcome.Completed));
         }
+        private static bool SirenReady(IPlayable source)=>SirenProgress(source)>=3;
         private static bool SpellPreviousTurn(IPlayable source){
             var query=source.Game.HistoryFacts.Query;
             return query.Casts(query.PreviousTurnOf(source.Controller.Id)).Any(f=>f.ControllerId==source.Controller.Id&&f.CasterKind==HistoryCastKind.Player&&f.Outcome==HistoryCastOutcome.Completed);

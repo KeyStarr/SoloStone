@@ -46,8 +46,12 @@ internal sealed class LocalCraftingLedger : ICraftingLedger
         Commit(view => LocalCrafting.PlanBatch(view, cardId, direction, count, expectedOwnedCount),
             direction == CraftDirection.Craft ? LocalCraftOp.Craft : LocalCraftOp.Disenchant, cardId);
 
-    public CraftPlan PlanMassDisenchant() => LocalCrafting.PlanMassDisenchant(
-        View(profile.DustBalance, MassOwnedCounts(), profile.Acquired, profile.PackRevealPending, null));
+    public CraftPlan PlanMassDisenchant()
+    {
+        var view = View(profile.DustBalance, MassOwnedCounts(), profile.Acquired, profile.PackRevealPending, null);
+        profile.FillMassPremium(view);
+        return LocalCrafting.PlanMassDisenchant(view);
+    }
 
     public CraftPlan CommitMassDisenchant() => Commit(LocalCrafting.PlanMassDisenchant, LocalCraftOp.MassDisenchant);
 
@@ -56,14 +60,19 @@ internal sealed class LocalCraftingLedger : ICraftingLedger
         try
         {
             var counts = cardId == null ? MassOwnedCounts() : OwnedCounts();
-            var preview = plan(View(profile.DustBalance, counts, profile.Acquired, profile.PackRevealPending,
-                profile.InfiniteDust ? null : profile.CardTokens));
+            var previewView = View(profile.DustBalance, counts, profile.Acquired, profile.PackRevealPending,
+                profile.InfiniteDust ? null : profile.CardTokens);
+            if (op == LocalCraftOp.MassDisenchant) profile.FillMassPremium(previewView);
+            var preview = plan(previewView);
             if (!preview.Ok) return preview;
             return profile.CommitChange(next => {
-                var committed = plan(View(profile.InfiniteDust ? ProfileCatalog.UnlimitedDust : next.DustBalance,
+                var commitView = View(profile.InfiniteDust ? ProfileCatalog.UnlimitedDust : next.DustBalance,
                     cardId == null ? next.Collection.ToDictionary(card => card.Id, card => card.Count) : LocalProfile.OwnedCollection(next),
                     next.Collection.ToDictionary(card => card.Id, card => card.Acquired), next.PackRevealPending,
-                    profile.InfiniteDust ? null : next.CardTokens));
+                    profile.InfiniteDust ? null : next.CardTokens);
+                Dictionary<(string Id, int Premium), int> lockedPremium = null;
+                if (op == LocalCraftOp.MassDisenchant) lockedPremium = LocalProfile.FillMassPremium(next, commitView);
+                var committed = plan(commitView);
                 if (!committed.Ok) throw new InvalidOperationException(committed.Error);
                 // Only a Normal craft carries a token, and only when the plan and the saved tokens agree on it.
                 if (committed.TokenRarity.HasValue && (op != LocalCraftOp.Craft || committed.DustDelta != 0))
@@ -73,18 +82,33 @@ internal sealed class LocalCraftingLedger : ICraftingLedger
                 if (op == LocalCraftOp.Disenchant)
                     committed.Cards = LocalCrafting.DebitCopies(next.Collection, LocalCrafting.SalePrintings(cardId, 0), count: -committed.Cards.Single().CountDelta);
                 var cardsById = next.Collection.ToDictionary(card => card.Id, StringComparer.Ordinal);
+                var premiumByKey = next.PremiumCollection.ToDictionary(card => (card.Id, card.Premium));
                 foreach (var delta in committed.Cards)
                 {
-                    if (!cardsById.TryGetValue(delta.CardId, out var card))
+                    if (delta.Premium == 0)
                     {
-                        card = new LocalCardCount { Id = delta.CardId };
-                        next.Collection.Add(card);
-                        cardsById.Add(delta.CardId, card);
+                        if (!cardsById.TryGetValue(delta.CardId, out var card))
+                        {
+                            card = new LocalCardCount { Id = delta.CardId };
+                            next.Collection.Add(card);
+                            cardsById.Add(delta.CardId, card);
+                        }
+                        card.Count = checked(card.Count + delta.CountDelta);
+                        card.Acquired = delta.AcquiredAfter;
+                        // The player crafted it in the card view: native adds it seen (seenBefore), so the save does too.
+                        LocalProfile.SeeOnAcquire(next, delta.CardId, 0, delta.CountDelta);
                     }
-                    card.Count = checked(card.Count + delta.CountDelta);
-                    card.Acquired = delta.AcquiredAfter;
-                    // The player crafted it in the card view: native adds it seen (seenBefore), so the save does too.
-                    LocalProfile.SeeOnAcquire(next, delta.CardId, 0, delta.CountDelta);
+                    else
+                    {
+                        var card = premiumByKey[(delta.CardId, delta.Premium)];
+                        int locked = lockedPremium != null
+                            ? (lockedPremium.TryGetValue((delta.CardId, delta.Premium), out int g) ? g : 0)
+                            : LocalProfile.ProgressionGrantedCount(next, delta.CardId, delta.Premium);
+                        int after = checked(card.Count + delta.CountDelta);
+                        if (after < locked || after < LocalCrafting.Playset(delta.CardId))
+                            throw new InvalidOperationException("Cannot disenchant progression-locked or playset premium copies.");
+                        card.Count = after;
+                    }
                 }
                 if (!profile.InfiniteDust || committed.DustDelta > 0)
                     next.DustBalance = checked(next.DustBalance + committed.DustDelta);
@@ -93,7 +117,8 @@ internal sealed class LocalCraftingLedger : ICraftingLedger
                     Sequence = next.CraftSequence, Op = receiptOp, DustDelta = committed.DustDelta, Undoable = false,
                     TokenRarity = committed.TokenRarity, TokenDelta = committed.TokenRarity.HasValue ? -1 : 0,
                     Cards = committed.Cards.Select(delta => new LocalCraftCard {
-                        CardId = delta.CardId, CountDelta = delta.CountDelta, AcquiredBefore = delta.AcquiredBefore
+                        CardId = delta.CardId, Premium = delta.Premium, CountDelta = delta.CountDelta,
+                        AcquiredBefore = Math.Min(LocalCrafting.Playset(delta.CardId), delta.AcquiredBefore)
                     }).ToList()
                 };
                 if (receiptOp == LocalCraftOp.Craft || receiptOp == LocalCraftOp.TokenCraft) {

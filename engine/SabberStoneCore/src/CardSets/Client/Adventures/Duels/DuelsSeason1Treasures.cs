@@ -211,7 +211,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         if (c.BoardZone.IsFull) return;
-                        var legs = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Rarity == Rarity.LEGENDARY);
+                        var legs = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Rarity == Rarity.LEGENDARY, c);
                         var picked = DuelsCards.PickOne(g, legs);
                         if (picked != null) DuelsCards.Summon(c, picked, s);
                     })
@@ -253,7 +253,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     DeathrattleTask = new CustomTask((g, c, s, t, stack) => {
                         if (c.BoardZone.IsFull) return;
-                        var legs = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Rarity == Rarity.LEGENDARY);
+                        var legs = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Rarity == Rarity.LEGENDARY, c);
                         var picked = DuelsCards.PickOne(g, legs);
                         if (picked != null) DuelsCards.Summon(c, picked, s);
                     })

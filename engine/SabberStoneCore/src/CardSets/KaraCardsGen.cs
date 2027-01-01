@@ -467,7 +467,9 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("KAR_063", new CardDef(new Power
 			{
-				Aura = new AdaptiveEffect(GameTag.ATK, EffectOperator.ADD, p => p.Controller.CurrentSpellPower > 0 ? 2 : 0)
+				Aura = new AdaptiveEffect(GameTag.ATK, EffectOperator.ADD,
+					p => p.Controller.CurrentSpellPower > 0 ? 2 : 0,
+					applyAttackToWeapon: true)
 			}));
 
 		}

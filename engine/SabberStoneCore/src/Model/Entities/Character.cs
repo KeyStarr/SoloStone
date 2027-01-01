@@ -431,7 +431,13 @@ namespace SabberStoneCore.Model.Entities
                     game.PowerHistory.Add(new PowerHistoryMetaData { Type = MetaDataType.DAMAGE,
                         Data = 0, Info = new List<int> { Id } });
                 }
-				if (!Actions.DeathContextRules.KeepShield(this)) HasDivineShield = false;
+				bool shieldAura = Actions.DeathContextRules.HasShieldAura(this);
+				bool kept = Actions.DeathContextRules.KeepShield(this);
+				if (_history && shieldAura)
+					game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Id,
+						Actions.DeathContextRules.DivineShieldDamage,
+						kept ? this[Actions.DeathContextRules.ShieldHits] : 3));
+				if (!kept) HasDivineShield = false;
 				return 0;
 			}
 

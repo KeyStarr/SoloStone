@@ -63,7 +63,15 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("LOOT_056", new CardDef(new Power
 			{
-				DeathrattleTask = new AddCardTo("LOOT_056", EntityType.DECK)
+				DeathrattleTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					var owner = (s as Enchantment)?.Target ?? s as IPlayable;
+					if (owner == null || c.DeckZone.IsFull) return;
+					using var historyShuffle = g.Facts.Shuffle(c.Id);
+					var copy = Entity.FromCard(c, owner.Card);
+					copy[GameTag.DISPLAYED_CREATOR] = s.Id;
+					Generic.ShuffleIntoDeck(c, s, copy, revealGenerated: true);
+				})
 			}));
 
 			// ----------------------------------------- MINION - DRUID

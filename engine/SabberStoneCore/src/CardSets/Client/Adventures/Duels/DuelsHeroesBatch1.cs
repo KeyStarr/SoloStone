@@ -190,7 +190,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         bool discount = s is IPlayable p && LegacyPoweredUpRules.PlayedElementalLastTurn(p);
-                        var pool = DuelsCards.RandomPool(g, cardDef => cardDef.Type == CardType.MINION && cardDef.IsRace(Race.ELEMENTAL));
+                        var pool = DuelsCards.RandomPool(g, cardDef => cardDef.Type == CardType.MINION && cardDef.IsRace(Race.ELEMENTAL), c);
                         for (int i = 0; i < 3 && !c.HandZone.IsFull; i++)
                         {
                             var picked = DuelsCards.PickOne(g, pool);
@@ -339,7 +339,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(64407, "PVPDR_SCH_Druidt5", card => {
                 ISimpleTask discover = new DiscoverThenContinueTask((g, c, s, stack) =>
                 {
-                    var pool = DuelsCards.RandomPool(g, cardDef => cardDef.ChooseOne);
+                    var pool = DuelsCards.RandomPool(g, cardDef => cardDef.ChooseOne, c);
                     return DuelsCards.PickDistinct(g, pool, 3).ToArray();
                 }, DiscoverRealRules.PrepareDiscover);
                 ISimpleTask shuffle = new CustomTask((g, c, s, t, stack) =>

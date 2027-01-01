@@ -72,6 +72,31 @@ internal static partial class Program
             capture.SerializeAll();
             Console.WriteLine($"CHECK choice retirement: EDR_528 Discover chosen={string.Join(",", chosen)} kept for hand flight");
         }
+        // Tamsin's Phylactery (AV_317) removes the chosen option via Generic.RemoveFromZone (Zone = null, no REMOVEDFROMGAME).
+        // The client must still receive ZONE=REMOVEDFROMGAME so the chosen big card does not linger on screen.
+        {
+            var (capture, match) = ChoiceRetirementMatch(CardClass.WARLOCK);
+            var game = match.Game; var player = game.Player1;
+            var belcher = (Minion)SabberStoneCore.Model.Entities.Entity.FromCard(player, Cards.FromId("FP1_012"), zone: player.BoardZone);
+            belcher.TakeDamage(belcher, 10);
+            game.DeathProcessingAndAuraUpdate();
+            var phylactery = Generic.DrawCard(player, Cards.FromId("AV_317"));
+            FlushFieldHistory(match);
+            var choice = ChoiceRetirementPlay(match, capture, phylactery, 0);
+            int picked = choice.Entities.First(id => game.IdEntityDic[id].Card.Id == "FP1_012");
+            int answerStart = capture.Packets.Count;
+            match.SendChoices(choice.Id, new List<int> { picked });
+            Check(game.IdEntityDic[picked].Zone == null, "AV_317 removes the chosen entity without placing it in another zone");
+            var answer = DeckDiscoverWireHistory(capture, answerStart);
+            int chosenAck = capture.Packets.FindIndex(answerStart, p => p.Id == 13);
+            int retire = capture.Packets.FindIndex(answerStart, p => p.Id == 19 && ((PowerHistory)p.Message).List.Any(e => IsZone(e, picked, EngineZone.REMOVEDFROMGAME)));
+            Check(chosenAck >= 0 && retire > chosenAck, "AV_317 chosen option retires after EntitiesChosen");
+            Check(answer.Count(e => IsZone(e, picked, EngineZone.REMOVEDFROMGAME)) == 1, "AV_317 chosen option retired exactly once");
+            var after = DeckDiscoverWireState(DeckDiscoverWireHistory(capture, 0));
+            Check(after[picked].Zone == (int)EngineZone.REMOVEDFROMGAME, "client graph ends with AV_317 option removed");
+            capture.SerializeAll();
+            Console.WriteLine("CHECK choice retirement: AV_317 Phylactery chosen option retired after Zone=null");
+        }
     }
 
     private static void FinleyChoiceOverlay()

@@ -99,6 +99,7 @@ DAL_182|OwnSpell|Priced|1|0,0,0,0,0,0,0,0,0,0,0,0,-1,0,0,0,0,0,0,0
 DAL_372|OwnMinion|Partial|0.222|0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0
 DAL_550|SelfDamage|Priced|1|1,3,4,7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 DAL_592|SelfAttack|NoEffect|0|
+DAL_607|OwnDraw|Priced|1|1,2,3,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 DAL_732|OwnSpell|NoEffect|0|
 DAL_771|SelfAttack|Priced|1|0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0
 DAL_773|OwnMinion|Partial|0.222|0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
@@ -241,12 +242,12 @@ ONY_036|OwnCard|NoEffect|0|
 PVPDR_022|OwnMinion|Partial|0.111|0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 PVPDR_DMF_DemonHuntert1|OwnCard|Priced|1|0.5,2,2.5,2,0,0,0,0,0,-1,0,0,-1,0,0,0,0,0,0,0
 PVPDR_DMF_Warriort2|SelfAttack|NoEffect|0|
-PVPDR_SCH_Active08|OwnSpell|Priced|1|1,1.688,2.188,1.734,0.078,0.016,0,0,0,0,0.016,0.047,-0.016,0,0,0,0,0,0,0
+PVPDR_SCH_Active08|OwnSpell|Priced|1|1,1.703,2.172,1.5,0.094,0,0,0,0,0,0.016,0.047,-0.016,0,-0.047,0,0,0,0,0
 PVPDR_SCH_Active29|SelfAttack|Partial|0.333|0,6,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 PVPDR_SCH_Warriort1|SelfDamage|Priced|1|0,0,0,0,0,0,1,0,0,0,0,0,0,2,0,0,0,0,0,0
 PVPDR_YOP_DemHun|HeroAttack|Priced|1|0.5,1.375,0.938,0.5,0.25,0,0,0,0,-0.813,0,0,-0.813,0,0,0,0,0,0,0
 PVPDR_YOP_DruShaT1|OwnCard|NoEffect|0|
-PVPDR_YOP_RogMagT1|OwnCard|Priced|0.5|2,3.375,4.625,4,0.25,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+PVPDR_YOP_RogMagT1|OwnCard|Priced|0.5|2,4.75,4.25,4,0.125,0,0,0,0,0,0,0,0,0,-0.125,0,0,0,0,0
 PVPDR_YOP_WarPalT1|OwnMinion|Priced|1|0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 REV_011|OwnCard|NoEffect|0|
 REV_250|OwnSpell|NoEffect|0|

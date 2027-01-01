@@ -80,11 +80,14 @@ internal static class B15FollowProof
             && new[] { unaffordable, other, enemy }.All(c => c.AppliedEnchantments?.Count is null or 0),
             "Unpinned_Fuse: random enemy damage then affordable Pirate only");
         expectedDamage[expectedRandom.Next(2)] += 2;
+        expectedRandom.Next(1); // Fallback picks the remaining unaffordable Pirate (#816).
         PlayEntity(g, p, pirate);
         Core2026Proof.Check(enemies.Select(c => c.Damage).SequenceEqual(expectedDamage),
             "Unpinned_Fuse: granted payload damages exact next seeded enemy");
-        Core2026Proof.Check(g.Random.CaptureState().Equals(expectedRandom.CaptureState()),
-            "Unpinned_Fuse: granted payload consumes one enemy pick, no eligible recipient");
+        Core2026Proof.Check(g.Random.CaptureState().Equals(expectedRandom.CaptureState())
+            && unaffordable.AppliedEnchantments.Single().Card.Id == "CAP_101e"
+            && new[] { other, enemy }.All(c => c.AppliedEnchantments?.Count is null or 0),
+            "#816 Fuse: granted payload falls back to unaffordable Pirate only");
     }
 
     private static void Unpinned_Evidence(Game g, Controller p, string id)

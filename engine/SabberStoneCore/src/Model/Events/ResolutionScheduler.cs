@@ -53,6 +53,7 @@ namespace SabberStoneCore.Model.Events
         public long ValidationDivergences { get; private set; }
         private List<EffectFrame> _effects;
         public bool HasSuspendedEffect => _effects != null && _effects.Count != 0 && _effects[_effects.Count - 1].DecisionId != 0;
+        public int SuspendedStep => SuspendedEffect?.NextStep ?? 0;
         internal EffectFrame SuspendedEffect => HasSuspendedEffect ? _effects[_effects.Count - 1] : null;
         internal System.Collections.Generic.IEnumerable<EffectFrame> EffectFrames => _effects ?? Enumerable.Empty<EffectFrame>();
         internal EffectFrame CurrentEffect => _effects != null && _effects.Count != 0 ? _effects[_effects.Count - 1] : null;

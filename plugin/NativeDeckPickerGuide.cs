@@ -32,6 +32,35 @@ internal static class NativeDeckPickerGuide
     private static float openAt;
     private static int failures, slot;
     private static string logged = "", reason = "";
+    private static readonly List<DeckRect> otherObstacles = new List<DeckRect>(2);
+    private struct DesktopPlacementKey : IEquatable<DesktopPlacementKey>
+    {
+        internal DeckPickerTrayDisplay Tray;
+        internal UIBButton Back, RematchBtn;
+        internal Component PlayComp;
+        internal string RecipeId;
+        internal int Width, Height;
+        internal Vector3 BackPos, BackScale, PlayPos, CollectionPos, RematchPos;
+        internal bool PlayActive, CollectionActive, RematchActive;
+
+        public bool Equals(DesktopPlacementKey other) =>
+            ReferenceEquals(Tray, other.Tray)
+            && ReferenceEquals(Back, other.Back)
+            && string.Equals(RecipeId, other.RecipeId, StringComparison.Ordinal)
+            && Width == other.Width && Height == other.Height
+            && SamePose(BackPos, other.BackPos) && SamePose(BackScale, other.BackScale)
+            && ReferenceEquals(PlayComp, other.PlayComp) && PlayActive == other.PlayActive && (!PlayActive || SamePose(PlayPos, other.PlayPos))
+            && CollectionActive == other.CollectionActive && (!CollectionActive || SamePose(CollectionPos, other.CollectionPos))
+            && ReferenceEquals(RematchBtn, other.RematchBtn) && RematchActive == other.RematchActive && (!RematchActive || SamePose(RematchPos, other.RematchPos));
+
+        private static bool SamePose(Vector3 a, Vector3 b) => (a - b).sqrMagnitude <= 1e-6f;
+    }
+    private static bool hasDesktopPlacementKey, touchesVerified, hasCachedFrameMargin;
+    private static DesktopPlacementKey lastDesktopKey;
+    private static UIBButton frameMarginBack;
+    private static int frameMarginWidth, frameMarginHeight;
+    private static Vector3 frameMarginScale;
+    private static FrameMargin cachedFrameMargin;
 
     internal static UIBButton Button => button != null && button.gameObject.activeInHierarchy ? button : null;
     // True from the press until the last page is closed, including the short gap between pages when no dialog is up: Play does not start
@@ -88,11 +117,31 @@ internal static class NativeDeckPickerGuide
         { Retire(); button = Create(tray, back, name); source = back; }
         if (!phone)
         {
-            int step = Place(tray, back, guide);
-            if (step < 0) { Hide(); return; }
-            if (!button.gameObject.activeSelf) { button.gameObject.SetActive(true); button.SetText(Label); }
-            else if (Touches(tray))
-                throw new InvalidOperationException("Deck Guide button overlaps a picker control at slot " + step);
+            DesktopPlacementKey key = CaptureDesktopKey(tray, back, guide);
+            if (placed && button.gameObject.activeSelf && hasDesktopPlacementKey && key.Equals(lastDesktopKey))
+            {
+                if (!touchesVerified && TryCheckTouches(tray, out bool overlaps))
+                {
+                    if (overlaps)
+                        throw new InvalidOperationException("Deck Guide button overlaps a picker control at slot " + slot);
+                    touchesVerified = true;
+                }
+            }
+            else
+            {
+                int step = Place(tray, back, guide);
+                if (step < 0) { Hide(); return; }
+                lastDesktopKey = key;
+                hasDesktopPlacementKey = true;
+                touchesVerified = false;
+                if (!button.gameObject.activeSelf) { button.gameObject.SetActive(true); button.SetText(Label); }
+                else if (TryCheckTouches(tray, out bool overlaps))
+                {
+                    if (overlaps)
+                        throw new InvalidOperationException("Deck Guide button overlaps a picker control at slot " + step);
+                    touchesVerified = true;
+                }
+            }
         }
         else
         {
@@ -106,7 +155,65 @@ internal static class NativeDeckPickerGuide
 
     private static void Hide()
     {
+        hasDesktopPlacementKey = false;
+        touchesVerified = false;
         if (button != null && button.gameObject.activeSelf) button.gameObject.SetActive(false);
+    }
+
+    private static DesktopPlacementKey CaptureDesktopKey(DeckPickerTrayDisplay tray, UIBButton back, DeckRecipe guide)
+    {
+        var play = PlayField?.GetValue(tray) as Component;
+        var rematch = NativeRematchUI.Button;
+        bool playActive = play != null && play.gameObject.activeInHierarchy;
+        bool colActive = tray.m_collectionButton != null && tray.m_collectionButton.gameObject.activeInHierarchy;
+        bool rematchActive = rematch != null && rematch.gameObject.activeInHierarchy;
+        return new DesktopPlacementKey
+        {
+            Tray = tray,
+            Back = back,
+            PlayComp = play,
+            RematchBtn = rematch,
+            RecipeId = guide.Id,
+            Width = Screen.width,
+            Height = Screen.height,
+            BackPos = back.transform.position,
+            BackScale = back.transform.lossyScale,
+            PlayActive = playActive,
+            PlayPos = playActive ? play.transform.position : Vector3.zero,
+            CollectionActive = colActive,
+            CollectionPos = colActive ? tray.m_collectionButton.transform.position : Vector3.zero,
+            RematchActive = rematchActive,
+            RematchPos = rematchActive ? rematch.transform.position : Vector3.zero
+        };
+    }
+
+    private static bool TryAddOtherObstacle(Camera camera, Component other)
+    {
+        if (other == null || !other.gameObject.activeInHierarchy) return true;
+        DeckRect? rect = RectOf(camera, other);
+        if (rect == null) return false;
+        otherObstacles.Add(rect.Value);
+        return true;
+    }
+
+    private static FrameMargin? CachedFrameMarginOf(UIBButton back)
+    {
+        Vector3 scale = back.transform.lossyScale;
+        if (hasCachedFrameMargin && ReferenceEquals(frameMarginBack, back)
+            && frameMarginWidth == Screen.width && frameMarginHeight == Screen.height
+            && (frameMarginScale - scale).sqrMagnitude <= 1e-6f)
+            return cachedFrameMargin;
+        FrameMargin? frame = NativeButtonKit.FrameMarginOf(back);
+        if (frame.HasValue)
+        {
+            frameMarginBack = back;
+            frameMarginWidth = Screen.width;
+            frameMarginHeight = Screen.height;
+            frameMarginScale = scale;
+            cachedFrameMargin = frame.Value;
+            hasCachedFrameMargin = true;
+        }
+        return frame;
     }
 
     // The selected native deck's guide, or null with the reason. Cached per tray and selected deck.
@@ -181,17 +288,12 @@ internal static class NativeDeckPickerGuide
         if (backRect == null) { slot = 0; reason = "back unknown"; return -1; }
         DeckRect? play = RectOf(camera, PlayField?.GetValue(tray) as Component);
         if (play == null) { slot = 0; reason = "play unknown"; return -1; }
-        var others = new List<DeckRect>();
-        foreach (var other in new Component[] { tray.m_collectionButton, NativeRematchUI.Button })
-        {
-            if (other == null || !other.gameObject.activeInHierarchy) continue;
-            DeckRect? rect = RectOf(camera, other);
-            if (rect == null) { slot = 0; reason = "controls unknown"; return -1; }   // active but no bounds yet: wait, do not guess
-            others.Add(rect.Value);
-        }
-        FrameMargin? frame = NativeButtonKit.FrameMarginOf(back);
+        otherObstacles.Clear();
+        if (!TryAddOtherObstacle(camera, tray.m_collectionButton) || !TryAddOtherObstacle(camera, NativeRematchUI.Button))
+        { slot = 0; reason = "controls unknown"; return -1; }   // active but no bounds yet: wait, do not guess
+        FrameMargin? frame = CachedFrameMarginOf(back);
         if (frame == null) { slot = 0; reason = "back art unknown"; return -1; }
-        DeckRect? plate = DeckGuideLayout.Place(backRect.Value, frame.Value, play, others, out int step);
+        DeckRect? plate = DeckGuideLayout.Place(backRect.Value, frame.Value, play, otherObstacles, out int step);
         if (plate == null)
         {
             slot = 0; reason = "no free slot";
@@ -200,7 +302,7 @@ internal static class NativeDeckPickerGuide
             {
                 warned = key;
                 log?.LogWarning("NATIVE_DECK_GUIDE no free slot for recipe=" + guide.Id + ";deck=" + cachedDeck + " screen=" + Screen.width + "x" + Screen.height
-                    + " back=" + Fmt(backRect.Value) + " play=" + Fmt(play.Value) + " others=" + string.Join(",", others.Select(Fmt)) + ": no Deck Guide button");
+                    + " back=" + Fmt(backRect.Value) + " play=" + Fmt(play.Value) + " others=" + string.Join(",", otherObstacles.Select(Fmt)) + ": no Deck Guide button");
             }
             return -1;
         }
@@ -216,18 +318,30 @@ internal static class NativeDeckPickerGuide
     private static string warned = "";
     private static string Fmt(DeckRect r) => "[" + (int)r.X + "," + (int)r.Y + "," + (int)r.Width + "," + (int)r.Height + "]";
 
-    // True when the shown clone's own bounds touch Play, My Collection or REMATCH (checked once it has been active a frame).
-    private static bool Touches(DeckPickerTrayDisplay tray)
+    // Measures the shown clone against Play, My Collection and REMATCH; returns false until bounds are populated.
+    private static bool TryCheckTouches(DeckPickerTrayDisplay tray, out bool overlaps)
     {
+        overlaps = false;
         Camera camera = CameraOf(button);
         DeckRect? mine = camera == null ? null : RectOf(camera, button);
         if (mine == null) return false;
-        foreach (var other in new Component[] { PlayField?.GetValue(tray) as Component, tray.m_collectionButton, NativeRematchUI.Button })
-        {
-            DeckRect? rect = RectOf(camera, other);
-            if (rect != null && OptionsPaceLayout.Overlap(mine.Value, rect.Value)) return true;
-        }
-        return false;
+        if (!TryOverlapsControl(camera, mine.Value, PlayField?.GetValue(tray) as Component, out bool playHit)) return false;
+        if (playHit) { overlaps = true; return true; }
+        if (!TryOverlapsControl(camera, mine.Value, tray.m_collectionButton, out bool colHit)) return false;
+        if (colHit) { overlaps = true; return true; }
+        if (!TryOverlapsControl(camera, mine.Value, NativeRematchUI.Button, out bool rematchHit)) return false;
+        overlaps = rematchHit;
+        return true;
+    }
+
+    private static bool TryOverlapsControl(Camera camera, DeckRect mine, Component other, out bool overlaps)
+    {
+        overlaps = false;
+        if (other == null || !other.gameObject.activeInHierarchy) return true;
+        DeckRect? rect = RectOf(camera, other);
+        if (rect == null) return false;
+        overlaps = OptionsPaceLayout.Overlap(mine, rect.Value);
+        return true;
     }
 
     private static void Click()
@@ -256,6 +370,10 @@ internal static class NativeDeckPickerGuide
     {
         try { if (button != null) UnityEngine.Object.Destroy(button.gameObject); } catch { }
         button = null; source = null; placed = false; slot = 0;
+        hasDesktopPlacementKey = false;
+        touchesVerified = false;
+        hasCachedFrameMargin = false;
+        frameMarginBack = null;
     }
 
 #if !SOLOSTONE_RELEASE

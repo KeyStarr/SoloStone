@@ -12,6 +12,7 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Enums;
@@ -24,11 +25,15 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 	{
 		private readonly Func<Card, bool> _condition;
 		private readonly bool _phaseShift;
+		[NonSerialized]
+		private readonly Func<Game, Controller, IEntity, IReadOnlyList<Card>> _poolOverride;
 
-		public CastRandomSpellTask(Func<Card, bool> condition = null, bool phaseShift = true)
+		public CastRandomSpellTask(Func<Card, bool> condition = null, bool phaseShift = true,
+			Func<Game, Controller, IEntity, IReadOnlyList<Card>> poolOverride = null)
 		{
 			_condition = condition;
 			_phaseShift = phaseShift;
+			_poolOverride = poolOverride;
 		}
 
 		public override TaskState Process(in Game game, in Controller controller, in IEntity source,
@@ -38,11 +43,23 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             if (target is BoardObject) return TaskState.STOP;
 			// Uncached: the old process cache ignored format, and a conditional cache hit fell through
 			// to the unconditional pool.
-			// The match's pool.
-			var pool = Cards.RandomPool(game, PoolDestination.Other, source, controller);
-			Card[] cards = (Card[])pool.WithoutSource(pool.All
-				.Where(card => card.Type == CardType.SPELL && (_condition?.Invoke(card) ?? true))
-				.ToArray(), source);
+			Card[] cards;
+			if (_poolOverride != null)
+			{
+				var srcCard = source?.Card;
+				cards = _poolOverride(game, controller, source)
+					.Where(card => card.Type == CardType.SPELL && (_condition?.Invoke(card) ?? true)
+						&& (srcCard == null || !card.IsSameCardAs(srcCard)))
+					.ToArray();
+			}
+			else
+			{
+				// The match's pool.
+				var pool = Cards.RandomPool(game, PoolDestination.Other, source, controller);
+				cards = (Card[])pool.WithoutSource(pool.All
+					.Where(card => card.Type == CardType.SPELL && (_condition?.Invoke(card) ?? true))
+					.ToArray(), source);
+			}
 			if (cards.Length == 0) return TaskState.STOP;
 
 			Controller c = source.Controller;

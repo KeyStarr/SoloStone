@@ -22,6 +22,7 @@ internal static class SpellStartupGuardSmoke
             BannerStartupFaults();
             StaleAndReleasedOwners();
             TriggerSpellReuse(log);
+            AttackBirthFallback(log);
         }
         finally { harmony.UnpatchSelf(); }
         Console.WriteLine("PASS native spell startup guards under HarmonyX");
@@ -204,6 +205,118 @@ internal static class SpellStartupGuardSmoke
             Check(spell.ForceDeactivates == 0 && spell.State == FixtureState.Action && controller.Finished,
                 "non-ACTION state is never force-deactivated: " + otherState);
         }
+    }
+
+    private static void AttackBirthFallback(ManualLogSource log)
+    {
+        // Case 1: Friendly minion pickup already in BIRTH -> OnProcessTaskList skips native StartBirthFallback (#742).
+        // Our guard arms StartBirthFallback, clears ActorAttackSpell.m_waitingToAct on timeout, and launches the attack.
+        ClientBridge.OwnsLiveMatch = true;
+        var spell = new ActorAttackSpell { WaitingToAct = true };
+        spell.ChangeStateImpl(FixtureState.Birth);
+        var attack = new AttackSpellController
+        {
+            Source = new Card { Entity = new Entity { Name = "Troubled Double" } },
+            m_sourceAttackSpell = spell,
+            FriendlyPickupAlreadyInBirth = true
+        };
+        attack.SetProcessing(true, new PowerTaskList());
+        int beforeLogs = log.Messages.Count;
+        attack.InvokeProcess();
+        Check(attack.BirthFallbackStarts == 1 && attack.m_birthFallbackCoroutine != null,
+            "guard arms StartBirthFallback when friendly attacker enters OnProcessTaskList already in BIRTH");
+        Check(spell.WaitingToAct && log.Messages.Count == beforeLogs,
+            "guard does not clear m_waitingToAct or log before the 1s fallback wait completes");
+        // Advance past the 1s wait while still stuck in BIRTH.
+        Check(!attack.ActiveBirthFallback.MoveNext(), "wrapped WaitToForceBirthToIdle finishes after forcing IDLE");
+        Check(!spell.WaitingToAct && spell.State == FixtureState.Action && attack.LaunchedAttacks == 1
+            && log.Messages.Count == beforeLogs + 1 && log.Messages.Last().Contains("ATTACK_BIRTH_FALLBACK_FIRED")
+            && log.Messages.Last().Contains("Troubled Double") && log.Messages.Last().Contains("clearedWaitingToAct=True"),
+            "expired fallback clears m_waitingToAct, transitions BIRTH -> IDLE -> ACTION, and launches the attack");
+
+        // Case 2: Normal friendly pickup leaves BIRTH before 1s -> StopBirthFallback cancels coroutine cleanly.
+        var normalSpell = new ActorAttackSpell { WaitingToAct = true };
+        normalSpell.ChangeStateImpl(FixtureState.Birth);
+        var normalAttack = new AttackSpellController
+        {
+            Source = new Card { Entity = new Entity { Name = "Troubled Double" } },
+            m_sourceAttackSpell = normalSpell,
+            FriendlyPickupAlreadyInBirth = true
+        };
+        normalAttack.SetProcessing(true, new PowerTaskList());
+        beforeLogs = log.Messages.Count;
+        normalAttack.InvokeProcess();
+        Check(normalAttack.BirthFallbackStarts == 1 && normalAttack.m_birthFallbackCoroutine != null,
+            "normal pickup arms fallback while waiting in BIRTH");
+        // BIRTH finishes normally at ~0.5s: clears m_waitingToAct and transitions to IDLE.
+        normalSpell.WaitingToAct = false;
+        normalSpell.ActivateState(FixtureState.Idle);
+        Check(normalAttack.m_birthFallbackCoroutine == null && normalAttack.LaunchedAttacks == 1
+            && log.Messages.Count == beforeLogs,
+            "normal BIRTH completion stops fallback, launches attack, and emits no fallback warning");
+
+        // Case 3: Native path already armed StartBirthFallback (opponent/second attack): no duplicate start,
+        // and WaitToForceBirthToIdle wrapper still clears stuck m_waitingToAct on timeout.
+        var nativeSpell = new ActorAttackSpell { WaitingToAct = true };
+        nativeSpell.ChangeStateImpl(FixtureState.None);
+        var nativeAttack = new AttackSpellController
+        {
+            Source = new Card { Entity = new Entity { Name = "Troubled Double" } },
+            m_sourceAttackSpell = nativeSpell,
+            FriendlyPickupAlreadyInBirth = false
+        };
+        nativeAttack.SetProcessing(true, new PowerTaskList());
+        beforeLogs = log.Messages.Count;
+        nativeAttack.InvokeProcess();
+        Check(nativeAttack.BirthFallbackStarts == 1, "postfix does not double-start an already-armed fallback");
+        Check(!nativeAttack.ActiveBirthFallback.MoveNext() && !nativeSpell.WaitingToAct && nativeAttack.LaunchedAttacks == 1
+            && log.Messages.Count == beforeLogs + 1,
+            "native StartBirthFallback path also clears stuck ActorAttackSpell.m_waitingToAct on timeout");
+
+        // Case 4: Early return (e.g. CANCELED, IsProcessingTaskList == false) does not arm StartBirthFallback.
+        var canceledSpell = new ActorAttackSpell { WaitingToAct = true };
+        canceledSpell.ChangeStateImpl(FixtureState.Birth);
+        var canceledAttack = new AttackSpellController
+        {
+            Source = new Card { Entity = new Entity { Name = "Troubled Double" } },
+            m_sourceAttackSpell = canceledSpell,
+            FriendlyPickupAlreadyInBirth = true
+        };
+        canceledAttack.SetProcessing(false, new PowerTaskList());
+        canceledAttack.InvokeProcess();
+        Check(canceledAttack.BirthFallbackStarts == 0, "finished/early-return controller never arms StartBirthFallback");
+
+        // Case 5: Plain (non-ActorAttackSpell) stuck in BIRTH still recovers cleanly with clearedWaitingToAct=False.
+        var plainSpell = new Spell();
+        plainSpell.ChangeStateImpl(FixtureState.Birth);
+        var plainAttack = new AttackSpellController
+        {
+            Source = new Card { Entity = new Entity { Name = "Plain Minion" } },
+            m_sourceAttackSpell = plainSpell,
+            FriendlyPickupAlreadyInBirth = true
+        };
+        plainAttack.SetProcessing(true, new PowerTaskList());
+        beforeLogs = log.Messages.Count;
+        plainAttack.InvokeProcess();
+        Check(plainAttack.BirthFallbackStarts == 1 && !plainAttack.ActiveBirthFallback.MoveNext()
+            && plainAttack.LaunchedAttacks == 1 && log.Messages.Count == beforeLogs + 1
+            && log.Messages.Last().Contains("clearedWaitingToAct=False"),
+            "plain Spell recovers through IDLE -> ACTION without casting to ActorAttackSpell");
+
+        // Case 6: Outside live match, hooks are no-ops.
+        ClientBridge.OwnsLiveMatch = false;
+        var idleSpell = new ActorAttackSpell { WaitingToAct = true };
+        idleSpell.ChangeStateImpl(FixtureState.Birth);
+        var idleAttack = new AttackSpellController
+        {
+            Source = new Card { Entity = new Entity { Name = "Troubled Double" } },
+            m_sourceAttackSpell = idleSpell,
+            FriendlyPickupAlreadyInBirth = true
+        };
+        idleAttack.SetProcessing(true, new PowerTaskList());
+        idleAttack.InvokeProcess();
+        Check(idleAttack.BirthFallbackStarts == 0, "outside live match, birth fallback guard does nothing");
+        ClientBridge.OwnsLiveMatch = true;
     }
 
     private static IEnumerator Start(SpellController controller, out PowerProcessor processor, out PowerTaskList task)
@@ -391,6 +504,7 @@ internal class SpellController
     public Card GetSource() => Source;
     public PowerTaskList GetPowerTaskList() => task;
     internal void SetTaskList(PowerTaskList list) => task = list;
+    internal void SetProcessing(bool isProcessing, PowerTaskList list) { processing = isProcessing; task = list; }
     public static implicit operator bool(SpellController ctrl) => ctrl != null && !ctrl.Destroyed;
     // Simulates Unity's fake-null: a destroyed controller compares == null while staying
     // reference-non-null, which is what ReferenceEquals must see through.
@@ -407,6 +521,12 @@ internal class SpellController
 internal class AttackSpellController : SpellController
 {
     internal AttackType m_attackType = AttackType.REGULAR;
+    internal Spell m_sourceAttackSpell;
+    internal object m_birthFallbackCoroutine;
+    internal IEnumerator ActiveBirthFallback;
+    internal bool FriendlyPickupAlreadyInBirth;
+    internal int BirthFallbackStarts;
+    internal int LaunchedAttacks;
     internal Action FinishedListener;
     internal void DeathVisual(Card source = null) => ActivateSpellDeathState(source);
 
@@ -414,7 +534,74 @@ internal class AttackSpellController : SpellController
     protected bool AddPowerSourceAndTargets(PowerTaskList taskList) { return true; }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    protected void OnProcessTaskList() { }
+    protected void OnProcessTaskList()
+    {
+        if (m_sourceAttackSpell == null || !IsProcessingTaskList()) return;
+        m_sourceAttackSpell.AddStateStartedCallback(OnSourceAttackStateStarted);
+        if (FriendlyPickupAlreadyInBirth)
+        {
+            // Mirrors Blizzard's friendly branch: if already in BIRTH, skips both ActivateState(BIRTH) and StartBirthFallback().
+            if (m_sourceAttackSpell.State != FixtureState.Idle && m_sourceAttackSpell.State != FixtureState.Action)
+            {
+                if (m_sourceAttackSpell.State != FixtureState.Birth)
+                {
+                    m_sourceAttackSpell.ActivateState(FixtureState.Birth);
+                    StartBirthFallback();
+                }
+            }
+            else
+            {
+                StopBirthFallback();
+                m_sourceAttackSpell.ActivateState(FixtureState.Action);
+            }
+        }
+        else if (m_sourceAttackSpell.State != FixtureState.Idle && m_sourceAttackSpell.State != FixtureState.Action)
+        {
+            m_sourceAttackSpell.ActivateState(FixtureState.Birth);
+            StartBirthFallback();
+        }
+    }
+
+    private void OnSourceAttackStateStarted(Spell spell, FixtureState prevState)
+    {
+        if (spell.State == FixtureState.Idle)
+        {
+            StopBirthFallback();
+            spell.ActivateState(FixtureState.Action);
+        }
+        else if (spell.State == FixtureState.Action)
+        {
+            StopBirthFallback();
+            spell.RemoveStateStartedCallback(OnSourceAttackStateStarted);
+            LaunchedAttacks++;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void StartBirthFallback()
+    {
+        StopBirthFallback();
+        BirthFallbackStarts++;
+        ActiveBirthFallback = WaitToForceBirthToIdle();
+        m_birthFallbackCoroutine = ActiveBirthFallback;
+        // Unity StartCoroutine advances immediately to the first yield (WaitForSeconds(1f)).
+        if (!ActiveBirthFallback.MoveNext()) m_birthFallbackCoroutine = null;
+    }
+
+    private void StopBirthFallback()
+    {
+        m_birthFallbackCoroutine = null;
+        ActiveBirthFallback = null;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private IEnumerator WaitToForceBirthToIdle()
+    {
+        yield return Pause;
+        m_birthFallbackCoroutine = null;
+        if (m_sourceAttackSpell != null && m_sourceAttackSpell.State == FixtureState.Birth)
+            m_sourceAttackSpell.ActivateState(FixtureState.Idle);
+    }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     protected void MoveSourceHeroBack(Card hero) { }

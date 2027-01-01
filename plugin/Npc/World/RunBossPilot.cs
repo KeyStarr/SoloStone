@@ -63,6 +63,52 @@ internal static class RunBossPilot
         }
     }
 
+    // Arena-style Duels difficulty curve (Hard baseline; Easy/Medium shift down via NpcDifficultyLevel.ShiftRating + Apply).
+    // Never selects the 10x 'elite' tier so slow devices do not stall.
+    internal const double DuelsCasualBaseRating = 1250;
+    internal const double DuelsHeroicBaseRating = 1340;
+    internal const double DuelsRatingPerWin = 45;
+    internal const double DuelsRatingPerLoss = 25;
+    internal const double DuelsRatingFloor = 900;
+    internal const double DuelsRatingBonusStart = 500;
+    internal const double DuelsRatingBonusFull = 4000;
+    internal const double DuelsRatingBonusCap = 220;
+
+    internal static double DuelsRatingBonus(int? playerDuelsRating)
+    {
+        int rating = playerDuelsRating ?? 0;
+        if (rating <= DuelsRatingBonusStart) return 0;
+        double progress = Math.Min(1.0, (rating - DuelsRatingBonusStart) / (DuelsRatingBonusFull - DuelsRatingBonusStart));
+        return DuelsRatingBonusCap * progress;
+    }
+
+    internal static double DuelsTargetRating(EncounterSpec encounter, NpcDifficultyLevel difficulty, out double hardTarget)
+    {
+        double baseRating = encounter.DuelsHeroic ? DuelsHeroicBaseRating : DuelsCasualBaseRating;
+        int wins = Math.Max(0, encounter.PlayerBossesDefeated);
+        int losses = Math.Max(0, encounter.PlayerLosses);
+        hardTarget = Math.Max(DuelsRatingFloor,
+            baseRating + wins * DuelsRatingPerWin - losses * DuelsRatingPerLoss + DuelsRatingBonus(encounter.PlayerDuelsRating));
+        if (difficulty == null || difficulty.IsHard) return hardTarget;
+        return Math.Max(DuelsRatingFloor, hardTarget - difficulty.ShiftRating);
+    }
+
+    private static SkillProfile ResolveDuelsSkill(EncounterSpec encounter, SkillCatalog tiers, string difficultyId)
+    {
+        NpcDifficultyLevel difficulty = NpcDifficulties.Find(difficultyId);
+        double npcTarget = DuelsTargetRating(encounter, difficulty, out double hardTarget);
+        SkillProfile chosen = tiers.ForRating(npcTarget);
+        int tierIndex = -1;
+        for (int i = 0; i < tiers.Tiers.Count; i++)
+            if (tiers.Tiers[i] == chosen) { tierIndex = i; break; }
+        while (tierIndex >= 0 && tiers.Tiers[tierIndex].Id == "elite") tierIndex--;
+        if (tierIndex < 0) return null;
+        SkillProfile baseSkill = tiers.Tiers[tierIndex];
+        if (difficulty.IsHard) return baseSkill;
+        int position = difficulty.RatingPosition(hardTarget);
+        return difficulty.Apply(baseSkill, tiers.Tiers[0], position);
+    }
+
     internal static IFrameSlicedGoldenPilot Create(EncounterSpec encounter, int seed, string difficultyId,
         SkillCatalog catalog, PersonalityCatalog personalities, out NpcProfile profile)
     {
@@ -81,15 +127,22 @@ internal static class RunBossPilot
         SkillProfile skill = null;
         if (tiers?.Tiers.Count > 0)
         {
-            // Round 8 caps at the highest standard-budget tier ('master'); the 10x 'elite' tier is search-only and stalls
-            // slow devices, so run bosses never use it.
-            int denom = maxRounds - 1;
-            int tier = (round - 1) * (tiers.Tiers.Count - 1) / denom;
-            while (tier >= 0 && tiers.Tiers[tier].Id == "elite") tier--;
-            if (tier >= 0)
+            if (encounter.IsDuels)
             {
-                int position = (round - 1) * LadderRules.LegendIndex / denom;
-                skill = NpcDifficulties.Find(difficultyId).Apply(tiers.Tiers[tier], tiers.Tiers[0], position);
+                skill = ResolveDuelsSkill(encounter, tiers, difficultyId);
+            }
+            else
+            {
+                // Round 8 caps at the highest standard-budget tier ('master'); the 10x 'elite' tier is search-only and stalls
+                // slow devices, so run bosses never use it.
+                int denom = maxRounds - 1;
+                int tier = (round - 1) * (tiers.Tiers.Count - 1) / denom;
+                while (tier >= 0 && tiers.Tiers[tier].Id == "elite") tier--;
+                if (tier >= 0)
+                {
+                    int position = (round - 1) * LadderRules.LegendIndex / denom;
+                    skill = NpcDifficulties.Find(difficultyId).Apply(tiers.Tiers[tier], tiers.Tiers[0], position);
+                }
             }
         }
         // A personality-bearing encounter (Duels) takes its pacing, reply risk, concessions and emote profile from the

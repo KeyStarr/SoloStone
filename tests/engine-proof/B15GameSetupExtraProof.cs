@@ -152,10 +152,10 @@ internal static class B15GameSetupExtraProof
             while(p.HandZone.Count<(fullHand?10:9)) Add(p,"CS2_182");
             var token=Entity.FromCard(p,Cards.FromId("EDR_260t"),zone:p.DeckZone); int before=p.DeckZone.Count;
             if(indexed) Generic.Draw(p,p.DeckZone.Count-1);else Generic.Draw(p,token);g.ProcessTasks();g.DeathProcessingAndAuraUpdate();
-            Check(p.BoardZone.Count==7 && p.HandZone.Count==10,"Greenwing full-board keeps drawn Illusion or full-hand burns");
-            Check(token.Zone.Type==(fullHand?Zone.GRAVEYARD:Zone.HAND) && p.DeckZone.Count==before-(fullHand?1:2),"Unpinned_Greenwing retention/replacement versus burn");
-            if(!fullHand) Check(!g.PowerHistory.Full.OfType<SabberStoneCore.Kettle.PowerHistoryTagChange>().Any(e=>e.EntityId==token.Id && e.Tag==GameTag.ZONE && e.Value==(int)Zone.SETASIDE),
-                "full-board Illusion never leaves its hand residence");
+            Check(p.BoardZone.Count==7 && p.HandZone.Count==10,"Greenwing full-board fizzles Illusion and draws replacement; full-hand burns");
+            Check(token.Zone.Type==Zone.GRAVEYARD && p.DeckZone.Count==before-(fullHand?1:2),"Greenwing full-board fizzle/replacement versus full-hand burn");
+            if(!fullHand) Check(p.HandZone.Last().Id!=token.Id && p.HandZone.All(e=>e.Id!=token.Id),
+                "full-board Illusion never stays in hand and draws replacement card");
         }
         var cap=Ready(); Fill(cap.Player1,98); var body=Summon(cap.Player1,"EDR_260"); Kill(cap,body);
         Check(cap.Player1.DeckZone.Count==99 && cap.Player1.DeckZone.Count(e=>e.Card.Id=="EDR_260t")==1,"Greenwing loses only overflowing second token");

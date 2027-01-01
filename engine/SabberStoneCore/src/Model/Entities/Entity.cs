@@ -291,7 +291,13 @@ namespace SabberStoneCore.Model.Entities
                     || t == Actions.StarshipRules.StarshipTag || t == Actions.StarshipRules.LaunchpadTag
                     || t == Actions.StarshipRules.LaunchpadAbilityTag || t == Actions.StarshipRules.LaunchCostDiscountTag
                     || t == Actions.StarshipRules.LaunchTriggerTag || t == Actions.StarshipRules.IsRelaunchedTag
-                    || t == Actions.StarshipRules.HideHealthNumberTag
+                    || t == Actions.StarshipRules.HideHealthNumberTag || t == Actions.StarshipRules.HideAttackNumberTag
+                    || t == GameTag.TITAN
+                    || t == GameTag.TITAN_ABILITY_USED_1 || t == GameTag.TITAN_ABILITY_USED_2
+                    || t == GameTag.TITAN_ABILITY_USED_3 || t == Actions.TitanRules.FourthUnavailable
+                    || t == Actions.TitanRules.AbilityLocked
+                    || t == Actions.LocationRules.UldirBloodPip || t == Actions.LocationRules.UldirFrostPip
+                    || t == Actions.LocationRules.UldirUnholyPip
                     || ((t == GameTag.QUEST_REWARD_DATABASE_ID || t == GameTag.REPEATABLE)
                         && this is Spell && QuestDefinition.TryGet(Card.AssetId, out _))))
 					if (value + (AuraEffects?[t] ?? 0) != this[t])

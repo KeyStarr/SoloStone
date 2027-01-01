@@ -22,9 +22,10 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented=true; card.ExcludeFromLegacyRandomPools=true;
             card.Power=new Power { TopdeckTask=new CustomTask((g,c,s,t,stack)=>{
                 var body=(Minion)s;
-                if(body.Zone != c.HandZone) {
+                if(body.Zone==c.SetasideZone) {
                     c.SetasideZone.Remove(body);
-                    Generic.SummonBlock(g,body,c.BoardZone.SlotCount,s);
+                    if(c.BoardZone.IsFull) c.GraveyardZone.Add(body);
+                    else Generic.SummonBlock(g,body,c.BoardZone.SlotCount,s);
                 }
                 Generic.Draw(c);
             }) };

@@ -55,7 +55,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (c.BoardZone.IsFull || !((t ?? g.CurrentEventData?.EventSource) is Spell cast)) return;
                             int cost = Math.Max(0, DuelsCards.PlayedCost(cast));
-                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == cost);
+                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == cost, c);
                             var picked = DuelsCards.PickOne(g, pool);
                             if (picked != null) DuelsCards.Summon(c, picked, s);
                         })
@@ -71,7 +71,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.FRIENDLY,
                         OwnerCondition = new SelfCondition(p => p == p.Controller.Hero?.Weapon),
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
-                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.SPELL && def.Class == CardClass.MAGE);
+                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.SPELL && def.Class == CardClass.MAGE, c);
                             var picked = DuelsCards.PickOne(g, pool);
                             if (picked != null) DuelsCards.AddToHand(c, picked, s);
                         })
@@ -121,9 +121,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         while (!c.BoardZone.IsFull)
                         {
                             int before = c.BoardZone.Count; // untouchable-ok: detects whether SummonCopyTask added a minion to the board
-                            new SummonCopyTask(EntityType.TARGET).Process(g, c, s, target, stack);
+                            var copyStack = new TaskStack();
+                            new SummonCopyTask(EntityType.TARGET, addToStack: true).Process(g, c, s, target, copyStack);
                             if (c.BoardZone.Count <= before) break; // untouchable-ok: exits loop when summon did not grow board
-                            var newest = c.BoardZone.LastOrDefault(); // untouchable-ok: newly summoned copy is appended at the end of BoardZone
+                            var newest = copyStack.Playables.LastOrDefault();
                             if (newest != null) DuelsCards.ApplyEnchant(g, "PVPDR_SCH_Active21e1", s, newest);
                         }
                     })
@@ -213,7 +214,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
             register(66224, "PVPDR_SCH_Active56", card => {
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
-                        var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Rarity == Rarity.LEGENDARY);
+                        var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Rarity == Rarity.LEGENDARY, c);
                         while (!c.BoardZone.IsFull)
                         {
                             var picked = DuelsCards.PickOne(g, pool);

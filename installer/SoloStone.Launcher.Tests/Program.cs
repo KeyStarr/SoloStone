@@ -71,6 +71,7 @@ static partial class Program
             SteamDeckTests(temp);
             ElevationSourceRegressions();
             LaunchHandshakeTests(temp);
+            LoaderHygieneTests(temp);
             ConfigRepairTests(temp);
             PreflightRegressions(temp);
             AppOnlyPreflight(temp);

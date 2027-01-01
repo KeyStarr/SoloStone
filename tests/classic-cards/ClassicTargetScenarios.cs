@@ -66,6 +66,20 @@ internal static partial class ClassicScenarios
                     Check(damage==0 ? target.Zone.Type==Zone.GRAVEYARD : target.Damage==damage,"selected minion");
                 }
             });
+        Case("VAN_EX1_085-untargeted", () => {
+            var g = Match(); var p = g.Player1;
+            for (int i = 0; i < 4; i++) Summon(p.Opponent, "CS2_182");
+            var classic = Cards.FromId("VAN_EX1_085");
+            Check(classic.TargetingType == TargetingType.None && !classic.MustHaveTargetToPlay
+                && classic.TargetingPredicate == null && classic.TargetingAvailabilityPredicate == null
+                && classic.PlayRequirements.Count == 0, "VAN_EX1_085 clears inherited targeting (#582)");
+            var card = Generic.DrawCard(p, classic);
+            var options = p.Options().Where(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source == card).ToArray();
+            Check(options.Length == 1 && options[0].Target == null, "VAN_EX1_085 has no target options with 4 enemy minions (#582)");
+            var retail = Cards.FromId("EX1_085");
+            Check(retail.TargetingType == TargetingType.EnemyMinions && retail.PlayRequirements.ContainsKey(PlayReq.REQ_TARGET_IF_AVAILABLE),
+                "retail EX1_085 keeps targeted Battlecry");
+        });
         foreach(string id in new[]{"DS1_055","EX1_621"})
             Case("VAN_"+id+"-group-healing", () => {
                 var p=Match().Player1; var other=p.Opponent;

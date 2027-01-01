@@ -26,6 +26,7 @@ internal static class SelfChecks
         CostRulesChecks.Run();
         HeraldChecks.Run();
         ImbueProof.Run();
+        HeroPowerDamageUiProof.Run();
         OutcastProof.Run();
         EvHooksTransport.WatfinIdentity();
         var model = new ClientModel();

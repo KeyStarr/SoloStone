@@ -251,6 +251,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
         }
 
         internal static bool CastSpellWhileHolding(IPlayable entity) => SpellsWhileHolding(entity).Length >= 1;
+        internal static int SpellsWhileHolding3Progress(IPlayable entity) => Math.Min(3, SpellsWhileHolding(entity).Length);
         internal static bool Cast3SpellsWhileHolding(IPlayable entity) => SpellsWhileHolding(entity).Length >= 3;
         internal static bool CastNatureWhileHolding(IPlayable entity) => SpellsWhileHolding(entity, SpellSchool.NATURE).Length >= 1;
         internal static bool CastHolyWhileHolding(IPlayable entity) => SpellsWhileHolding(entity, SpellSchool.HOLY).Length >= 1;

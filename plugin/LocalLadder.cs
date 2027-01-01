@@ -606,25 +606,35 @@ internal static class LocalLadder
         });
     }
 
+    private static GUISkin cachedSkin;
+    private static GUIStyle cachedLabelStyle, cachedTitleStyle, cachedButtonStyle, cachedPlayingStyle;
+
     public static void Draw()
     {
         if (profile == null || NativeMatchmaking.Visible
             || (NativeUIProbe.HideMenu && screen != "Playing" && screen != "Starting")) return;
+        // The in-match rank/gold/opponent box and its Concede shortcut are a debug aid (native Concede and test-control
+        // concede cover players and tooling); hidden unless the Diagnostics.MatchDebugOverlay config entry is on.
+        bool matchOverlay = screen == "Playing";
+        if (matchOverlay && !ShowMatchDebugOverlay()) return;
+        if (!ReferenceEquals(cachedSkin, GUI.skin))
+        {
+            cachedSkin = GUI.skin;
+            cachedLabelStyle = new GUIStyle(cachedSkin.label) { fontSize = 20, wordWrap = true };
+            cachedLabelStyle.normal.textColor = Color.white;
+            cachedTitleStyle = new GUIStyle(cachedLabelStyle) { fontSize = 30 };
+            cachedButtonStyle = new GUIStyle(cachedSkin.button) { fontSize = 20, wordWrap = true };
+            cachedPlayingStyle = new GUIStyle(cachedLabelStyle) { fontSize = 15 };
+        }
         Matrix4x4 oldMatrix = GUI.matrix;
         GUI.matrix = Matrix4x4.Scale(new Vector3(ScreenWidth / 1280f, ScreenHeight / 720f, 1));
         GUI.depth = -1000;
-        var label = new GUIStyle(GUI.skin.label) { fontSize = 20, wordWrap = true };
-        label.normal.textColor = Color.white;
-        var title = new GUIStyle(label) { fontSize = 30 };
-        var button = new GUIStyle(GUI.skin.button) { fontSize = 20, wordWrap = true };
 
-        // The in-match rank/gold/opponent box and its Concede shortcut are a debug aid (native Concede and test-control
-        // concede cover players and tooling); hidden unless the Diagnostics.MatchDebugOverlay config entry is on.
-        if (screen == "Playing") { if (ShowMatchDebugOverlay()) DrawPlaying(label, button); }
-        else if (screen == "Result") DrawResult(label, title, button);
+        if (matchOverlay) DrawPlaying(cachedPlayingStyle, cachedButtonStyle);
+        else if (screen == "Result") DrawResult(cachedLabelStyle, cachedTitleStyle, cachedButtonStyle);
         else if (screen == "Menu" || screen == "Shop" || screen == "Packs" || screen == "Collection" || screen == "DeckBuilder")
-            collectionUi.Draw(screen, value => screen = value, Start, label, title, button);
-        else DrawWait(label, title, button);
+            collectionUi.Draw(screen, value => screen = value, Start, cachedLabelStyle, cachedTitleStyle, cachedButtonStyle);
+        else DrawWait(cachedLabelStyle, cachedTitleStyle, cachedButtonStyle);
 
         GUI.matrix = oldMatrix;
     }
@@ -637,7 +647,7 @@ internal static class LocalLadder
         // Top right: the top-left corner is the native opponent name plate (NPC name), which this panel used to cover.
         Panel(new Rect(955, 12, 310, 70));
         GUI.Label(new Rect(968, 20, 285, 55), profile.Rank + "  |  " + profile.Gold + " gold\nLocal ladder - "
-            + (opponentLabel ?? LocalDecks.Get(active.Opponent).Opponent), new GUIStyle(label) { fontSize = 15 });
+            + (opponentLabel ?? LocalDecks.Get(active.Opponent).Opponent), label);
         if (GUI.Button(new Rect(16, 655, 145, 43), "Concede", button)) ClientBridge.ConcedeLocal();
     }
 

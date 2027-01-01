@@ -69,6 +69,75 @@ internal static class WildLegendaries701Proof
             }
         }
         Console.WriteLine("PASS Jan'alai progress, glow and Battlecry at 0, 7, 8 and 9 Hero Power damage");
+
+        // Multi-class direct-damage Hero Powers (DS1h_292, EX1_625t, CS1h_001 via Auchenai) and skipping past 8 (7 -> 9).
+        void CheckNonMageHeroPower(string label, CardClass heroClass, string heroPowerId, bool withAuchenai, int dmgPerUse, int preDamage, int expectedAfter)
+        {
+            var g = NewGame(history: true, heroClass: heroClass);
+            var p = g.CurrentPlayer;
+            var e = p.Opponent;
+            var janalai = Add(p, "TRL_316");
+            if (heroPowerId != null)
+                new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(Cards.FromId(heroPowerId)).Process(g, p, p.Hero, null);
+            if (withAuchenai)
+                Summon(p, "EX1_591"); // Auchenai Soulpriest: healing effects deal damage instead
+            if (preDamage > 0)
+            {
+                p.NumHeroPowerDamageThisGame = preDamage;
+                Core2026Proof.Check(!PoweredUp.IsMet(janalai), $"{label}: unpowered at {preDamage} Hero Power damage");
+            }
+            p.BaseMana = 10;
+            int enemyBefore = e.Hero.Health;
+            int cursor = g.PowerHistory.Full.Count;
+            var task = heroPowerId == "DS1h_292" ? HeroPowerTask.Any(p) : HeroPowerTask.Any(p, e.Hero);
+            Core2026Proof.Check(g.Process(task), $"{label}: Hero Power accepted");
+            Core2026Proof.Check(e.Hero.Health == enemyBefore - dmgPerUse, $"{label}: dealt {dmgPerUse} damage to enemy hero");
+            Core2026Proof.Check(p.NumHeroPowerDamageThisGame == expectedAfter,
+                $"{label}: NumHeroPowerDamageThisGame advanced to {expectedAfter} (got {p.NumHeroPowerDamageThisGame})");
+            Core2026Proof.Check(g.PowerHistory.Full.Skip(cursor).OfType<PowerHistoryTagChange>().Any(row =>
+                row.EntityId == p.Id && row.Tag == GameTag.NUM_HERO_POWER_DAMAGE_THIS_GAME && row.Value == expectedAfter),
+                $"{label}: history publishes NUM_HERO_POWER_DAMAGE_THIS_GAME={expectedAfter}");
+            Core2026Proof.Check(PoweredUp.IsMet(janalai) == (expectedAfter >= 8), $"{label}: glow matches >= 8 at {expectedAfter}");
+
+            PlayEntity(g, p, janalai);
+            var rags = p.BoardZone.Where(m => m.Card.Id == "EX1_298").ToArray();
+            Core2026Proof.Check(rags.Length == (expectedAfter >= 8 ? 1 : 0),
+                $"{label}: TRL_316 summons {(expectedAfter >= 8 ? 1 : 0)} Ragnaros at {expectedAfter} damage");
+        }
+
+        CheckNonMageHeroPower("Steady Shot (DS1h_292)", CardClass.HUNTER, "DS1h_292", withAuchenai: false, dmgPerUse: 2, preDamage: 7, expectedAfter: 9);
+        CheckNonMageHeroPower("Mind Spike (EX1_625t)", CardClass.PRIEST, "EX1_625t", withAuchenai: false, dmgPerUse: 2, preDamage: 7, expectedAfter: 9);
+        CheckNonMageHeroPower("Auchenai Lesser Heal (CS1h_001)", CardClass.PRIEST, "CS1h_001", withAuchenai: true, dmgPerUse: 2, preDamage: 7, expectedAfter: 9);
+        // Combined multi-class run from 0 -> 2 (DS1h_292) -> 4 (EX1_625t) -> 6 (Auchenai CS1h_001) -> 8 (DS1h_292).
+        {
+            var g = NewGame(history: true, heroClass: CardClass.PRIEST);
+            var p = g.CurrentPlayer;
+            var e = p.Opponent;
+            var janalai = Add(p, "TRL_316");
+            Summon(p, "EX1_591");
+
+            p.BaseMana = 10;
+            Core2026Proof.Check(g.Process(HeroPowerTask.Any(p, e.Hero)) && p.NumHeroPowerDamageThisGame == 2, "combo: Auchenai Lesser Heal -> 2");
+            End(g); End(g);
+
+            new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(Cards.FromId("EX1_625t")).Process(g, p, p.Hero, null);
+            p.BaseMana = 10;
+            Core2026Proof.Check(g.Process(HeroPowerTask.Any(p, e.Hero)) && p.NumHeroPowerDamageThisGame == 4, "combo: Mind Spike -> 4");
+            End(g); End(g);
+
+            new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(Cards.FromId("DS1h_292")).Process(g, p, p.Hero, null);
+            p.BaseMana = 10;
+            Core2026Proof.Check(g.Process(HeroPowerTask.Any(p)) && p.NumHeroPowerDamageThisGame == 6 && !PoweredUp.IsMet(janalai),
+                "combo: Steady Shot -> 6 (still unpowered)");
+            End(g); End(g);
+
+            p.BaseMana = 10;
+            Core2026Proof.Check(g.Process(HeroPowerTask.Any(p)) && p.NumHeroPowerDamageThisGame == 8 && PoweredUp.IsMet(janalai),
+                "combo: Steady Shot -> 8 (powered)");
+            PlayEntity(g, p, janalai);
+            Core2026Proof.Check(p.BoardZone.Count(m => m.Card.Id == "EX1_298") == 1, "combo: TRL_316 summons Ragnaros at 8");
+        }
+        Console.WriteLine("PASS Jan'alai multi-class Hero Power damage (DS1h_292, EX1_625t, Auchenai CS1h_001) including 7 -> 9");
     }
 
     [GroupProof("neptulon-hand-attacks")]
@@ -122,13 +191,13 @@ internal static class WildLegendaries701Proof
             "Neptulon spends one attack without retaliation and the immune Hands keep their own attack budgets");
     }
 
-    private static Game NewGame(bool history = true)
+    private static Game NewGame(bool history = true, CardClass heroClass = CardClass.MAGE)
     {
         var filler = Cards.FromId("CS2_182");
         var game = new Game(new GameConfig
         {
             RandomSeed = 7, StartPlayer = 1, Shuffle = false, SkipMulligan = true, History = history,
-            FormatType = FormatType.FT_WILD, Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.MAGE,
+            FormatType = FormatType.FT_WILD, Player1HeroClass = heroClass, Player2HeroClass = CardClass.MAGE,
             Player1Deck = Enumerable.Repeat(filler, 30).ToList(), Player2Deck = Enumerable.Repeat(filler, 30).ToList()
         });
         game.StartGame();

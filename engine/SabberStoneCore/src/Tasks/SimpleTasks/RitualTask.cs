@@ -94,12 +94,18 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 								0, 0, 0);
 
 							((OngoingEnchant) p.OngoingEffect).Count += _amount - 1;
+							if (p != proxyCthun)
+							{
+								p[CthunRules.EyestalkSyncedAtk] += _amount;
+								p[CthunRules.EyestalkSyncedHp] += _amount;
+							}
 						}
 
 						break;
 					}
 
 					foreach (IPlayable p in entities)
+					{
 						if (p.OngoingEffect == null)
 						{
 							Generic.AddEnchantmentBlock(game, BuffEnchantmentCard, (IPlayable) source, p,
@@ -110,6 +116,12 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 						{
 							((OngoingEnchant) p.OngoingEffect).Count += _amount;
 						}
+						if (p != proxyCthun)
+						{
+							p[CthunRules.EyestalkSyncedAtk] += _amount;
+							p[CthunRules.EyestalkSyncedHp] += _amount;
+						}
+					}
 
 					break;
 
@@ -127,9 +139,16 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 				case RitualType.Blade:
 					foreach (IPlayable p in entities)
+					{
 						Generic.AddEnchantmentBlock(game, BladeofCThunEnchantmentCard, (IPlayable) source,
 							p, stack.Number,
 							stack.Number1, 0);
+						if (p != proxyCthun)
+						{
+							p[CthunRules.EyestalkSyncedAtk] += stack.Number;
+							p[CthunRules.EyestalkSyncedHp] += stack.Number1;
+						}
+					}
 
 					break;
 			}

@@ -75,6 +75,16 @@ internal static class Program
         ChooserRouting(shipped);
         DuelsSeason0Rules();
         DuelsOpponentsAndMatchmakerRules();
+        DuelsPoolLeakChecks.Run(
+            RunDefinition.Parse(Read("data", "runs", "duels", "duels-s1-v1.json")),
+            DuelsOpponentCatalog.Parse(Read("data", "runs", "duels", "duels-s1-opponents-v1.json")),
+            Playable, Labelled, Check);
+        {
+            var duelsDef = RunDefinition.Parse(Read("data", "runs", "duels", "duels-s1-v1.json"));
+            var duelsAdm = RunAdmission.Evaluate(duelsDef, Playable, Labelled, RunClassCards.ClassCards);
+            DuelsBotDraftingTests.Run(duelsDef, new RunEngine(duelsAdm),
+                DuelsOpponentCatalog.Parse(Read("data", "runs", "duels", "duels-s1-opponents-v1.json")), Check);
+        }
         ParserRejects();
         Console.WriteLine("PASS runs (" + checks + " checks)");
         return 0;
@@ -1869,6 +1879,7 @@ internal static class Program
         Check(heroicSpec.PlayerDeckName == "Heroic Duels"
             && heroicSpec.PlayerDeckPremiums != null && heroicSpec.PlayerDeckPremiums[0] == 1,
             "duels matchmaker: ToSpec sets Heroic Duels name and preserves per-card deck premiums");
+        DuelsDifficultyTests.Run(Check, duels, engine, catalog, setOf);
 
         var yogg = DuelsOpponent.PreviewAdjustments("PVPDR_YOP_MageT1", 3, 4, 10, 0, 0);
         Check(yogg.HasValue && yogg.Value.ScriptDataNum1 == 4 && yogg.Value.Cost == 6,

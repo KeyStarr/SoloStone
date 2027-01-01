@@ -278,7 +278,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                     {
                         int missiles = Math.Max(3, source[GameTag.TAG_SCRIPT_DATA_NUM_1]);
                         SplitHits.Inline(game, controller, source, missiles,
-                            ComplexTask.DamageRandomTargets(1, EntityType.ENEMIES, 1), deathProcessing: false);
+                            ComplexTask.DamageRandomTargets(1, EntityType.ALL, 1), deathProcessing: false);
                         // The escalation VO fires once, on the first cast of four missiles or more.
                         if (missiles >= 4 && source[GatlingEscalationVoSent] == 0)
                         {

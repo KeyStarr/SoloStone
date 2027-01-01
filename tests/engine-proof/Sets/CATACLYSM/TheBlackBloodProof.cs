@@ -11,7 +11,7 @@ internal static class TheBlackBloodProof
 {
     internal static void Run() => StandardSetsProof.Case("CATA_300", (g, p, id) => {
         var body = (Minion)Play(g, p, id);
-        Core2026Proof.Check(p.BoardZone.Select(m => m.Card.Id).SequenceEqual(new[] { "CATA_300t3", "CATA_300t1", id, "CATA_300t2" })
+        Core2026Proof.Check(p.BoardZone.Select(m => m.Card.Id).SequenceEqual(new[] { id, "CATA_300t1", "CATA_300t2", "CATA_300t3" })
             && ColossalRules.AppendagesOf(body).All(m => m.AttackDamage == 2 && m.Health == 2), "Lean_C3 three exact 2/2 bodies in physical slots");
         var enemy = Summon(p.Opponent, "CS2_182"); enemy.AttackDamage = 0; enemy.BaseHealth = 100;
         p.Hero.Damage = 9;

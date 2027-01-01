@@ -76,11 +76,13 @@ public sealed class RunAdmission
         KeyValuePair<string, IEnumerable<string>> Entry(string id, IEnumerable<string> cards) =>
             new KeyValuePair<string, IEnumerable<string>>(id, cards);
 
+        var denylist = new HashSet<string>(definition.Denylist ?? new string[0], StringComparer.Ordinal);
         var pools = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         foreach (RunBucket bucket in definition.Buckets)
         {
             if (bucket.ClassPool)
-                pools[bucket.Id] = bucket.Cards.Concat((classCards?.Invoke(bucket.Class) ?? new string[0]).Where(Playable))
+                pools[bucket.Id] = bucket.Cards.Concat((classCards?.Invoke(bucket.Class) ?? new string[0]).Where(id => Playable(id) && !denylist.Contains(id)))
+                    .Where(id => !denylist.Contains(id))
                     .Distinct(StringComparer.Ordinal).ToList();
             else if (definition.DistinctLootCards)
             {

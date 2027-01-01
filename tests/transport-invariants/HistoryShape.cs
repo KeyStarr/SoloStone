@@ -669,7 +669,7 @@ internal sealed class HistoryShape
                     if (b != null && meta.Type == HistoryMeta.Type.DAMAGE && b.HasTargets) b.DamageTargeted = true;
                     if (b != null && meta.Type == HistoryMeta.Type.DAMAGE && meta.Data == 0 && b.Targeted[meta])
                         foreach (int victim in meta.Info)
-                            if (Entity(victim).Get(GameTag.DIVINE_SHIELD) == 1
+                            if (Entity(victim).Get(GameTag.DIVINE_SHIELD) > 0
                                 && ActiveCard("EDR_258", Entity(victim).Get(GameTag.CONTROLLER)))
                                 b.ShieldZeros[victim] = b.ShieldZeros.GetValueOrDefault(victim) + 1;
                     foreach (int victim in meta.Info) HitTargets(victim, b, metadata: true, heal: meta.Type == HistoryMeta.Type.HEALING);

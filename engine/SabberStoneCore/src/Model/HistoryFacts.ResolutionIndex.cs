@@ -9,8 +9,10 @@ namespace SabberStoneCore.Model
     internal sealed class HistoryPaymentPrefix
     {
         internal readonly int ControllerId,Mana,Plays,TwoManaPlays,Deaths,Turns;
-        internal HistoryPaymentPrefix(int controller,int mana=0,int plays=0,int two=0,int deaths=0,int turns=0)
-        { ControllerId=controller;Mana=mana;Plays=plays;TwoManaPlays=two;Deaths=deaths;Turns=turns; }
+        // Derived index only (_indexChunks/_indexTail are [NonSerialized]); keep SnapshotSchema.Fingerprint unchanged.
+        [NonSerialized] internal readonly int CompletedPlayerCasts,ArmorGained;
+        internal HistoryPaymentPrefix(int controller,int mana=0,int plays=0,int two=0,int deaths=0,int turns=0,int completedPlayerCasts=0,int armorGained=0)
+        { ControllerId=controller;Mana=mana;Plays=plays;TwoManaPlays=two;Deaths=deaths;Turns=turns;CompletedPlayerCasts=completedPlayerCasts;ArmorGained=armorGained; }
     }
     internal sealed class HistoryResidenceProgress
     {
@@ -85,7 +87,8 @@ namespace SabberStoneCore.Model
         private HistoryResolutionIndex IndexRecord(HistoryFact fact)
         {
             var previous=IndexAt(fact.Sequence-1)??new HistoryResolutionIndex();
-            if(!(fact is ResidenceChangedFact) && !(fact is ManaSpentFact) && !(fact is CardPlayedFact) && !(fact is MinionDiedFact) && !(fact is TurnStartedFact)) return previous;
+            bool isCompletedPlayerCast=fact is SpellCastFact castFact && castFact.CasterKind==HistoryCastKind.Player && castFact.Outcome==HistoryCastOutcome.Completed;
+            if(!(fact is ResidenceChangedFact) && !(fact is ManaSpentFact) && !(fact is CardPlayedFact) && !(fact is MinionDiedFact) && !(fact is TurnStartedFact) && !isCompletedPlayerCast && !(fact is ArmorGainedFact)) return previous;
             var first=previous.First;var second=previous.Second;
             if(previous.Prefix(fact.ControllerId)==null)
             {
@@ -119,7 +122,7 @@ namespace SabberStoneCore.Model
             }
             if(fact is ManaSpentFact payment)
             {
-                prefix=new HistoryPaymentPrefix(prefix.ControllerId,prefix.Mana+payment.Mana,prefix.Plays,prefix.TwoManaPlays,prefix.Deaths,prefix.Turns);
+                prefix=new HistoryPaymentPrefix(prefix.ControllerId,prefix.Mana+payment.Mana,prefix.Plays,prefix.TwoManaPlays,prefix.Deaths,prefix.Turns,prefix.CompletedPlayerCasts,prefix.ArmorGained);
                 var entity=Get(payment.EntityId);var hand=entity?.Hand;
                 if(payment.ActionKind==HistoryPaymentKind.Play && hand!=null && hand.Exit==0 && hand.Entry.ControllerId==payment.ControllerId)
                     Put(payment.EntityId,entity.Residence(Zone.HAND,new HistoryResidenceProgress(hand.Entry,hand.Previous,0,hand.EntryMana,0,hand.OwnPlayMana+payment.Mana)));
@@ -128,7 +131,7 @@ namespace SabberStoneCore.Model
             {
                 var paid=(ManaSpentFact)RecordAt(play.PlayId);
                 bool two=paid.Mana==2 && paid.Health==0;
-                prefix=new HistoryPaymentPrefix(prefix.ControllerId,prefix.Mana,prefix.Plays+1,prefix.TwoManaPlays+(two?1:0),prefix.Deaths,prefix.Turns);
+                prefix=new HistoryPaymentPrefix(prefix.ControllerId,prefix.Mana,prefix.Plays+1,prefix.TwoManaPlays+(two?1:0),prefix.Deaths,prefix.Turns,prefix.CompletedPlayerCasts,prefix.ArmorGained);
                 if(two)
                 {
                     // Membership is measured at payment, publication only after the linked play commits.
@@ -138,9 +141,11 @@ namespace SabberStoneCore.Model
                             Put(id,Get(id).Play(isFirst,id==play.EntityId));
                 }
             }
-            if(fact is MinionDiedFact || fact is TurnStartedFact)
+            if(fact is MinionDiedFact || fact is TurnStartedFact || isCompletedPlayerCast || fact is ArmorGainedFact)
                 prefix=new HistoryPaymentPrefix(prefix.ControllerId,prefix.Mana,prefix.Plays,prefix.TwoManaPlays,
-                    prefix.Deaths+(fact is MinionDiedFact?1:0),fact is TurnStartedFact turn?turn.TurnsTaken:prefix.Turns);
+                    prefix.Deaths+(fact is MinionDiedFact?1:0),fact is TurnStartedFact turn?turn.TurnsTaken:prefix.Turns,
+                    prefix.CompletedPlayerCasts+(isCompletedPlayerCast?1:0),
+                    fact is ArmorGainedFact armor?Actions.DamageArithmetic.Add(prefix.ArmorGained,armor.Amount):prefix.ArmorGained);
             return new HistoryResolutionIndex(pages,active,isFirst?prefix:first,isFirst?second:prefix);
         }
         private void RebuildResolutionIndex()
@@ -158,6 +163,12 @@ namespace SabberStoneCore.Model
     {
         /// <summary>Committed friendly deaths before this query's cursor; constant index work.</summary>
         public int FriendlyDeathCount(int controllerId) => ResolutionIndex()?.Prefix(controllerId)?.Deaths ?? 0;
+
+        /// <summary>Completed player spell casts before this query's cursor; constant index work.</summary>
+        public int CompletedPlayerSpellCastCount(int controllerId) => ResolutionIndex()?.Prefix(controllerId)?.CompletedPlayerCasts ?? 0;
+
+        /// <summary>Armor gained by this controller before this query's cursor; constant index work.</summary>
+        public int ArmorGainedAmount(int controllerId) => ResolutionIndex()?.Prefix(controllerId)?.ArmorGained ?? 0;
 
         /// <summary>Owner starts in the latest hand residence, including a closed residence at resolution.</summary>
         public int OwnerTurnsStartedWhileHolding(int entityId,int controllerId)

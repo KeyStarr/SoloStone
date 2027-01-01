@@ -410,7 +410,7 @@ internal static class NativeMatchTracker
                 var list = new Rect(x, y, panelWidth, viewHeight);
                 listRect = list; listViewHeight = viewHeight;
                 globalMouse = Event.current.mousePosition;
-                GUI.BeginGroup(list, new GUIContent(), emptyStyle = emptyStyle ?? new GUIStyle());
+                GUI.BeginGroup(list, EmptyContent, emptyStyle = emptyStyle ?? new GUIStyle());
                 try
                 {
                     float ly = -listScroll;
@@ -418,7 +418,7 @@ internal static class NativeMatchTracker
                     {
                         if (ly + row > 0 && ly < viewHeight)
                         {
-                            Row(pad, ly, listWidth, row, entry.Id, entry.Cost.ToString(), entry.Name, entry.Count, entry.Legendary);
+                            Row(pad, ly, listWidth, row, entry.Id, CostText(entry.Cost), entry.Name, entry.Count, entry.Legendary);
                             HoverIn(entry.Id, new Rect(pad, ly, listWidth, row), list);
                             if (columns) Rates(columnsX, ly, columnWidth, row, stats.For(entry.Id), entry.Count > 0);
                         }
@@ -453,6 +453,15 @@ internal static class NativeMatchTracker
     private static float dragWidthShare = 1f, dragHeightShare = 1f, dragStartWidthShare, dragStartHeightShare, scrollGrab;
     private static Vector2 dragStart, globalMouse;
     private static GUIStyle emptyStyle;
+    private static readonly GUIContent EmptyContent = new GUIContent();
+    private static readonly string[] SmallInts = BuildSmallInts();
+    private static string[] BuildSmallInts()
+    {
+        var values = new string[100];
+        for (int i = 0; i < values.Length; i++) values[i] = i.ToString();
+        return values;
+    }
+    private static string CostText(int value) => (uint)value < (uint)SmallInts.Length ? SmallInts[value] : value.ToString();
 
     // The vertical stroke sits against the panel's inner corner on either side.
     private static Texture2D light;
@@ -601,12 +610,12 @@ internal static class NativeMatchTracker
         Text(new Rect(x + pad, y, listWidth, line * StatsLine), counts, small, Align.Left);
         y += line * StatsLine;
         if (seen.Deck.Count == 0) { Text(new Rect(x + pad, y, listWidth, row), TrackerText.NoCardsSeen, note, Align.Left); y += row; }
-        foreach (var entry in seen.Deck) { Row(x + pad, y, listWidth, row, entry.Id, entry.Cost.ToString(), entry.Name, entry.Count, entry.Legendary); Hover(entry.Id, new Rect(x + pad, y, listWidth, row)); y += row; }
+        foreach (var entry in seen.Deck) { Row(x + pad, y, listWidth, row, entry.Id, CostText(entry.Cost), entry.Name, entry.Count, entry.Legendary); Hover(entry.Id, new Rect(x + pad, y, listWidth, row)); y += row; }
         if (created)
         {
             Text(new Rect(x + pad, y, listWidth, line * StatsLine), TrackerText.Created, small, Align.Left);
             y += line * StatsLine;
-            foreach (var entry in seen.Created) { Row(x + pad, y, listWidth, row, entry.Id, entry.Cost.ToString(), entry.Name, entry.Count, entry.Legendary); Hover(entry.Id, new Rect(x + pad, y, listWidth, row)); y += row; }
+            foreach (var entry in seen.Created) { Row(x + pad, y, listWidth, row, entry.Id, CostText(entry.Cost), entry.Name, entry.Count, entry.Legendary); Hover(entry.Id, new Rect(x + pad, y, listWidth, row)); y += row; }
         }
         Text(new Rect(x + pad, y, listWidth, line), TrackerText.Counts(seen.Hand, seen.Remaining), name, Align.Left);
         Preview(new Rect(x, top, opponentWidth, panelHeight), !left);
@@ -636,15 +645,18 @@ internal static class NativeMatchTracker
     // A card's three win rates (opening hand, drawn, played), each shaded red to green around 50%.
     private static void Rates(float x, float y, float column, float row, DeckCardStat stat, bool live)
     {
-        int[] wins = { stat?.OpeningWins ?? 0, stat?.DrawnWins ?? 0, stat?.PlayedWins ?? 0 };
-        int[] games = { stat?.OpeningGames ?? 0, stat?.DrawnGames ?? 0, stat?.PlayedGames ?? 0 };
-        for (int i = 0; i < wins.Length; i++)
-        {
-            float[] shade = DeckStatsText.Shade(wins[i], games[i]);
-            number.normal.textColor = new Color(shade[0], shade[1], shade[2], live ? 1f : .5f);
-            Text(new Rect(x + column * i, y, column, row), DeckStatsText.Rate(wins[i], games[i]), number, Align.Center);
-        }
+        float alpha = live ? 1f : .5f;
+        RateCell(x, y, column, row, stat?.OpeningWins ?? 0, stat?.OpeningGames ?? 0, alpha);
+        RateCell(x + column, y, column, row, stat?.DrawnWins ?? 0, stat?.DrawnGames ?? 0, alpha);
+        RateCell(x + column * 2, y, column, row, stat?.PlayedWins ?? 0, stat?.PlayedGames ?? 0, alpha);
         number.normal.textColor = Color.white;
+    }
+
+    private static void RateCell(float x, float y, float column, float row, int wins, int games, float alpha)
+    {
+        DeckStatsText.Shade(wins, games, out float r, out float g, out float b);
+        number.normal.textColor = new Color(r, g, b, alpha);
+        Text(new Rect(x, y, column, row), DeckStatsText.Rate(wins, games), number, Align.Center);
     }
 
     // Under each card offered in the mulligan: how often it was kept when offered, and the win rate with it in the opening hand.
@@ -668,8 +680,8 @@ internal static class NativeMatchTracker
             string kept = TrackerText.Kept(stat?.KeptGames ?? 0, stat?.OfferedGames ?? 0);
             Text(new Rect(area.x, area.y + line * .1f, area.width, line), kept, small, Align.Center);
             int wins = stat?.OpeningWins ?? 0, games = stat?.OpeningGames ?? 0;
-            float[] shade = DeckStatsText.Shade(wins, games);
-            number.normal.textColor = new Color(shade[0], shade[1], shade[2]);
+            DeckStatsText.Shade(wins, games, out float r, out float g, out float b);
+            number.normal.textColor = new Color(r, g, b);
             Text(new Rect(area.x, area.y + line, area.width, line), TrackerText.MulliganWinRate(DeckStatsText.Rate(wins, games)), number, Align.Center);
             number.normal.textColor = Color.white;
         }

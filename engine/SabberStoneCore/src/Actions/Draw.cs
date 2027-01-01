@@ -137,16 +137,14 @@ namespace SabberStoneCore.Actions
         }
 
         // A when-drawn card leaves the hand for its TOPDECK effect (cast, summoned, or a summon that fails to the
-        // graveyard); an Illusion with no room to summon keeps its hand residence. Such a draw is public: its draw SHOW
-        // carries REVEALED so the native client presents the card face up, including for the opponent.
-        // This is the only "leaves the hand" rule and it
-        // is read once, after the draw triggers, where the card really moves: a card held in hand is never revealed.
+        // graveyard). Such a draw is public: its draw SHOW carries REVEALED so the native client presents the card
+        // face up, including for the opponent. This is the only "leaves the hand" rule and it is read once, after
+        // the draw triggers, where the card really moves: a card held in hand is never revealed.
         // A minion whose draw effect does not summon it resolves the effect from its hand.
         internal static bool LeavesHandWhenDrawn(Controller controller, IPlayable playable) =>
             playable.Power?.TopdeckTask != null
             && TopdeckReady(controller, playable)
-            && (!(playable is Minion) || playable.Card[(GameTag)3128] != 0)
-            && (playable.Card.Id != "EDR_260t" || !controller.BoardZone.IsFull);
+            && (!(playable is Minion) || playable.Card[(GameTag)3128] != 0);
 
         // A Sand Trap dealt in the opening hand is held as a spell; only a gameplay draw casts it.
         private static bool TopdeckReady(Controller controller, IPlayable card) =>

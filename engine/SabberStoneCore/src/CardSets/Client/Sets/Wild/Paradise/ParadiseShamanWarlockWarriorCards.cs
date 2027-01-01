@@ -338,6 +338,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
             {
                 card.ConsumesHistory = true;
                 card.PoweredUpWhen(VonaReady);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, VonaProgress);
                 SetPower(card, (g, c, s, t, k) =>
                 {
                     if (DamageTakenOnOwnTurns(c) >= 8) Summon(g, c, Cards.FromId("VAC_945t"), s);
@@ -614,6 +615,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
         }
 
         private static bool VonaReady(IPlayable p) => p?.Controller != null && DamageTakenOnOwnTurns(p.Controller) >= 8;
+        private static int VonaProgress(IPlayable p) => p?.Controller == null ? 0 : Math.Min(8, DamageTakenOnOwnTurns(p.Controller));
         private static bool ExactlyOneMinionInHand(IPlayable p) => p?.Controller != null && p.Controller.HandZone.Count(x => x is Minion) == 1;
 
         private static List<int> CarressSchoolsOf(Card form) =>

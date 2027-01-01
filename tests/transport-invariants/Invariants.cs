@@ -196,6 +196,9 @@ internal static class Invariants
                 }
                 int spellpower = shown?.Tags.GetValueOrDefault(291) ?? 0;
                 if (spellpower != owner.CurrentSpellPower) yield return new("", owner.Id, "CURRENT_SPELLPOWER_BASE", owner.CurrentSpellPower.ToString(), spellpower.ToString());
+                int heroPowerDamage = shown?.Get(GameTag.CURRENT_HEROPOWER_DAMAGE_BONUS) ?? 0;
+                int expectedHeroPowerDamage = owner.Hero?.HeroPowerDamage ?? 0;
+                if (heroPowerDamage != expectedHeroPowerDamage) yield return new("", owner.Id, "CURRENT_HEROPOWER_DAMAGE_BONUS", expectedHeroPowerDamage.ToString(), heroPowerDamage.ToString());
             }
         foreach (var violation in CardStateChecks.Compare(game, client)) yield return violation;
         foreach (var entity in game.IdEntityDic.Values.OrderBy(e => e.Id))
@@ -260,7 +263,9 @@ internal static class Invariants
                     expected[GameTag.ARMOR] = character is Hero heroCard && heroCard != heroCard.Controller?.Hero
                         ? heroCard.Card[GameTag.ARMOR] : character.Armor;
                     expected[GameTag.TAUNT] = character.HasTaunt ? 1 : 0;
-                    expected[GameTag.DIVINE_SHIELD] = character.HasDivineShield ? 1 : 0;
+                    expected[GameTag.DIVINE_SHIELD] = character.HasDivineShield
+                        ? (character.Zone?.Type == Zone.PLAY && SabberStoneCore.Actions.DeathContextRules.HasShieldAura(character) ? 3 : 1)
+                        : 0;
                     expected[GameTag.STEALTH] = character.HasStealth ? 1 : 0;
                     expected[GameTag.FROZEN] = character.IsFrozen ? 1 : 0;
                     expected[GameTag.WINDFURY] = character.HasWindfury ? 1 : 0;

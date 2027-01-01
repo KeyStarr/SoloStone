@@ -33,6 +33,11 @@ public sealed class CraftLedgerView
     public bool PackRevealPending;
     // Craft tokens a Normal craft may spend; null spends none (an infinite-dust profile never spends them).
     public LocalCardTokens Tokens;
+    // Optional per-(cardId, premium) owned counts (premium 1..3), disenchantable caps, and lifetime acquired counts
+    // for Mass Disenchant. When null, PlanMassDisenchant considers Normal copies only (existing callers unaffected).
+    public IReadOnlyDictionary<(string CardId, int Premium), int> PremiumCounts;
+    public IReadOnlyDictionary<(string CardId, int Premium), int> DisenchantablePremiumCounts;
+    public IReadOnlyDictionary<(string CardId, int Premium), int> PremiumAcquired;
 }
 public static class LocalCrafting
 {
@@ -463,6 +468,10 @@ public static class LocalCrafting
     public static int MassExtras(IReadOnlyDictionary<string, int> normalCounts, string cardId) =>
         Math.Max(0, (normalCounts != null && cardId != null && normalCounts.TryGetValue(cardId, out int count) ? count : 0) - Playset(cardId));
 
+    /// <summary>Sellable extra copies of one premium version: beyond playset and capped by DisenchantablePremiumCount.</summary>
+    public static int PremiumMassExtras(int owned, int disenchantable, string cardId) =>
+        Math.Min(Math.Max(0, owned - Playset(cardId)), Math.Max(0, disenchantable));
+
     public static CraftPlan PlanMassDisenchant(CraftLedgerView view)
     {
         if (!ValidView(view)) return Refuse("Invalid crafting ledger.");
@@ -477,9 +486,33 @@ public static class LocalCrafting
                 if (entry.Value < 0 || acquired < 0) return Refuse("Invalid card counts.");
                 int extras = checked(entry.Value - Playset(entry.Key));
                 if (extras <= 0) continue;
-                plan.DustDelta = checked(plan.DustDelta + (long)extras * value);
-                plan.Cards.Add(new CraftCardDelta { CardId = entry.Key, CountDelta = -extras,
+                plan.DustDelta = checked(plan.DustDelta + checked((long)extras * value));
+                plan.Cards.Add(new CraftCardDelta { CardId = entry.Key, Premium = 0, CountDelta = -extras,
                     CountBefore = entry.Value, AcquiredBefore = acquired, AcquiredAfter = acquired });
+            }
+            if (view.PremiumCounts != null)
+            {
+                foreach (var entry in view.PremiumCounts
+                    .OrderBy(pair => pair.Key.CardId, StringComparer.Ordinal)
+                    .ThenBy(pair => pair.Key.Premium))
+                {
+                    string cardId = entry.Key.CardId;
+                    int premium = entry.Key.Premium;
+                    if (premium < 1 || premium > 3) return Refuse("Invalid premium quality.");
+                    if (!TryGetPrice(cardId, premium, out _, out int value)) continue;
+                    if (entry.Value < 0) return Refuse("Invalid card counts.");
+                    int disenchantable = view.DisenchantablePremiumCounts != null
+                        && view.DisenchantablePremiumCounts.TryGetValue(entry.Key, out int cap) ? cap : 0;
+                    if (disenchantable < 0) return Refuse("Invalid disenchantable count.");
+                    int extras = PremiumMassExtras(entry.Value, disenchantable, cardId);
+                    if (extras <= 0) continue;
+                    int acquired = view.PremiumAcquired != null
+                        && view.PremiumAcquired.TryGetValue(entry.Key, out int acq) ? acq : 0;
+                    if (acquired < 0) return Refuse("Invalid card counts.");
+                    plan.DustDelta = checked(plan.DustDelta + checked((long)extras * value));
+                    plan.Cards.Add(new CraftCardDelta { CardId = cardId, Premium = premium, CountDelta = -extras,
+                        CountBefore = entry.Value, AcquiredBefore = acquired, AcquiredAfter = acquired });
+                }
             }
             if (plan.Cards.Count == 0) return Refuse("No extra copies to disenchant.");
             _ = checked(view.Dust + plan.DustDelta);

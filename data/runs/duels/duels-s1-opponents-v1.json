@@ -160,6 +160,193 @@
       ]
     }
   ],
+  "passiveBuckets": {
+    "PVPDR_SCH_Passive09": [
+      "duels-mage-spell-damage",
+      "duels-mage-fire",
+      "duels-mage-small-spells",
+      "duels-shaman-damage",
+      "duels-druid-nature",
+      "duels-hunter-damage",
+      "duels-warlock-shadow",
+      "duels-priest-holy",
+      "duels-rogue-small-spells"
+    ],
+    "LOOTA_825": [
+      "duels-mage-spell-damage",
+      "duels-mage-fire",
+      "duels-mage-frost",
+      "duels-shaman-damage",
+      "duels-druid-nature",
+      "duels-hunter-damage",
+      "duels-warlock-shadow",
+      "duels-priest-holy",
+      "duels-rogue-small-spells"
+    ],
+    "PVPDR_SCH_Passive23": [
+      "duels-mage-small-spells",
+      "duels-mage-spell-damage",
+      "duels-mage-fire",
+      "duels-rogue-small-spells",
+      "duels-rogue-combo",
+      "duels-druid-nature",
+      "duels-shaman-overload",
+      "duels-priest-holy",
+      "duels-warlock-shadow",
+      "duels-hunter-damage"
+    ],
+    "PVPDR_SCH_Passive05": [
+      "duels-mage-big-spells",
+      "duels-mage-secrets",
+      "duels-mage-fire",
+      "duels-druid-mana",
+      "duels-druid-nature",
+      "duels-priest-shadow",
+      "duels-shaman-control",
+      "duels-paladin-buffs",
+      "duels-warlock-destroy",
+      "duels-hunter-secrets"
+    ],
+    "PVPDR_SCH_Passive07": [
+      "duels-mage-small-spells",
+      "duels-mage-big-spells",
+      "duels-mage-fire",
+      "duels-druid-nature",
+      "duels-shaman-overload",
+      "duels-priest-shadow",
+      "duels-rogue-small-spells",
+      "duels-warlock-shadow"
+    ],
+    "PVPDR_SCH_Passive30": [
+      "duels-mage-big-spells",
+      "duels-mage-fire",
+      "duels-mage-frost",
+      "duels-druid-mana",
+      "duels-druid-nature",
+      "duels-priest-shadow",
+      "duels-shaman-control",
+      "duels-warlock-destroy",
+      "duels-warlock-shadow"
+    ],
+    "PVPDR_SCH_Passive10": [
+      "duels-hunter-deathrattle",
+      "duels-hunter-darkmoon",
+      "duels-hunter-beasts",
+      "duels-warlock-darkmoon",
+      "duels-warrior-scholomance",
+      "duels-warrior-taunt",
+      "duels-rogue-darkmoon",
+      "duels-rogue-stealth"
+    ],
+    "LOOTA_845": [
+      "duels-hunter-deathrattle",
+      "duels-hunter-darkmoon",
+      "duels-hunter-beasts",
+      "duels-warlock-darkmoon",
+      "duels-warrior-scholomance",
+      "duels-warrior-taunt",
+      "duels-rogue-darkmoon",
+      "duels-rogue-stealth",
+      "duels-warrior-weapons"
+    ],
+    "PVPDR_SCH_Passive16": [
+      "duels-warrior-weapons",
+      "duels-rogue-weapons",
+      "duels-paladin-weapons",
+      "duels-dh-weapons",
+      "duels-hunter-weapons"
+    ],
+    "PVPDR_DMF_Passive01": [
+      "duels-warrior-weapons",
+      "duels-rogue-weapons",
+      "duels-paladin-weapons",
+      "duels-dh-weapons",
+      "duels-hunter-weapons"
+    ],
+    "PVPDR_SCH_Passive18": [
+      "duels-dh-demons",
+      "duels-warlock-demons",
+      "duels-demonhunter-darkmoon",
+      "duels-warlock-darkmoon"
+    ],
+    "PVPDR_SCH_Passive36": [
+      "duels-hunter-beasts",
+      "duels-druid-beasts",
+      "duels-hunter-scholomance"
+    ],
+    "PVPDR_SCH_Passive32": [
+      "duels-paladin-divine",
+      "duels-dh-small",
+      "duels-druid-treants",
+      "duels-rogue-stealth",
+      "duels-hunter-small",
+      "duels-warlock-small",
+      "duels-shaman-totems",
+      "duels-warrior-attack"
+    ],
+    "PVPDR_SCH_Passive19": [
+      "duels-paladin-divine",
+      "duels-druid-treants",
+      "duels-hunter-beasts",
+      "duels-warlock-demons",
+      "duels-warlock-small",
+      "duels-shaman-totems",
+      "duels-dh-small"
+    ],
+    "LOOTA_828": [
+      "duels-paladin-divine",
+      "duels-paladin-buffs",
+      "duels-druid-treants",
+      "duels-hunter-beasts",
+      "duels-warlock-small",
+      "duels-shaman-totems",
+      "duels-dh-small",
+      "duels-warrior-attack",
+      "duels-warrior-enrage"
+    ],
+    "PVPDR_SCH_Passive17": [
+      "duels-paladin-divine",
+      "duels-druid-treants",
+      "duels-warrior-armor",
+      "duels-hunter-deathrattle",
+      "duels-warlock-small",
+      "duels-shaman-totems"
+    ],
+    "PVPDR_SCH_Passive39": [
+      "duels-warrior-enrage",
+      "duels-warrior-taunt",
+      "duels-warrior-armor",
+      "duels-druid-beasts",
+      "duels-shaman-elementals",
+      "duels-warlock-demons"
+    ],
+    "PVPDR_SCH_Passive28": [
+      "duels-mage-big-spells",
+      "duels-druid-big",
+      "duels-paladin-control",
+      "duels-priest-darkmoon",
+      "duels-warlock-darkmoon",
+      "duels-dh-big",
+      "duels-shaman-control",
+      "duels-warrior-scholomance"
+    ],
+    "PVPDR_DMF_Passive02": [
+      "duels-dh-outcast",
+      "duels-rogue-steal",
+      "duels-priest-steal",
+      "duels-mage-scholomance",
+      "duels-mage-darkmoon",
+      "duels-druid-choose",
+      "duels-rogue-scholomance",
+      "duels-shaman-scholomance"
+    ],
+    "PVPDR_SCH_Passive06": [
+      "duels-mage-secrets",
+      "duels-paladin-secrets",
+      "duels-hunter-secrets",
+      "duels-mage-darkmoon"
+    ]
+  },
   "archetypes": [
     {
       "id": "paladin-silver-hand",
@@ -184,6 +371,35 @@
         "CS2_121",
         "CS2_179",
         "CS2_200"
+      ],
+      "preferredBuckets": [
+        "duels-paladin-divine",
+        "duels-paladin-buffs",
+        "duels-paladin-weapons"
+      ],
+      "avoidBuckets": [
+        "duels-paladin-healing",
+        "duels-paladin-control"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive17",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_DMF_Passive01"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -209,6 +425,37 @@
         "NEW1_019",
         "EX1_046",
         "CS2_182"
+      ],
+      "preferredBuckets": [
+        "duels-paladin-divine",
+        "duels-paladin-buffs",
+        "duels-paladin-weapons"
+      ],
+      "avoidBuckets": [
+        "duels-paladin-control",
+        "duels-paladin-healing"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -234,6 +481,34 @@
         "CS2_222",
         "FP1_012",
         "FP1_030"
+      ],
+      "preferredBuckets": [
+        "duels-paladin-control",
+        "duels-paladin-healing",
+        "duels-paladin-buffs",
+        "duels-paladin-weapons"
+      ],
+      "avoidBuckets": [
+        "duels-paladin-secrets"
+      ],
+      "preferredPassives": [
+        "LOOTA_800",
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive17",
+        "LOOTA_831",
+        "LOOTA_846",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -259,6 +534,33 @@
         "CS2_120",
         "CS2_182",
         "CS2_147"
+      ],
+      "preferredBuckets": [
+        "duels-dh-outcast",
+        "duels-dh-small",
+        "duels-dh-weapons"
+      ],
+      "avoidBuckets": [
+        "duels-dh-big"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive12",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "LOOTA_828",
+        "LOOTA_846",
+        "PVPDR_SCH_Passive32"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -284,6 +586,33 @@
         "CS2_182",
         "CS2_200",
         "FP1_012"
+      ],
+      "preferredBuckets": [
+        "duels-dh-demons",
+        "duels-dh-big",
+        "duels-dh-weapons"
+      ],
+      "avoidBuckets": [
+        "duels-dh-small"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive19"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -309,6 +638,34 @@
         "NEW1_019",
         "EX1_046",
         "CS2_182"
+      ],
+      "preferredBuckets": [
+        "duels-dh-small",
+        "duels-dh-attack",
+        "duels-dh-outcast"
+      ],
+      "avoidBuckets": [
+        "duels-dh-big"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive12",
+        "PVPDR_SCH_Passive11",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -334,6 +691,36 @@
         "EX1_015",
         "CS2_147",
         "FP1_030"
+      ],
+      "preferredBuckets": [
+        "duels-mage-spell-damage",
+        "duels-mage-small-spells",
+        "duels-mage-fire"
+      ],
+      "avoidBuckets": [
+        "duels-mage-big-spells"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive07",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive06"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -359,6 +746,36 @@
         "CS2_147",
         "CS2_179",
         "CS2_182"
+      ],
+      "preferredBuckets": [
+        "duels-mage-spell-damage",
+        "duels-mage-small-spells",
+        "duels-mage-fire"
+      ],
+      "avoidBuckets": [
+        "duels-mage-big-spells"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive07",
+        "PVPDR_SCH_Passive12",
+        "PVPDR_SCH_Passive08"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -384,6 +801,37 @@
         "CS2_200",
         "CS2_147",
         "FP1_012"
+      ],
+      "preferredBuckets": [
+        "duels-mage-frost",
+        "duels-mage-spell-damage",
+        "duels-mage-big-spells"
+      ],
+      "avoidBuckets": [
+        "duels-mage-small-spells"
+      ],
+      "preferredPassives": [
+        "LOOTA_825",
+        "PVPDR_SCH_Passive09",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive07",
+        "LOOTA_800",
+        "LOOTA_831",
+        "PVPDR_SCH_Passive15a1"
+      ],
+      "avoidPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -409,6 +857,37 @@
         "CS2_200",
         "FP1_012",
         "CS2_147"
+      ],
+      "preferredBuckets": [
+        "duels-priest-shadow",
+        "duels-priest-steal",
+        "duels-priest-holy"
+      ],
+      "avoidBuckets": [
+        "duels-priest-silence",
+        "duels-priest-buffs"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive30",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive15a1",
+        "LOOTA_831",
+        "PVPDR_SCH_Passive24",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_DMF_Passive02"
+      ],
+      "avoidPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -434,6 +913,35 @@
         "EX1_093",
         "CS2_200",
         "FP1_030"
+      ],
+      "preferredBuckets": [
+        "duels-priest-healing",
+        "duels-priest-buffs",
+        "duels-priest-holy"
+      ],
+      "avoidBuckets": [
+        "duels-priest-silence",
+        "duels-priest-steal"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive17",
+        "PVPDR_SCH_Passive14",
+        "LOOTA_800",
+        "LOOTA_832",
+        "PVPDR_SCH_Passive19"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -459,6 +967,35 @@
         "CS2_182",
         "CS2_147",
         "FP1_007"
+      ],
+      "preferredBuckets": [
+        "duels-priest-shadow",
+        "duels-priest-buffs",
+        "duels-priest-healing"
+      ],
+      "avoidBuckets": [
+        "duels-priest-silence"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive24",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive23"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive30",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -484,6 +1021,34 @@
         "CS2_147",
         "FP1_030",
         "CS2_200"
+      ],
+      "preferredBuckets": [
+        "duels-druid-nature",
+        "duels-druid-choose",
+        "duels-druid-treants"
+      ],
+      "avoidBuckets": [
+        "duels-druid-big"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive14",
+        "LOOTA_828",
+        "PVPDR_DMF_Passive02",
+        "PVPDR_SCH_Passive07"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -509,6 +1074,34 @@
         "FP1_012",
         "FP1_030",
         "CS2_222"
+      ],
+      "preferredBuckets": [
+        "duels-druid-mana",
+        "duels-druid-big",
+        "duels-druid-nature"
+      ],
+      "avoidBuckets": [
+        "duels-druid-treants"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive11",
+        "LOOTA_800",
+        "LOOTA_831",
+        "LOOTA_828"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -534,6 +1127,35 @@
         "EX1_093",
         "CS2_182",
         "FP1_007"
+      ],
+      "preferredBuckets": [
+        "duels-druid-treants",
+        "duels-druid-beasts",
+        "duels-druid-choose"
+      ],
+      "avoidBuckets": [
+        "duels-druid-big",
+        "duels-druid-mana"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive17",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18"
       ]
     },
     {
@@ -559,6 +1181,34 @@
         "CS2_182",
         "CS2_147",
         "FP1_030"
+      ],
+      "preferredBuckets": [
+        "duels-rogue-combo",
+        "duels-rogue-small-spells",
+        "duels-rogue-destroy"
+      ],
+      "avoidBuckets": [
+        "duels-rogue-steal"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_846",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive12",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive07"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -584,6 +1234,35 @@
         "EX1_019",
         "CS2_182",
         "KAR_069"
+      ],
+      "preferredBuckets": [
+        "duels-rogue-weapons",
+        "duels-rogue-combo",
+        "duels-rogue-small-spells"
+      ],
+      "avoidBuckets": [
+        "duels-rogue-steal",
+        "duels-rogue-destroy"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_846",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -609,6 +1288,32 @@
         "CS2_147",
         "FP1_012",
         "FP1_030"
+      ],
+      "preferredBuckets": [
+        "duels-rogue-steal",
+        "duels-rogue-combo",
+        "duels-rogue-destroy"
+      ],
+      "avoidBuckets": [
+        "duels-rogue-stealth"
+      ],
+      "preferredPassives": [
+        "PVPDR_DMF_Passive02",
+        "PVPDR_SCH_Passive12",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive16",
+        "LOOTA_828",
+        "LOOTA_846",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -634,6 +1339,33 @@
         "CS2_120",
         "CS2_182",
         "FP1_030"
+      ],
+      "preferredBuckets": [
+        "duels-hunter-beasts",
+        "duels-hunter-damage",
+        "duels-hunter-weapons"
+      ],
+      "avoidBuckets": [
+        "duels-hunter-deathrattle"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive36",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive09",
+        "PVPDR_SCH_Passive11",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive16"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18"
       ]
     },
     {
@@ -659,6 +1391,33 @@
         "EX1_046",
         "CS2_119",
         "CS2_182"
+      ],
+      "preferredBuckets": [
+        "duels-hunter-beasts",
+        "duels-hunter-small",
+        "duels-hunter-damage"
+      ],
+      "avoidBuckets": [
+        "duels-hunter-deathrattle"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive36",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18"
       ]
     },
     {
@@ -684,6 +1443,33 @@
         "FP1_007",
         "FP1_012",
         "CS2_200"
+      ],
+      "preferredBuckets": [
+        "duels-hunter-secrets",
+        "duels-hunter-damage",
+        "duels-hunter-weapons"
+      ],
+      "avoidBuckets": [
+        "duels-hunter-small"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive06",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive15a1"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18"
       ]
     },
     {
@@ -709,6 +1495,35 @@
         "EX1_046",
         "EX1_093",
         "CS2_182"
+      ],
+      "preferredBuckets": [
+        "duels-warlock-discard",
+        "duels-warlock-small",
+        "duels-warlock-shadow"
+      ],
+      "avoidBuckets": [
+        "duels-warlock-destroy"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive09",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive12",
+        "PVPDR_SCH_Passive19"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -734,6 +1549,33 @@
         "EX1_093",
         "FP1_012",
         "FP1_030"
+      ],
+      "preferredBuckets": [
+        "duels-warlock-demons",
+        "duels-warlock-shadow",
+        "duels-warlock-destroy"
+      ],
+      "avoidBuckets": [
+        "duels-warlock-discard"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive18",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive09",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive17",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive28"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -759,6 +1601,35 @@
         "CS2_147",
         "FP1_012",
         "CS2_222"
+      ],
+      "preferredBuckets": [
+        "duels-warlock-shadow",
+        "duels-warlock-destroy",
+        "duels-warlock-demons"
+      ],
+      "avoidBuckets": [
+        "duels-warlock-discard",
+        "duels-warlock-small"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive05",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive15a1",
+        "LOOTA_831",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -784,6 +1655,34 @@
         "CS2_182",
         "CS2_147",
         "FP1_030"
+      ],
+      "preferredBuckets": [
+        "duels-shaman-totems",
+        "duels-shaman-overload",
+        "duels-shaman-damage"
+      ],
+      "avoidBuckets": [
+        "duels-shaman-control"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "LOOTA_846",
+        "PVPDR_SCH_Passive09",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive14"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -809,6 +1708,35 @@
         "CS2_147",
         "FP1_012",
         "CS2_222"
+      ],
+      "preferredBuckets": [
+        "duels-shaman-control",
+        "duels-shaman-overload",
+        "duels-shaman-damage"
+      ],
+      "avoidBuckets": [
+        "duels-shaman-windfury",
+        "duels-shaman-totems"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive05",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive15a1",
+        "LOOTA_831",
+        "PVPDR_SCH_Passive24",
+        "PVPDR_SCH_Passive28"
+      ],
+      "avoidPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -834,6 +1762,32 @@
         "EX1_093",
         "CS2_182",
         "FP1_007"
+      ],
+      "preferredBuckets": [
+        "duels-shaman-elementals",
+        "duels-shaman-overload",
+        "duels-shaman-windfury"
+      ],
+      "avoidBuckets": [
+        "duels-shaman-control"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18"
       ]
     },
     {
@@ -859,6 +1813,34 @@
         "EX1_093",
         "FP1_030",
         "CS2_200"
+      ],
+      "preferredBuckets": [
+        "duels-warrior-enrage",
+        "duels-warrior-weapons",
+        "duels-warrior-attack"
+      ],
+      "avoidBuckets": [
+        "duels-warrior-armor"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "LOOTA_846",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive14"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -884,6 +1866,36 @@
         "CS2_147",
         "FP1_012",
         "CS2_222"
+      ],
+      "preferredBuckets": [
+        "duels-warrior-armor",
+        "duels-warrior-destroy",
+        "duels-warrior-taunt"
+      ],
+      "avoidBuckets": [
+        "duels-warrior-attack",
+        "duels-warrior-enrage"
+      ],
+      "preferredPassives": [
+        "LOOTA_800",
+        "PVPDR_SCH_Passive17",
+        "PVPDR_SCH_Passive15a1",
+        "LOOTA_831",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive24",
+        "PVPDR_SCH_Passive11"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -909,6 +1921,36 @@
         "EX1_019",
         "CS2_182",
         "CS2_146"
+      ],
+      "preferredBuckets": [
+        "duels-warrior-weapons",
+        "duels-warrior-attack",
+        "duels-warrior-enrage"
+      ],
+      "avoidBuckets": [
+        "duels-warrior-armor",
+        "duels-warrior-taunt"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "LOOTA_846",
+        "PVPDR_SCH_Passive14"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -934,6 +1976,35 @@
         "SCH_351",
         "SCH_400",
         "SCH_273"
+      ],
+      "preferredBuckets": [
+        "duels-mage-scholomance",
+        "duels-mage-spell-damage",
+        "duels-mage-small-spells"
+      ],
+      "avoidBuckets": [
+        "duels-mage-big-spells"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive07",
+        "PVPDR_DMF_Passive02",
+        "PVPDR_SCH_Passive34"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -959,6 +2030,35 @@
         "SCH_138",
         "SCH_533",
         "SCH_135"
+      ],
+      "preferredBuckets": [
+        "duels-paladin-scholomance",
+        "duels-paladin-buffs",
+        "duels-paladin-divine"
+      ],
+      "avoidBuckets": [
+        "duels-paladin-control",
+        "duels-paladin-healing"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive17",
+        "PVPDR_SCH_Passive12"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -984,6 +2084,33 @@
         "BT_416",
         "SCH_703",
         "SCH_253"
+      ],
+      "preferredBuckets": [
+        "duels-dh-scholomance",
+        "duels-dh-attack",
+        "duels-dh-weapons"
+      ],
+      "avoidBuckets": [
+        "duels-dh-big"
+      ],
+      "preferredPassives": [
+        "LOOTA_846",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive11",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1009,6 +2136,37 @@
         "CS1_112",
         "SCH_139",
         "SCH_140"
+      ],
+      "preferredBuckets": [
+        "duels-priest-scholomance",
+        "duels-priest-shadow",
+        "duels-priest-holy"
+      ],
+      "avoidBuckets": [
+        "duels-priest-silence",
+        "duels-priest-buffs"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive07",
+        "PVPDR_DMF_Passive02",
+        "PVPDR_SCH_Passive24",
+        "PVPDR_SCH_Passive15a1"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1034,6 +2192,34 @@
         "SCH_614",
         "SCH_610",
         "SCH_609"
+      ],
+      "preferredBuckets": [
+        "duels-druid-scholomance",
+        "duels-druid-mana",
+        "duels-druid-big",
+        "duels-druid-nature"
+      ],
+      "avoidBuckets": [
+        "duels-druid-treants"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive11",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive07"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18"
       ]
     },
     {
@@ -1059,6 +2245,34 @@
         "SCH_623",
         "SCH_425",
         "SCH_351"
+      ],
+      "preferredBuckets": [
+        "duels-rogue-scholomance",
+        "duels-rogue-weapons",
+        "duels-rogue-small-spells"
+      ],
+      "avoidBuckets": [
+        "duels-rogue-stealth"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive09",
+        "PVPDR_DMF_Passive02",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive11"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1084,6 +2298,33 @@
         "SCH_244",
         "EX1_534",
         "SCH_610"
+      ],
+      "preferredBuckets": [
+        "duels-hunter-scholomance",
+        "duels-hunter-beasts",
+        "duels-hunter-secrets"
+      ],
+      "avoidBuckets": [
+        "duels-hunter-weapons"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive36",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive06",
+        "PVPDR_SCH_Passive14",
+        "LOOTA_828"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18"
       ]
     },
     {
@@ -1109,6 +2350,34 @@
         "SCH_181",
         "EX1_312",
         "SCH_140"
+      ],
+      "preferredBuckets": [
+        "duels-warlock-scholomance",
+        "duels-warlock-destroy",
+        "duels-warlock-shadow"
+      ],
+      "avoidBuckets": [
+        "duels-warlock-discard"
+      ],
+      "preferredPassives": [
+        "LOOTA_846",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1134,6 +2403,34 @@
         "SCH_613",
         "SCH_273",
         "SCH_615"
+      ],
+      "preferredBuckets": [
+        "duels-shaman-scholomance",
+        "duels-shaman-overload",
+        "duels-shaman-damage"
+      ],
+      "avoidBuckets": [
+        "duels-shaman-windfury"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive07",
+        "PVPDR_SCH_Passive34",
+        "PVPDR_SCH_Passive14"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1159,6 +2456,37 @@
         "SCH_533",
         "SCH_337",
         "SCH_621"
+      ],
+      "preferredBuckets": [
+        "duels-warrior-scholomance",
+        "duels-warrior-armor",
+        "duels-warrior-destroy",
+        "duels-warrior-taunt"
+      ],
+      "avoidBuckets": [
+        "duels-warrior-attack"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive10",
+        "LOOTA_845",
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive17",
+        "PVPDR_SCH_Passive05"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1184,6 +2512,36 @@
         "CS2_024",
         "CS2_029",
         "DMF_004"
+      ],
+      "preferredBuckets": [
+        "duels-mage-secrets",
+        "duels-mage-darkmoon",
+        "duels-mage-spell-damage"
+      ],
+      "avoidBuckets": [
+        "duels-mage-big-spells"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive06",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive07",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "LOOTA_846",
+        "PVPDR_DMF_Passive02"
+      ],
+      "avoidPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1209,6 +2567,35 @@
         "CS2_093",
         "EX1_366",
         "DMF_520"
+      ],
+      "preferredBuckets": [
+        "duels-paladin-darkmoon",
+        "duels-paladin-divine",
+        "duels-paladin-weapons"
+      ],
+      "avoidBuckets": [
+        "duels-paladin-secrets",
+        "duels-paladin-healing"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive19",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive17",
+        "LOOTA_846"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1234,6 +2621,31 @@
         "DMF_247",
         "YOP_002",
         "BT_801"
+      ],
+      "preferredBuckets": [
+        "duels-demonhunter-darkmoon",
+        "duels-dh-outcast",
+        "duels-dh-demons"
+      ],
+      "avoidBuckets": [
+        "duels-dh-big"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive12",
+        "PVPDR_DMF_Passive02",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive23",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive14"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1259,6 +2671,36 @@
         "EX1_622",
         "DMF_163",
         "DMF_188"
+      ],
+      "preferredBuckets": [
+        "duels-priest-darkmoon",
+        "duels-priest-shadow",
+        "duels-priest-steal"
+      ],
+      "avoidBuckets": [
+        "duels-priest-silence",
+        "duels-priest-buffs"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive30",
+        "LOOTA_800",
+        "LOOTA_846",
+        "LOOTA_831",
+        "PVPDR_SCH_Passive15a1"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1284,6 +2726,34 @@
         "OG_047",
         "CS2_012",
         "CS2_013"
+      ],
+      "preferredBuckets": [
+        "duels-druid-darkmoon",
+        "duels-druid-nature",
+        "duels-druid-mana"
+      ],
+      "avoidBuckets": [
+        "duels-druid-treants"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive07",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive12"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1309,6 +2779,36 @@
         "EX1_124",
         "EX1_134",
         "DMF_067"
+      ],
+      "preferredBuckets": [
+        "duels-rogue-darkmoon",
+        "duels-rogue-combo",
+        "duels-rogue-stealth"
+      ],
+      "avoidBuckets": [
+        "duels-rogue-weapons"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive32",
+        "LOOTA_846",
+        "LOOTA_828",
+        "PVPDR_SCH_Passive10",
+        "LOOTA_845",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive24"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1334,6 +2834,34 @@
         "EX1_539",
         "FP1_002",
         "OG_133"
+      ],
+      "preferredBuckets": [
+        "duels-hunter-deathrattle",
+        "duels-hunter-beasts",
+        "duels-hunter-darkmoon"
+      ],
+      "avoidBuckets": [
+        "duels-hunter-damage"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive10",
+        "LOOTA_845",
+        "PVPDR_SCH_Passive36",
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive17",
+        "PVPDR_SCH_Passive19"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18"
       ]
     },
     {
@@ -1359,6 +2887,34 @@
         "EX1_312",
         "DMF_188",
         "DMF_078"
+      ],
+      "preferredBuckets": [
+        "duels-warlock-darkmoon",
+        "duels-warlock-demons",
+        "duels-warlock-destroy"
+      ],
+      "avoidBuckets": [
+        "duels-warlock-discard",
+        "duels-warlock-small"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive10",
+        "LOOTA_845",
+        "LOOTA_846",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_800"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive32",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1384,6 +2940,34 @@
         "EX1_248",
         "EX1_567",
         "YOP_031"
+      ],
+      "preferredBuckets": [
+        "duels-shaman-darkmoon",
+        "duels-shaman-windfury",
+        "duels-shaman-damage",
+        "duels-shaman-overload"
+      ],
+      "avoidBuckets": [
+        "duels-shaman-control"
+      ],
+      "preferredPassives": [
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive23",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "PVPDR_SCH_Passive05",
+        "PVPDR_SCH_Passive11"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "LOOTA_800",
+        "PVPDR_SCH_Passive39",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     },
     {
@@ -1409,6 +2993,34 @@
         "CS2_106",
         "EX1_402",
         "DMF_532"
+      ],
+      "preferredBuckets": [
+        "duels-warrior-darkmoon",
+        "duels-warrior-weapons",
+        "duels-warrior-enrage"
+      ],
+      "avoidBuckets": [
+        "duels-warrior-armor"
+      ],
+      "preferredPassives": [
+        "LOOTA_828",
+        "PVPDR_SCH_Passive16",
+        "PVPDR_DMF_Passive01",
+        "LOOTA_846",
+        "PVPDR_SCH_Passive11",
+        "PVPDR_SCH_Passive14",
+        "PVPDR_SCH_Passive39"
+      ],
+      "avoidPassives": [
+        "PVPDR_SCH_Passive28",
+        "PVPDR_SCH_Passive30",
+        "PVPDR_SCH_Passive09",
+        "LOOTA_825",
+        "PVPDR_SCH_Passive21",
+        "PVPDR_SCH_Passive20",
+        "PVPDR_SCH_Passive22",
+        "PVPDR_SCH_Passive18",
+        "PVPDR_SCH_Passive36"
       ]
     }
   ]

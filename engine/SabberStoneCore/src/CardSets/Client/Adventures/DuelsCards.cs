@@ -113,10 +113,45 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             return minion;
         }
 
-        internal static List<Card> RandomPool(Game game, Func<Card, bool> predicate) =>
-            Cards.All.Where(c => c != null && c.Collectible && c.Implemented && !c.HideStat
+        // Duels Season 1 (patch 19.4, early 2021) legal sets and post-Season-1 LEGACY exclusions,
+        // kept in lockstep with data/runs/duels/duels-s1-v1.json by tests/runs/DuelsPoolLeakChecks.cs.
+        // Note: SCH_*, DMF_*, YOP_*, BT_*, and EX1_195..198 all set ExcludeFromLegacyRandomPools=true
+        // to stay out of Standard legacy pools, so RandomPool scopes by Season 1 sets + denylist +
+        // OfflinePoolPolicy instead of rejecting ExcludeFromLegacyRandomPools directly.
+        internal static readonly HashSet<int> Season1LegalSets = new HashSet<int> {
+            2, 3, 12, 21, 23, 1443, 1463, 1466, 1635
+        };
+
+        internal static readonly HashSet<string> Season1Denylist = new HashSet<string>(StringComparer.Ordinal) {
+            "BG31_BOB",
+            "CORE_EDR_004",
+            "CS3_002", "CS3_003", "CS3_005", "CS3_008", "CS3_009", "CS3_012", "CS3_014", "CS3_016",
+            "CS3_019", "CS3_021", "CS3_027", "CS3_029", "CS3_030",
+            "GIFT_01", "GIFT_02", "GIFT_03", "GIFT_04", "GIFT_05", "GIFT_06",
+            "GIFT_07", "GIFT_08", "GIFT_09", "GIFT_10", "GIFT_11", "GIFT_12",
+            "LEG_CS3_001", "LEG_CS3_013", "LEG_CS3_015", "LEG_CS3_017", "LEG_CS3_028",
+            "LEG_CS3_031", "LEG_CS3_032", "LEG_CS3_033", "LEG_CS3_034", "LEG_CS3_036", "LEG_CS3_037",
+            "LEG_RLK_034", "LEG_RLK_039", "LEG_RLK_071", "LEG_RLK_077", "LEG_RLK_079", "LEG_RLK_082",
+            "LEG_RLK_085", "LEG_RLK_101", "LEG_RLK_115", "LEG_RLK_125", "LEG_RLK_224", "LEG_RLK_226",
+            "LEG_RLK_705", "LEG_RLK_710", "LEG_RLK_715", "LEG_RLK_744", "LEG_RLK_752", "LEG_RLK_753",
+            "LEG_TTN_908",
+            "TOY_100", "TOY_101", "TOY_102", "TOY_103",
+            "WON_113", "WON_145"
+        };
+
+        internal static List<Card> RandomPool(Game game, Func<Card, bool> predicate, Controller controller = null)
+        {
+            var policy = OfflinePoolPolicy.Load();
+            var unlocked = GenerationBans.Unlocked(controller);
+            return Cards.All.Where(c => c != null && c.Collectible && c.Implemented && !c.HideStat
+                && c.Type != CardType.HERO
                 && !c.Id.StartsWith("CORE_", StringComparison.Ordinal)
+                && policy.AllowsCard(c)
+                && !GenerationBans.Banned(c, unlocked)
+                && Season1LegalSets.Contains((int)c.Set)
+                && !Season1Denylist.Contains(c.Id)
                 && predicate(c)).ToList();
+        }
 
         internal static void ApplyEnchant(Game g, string enchantId, IEntity source, IEntity target)
         {

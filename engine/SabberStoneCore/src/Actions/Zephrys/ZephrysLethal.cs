@@ -154,9 +154,16 @@ namespace SabberStoneCore.Actions
         private static int HeroSwings(Hero hero, int limit, bool nextTurn)
         {
             if (nextTurn) return limit;
-            // Match CanAttack's separate allowance for an exhausted hero.
-            int extraLimit = hero.ExtraAttacksThisTurn > 0 ? DamageArithmetic.Add(hero.ExtraAttacksThisTurn, 1) : 0;
-            return Math.Max(0, Math.Max(hero.IsExhausted ? 0 : limit, extraLimit) - hero.NumAttacksThisTurn);
+            // Match Hero.CanAttack and Hero.CantAttackHeroes: total swings add ExtraAttacksThisTurn to limit,
+            // while enemy-hero swings exclude MinionOnlyExtraAttacksThisTurn and subtract EnemyHeroAttacksThisTurn.
+            // A hero explicitly readied (!IsExhausted, e.g. Warglaives of Azzinoth) keeps at least one ready swing.
+            int extra = Math.Max(0, hero.ExtraAttacksThisTurn);
+            if (hero.IsExhausted && extra == 0) return 0;
+            long minReady = hero.IsExhausted ? 0L : 1L;
+            long totalRemaining = Math.Max(minReady, (long)limit + extra - hero.NumAttacksThisTurn);
+            long heroLimit = (long)limit + Math.Max(0, extra - hero.MinionOnlyExtraAttacksThisTurn);
+            long heroRemaining = Math.Max(minReady, heroLimit - hero.EnemyHeroAttacksThisTurn);
+            return (int)Math.Min(int.MaxValue, Math.Min(totalRemaining, heroRemaining));
         }
     }
 }

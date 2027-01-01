@@ -38,7 +38,7 @@ internal static class NativeFxTelemetry
     private static string runId;
     private static int effectSequence;
     private static int subSpellSequence;
-    private static FieldInfo subSpellStart, subSpellInstance;
+    private static FieldInfo subSpellStart, subSpellInstance, sourceAttackSpell;
     private static PropertyInfo subSpellGuid, subSpellSource;
     private static readonly BlockedTelemetryGate blockedGate = new BlockedTelemetryGate();
     private static MethodInfo blockingPower;
@@ -47,6 +47,16 @@ internal static class NativeFxTelemetry
     internal static string Prefab(object spell) => spell != null && spells.TryGetValue(spell, out var binding) ? binding.Prefab : null;
     private static float nextBlockedSample;
     private static bool blockedWarning;
+
+    private static bool ObservationActive =>
+        records != null && ((configured?.Invoke() ?? false) || ClientBridge.MatchJournalEnabled || NativeTestControl.DiagnosticsEnabled);
+
+    private static T FirstArgOfType<T>(object[] args) where T : class
+    {
+        for (int i = 0; i < args.Length; i++)
+            if (args[i] is T match) return match;
+        return null;
+    }
 
     internal static void Initialize(Harmony harmony, ManualLogSource logger, string run, Func<bool> enabled, string reports)
     {
@@ -73,6 +83,7 @@ internal static class NativeFxTelemetry
             active = Field(typeof(ZoneMgr), "m_activeLocalChangeLists");
             unresolved = Field(typeof(ZoneMgr), "m_localChangeListHistory");
             blockingPower = AccessTools.DeclaredMethod(typeof(GameState), "IsBlockingPowerProcessor", Type.EmptyTypes);
+            sourceAttackSpell = Field(typeof(AttackSpellController), "m_sourceAttackSpell");
             Hook(harmony, typeof(PowerProcessor), "OnWillProcessTaskList", typeof(void), typeof(PowerTaskList));
             Hook(harmony, typeof(PowerTaskList), "OnTaskCompleted", typeof(void));
             Hook(harmony, typeof(PowerProcessor), "DoTaskListWithSpellController", typeof(bool), typeof(GameState), typeof(PowerTaskList), typeof(Entity));
@@ -144,28 +155,28 @@ internal static class NativeFxTelemetry
 
     // HarmonyX 2.9.0 writes its magic argument array back to native ref parameters; use by-value arguments only.
     private static void VoidFinalizer0(MethodBase __originalMethod, object __instance, Exception __exception)
-    { Observe(__originalMethod, __instance, Array.Empty<object>(), null, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, Array.Empty<object>(), null, __exception); }
     private static void VoidFinalizer1(MethodBase __originalMethod, object __instance, object __0, Exception __exception)
-    { Observe(__originalMethod, __instance, new[] { __0 }, null, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, new[] { __0 }, null, __exception); }
     private static void VoidFinalizer2(MethodBase __originalMethod, object __instance, object __0, object __1, Exception __exception)
-    { Observe(__originalMethod, __instance, new[] { __0, __1 }, null, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, new[] { __0, __1 }, null, __exception); }
     private static void VoidFinalizer3(MethodBase __originalMethod, object __instance, object __0, object __1, object __2, Exception __exception)
-    { Observe(__originalMethod, __instance, new[] { __0, __1, __2 }, null, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, new[] { __0, __1, __2 }, null, __exception); }
     private static void BoolFinalizer0(MethodBase __originalMethod, object __instance, bool __result, Exception __exception)
-    { Observe(__originalMethod, __instance, Array.Empty<object>(), __result, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, Array.Empty<object>(), __result, __exception); }
     private static void BoolFinalizer1(MethodBase __originalMethod, object __instance, object __0, bool __result, Exception __exception)
-    { Observe(__originalMethod, __instance, new[] { __0 }, __result, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, new[] { __0 }, __result, __exception); }
     private static void BoolFinalizer2(MethodBase __originalMethod, object __instance, object __0, object __1, bool __result, Exception __exception)
-    { Observe(__originalMethod, __instance, new[] { __0, __1 }, __result, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, new[] { __0, __1 }, __result, __exception); }
     private static void BoolFinalizer3(MethodBase __originalMethod, object __instance, object __0, object __1, object __2, bool __result, Exception __exception)
-    { Observe(__originalMethod, __instance, new[] { __0, __1, __2 }, __result, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, new[] { __0, __1, __2 }, __result, __exception); }
     private static void ObjectFinalizer1(MethodBase __originalMethod, object __instance, object __0, object __result, Exception __exception)
-    { Observe(__originalMethod, __instance, new[] { __0 }, __result, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, new[] { __0 }, __result, __exception); }
     private static void ObjectFinalizer2(MethodBase __originalMethod, object __instance, object __0, object __1, object __result, Exception __exception)
-    { Observe(__originalMethod, __instance, new[] { __0, __1 }, __result, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, new[] { __0, __1 }, __result, __exception); }
     // cancelDrop is cancellation, not success. Omit the ref output entirely rather than risk native write-back.
     private static void DropFinalizer(MethodBase __originalMethod, object __instance, object __0, object __1, Exception __exception)
-    { Observe(__originalMethod, __instance, new[] { __0, __1 }, null, __exception); }
+    { if (!ObservationActive) return; Observe(__originalMethod, __instance, new[] { __0, __1 }, null, __exception); }
 
     private static void Observe(MethodBase method, object instance, object[] args, object result, Exception exception)
     {
@@ -177,7 +188,7 @@ internal static class NativeFxTelemetry
             if (!flag && !control) return;
             bool inMatch = SceneMgr.Get()?.GetMode() == SceneMgr.Mode.GAMEPLAY && GameState.Get()?.GetGameEntity() != null;
             if (!FxTelemetryLog.Enabled(flag, control, inMatch)) return;
-            PowerTaskList task = args.OfType<PowerTaskList>().FirstOrDefault();
+            PowerTaskList task = FirstArgOfType<PowerTaskList>(args);
             // Failed attachments can restore m_taskList to null. Arguments and saved bindings still prove gameplay.
             bool idlePreview = exception == null && !(result is bool successResult && !successResult) && task == null;
             if (idlePreview && method.DeclaringType == typeof(SpellManager) && result != null
@@ -191,12 +202,12 @@ internal static class NativeFxTelemetry
             if (method.DeclaringType == typeof(PowerTaskList) && method.Name == "OnTaskCompleted")
             { taskProgress++; return; }
             if (method.DeclaringType == typeof(PowerProcessor) && method.Name == "OnWillProcessTaskList") taskProgress++;
-            Entity source = args.OfType<Entity>().FirstOrDefault() ?? args.OfType<Card>().FirstOrDefault()?.GetEntity();
+            Entity source = FirstArgOfType<Entity>(args) ?? FirstArgOfType<Card>(args)?.GetEntity();
             string controllerType = (instance as SpellController)?.GetType().Name
                 ?? (typeof(SpellController).IsAssignableFrom(method.DeclaringType) ? method.DeclaringType.Name : null);
             var controller = instance as SpellController;
             if (task == null && controller != null && !(controller is SubSpellController)) task = controller.GetPowerTaskList();
-            CardEffect effect = args.OfType<CardEffect>().FirstOrDefault();
+            CardEffect effect = FirstArgOfType<CardEffect>(args);
             object spell = null;
             string prefab = null;
             int? requested = null;
@@ -262,7 +273,7 @@ internal static class NativeFxTelemetry
             }
             if (instance is AttackSpellController)
             {
-                spell = BlockingDiagnostics.Get(instance, "m_sourceAttackSpell");
+                spell = sourceAttackSpell?.GetValue(instance);
                 spellObserved = spell != null;
                 source = source ?? controller.GetSource()?.GetEntity();
             }
@@ -397,7 +408,13 @@ internal static class NativeFxTelemetry
     {
         if (!(lists is IEnumerable sequence)) return false;
         foreach (object item in sequence)
-            if (item is ZoneChangeList list && list.GetChanges()?.Any(change => change?.GetEntity()?.GetEntityId() == entityId) == true) return true;
+        {
+            if (!(item is ZoneChangeList list)) continue;
+            var changes = list.GetChanges();
+            if (changes == null) continue;
+            for (int i = 0; i < changes.Count; i++)
+                if (changes[i]?.GetEntity()?.GetEntityId() == entityId) return true;
+        }
         return false;
     }
 

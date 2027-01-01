@@ -24,6 +24,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             "GAME_005", "WW_001t", "EX1_014t", "CS2_082"
         };
 
+        private static int ZarimiProgress(IPlayable card) =>
+            Math.Min(8, CountOtherDragonsPlayed(card.Game, card.Controller, card.Id));
+
         private static bool ZarimiReady(IPlayable card) =>
             card.Controller[CombatRules.ScratchTag5] == 0
             && CountOtherDragonsPlayed(card.Game, card.Controller, card.Id) >= 8;
@@ -124,6 +127,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             {
                 card.ConsumesHistory = true;
                 card.PoweredUpWhen(ZarimiReady);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, ZarimiProgress);
                 Power(card, (g, c, s, t, k) =>
                 {
                     if (c[CombatRules.ScratchTag5] > 0) return;

@@ -4,6 +4,7 @@ using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
@@ -497,6 +498,47 @@ internal static class BarrensProof
         Check(g.Player2.HandZone.Count == p2HandBefore && g.Player2.HandZone.Any(p => p.Id == target.Id),
             "BAR_080 returns board minion to hand");
 
+        // Buffed/damaged board minion resets cleanly when bounced; handbuffs on replacement survive onto board.
+        var gBuff = NewGame();
+        var boardTarget = Summon(gBuff.Player2, "CS2_182"); // 4/5 Chillwind Yeti
+        int baseAtk = boardTarget.Card.ATK;
+        int baseHealth = boardTarget.Card.Health;
+        Generic.AddEnchantmentBlock(gBuff, Cards.FromId("CS2_087e"), boardTarget, boardTarget); // +3/+0 Blessing of Might
+        boardTarget.Damage = 2;
+        Check(boardTarget.AttackDamage == baseAtk + 3 && boardTarget.Damage == 2,
+            "BAR_080 setup: board minion is buffed and damaged");
+        var handMinion = (Minion)PutInHand(gBuff.Player2, "CS2_120"); // 2/3 River Crocolisk
+        foreach (var extra in gBuff.Player2.HandZone.Where(x => x.Id != handMinion.Id).ToArray())
+            gBuff.Player2.HandZone.Remove(extra);
+        int handBaseAtk = handMinion.Card.ATK;
+        int handBaseHealth = handMinion.Card.Health;
+        Generic.AddEnchantmentBlock(gBuff, Cards.FromId("CS2_087e"), handMinion, handMinion); // +3/+0 handbuff
+        int handEntriesBefore = gBuff.HistoryFacts.Query.HandEntries().Count(f => f.EntityId == boardTarget.Id);
+        Play(gBuff, PutInHand(gBuff.Player1, "BAR_080"), boardTarget);
+        Check(gBuff.Player2.HandZone.Contains(boardTarget), "BAR_080 bounced buffed target to hand");
+        Check(boardTarget.AttackDamage == baseAtk && boardTarget.BaseHealth == baseHealth && boardTarget.Damage == 0
+            && (boardTarget.AppliedEnchantments?.Count ?? 0) == 0,
+            $"BAR_080 resets bounced minion buffs/enchantments/damage (atk={boardTarget.AttackDamage}, hp={boardTarget.BaseHealth}, dmg={boardTarget.Damage}, ench={boardTarget.AppliedEnchantments?.Count ?? 0})");
+        Check(gBuff.HistoryFacts.Query.HandEntries().Count(f => f.EntityId == boardTarget.Id) == handEntriesBefore + 1,
+            "BAR_080 records Facts.HandEntry for bounced minion");
+        Check(handMinion.Zone == gBuff.Player2.BoardZone
+            && handMinion.AttackDamage == handBaseAtk + 3 && handMinion.BaseHealth == handBaseHealth,
+            $"BAR_080 preserves handbuffs on replacement minion (atk={handMinion.AttackDamage}, hp={handMinion.BaseHealth})");
+
+        // Full-hand swap: removing replacement first frees a slot so chosen returns to hand instead of being destroyed.
+        var gFull = NewGame();
+        var fullTarget = Summon(gFull.Player2, "CS2_182");
+        Generic.AddEnchantmentBlock(gFull, Cards.FromId("CS2_087e"), fullTarget, fullTarget);
+        fullTarget.Damage = 1;
+        while (!gFull.Player2.HandZone.IsFull)
+            PutInHand(gFull.Player2, "CS2_120");
+        Check(gFull.Player2.HandZone.Count == 10, "BAR_080 full-hand setup: opponent has 10 cards");
+        Play(gFull, PutInHand(gFull.Player1, "BAR_080"), fullTarget);
+        Check(gFull.Player2.HandZone.Count == 10 && gFull.Player2.HandZone.Contains(fullTarget)
+            && fullTarget.AttackDamage == fullTarget.Card.ATK && fullTarget.Damage == 0
+            && gFull.Player2.BoardZone.Count == 1 && !gFull.Player2.BoardZone.Contains(fullTarget),
+            "BAR_080 full-hand swap frees slot, bounces and resets chosen, and summons replacement");
+
         var g2 = NewGame();
         int p1Hand = g2.Player1.HandZone.Count, p2Hand = g2.Player2.HandZone.Count;
         Play(g2, PutInHand(g2.Player1, "BAR_081"));
@@ -522,6 +564,83 @@ internal static class BarrensProof
         int hp = g.Player2.Hero.Health;
         Play(g, PutInHand(g.Player1, "BAR_544")); // Reckless Apprentice
         Check(g.Player2.Hero.Health < hp && e.Health < 5, "BAR_544 fires Hero Power at all enemies");
+
+        // An untargeted power still runs once for every enemy, not once total. At Imbue 1 the Mage power
+        // summons one Wisp and deals one damage per activation, so three enemies leave three Wisps and 3 damage.
+        var g3 = NewGame(p1: CardClass.MAGE);
+        ImbueRules.Imbue(g3.Player1, g3.Player1.Hero);
+        Summon(g3.Player2, "CS2_182");
+        Summon(g3.Player2, "CS2_182");
+        var apprentice = PutInHand(g3.Player1, "BAR_544");
+        int historyStart = g3.PowerHistory.Full.Count;
+        Play(g3, apprentice);
+        Check(g3.Player1.BoardZone.Count(m => m.Card.Id == "EDR_851t") == 3
+            && g3.Player2.Hero.Damage + g3.Player2.BoardZone.Sum(m => m.Damage) == 3,
+            "BAR_544 fires an untargeted Imbued Hero Power once per enemy");
+        var rows = g3.PowerHistory.Full.Skip(historyStart).ToArray();
+        int outer = Array.FindIndex(rows, row => row is PowerHistoryBlockStart block
+            && block.BlockType == BlockType.POWER && block.Source == apprentice.Id);
+        int nested = Array.FindIndex(rows, outer + 1, row => row is PowerHistoryBlockStart block
+            && block.BlockType == BlockType.POWER && block.Source == g3.Player1.Hero.HeroPower.Id);
+        Check(nested > outer + 1 && rows.Skip(outer + 1).Take(nested - outer - 1)
+            .OfType<PowerHistoryMetaData>().Any(meta => meta.Type == MetaDataType.EFFECT_TIMING),
+            "BAR_544 keeps its outer Battlecry activation non-empty for the card animation");
+
+        // Sing-Along Buddy repeats every delegated Hero Power trigger, including targeted Fireblast at each enemy
+        // and an untargeted Imbued power.
+        var g4 = NewGame(p1: CardClass.MAGE);
+        Summon(g4.Player1, "TOY_528");
+        var enemy4 = Summon(g4.Player2, "CS2_182");
+        Play(g4, PutInHand(g4.Player1, "BAR_544"));
+        Check(g4.Player2.Hero.Damage == 2 && enemy4.Damage == 2,
+            "TOY_528 doubles BAR_544's targeted Hero Power at the hero and a minion");
+
+        var g5 = NewGame(p1: CardClass.MAGE);
+        Summon(g5.Player1, "TOY_528");
+        ImbueRules.Imbue(g5.Player1, g5.Player1.Hero);
+        Play(g5, PutInHand(g5.Player1, "BAR_544"));
+        Check(g5.Player1.BoardZone.Count(m => m.Card.Id == "EDR_851t") == 2 && g5.Player2.Hero.Damage == 2,
+            "TOY_528 doubles BAR_544's untargeted Imbued Hero Power");
+
+        // Friendly-only targeted Hero Powers (Shaman Imbue EDR_448p) never fire at enemies, and untargetable enemies
+        // (Stealth, Immune, Elusive) are skipped by targeted Fireblast.
+        var g6 = NewGame(p1: CardClass.SHAMAN);
+        ImbueRules.Imbue(g6.Player1, g6.Player1.Hero);
+        var foe6 = Summon(g6.Player2, "CS2_182");
+        int g6Start = g6.PowerHistory.Full.Count;
+        Play(g6, PutInHand(g6.Player1, "BAR_544"));
+        Check(foe6.Card.Id == "CS2_182" && !g6.PowerHistory.Full.Skip(g6Start).OfType<PowerHistoryBlockStart>()
+            .Any(b => b.BlockType == BlockType.POWER && b.Source == g6.Player1.Hero.HeroPower.Id),
+            "BAR_544 skips friendly-only Hero Powers against enemy minions");
+
+        var g7 = NewGame(p1: CardClass.MAGE);
+        var stealthed = Summon(g7.Player2, "CS2_182"); stealthed.HasStealth = true;
+        var immune = Summon(g7.Player2, "CS2_182"); immune.IsImmune = true;
+        var elusive = Summon(g7.Player2, "CS2_182"); elusive[GameTag.CANT_BE_TARGETED_BY_HERO_POWERS] = 1;
+        var legal = Summon(g7.Player2, "CS2_182");
+        Play(g7, PutInHand(g7.Player1, "BAR_544"));
+        Check(stealthed.Damage == 0 && immune.Damage == 0 && elusive.Damage == 0 && legal.Damage == 1 && g7.Player2.Hero.Damage == 1,
+            "BAR_544 skips Stealth, Immune, and Elusive enemies for targeted Hero Powers");
+
+        // Sing-Along Buddy resolves deaths between repeats so a 1-Health minion killed on hit #1 is not shot again.
+        var g8 = NewGame(p1: CardClass.MAGE);
+        Summon(g8.Player1, "TOY_528");
+        var wisp8 = Summon(g8.Player2, "CS2_231"); // 1/1
+        Play(g8, PutInHand(g8.Player1, "BAR_544"));
+        Check(wisp8.Zone.Type == Zone.GRAVEYARD && g8.Player2.Hero.Damage == 2
+            && g8.Player1.NumHeroPowerDamageThisGame == 3,
+            "TOY_528 + BAR_544 does not double-hit a 1-Health minion killed by the first Fireblast");
+
+        // SuspendableTask Hero Power (Exarch Naielle's GDB_846hp Tracking) resolves automatically across multiple
+        // enemies and Sing-Along Buddy repeats without crashing ResolutionScheduler.
+        var g9 = NewGame(p1: CardClass.HUNTER);
+        new SabberStoneCore.Tasks.SimpleTasks.ReplaceHeroPower(Cards.FromId("GDB_846hp")).Process(g9, g9.Player1, g9.Player1.Hero, null);
+        Summon(g9.Player1, "TOY_528");
+        Summon(g9.Player2, "CS2_182");
+        int handBefore9 = g9.Player1.HandZone.Count;
+        Play(g9, PutInHand(g9.Player1, "BAR_544"));
+        Check(!g9.Resolution.HasSuspendedEffect && g9.Player1.HandZone.Count == handBefore9 + 4,
+            "BAR_544 + TOY_528 resolves SuspendableTask Hero Power (GDB_846hp) cleanly across 2 enemies");
 
         g.Player1.UsedMana = 0;
         g.Player1.NumHeroPowerDamageThisGame = 10;

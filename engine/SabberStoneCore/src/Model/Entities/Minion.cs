@@ -294,6 +294,7 @@ namespace SabberStoneCore.Model.Entities
 
         public override void Reset()
         {
+            Actions.OldGodRules.Reset(this);
             Actions.TitanRules.Reset(this);
             var starshipAssembly = Actions.StarshipRules.CaptureAssemblyForReset(this);
             this[GameTag.NUM_TURNS_IN_PLAY] = 0;

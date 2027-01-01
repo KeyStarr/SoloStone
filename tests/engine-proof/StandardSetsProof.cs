@@ -200,36 +200,105 @@ internal static class StandardSetsProof
             Console.WriteLine("pool-pilots: cards=9/9; seeds=3; PASS");
             return;
         }
-        GroupProofs.Run(ProofKind.Facility);
-        GroupProofs.Run(ProofKind.Cards);
-        BashanaRunetotemProof.Run();
-        ClutchOfCorruptionProof.Run();
-        TimewayWardenProof.Run(); IsorathProof.Run(); TrickySatyrProof.Run(); KeeperOfFlameProof.Run();
-        TolvirCarverProof.Run(); IridaSinseekerProof.Run(); EntomologistToruProof.Run();
-        DefileProof.Run();
-        BEProofs.Run();
-        CataclysmProofs.Run();
-        EmeraldDreamProofs.Run();
-        EscapeFromVioletHoldProofs.Run();
-        TheLostCityProofs.Run();
-        TimeTravelProofs.Run();
-        CoreNeutralAProofs.Run();
-        CoreNeutralBProofs.Run();
-        CorePriestPaladinProofs.Run();
-        CoreMageWarriorShamanProofs.Run();
-        CoreDemonHunterProofs.Run();
-        CoreHunterRogueProofs.Run();
-        CoreDruidWarlockProofs.Run();
-        CoreDeathKnightProofs.Run();
-        LocationsProofs.Run();
+        foreach (var unit in Units())
+            unit.Run();
 
         Core2026Proof.Check(Failures.Count == 0, string.Join("\n", Failures));
         Core2026Proof.Check(ProvenIds.SetEquals(StandardSets.CollectibleIds), "every registered collectible has a passing proof");
-        var decks = Simulation.DeckIds("standard-batch-1").Select(Simulation.Deck).ToArray();
-        Core2026Proof.Check(decks.All(deck => deck.Cards.Length == 30 && deck.Cards.SequenceEqual(Simulation.Deck(deck.Id).Cards))
-            && decks.Select(deck => deck.Hero).Distinct().Count() >= 2, "deterministic 30-card stress decks with opposing classes");
-        var deckCards = Simulation.DeckIds("standard-batch-1").SelectMany(id => Simulation.Deck(id).Cards).ToHashSet();
-        Core2026Proof.Check(deckCards.SetEquals(StandardSets.CollectibleIds), "every registered collectible in stress decks");
         Console.WriteLine($"standard-sets: cards={StandardSets.CollectibleIds.Count}/{StandardSets.CollectibleIds.Count}; seeds=3; PASS");
+    }
+
+    internal static void Reset()
+    {
+        Failures.Clear();
+        ProvenIds.Clear();
+    }
+
+    internal static IEnumerable<(string Name, int Weight, Action Run)> Units()
+    {
+        static Action Checked(Action body) => () =>
+        {
+            body();
+            Core2026Proof.Check(Failures.Count == 0, string.Join("\n", Failures));
+        };
+
+        var facilityWeights = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["monster-hunt-rounds-four-to-five"] = 190,
+            ["monster-hunt-rounds-six-to-seven"] = 165,
+            ["monster-hunt-rounds-two-to-three"] = 140,
+            ["dungeon-run-boss-ai"] = 115,
+            ["monster-hunt-finals"] = 33,
+            ["monster-hunt-round-one"] = 16,
+            ["monster-hunt-hagatha"] = 10,
+            ["dungeon-run-rounds6-7"] = 10,
+            ["dungeon-run-finals"] = 10,
+            ["dungeon-run-rounds4-5"] = 10,
+            ["retail-engine-stability"] = 10,
+        };
+
+        foreach (var entry in GroupProofs.ForKind(ProofKind.Facility))
+            yield return ("StdFacility:" + entry.Name, facilityWeights.TryGetValue(entry.Name, out int w) ? w : 3, Checked(entry.Run));
+        foreach (var entry in GroupProofs.ForKind(ProofKind.Cards))
+            yield return ("StdCards:" + entry.Name, 2, Checked(entry.Run));
+
+        yield return ("StdSingletons", 3, Checked(() =>
+        {
+            BashanaRunetotemProof.Run();
+            ClutchOfCorruptionProof.Run();
+            TimewayWardenProof.Run(); IsorathProof.Run(); TrickySatyrProof.Run(); KeeperOfFlameProof.Run();
+            TolvirCarverProof.Run(); IridaSinseekerProof.Run(); EntomologistToruProof.Run();
+            DefileProof.Run();
+        }));
+        yield return ("Std:BE", 10, Checked(BEProofs.Run));
+        yield return ("Std:Cataclysm", 10, Checked(CataclysmProofs.Run));
+        yield return ("Std:EmeraldDream", 24, Checked(EmeraldDreamProofs.Run));
+        yield return ("Std:EscapeFromVioletHold", 13, Checked(EscapeFromVioletHoldProofs.Run));
+        yield return ("Std:TheLostCity", 19, Checked(TheLostCityProofs.Run));
+        yield return ("Std:TimeTravel", 12, Checked(TimeTravelProofs.Run));
+        yield return ("Std:CoreNeutralA", 5, Checked(CoreNeutralAProofs.Run));
+        yield return ("Std:CoreNeutralB", 8, Checked(CoreNeutralBProofs.Run));
+        yield return ("Std:CorePriestPaladin", 5, Checked(CorePriestPaladinProofs.Run));
+        yield return ("Std:CoreMageWarriorShaman", 5, Checked(CoreMageWarriorShamanProofs.Run));
+        yield return ("Std:CoreDemonHunter", 5, Checked(CoreDemonHunterProofs.Run));
+        yield return ("Std:CoreHunterRogue", 5, Checked(CoreHunterRogueProofs.Run));
+        yield return ("Std:CoreDruidWarlock", 5, Checked(CoreDruidWarlockProofs.Run));
+        yield return ("Std:CoreDeathKnight", 5, Checked(CoreDeathKnightProofs.Run));
+        yield return ("Std:Locations", 5, Checked(LocationsProofs.Run));
+        yield return ("Std:StressDecks", 5, () =>
+        {
+            var decks = Simulation.DeckIds("standard-batch-1").Select(Simulation.Deck).ToArray();
+            Core2026Proof.Check(decks.All(deck => deck.Cards.Length == 30 && deck.Cards.SequenceEqual(Simulation.Deck(deck.Id).Cards))
+                && decks.Select(deck => deck.Hero).Distinct().Count() >= 2, "deterministic 30-card stress decks with opposing classes");
+            var deckCards = Simulation.DeckIds("standard-batch-1").SelectMany(id => Simulation.Deck(id).Cards).ToHashSet();
+            Core2026Proof.Check(deckCards.SetEquals(StandardSets.CollectibleIds), "every registered collectible in stress decks");
+        });
+    }
+
+    internal static void WriteProvenIds(string path)
+    {
+        File.WriteAllLines(path, ProvenIds.OrderBy(id => id, StringComparer.Ordinal));
+    }
+
+    internal static void VerifyMergedProvenIds(IEnumerable<string> paths)
+    {
+        var merged = new HashSet<string>(StringComparer.Ordinal);
+        var duplicates = new List<string>();
+        foreach (string path in paths)
+        {
+            Core2026Proof.Check(File.Exists(path), $"missing proven-ids file from slice: {path}");
+            foreach (string line in File.ReadAllLines(path))
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                string id = line.Trim();
+                if (!merged.Add(id))
+                    duplicates.Add(id);
+            }
+        }
+        Core2026Proof.Check(duplicates.Count == 0,
+            $"one proof per registered card (duplicates across slices: {string.Join(", ", duplicates.OrderBy(x => x, StringComparer.Ordinal))})");
+        Core2026Proof.Check(merged.SetEquals(StandardSets.CollectibleIds),
+            $"every registered collectible has a passing proof (merged={merged.Count}, expected={StandardSets.CollectibleIds.Count})");
+        Console.WriteLine($"standard-sets: cards={merged.Count}/{StandardSets.CollectibleIds.Count}; seeds=3; PASS");
     }
 }

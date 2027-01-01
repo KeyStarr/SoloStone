@@ -63,11 +63,19 @@ internal static class NativeDuelsTestUi
             Walk(entry);
             AddByName(entry, "NormalButton", "duels.entry.casual");
             AddByName(entry, "HeroicButton", "duels.entry.heroic");
-            Transform dismiss = entry.GetComponentsInChildren<Transform>(false)
-                .FirstOrDefault(t => t != null && t.gameObject.activeInHierarchy
-                    && DismissTokens.Any(tok => t.name.IndexOf(tok, StringComparison.OrdinalIgnoreCase) >= 0)
-                    && FirstControl(t.gameObject) != null);
-            if (dismiss != null) Add(FirstControl(dismiss.gameObject), "duels.entry.close");
+            UIBButton entryBack = NativeDuelsEntryUI.BackButtonForTest;
+            if (entryBack != null && entryBack.gameObject.activeInHierarchy)
+            {
+                Add(entryBack, "duels.entry.close");
+            }
+            else
+            {
+                Transform dismiss = entry.GetComponentsInChildren<Transform>(false)
+                    .FirstOrDefault(t => t != null && t.gameObject.activeInHierarchy
+                        && DismissTokens.Any(tok => t.name.IndexOf(tok, StringComparison.OrdinalIgnoreCase) >= 0)
+                        && FirstControl(t.gameObject) != null);
+                if (dismiss != null) Add(FirstControl(dismiss.gameObject), "duels.entry.close");
+            }
         }
 
         // 3. Active run Retire button (Phone UI kit plank or native AdventureDungeonCrawlDisplay widget)

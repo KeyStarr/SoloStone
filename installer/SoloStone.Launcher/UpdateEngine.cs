@@ -683,6 +683,221 @@ namespace SoloStone
             if(exitCode==null || exitCode==0 || exitCode==ExitCanary || exitCode==ExitSaveSwitch || exitCode==ExitFirewallRefused || exitCode==ExitRefused || exitCode==ExitSetupFailed) return HealthOutcome.NoEvidence;
             return exitCode==ExitRejected || exitCode==ExitHooks?HealthOutcome.Failed:HealthOutcome.RetryLater;
         }
+        // Unconfirmed exit 0 right after an upgrade: never auto-roll back (the player may have closed a slow start),
+        // but when neither startup-stage.txt nor BepInEx\LogOutput.log updated, give actionable rollback guidance
+        // instead of leaving the player stranded in NoEvidence.
+        public static string UnconfirmedUpgradeMessage(string toVersion,string fromVersion,bool hasStartupStage,bool logFresh) {
+            if(string.IsNullOrEmpty(toVersion) || string.IsNullOrEmpty(fromVersion) || hasStartupStage || logFresh) return null;
+            return "The mod loader did not start after updating to "+toVersion+". Open SoloStone and choose Roll back to "+fromVersion+", or check reports\\installer.log.";
+        }
+    }
+    // Loader cache cleanup, stray file detection, and NoConfirm diagnostics shared by upgrades, rollbacks, and launch failures.
+    public static class LoaderHygiene
+    {
+        // App data stored under BepInEx\cache by NativeShopTileArt; preserved across loader cache clears.
+        static readonly HashSet<string> PreservedCacheEntries=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"SoloStoneBoardArt"};
+        static readonly string[] InspectedSubdirs={"BepInEx/core","BepInEx/unstripped_corlib","BepInEx/plugins","BepInEx/patchers"};
+        static readonly string[] RootProxyFiles={"version.dll","winmm.dll","dwmapi.dll",".doorstop_version"};
+        const string CustomPluginsPrefix="BepInEx/plugins/Custom/";
+        const int MaxListEntries=25, MaxLogReadBytes=64*1024, MaxLogTailLines=12, MaxLogErrorLines=10, MaxLogChars=2048;
+
+        static string Normalize(string relative) => (relative??"").Replace('\\','/');
+        static string CleanLine(string value) {
+            if(string.IsNullOrEmpty(value)) return "";
+            var chars=value.Where(c=>c=='\t' || !char.IsControl(c)).ToArray();
+            string cleaned=new string(chars).Trim();
+            return cleaned.Length>240?cleaned.Substring(0,240)+"…":cleaned;
+        }
+        public static bool IsLogFresh(string client,DateTime startedUtc) {
+            if(string.IsNullOrEmpty(client)) return false;
+            try {
+                string log=Path.Combine(client,"BepInEx","LogOutput.log");
+                Safety.NoLinks(log);
+                return File.Exists(log) && new FileInfo(log).LastWriteTimeUtc>=startedUtc;
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return false; }
+        }
+        public static int ClearLoaderCache(string client,string logRoot=null) {
+            if(string.IsNullOrEmpty(client)) return 0;
+            string cacheDir=Path.Combine(client,"BepInEx","cache");
+            int removed=0, skipped=0;
+            try {
+                Safety.NoLinks(cacheDir);
+                if(!Directory.Exists(cacheDir)) return 0;
+                foreach(string entry in Directory.GetFileSystemEntries(cacheDir).OrderBy(p=>p,StringComparer.OrdinalIgnoreCase)) {
+                    string name=Path.GetFileName(entry);
+                    if(PreservedCacheEntries.Contains(name)) continue;
+                    try {
+                        Safety.NoLinks(entry);
+                        if(Directory.Exists(entry)) FsOps.DeleteTree(entry);
+                        else Atomic.DeleteWritable(entry);
+                        removed++;
+                    }
+                    catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) {
+                        skipped++;
+                        if(!string.IsNullOrEmpty(logRoot)) InstallerLog.Write(logRoot,"Could not clear loader cache entry "+name+": "+e.GetType().Name);
+                    }
+                }
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) {
+                if(!string.IsNullOrEmpty(logRoot)) InstallerLog.Write(logRoot,"Could not inspect BepInEx\\cache: "+e.GetType().Name);
+            }
+            if((removed>0 || skipped>0) && !string.IsNullOrEmpty(logRoot))
+                InstallerLog.Write(logRoot,"Cleared "+removed+" stale loader cache entr"+(removed==1?"y":"ies")+" from BepInEx\\cache"+(skipped>0?" ("+skipped+" skipped)":"")+".");
+            return removed;
+        }
+        static void CollectStray(string client,string current,HashSet<string> expected,List<string> found) {
+            string prefix=client.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
+            string[] entries;
+            try { entries=Directory.GetFileSystemEntries(current); }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { return; }
+            foreach(string entry in entries.OrderBy(p=>p,StringComparer.OrdinalIgnoreCase)) {
+                string rel=Normalize(entry.Substring(prefix.Length));
+                try { Safety.NoLinks(entry); }
+                catch(InvalidOperationException) {
+                    if(!rel.StartsWith(CustomPluginsPrefix,StringComparison.OrdinalIgnoreCase)) found.Add(rel+" (link)");
+                    continue;
+                }
+                if(Directory.Exists(entry)) {
+                    if(Safety.Same(rel,"BepInEx/plugins/Custom") || rel.StartsWith(CustomPluginsPrefix,StringComparison.OrdinalIgnoreCase)) continue;
+                    CollectStray(client,entry,expected,found);
+                    continue;
+                }
+                if(rel.StartsWith(CustomPluginsPrefix,StringComparison.OrdinalIgnoreCase)) continue;
+                if(!expected.Contains(rel)) found.Add(rel);
+            }
+        }
+        public static string[] FindStrayFiles(string client,IEnumerable<string> expectedPayload) {
+            if(string.IsNullOrEmpty(client) || !Directory.Exists(client)) return new string[0];
+            var expected=new HashSet<string>((expectedPayload??Enumerable.Empty<string>()).Select(Normalize),StringComparer.OrdinalIgnoreCase);
+            var found=new List<string>();
+            foreach(string sub in InspectedSubdirs) {
+                string dir=Path.Combine(client,sub.Replace('/',Path.DirectorySeparatorChar));
+                try {
+                    Safety.NoLinks(dir);
+                    if(!Directory.Exists(dir)) continue;
+                    CollectStray(client,dir,expected,found);
+                }
+                catch(InvalidOperationException) { found.Add(sub+" (link)"); }
+                catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { }
+            }
+            foreach(string name in RootProxyFiles) {
+                if(expected.Contains(name)) continue;
+                string path=Path.Combine(client,name);
+                try {
+                    Safety.NoLinks(path);
+                    if(File.Exists(path) || Directory.Exists(path)) found.Add(name);
+                }
+                catch(InvalidOperationException) { found.Add(name+" (link)"); }
+                catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { }
+            }
+            return found.OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+        public static string[] WarnStrayFiles(string client,IEnumerable<string> expectedPayload,string logRoot=null,Action<string> warn=null) {
+            string[] stray=FindStrayFiles(client,expectedPayload);
+            if(stray.Length==0) return stray;
+            string sample=string.Join(", ",stray.Take(10))+(stray.Length>10?" (+"+(stray.Length-10)+" more)":"");
+            string message="Unexpected loader files found in client ("+stray.Length+"): "+sample+".";
+            if(!string.IsNullOrEmpty(logRoot)) InstallerLog.Write(logRoot,message);
+            warn?.Invoke(message);
+            return stray;
+        }
+        internal static string[] ListDirectoryEntries(string path) {
+            try {
+                Safety.NoLinks(path);
+                if(!Directory.Exists(path)) return new string[0];
+                return Directory.GetFileSystemEntries(path).Select(p=>Path.GetFileName(p)+(Directory.Exists(p)?"/":"")).OrderBy(n=>n,StringComparer.OrdinalIgnoreCase).ToArray();
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return new string[0]; }
+        }
+        internal static string[] FindRootProxyFiles(string client,IEnumerable<string> expectedPayload) {
+            if(string.IsNullOrEmpty(client) || !Directory.Exists(client)) return new string[0];
+            var expected=expectedPayload==null?null:new HashSet<string>(expectedPayload.Select(Normalize),StringComparer.OrdinalIgnoreCase);
+            var proxyFound=new List<string>();
+            foreach(string name in RootProxyFiles) {
+                if(name==".doorstop_version" && (expected==null || expected.Contains(name))) continue;
+                if(expected!=null && expected.Contains(name)) continue;
+                string path=Path.Combine(client,name);
+                try {
+                    Safety.NoLinks(path);
+                    if(File.Exists(path) || Directory.Exists(path)) proxyFound.Add(name);
+                }
+                catch(InvalidOperationException) { proxyFound.Add(name+" (link)"); }
+                catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { }
+            }
+            return proxyFound.ToArray();
+        }
+        static string ListDir(string path) {
+            try {
+                Safety.NoLinks(path);
+                if(!Directory.Exists(path)) return "(missing)";
+                var items=Directory.GetFileSystemEntries(path).Select(p=>Path.GetFileName(p)+(Directory.Exists(p)?"/":"")).OrderBy(n=>n,StringComparer.OrdinalIgnoreCase).ToArray();
+                if(items.Length==0) return "(empty)";
+                return string.Join(", ",items.Take(MaxListEntries))+(items.Length>MaxListEntries?" (+"+(items.Length-MaxListEntries)+" more)":"");
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return "(unreadable: "+e.GetType().Name+")"; }
+        }
+        static string ReadLogSnippet(string logPath,DateTime startedUtc,string label="LogOutput.log",int maxTailLines=MaxLogTailLines,int maxChars=MaxLogChars) {
+            try {
+                Safety.NoLinks(logPath);
+                if(!File.Exists(logPath)) return label+"=missing";
+                ConfigRepair.RequireSingleLink(logPath);
+                var info=new FileInfo(logPath);
+                bool fresh=info.LastWriteTimeUtc>=startedUtc;
+                string header=label+"="+(fresh?"fresh":"stale")+" (mtime="+info.LastWriteTimeUtc.ToString("u")+", bytes="+info.Length+")";
+                string text;
+                using(var stream=new FileStream(logPath,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)) {
+                    long start=Math.Max(0,stream.Length-MaxLogReadBytes);
+                    stream.Seek(start,SeekOrigin.Begin);
+                    var bytes=new byte[stream.Length-start];
+                    int read=0;
+                    while(read<bytes.Length) {
+                        int n=stream.Read(bytes,read,bytes.Length-read);
+                        if(n<=0) break;
+                        read+=n;
+                    }
+                    text=System.Text.Encoding.UTF8.GetString(bytes,0,read);
+                }
+                string[] lines=text.Split(new[]{"\r\n","\n","\r"},StringSplitOptions.RemoveEmptyEntries).Select(CleanLine).Where(l=>l.Length>0).ToArray();
+                if(lines.Length==0) return header;
+                var errorAll=lines.Where(l=>l.IndexOf("error",StringComparison.OrdinalIgnoreCase)>=0 || l.IndexOf("fatal",StringComparison.OrdinalIgnoreCase)>=0 || l.IndexOf("exception",StringComparison.OrdinalIgnoreCase)>=0).ToArray();
+                var errors=errorAll.Skip(Math.Max(0,errorAll.Length-MaxLogErrorLines)).ToArray();
+                var tail=lines.Skip(Math.Max(0,lines.Length-maxTailLines)).ToArray();
+                var snippet=new List<string>();
+                if(errors.Length>0) snippet.Add("errors=["+string.Join(" | ",errors)+"]");
+                snippet.Add("tail=["+string.Join(" | ",tail)+"]");
+                string joined=string.Join(" ",snippet);
+                if(joined.Length>maxChars) joined=joined.Substring(0,maxChars)+"…";
+                return header+" "+joined;
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return label+"=unreadable("+e.GetType().Name+")"; }
+        }
+        public static string FormatNoConfirmDiagnostics(string client,DateTime startedUtc,IEnumerable<string> expectedPayload=null,string unityLogPath=null) {
+            if(string.IsNullOrEmpty(client)) return "NoConfirm diagnostics: client path missing.";
+            bool hasWinhttp=false, hasDoorstopConfig=false;
+            try { hasWinhttp=File.Exists(Path.Combine(client,"winhttp.dll")); } catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { }
+            try { hasDoorstopConfig=File.Exists(Path.Combine(client,"doorstop_config.ini")); } catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { }
+            var expected=expectedPayload==null?null:new HashSet<string>(expectedPayload.Select(Normalize),StringComparer.OrdinalIgnoreCase);
+            var proxyFound=FindRootProxyFiles(client,expectedPayload);
+            var parts=new List<string> {
+                "NoConfirm diagnostics:",
+                "winhttp.dll="+(hasWinhttp?"present":"missing"),
+                "doorstop_config.ini="+(hasDoorstopConfig?"present":"missing"),
+                ReadLogSnippet(Path.Combine(client,"BepInEx","LogOutput.log"),startedUtc),
+                "plugins=["+ListDir(Path.Combine(client,"BepInEx","plugins"))+"]",
+                "core=["+ListDir(Path.Combine(client,"BepInEx","core"))+"]",
+                "patchers=["+ListDir(Path.Combine(client,"BepInEx","patchers"))+"]",
+                "cache=["+ListDir(Path.Combine(client,"BepInEx","cache"))+"]",
+                "strayRootProxies=["+(proxyFound.Length==0?"none":string.Join(", ",proxyFound))+"]"
+            };
+            if(!string.IsNullOrEmpty(unityLogPath))
+                parts.Add(ReadLogSnippet(unityLogPath,startedUtc,"Unity.log",15,2000));
+            if(expected!=null) {
+                string[] stray=FindStrayFiles(client,expected);
+                if(stray.Length>0) parts.Add("strayLoader=["+string.Join(", ",stray.Take(10))+(stray.Length>10?" (+"+(stray.Length-10)+" more)":"")+"]");
+            }
+            return string.Join(" ",parts);
+        }
     }
     // A launcher started mid-swap has lost its config and may have lost libraries. Its first job is Resume, which needs none of them and hands off to a staged launcher,
     // whose folder is whole. Should anything load a library before that, this finds it: beside the exe, or where the journal says it moved.
@@ -909,6 +1124,7 @@ namespace SoloStone
                             total+=read; if(total>MaxUnpacked) throw new InvalidOperationException("The update is larger than SoloStone allows.");
                             output.Write(buffer,0,read);
                         }
+                        output.Flush(Atomic.FlushToDisk);
                     }
                 }
             }
@@ -954,6 +1170,7 @@ namespace SoloStone
                             total+=read; if(total>MaxUnpacked) throw new InvalidOperationException("The update is larger than SoloStone allows.");
                             output.Write(buffer,0,read);
                         }
+                        output.Flush(Atomic.FlushToDisk);
                     }
                 }
                 CheckStagedFiles(unpack,latest,record);
@@ -1209,7 +1426,17 @@ namespace SoloStone
             Atomic.Transient(()=>File.Move(temp,to)); Point(label+":placed"); Atomic.DeleteWritable(from); Point(label+":dropped");
         }
         // DeleteWritable, not an inline clear+delete: a read-only leftover (client.config, #186) must not stop the retry.
-        static void CopyFresh(string from,string to) => Atomic.Transient(()=>{ Atomic.DeleteWritable(to); File.Copy(from,to,false); });
+        // Stream-copy with Flush instead of File.Copy so ADS and source attributes (e.g. read-only) are not carried over.
+        static void CopyFresh(string from,string to) => Atomic.Transient(()=>{
+            Safety.NoLinks(from); Safety.NoLinks(to);
+            Atomic.DeleteWritable(to);
+            using(var input=new FileStream(from,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var output=new FileStream(to,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                var buffer=new byte[Math.Min(Math.Max(4096,(int)Math.Min(input.Length,64*1024)),64*1024)]; int read;
+                while((read=input.Read(buffer,0,buffer.Length))>0) output.Write(buffer,0,read);
+                output.Flush(Atomic.FlushToDisk);
+            }
+        });
         void Forward(SwapMove move) {
             if(move.Op=="move") { MoveFile(move.Src,move.Dst,move.Sha,"move:"+Path.GetFileName(move.Dst)); return; }
             string temp=move.Dst+".solostone-tmp";
@@ -1308,6 +1535,8 @@ namespace SoloStone
             if(Directory.Exists(Releases)) foreach(string old in Directory.GetDirectories(Releases))
                 if(!Safety.Same(old,keep) && !Safety.Same(old,StableFolder)) FsOps.DeleteTree(old);
             Point("cleanup:releases");
+            LoaderHygiene.ClearLoaderCache(journal.After.Client,root);
+            LoaderHygiene.WarnStrayFiles(journal.After.Client,journal.After.Payload?.Files?.Keys,root,Say);
             TryDelete(Path.Combine(Updates,journal.To),"cleanup:staged"); // The launcher doing this runs from there on the way in. Resume clears it later.
             var held=Held();
             if(held!=null && held.Version==journal.To) { journal.Retries=held.Retries; Save(journal); Point("cleanup:retries"); }
@@ -1341,6 +1570,8 @@ namespace SoloStone
             TryDelete(journal.HoldReason!=null?Path.Combine(Updates,journal.To):StagedApp(journal.To),"undo:staged"); Point("undo:staged-done");
             TryDelete(Path.Combine(Releases,journal.From),"undo:release"); Point("undo:release-done");
             if(!SemVer.IsPrerelease(journal.From)) TryDelete(StableFolder,"undo:stable");
+            LoaderHygiene.ClearLoaderCache(journal.Before.Client,root);
+            LoaderHygiene.WarnStrayFiles(journal.Before.Client,journal.Before.Payload?.Files?.Keys,root,Say);
             if(journal.PreviousJournal!=null && ValidJournal(journal.PreviousJournal)
                 && journal.PreviousJournal.Phase==SwapJournal.Swapped
                 && MatchesInstalledPair(InstallRecord.Load(root),journal.PreviousJournal.After))
@@ -1461,6 +1692,17 @@ namespace SoloStone
         }
         // ---- Health ----
         public int MarkerSeconds() { var open=File.Exists(JournalPath)?Journal:null; return open!=null && open.Phase==SwapJournal.Swapped && open.Retries>=1?Health.RetryStartSeconds:Health.FirstStartSeconds; }
+        public string UnconfirmedUpgradeMessage(string reports,string runId,string client,DateTime startedUtc) {
+            try {
+                if(!File.Exists(JournalPath)) return null;
+                var journal=Atomic.TryRead<SwapJournal>(JournalPath);
+                if(!ValidJournal(journal) || journal.Phase!=SwapJournal.Swapped) return null;
+                bool hasStage=StartupStage.HasRun(reports,runId);
+                bool logFresh=LoaderHygiene.IsLogFresh(client,startedUtc);
+                return Health.UnconfirmedUpgradeMessage(journal.To,journal.From,hasStage,logFresh);
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return null; }
+        }
         public HealthResult ReportHealth(HealthOutcome outcome,string reason) {
             var none=new HealthResult();
             if(outcome==HealthOutcome.NoEvidence || !File.Exists(JournalPath)) return none;

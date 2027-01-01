@@ -665,6 +665,70 @@ foreach (string key in testPriority.Except(NativeUIProjection.ProjectedLoanerKey
         && !NativeUIProjection.ShowDeckBoxDeleteButton(true, true, id, true),
         "absent test loaner keeps lock and delete policy: " + key);
 }
+// The shop's kit badge asks this for every deck in the tray on every frame, and a personal deck matches no loaner. Walking the loaner
+// list each time would take most of the frame with 143 decks.
+long[] trayIds = Enumerable.Range(0, 143).Select(i => NativeUIProjection.FirstAllocatedPersonalDeckId + i).ToArray();
+bool personalIsLoaner = NativeUIProjection.IsLoanerId(trayIds[0]); // The first call may build the lookup.
+long trayBytes = GC.GetAllocatedBytesForCurrentThread();
+foreach (long id in trayIds) personalIsLoaner |= NativeUIProjection.IsLoanerId(id);
+trayBytes = GC.GetAllocatedBytesForCurrentThread() - trayBytes;
+Check(!personalIsLoaner && trayBytes == 0, "telling 143 personal decks from loaners allocates nothing: " + trayBytes + " bytes");
+// Same zero-allocation guarantee for IsExactLoaner and HideableLoanerKey on personal decks and cached loaners.
+var sampleLoaner = LocalDecks.Get("mage");
+long sampleLoanerId = NativeUIProjection.DeckId("mage");
+string[] sampleLoanerCards = sampleLoaner.CardIds.ToArray();
+bool exactWarm = NativeUIProjection.IsExactLoaner(trayIds[0], sampleLoaner.Hero, sampleLoanerCards)
+    || NativeUIProjection.IsExactLoaner(sampleLoanerId, sampleLoaner.Hero, sampleLoanerCards);
+string hideableSampleId = LocalDecks.PlayerCoreStarterDecks[0].Id;
+long hideableNativeId = NativeUIProjection.DeckId(hideableSampleId);
+string? hideWarm = NativeUIProjection.HideableLoanerKey(trayIds[0]) ?? NativeUIProjection.HideableLoanerKey(hideableNativeId);
+long exactPersonalBytes = GC.GetAllocatedBytesForCurrentThread();
+bool exactPersonalAny = false;
+foreach (long id in trayIds) exactPersonalAny |= NativeUIProjection.IsExactLoaner(id, sampleLoaner.Hero, sampleLoanerCards);
+exactPersonalBytes = GC.GetAllocatedBytesForCurrentThread() - exactPersonalBytes;
+Check(exactWarm && !exactPersonalAny && exactPersonalBytes == 0,
+    "IsExactLoaner rejects 143 personal decks with zero allocations: " + exactPersonalBytes + " bytes");
+long exactLoanerBytes = GC.GetAllocatedBytesForCurrentThread();
+bool exactLoanerOk = NativeUIProjection.IsExactLoaner(sampleLoanerId, sampleLoaner.Hero, sampleLoanerCards);
+exactLoanerBytes = GC.GetAllocatedBytesForCurrentThread() - exactLoanerBytes;
+Check(exactLoanerOk && exactLoanerBytes == 0,
+    "IsExactLoaner matches a cached loaner with zero allocations: " + exactLoanerBytes + " bytes");
+long hidePersonalBytes = GC.GetAllocatedBytesForCurrentThread();
+string? hidePersonalAny = null;
+foreach (long id in trayIds) hidePersonalAny ??= NativeUIProjection.HideableLoanerKey(id);
+hidePersonalBytes = GC.GetAllocatedBytesForCurrentThread() - hidePersonalBytes;
+Check(hidePersonalAny == null && hidePersonalBytes == 0 && hideWarm == hideableSampleId && NativeUIProjection.HideableLoanerKey(sampleLoanerId) == null,
+    "HideableLoanerKey rejects 143 personal decks with zero allocations: " + hidePersonalBytes + " bytes");
+foreach (string coreId in LocalDecks.PlayerCoreStarterDecks.Select(d => d.Id))
+    Check(NativeUIProjection.HideableLoanerKey(NativeUIProjection.DeckId(coreId)) == coreId,
+        "HideableLoanerKey maps core starter: " + coreId);
+// DeckStatsText.Shade out-parameter overload matches the array overload and allocates nothing.
+DeckStatsText.Shade(1, 2, out float wr, out float wg, out float wb);
+long shadeBytes = GC.GetAllocatedBytesForCurrentThread();
+DeckStatsText.Shade(3, 5, out float tr, out float tg, out float tb);
+shadeBytes = GC.GetAllocatedBytesForCurrentThread() - shadeBytes;
+Check(shadeBytes == 0, "DeckStatsText.Shade out overload allocates nothing: " + shadeBytes + " bytes");
+foreach (var (w, g) in new[] { (0, 0), (0, 5), (1, 4), (5, 10), (7, 10), (10, 10) })
+{
+    float[] expected = DeckStatsText.Shade(w, g);
+    DeckStatsText.Shade(w, g, out float r, out float gr, out float b);
+    Check(r == expected[0] && gr == expected[1] && b == expected[2],
+        $"DeckStatsText.Shade out overload matches array overload for {w}/{g}");
+}
+// Fast-path Tourist rule checks agree on known cards and limit enforcement.
+if (LocalDecks.TryGetCard("VAC_957", out _) && LocalDecks.TryGetCard("VAC_424", out _) && LocalDecks.TryGetCard("VAC_558", out _))
+{
+    Check(LocalDecks.AllowsNativeCollectionCard("HERO_09", new[] { "VAC_957" }, "VAC_957", 1905, new[] { 6 }, 1, allowOffClassTouristForFilter: false),
+        "AllowsNativeCollectionCard keeps own-class Tourist");
+    Check(LocalDecks.AllowsNativeCollectionCard("HERO_08", new[] { "VAC_424" }, "VAC_558", 1905, new[] { 5 }, 0, allowOffClassTouristForFilter: false),
+        "AllowsNativeCollectionCard unlocks Set 1905 visited-class card via main-deck Tourist");
+    Check(!LocalDecks.AllowsNativeCollectionCard("HERO_08", Array.Empty<string>(), "VAC_558", 1905, new[] { 5 }, 0, allowOffClassTouristForFilter: false),
+        "AllowsNativeCollectionCard blocks off-class Set 1905 card without Tourist");
+    Check(LocalDecks.ExceedsNativeTouristLimit(new[] { "VAC_424" }, "VAC_957", 1)
+        && !LocalDecks.ExceedsNativeTouristLimit(Array.Empty<string>(), "VAC_957", 1)
+        && !LocalDecks.ExceedsNativeTouristLimit(new[] { "VAC_424" }, "VAC_558", 0),
+        "ExceedsNativeTouristLimit enforces one-Tourist cap without rejecting non-Tourists");
+}
 string capacityRoot = Path.Combine(Path.GetTempPath(), "native-capacity-" + Guid.NewGuid());
 Directory.CreateDirectory(capacityRoot);
 try

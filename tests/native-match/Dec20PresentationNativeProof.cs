@@ -63,6 +63,105 @@ internal static partial class Program
         Check(rows.Any(row => row.ShowEntity?.Entity == target.Id && row.ShowEntity.Tags.Any(tag =>
             tag.Name == (int)GameTag.ZONE && tag.Value == (int)EngineZone.PLAY)), "Dirty Rat publishes one board-entry snapshot");
     }
+
+    [GroupProof("hand-summon-transition-native", ProofKind.Native)]
+    private static void HandSummonTransitionPresentation()
+    {
+        static void AssertSingleBoardEntry(PegasusGame.PowerHistoryData[] rows, int id, string label)
+        {
+            Check(!rows.Any(row => row.ShowEntity?.Entity == id && row.ShowEntity.Tags.Any(tag =>
+                tag.Name == (int)GameTag.ZONE && tag.Value == (int)EngineZone.HAND)),
+                label + ": no separate hand reveal before moving to PLAY");
+            Check(!rows.Any(row => row.TagChange?.Entity == id && row.TagChange.Tag == (int)GameTag.ZONE
+                && row.TagChange.Value == (int)EngineZone.PLAY),
+                label + ": no split TAG_CHANGE ZONE=PLAY separate from SHOW_ENTITY");
+            Check(rows.Count(row => row.ShowEntity?.Entity == id && row.ShowEntity.Name.Length > 0
+                && row.ShowEntity.Tags.Any(tag => tag.Name == (int)GameTag.ZONE && tag.Value == (int)EngineZone.PLAY)) == 1,
+                label + ": publishes exactly one PLAY SHOW_ENTITY transition");
+        }
+
+        // #865: LOOT_420 (Skull of the Man'ari), including Colossal Demon TSC_219 from hand.
+        foreach (bool opponent in new[] { false, true })
+        foreach (string demonId in new[] { "CS2_064", "TSC_219" })
+        {
+            var game = DrawFixture();
+            var owner = opponent ? game.Player2 : game.Player1;
+            if (opponent) Check(game.Process(EndTurnTask.Any(game.Player1)), "pass to opponent for Skull");
+            owner.BaseMana = 10; owner.UsedMana = 0;
+            foreach (var card in owner.HandZone.ToArray()) owner.SetasideZone.Add(owner.HandZone.Remove(card));
+            var skull = EngineEntity.FromCard(owner, Cards.FromId("LOOT_420"), zone: owner.HandZone);
+            Check(game.Process(PlayCardTask.Any(owner, skull)), "equip Skull of the Man'ari");
+            var demon = EngineEntity.FromCard(owner, Cards.FromId(demonId), zone: owner.HandZone);
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send);
+            typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, game);
+            var send = typeof(NativeMatch).GetMethod("SendHistory", BindingFlags.Instance | BindingFlags.NonPublic);
+            send.Invoke(match, new object[] { game.PowerHistory.Last });
+            game.PowerHistory.Last.Clear();
+            Check(game.Process(EndTurnTask.Any(owner)), "end owner turn");
+            send.Invoke(match, new object[] { game.PowerHistory.Last });
+            game.PowerHistory.Last.Clear();
+            int before = DrawRows(capture).Count();
+            Check(game.Process(EndTurnTask.Any(owner.Opponent)), "start owner turn for Skull trigger");
+            send.Invoke(match, new object[] { game.PowerHistory.Last });
+            var rows = DrawRows(capture).Skip(before).ToArray();
+            Check(demon.Zone == owner.BoardZone, $"LOOT_420 ({demonId}, opp={opponent}) summons demon from hand");
+            AssertSingleBoardEntry(rows, demon.Id, $"LOOT_420 ({demonId}, opp={opponent})");
+        }
+
+        // #865: CFM_750 (Krul the Unshackled) summoning multiple Demons from hand.
+        foreach (bool opponent in new[] { false, true })
+        {
+            var game = DrawFixture();
+            var owner = opponent ? game.Player2 : game.Player1;
+            if (opponent) Check(game.Process(EndTurnTask.Any(game.Player1)), "pass to opponent for Krul");
+            owner.BaseMana = 10; owner.UsedMana = 0;
+            foreach (var card in owner.HandZone.ToArray()) owner.SetasideZone.Add(owner.HandZone.Remove(card));
+            foreach (var card in owner.DeckZone.ToArray()) owner.SetasideZone.Add(owner.DeckZone.Remove(card));
+            var d1 = EngineEntity.FromCard(owner, Cards.FromId("CS2_064"), zone: owner.HandZone);
+            var d2 = EngineEntity.FromCard(owner, Cards.FromId("EX1_301"), zone: owner.HandZone);
+            var krul = EngineEntity.FromCard(owner, Cards.FromId("CFM_750"), zone: owner.HandZone);
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send);
+            typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, game);
+            var send = typeof(NativeMatch).GetMethod("SendHistory", BindingFlags.Instance | BindingFlags.NonPublic);
+            send.Invoke(match, new object[] { game.PowerHistory.Last });
+            game.PowerHistory.Last.Clear();
+            int before = DrawRows(capture).Count();
+            Check(game.Process(PlayCardTask.Any(owner, krul)), "play Krul");
+            send.Invoke(match, new object[] { game.PowerHistory.Last });
+            var rows = DrawRows(capture).Skip(before).ToArray();
+            Check(d1.Zone == owner.BoardZone && d2.Zone == owner.BoardZone, $"CFM_750 (opp={opponent}) summons both demons");
+            AssertSingleBoardEntry(rows, d1.Id, $"CFM_750 d1 (opp={opponent})");
+            AssertSingleBoardEntry(rows, d2.Id, $"CFM_750 d2 (opp={opponent})");
+        }
+
+        // #865: SCH_181 (Archwitch Willow) summoning one Demon from hand and one from deck.
+        foreach (bool opponent in new[] { false, true })
+        {
+            var game = DrawFixture();
+            var owner = opponent ? game.Player2 : game.Player1;
+            if (opponent) Check(game.Process(EndTurnTask.Any(game.Player1)), "pass to opponent for Willow");
+            owner.BaseMana = 10; owner.UsedMana = 0;
+            foreach (var card in owner.HandZone.ToArray()) owner.SetasideZone.Add(owner.HandZone.Remove(card));
+            foreach (var card in owner.DeckZone.ToArray()) owner.SetasideZone.Add(owner.DeckZone.Remove(card));
+            var handDemon = EngineEntity.FromCard(owner, Cards.FromId("CS2_064"), zone: owner.HandZone);
+            var deckDemon = EngineEntity.FromCard(owner, Cards.FromId("CS2_065"), zone: owner.DeckZone);
+            var willow = EngineEntity.FromCard(owner, Cards.FromId("SCH_181"), zone: owner.HandZone);
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send);
+            typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, game);
+            var send = typeof(NativeMatch).GetMethod("SendHistory", BindingFlags.Instance | BindingFlags.NonPublic);
+            send.Invoke(match, new object[] { game.PowerHistory.Last });
+            game.PowerHistory.Last.Clear();
+            int before = DrawRows(capture).Count();
+            Check(game.Process(PlayCardTask.Any(owner, willow)), "play Archwitch Willow");
+            send.Invoke(match, new object[] { game.PowerHistory.Last });
+            var rows = DrawRows(capture).Skip(before).ToArray();
+            Check(handDemon.Zone == owner.BoardZone && deckDemon.Zone == owner.BoardZone, $"SCH_181 (opp={opponent}) summons hand & deck demons");
+            AssertSingleBoardEntry(rows, handDemon.Id, $"SCH_181 hand demon (opp={opponent})");
+        }
+    }
     [GroupProof("dec20-hero-death-native", ProofKind.Native)]
     private static void DefeatedHeroPresentation()
     {

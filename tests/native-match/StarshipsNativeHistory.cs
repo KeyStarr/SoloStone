@@ -76,17 +76,22 @@ internal static partial class Program
         string expectedShipId = humanSeat == 1 ? "SC_999t" : "GDB_100t2";
         Check(pad != null && pad.Card.Id == expectedShipId && StarshipRules.PieceCount(pad) == 3,
             $"seat {humanSeat}: launchpad assembled 3 pieces on {expectedShipId} (got {pad?.Card.Id})");
-        Check(pad[StarshipRules.LaunchpadTag] == 1 && pad[GameTag.UNTOUCHABLE] == 1 && pad[GameTag.HIDE_STATS] == 1,
-            $"seat {humanSeat}: launchpad carries LAUNCHPAD=1, UNTOUCHABLE=1, HIDE_STATS=1");
+        Check(pad[StarshipRules.LaunchpadTag] == 1 && pad[GameTag.UNTOUCHABLE] == 1 && pad[GameTag.HIDE_STATS] == 1
+            && pad[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] == 1
+            && pad[StarshipRules.HideHealthNumberTag] == 0 && pad[StarshipRules.HideAttackNumberTag] == 0,
+            $"seat {humanSeat}: launchpad carries LAUNCHPAD=1, UNTOUCHABLE=1, HIDE_STATS=1, IGNORE_HIDE_STATS_FOR_BIG_CARD=1, HIDE_HEALTH_NUMBER=0, HIDE_ATTACK_NUMBER=0");
 
-        // Verify launchpad creation packet carries client waiting-state tags.
+        // Verify launchpad creation packet carries client waiting-state and BigCard hover-stat tags.
         var buildRows = capture.HistorySnapshots(buildCursor).SelectMany(p => p.List).ToList();
         var padFull = buildRows.FirstOrDefault(r => r.HasFullEntity && r.FullEntity.Entity == pad.Id)?.FullEntity;
         Check(padFull != null
             && padFull.Tags.Any(t => t.Name == (int)StarshipRules.LaunchpadTag && t.Value == 1)
             && padFull.Tags.Any(t => t.Name == (int)GameTag.UNTOUCHABLE && t.Value == 1)
-            && padFull.Tags.Any(t => t.Name == (int)GameTag.HIDE_STATS && t.Value == 1),
-            $"seat {humanSeat}: launchpad FULL_ENTITY must publish LAUNCHPAD=1, UNTOUCHABLE=1, HIDE_STATS=1");
+            && padFull.Tags.Any(t => t.Name == (int)GameTag.HIDE_STATS && t.Value == 1)
+            && padFull.Tags.Any(t => t.Name == (int)GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD && t.Value == 1)
+            && padFull.Tags.Any(t => t.Name == (int)StarshipRules.HideHealthNumberTag && t.Value == 0)
+            && padFull.Tags.Any(t => t.Name == (int)StarshipRules.HideAttackNumberTag && t.Value == 0),
+            $"seat {humanSeat}: launchpad FULL_ENTITY must publish LAUNCHPAD=1, UNTOUCHABLE=1, HIDE_STATS=1, IGNORE_HIDE_STATS_FOR_BIG_CARD=1, HIDE_HEALTH_NUMBER=0, HIDE_ATTACK_NUMBER=0");
 
         // Offer native launch option with GDB_905 sub-option.
         owner.BaseMana = 10;
@@ -134,8 +139,10 @@ internal static partial class Program
         int launchCursor = capture.WirePackets.Count;
         match.SendOption(freshOptions.Id, freshLaunchIndex, 0, 0, 0);
 
-        Check(!pad.IsLaunchpad && pad[GameTag.UNTOUCHABLE] == 0 && pad[GameTag.HIDE_STATS] == 0,
-            $"seat {humanSeat}: launched Starship cleared LAUNCHPAD/UNTOUCHABLE/HIDE_STATS");
+        Check(!pad.IsLaunchpad && pad[GameTag.UNTOUCHABLE] == 0 && pad[GameTag.HIDE_STATS] == 0
+            && pad[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD] == 0
+            && pad[StarshipRules.HideHealthNumberTag] == 0 && pad[StarshipRules.HideAttackNumberTag] == 0,
+            $"seat {humanSeat}: launched Starship cleared LAUNCHPAD/UNTOUCHABLE/HIDE_STATS/IGNORE_HIDE_STATS_FOR_BIG_CARD and kept HIDE_*_NUMBER=0");
         Check(StarshipRules.LaunchedCount(owner) == 1 && owner.UsedMana == 5,
             $"seat {humanSeat}: launch recorded once and spent 5 mana");
 
@@ -151,6 +158,12 @@ internal static partial class Program
         Check(launchRows.Any(r => r.HasTagChange && r.TagChange.Entity == pad.Id
             && r.TagChange.Tag == (int)GameTag.HIDE_STATS && r.TagChange.Value == 0),
             $"seat {humanSeat}: wire TAG_CHANGE clears HIDE_STATS to 0");
+        Check(launchRows.Any(r => r.HasTagChange && r.TagChange.Entity == pad.Id
+            && r.TagChange.Tag == (int)GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD && r.TagChange.Value == 0),
+            $"seat {humanSeat}: wire TAG_CHANGE clears IGNORE_HIDE_STATS_FOR_BIG_CARD to 0");
+        Check(launchRows.Any(r => r.HasTagChange && r.TagChange.Entity == pad.Id
+            && r.TagChange.Tag == (int)StarshipRules.LaunchpadTag && r.TagChange.Value == 0),
+            $"seat {humanSeat}: wire TAG_CHANGE clears LAUNCHPAD to 0");
 
         var triggerBlocks = launchRows.Where(r => r.HasPowerStart
             && r.PowerStart.Source == pad.Id

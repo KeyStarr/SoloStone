@@ -65,7 +65,7 @@ internal static class B18Autoplay2Proof
                     .Process(next, c, effect, null);
                 next.ProcessTasks(); next.DeathProcessingAndAuraUpdate();
                 var weapon = (Weapon)next.IdEntityDic[stone.Id];
-                int expected = charges - (producer == "hero-power" ? 0 : 1);
+                int expected = charges - 1;
                 L.Check(weapon.Durability == expected && (expected == 0 ? c.Hero.Weapon == null : c.Hero.Weapon == weapon),
                     producer + ": one eligible keep-all Discover consumes exactly one Stone charge");
                 L.Check(c.Opponent.Hero.Weapon.Durability == 8, "opponent Stone does not charge");
@@ -110,15 +110,16 @@ internal static class B18Autoplay2Proof
         var hpGame = L.Game(); var owner = hpGame.Player1; var weapon = Stone(owner);
         var hpOffers = Offers(owner, owner.Hero.HeroPower, true, "CS2_182", "CS2_189");
         B16AutoplayProof.Answer(hpGame, hpOffers[0].Id);
-        L.Check(weapon.Durability == 8 && owner.BoardZone.Count == 0, "Hero Power Discover excludes Stone");
+        L.Check(weapon.Durability == 7 && owner.BoardZone.Count == 1 && owner.BoardZone[0].Card.Id == "CS2_189",
+            "Hero Power Discover triggers Stone (#810)");
         var sourceCard = Entity.FromCard(owner, Cards.FromId("CS2_023"), zone: owner.SetasideZone);
         var ordinary = Offers(owner, sourceCard, false, "CS2_182", "CS2_189");
         B16AutoplayProof.Answer(hpGame, ordinary[0].Id);
-        L.Check(weapon.Durability == 8 && owner.BoardZone.Count == 0, "lookalike choice excludes Stone");
+        L.Check(weapon.Durability == 7 && owner.BoardZone.Count == 1, "lookalike choice excludes Stone");
         while (!owner.BoardZone.IsFull) L.Minion(owner);
         var blocked = Offers(owner, sourceCard, true, "CS2_182", "CS2_189", "CORE_REV_990");
         B16AutoplayProof.Answer(hpGame, blocked[0].Id);
-        L.Check(weapon.Durability == 7 && owner.BoardZone.Count == 7, "full-board copies fizzle without replacing originals");
+        L.Check(weapon.Durability == 6 && owner.BoardZone.Count == 7, "full-board copies fizzle without replacing originals");
     }
     internal static void Unpinned_NavigatorCompositeActivationOrder()
     {

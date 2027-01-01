@@ -106,6 +106,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Alterac
             }
         }
 
+        private static int KazakusanProgress(IPlayable p) => Math.Min(4, OtherDragonsPlayed(p.Game, p.Controller, p.Id));
+
         private static bool PoweredKazakusan(IPlayable p) => OtherDragonsPlayed(p.Game, p.Controller, p.Id) >= 4;
 
         private static readonly SelfCondition KazakusanReady = new SelfCondition(PoweredKazakusan);
@@ -117,6 +119,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Alterac
             {
                 card.ConsumesHistory = true;
                 card.PoweredUpWhen(PoweredKazakusan);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, KazakusanProgress);
                 var decisionSteps = new List<ISimpleTask>
                 {
                     new ConditionTask(EntityType.SOURCE, KazakusanReady),

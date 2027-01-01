@@ -158,6 +158,32 @@ internal static class CraftingChecks
         var massTokens = Tokened(0, "CATA_458", 3, legendaryToken);
         plan = LocalCrafting.PlanMassDisenchant(massTokens);
         Check(plan.Ok && plan.DustDelta == 1600 && plan.TokenRarity == null, "mass disenchant unaffected by tokens");
+        // Premium mass disenchant: locked copies stay protected, playset stays intact, Normal untouched unless > playset.
+        Check(LocalCrafting.PremiumMassExtras(2, 0, "CATA_452") == 0
+            && LocalCrafting.PremiumMassExtras(3, 1, "CATA_452") == 1
+            && LocalCrafting.PremiumMassExtras(3, 0, "CATA_452") == 0
+            && LocalCrafting.PremiumMassExtras(3, 3, "CATA_452") == 1
+            && LocalCrafting.PremiumMassExtras(2, 2, "CATA_458") == 1
+            && LocalCrafting.PremiumMassExtras(1, 1, "CATA_458") == 0, "PremiumMassExtras bounds");
+        var mixedMass = new CraftLedgerView {
+            Dust = 0,
+            Counts = new Dictionary<string, int> { ["CATA_452"] = 2 },
+            Acquired = new Dictionary<string, int> { ["CATA_452"] = 2 },
+            PremiumCounts = new Dictionary<(string, int), int> {
+                [("CATA_452", 1)] = 3, [("CATA_452", 2)] = 2, [("CATA_458", 3)] = 2, [("CATA_EVENT_000", 1)] = 5
+            },
+            DisenchantablePremiumCounts = new Dictionary<(string, int), int> {
+                [("CATA_452", 1)] = 1, [("CATA_452", 2)] = 0, [("CATA_458", 3)] = 1, [("CATA_EVENT_000", 1)] = 5
+            }
+        };
+        plan = LocalCrafting.PlanMassDisenchant(mixedMass);
+        Check(plan.Ok && plan.DustDelta == 1800 && plan.Cards.Count == 2
+            && plan.Cards.Any(c => c.CardId == "CATA_452" && c.Premium == 1 && c.CountDelta == -1)
+            && plan.Cards.Any(c => c.CardId == "CATA_458" && c.Premium == 3 && c.CountDelta == -1),
+            "mixed premium mass plan sweeps only sellable extra premiums and skips grant-only cards");
+        // Fails closed when PremiumCounts is supplied without DisenchantablePremiumCounts.
+        mixedMass.DisenchantablePremiumCounts = null;
+        Refused(LocalCrafting.PlanMassDisenchant(mixedMass));
         Console.WriteLine("PASS craft token planning: rarity match, one copy, no premium, disenchant and mass unaffected");
         Console.WriteLine("PASS crafting prices, eligibility, batch and mass planning");
     }

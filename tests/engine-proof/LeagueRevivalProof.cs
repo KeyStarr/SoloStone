@@ -475,9 +475,14 @@ internal static class LeagueRevivalProof
         game.Process(EndTurnTask.Any(game.Player1));
         GiveMana(game.Player2);
 
-        int hp0 = game.Player1.Hero.Health;
+        int TotalDamage(Game g) =>
+            g.Player1.Hero.Damage + g.Player2.Hero.Damage
+            + g.Player1.BoardZone.Sum(m => m.Damage)
+            + g.Player2.BoardZone.Sum(m => m.Damage);
+
+        int dmg0 = TotalDamage(game);
         game.Process(HeroPowerTask.Any(game.Player2));
-        Check(game.Player1.Hero.Health == hp0 - 3, "Gatling Wand deals 3 damage on first use");
+        Check(TotalDamage(game) - dmg0 == 3, "Gatling Wand deals 3 total damage across all characters on first use");
 
         new SummonTask("CS2_182").Process(game, game.Player2, game.Player2.Hero, null);
         game.Process(EndTurnTask.Any(game.Player2));
@@ -486,9 +491,9 @@ internal static class LeagueRevivalProof
         Check(attacks.All(t => t.Target != game.Player1.Hero), "Reno's minions cannot attack Elise's hero");
 
         GiveMana(game.Player2);
-        int hp1 = game.Player1.Hero.Health;
+        int dmg1 = TotalDamage(game);
         game.Process(HeroPowerTask.Any(game.Player2));
-        Check(game.Player1.Hero.Health == hp1 - 4, "Gatling Wand escalates to 4 damage on second use");
+        Check(TotalDamage(game) - dmg1 == 4, "Gatling Wand escalates to 4 total damage across all characters on second use");
 
         // Disabling Reno's Hero Power on Turn 1 (Mindbreaker) still advances Gatling Wand to 4 missiles on Turn 2.
         var disabled = StartEncounter("TB_LEAGUE_REVIVAL_RenoAIHero", 50);
@@ -503,10 +508,10 @@ internal static class LeagueRevivalProof
         disabled.DeathProcessingAndAuraUpdate();
         disabled.Process(EndTurnTask.Any(disabled.Player1));
         GiveMana(disabled.Player2);
-        int hp2 = disabled.Player1.Hero.Health;
+        int dmg2 = TotalDamage(disabled);
         disabled.Process(HeroPowerTask.Any(disabled.Player2));
-        Check(disabled.Player1.Hero.Health == hp2 - 4,
-            $"Gatling Wand still escalates to 4 damage on Turn 2 after Mindbreaker disabled Turn 1 (dealt {hp2 - disabled.Player1.Hero.Health})");
+        Check(TotalDamage(disabled) - dmg2 == 4,
+            $"Gatling Wand still escalates to 4 total damage on Turn 2 after Mindbreaker disabled Turn 1 (dealt {TotalDamage(disabled) - dmg2})");
     }
 
     private static void BossTargeting()

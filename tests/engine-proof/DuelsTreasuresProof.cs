@@ -14,10 +14,12 @@ internal static class DuelsTreasuresProof
     {
         AllTreasuresImplemented();
         PassivesStartOfGameAndTriggers();
+        RemainingPassivesProof();
         ActivesProof();
+        RemainingActivesProof();
         ManaCrystalTreasures();
         ReviewRegressionProofs();
-        Console.WriteLine("PASS Duels Season 0 passives & actives proofs (18 passives, 20 actives)");
+        Console.WriteLine("PASS Duels Season 0 passives & actives proofs (18/18 passives, 20/20 actives behaviorally verified)");
     }
 
     private static void AllTreasuresImplemented()
@@ -396,5 +398,214 @@ internal static class DuelsTreasuresProof
         foreach (string id in new[] { "PVPDR_DMF_Priestt1", "PVPDR_SCH_Passive05", "PVPDR_SCH_Passive05e1", "PVPDR_SCH_Passive20", "PVPDR_SCH_Passive20e",
             "PVPDR_SCH_Passive32", "PVPDR_SCH_Passive32e", "PVPDR_SCH_Active08", "PVPDR_YOP_DruShaT1", "PVPDR_YOP_RogMagT1" })
             Check(Cards.FromId(id).ConsumesHistory, id + " sets ConsumesHistory = true");
+    }
+
+    private static void RemainingPassivesProof()
+    {
+        // Mysterious Tome (PVPDR_SCH_Passive06): puts 2 distinct random Secrets into play at Start of Game.
+        var tome = LoadoutGame("PVPDR_SCH_Passive06");
+        Check(tome.Player1.SecretZone.Count == 2
+            && tome.Player1.SecretZone.Select(s => s.Card.Id).Distinct().Count() == 2
+            && tome.Player1.SecretZone.All(s => s.Card.IsSecret),
+            "Mysterious Tome puts 2 distinct random Secrets into play at Start of Game");
+
+        // Robes of Shrinking (PVPDR_SCH_Passive07): drawn spell costs (1) less this turn only; drawn minion unchanged.
+        var shrink = LoadoutGame("PVPDR_SCH_Passive07");
+        var spellTop = Entity.FromCard(shrink.Player1, Cards.FromId("CS2_029")); // 4-cost Fireball
+        shrink.Player1.DeckZone.Add(spellTop);
+        SabberStoneCore.Actions.Generic.Draw(shrink.Player1);
+        shrink.AuraUpdate();
+        Check(spellTop.Zone == shrink.Player1.HandZone && spellTop.Cost == 3,
+            "Robes of Shrinking discounts drawn spell by (1) this turn (got " + spellTop.Cost + ")");
+        Core2026Proof.End(shrink);
+        shrink.AuraUpdate();
+        Check(spellTop.Cost == 4,
+            "Robes of Shrinking discount expires at end of turn (got " + spellTop.Cost + ")");
+        Core2026Proof.End(shrink);
+        var minionTop = Entity.FromCard(shrink.Player1, Cards.FromId("CS2_182")); // 4-cost Yeti
+        shrink.Player1.DeckZone.Add(minionTop);
+        SabberStoneCore.Actions.Generic.Draw(shrink.Player1);
+        shrink.AuraUpdate();
+        Check(minionTop.Cost == 4, "Robes of Shrinking does NOT discount drawn minions");
+
+        // Lunar Band (PVPDR_SCH_Passive10): first Deathrattle minion played each turn triggers its Deathrattle; second does not.
+        var lunar = LoadoutGame("PVPDR_SCH_Passive10");
+        int lunarHand = lunar.Player1.HandZone.Count;
+        Play(lunar, AddToHand(lunar.Player1, "EX1_096")); // Loot Hoarder (DR: draw 1)
+        Check(lunar.Player1.HandZone.Count == lunarHand + 1,
+            "Lunar Band triggers first Deathrattle minion's Deathrattle on play");
+        int lunarHand2 = lunar.Player1.HandZone.Count;
+        Play(lunar, AddToHand(lunar.Player1, "EX1_096"));
+        Check(lunar.Player1.HandZone.Count == lunarHand2,
+            "Lunar Band does NOT trigger second Deathrattle minion on same turn");
+
+        // Scattered Caltrops (PVPDR_SCH_Passive15a1): after opponent plays first minion each turn, deals 1 damage to it; second untouched.
+        var caltrops = LoadoutGame("PVPDR_SCH_Passive15a1");
+        Core2026Proof.End(caltrops);
+        caltrops.Player2.BaseMana = 10; caltrops.Player2.UsedMana = 0;
+        var oppFirst = AddToHand(caltrops.Player2, "CS2_182");
+        var oppSecond = AddToHand(caltrops.Player2, "CS2_182");
+        Play(caltrops, oppFirst);
+        Play(caltrops, oppSecond);
+        Check(((Minion)oppFirst).Damage == 1 && ((Minion)oppSecond).Damage == 0,
+            "Scattered Caltrops damages only opponent's first played minion each turn");
+
+        // All Shall Serve (PVPDR_SCH_Passive18): first friendly Demon dying each turn draws a minion with +1 Attack.
+        var serve = LoadoutGame("PVPDR_SCH_Passive18");
+        var nonDemon = Summon(serve.Player1, "CS2_231");
+        int serveHand0 = serve.Player1.HandZone.Count;
+        nonDemon.Destroy();
+        serve.DeathProcessingAndAuraUpdate();
+        Check(serve.Player1.HandZone.Count == serveHand0, "All Shall Serve ignores non-Demon death");
+        var imp1 = Summon(serve.Player1, "CS2_065"); // Voidwalker (Demon)
+        var imp2 = Summon(serve.Player1, "CS2_065");
+        var beforeServeIds = serve.Player1.HandZone.Select(c => c.Id).ToHashSet();
+        imp1.Destroy();
+        serve.DeathProcessingAndAuraUpdate();
+        var drawnServe = serve.Player1.HandZone.FirstOrDefault(c => !beforeServeIds.Contains(c.Id)) as Minion;
+        Check(serve.Player1.HandZone.Count == serveHand0 + 1 && drawnServe != null
+            && drawnServe.AttackDamage == drawnServe.Card.ATK + 1,
+            "All Shall Serve draws a minion with +1 Attack after first friendly Demon dies");
+        imp2.Destroy();
+        serve.DeathProcessingAndAuraUpdate();
+        Check(serve.Player1.HandZone.Count == serveHand0 + 1,
+            "All Shall Serve triggers only once per turn");
+
+        // Dragonblood (PVPDR_SCH_Passive21): first friendly Dragon dying each turn gives minions in hand +1/+1.
+        var dblood = LoadoutGame("PVPDR_SCH_Passive21");
+        foreach (var existing in dblood.Player1.HandZone.ToList()) dblood.Player1.HandZone.Remove(existing);
+        var heldYeti = AddToHand(dblood.Player1, "CS2_182") as Minion;
+        var heldSpell = AddToHand(dblood.Player1, "CS2_029");
+        var whelp1 = Summon(dblood.Player1, "EX1_116t"); // Dragon
+        var whelp2 = Summon(dblood.Player1, "EX1_116t");
+        whelp1.Destroy();
+        dblood.DeathProcessingAndAuraUpdate();
+        Check(heldYeti.AttackDamage == 5 && heldYeti.BaseHealth == 6,
+            "Dragonblood gives minions in hand +1/+1 after first friendly Dragon dies");
+        whelp2.Destroy();
+        dblood.DeathProcessingAndAuraUpdate();
+        Check(heldYeti.AttackDamage == 5 && heldYeti.BaseHealth == 6,
+            "Dragonblood triggers only once per turn");
+        Check(heldSpell.Zone == dblood.Player1.HandZone, "Dragonblood leaves spells in hand unaffected");
+
+        // Starving (PVPDR_SCH_Passive36): first friendly Beast dying on YOUR turn draws a card; second or enemy-turn does not.
+        var starving = LoadoutGame("PVPDR_SCH_Passive36");
+        var beast1 = Summon(starving.Player1, "CS2_120");
+        var beast2 = Summon(starving.Player1, "CS2_120");
+        var beast3 = Summon(starving.Player1, "CS2_120");
+        int starvHand0 = starving.Player1.HandZone.Count;
+        beast1.Destroy();
+        starving.DeathProcessingAndAuraUpdate();
+        Check(starving.Player1.HandZone.Count == starvHand0 + 1,
+            "Starving draws a card after first friendly Beast dies on your turn");
+        beast2.Destroy();
+        starving.DeathProcessingAndAuraUpdate();
+        Check(starving.Player1.HandZone.Count == starvHand0 + 1,
+            "Starving triggers only once per turn");
+        Core2026Proof.End(starving); // now opponent's turn
+        beast3.Destroy();
+        starving.DeathProcessingAndAuraUpdate();
+        Check(starving.Player1.HandZone.Count == starvHand0 + 1,
+            "Starving does NOT trigger on opponent's turn");
+    }
+
+    private static void RemainingActivesProof()
+    {
+        // Archmage Staff (PVPDR_SCH_Active10): at start of turn adds a random Mage spell to hand.
+        var staff = NewGame(CardClass.MAGE);
+        Play(staff, AddToHand(staff.Player1, "PVPDR_SCH_Active10"));
+        var staffBeforeIds = staff.Player1.HandZone.Select(c => c.Id).ToHashSet();
+        Core2026Proof.End(staff);
+        Core2026Proof.End(staff);
+        var addedSpell = staff.Player1.HandZone.FirstOrDefault(c => !staffBeforeIds.Contains(c.Id)
+            && c[GameTag.CREATOR] == staff.Player1.Hero.Weapon?.Id);
+        Check(addedSpell != null && addedSpell.Card.Type == CardType.SPELL && addedSpell.Card.Class == CardClass.MAGE,
+            "Archmage Staff adds a random Mage spell at start of turn");
+
+        // Bag of Stuffing (PVPDR_SCH_Active11): draws until hand is full (or deck empty).
+        var stuffing = NewGame(CardClass.MAGE);
+        while (stuffing.Player1.DeckZone.Count < 15)
+            stuffing.Player1.DeckZone.Add(Entity.FromCard(stuffing.Player1, Cards.FromId("CS2_182")));
+        Play(stuffing, AddToHand(stuffing.Player1, "PVPDR_SCH_Active11"));
+        Check(stuffing.Player1.HandZone.IsFull, "Bag of Stuffing draws until hand is full");
+
+        // Hunter's Insight (PVPDR_SCH_Active17): reduces Cost of all cards in hand by (1).
+        var insight = NewGame(CardClass.HUNTER);
+        foreach (var existing in insight.Player1.HandZone.ToList()) insight.Player1.HandZone.Remove(existing);
+        var hYeti = AddToHand(insight.Player1, "CS2_182");
+        var hBolt = AddToHand(insight.Player1, "CS2_024");
+        Play(insight, AddToHand(insight.Player1, "PVPDR_SCH_Active17"));
+        insight.AuraUpdate();
+        Check(hYeti.Cost == 3 && hBolt.Cost == 1,
+            $"Hunter's Insight reduces hand card Costs by (1) (got {hYeti.Cost}, {hBolt.Cost})");
+
+        // Blood Moon (PVPDR_SCH_Active30): gives friendly minions +1/+1 and Lifesteal (and heals on damage).
+        var blood = NewGame(CardClass.WARLOCK);
+        blood.Player1.Hero.Damage = 10;
+        var bYeti = Summon(blood.Player1, "CS2_182");
+        Play(blood, AddToHand(blood.Player1, "PVPDR_SCH_Active30"));
+        Check(bYeti.AttackDamage == 5 && bYeti.BaseHealth == 6 && bYeti[GameTag.LIFESTEAL] > 0,
+            "Blood Moon gives friendly minions +1/+1 and Lifesteal");
+        bYeti.IsExhausted = false;
+        Check(blood.Process(MinionAttackTask.Any(blood.Player1, bYeti, blood.Player2.Hero)),
+            "Blood Moon buffed minion attacks enemy hero");
+        Check(blood.Player1.Hero.Damage == 5,
+            "Blood Moon Lifesteal heals hero for 5 damage dealt (got damage=" + blood.Player1.Hero.Damage + ")");
+
+        // Book of the Dead (PVPDR_SCH_Active54): costs (1) less per dead minion and deals 7 to all enemies.
+        var book = NewGame(CardClass.MAGE);
+        for (int i = 0; i < 3; i++) { Summon(book.Player1, "CS2_231").Destroy(); }
+        for (int i = 0; i < 2; i++) { Summon(book.Player2, "CS2_231").Destroy(); }
+        book.DeathProcessingAndAuraUpdate();
+        var bookCard = AddToHand(book.Player1, "PVPDR_SCH_Active54");
+        book.AuraUpdate();
+        Check(bookCard.Cost == 9, "Book of the Dead costs 14 - 5 = 9 after 5 minion deaths (got " + bookCard.Cost + ")");
+        var bookEnemy = Summon(book.Player2, "CS2_200"); // 6/7 Ogre
+        Play(book, bookCard);
+        Check(book.Player2.Hero.Damage == 7 && bookEnemy.Zone == book.Player2.GraveyardZone,
+            "Book of the Dead deals 7 damage to all enemies");
+
+        // Embers of Ragnaros (PVPDR_SCH_Active55): three 8-damage fireballs at random enemies (24 to lone hero).
+        var embers = NewGame(CardClass.MAGE);
+        Play(embers, AddToHand(embers.Player1, "PVPDR_SCH_Active55"));
+        Check(embers.Player2.Hero.Damage == 24,
+            "Embers of Ragnaros deals 24 damage to a lone enemy hero (got " + embers.Player2.Hero.Damage + ")");
+
+        // Wish (PVPDR_SCH_Active56): fills board with Legendary minions and fully heals hero.
+        var wish = NewGame(CardClass.PRIEST);
+        wish.Player1.Hero.Damage = 18;
+        Play(wish, AddToHand(wish.Player1, "PVPDR_SCH_Active56"));
+        Check(wish.Player1.BoardZone.Interactable.Count() == 7
+            && wish.Player1.BoardZone.Interactable.All(m => m.Card.Rarity == Rarity.LEGENDARY)
+            && wish.Player1.Hero.Damage == 0,
+            "Wish fills board with 7 Legendaries and fully heals hero");
+
+        // Necrotic Poison (PVPDR_SCH_Active57): destroys targeted minion.
+        var poison = NewGame(CardClass.ROGUE);
+        var ogre = Summon(poison.Player2, "CS2_200");
+        Play(poison, AddToHand(poison.Player1, "PVPDR_SCH_Active57"), ogre);
+        Check(ogre.Zone == poison.Player2.GraveyardZone, "Necrotic Poison destroys targeted minion");
+
+        // Jaws (PVPDR_SCH_Active59): gains +2 Attack when friendly or enemy Deathrattle minion dies; ignores plain minion.
+        var jaws = NewGame(CardClass.WARRIOR);
+        Play(jaws, AddToHand(jaws.Player1, "PVPDR_SCH_Active59"));
+        var jawsWeapon = jaws.Player1.Hero.Weapon;
+        Summon(jaws.Player2, "CS2_231").Destroy();
+        jaws.DeathProcessingAndAuraUpdate();
+        Check(jawsWeapon.AttackDamage == 1, "Jaws ignores non-Deathrattle minion death");
+        Summon(jaws.Player1, "EX1_096").Destroy(); // Loot Hoarder (friendly DR)
+        Summon(jaws.Player2, "FP1_001").Destroy(); // Zombie Chow (enemy DR)
+        jaws.DeathProcessingAndAuraUpdate();
+        Check(jawsWeapon.AttackDamage == 5,
+            "Jaws gains +2 Attack for each Deathrattle minion death (got " + jawsWeapon.AttackDamage + ")");
+
+        // Supercharge (PVPDR_SCH_Active60): gives friendly minions +2 Health.
+        var super = NewGame(CardClass.PALADIN);
+        var s1 = Summon(super.Player1, "CS2_182");
+        var s2 = Summon(super.Player1, "CS2_120");
+        var sEnemy = Summon(super.Player2, "CS2_182");
+        Play(super, AddToHand(super.Player1, "PVPDR_SCH_Active60"));
+        Check(s1.BaseHealth == 7 && s2.BaseHealth == 5 && sEnemy.BaseHealth == 5,
+            "Supercharge gives friendly minions +2 Health without buffing enemies");
     }
 }

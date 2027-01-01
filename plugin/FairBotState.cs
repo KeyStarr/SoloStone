@@ -987,8 +987,9 @@ public sealed class FairBotState
 #if ENGINE_SOURCE
         var projectedChooser = copy.Player1.PlayerId == owner ? copy.Player1 : copy.Player2;
         for (var next = projectedChooser.Choice?.NextChoice; next != null; next = next.NextChoice)
-            foreach (int id in next.Choices.Where(id => !offered.Contains(id)))
-                Mask(copy, copy.IdEntityDic[id].Controller, copy.IdEntityDic[id]);
+            if (next.Choices != null)
+                foreach (int id in next.Choices.Where(id => !offered.Contains(id)))
+                    Mask(copy, copy.IdEntityDic[id].Controller, copy.IdEntityDic[id]);
         // The owner cannot know the designation either; both viewpoints use anonymous pair records.
         foreach (var entry in copy.IdEntityDic.Values.Where(e => !(e is EngineUnknown)
             && SabberStoneCore.Actions.PayloadRules.IsStored(e)
@@ -1090,7 +1091,8 @@ public sealed class FairBotState
             var historyIds = new HashSet<int>(copy.HistoryFacts.Query.Events<HistoryCardFact>().Select(f => f.EntityId));
             foreach (var player in new[] { copy.Player1, copy.Player2 })
                 for (var choice = player.Choice; choice != null; choice = choice.NextChoice)
-                    historyIds.UnionWith(choice.Choices);
+                    if (choice.Choices != null)
+                        historyIds.UnionWith(choice.Choices);
             foreach (var parent in copy.IdEntityDic.Values.OrderBy(c => c.Id).ToArray())
             {
                 var branches = parent.ChooseOnePlayables;
@@ -2305,7 +2307,7 @@ public sealed class FairBotState
             for (var choice = player.Choice; choice != null; choice = choice.NextChoice)
             {
                 if (compactVisible || choice != player.Choice) queuedChoices.Add(choice);
-                if (choice != player.Choice) kept.UnionWith(choice.Choices);
+                if (choice != player.Choice && choice.Choices != null) kept.UnionWith(choice.Choices);
             }
         // Keep only public memberships; private parents' option topology and retired attachments disappear.
         var slots = hidden.Where(c => c.Zone == c.Controller.HandZone || c.Zone == c.Controller.DeckZone
@@ -2377,7 +2379,8 @@ public sealed class FairBotState
         foreach (var choice in queuedChoices)
         {
             if (compactVisible && ids.TryGetValue(choice.SourceId, out int mappedSource)) choice.SourceId = mappedSource;
-            choice.Choices = choice.Choices.Select(id => ids.TryGetValue(id, out int mapped) ? mapped : id).ToList();
+            if (choice.Choices != null)
+                choice.Choices = choice.Choices.Select(id => ids.TryGetValue(id, out int mapped) ? mapped : id).ToList();
         }
         foreach (var frame in assembleFrames)
             foreach (var field in assembleBodyFields)
@@ -2807,8 +2810,11 @@ public sealed class FairBotState
     private static bool HasBoundaryState(IEntity entity) =>
         (entity.AppliedEnchantments?.Count ?? 0) != 0
         // Custom rule state lives in tags; unfamiliar state is never certified quiet.
-        // Starting deck eligibility is immutable across turn boundaries.
-        || entity.NativeTags.Any(t => t.Value != 0 && (int)t.Key >= 30000 && t.Key != EngineController.SingletonOverride)
+        // Starting deck eligibility is immutable across turn boundaries; per-turn hero attack counters reset in MainReady.
+        || entity.NativeTags.Any(t => t.Value != 0 && (int)t.Key >= 30000
+            && t.Key != EngineController.SingletonOverride
+            && t.Key != SabberStoneCore.Actions.CombatRules.MinionOnlyExtraAttacksThisTurn
+            && t.Key != SabberStoneCore.Actions.CombatRules.EnemyHeroAttacksThisTurn)
         || entity[SabberStoneCore.Actions.TemporaryRules.Temporary] != 0;
     private int ExpiringAttack(Character character) => (int)Math.Min(character.AttackDamage, Math.Max(0, ExpiringAttack(character.Id)));
 #endif

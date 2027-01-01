@@ -32,6 +32,7 @@ namespace UnityEngine
         internal override bool Gone => !ReferenceEquals(gameObject, null) && gameObject.Gone;
         public Transform transform => gameObject.transform;
         public T[] GetComponentsInChildren<T>(bool inactive = false) where T : Component => gameObject.GetComponentsInChildren<T>(inactive);
+        public void GetComponentsInChildren<T>(bool inactive, List<T> results) where T : Component { results.Clear(); results.AddRange(gameObject.GetComponentsInChildren<T>(inactive)); }
         public Component[] GetComponentsInChildren(Type type, bool inactive = false) => gameObject.All().SelectMany(g => g.Components).Where(type.IsInstanceOfType).ToArray();
         public Component GetComponentInParent(Type type)
         {
@@ -64,6 +65,7 @@ namespace UnityEngine
     {
         public Transform parent; public Vector3 localPosition;
         public string name => gameObject.name;
+        public int childCount => gameObject.Children.Count;
         public Vector3 position => parent == null ? localPosition : parent.position + localPosition;
         public Transform Find(string name) => gameObject.Children.FirstOrDefault(g => g.name == name)?.transform;
         public bool IsChildOf(Transform root) { for (var node = this; node != null; node = node.parent) if (node == root) return true; return false; }

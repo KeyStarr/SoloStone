@@ -15,6 +15,7 @@ internal static partial class Program
     {
         SandboxStageSuppressesPlayerTimer();
         SandboxStageOmitsZeroSpellPowerOnReset();
+        SandboxStageAppliesLoadoutAndScriptData();
         using var fixture = new LikeMatchFixture(begin: true, PetFamilyWithNative(4));
         var packets = new Capture();
         var recorder = new DecisionKinds();
@@ -326,5 +327,67 @@ internal static partial class Program
         Check(!match.SnapshotVisibleTransportTags(drawn).ContainsKey((int)GameTag.SPELLPOWER),
             "post-reset drawn minion omits zero SPELLPOWER in visible transport snapshot");
         Console.WriteLine("PASS sandbox SPELLPOWER reset: omits zero SPELLPOWER, preserves nonzero, and stays clean after Trade draw");
+    }
+
+    private static void SandboxStageAppliesLoadoutAndScriptData()
+    {
+        var packets = new Capture();
+        var match = new NativeMatch(packets.Send, "mage", "showcase-demon-hunter-outcast", 7) {
+            StartingPlayer = 1, SynchronousNpc = true
+        };
+        match.Start();
+        match.SendChoices(packets.Last<EntityChoices>(17).Id, new List<int>());
+        const string stage = "humanLoadout=PVPDR_SCH_Passive09\nhumanHandClear=1\nhumanHand=PVPDR_SCH_Active26\nhumanScriptData=PVPDR_SCH_Active26:5\nhumanMana=10";
+        var parsed = DebugScenario.ParseSandboxStage(stage, match.FirstPlayer);
+        Check(parsed.Canonical().Contains("humanLoadout=PVPDR_SCH_Passive09", StringComparison.Ordinal)
+            && parsed.Canonical().Contains("humanScriptData=PVPDR_SCH_Active26:5", StringComparison.Ordinal),
+            "sandbox-stage canonical text round-trips humanLoadout and humanScriptData");
+        match.SandboxStage(parsed, () => { });
+        Check(match.Game.Player1[GameTag.SPELLPOWER] >= 1,
+            "humanLoadout passive PVPDR_SCH_Passive09 grants Spell Damage +1 after sandbox-stage");
+        var sidekick = match.Game.Player1.HandZone.Single(c => c.Card.Id == "PVPDR_SCH_Active26");
+        Check(sidekick[GameTag.TAG_SCRIPT_DATA_NUM_1] == 5,
+            "humanScriptData stamps TAG_SCRIPT_DATA_NUM_1=5 on staged PVPDR_SCH_Active26");
+
+        // Consecutive stages with varying loadout sizes must reserve fresh IDs BEFORE StartGame allocates loadouts/Coin.
+        match.SandboxStage(DebugScenario.Parse("humanHandClear=1\nhumanBoard=CS2_182,CS2_182\nhumanMana=10"), () => { });
+        var stage1MinionIds = match.Game.Player1.BoardZone.Select(c => c.Id).ToHashSet();
+        int stage1Max = match.Game.IdEntityDic.Max(p => p.Key);
+        Check(stage1MinionIds.Count == 2, "stage 1 created two board minions");
+
+        int cursor2 = packets.WirePackets.Count;
+        match.SandboxStage(DebugScenario.Parse("humanLoadout=PVPDR_SCH_Passive09\nhumanHandClear=1\nhumanBoard=CS2_172\nhumanMana=10"), () => { });
+        var stage2LoadoutIds = match.Game.IdEntityDic.Values
+            .Where(e => e.Card?.Id == "PVPDR_SCH_Passive09").Select(e => e.Id).ToArray();
+        var stage2MinionIds = match.Game.Player1.BoardZone.Select(c => c.Id).ToHashSet();
+        int stage2Max = match.Game.IdEntityDic.Max(p => p.Key);
+        var reset2 = packets.HistorySnapshots(cursor2).SelectMany(h => h.List).ToArray();
+        int resetAt2 = Array.FindIndex(reset2, row => row.HasResetGame);
+        Check(resetAt2 >= 0 && stage1MinionIds.SetEquals(reset2.Take(resetAt2)
+            .Where(row => row.HasTagChange && stage1MinionIds.Contains(row.TagChange.Entity)
+                && row.TagChange.Tag == (int)GameTag.ZONE && row.TagChange.Value == (int)SabberStoneCore.Enums.Zone.REMOVEDFROMGAME)
+            .Select(row => row.TagChange.Entity)), "stage 2 retires both stage 1 minions before RESET_GAME");
+        Check(stage2LoadoutIds.Length > 0 && stage2LoadoutIds.All(id => id > stage1Max)
+            && stage2MinionIds.All(id => id > stage1Max)
+            && stage1MinionIds.All(id => !match.Game.IdEntityDic.ContainsKey(id)),
+            "stage 2 loadout and minion IDs start above stage 1 max with zero ID reuse");
+
+        int cursor3 = packets.WirePackets.Count;
+        match.SandboxStage(DebugScenario.Parse("humanLoadout=PVPDR_SCH_Passive05,PVPDR_SCH_Passive14\nhumanHandClear=1\nhumanBoard=CS2_231\nhumanMana=10"), () => { });
+        var stage3LoadoutIds = match.Game.IdEntityDic.Values
+            .Where(e => e.Card?.Id == "PVPDR_SCH_Passive05" || e.Card?.Id == "PVPDR_SCH_Passive14").Select(e => e.Id).ToArray();
+        var stage3MinionIds = match.Game.Player1.BoardZone.Select(c => c.Id).ToHashSet();
+        var reset3 = packets.HistorySnapshots(cursor3).SelectMany(h => h.List).ToArray();
+        int resetAt3 = Array.FindIndex(reset3, row => row.HasResetGame);
+        Check(resetAt3 >= 0 && stage2MinionIds.SetEquals(reset3.Take(resetAt3)
+            .Where(row => row.HasTagChange && stage2MinionIds.Contains(row.TagChange.Entity)
+                && row.TagChange.Tag == (int)GameTag.ZONE && row.TagChange.Value == (int)SabberStoneCore.Enums.Zone.REMOVEDFROMGAME)
+            .Select(row => row.TagChange.Entity)), "stage 3 retires stage 2 minion before RESET_GAME");
+        Check(stage3LoadoutIds.Length >= 2 && stage3LoadoutIds.All(id => id > stage2Max)
+            && stage3MinionIds.All(id => id > stage2Max)
+            && stage2MinionIds.All(id => !match.Game.IdEntityDic.ContainsKey(id))
+            && stage2LoadoutIds.All(id => !match.Game.IdEntityDic.ContainsKey(id)),
+            "stage 3 loadouts and minion IDs start above stage 2 max with zero ID reuse");
+        Console.WriteLine("PASS sandbox loadout + scriptData: passive aura, ScriptDataNum1, and consecutive loadout ID reservation apply cleanly");
     }
 }

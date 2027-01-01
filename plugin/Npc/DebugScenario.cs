@@ -99,7 +99,7 @@ public sealed class DebugScenario
         LastOutcome = new Outcome { Status = status, Detail = detail, RunId = runId };
     private static readonly string[] Keys = { "npcDeckTop", "humanDeckTop", "humanStartOfGame", "npcStartOfGame", "humanOpeningHand", "npcOpeningHand", "npcHand", "npcPlayNext", "humanHand", "npcBoard", "humanBoard", "npcBoardStats", "humanBoardStats", "humanHeroDamage", "humanBoardDamage", "humanHeroPower", "npcSummonStats", "humanHandMods", "humanHandHealth", "humanHandHealthWing", "humanHandClear", "humanManaRaw", "npcManaRaw", "npcMana", "humanMana", "humanCorpses", "npcCorpses", "humanSkin", "npcSkin", "heroAttack", "heroPower", "heroPowerUpgrade", "attackSecret", "attackArmor", "attackWeapon", "attackLethal", "humanSeat", "overdraw", "npcPet", "npcHero", "npcDeck", "missionId", "hotSeat", "runId",
 #if !SOLOSTONE_RELEASE
-        "npcHandMods", "sandboxLaunchId",
+        "npcHandMods", "sandboxLaunchId", "humanLoadout", "npcLoadout", "humanScriptData", "npcScriptData",
 #endif
     };
 
@@ -207,6 +207,10 @@ public sealed class DebugScenario
     public IReadOnlyList<HandMod> HumanHandMods { get; private set; } = new HandMod[0];
 #if !SOLOSTONE_RELEASE
     public IReadOnlyList<HandMod> NpcHandMods { get; private set; } = new HandMod[0];
+    public IReadOnlyList<string> HumanLoadout { get; private set; } = new string[0];
+    public IReadOnlyList<string> NpcLoadout { get; private set; } = new string[0];
+    public IReadOnlyDictionary<string, int> HumanScriptData { get; private set; }
+    public IReadOnlyDictionary<string, int> NpcScriptData { get; private set; }
 #endif
     public IReadOnlyList<string> HumanHandHealth { get; private set; } = new string[0];
     public IReadOnlyList<string> HumanHandHealthWing { get; private set; } = new string[0];
@@ -334,6 +338,10 @@ public sealed class DebugScenario
 #if !SOLOSTONE_RELEASE
             SandboxLaunchId = sandboxLaunchId,
             NpcHandMods = HandMods(values, "npcHandMods", npcHand, known),
+            HumanLoadout = LoadoutCards(values, "humanLoadout", known),
+            NpcLoadout = LoadoutCards(values, "npcLoadout", known),
+            HumanScriptData = ScriptDataMap(values, "humanScriptData", known),
+            NpcScriptData = ScriptDataMap(values, "npcScriptData", known),
 #endif
             HumanHandHealth = handHealth, HumanHandHealthWing = handHealthWing,
             HumanHandClear = Number(values, "humanHandClear", 0, 1) == 1,
@@ -348,6 +356,52 @@ public sealed class DebugScenario
     }
 
     // A HERO_POWER card id from the card db (hero cards and base heroes are not hero powers).
+#if !SOLOSTONE_RELEASE
+    private static IReadOnlyList<string> LoadoutCards(Dictionary<string, string> values, string key, Func<string, bool> known)
+    {
+        if (!values.TryGetValue(key, out string text)) return new string[0];
+        var ids = text.Split(',').Select(id => id.Trim()).ToArray();
+        if (ids.Length == 0 || ids.Length > 6) throw new ArgumentException(key + ": give 1..6 card ids.");
+        foreach (string id in ids)
+        {
+            if (id.Length == 0 || id.Length > 64 || id.Any(c => !(char.IsLetterOrDigit(c) || c == '_' || c == '-')))
+                throw new ArgumentException(key + " has an invalid card id: '" + id + "'");
+            SabberStoneCore.Model.Card card;
+            try { card = EngineCards.FromId(id); }
+            catch (KeyNotFoundException) { card = null; }
+            if (card == null) throw new ArgumentException(key + ": unknown card id " + id);
+            if (known != null && !known(id)) throw new ArgumentException(key + ": " + id + " has no native client definition.");
+        }
+        return ids;
+    }
+
+    private static IReadOnlyDictionary<string, int> ScriptDataMap(Dictionary<string, string> values, string key, Func<string, bool> known)
+    {
+        if (!values.TryGetValue(key, out string text)) return null;
+        var map = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (string entry in text.Split(','))
+        {
+            string trimmed = entry.Trim();
+            int colon = trimmed.IndexOf(':');
+            if (colon <= 0 || colon == trimmed.Length - 1)
+                throw new ArgumentException(key + ": expected CARDID:N entries (got '" + trimmed + "').");
+            string id = trimmed.Substring(0, colon).Trim();
+            string numText = trimmed.Substring(colon + 1).Trim();
+            if (id.Length == 0 || id.Length > 64 || id.Any(c => !(char.IsLetterOrDigit(c) || c == '_' || c == '-')))
+                throw new ArgumentException(key + " has an invalid card id: '" + id + "'");
+            if (!int.TryParse(numText, NumberStyles.None, CultureInfo.InvariantCulture, out int num) || num > 999)
+                throw new ArgumentException(key + ": value must be 0..999 (got '" + numText + "').");
+            SabberStoneCore.Model.Card card;
+            try { card = EngineCards.FromId(id); }
+            catch (KeyNotFoundException) { card = null; }
+            if (card == null) throw new ArgumentException(key + ": unknown card id " + id);
+            if (known != null && !known(id)) throw new ArgumentException(key + ": " + id + " has no native client definition.");
+            map[id] = num;
+        }
+        return map.Count == 0 ? null : map;
+    }
+#endif
+
     private static string HeroPowerCard(Dictionary<string, string> values, string key, Func<string, bool> known)
     {
         if (!values.TryGetValue(key, out string id)) return null;
@@ -361,7 +415,12 @@ public sealed class DebugScenario
         // Numeric set ids from the card db export (the engine's CardSet enum lacks Tutorial and Mercenaries): MISSIONS 5, TB 18,
         // MERCENARIES (LETTUCE) 1586, BATTLEGROUNDS 1453, TUTORIAL 1904. The export has no Mercenaries hero power; the id stays for builds that do.
         int set = (int)card.Set;
-        if (set == 5 || set == 18 || set == 1453 || set == 1586 || set == 1904)
+#if !SOLOSTONE_RELEASE
+        bool duelsPower = set == 18 && id.StartsWith("PVPDR_", StringComparison.Ordinal) && card.Implemented;
+#else
+        bool duelsPower = false;
+#endif
+        if (!duelsPower && (set == 5 || set == 18 || set == 1453 || set == 1586 || set == 1904))
             throw new ArgumentException(key + ": " + id + " is a hero power of set " + set + " (Battlegrounds, Mercenaries, Tavern Brawl, tutorial or mission), not a constructed one.");
         if (known != null && !known(id)) throw new ArgumentException(key + ": " + id + " has no native client definition.");
         return id;
@@ -576,6 +635,12 @@ public sealed class DebugScenario
         if (HumanHandMods.Count > 0) lines.Add("humanHandMods=" + string.Join(",", HumanHandMods));
 #if !SOLOSTONE_RELEASE
         if (NpcHandMods.Count > 0) lines.Add("npcHandMods=" + string.Join(",", NpcHandMods));
+        Add("humanLoadout", HumanLoadout);
+        Add("npcLoadout", NpcLoadout);
+        if (HumanScriptData != null && HumanScriptData.Count > 0)
+            lines.Add("humanScriptData=" + string.Join(",", HumanScriptData.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + ":" + p.Value.ToString(CultureInfo.InvariantCulture))));
+        if (NpcScriptData != null && NpcScriptData.Count > 0)
+            lines.Add("npcScriptData=" + string.Join(",", NpcScriptData.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + ":" + p.Value.ToString(CultureInfo.InvariantCulture))));
 #endif
         Add("humanHandHealth", HumanHandHealth); Add("humanHandHealthWing", HumanHandHealthWing);
         if (HumanHandClear) lines.Add("humanHandClear=1");
@@ -697,6 +762,17 @@ public sealed class DebugScenario
         if (FirstPlayer.HasValue || NpcPet != null || Encounter != null || HumanSkin != null || NpcSkin != null
             || BoundRunId != null || SandboxLaunchId != null || HumanStartOfGame.Count != 0 || NpcStartOfGame.Count != 0)
             throw new InvalidOperationException("Launch-only scenario settings cannot be used with sandbox-stage.");
+    }
+
+    internal void ApplySandboxConfig(SabberStoneCore.Config.GameConfig config, int entityIdFloor = 0)
+    {
+        if (config == null) return;
+        if (HumanLoadout.Count > 0) config.Player1Loadout = HumanLoadout.ToArray();
+        if (NpcLoadout.Count > 0) config.Player2Loadout = NpcLoadout.ToArray();
+        if (HumanScriptData != null && HumanScriptData.Count > 0) config.Player1ScriptDataNum1 = HumanScriptData.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        if (NpcScriptData != null && NpcScriptData.Count > 0) config.Player2ScriptDataNum1 = NpcScriptData.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        if (entityIdFloor > 0 && (config.Player1Loadout?.Count > 0 || config.Player2Loadout?.Count > 0))
+            config.RunSetupEntityIdFloor = entityIdFloor;
     }
 
     internal string PrepareSandboxStage(EngineGame game, int entityIdFloor = 0)

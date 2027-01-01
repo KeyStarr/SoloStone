@@ -135,7 +135,7 @@ namespace SabberStoneCore.CardSets
 				InfoCardId = "FP1_020e",
 				Trigger = new Trigger(TriggerType.DEATH)
 				{
-					TriggerSource = TriggerSource.FRIENDLY,
+					TriggerSource = TriggerSource.MINIONS,
 					SingleTask = ComplexTask.Create(
 						new ConditionTask(EntityType.SOURCE, SelfCondition.IsBoardCount(0)),
 						new FlagTask(false, ComplexTask.Secret(

@@ -291,6 +291,10 @@ namespace SabberStoneCore.Config
 		[field: NonSerialized]
 		public IReadOnlyList<string> Player2Loadout { get; set; }
 
+		/// <summary>Optional floor applied before StartGame allocates loadout/run-setup entities (used by lab sandbox-stage).</summary>
+		[field: NonSerialized]
+		public int RunSetupEntityIdFloor { get; set; }
+
 		/// <summary>Per-match TAG_SCRIPT_DATA_NUM_1 values stamped on matching cards created for Player 1 (e.g. Duels
 		/// "(Improves during run)" Signature Treasures). Carried through Game clones.</summary>
 		[field: NonSerialized]

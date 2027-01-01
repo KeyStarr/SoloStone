@@ -11,8 +11,10 @@ internal static class NativeSpellStartupGuard
 {
     private static readonly HashSet<PowerTaskList> recovering = new HashSet<PowerTaskList>();
     private static MethodInfo finishController, isCardBusy, moveNext, spellForceDeactivate;
+    private static MethodInfo attackStartBirthFallback;
     private static FieldInfo cardEffectSpell, spellTaskList, spellActiveStateType;
-    private static int actionSpellState;
+    private static FieldInfo attackSourceSpell, attackBirthFallbackCoroutine, actorAttackWaitingToAct;
+    private static int actionSpellState, birthSpellState;
     private static ManualLogSource log;
 
     internal static void Initialize(Harmony harmony, ManualLogSource logger)
@@ -58,6 +60,81 @@ internal static class NativeSpellStartupGuard
             harmony.Patch(initTrigger, prefix: new HarmonyMethod(typeof(NativeSpellStartupGuard), nameof(BeforeInitTriggerSpell)));
         }
         catch (Exception error) { log?.LogWarning("TRIGGER_SPELL_REUSE_GUARD_INSTALL_FAILED " + error); }
+
+        try
+        {
+            var attackProcess = AccessTools.DeclaredMethod(typeof(AttackSpellController), "OnProcessTaskList", Type.EmptyTypes);
+            attackStartBirthFallback = AccessTools.DeclaredMethod(typeof(AttackSpellController), "StartBirthFallback", Type.EmptyTypes);
+            var waitBirthFallback = AccessTools.DeclaredMethod(typeof(AttackSpellController), "WaitToForceBirthToIdle", Type.EmptyTypes);
+            attackSourceSpell = AccessTools.Field(typeof(AttackSpellController), "m_sourceAttackSpell");
+            attackBirthFallbackCoroutine = AccessTools.Field(typeof(AttackSpellController), "m_birthFallbackCoroutine");
+            spellActiveStateType ??= AccessTools.Field(typeof(Spell), "m_activeStateType");
+            actorAttackWaitingToAct = AccessTools.Field(typeof(ActorAttackSpell), "m_waitingToAct");
+            if (attackProcess == null) throw new MissingMethodException(typeof(AttackSpellController).Name, "OnProcessTaskList");
+            if (attackStartBirthFallback == null) throw new MissingMethodException(typeof(AttackSpellController).Name, "StartBirthFallback");
+            if (waitBirthFallback == null) throw new MissingMethodException(typeof(AttackSpellController).Name, "WaitToForceBirthToIdle");
+            if (attackSourceSpell == null) throw new MissingFieldException(typeof(AttackSpellController).Name, "m_sourceAttackSpell");
+            if (attackBirthFallbackCoroutine == null) throw new MissingFieldException(typeof(AttackSpellController).Name, "m_birthFallbackCoroutine");
+            if (spellActiveStateType == null) throw new MissingFieldException(typeof(Spell).Name, "m_activeStateType");
+            if (!spellActiveStateType.FieldType.IsEnum)
+                throw new InvalidOperationException("Spell.m_activeStateType is not an enum.");
+            birthSpellState = Convert.ToInt32(Enum.Parse(spellActiveStateType.FieldType, "BIRTH", ignoreCase: true),
+                CultureInfo.InvariantCulture);
+            if (actorAttackWaitingToAct == null) throw new MissingFieldException(typeof(ActorAttackSpell).Name, "m_waitingToAct");
+            harmony.Patch(attackProcess, postfix: new HarmonyMethod(typeof(NativeSpellStartupGuard), nameof(AfterAttackProcessTaskList)));
+            harmony.Patch(waitBirthFallback, postfix: new HarmonyMethod(typeof(NativeSpellStartupGuard), nameof(AfterAttackWaitBirthFallback)));
+        }
+        catch (Exception error) { log?.LogWarning("ATTACK_BIRTH_FALLBACK_GUARD_INSTALL_FAILED " + error); }
+    }
+
+    // Client bug (#742): for a friendly attacker whose FRIENDLY_ATTACK spell already entered BIRTH on pickup,
+    // AttackSpellController.OnProcessTaskList skips both ActivateState(BIRTH) and StartBirthFallback().
+    // If the BIRTH animation's end event is lost, the controller waits forever in BIRTH.
+    // Arm the native 1s StartBirthFallback() on that path too; normal attacks leave BIRTH in ~0.5s and cancel it.
+    private static void AfterAttackProcessTaskList(AttackSpellController __instance)
+    {
+        if (!ClientBridge.OwnsLiveMatch || __instance == null || !__instance.IsProcessingTaskList()) return;
+        if (attackBirthFallbackCoroutine.GetValue(__instance) != null) return;
+        var spell = attackSourceSpell.GetValue(__instance);
+        if (spell == null || spell.Equals(null)) return;
+        object state = spellActiveStateType.GetValue(spell);
+        if (state == null || Convert.ToInt32(state, CultureInfo.InvariantCulture) != birthSpellState) return;
+        attackStartBirthFallback.Invoke(__instance, null);
+    }
+
+    // When WaitToForceBirthToIdle wakes after 1s and the spell is still stuck in BIRTH, the lost BIRTH
+    // animation never called ActorAttackSpell.StopWaitingToAct(). Clear m_waitingToAct right before the
+    // native fallback forces IDLE -> ACTION so WaitThenDoAction does not stall forever in ACTION.
+    private static void AfterAttackWaitBirthFallback(AttackSpellController __instance, ref IEnumerator __result)
+    {
+        if (!ClientBridge.OwnsLiveMatch || __result == null || __instance == null) return;
+        __result = RunAttackBirthFallback(__result, __instance);
+    }
+
+    private static IEnumerator RunAttackBirthFallback(IEnumerator native, AttackSpellController controller)
+    {
+        try
+        {
+            while (native.MoveNext())
+            {
+                yield return native.Current;
+                if (!ClientBridge.OwnsLiveMatch || controller == null) continue;
+                var spell = attackSourceSpell.GetValue(controller);
+                if (spell == null || spell.Equals(null)) continue;
+                object state = spellActiveStateType.GetValue(spell);
+                if (state == null || Convert.ToInt32(state, CultureInfo.InvariantCulture) != birthSpellState) continue;
+                bool clearedWaiting = false;
+                if (spell is ActorAttackSpell && Equals(actorAttackWaitingToAct.GetValue(spell), true))
+                {
+                    actorAttackWaitingToAct.SetValue(spell, false);
+                    clearedWaiting = true;
+                }
+                log?.LogWarning("ATTACK_BIRTH_FALLBACK_FIRED card=" + (controller.GetSource()?.GetEntity()?.GetName() ?? "?")
+                    + " task=" + (controller.GetPowerTaskList()?.GetId().ToString() ?? "?")
+                    + " clearedWaitingToAct=" + clearedWaiting);
+            }
+        }
+        finally { (native as IDisposable)?.Dispose(); }
     }
 
     // A cached CardEffect.m_spell left in ACTION (e.g. rapid triggers firing on the same hand card)

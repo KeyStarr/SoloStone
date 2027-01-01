@@ -29,9 +29,48 @@ internal static class B15CombatContextNativeProof
             Check(!f.Match.SnapshotVisibleTransportTags(source).Any(t=>DeathContextRules.IsInternalTag((GameTag)t.Key)),"death tags filtered from snapshots");
             Check(!f.Entries.Any(e=>e.HasTagChange && DeathContextRules.IsInternalTag((GameTag)e.TagChange.Tag)),"death tags filtered from deltas");
             var toreth=f.Summon("EDR_258",owner); var shield=f.Summon("CS2_182",owner); shield.HasDivineShield=true;
+            f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
             shield.TakeDamage(owner.Opponent.Hero,1); f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
-            Check(shield[DeathContextRules.ShieldHits]==1 && !f.Match.SnapshotVisibleTransportTags(shield).Any(t=>DeathContextRules.IsInternalTag((GameTag)t.Key)),
+            var snap1=f.Match.SnapshotVisibleTransportTags(shield);
+            Check(shield[DeathContextRules.ShieldHits]==1 && !snap1.Any(t=>DeathContextRules.IsInternalTag((GameTag)t.Key)),
                 "live partially spent Shield never exposes private hit counter");
+            Check(snap1[(int)GameTag.DIVINE_SHIELD]==3 && snap1[(int)DeathContextRules.DivineShieldDamage]==1,
+                "Toreth hit 1 projects DIVINE_SHIELD=3 and DIVINE_SHIELD_DAMAGE=1");
+            shield.TakeDamage(owner.Opponent.Hero,1); f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
+            var snap2=f.Match.SnapshotVisibleTransportTags(shield);
+            Check(snap2[(int)GameTag.DIVINE_SHIELD]==3 && snap2[(int)DeathContextRules.DivineShieldDamage]==2,
+                "Toreth hit 2 projects DIVINE_SHIELD=3 and DIVINE_SHIELD_DAMAGE=2");
+            int breakCursor=f.Entries.Count();
+            shield.TakeDamage(owner.Opponent.Hero,1); f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
+            var breakTags=f.Entries.Skip(breakCursor).Where(e=>e.HasTagChange && e.TagChange.Entity==shield.Id).Select(e=>(e.TagChange.Tag,e.TagChange.Value)).ToArray();
+            int dmg3=Array.FindIndex(breakTags,t=>t.Tag==(int)DeathContextRules.DivineShieldDamage && t.Value==3);
+            int ds0=Array.FindIndex(breakTags,t=>t.Tag==(int)GameTag.DIVINE_SHIELD && t.Value==0);
+            Check(dmg3>=0 && ds0>dmg3,"Toreth hit 3 emits DIVINE_SHIELD_DAMAGE=3 before DIVINE_SHIELD=0");
+            var snap3=f.Match.SnapshotVisibleTransportTags(shield);
+            Check(snap3[(int)GameTag.DIVINE_SHIELD]==0 && snap3[(int)DeathContextRules.DivineShieldDamage]==0,
+                "Toreth break resets snapshot DIVINE_SHIELD and DIVINE_SHIELD_DAMAGE to 0");
+            // Unchanged empowered shield must emit zero DIVINE_SHIELD updates on subsequent refreshes.
+            var intact=f.Summon("CS2_182",owner); intact.HasDivineShield=true;
+            f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
+            int refreshCursor=f.Entries.Count();
+            f.Flush();
+            var redundantDs=f.Entries.Skip(refreshCursor).Where(e=>e.HasTagChange && e.TagChange.Entity==intact.Id && e.TagChange.Tag==(int)GameTag.DIVINE_SHIELD).ToArray();
+            Check(redundantDs.Length==0,"unchanged empowered shield emits no redundant DIVINE_SHIELD updates on refresh");
+            // Same-packet summon and hit must publish DIVINE_SHIELD=3 before DIVINE_SHIELD_DAMAGE=1.
+            int samePacketCursor=f.Entries.Count();
+            var sniped=f.Summon("CS2_182",owner); sniped.HasDivineShield=true;
+            sniped.TakeDamage(owner.Opponent.Hero,1); f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
+            var snipedTags=f.Entries.Skip(samePacketCursor).Where(e=>e.HasTagChange && e.TagChange.Entity==sniped.Id).Select(e=>(e.TagChange.Tag,e.TagChange.Value)).ToArray();
+            int ds3=Array.FindIndex(snipedTags,t=>t.Tag==(int)GameTag.DIVINE_SHIELD && t.Value==3);
+            int dmg1=Array.FindIndex(snipedTags,t=>t.Tag==(int)DeathContextRules.DivineShieldDamage && t.Value==1);
+            Check(ds3>=0 && dmg1>ds3,"same-packet summon+hit emits DIVINE_SHIELD=3 before DIVINE_SHIELD_DAMAGE=1");
+            // Removing Toreth reverts a surviving empowered shield back to DIVINE_SHIELD=1 and damage 0.
+            shield.HasDivineShield=true; f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
+            shield.TakeDamage(owner.Opponent.Hero,1); f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
+            toreth.ToBeDestroyed=true; f.Game.DeathProcessingAndAuraUpdate(); f.Flush();
+            var reverted=f.Match.SnapshotVisibleTransportTags(shield);
+            Check(reverted[(int)GameTag.DIVINE_SHIELD]==1 && reverted[(int)DeathContextRules.DivineShieldDamage]==0,
+                "removing Toreth reverts surviving shield to DIVINE_SHIELD=1 and DIVINE_SHIELD_DAMAGE=0");
             var ursoc=f.Summon("EDR_819",owner); var victim=f.Summon("CS2_231",owner.Opponent);
             new AttackTask(EntityType.SOURCE,EntityType.TARGET).Process(f.Game,owner,ursoc,victim,new TaskStack());
             f.Game.DeathProcessingAndAuraUpdate(); f.Flush();

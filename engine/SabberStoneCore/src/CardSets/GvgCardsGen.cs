@@ -686,7 +686,7 @@ namespace SabberStoneCore.CardSets
 				Trigger = new Trigger(TriggerType.DEATH)
 				{
 					TriggerActivation = TriggerActivation.HAND,
-					TriggerSource = TriggerSource.FRIENDLY,
+					TriggerSource = TriggerSource.MINIONS,
 					SingleTask = new AddEnchantmentTask("GVG_063a", EntityType.SOURCE)
 				}
 			}));
@@ -1151,7 +1151,9 @@ namespace SabberStoneCore.CardSets
 			// --------------------------------------------------------
 			cards.Add("GVG_024", new CardDef(new Power
 			{
-				Aura = new AdaptiveEffect(GameTag.ATK, EffectOperator.ADD, p => p.Controller.BoardZone.AnyInteractable(m => m.IsRace(Race.MECHANICAL)) ? 2 : 0)
+				Aura = new AdaptiveEffect(GameTag.ATK, EffectOperator.ADD,
+					p => p.Controller.BoardZone.AnyInteractable(m => m.IsRace(Race.MECHANICAL)) ? 2 : 0,
+					applyAttackToWeapon: true)
 			}));
 
 		}
@@ -2441,7 +2443,7 @@ namespace SabberStoneCore.CardSets
 			{
 				Trigger = new Trigger(TriggerType.DEATH)
 				{
-					TriggerSource = TriggerSource.ENEMY,
+					TriggerSource = TriggerSource.OP_MINIONS,
 					SingleTask = new SummonTask("EX1_029")
 				}
 			}));

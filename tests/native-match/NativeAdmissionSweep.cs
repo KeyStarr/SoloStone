@@ -36,6 +36,7 @@ internal static partial class Program
         if ((onlyCard == null || onlyCard == "VAN_EX1_323") && LocalDecks.ClassicStarters.Count != 0)
             ClassicJaraxxusHistory(admission: true);
         RunTreasureAdmission(onlyCard);
+        DuelsAdmissionHistory(onlyCard);
         WildTouristsAdmission(onlyCard);
         if (onlyCard == null) TombsChapterAdmission();
         FinishAdmissionSweep();

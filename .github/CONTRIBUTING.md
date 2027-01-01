@@ -19,8 +19,12 @@ Security problems go to [SECURITY.md](SECURITY.md), not here.
 
 ## Pull requests
 
-1. Fork the repository and branch from `main` (`feature/<name>` or `fix/<name>`; see [docs/GIT.md](../docs/GIT.md)).
-2. Make one change per pull request. Say what it fixes or adds and why.
+1. Sync your fork with the latest `main` before starting new work, and branch from it (`feature/<name>` or `fix/<name>`;
+   see [docs/GIT.md](../docs/GIT.md)). If you plan a larger batch of changes, check in on Discord (`#dev-chat`) first
+   so work isn't duplicated.
+2. Make one change per pull request. Say what it fixes or adds and why. Do not run unattended automated scripts or
+   agents that open batches of pull requests; non-collaborator accounts are automatically capped at 8 unmerged pull
+   requests created per 24 hours (merged PRs do not count).
 3. Run the tests that cover your change: `python3 tests/run.py` ([docs/TESTING.md](../docs/TESTING.md)). CI runs the
    same suites (with `--ci`), and the pull request needs them green.
 4. Check the files you changed against the public rules before you push:

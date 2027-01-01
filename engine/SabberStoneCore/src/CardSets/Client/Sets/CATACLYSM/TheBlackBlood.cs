@@ -18,7 +18,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
         {
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
-            ColossalRules.Declare(card, "CATA_300t1", "CATA_300t2", "CATA_300t3");
+            ColossalRules.DeclareLayout(card, new[] { 1, 2, 3 }, "CATA_300t1", "CATA_300t2", "CATA_300t3");
             card.Power = new Power { Trigger = new Trigger(TriggerType.HEAL) {
                 TriggerSource = TriggerSource.FRIENDLY_EVENT_SOURCE,
                 Condition = new SelfCondition(p => p.Game.CurrentEventData?.EventNumber > 0),

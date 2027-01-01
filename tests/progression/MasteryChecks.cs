@@ -31,7 +31,7 @@ internal static class MasteryChecks
     internal static void Run()
     {
         using var cosmetics = new CosmeticsFixture();
-        PaceThresholds(); Thresholds(); Eligibility(); Ownership(); Decks(); Results(); Validation();
+        PaceThresholds(); Thresholds(); WildAndClassicSignatures(); Eligibility(); Ownership(); Decks(); Results(); Validation();
         string root = Path.Combine(Path.GetTempPath(), "hs-mastery-" + Guid.NewGuid()); Directory.CreateDirectory(root);
         try { PremiumRewardChecks.Run(root); MixedPace(root); PacePersistence(root); FeatsPool(root); Persistence(root); Settlement(root); MetaSwitch(root); Achievements(root); CraftUpgrade(root); } finally { Directory.Delete(root, true); }
         Console.WriteLine("PASS card mastery: thresholds, exclusions, ownership/next tiers, deck upgrades, results, receipts, abandon, meta catch-up, class reward collision, Core achievements, replay/reload, atomic failures, legacy bytes");
@@ -77,6 +77,24 @@ internal static class MasteryChecks
         Console.WriteLine($"PERF Feats full mastery pool ({pool.Length} cards, 150 matches): {timer.Elapsed.TotalMilliseconds:F2} ms (budget 500 ms)");
         Check(timer.Elapsed.TotalMilliseconds < 500 && view.All.Count(row => row.Id.StartsWith("mastery:", StringComparison.Ordinal)) == pool.Length,
             "full-pool Feats exceeds performance budget or lost rows");
+    }
+
+    private static void WildAndClassicSignatures()
+    {
+        var targets = new[] {
+            "ULD_156", "AT_132", "FP1_030", "LOE_011", "OG_280", "CFM_020", "DAL_422", "GIL_598",
+            "CS2_012", "EX1_002", "EX1_012", "EX1_116", "EX1_169", "EX1_383", "EX1_606"
+        };
+        foreach (string id in targets) {
+            Check(LocalClassRewards.IsAvailable(id), "LocalClassRewards.IsAvailable missing " + id);
+            var tiers = LocalCardMastery.Tiers(id, 0).ToArray();
+            Check(tiers.Any(t => t.Premium == 3 && t.Threshold == 90), "Signature mastery tier missing for " + id);
+            var data = History(23, id); // 23 * 4 = 92 >= 90
+            foreach (var match in data.Matches) match.GrindTier = GrindTiers.Standard2xId;
+            Check(LocalCardMastery.Grant(data, null), "Mastery failed to grant for " + id);
+            Check(data.MasteryGrants.Any(g => g.CardId == id && g.Premium == 3 && g.Copies == LocalCrafting.Playset(id)),
+                "Signature mastery grant missing for " + id);
+        }
     }
 
     private static void PaceThresholds()

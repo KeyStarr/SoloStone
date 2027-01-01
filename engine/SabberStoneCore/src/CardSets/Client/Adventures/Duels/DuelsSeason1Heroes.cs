@@ -58,7 +58,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         if (!OutcastRules.PlayedOutcastThisTurn(c) || c.Choice != null) return;
-                        var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.SPELL && def[GameTag.SPELL_SCHOOL] == 7);
+                        var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.SPELL && def[GameTag.SPELL_SCHOOL] == 7, c);
                         var offers = DuelsCards.PickDistinct(g, pool, 3).ToArray();
                         if (offers.Length == 0) return;
                         if (Generic.CreateChoiceCards(c, s, null, ChoiceType.GENERAL, ChoiceAction.HAND, offers, null) && c.Choice != null)
@@ -244,7 +244,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (c.Hero?.HeroPower != s || c.HandZone.IsFull) return;
-                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == 2 && def.IsRace(Race.BEAST));
+                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == 2 && def.IsRace(Race.BEAST), c);
                             var picked = DuelsCards.PickOne(g, pool);
                             if (picked != null) DuelsCards.AddToHand(c, picked, s);
                         })
@@ -260,7 +260,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         int secrets = g.HistoryFacts.Query.Plays().Count(f =>
                             f.ControllerId == c.Id && f.DefinitionKnown && f.Definition.ReadDefinition().IsSecret);
-                        var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.IsRace(Race.BEAST));
+                        var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.IsRace(Race.BEAST), c);
                         for (int i = 0; i < 1 + secrets && !c.BoardZone.IsFull; i++)
                         {
                             var picked = DuelsCards.PickOne(g, pool);
@@ -603,7 +603,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                 card.Power = new Power {
                     PowerTask = new CustomTask((g, c, s, t, stack) => {
                         int count = DuelsCards.ScriptCount(s, 1);
-                        var dragons = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.IsRace(Race.DRAGON));
+                        var dragons = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.IsRace(Race.DRAGON), c);
                         for (int i = 0; i < count && !c.HandZone.IsFull; i++)
                         {
                             var picked = DuelsCards.PickOne(g, dragons);
@@ -630,7 +630,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.FRIENDLY,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (c.Hero?.HeroPower != s || c.HandZone.IsFull) return;
-                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == 1);
+                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == 1, c);
                             var picked = DuelsCards.PickOne(g, pool);
                             if (picked != null) DuelsCards.AddToHand(c, picked, s);
                         })
@@ -791,7 +791,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         int count = DuelsCards.ScriptCount(s, 1);
                         // Non-basic Totems only (the basic four are CS2_050/051/052 and NEW1_009).
                         var totems = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.IsRace(Race.TOTEM)
-                            && def.Id != "CS2_050" && def.Id != "CS2_051" && def.Id != "CS2_052" && def.Id != "NEW1_009");
+                            && def.Id != "CS2_050" && def.Id != "CS2_051" && def.Id != "CS2_052" && def.Id != "NEW1_009", c);
                         for (int i = 0; i < count && !c.HandZone.IsFull; i++)
                         {
                             var picked = DuelsCards.PickOne(g, totems);
@@ -811,7 +811,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             var played = t ?? g.CurrentEventData?.EventSource;
                             if (played == null || played.Card[GameTag.OVERLOAD] <= 0 || c.HandZone.IsFull) return;
-                            var pool = DuelsCards.RandomPool(g, def => def[GameTag.OVERLOAD] > 0);
+                            var pool = DuelsCards.RandomPool(g, def => def[GameTag.OVERLOAD] > 0, c);
                             var picked = DuelsCards.PickOne(g, pool);
                             if (picked != null) DuelsCards.AddToHand(c, picked, s);
                         })
@@ -979,9 +979,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                         TriggerSource = TriggerSource.HERO,
                         SingleTask = new CustomTask((g, c, s, t, stack) => {
                             if (s.Zone != c.BoardZone || c.BoardZone.IsFull) return;
+                            var target = g.CurrentEventData?.EventTarget as ICharacter;
                             string id = DemonCompanions[DuelsCards.Pick(g, DemonCompanions.Length)];
                             var comp = DuelsCards.Summon(c, Cards.FromId(id), s);
-                            if (comp != null && g.CurrentEventData?.EventTarget is ICharacter target && !target.IsDead)
+                            if (comp != null && target != null && !target.IsDead)
                                 Sets.Wild.BlackTemple.BlackTempleCards.ForceAttack(g, comp, target);
                         })
                     }
@@ -1043,7 +1044,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.Duels
                             if (s.Zone != c.BoardZone || c.BoardZone.IsFull) return;
                             if (!((t ?? g.CurrentEventData?.EventSource) is Spell spell)) return;
                             int cost = Math.Max(0, DuelsCards.PlayedCost(spell));
-                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == cost);
+                            var pool = DuelsCards.RandomPool(g, def => def.Type == CardType.MINION && def.Cost == cost, c);
                             for (int i = 0; i < 2 && !c.BoardZone.IsFull; i++)
                             {
                                 var picked = DuelsCards.PickOne(g, pool);

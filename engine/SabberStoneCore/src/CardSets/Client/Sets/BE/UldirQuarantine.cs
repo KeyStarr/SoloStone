@@ -1,3 +1,4 @@
+using SabberStoneCore.Actions;
 using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -26,6 +27,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                             int bits=(t.Card[GameTag.COST_BLOOD]>0?1:0)|(t.Card[GameTag.COST_FROST]>0?2:0)|(t.Card[GameTag.COST_UNHOLY]>0?4:0);
                             location.Location.Stage |= bits;
                             location.Location.ConditionLocked=location.Location.Stage!=7;
+                            LocationRules.SyncUldirPips(location);
                         }
                         location[GameTag.TAG_SCRIPT_DATA_NUM_1]=location.Location.ConditionLocked?1:0;
                         location[GameTag.EXHAUSTED]=location.Location.ConditionLocked?1:0;

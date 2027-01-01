@@ -1192,7 +1192,7 @@ namespace SabberStoneCore.CardSets.Standard
 					.SetTask(ComplexTask.Create(
 						new CopyTask(EntityType.TARGET, Zone.DECK, addToStack: true),
 						new AddEnchantmentTask("TRL_502e", EntityType.STACK)))
-					.SetSource(TriggerSource.FRIENDLY)
+					.SetSource(TriggerSource.MINIONS)
 					.GetTrigger())
 			}));
 
@@ -1784,7 +1784,8 @@ namespace SabberStoneCore.CardSets.Standard
 			cards.Add("TRL_352", new CardDef(new Power
 			{
 				Aura = new AdaptiveEffect(GameTag.ATK, EffectOperator.ADD,
-					p => p.Controller.OverloadLocked > 0 || p.Controller.OverloadOwed > 0 ? 2 : 0)
+					p => p.Controller.OverloadLocked > 0 || p.Controller.OverloadOwed > 0 ? 2 : 0,
+					applyAttackToWeapon: true)
 			}));
 
 		}
@@ -1862,7 +1863,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = TriggerLibrary.SpiritTrigger(TriggerBuilder.Type(TriggerType.DEATH)
 					.SetTask(ComplexTask.BuffRandomMinion(EntityType.HAND, "TRL_251e"))
-					.SetSource(TriggerSource.FRIENDLY)
+					.SetSource(TriggerSource.MINIONS)
 					.GetTrigger())
 			}));
 
@@ -1918,7 +1919,7 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				Trigger = TriggerBuilder.Type(TriggerType.DEATH)
 					.SetTask(new DamageTask(2, EntityType.OP_HERO))
-					.SetSource(TriggerSource.FRIENDLY)
+					.SetSource(TriggerSource.MINIONS)
 					.GetTrigger()
 			}));
 

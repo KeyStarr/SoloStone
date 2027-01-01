@@ -2033,6 +2033,7 @@ namespace SabberStoneCore.CardSets.Standard
 					.SetTask(ComplexTask.Create(
 						new CopyTask(EntityType.TARGET, Zone.PLAY, addToStack: true),
 						new AddEnchantmentTask("DAL_607e", EntityType.STACK)))
+					.SetSource(TriggerSource.FRIENDLY)
 					.SetCondition(SelfCondition.IsMinion)
 			}));
 

@@ -109,6 +109,11 @@ namespace SabberStoneCore.Actions
                 {
                     var original = (Character)source;
                     original.CopyInternalAttributes(in c);
+                    // Preserve C'Thun ritual sync counters with realized stats so hand/deck copies never double-apply (#781).
+                    if (original[CthunRules.EyestalkSyncedAtk] != 0)
+                        c[CthunRules.EyestalkSyncedAtk] = original[CthunRules.EyestalkSyncedAtk];
+                    if (original[CthunRules.EyestalkSyncedHp] != 0)
+                        c[CthunRules.EyestalkSyncedHp] = original[CthunRules.EyestalkSyncedHp];
                     if (preserveCapturedState && targetZone == Zone.SETASIDE)
                     {
                         // External SET auras supply the printed base while active.

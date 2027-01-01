@@ -12,6 +12,8 @@
 // GNU Affero General Public License for more details.
 #endregion
 using System.Collections.Generic;
+using SabberStoneCore.Actions;
+using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
@@ -35,8 +37,20 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 
 			var proxyCthun = (Minion) game.IdEntityDic[controller.ProxyCthun];
 			var minionTarget = (Minion) target;
+			(proxyCthun.OngoingEffect as OngoingEnchant)?.Update();
 
-			if (game.History)
+			int targetAtkGain = proxyCthun.AttackDamage - proxyCthun.Card.ATK;
+			int targetHpGain = proxyCthun.BaseHealth - proxyCthun.Card.Health;
+			int alreadyAtk = minionTarget[CthunRules.EyestalkSyncedAtk];
+			int alreadyHp = minionTarget[CthunRules.EyestalkSyncedHp];
+			int atkDelta = targetAtkGain - alreadyAtk;
+			int hpDelta = targetHpGain - alreadyHp;
+			bool grantTaunt = proxyCthun.HasTaunt && !minionTarget.HasTaunt;
+
+			if (atkDelta == 0 && hpDelta == 0 && !grantTaunt)
+				return TaskState.COMPLETE;
+
+			if (game.History && alreadyAtk == 0 && alreadyHp == 0)
 			{
 				if (playableSource.AppliedEnchantments == null)
 					playableSource.AppliedEnchantments = new List<Enchantment>();
@@ -55,11 +69,14 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 					}
 			}
 
-			proxyCthun.OngoingEffect?.Clone(playableSource);
+			if (playableSource.OngoingEffect == null)
+				proxyCthun.OngoingEffect?.Clone(playableSource);
 
-			minionTarget.AttackDamage = proxyCthun.AttackDamage;
-			minionTarget.BaseHealth = proxyCthun.BaseHealth;
-			minionTarget.HasTaunt = proxyCthun.HasTaunt;
+			if (atkDelta != 0) minionTarget.AttackDamage += atkDelta;
+			if (hpDelta != 0) minionTarget.BaseHealth += hpDelta;
+			if (grantTaunt) minionTarget.HasTaunt = true;
+			minionTarget[CthunRules.EyestalkSyncedAtk] = targetAtkGain;
+			minionTarget[CthunRules.EyestalkSyncedHp] = targetHpGain;
 
 			return TaskState.COMPLETE;
 		}

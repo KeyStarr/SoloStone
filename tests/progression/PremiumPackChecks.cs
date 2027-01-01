@@ -71,8 +71,8 @@ internal static class PremiumPackChecks
         DeferredPortraits();
         foreach (int count in new[] { 1, 40 }) DeferredProgression(Copy("deferred-" + count), count);
         AllCosmetics(Copy("cosmetics")); MasteryPackCopy(Copy("mastery-pack")); SignatureMeta(Copy("signature-meta"));
-        Protection(Copy("protection")); Extras(Copy("extras")); RuleOne(Copy("v1"));
-        Console.WriteLine("PASS premium packs: Golden/Signature single and 40-pack replay, exact bytes vs singles, write/flush/replace atomicity, quality provenance, versioned native deltas, exact-version deck ownership/repair, half-cost disenchant, cross-quality lifetime protection, rule-1 replay/XML, deferred settlement/load progression, portraits, cheat floors, meta switch, sellable copies do not reduce mastery");
+        Protection(Copy("protection")); Extras(Copy("extras")); RuleOne(Copy("v1")); RuleTwo(Copy("v2")); WildSignaturePack(Copy("wild-sig"));
+        Console.WriteLine("PASS premium packs: Golden/Signature single and 40-pack replay, exact bytes vs singles, write/flush/replace atomicity, quality provenance, versioned native deltas, exact-version deck ownership/repair, half-cost disenchant, cross-quality lifetime protection, rule-1/rule-2 replay/XML, Wild Signature drops, deferred settlement/load progression, portraits, cheat floors, meta switch, sellable copies do not reduce mastery");
     }
     private static void DeferredPortraits()
     {
@@ -246,7 +246,7 @@ internal static class PremiumPackChecks
             var pack = profile.BeginNativePack(FairPackRules.Standard);
             golden = pack.Cards.First(card => card.Premium == 1); signature = pack.Cards.First(card => card.Premium == 3);
             keys = NativeUIProjection.PendingReceipt(profile.PendingPacks);
-            Check(pack.PackRuleVersion == 2 && pack.Cards.All(card => card.DuplicateGold == 0), "wrong rule/duplicate gold");
+            Check(pack.PackRuleVersion == FairPackRules.RuleVersion && pack.Cards.All(card => card.DuplicateGold == 0), "wrong rule/duplicate gold");
             Check(profile.GetDraft(deckId).CardEntries.Single().Premium == 1 && profile.MissingDeckSlotCount(deckId) == 0
                 && !NativeUIProjection.ShouldRefreshPremiumDecks(profile, golden.Id, 1), "pack repairs missing Normal without a progression upgrade");
             var saved = Read(path);
@@ -370,5 +370,74 @@ internal static class PremiumPackChecks
         using var xml = new StringWriter(); new XmlSerializer(typeof(LocalPackResult)).Serialize(xml, loaded.LastPack);
         Check(!xml.ToString().Contains("<Premium>") && !xml.ToString().Contains("<Key>"), "rule 1 XML changed");
         loaded.CompleteNativePackReveal(loaded.PackSequence, loaded.LastPack.Cards.Select(card => card.Key));
+    }
+    private static void RuleTwo(string path)
+    {
+        // Rule-2 Standard receipt replays unchanged under rule 3.
+        using (var profile = new LocalProfile(path)) profile.CommitChange(next => {
+            var draw = FairPackRules.Generate(FairPackRules.Standard, 2, (ulong)next.PackSeed, 9, Before,
+                id => next.Collection.Concat(next.PremiumCollection).Where(card => card.Id == id).Sum(card => card.Acquired));
+            var pack = new LocalPackResult { PackType = FairPackRules.Standard, PackRuleVersion = 2, CountersBefore = Before.Copy(),
+                Cards = draw.CardIds.Select((id, slot) => new LocalPackCard { Id = id, Premium = draw.Premiums[slot],
+                    AcquiredBefore = next.Collection.Concat(next.PremiumCollection).Where(card => card.Id == id).Sum(card => card.Acquired) }).ToList() };
+            for (int slot = 0; slot < draw.CardIds.Count; slot++) Add(next, draw.CardIds[slot], draw.Premiums[slot], 1);
+            next.LastPack = pack; next.PackRevealPending = true; next.PackSequence++;
+            next.PackCounters.Single(row => row.PackType == FairPackRules.Standard).Counters = draw.After;
+            next.UnopenedPacks.Single(row => row.PackType == FairPackRules.Standard).Count--;
+            return true;
+        });
+        byte[] bytes = File.ReadAllBytes(path);
+        using (var loaded = new LocalProfile(path)) {
+            Check(loaded.LastPack.PackRuleVersion == 2 && loaded.LastPack.Cards.Any(card => card.Premium == 3)
+                && bytes.SequenceEqual(File.ReadAllBytes(path)), "rule 2 pending replay changed under rule 3");
+            loaded.CompleteNativePackReveal(loaded.PackSequence, loaded.LastPack.Cards.Select(card => card.Key));
+        }
+        // A rule-2 Wild receipt must reject newly added rule-3 Signature cards such as ULD_156.
+        var tampered = Read(path);
+        int poolVer = FairPackRules.CurrentWildPoolVersion;
+        var uldumPool = FairPackRules.Eligible("ULDUM", 2, poolVer);
+        var wildDraw = FairPackRules.Generate("ULDUM", 2, (ulong)tampered.PackSeed, tampered.PackSequence, new FairPackCounters(), _ => 0, poolVer);
+        tampered.PackRevealPending = false;
+        tampered.PackSequence++;
+        tampered.LastPack = new LocalPackResult {
+            PackType = "ULDUM", PackRuleVersion = 2, PoolVersion = poolVer, CountersBefore = new FairPackCounters(),
+            Cards = wildDraw.CardIds.Select((id, slot) => new LocalPackCard { Id = id, Premium = wildDraw.Premiums[slot] }).ToList()
+        };
+        tampered.LastPack.Cards[0] = new LocalPackCard { Id = "ULD_156", Premium = 3 };
+        string badV2 = path + ".bad-v2-sig"; Write(badV2, tampered);
+        Reject(() => { using var ignored = new LocalProfile(badV2); }, "rule 2 receipt must reject ULD_156 Signature");
+    }
+    private static void WildSignaturePack(string path)
+    {
+        int poolVer = FairPackRules.CurrentWildPoolVersion;
+        var uldumPool = FairPackRules.Eligible("ULDUM", 3, poolVer);
+        ulong seed = 74;
+        int hitSeq = -1;
+        for (int seq = 18; seq < 500; seq++) {
+            var draw = FairPackRules.Generate("ULDUM", 3, seed, seq, Before, id => id == "ULD_156" ? 0 : 2, poolVer);
+            if (Enumerable.Range(0, 5).Any(s => draw.CardIds[s] == "ULD_156" && draw.Premiums[s] == 3)) { hitSeq = seq; break; }
+        }
+        Check(hitSeq >= 0, "expected a deterministic ULD_156 Signature drop in ULDUM");
+        using (var profile = new LocalProfile(path)) {
+            profile.CommitChange(next => {
+                next.PackSeed = (int)seed; next.PackSequence = hitSeq;
+                var counter = next.PackCounters.SingleOrDefault(r => r.PackType == "ULDUM");
+                if (counter == null) next.PackCounters.Add(new LocalPackProgress { PackType = "ULDUM", Counters = Before.Copy() });
+                else counter.Counters = Before.Copy();
+                var packRow = next.UnopenedPacks.SingleOrDefault(r => r.PackType == "ULDUM");
+                if (packRow == null) next.UnopenedPacks.Add(new LocalPackCount { PackType = "ULDUM", Count = 1 });
+                else packRow.Count = 1;
+                foreach (var card in uldumPool.Where(c => c.Id != "ULD_156"))
+                    Add(next, card.Id, 0, LocalCrafting.Playset(card.Id));
+                return true;
+            });
+            var receipt = profile.BeginNativePack("ULDUM");
+            Check(receipt.PackRuleVersion == 3 && receipt.Cards.Any(c => c.Id == "ULD_156" && c.Premium == 3),
+                "ULDUM rule-3 pack did not roll ULD_156 Signature");
+            Check(profile.OwnedCount("ULD_156", 3) == 1, "ULD_156 Signature not owned after pack open");
+            profile.CompleteNativePackReveal(profile.PackSequence, receipt.Cards.Select(c => c.Key));
+        }
+        using (var reloaded = new LocalProfile(path))
+            Check(reloaded.OwnedCount("ULD_156", 3) == 1 && reloaded.LastPack.PackRuleVersion == 3, "ULD_156 Signature did not persist on reload");
     }
 }

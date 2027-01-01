@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using SabberStoneCore.Actions;
-using SabberStoneCore.EffectSystem;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Kettle;
@@ -23,14 +22,21 @@ namespace SabberStoneCore.CardSets.Client.Sets
                 if (g.History) g.PowerHistory.Add(new PowerHistoryMetaData {
                     Type = MetaDataType.TARGET, Info = new List<int> { s.Id }
                 });
-                var ctx = new EffectContext(g, c.Id, s.Id, stack: stack);
                 int remaining = 10;
                 while (remaining > 0 && !c.DeckZone.IsEmpty)
                 {
                     // Discount the actual draw before Shatter replaces its hand entity.
                     using var handEntry = c.HandZone.DeferCardStateEntry();
-                    var drawn = ctx.DrawEntity() as Playable;
-                    if (drawn == null || drawn.Zone != c.HandZone) continue;
+                    bool overdrawn = c.HandZone.IsFull;
+                    var drawn = Generic.Draw(c) as Playable;
+                    if (drawn == null) break;
+                    if (drawn.Zone != c.HandZone)
+                    {
+                        // Only overdrawn/burned cards spend the remaining discount budget;
+                        // successful Casts/Summoned When Drawn effects do not.
+                        if (overdrawn) remaining -= Math.Max(0, drawn.Cost);
+                        continue;
+                    }
                     g.AuraUpdate(); // New hand entries must receive cost auras before sampling the budget debit.
                     int cost = Math.Max(0, drawn.Cost);
                     CostRules.AddModifier(drawn, EffectOperator.SUB, Math.Min(cost, remaining));

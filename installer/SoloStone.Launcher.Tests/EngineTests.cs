@@ -316,7 +316,9 @@ static partial class Program
         engine.Stage(ZipOf(f,"2.0.0"),release);
         try { engine.Apply(release,false); }
         catch(SimulatedCrash) { }
-        Check(File.Exists(staleTemp) && new FileInfo(staleTemp).IsReadOnly,"the interrupted cross-volume copy left a read-only swap temp (Unix maps the attribute to a write bit)");
+        Check(File.Exists(staleTemp) && !new FileInfo(staleTemp).IsReadOnly,"stream-copy CopyFresh creates a writable swap temp without carrying the read-only attribute");
+        // Simulate a read-only leftover temp (e.g. from an older launcher or external tool); rollback must still clear and delete it.
+        File.SetAttributes(staleTemp,FileAttributes.ReadOnly);
         // The rollback's first act on that move is deleting the reverse temp by name; a read-only one must not stop it.
         f.Engine().Resume();
         Check(f.Code==oldCode && TreeHash(f.Saves)==savesBefore && !f.Engine().JournalActive,"the rollback finishes over the read-only temp and restores the old tree");
@@ -1063,6 +1065,28 @@ static partial class Program
             && new Backups(blackrock.Root).Verified(blackrockRollback.BackupId).SaveSchema==32
             && blackrock.Code==blackrockCode && File.ReadAllText(blackrockPath)==blackrockSave,
             "manual rollback offers the V32 backup and leaves the V33 Blackrock save intact");
+
+        // V36 adds Wizard Duels Season 1 feats, PVPDR_Hero_* skins, card backs 208/216/219, and DuelsFeatUnlocks;
+        // a V35 build rejects those cosmetics and ledgers, so a V36 save must stop every rollback to V35.
+        var duelsFeats=NewFixture(temp,profile:ProfileXml(35),saveSchema:35);
+        Check(Update(duelsFeats,"2.5.0",36).Outcome==UpdateOutcome.Swapped,"swap from V35 to Duels feats V36");
+        string duelsFeatsCode=duelsFeats.Code, duelsFeatsPath=Path.Combine(duelsFeats.Saves,"profile.xml");
+        string duelsFeatsSave=ProfileXml(36).Replace("</LocalProfileData>",
+            "<DuelsFeatUnlocks><LocalDuelsFeatUnlock><Id>duels-s1-mozaki</Id>"
+            +"<UnlockedUtc>2026-12-31T00:00:00.0000000Z</UnlockedUtc><Shown>true</Shown></LocalDuelsFeatUnlock></DuelsFeatUnlocks>"
+            +"<OwnedHeroSkins><string>PVPDR_Hero_Mozaki</string></OwnedHeroSkins></LocalProfileData>");
+        File.WriteAllText(duelsFeatsPath,duelsFeatsSave);
+        var duelsFeatsTimeout=duelsFeats.Engine().ReportHealth(HealthOutcome.RetryLater,"First start timed out.");
+        Check(!duelsFeatsTimeout.Restored && duelsFeats.Engine().JournalActive && duelsFeats.Code==duelsFeatsCode && File.ReadAllText(duelsFeatsPath)==duelsFeatsSave,
+            "a V36 Duels feats save blocks automatic rollback to V35");
+        var duelsFeatsRollback=duelsFeats.Engine().Rollback();
+        Check(duelsFeatsRollback.Outcome==RollbackOutcome.SaveSchemaTooNew && duelsFeatsRollback.OffersBackup
+            && new Backups(duelsFeats.Root).Verified(duelsFeatsRollback.BackupId).SaveSchema==35
+            && duelsFeats.Code==duelsFeatsCode && File.ReadAllText(duelsFeatsPath)==duelsFeatsSave,
+            "manual rollback offers the V35 backup and leaves the V36 Duels feats save intact");
+        duelsFeats.Engine().RestoreBackup(duelsFeatsRollback.BackupId);
+        Check(File.ReadAllText(duelsFeatsPath)==ProfileXml(35) && duelsFeats.Engine().Rollback().Outcome==RollbackOutcome.Done,
+            "the original V35 backup allows rollback");
         // The same number on both sides is what lets a rollback through: two releases sharing V21 roll back over each other's save.
         var sameNumber=NewFixture(temp,profile:ProfileXml(21),saveSchema:21);
         Check(Update(sameNumber,"2.0.0",21).Outcome==UpdateOutcome.Swapped,"swap between two V21 releases");

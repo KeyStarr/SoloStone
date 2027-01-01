@@ -150,6 +150,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			PayloadRules.CopyState(minionTarget, minionSource);
 			OldGodRules.CopyState(minionTarget, minionSource);
 			OldGodRules.FinishCopy(minionSource);
+			TitanRules.CopyState(minionTarget, minionSource);
+			TitanRules.EnteredBoard(minionSource);
 			StarshipRules.CopyState(minionTarget, minionSource, copiedAttachments: true);
             if (preserveBoardState)
             {

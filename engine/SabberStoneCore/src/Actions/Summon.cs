@@ -135,13 +135,13 @@ namespace SabberStoneCore.Actions
                 minion.Controller.BoardZone.Add(minion, zonePosition, applyEntrySetters: true);
 
 				g.AuraUpdate();
+				// add summon block show entity before Colossal appendages open a nested TRIGGER block
+				// (a minion created straight into play is already public: see PublishCreatedInPlay)
+				if (g.History && !g.PowerHistory.PublishCreatedInPlay(minion, historyFrom, creatorId))
+					g.PowerHistory.Add(PowerHistoryBuilder.ShowEntity(minion, summonerId: creatorId));
 				ColossalRules.OnBodyEntered(minion);
 
 				g.SummonedMinions.Add(minion);
-
-				// add summon block show entity (a minion created straight into play is already public: see PublishCreatedInPlay)
-				if (g.History && !g.PowerHistory.PublishCreatedInPlay(minion, historyFrom, creatorId))
-					g.PowerHistory.Add(PowerHistoryBuilder.ShowEntity(minion, summonerId: creatorId));
                 if (creatorId == minion.Id && minion.Card.Id == "CFM_637" &&
                     minion.Controller.Hero.Card.Id == "GILA_BOSS_60h")
                     g[GameTag.MISSION_EVENT] = 101;

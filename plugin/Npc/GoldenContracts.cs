@@ -303,9 +303,11 @@ public sealed class GoldenPublicInputs
     public IReadOnlyList<string> OpponentPlayed { get; }
     public string DiscoverSource { get; }
     public IReadOnlyList<KeyValuePair<int, string>> Offered { get; }
+    // Public clue stage for multi-clue guess sources (REV_022: 1 = opening hand, 2 = current hand, 3 = deck; 0 = unspecified).
+    public int GuessClueStage { get; }
     public GoldenPublicInputs(IEnumerable<string> opponentPlayed = null, string discoverSource = null,
-        IEnumerable<KeyValuePair<int, string>> offered = null)
-    { OpponentPlayed = GoldenData.Copy(opponentPlayed); DiscoverSource = discoverSource; Offered = GoldenData.Copy(offered); }
+        IEnumerable<KeyValuePair<int, string>> offered = null, int guessClueStage = 0)
+    { OpponentPlayed = GoldenData.Copy(opponentPlayed); DiscoverSource = discoverSource; Offered = GoldenData.Copy(offered); GuessClueStage = guessClueStage; }
 }
 
 // Keep the frozen W1b interface; GoldenPilot provides real BotDriver adapters alongside it.

@@ -88,6 +88,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 card.ConsumesHistory = true;
                 Target(card, optional: true);
                 card.PoweredUpWhen(Cast3SpellsWhileHolding);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, SpellsWhileHolding3Progress);
                 PoweredAim.Register(card, whilePowered: true);
                 Power(card, new CustomTask((g, c, s, t, k) =>
                 {

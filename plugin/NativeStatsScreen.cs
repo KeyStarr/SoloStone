@@ -21,9 +21,26 @@ internal static class NativeStatsScreen
     private static readonly GUIContent EmptyContent = new GUIContent();
     private static readonly string[] ColumnNames = { "Mulligan", "Kept", "Drawn", "Played", "Games played" };
     private static string[] cachedDeckSubtitles;
-    private static List<KeyValuePair<string, int[]>> cachedClasses;
+    private struct CachedClassChip
+    {
+        internal string Label, RateText;
+        internal Color RateColor;
+    }
+    private struct CachedCardStatRow
+    {
+        internal string OpeningRate, KeptText, DrawnRate, PlayedRate, PlayedCountText;
+        internal Color OpeningColor, DrawnColor, PlayedColor;
+    }
+    private struct CachedRecentGame
+    {
+        internal string ResultText, SummaryText, DayText;
+        internal Color ResultColor;
+    }
+    private static CachedClassChip[] cachedClassChips;
     private static List<CardRow> cachedCardRows;
     private static string[] cachedCardCosts;
+    private static CachedCardStatRow[] cachedCardStats;
+    private static CachedRecentGame[] cachedRecentGames;
     private static string cachedModesLine, cachedTrackedLabel;
     private static float listScroll, detailScroll, listHeight, detailHeight;
     private static int dragPane;
@@ -74,7 +91,7 @@ internal static class NativeStatsScreen
 
     internal static void Close(string why)
     {
-        open = false; book = null; cachedDetailIndex = -1; cachedDeckSubtitles = null; cachedClasses = null; cachedCardRows = null; cachedCardCosts = null; dragPane = 0; dragged = false;
+        open = false; book = null; cachedDetailIndex = -1; cachedDeckSubtitles = null; cachedClassChips = null; cachedCardRows = null; cachedCardCosts = null; cachedCardStats = null; cachedRecentGames = null; dragPane = 0; dragged = false;
         if (blocker != null) UnityEngine.Object.Destroy(blocker);
         blocker = null;
         try { CardArt.Clear(); } catch (Exception) { }
@@ -123,34 +140,44 @@ internal static class NativeStatsScreen
         if (!open) return;
         try
         {
+            var current = Event.current;
+            bool repaint = current.type == EventType.Repaint;
             MatchOverlay.WithLocalizedFont(() =>
             {
                 float h = Screen.height, w = Screen.width, line = h * NativeMatchTracker.TextShare;
                 Styles(Mathf.Max(8, Mathf.RoundToInt(line)));
-                var current = Event.current;
-                GUI.DrawTexture(new Rect(0, 0, w, h), backdrop);
+                if (repaint) GUI.DrawTexture(new Rect(0, 0, w, h), backdrop);
                 float pw = Mathf.Min(w * .94f, h * 1.8f), ph = h * .86f, px = (w - pw) / 2, py = (h - ph) / 2, pad = line * .8f;
                 var frame = new Rect(px, py, pw, ph);
-                GUI.DrawTexture(frame, panel);
-                Outline(frame, Mathf.Max(2f, line * .08f));
-                Text(new Rect(px + pad, py + pad * .6f, pw, line * 1.6f), "Deck Stats", title, Align.Left);
+                if (repaint)
+                {
+                    GUI.DrawTexture(frame, panel);
+                    Outline(frame, Mathf.Max(2f, line * .08f));
+                    Text(new Rect(px + pad, py + pad * .6f, pw, line * 1.6f), "Deck Stats", title, Align.Left);
+                }
                 var close = new Rect(px + pw - pad - line * 4.2f, py + pad * .7f, line * 4.2f, line * 1.4f);
-                if (Button(close, NativeStrings.Get("GLOBAL_BUTTON_CLOSE", "Close"))) { Close("close button"); return; }
+                if (Button(close, NativeStrings.Get("GLOBAL_BUTTON_CLOSE", "Close"), repaint)) { Close("close button"); return; }
 
                 float top = py + pad * .6f + line * 2.1f, bottom = py + ph - pad;
                 if (book == null || book.Count == 0)
                 {
-                    Text(new Rect(px + pad, top, pw - pad * 2, line * 1.4f), "No finished games yet. Play a match and your decks show up here.", body, Align.Left);
+                    if (repaint) Text(new Rect(px + pad, top, pw - pad * 2, line * 1.4f), "No finished games yet. Play a match and your decks show up here.", body, Align.Left);
                     return;
                 }
                 selected = Mathf.Clamp(selected, 0, book.Count - 1);
                 var list = new Rect(px + pad, top, pw * .27f, bottom - top);
                 var detail = new Rect(list.xMax + pad, top, px + pw - pad - list.xMax - pad, bottom - top);
+                EnsureDetailCache(selected, book[selected]);
+                listHeight = book.Count * (line * 2.3f);
+                detailHeight = MeasureDetailHeight(line);
                 bool listTap = HandleScroll(current, list, detail, line);
-                DeckList(list, line, listTap);
-                Detail(detail, book[selected], line);
-                DrawScrollbar(list, listScroll, listHeight, line);
-                DrawScrollbar(detail, detailScroll, detailHeight, line);
+                DeckList(list, line, listTap, repaint);
+                if (repaint)
+                {
+                    Detail(detail, book[selected], line);
+                    DrawScrollbar(list, listScroll, listHeight, line);
+                    DrawScrollbar(detail, detailScroll, detailHeight, line);
+                }
             });
         }
         catch (Exception error)
@@ -215,8 +242,9 @@ internal static class NativeStatsScreen
         GUI.DrawTexture(new Rect(area.xMax - barW, thumbY, barW, thumbH), border);
     }
 
-    private static void DeckList(Rect area, float line, bool allowTap)
+    private static void DeckList(Rect area, float line, bool allowTap, bool repaint)
     {
+        if (!repaint && !allowTap) return;
         GUI.BeginGroup(area, EmptyContent, hidden);
         try
         {
@@ -226,10 +254,13 @@ internal static class NativeStatsScreen
             {
                 var entry = book[i];
                 var row = new Rect(0, y, area.width, rowHeight - line * .2f);
-                GUI.DrawTexture(row, i == selected ? rowSelected : rowFill);
-                Text(new Rect(row.x + line * .5f, row.y + line * .15f, row.width - line, line * 1.05f), entry.Name, body, Align.Left);
-                Text(new Rect(row.x + line * .5f, row.y + line * 1.1f, row.width - line, line * .9f),
-                    cachedDeckSubtitles[i], small, Align.Left);
+                if (repaint && y + rowHeight > 0 && y < area.height)
+                {
+                    GUI.DrawTexture(row, i == selected ? rowSelected : rowFill);
+                    Text(new Rect(row.x + line * .5f, row.y + line * .15f, row.width - line, line * 1.05f), entry.Name, body, Align.Left);
+                    Text(new Rect(row.x + line * .5f, row.y + line * 1.1f, row.width - line, line * .9f),
+                        cachedDeckSubtitles[i], small, Align.Left);
+                }
                 if (allowTap && row.Contains(current.mousePosition))
                 {
                     if (i != selected) { selected = i; cachedDetailIndex = -1; detailScroll = 0; CardArt.Clear(); }
@@ -242,17 +273,81 @@ internal static class NativeStatsScreen
         finally { GUI.EndGroup(); }
     }
 
+    private static Color ShadeColor(int wins, int games)
+    {
+        DeckStatsText.Shade(wins, games, out float r, out float g, out float b);
+        return new Color(r, g, b);
+    }
+
+    private static float MeasureDetailHeight(float line)
+    {
+        float y = line * 1.3f + line * 1.6f + line * 1.2f;
+        int classCount = cachedClassChips?.Length ?? 0;
+        if (classCount == 0) y += line * 1.2f;
+        else y += ((classCount + 3) / 4) * (line * 1.3f + line * .2f) + line * .4f;
+        y += line * 1.2f + line * 1.05f + (cachedCardRows?.Count ?? 0) * (line * 1.35f) + line * .8f;
+        y += line * 1.2f + (cachedRecentGames?.Length ?? 0) * (line * 1.15f);
+        return y;
+    }
+
     private static void EnsureDetailCache(int index, DeckStatsEntry entry)
     {
-        if (cachedDetailIndex == index && cachedClasses != null && cachedCardRows != null) return;
+        if (cachedDetailIndex == index && cachedClassChips != null && cachedCardRows != null && cachedCardStats != null && cachedRecentGames != null) return;
         var stats = entry.Stats;
         cachedModesLine = DeckStatsText.ClassName(entry.Class) + "     " + DeckStatsText.Record(stats.Wins, stats.Losses)
             + "     Ranked " + stats.RankedWins + "–" + stats.RankedLosses + "     Casual " + stats.CasualWins + "–" + stats.CasualLosses;
         cachedTrackedLabel = stats.TrackedGames == 0 ? "card win rates start with your next game"
             : "over " + stats.TrackedGames + (stats.TrackedGames == 1 ? " game" : " games") + " with card stats";
-        cachedClasses = stats.ByClass.OrderByDescending(pair => pair.Value[0] + pair.Value[1]).ThenBy(pair => pair.Key, StringComparer.Ordinal).ToList();
+        var classes = stats.ByClass.OrderByDescending(pair => pair.Value[0] + pair.Value[1]).ThenBy(pair => pair.Key, StringComparer.Ordinal).ToList();
+        cachedClassChips = new CachedClassChip[classes.Count];
+        for (int i = 0; i < classes.Count; i++)
+        {
+            var record = classes[i].Value;
+            cachedClassChips[i] = new CachedClassChip
+            {
+                Label = DeckStatsText.ClassName(classes[i].Key) + "  " + record[0] + "–" + record[1],
+                RateText = DeckStatsText.Rate(record[0], record[0] + record[1]),
+                RateColor = ShadeColor(record[0], record[0] + record[1])
+            };
+        }
         cachedCardRows = Cards(entry).ToList();
-        cachedCardCosts = cachedCardRows.Select(row => row.Cost.ToString()).ToArray();
+        cachedCardCosts = new string[cachedCardRows.Count];
+        cachedCardStats = new CachedCardStatRow[cachedCardRows.Count];
+        for (int i = 0; i < cachedCardRows.Count; i++)
+        {
+            var card = cachedCardRows[i];
+            var stat = stats.For(card.Id);
+            cachedCardCosts[i] = card.Cost.ToString();
+            int openingWins = stat?.OpeningWins ?? 0, openingGames = stat?.OpeningGames ?? 0;
+            int drawnWins = stat?.DrawnWins ?? 0, drawnGames = stat?.DrawnGames ?? 0;
+            int playedWins = stat?.PlayedWins ?? 0, playedGames = stat?.PlayedGames ?? 0;
+            cachedCardStats[i] = new CachedCardStatRow
+            {
+                OpeningRate = DeckStatsText.Rate(openingWins, openingGames),
+                OpeningColor = ShadeColor(openingWins, openingGames),
+                KeptText = stat == null || stat.OfferedGames == 0 ? "–" : stat.KeptGames + " of " + stat.OfferedGames,
+                DrawnRate = DeckStatsText.Rate(drawnWins, drawnGames),
+                DrawnColor = ShadeColor(drawnWins, drawnGames),
+                PlayedRate = DeckStatsText.Rate(playedWins, playedGames),
+                PlayedColor = ShadeColor(playedWins, playedGames),
+                PlayedCountText = playedGames.ToString()
+            };
+        }
+        cachedRecentGames = new CachedRecentGame[stats.Recent.Count];
+        for (int i = 0; i < stats.Recent.Count; i++)
+        {
+            var game = stats.Recent[i];
+            bool won = game.Result == "Won";
+            string against = game.Cards?.OpponentClass ?? game.OpponentClass;
+            cachedRecentGames[i] = new CachedRecentGame
+            {
+                ResultText = DeckStatsText.Result(game.Result),
+                ResultColor = won ? new Color(.55f, .9f, .55f) : new Color(1f, .5f, .45f),
+                SummaryText = (string.IsNullOrEmpty(against) ? "" : "vs " + DeckStatsText.ClassName(against))
+                    + (string.IsNullOrEmpty(game.Opponent) ? "" : " (" + game.Opponent + ")") + "   " + game.Turns + " turns   " + (game.Casual ? "Casual" : "Ranked"),
+                DayText = DeckStatsText.Day(game.Settled)
+            };
+        }
         cachedDetailIndex = index;
     }
 
@@ -262,7 +357,6 @@ internal static class NativeStatsScreen
         GUI.BeginGroup(area, EmptyContent, hidden);
         try
         {
-            var stats = entry.Stats;
             float y = -detailScroll, width = area.width;
             Text(new Rect(0, y, width, line * 1.3f), entry.Name, heading, Align.Left);
             y += line * 1.3f;
@@ -272,18 +366,19 @@ internal static class NativeStatsScreen
             // Against each class: chips, four to a row.
             Text(new Rect(0, y, width, line), "Against each class", heading, Align.Left);
             y += line * 1.2f;
-            var classes = cachedClasses;
-            if (classes.Count == 0) { Text(new Rect(0, y, width, line), "No opponents recorded yet.", small, Align.Left); y += line * 1.2f; }
+            var classes = cachedClassChips;
+            if (classes.Length == 0) { Text(new Rect(0, y, width, line), "No opponents recorded yet.", small, Align.Left); y += line * 1.2f; }
             float chipWidth = (width - line * .6f) / 4, chipHeight = line * 1.3f;
-            for (int i = 0; i < classes.Count; i++)
+            for (int i = 0; i < classes.Length; i++)
             {
-                var record = classes[i].Value;
-                var box = new Rect((i % 4) * (chipWidth + line * .2f), y + (i / 4) * (chipHeight + line * .2f), chipWidth, chipHeight);
+                float chipY = y + (i / 4) * (chipHeight + line * .2f);
+                if (chipY + chipHeight <= 0 || chipY >= area.height) continue;
+                var box = new Rect((i % 4) * (chipWidth + line * .2f), chipY, chipWidth, chipHeight);
                 GUI.DrawTexture(box, chip);
-                Text(new Rect(box.x + line * .4f, box.y, box.width - line * .8f, box.height), DeckStatsText.ClassName(classes[i].Key) + "  " + record[0] + "–" + record[1], body, Align.Left);
-                Shaded(new Rect(box.x + line * .4f, box.y, box.width - line * .8f, box.height), record[0], record[0] + record[1], Align.Right);
+                Text(new Rect(box.x + line * .4f, box.y, box.width - line * .8f, box.height), classes[i].Label, body, Align.Left);
+                Shaded(new Rect(box.x + line * .4f, box.y, box.width - line * .8f, box.height), classes[i].RateText, classes[i].RateColor, Align.Right);
             }
-            if (classes.Count > 0) y += ((classes.Count + 3) / 4) * (chipHeight + line * .2f) + line * .4f;
+            if (classes.Length > 0) y += ((classes.Length + 3) / 4) * (chipHeight + line * .2f) + line * .4f;
 
             // The cards: an art tile and four rates each.
             Text(new Rect(0, y, width, line), NativeStrings.Get("GLUE_STORE_MODE_CARDS", "Cards"), heading, Align.Left);
@@ -295,17 +390,17 @@ internal static class NativeStatsScreen
             y += line * 1.05f;
             for (int i = 0; i < cachedCardRows.Count; i++)
             {
-                var card = cachedCardRows[i];
-                var stat = stats.For(card.Id);
                 if (y + tileHeight > 0 && y < area.height)
                 {
+                    var card = cachedCardRows[i];
+                    var stat = cachedCardStats[i];
                     NativeMatchTracker.Tile(0, y, tileWidth, tileHeight, card.Id, cachedCardCosts[i], card.Name, card.Copies, card.Legendary);
                     float x = tileWidth + line * .5f;
-                    Shaded(new Rect(x, y, columns, tileHeight), stat?.OpeningWins ?? 0, stat?.OpeningGames ?? 0, Align.Center);
-                    Plain(new Rect(x + columns, y, columns, tileHeight), stat == null || stat.OfferedGames == 0 ? "–" : stat.KeptGames + " of " + stat.OfferedGames);
-                    Shaded(new Rect(x + columns * 2, y, columns, tileHeight), stat?.DrawnWins ?? 0, stat?.DrawnGames ?? 0, Align.Center);
-                    Shaded(new Rect(x + columns * 3, y, columns, tileHeight), stat?.PlayedWins ?? 0, stat?.PlayedGames ?? 0, Align.Center);
-                    Plain(new Rect(x + columns * 4, y, columns, tileHeight), (stat?.PlayedGames ?? 0).ToString());
+                    Shaded(new Rect(x, y, columns, tileHeight), stat.OpeningRate, stat.OpeningColor, Align.Center);
+                    Plain(new Rect(x + columns, y, columns, tileHeight), stat.KeptText);
+                    Shaded(new Rect(x + columns * 2, y, columns, tileHeight), stat.DrawnRate, stat.DrawnColor, Align.Center);
+                    Shaded(new Rect(x + columns * 3, y, columns, tileHeight), stat.PlayedRate, stat.PlayedColor, Align.Center);
+                    Plain(new Rect(x + columns * 4, y, columns, tileHeight), stat.PlayedCountText);
                 }
                 y += tileHeight;
             }
@@ -314,18 +409,19 @@ internal static class NativeStatsScreen
             // Recent games, newest first.
             Text(new Rect(0, y, width, line), "Recent games", heading, Align.Left);
             y += line * 1.2f;
-            foreach (var game in stats.Recent)
+            float recentHeight = line * 1.15f;
+            for (int i = 0; i < cachedRecentGames.Length; i++)
             {
-                bool won = game.Result == "Won";
-                rate.normal.textColor = won ? new Color(.55f, .9f, .55f) : new Color(1f, .5f, .45f);
-                Text(new Rect(0, y, line * 3f, line), DeckStatsText.Result(game.Result), rate, Align.Left);
-                rate.normal.textColor = Color.white;
-                string against = game.Cards?.OpponentClass ?? game.OpponentClass;
-                string text = (string.IsNullOrEmpty(against) ? "" : "vs " + DeckStatsText.ClassName(against))
-                    + (string.IsNullOrEmpty(game.Opponent) ? "" : " (" + game.Opponent + ")") + "   " + game.Turns + " turns   " + (game.Casual ? "Casual" : "Ranked");
-                Text(new Rect(line * 3f, y, width - line * 7f, line), text, body, Align.Left);
-                Text(new Rect(0, y, width, line), DeckStatsText.Day(game.Settled), small, Align.Right);
-                y += line * 1.15f;
+                if (y + recentHeight > 0 && y < area.height)
+                {
+                    var game = cachedRecentGames[i];
+                    rate.normal.textColor = game.ResultColor;
+                    Text(new Rect(0, y, line * 3f, line), game.ResultText, rate, Align.Left);
+                    rate.normal.textColor = Color.white;
+                    Text(new Rect(line * 3f, y, width - line * 7f, line), game.SummaryText, body, Align.Left);
+                    Text(new Rect(0, y, width, line), game.DayText, small, Align.Right);
+                }
+                y += recentHeight;
             }
             detailHeight = y + detailScroll;
         }
@@ -342,21 +438,23 @@ internal static class NativeStatsScreen
                 Legendary = card?.Rarity == SabberStoneCore.Enums.Rarity.LEGENDARY };
         }).OrderBy(row => row.Cost).ThenBy(row => row.Name, StringComparer.Ordinal);
 
-    private static void Shaded(Rect area, int wins, int games, Align align)
+    private static void Shaded(Rect area, string text, Color color, Align align)
     {
-        float[] shade = DeckStatsText.Shade(wins, games);
-        rate.normal.textColor = new Color(shade[0], shade[1], shade[2]);
-        Text(area, DeckStatsText.Rate(wins, games), rate, align);
+        rate.normal.textColor = color;
+        Text(area, text, rate, align);
         rate.normal.textColor = Color.white;
     }
 
     private static void Plain(Rect area, string text) => Text(area, text, body, Align.Center);
 
-    private static bool Button(Rect area, string text)
+    private static bool Button(Rect area, string text, bool repaint)
     {
-        GUI.DrawTexture(area, border);
-        GUI.DrawTexture(new Rect(area.x + 2, area.y + 2, area.width - 4, area.height - 4), rowSelected);
-        Text(area, text, button, Align.Center);
+        if (repaint)
+        {
+            GUI.DrawTexture(area, border);
+            GUI.DrawTexture(new Rect(area.x + 2, area.y + 2, area.width - 4, area.height - 4), rowSelected);
+            Text(area, text, button, Align.Center);
+        }
         return GUI.Button(area, "", hidden);
     }
 

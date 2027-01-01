@@ -151,6 +151,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             {
                 card.ConsumesHistory = true;
                 card.PoweredUpWhen(Cast3SpellsWhileHolding);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, SpellsWhileHolding3Progress);
                 Power(card, new CustomTask((g, c, s, t, k) =>
                 {
                     if (Cast3SpellsWhileHolding((IPlayable)s)) DamageAll(s, Enemies(c), 3, false);
@@ -225,6 +226,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             {
                 card.ConsumesHistory = true;
                 card.PoweredUpWhen(Cast3SpellsWhileHolding);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, SpellsWhileHolding3Progress);
                 Power(card, new DecisionBattlecryTask("client/TSC_641/v1",
                     new DiscoverThenContinueTask((g, c, s, k) =>
                         Cast3SpellsWhileHolding((IPlayable)s)

@@ -489,6 +489,9 @@ namespace SabberStoneCore.Model
 		internal void SetPlayRequirements(Dictionary<PlayReq, int> playReqs)
 		{
 			PlayRequirements = playReqs;
+			MustHaveTargetToPlay = false;
+			TargetingPredicate = null;
+			TargetingType = TargetingType.None;
 			bool needsTarget = false;
 			TargetingType type = TargetingType.All;
 			foreach (KeyValuePair<PlayReq, int> requirement in playReqs)

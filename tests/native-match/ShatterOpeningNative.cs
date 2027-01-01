@@ -33,8 +33,9 @@ internal static partial class Program
                 var cards = Enumerable.Repeat("CS2_182", 30).ToArray();
                 // Seed 183 deals this parent to both seats through the real shuffled deal.
                 cards[29] = family;
-                var human = new LocalDeck("Shatter human", "HERO_08", cards);
-                var npc = new LocalDeck("npc-zee-shaman", "Shatter NPC", "HERO_08", "NPC", "test", DeckStyle.Value, Array.Empty<string>(), cards.ToArray());
+                string hero = family == "CATA_134" ? "HERO_06" : "HERO_08";
+                var human = new LocalDeck("Shatter human", hero, cards);
+                var npc = new LocalDeck("npc-zee-shaman", "Shatter NPC", hero, "NPC", "test", DeckStyle.Value, Array.Empty<string>(), cards.ToArray());
                 LocalDecks.ExternalDecks = id => id == "shatter-opening" ? human : previousDecks?.Invoke(id);
                 NpcWorldHooks.MulliganFor = (_, __) => new ShatterOpeningKeeps();
                 var capture = new Capture();

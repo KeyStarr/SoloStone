@@ -20,6 +20,7 @@ internal static partial class Program
         Check(tags.TryGetValue(3564, out value) && value == 1, "Ragnaros corner presentation belongs to displayed skin");
         Check(match.Game.Player1.Hero[(GameTag)3211] == 0, "skin metadata never changes engine rules");
         match.StopNpc();
+        HeroSkinPresentationTests_RetiredHeroKeepsSkinTags();
         Console.WriteLine("PASS hero skin presentation tags");
         HeroSkinAuditIdentities();
         AllHeroSkinMetadata();
@@ -39,6 +40,39 @@ internal static partial class Program
 
 internal static partial class Program
 {
+    private static void HeroSkinPresentationTests_RetiredHeroKeepsSkinTags()
+    {
+        foreach (string heroCardId in new[] { "AV_206", "WW_0700" })
+        {
+            var capture = new Capture();
+            var match = new NativeMatch(capture.Send, "paladin", "paladin", 4242)
+            {
+                DebugScenario = DebugScenario.Parse("humanSkin=HERO_04bk\nnpcSkin=HERO_04bk\nhumanMana=10")
+            };
+            match.Start();
+            match.SendChoices(capture.Last<PegasusGame.EntityChoices>(17).Id, new System.Collections.Generic.List<int>());
+            var human = match.Game.Player1;
+            int oldHeroId = human.Hero.Id;
+            int expectedCorner = HeroSkinData.All["HERO_04bk"].Corner;
+            var before = match.SnapshotVisibleTransportTags(human.Hero);
+            Check(before.TryGetValue(3564, out int cBefore) && cBefore == expectedCorner && before.TryGetValue(3211, out int sBefore) && sBefore == 1,
+                "Turalyon starts with 3564=" + expectedCorner + " and 3211=1");
+            var heroCard = SabberStoneCore.Actions.Generic.DrawCard(human, SabberStoneCore.Model.Cards.FromId(heroCardId));
+            FlushFieldHistory(match);
+            int playStart = capture.Packets.Count;
+            ChoiceRetirementPlayNoChoice(match, capture, heroCard, 0);
+            Check(human.Hero.Id != oldHeroId, heroCardId + " replaces the starting hero");
+            var playHistory = DeckDiscoverWireHistory(capture, playStart);
+            Check(!playHistory.Any(e => e.HasTagChange && e.TagChange.Entity == oldHeroId
+                && HeroSkinData.Tags.Contains(e.TagChange.Tag)),
+                heroCardId + " must not emit 3211/3564 tag changes on retired HERO_04bk");
+            var after = ReplayNativeEntityTags(NativeHistory(capture), oldHeroId);
+            Check(after.TryGetValue(3564, out int cAfter) && cAfter == expectedCorner && after.TryGetValue(3211, out int sAfter) && sAfter == 1,
+                heroCardId + " retired HERO_04bk keeps 3564=" + expectedCorner + " and 3211=1 on the wire");
+            match.StopNpc();
+        }
+    }
+
     private static void AllHeroSkinMetadata()
     {
         var project = typeof(NativeMatch).GetMethod("ToNativeHistoryEntity", BindingFlags.NonPublic | BindingFlags.Instance);

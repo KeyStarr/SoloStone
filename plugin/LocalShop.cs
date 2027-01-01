@@ -180,6 +180,9 @@ internal static class AchievementExclusiveCosmetics
         new AchievementExclusiveCosmetic(169, "Heist Master"),
         new AchievementExclusiveCosmetic(178, "Titanic"),
         new AchievementExclusiveCosmetic(179, "Heroic Tombs"),
+        new AchievementExclusiveCosmetic(208, "Kel'Thuzad"),
+        new AchievementExclusiveCosmetic(216, "Sideshow Glow"),
+        new AchievementExclusiveCosmetic(219, "Year of the Phoenix"),
         new AchievementExclusiveCosmetic("HERO_11n", "Zombie Queen Scarlet", "HERO_11"),
         new AchievementExclusiveCosmetic("HERO_10bm", "Gunglaive Kurtrus", "HERO_10"),
         new AchievementExclusiveCosmetic("HERO_06k", "Guff Runetotem", "HERO_06"),
@@ -227,7 +230,17 @@ internal static class AchievementExclusiveCosmetics
         new AchievementExclusiveCosmetic("LOOTA_BOSS_49h", "The Darkness", "HERO_09"),
         new AchievementExclusiveCosmetic("LOOTA_BOSS_25h", "Vustrasz the Ancient", "HERO_09"),
         new AchievementExclusiveCosmetic("LOOTA_BOSS_26h", "Xol the Unscathed", "HERO_07"),
-        new AchievementExclusiveCosmetic("TB_EVILBRM_Nefarian", "Nefarian", "HERO_07")
+        new AchievementExclusiveCosmetic("TB_EVILBRM_Nefarian", "Nefarian", "HERO_07"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Turalyon", "Turalyon", "HERO_04"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Stelina", "Stelina", "HERO_10"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Mozaki", "Mozaki", "HERO_08"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Illucia", "Illucia", "HERO_09"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Omu", "Omu", "HERO_06"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Lilian", "Lilian", "HERO_03"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Slate", "Slate", "HERO_05"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Willow", "Willow", "HERO_07"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Fireheart", "Fireheart", "HERO_02"),
+        new AchievementExclusiveCosmetic("PVPDR_Hero_Rattlegore", "Rattlegore", "HERO_01")
     });
 
     static AchievementExclusiveCosmetics()
@@ -235,7 +248,7 @@ internal static class AchievementExclusiveCosmetics
         var rewardIds = LocalAchievementCatalog.All.Select(row => row.Reward)
             .Where(row => row.CardBackId > 0 || row.HeroSkinId != null)
             .Select(row => row.CardBackId > 0 ? "cardback-" + row.CardBackId : "heroskin-" + row.HeroSkinId);
-        if (All.Count != 58 || All.Count(row => row.Kind == "CardBack") != 10 || All.Count(row => row.Kind == "HeroSkin") != 48
+        if (All.Count != 71 || All.Count(row => row.Kind == "CardBack") != 13 || All.Count(row => row.Kind == "HeroSkin") != 58
             || All.Select(row => row.Id).Distinct(StringComparer.Ordinal).Count() != All.Count
             || All.Any(row => string.IsNullOrWhiteSpace(row.Name) || row.Kind == "CardBack" && row.CardBackId <= 0
                 || row.Kind == "HeroSkin" && (!LocalCoreProgression.Heroes.Contains(row.Class) || string.IsNullOrWhiteSpace(row.HeroSkinId)))
@@ -921,10 +934,15 @@ public sealed partial class LocalProfile
         foreach (var row in profile.DalaranHeistFeatUnlocks ?? Enumerable.Empty<LocalDalaranHeistFeatUnlock>()) Apply(row?.Id);
         foreach (var row in profile.TombsOfTerrorFeatUnlocks ?? Enumerable.Empty<LocalTombsOfTerrorFeatUnlock>()) Apply(row?.Id);
         foreach (var row in profile.CoopFeatUnlocks ?? Enumerable.Empty<LocalCoopFeatUnlock>()) Apply(row?.Id);
+        foreach (var row in profile.DuelsFeatUnlocks ?? Enumerable.Empty<LocalDuelsFeatUnlock>()) Apply(row?.Id);
         return changed;
     }
-    // Native GetHeroPremium: the vanilla hero shows Golden whenever a Golden copy is owned; skins have no premium.
-    public int HeroPremium(string baseHero, string heroCardId) => heroCardId == baseHero && OwnedCount(baseHero, 1) > 0 ? 1 : 0;
+    // Native GetHeroPremium: the vanilla hero shows Golden whenever a Golden copy is owned;
+    // 1,000-win ("Honored") portraits also show Golden when owned; other alternate skins have no premium.
+    public int HeroPremium(string baseHero, string heroCardId) =>
+        heroCardId == baseHero && OwnedCount(baseHero, 1) > 0
+        || LocalClassRewards.IsEarnOnlySkin(heroCardId) && LocalClassRewards.EarnOnlySkinClass(heroCardId) == baseHero && OwnsHeroSkin(heroCardId)
+            ? 1 : 0;
     // The native shop quotes every offer several times per open and per tile refresh. A quote is a pure function of the
     // committed ledger, the shop instance and process-constant tables (Core schedule, class-reward availability, offline
     // deckbuilding cards, rarities). `data` is only ever replaced (load and Commit), never mutated in place, so quotes are
@@ -1470,7 +1488,7 @@ public sealed partial class LocalProfile
             : packCardIds.Value[pack.PackType];
         if (pack.Cards.Any(c => c == null || !eligible.Contains(c.Id) || c.DuplicateGold != 0 || c.AcquiredBefore < 0 || c.AcquiredBefore > MaximumPlayset
                 || (c.Premium != 0 && (pack.PackRuleVersion == 1 || c.Premium != 1 && c.Premium != 3))
-                || (c.Premium == 3 && (Cards.FromId(c.Id).Rarity != Rarity.LEGENDARY || !LocalCardPremium.HasPackSignature(c.Id))))
+                || (c.Premium == 3 && (Cards.FromId(c.Id).Rarity != Rarity.LEGENDARY || !LocalCardPremium.HasPackSignature(c.Id, pack.PackRuleVersion))))
             || pack.Cards.GroupBy(c => c.Id).Any(g => g.Count() > MaximumPlayset)
             || pack.Cards.GroupBy(c => c.Key).Any(g => g.Count() > MaximumPlayset || g.Select(c => c.AcquiredBefore).Distinct().Count() != 1))
             throw new InvalidOperationException("Invalid fair pack card.");
@@ -1557,7 +1575,7 @@ public sealed partial class LocalProfile
             if (craft.Sequence != p.CraftSequence || !Enum.IsDefined(typeof(LocalCraftOp), craft.Op)
                 || craft.Cards == null || craft.Cards.Count == 0 || craft.Cards.Any(c => c == null || c.CountDelta == 0
                     || c.CardId == null || !(KnownStoredCard(c.CardId) || (c.Premium != 0 && (p.PremiumCollection.Any(row => row.Id == c.CardId) || IsCollectibleCard(c.CardId)))) || c.AcquiredBefore < 0 || c.AcquiredBefore > MaximumPlayset
-                    || c.Premium < 0 || c.Premium > 3 || (c.Premium != 0 && craft.Op != LocalCraftOp.Disenchant && craft.Op != LocalCraftOp.Upgrade))
+                    || c.Premium < 0 || c.Premium > 3 || (c.Premium != 0 && craft.Op != LocalCraftOp.Disenchant && craft.Op != LocalCraftOp.Upgrade && craft.Op != LocalCraftOp.MassDisenchant))
                 || craft.Cards.Select(c => (c.CardId, c.Premium)).Distinct().Count() != craft.Cards.Count
                 || (craft.Op == LocalCraftOp.Craft && (craft.DustDelta >= 0 || craft.Cards.Any(c => c.CountDelta < 0)))
                 || ((craft.Op == LocalCraftOp.Disenchant || craft.Op == LocalCraftOp.MassDisenchant) && (craft.DustDelta <= 0 || craft.Cards.Any(c => c.CountDelta > 0)))
@@ -1796,6 +1814,7 @@ public sealed partial class LocalProfile
         foreach (var row in p.DalaranHeistFeatUnlocks ?? Enumerable.Empty<LocalDalaranHeistFeatUnlock>()) AddFeatCosmetics(row?.Id);
         foreach (var row in p.TombsOfTerrorFeatUnlocks ?? Enumerable.Empty<LocalTombsOfTerrorFeatUnlock>()) AddFeatCosmetics(row?.Id);
         foreach (var row in p.CoopFeatUnlocks ?? Enumerable.Empty<LocalCoopFeatUnlock>()) AddFeatCosmetics(row?.Id);
+        foreach (var row in p.DuelsFeatUnlocks ?? Enumerable.Empty<LocalDuelsFeatUnlock>()) AddFeatCosmetics(row?.Id);
         // #602 bonus post-game drops: the settled match receipt itself is the cosmetic's provenance.
         foreach (var match in p.Matches)
         {

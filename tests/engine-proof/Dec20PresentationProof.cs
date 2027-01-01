@@ -31,7 +31,7 @@ internal static class Dec20PresentationProof
             ("CATA_153", "CATA_153t CATA_153 CATA_153t1"),
             ("CATA_154", "CATA_154t CATA_154 CATA_154t1"),
             ("CATA_155", "CATA_155t CATA_155 CATA_155t1"),
-            ("CATA_300", "CATA_300t3 CATA_300t1 CATA_300 CATA_300t2"),
+            ("CATA_300", "CATA_300 CATA_300t1 CATA_300t2 CATA_300t3"),
             ("CATA_432", "CATA_432t1 CATA_432t4 CATA_432 CATA_432t2 CATA_432t3"),
             ("CATA_488", "CATA_488t CATA_488 CATA_488t2"),
             ("CATA_550", "CATA_550 CATA_550t CATA_550t2 CATA_550t3 CATA_550t4 CATA_550t5 CATA_550t6"),

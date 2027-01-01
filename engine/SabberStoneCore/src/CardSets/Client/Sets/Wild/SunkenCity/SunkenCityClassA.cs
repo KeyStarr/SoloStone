@@ -300,6 +300,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             {
                 card.ConsumesHistory = true;
                 card.PoweredUpWhen(Cast3SpellsWhileHolding);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, SpellsWhileHolding3Progress);
                 Power(card, new CustomTask((g, c, s, t, k) =>
                 {
                     var casts = SpellsWhileHolding((IPlayable)s);
@@ -515,6 +516,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             {
                 card.ConsumesHistory = true;
                 card.PoweredUpWhen(Cast3SpellsWhileHolding);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, SpellsWhileHolding3Progress);
                 Power(card, new CustomTask((g, c, s, t, k) =>
                 {
                     if (Cast3SpellsWhileHolding((IPlayable)s))

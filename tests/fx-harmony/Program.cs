@@ -38,20 +38,28 @@ internal sealed class InputManager
 }
 
 // Native fixture: models Spell's state and finished-callback lifecycle (without inventing same-state rejection).
-internal sealed class Spell
+internal class Spell
 {
     private FixtureState m_activeStateType;
     private readonly List<Action> finishedCallbacks = new List<Action>();
+    private readonly List<Action<Spell, FixtureState>> stateStartedCallbacks = new List<Action<Spell, FixtureState>>();
     internal bool m_finished;
     internal PowerTaskList m_taskList;
     internal int ForceDeactivates;
     internal FixtureState State => m_activeStateType;
     internal void AddFinishedCallback(Action callback) => finishedCallbacks.Add(callback);
-    internal void ClearCallbacks() => finishedCallbacks.Clear();
+    internal void AddStateStartedCallback(Action<Spell, FixtureState> callback) => stateStartedCallbacks.Add(callback);
+    internal void RemoveStateStartedCallback(Action<Spell, FixtureState> callback) => stateStartedCallbacks.Remove(callback);
+    internal void ClearCallbacks() { finishedCallbacks.Clear(); stateStartedCallbacks.Clear(); }
+    protected void FireStateStarted(FixtureState prevState)
+    {
+        foreach (var callback in stateStartedCallbacks.ToArray()) callback(this, prevState);
+    }
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void ChangeStateImpl(FixtureState state) { m_activeStateType = state; }
-    public void ChangeState(FixtureState state)
+    public virtual void ChangeState(FixtureState state)
     {
+        var prev = m_activeStateType;
         bool enteringActionFromNonAction = state == FixtureState.Action && m_activeStateType != FixtureState.Action;
         ChangeStateImpl(state);
         if (state == FixtureState.None)
@@ -59,15 +67,21 @@ internal sealed class Spell
             m_finished = false;
             return;
         }
+        if (state == FixtureState.Idle) FireStateStarted(prev);
         // Native ActivateState(ACTION) calls ChangeState(ACTION) even when repeated; if a prior
         // ACTION already finished without resetting to NONE, OnAction does not re-fire completion.
         if (enteringActionFromNonAction || (state == FixtureState.Action && !m_finished))
         {
-            m_finished = true;
-            var callbacks = finishedCallbacks.ToArray();
-            finishedCallbacks.Clear();
-            foreach (var callback in callbacks) callback();
+            OnAction(prev);
         }
+    }
+    protected virtual void OnAction(FixtureState prevState)
+    {
+        FireStateStarted(prevState);
+        m_finished = true;
+        var callbacks = finishedCallbacks.ToArray();
+        finishedCallbacks.Clear();
+        foreach (var callback in callbacks) callback();
     }
     public bool IsActive() => m_activeStateType != FixtureState.None;
     public void ForceDeactivate()
@@ -86,6 +100,18 @@ internal sealed class Spell
     }
 }
 
+internal sealed class ActorAttackSpell : Spell
+{
+    private bool m_waitingToAct = true;
+    internal bool WaitingToAct { get => m_waitingToAct; set => m_waitingToAct = value; }
+    protected override void OnAction(FixtureState prevState)
+    {
+        // Native ActorAttackSpell.OnAction yields in WaitThenDoAction until m_waitingToAct is false.
+        if (m_waitingToAct) return;
+        base.OnAction(prevState);
+    }
+}
+
 internal static class NativeTestControl { internal static bool DiagnosticsEnabled; }
 
 internal partial class NativeFxTelemetry
@@ -94,6 +120,7 @@ internal partial class NativeFxTelemetry
     private static readonly FieldInfo spellState = typeof(Spell).GetField("m_activeStateType", BindingFlags.Instance | BindingFlags.NonPublic);
     private static Func<bool> configured;
     private static bool recording = true;
+    private static bool ObservationActive => recording;
     private static object[] observedArgs;
     private static object observedResult;
     private static Exception observedException;

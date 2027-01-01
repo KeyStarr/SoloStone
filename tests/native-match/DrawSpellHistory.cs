@@ -210,9 +210,8 @@ internal static partial class Program
             bool summon = drawn.Zone == owner.BoardZone && id is "TLC_513t2" or "EDR_260t";
             Check(summon ? hand < 0 : hand > show, name + " direct board summon or hand move after draw SHOW");
             int trigger = data.FindIndex(e => e.HasPowerStart && e.PowerStart.Source == drawn.Id && (int)e.PowerStart.Type == (int)BlockType.TRIGGER);
-            // An Illusion that cannot fit keeps its hand residence (Draw.cs TOPDECK).
-            bool held = id == "EDR_260t" && fullBoard;
-            Check(automatic ? trigger > (summon ? show : hand) && (drawn.Zone != owner.HandZone) != held : trigger < 0 && drawn.Zone == owner.HandZone,
+            // Summoned When Drawn minions (Tortollan Ninja, Illusory Greenwing's Illusion) leave hand even on a full board (#811).
+            Check(automatic ? trigger > (summon ? show : hand) && drawn.Zone != owner.HandZone : trigger < 0 && drawn.Zone == owner.HandZone,
                 name + " automatic trigger follows hand move; ordinary draw stays in hand");
             // Name before the public move so native presentation starts with the correct definition.
             // A later SHOW can refresh identity but cannot guarantee recovery of hidden null-zone actors.
@@ -225,7 +224,7 @@ internal static partial class Program
             // SHOW, at ZONE=DECK with REVEALED=1, before the HAND move. The client shows an opponent's drawn card face up
             // only when REVEALED is set at the HAND move, and holds a drawn card up until the TOPDECK block moves it.
             // Board bodies go DECK -> PLAY; spells/failed summons resolve through SETASIDE.
-            if (automatic && !held)
+            if (automatic)
             {
                 bool boardBody = drawn.Zone == owner.BoardZone;
                 int parking = data.FindIndex(e => IsZone(e, drawn.Id, EngineZone.SETASIDE));
@@ -238,11 +237,7 @@ internal static partial class Program
             if (id == "TLC_513t2" && !fullBoard)
                 Check(SnapshotTag(data[named], GameTag.STEALTH) == 1 && data.Count(e => e.HasShowEntity && e.ShowEntity.Entity == drawn.Id
                     && SnapshotTag(e, GameTag.STEALTH) == 1) <= 2, name + " named Ninja carries Stealth before it is bound");
-            if (held && bot)
-                Check(!data.Any(e => (e.HasShowEntity || e.HasFullEntity) && SnapshotEntity(e) == drawn.Id && !string.IsNullOrEmpty(SnapshotName(e))),
-                    name + " held Illusion stays private");
-            // A held automatic draw keeps its DECK-located SHOW (checked above).
-            foreach (var next in new[] { drawn, replacement }.Where(c => c.Zone == owner.HandZone && !(held && c == drawn)))
+            foreach (var next in new[] { drawn, replacement }.Where(c => c.Zone == owner.HandZone))
             {
                 var reveal = data.Single(e => e.HasShowEntity && e.ShowEntity.Entity == next.Id);
                 Check(SnapshotTag(reveal, GameTag.ZONE) == (int)EngineZone.HAND &&

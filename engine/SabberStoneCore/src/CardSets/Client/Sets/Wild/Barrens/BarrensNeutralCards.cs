@@ -379,9 +379,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Barrens
             if (handMinions.Length > 1) g.OnRandomHappened(true);
 
             int position = chosen.ZonePosition;
-            Generic.RemoveFromZone(owner, chosen);
-            Generic.RemoveFromZone(owner, replacement);
-            Generic.AddHandPhase(owner, chosen);
+            if (!Generic.RemoveFromZone(owner, replacement)) return;
+            if (!Generic.ReturnToHandBlock(owner, chosen))
+            {
+                Generic.AddHandPhase(owner, replacement);
+                return;
+            }
             Generic.SummonBlock(g, replacement, position, s);
         }
 

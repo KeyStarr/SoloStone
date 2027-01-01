@@ -9,6 +9,10 @@ public sealed class DuelsOpponentArchetype
 {
     public string Id, Class, Name, Style, HeroPower, SignatureTreasure;
     public IReadOnlyList<string> Deck;
+    public IReadOnlyList<string> PreferredBuckets = Array.Empty<string>();
+    public IReadOnlyList<string> AvoidBuckets = Array.Empty<string>();
+    public IReadOnlyList<string> PreferredPassives = Array.Empty<string>();
+    public IReadOnlyList<string> AvoidPassives = Array.Empty<string>();
 }
 
 public sealed class DuelsVirtualPersona
@@ -28,6 +32,8 @@ public sealed class DuelsOpponentCatalog
     public int Version;
     public IReadOnlyList<DuelsOpponentArchetype> Archetypes;
     public IReadOnlyList<DuelsVirtualPersona> Personas;
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> PassiveBuckets =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
 
     public static DuelsOpponentCatalog Parse(string text)
     {
@@ -55,9 +61,17 @@ public sealed class DuelsOpponentCatalog
             if (deck.Count == 0) throw new InvalidDataException(id + ": deck is empty.");
             if (deck.Distinct(StringComparer.Ordinal).Count() != deck.Count)
                 throw new InvalidDataException(id + ": deck has duplicate cards.");
+            var preferredBuckets = OptionalSlugs(row, "preferredBuckets", id + ".preferredBuckets");
+            var avoidBuckets = OptionalSlugs(row, "avoidBuckets", id + ".avoidBuckets");
+            RejectOverlap(preferredBuckets, avoidBuckets, id + " buckets");
+            var preferredPassives = OptionalCardIds(row, "preferredPassives", id + ".preferredPassives");
+            var avoidPassives = OptionalCardIds(row, "avoidPassives", id + ".avoidPassives");
+            RejectOverlap(preferredPassives, avoidPassives, id + " passives");
             archetypes.Add(new DuelsOpponentArchetype {
                 Id = id, Class = cls, Name = name, Style = style,
                 HeroPower = heroPower, SignatureTreasure = signature, Deck = deck,
+                PreferredBuckets = preferredBuckets, AvoidBuckets = avoidBuckets,
+                PreferredPassives = preferredPassives, AvoidPassives = avoidPassives,
             });
         }
         if (archetypes.Count == 0) throw new InvalidDataException("Duels opponent catalog needs at least one archetype.");
@@ -80,7 +94,58 @@ public sealed class DuelsOpponentCatalog
         }
         if (personas.Count == 0) throw new InvalidDataException("Duels opponent catalog needs at least one persona.");
 
-        return new DuelsOpponentCatalog { RunId = runId, Version = version, Archetypes = archetypes, Personas = personas };
+        var passiveBuckets = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+        if (root.TryGetValue("passiveBuckets", out object pbObj) && pbObj != null)
+        {
+            var pbMap = NpcWorldJson.Object(pbObj);
+            foreach (var entry in pbMap)
+            {
+                string passiveId = CardId(entry.Key, "passiveBuckets.key");
+                if (!(entry.Value is IList<object> rawList))
+                    throw new InvalidDataException("passiveBuckets." + passiveId + " must be a string list.");
+                var buckets = new List<string>(rawList.Count);
+                foreach (object b in rawList)
+                {
+                    if (!(b is string bs))
+                        throw new InvalidDataException("passiveBuckets." + passiveId + " must contain strings.");
+                    buckets.Add(Slug(bs, "passiveBuckets." + passiveId));
+                }
+                if (buckets.Distinct(StringComparer.Ordinal).Count() != buckets.Count)
+                    throw new InvalidDataException("passiveBuckets." + passiveId + " has duplicate buckets.");
+                passiveBuckets[passiveId] = buckets;
+            }
+        }
+
+        return new DuelsOpponentCatalog {
+            RunId = runId, Version = version, Archetypes = archetypes, Personas = personas,
+            PassiveBuckets = passiveBuckets,
+        };
+    }
+
+    private static IReadOnlyList<string> OptionalSlugs(IDictionary<string, object> row, string key, string owner)
+    {
+        if (!row.ContainsKey(key) || row[key] == null) return Array.Empty<string>();
+        var list = NpcWorldJson.Strings(row, key, false).Select(s => Slug(s, owner)).ToList();
+        if (list.Distinct(StringComparer.Ordinal).Count() != list.Count)
+            throw new InvalidDataException(owner + " has duplicate entries.");
+        return list;
+    }
+
+    private static IReadOnlyList<string> OptionalCardIds(IDictionary<string, object> row, string key, string owner)
+    {
+        if (!row.ContainsKey(key) || row[key] == null) return Array.Empty<string>();
+        var list = NpcWorldJson.Strings(row, key, false).Select(s => CardId(s, owner)).ToList();
+        if (list.Distinct(StringComparer.Ordinal).Count() != list.Count)
+            throw new InvalidDataException(owner + " has duplicate entries.");
+        return list;
+    }
+
+    private static void RejectOverlap(IReadOnlyList<string> preferred, IReadOnlyList<string> avoided, string owner)
+    {
+        if (preferred.Count == 0 || avoided.Count == 0) return;
+        var overlap = preferred.Intersect(avoided, StringComparer.Ordinal).ToList();
+        if (overlap.Count > 0)
+            throw new InvalidDataException(owner + " has overlapping preferred/avoid entries: " + string.Join(", ", overlap));
     }
 
     private static string Slug(string id, string owner)

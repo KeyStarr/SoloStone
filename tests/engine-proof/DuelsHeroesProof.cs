@@ -154,6 +154,27 @@ internal static class DuelsHeroesProof
             "Infinite Arcane Discover pick processes");
         Check(game.Player1.HandZone.Count == handBefore + 1 && game.Player1.HandZone.Any(c => c.Cost == 2),
             "Infinite Arcane draws chosen destroyed card with -2 Cost");
+
+        // Elemental Learning (PVPDR_042): adds 3 random Elementals; -2 Cost only if an Elemental was played last turn.
+        var elemGame = DuelsGame("PVPDR_Hero_Mozaki", "PVPDR_SCH_Magep3");
+        foreach (var existing in elemGame.Player1.HandZone.ToList()) elemGame.Player1.HandZone.Remove(existing);
+        Play(elemGame, AddToHand(elemGame.Player1, "PVPDR_042"));
+        var baseElems = elemGame.Player1.HandZone.ToList();
+        Check(baseElems.Count == 3 && baseElems.All(c => c.Card.IsRace(Race.ELEMENTAL)
+            && !(c.AppliedEnchantments?.Any(e => e.Card.Id == "PVPDR_042e") ?? false)),
+            "Elemental Learning without prior Elemental adds 3 un-discounted Elementals");
+
+        elemGame.Player1.UsedMana = 0;
+        Play(elemGame, AddToHand(elemGame.Player1, "UNG_205"), elemGame.Player2.Hero); // Glacial Shard (Elemental)
+        Core2026Proof.End(elemGame);
+        Core2026Proof.End(elemGame);
+        foreach (var existing in elemGame.Player1.HandZone.ToList()) elemGame.Player1.HandZone.Remove(existing);
+        Play(elemGame, AddToHand(elemGame.Player1, "PVPDR_042"));
+        var discElems = elemGame.Player1.HandZone.ToList();
+        Check(discElems.Count == 3 && discElems.All(c => c.Card.IsRace(Race.ELEMENTAL)
+            && (c.AppliedEnchantments?.Any(e => e.Card.Id == "PVPDR_042e") ?? false)
+            && c.Cost == Math.Max(0, c.Card.Cost - 2)),
+            "Elemental Learning after playing Elemental last turn adds 3 Elementals discounted by (2)");
     }
 
     private static void IlluciaProof()
@@ -223,6 +244,20 @@ internal static class DuelsHeroesProof
         var treants = taurenBoard.Where(m => m.Card.Id == "EX1_158t").ToList();
         Check(taurenBoard.Count == 3 && treants.Count == 2 && treants.All(t => t.AttackDamage == 3 && t.Health == 3),
             "CHOOSE_BOTH BOT_422 summons two 3/3 Treants alongside Tending Tauren");
+
+        // Herding Horn (PVPDR_SCH_Druidt6): after playing a Beast, summons a copy and loses 1 Durability; non-Beast ignored.
+        var hornGame = DuelsGame("PVPDR_Hero_Omu", "PVPDR_SCH_Druidp3");
+        Play(hornGame, AddToHand(hornGame.Player1, "PVPDR_SCH_Druidt6"));
+        Check(hornGame.Player1.Hero.Weapon?.Card.Id == "PVPDR_SCH_Druidt6" && hornGame.Player1.Hero.Weapon.Durability == 3,
+            "Herding Horn equips 0/3 weapon");
+        Play(hornGame, AddToHand(hornGame.Player1, "CS2_231")); // Wisp (non-Beast)
+        Check(hornGame.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "CS2_231") == 1
+            && hornGame.Player1.Hero.Weapon.Damage == 0,
+            "Herding Horn ignores non-Beast minions");
+        Play(hornGame, AddToHand(hornGame.Player1, "CS2_120")); // River Crocolisk (Beast)
+        Check(hornGame.Player1.BoardZone.Interactable.Count(m => m.Card.Id == "CS2_120") == 2
+            && hornGame.Player1.Hero.Weapon.Damage == 1,
+            "Herding Horn summons a copy of played Beast and loses 1 Durability");
     }
 
     private static void LilianProof()
@@ -333,6 +368,20 @@ internal static class DuelsHeroesProof
         Play(game, AddToHand(game.Player1, "PVPDR_SCH_Warlockt5"));
         Check(game.Player1.HandZone.Count == 3 && game.Player1.HandZone.All(c => c.Card.IsRace(Race.DEMON)),
             "Demonizer adds 3 discounted Demons using run script data");
+
+        // Killmox, the Banished One (PVPDR_SCH_Warlockt2): returns to hand on discard, scales on summon + live discard.
+        var kmGame = DuelsGame("PVPDR_Hero_Willow", "PVPDR_SCH_Warlockp3");
+        var kmHand = AddToHand(kmGame.Player1, "PVPDR_SCH_Warlockt2");
+        SabberStoneCore.Actions.Generic.DiscardBlock(kmGame.Player1, kmHand);
+        var kmReturned = kmGame.Player1.HandZone.SingleOrDefault(c => c.Card.Id == "PVPDR_SCH_Warlockt2");
+        Check(kmReturned != null, "Killmox returns to hand when discarded");
+        Play(kmGame, kmReturned);
+        var kmBoard = kmGame.Player1.BoardZone.Interactable.Single(m => m.Card.Id == "PVPDR_SCH_Warlockt2");
+        Check(kmBoard.AttackDamage == 4 && kmBoard.BaseHealth == 4,
+            $"Killmox (base 3/3) gets +1/+1 from prior discard on summon (got {kmBoard.AttackDamage}/{kmBoard.BaseHealth})");
+        SabberStoneCore.Actions.Generic.DiscardBlock(kmGame.Player1, AddToHand(kmGame.Player1, "CS2_231"));
+        Check(kmBoard.AttackDamage == 5 && kmBoard.BaseHealth == 5,
+            $"Killmox gains +1/+1 when a friendly card is discarded while in play (got {kmBoard.AttackDamage}/{kmBoard.BaseHealth})");
     }
 
     private static void FireheartProof()
@@ -374,5 +423,18 @@ internal static class DuelsHeroesProof
         var spawned = game.Player1.BoardZone.Interactable.Last(m => m.Card.Id == "CS2_182");
         Check(spawned.Damage == 1 && spawned.AttackDamage == 6,
             "Spiked Arms deals 1 damage and gives +2 Attack after summon");
+
+        // Auto-Armaments (PVPDR_SCH_Warriort1): whenever this takes damage, draw a minion and give it +1/+1.
+        var autoGame = DuelsGame("PVPDR_Hero_Rattlegore", "PVPDR_SCH_Warriorp1");
+        Play(autoGame, AddToHand(autoGame.Player1, "PVPDR_SCH_Warriort1"));
+        var autoArm = autoGame.Player1.BoardZone.Interactable.Single(m => m.Card.Id == "PVPDR_SCH_Warriort1");
+        int handBeforeAuto = autoGame.Player1.HandZone.Count;
+        int deckBeforeAuto = autoGame.Player1.DeckZone.Count;
+        var beforeIds = autoGame.Player1.HandZone.Select(c => c.Id).ToHashSet();
+        autoGame.Process(HeroPowerTask.Any(autoGame.Player1, autoArm)); // deals 1 damage to Auto-Armaments
+        var drawnAuto = autoGame.Player1.HandZone.FirstOrDefault(c => !beforeIds.Contains(c.Id)) as Minion;
+        Check(autoGame.Player1.HandZone.Count == handBeforeAuto + 1 && autoGame.Player1.DeckZone.Count == deckBeforeAuto - 1
+            && drawnAuto != null && drawnAuto.AttackDamage == drawnAuto.Card.ATK + 1 && drawnAuto.BaseHealth == drawnAuto.Card.Health + 1,
+            "Auto-Armaments draws a minion and gives it +1/+1 when taking damage");
     }
 }
