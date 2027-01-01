@@ -130,6 +130,65 @@ internal static class NpcDifficultyChecks
                 "upgraded V36 matches persist canonical unfair");
             Check(!File.ReadAllText(v35Extreme).Contains(">extreme<"), "zero legacy extreme remains in upgraded XML");
 
+            // Populated V35 save with an ACTIVE pending match carrying legacy "extreme" difficulty upgrades to V36,
+            // normalizes Profile + Pending + Matches to canonical "unfair", preserves .v35.bak, and settles cleanly as "unfair".
+            string v35Pending = Path.Combine(dir, "v35-legacy-extreme-pending.xml");
+            File.Copy(chosen, v35Pending);
+            string pendingMatchId;
+            using (var seedPending = new LocalProfile(v35Pending))
+            {
+                seedPending.SetNpcDifficulty(NpcDifficultyIds.Unfair);
+                seedPending.ArmNpcDifficulty(NpcDifficultyIds.Unfair);
+                var started = seedPending.Begin("player-core-mage", "npc-core-priest", 77, "npc.p", "npc-core-priest", 1560);
+                pendingMatchId = started.Id;
+            }
+            var pendingLegacyData = Read(v35Pending);
+            Check(pendingLegacyData.Pending != null && pendingLegacyData.Pending.Id == pendingMatchId, "fixture: populated pending match persisted");
+            pendingLegacyData.Version = 35;
+            pendingLegacyData.NpcDifficulty = NpcDifficultyIds.LegacyExtreme;
+            pendingLegacyData.Pending.NpcDifficulty = NpcDifficultyIds.LegacyExtreme;
+            pendingLegacyData.Matches.First(m => m.NpcDifficulty != null).NpcDifficulty = NpcDifficultyIds.LegacyExtreme;
+            Write(v35Pending, pendingLegacyData);
+            byte[] v35PendingBytes = File.ReadAllBytes(v35Pending);
+            Check(File.ReadAllText(v35Pending).Contains(">extreme<"), "fixture: V35 XML carries legacy extreme in profile/pending/matches");
+
+            using (var upgradedPending = new LocalProfile(v35Pending))
+            {
+                Check(upgradedPending.NpcDifficulty == NpcDifficultyIds.Unfair, "V35 pending-match save loads profile as unfair");
+                Check(upgradedPending.Pending != null && upgradedPending.Pending.Id == pendingMatchId
+                    && upgradedPending.Pending.NpcDifficulty == NpcDifficultyIds.Unfair,
+                    "V35 active pending match difficulty normalizes to canonical unfair");
+                Check(upgradedPending.History.Any(m => m.NpcDifficulty == NpcDifficultyIds.Unfair)
+                    && upgradedPending.History.All(m => m.NpcDifficulty != NpcDifficultyIds.LegacyExtreme),
+                    "V35 pending-match save normalizes settled match history to unfair");
+            }
+            // Verify on-disk upgraded V36 XML BEFORE settlement (not masked by Pending getter or Settle snapshot copy).
+            Check(File.Exists(v35Pending + ".v35.bak") && File.ReadAllBytes(v35Pending + ".v35.bak").SequenceEqual(v35PendingBytes),
+                "V35 pending-match upgrade writes byte-identical .v35.bak backup");
+            var preSettleData = Read(v35Pending);
+            Check(preSettleData.Version == LocalProfile.SaveVersion && preSettleData.NpcDifficulty == NpcDifficultyIds.Unfair
+                && preSettleData.Pending != null && preSettleData.Pending.Id == pendingMatchId
+                && preSettleData.Pending.NpcDifficulty == NpcDifficultyIds.Unfair
+                && preSettleData.Matches.Any(m => m.NpcDifficulty == NpcDifficultyIds.Unfair)
+                && preSettleData.Matches.All(m => m.NpcDifficulty != NpcDifficultyIds.LegacyExtreme),
+                "upgraded V36 XML persists active pending match with canonical unfair before settlement");
+            Check(!File.ReadAllText(v35Pending).Contains(">extreme<"), "zero legacy extreme remains in upgraded active-pending XML");
+
+            using (var settleProfile = new LocalProfile(v35Pending))
+            {
+                var settledPending = settleProfile.Settle(pendingMatchId, "Won", 9, false);
+                Check(settledPending.NpcDifficulty == NpcDifficultyIds.Unfair && settleProfile.Pending == null,
+                    "settling migrated pending match preserves canonical unfair stamp");
+                settleProfile.AcknowledgeRewardPresentation(settledPending.Id);
+            }
+            var upgradedPendingData = Read(v35Pending);
+            Check(upgradedPendingData.Version == LocalProfile.SaveVersion && upgradedPendingData.Pending == null
+                && upgradedPendingData.NpcDifficulty == NpcDifficultyIds.Unfair
+                && upgradedPendingData.Matches.Any(m => m.Id == pendingMatchId && m.NpcDifficulty == NpcDifficultyIds.Unfair)
+                && upgradedPendingData.Matches.All(m => m.NpcDifficulty != NpcDifficultyIds.LegacyExtreme),
+                "migrated + settled pending match persists canonical unfair in V36 XML");
+            Check(!File.ReadAllText(v35Pending).Contains(">extreme<"), "zero legacy extreme remains in upgraded pending-match XML");
+
             // Even a current-version save carrying raw "extreme" normalizes cleanly on load and persists canonical "unfair".
             string v36Extreme = Path.Combine(dir, "v36-legacy-extreme.xml");
             File.Copy(chosen, v36Extreme);
