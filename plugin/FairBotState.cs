@@ -318,6 +318,7 @@ public sealed class FairPlayer
 {
     public readonly int PlayerId, Mana, BaseMana, MaxMana, ImbueCount, DeckCount;
     public readonly bool HeroDamageCappedToOne;
+    public readonly bool HeroImmuneUntilNextTurn;
     public readonly CardClass Class;
     public readonly PlayState PlayState;
     public readonly FairCard Hero, HeroPower, Weapon;
@@ -379,6 +380,7 @@ public sealed class FairPlayer
         MaxMana = player[GameTag.MAXRESOURCES] > 0 ? Math.Min(99, player[GameTag.MAXRESOURCES]) : 10;
         ImbueCount = player[GameTag.IMBUE];
         HeroDamageCappedToOne = player.Hero.AppliedEnchantments != null && player.Hero.AppliedEnchantments.Any(e => e.Card.Id == "REV_504e");
+        HeroImmuneUntilNextTurn = player.Hero.AppliedEnchantments != null && player.Hero.AppliedEnchantments.Any(e => e.Card.Id == "TRL_302e");
 #else
         MaxMana = 10;
 #endif

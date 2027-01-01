@@ -123,6 +123,8 @@ public sealed partial class DeckPlanEvaluator
             return true;
         if ((kinds & PlaybookKind.WaygateSpellChain) != 0 && (f.Own.ExtraTurnsLeft > 0 || f.Own.HeroDamageCappedToOne))
             return true;
+        if ((kinds & PlaybookKind.HolyWrathCombo) != 0 && f.Own.HeroImmuneUntilNextTurn)
+            return true;
         if ((kinds & PlaybookKind.RazaAnduin) != 0 && f.Own.HeroPower != null && f.Own.HeroPower.CardId == "ICC_830p")
             return true;
         if ((kinds & PlaybookKind.QuestlineTempoBurn) != 0 && HasQuestEffect(f.Own, "SW_322e2"))

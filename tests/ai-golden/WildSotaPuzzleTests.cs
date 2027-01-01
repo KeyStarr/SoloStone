@@ -352,4 +352,69 @@ public static class WildSotaPuzzleTests
         Require(rLifesteal.Line.Any(a => a.Type == PlayerTaskType.HERO_ATTACK && a.Target == lethalGiant.Id),
             "12 HP Rogue with 6/1 Lifesteal Kingsbane facing 12/6 lethal minion must break Kingsbane to kill the 12/6; line=" + string.Join(";", rLifesteal.Line));
     }
+
+    // 7. Time Out! (TRL_302e) immunity must zero PublicFaceDamage/PublicIncomingDamage so TurnPlanner plays it to survive lethal boards.
+    public static void TestSota_TimeOutImmunitySurvivesLethalBoard()
+    {
+        var deckIds = new[] { "EX1_365", "MAW_016", "SCH_428", "TRL_300", "GDB_142", "TRL_302", "AV_343", "CORE_EX1_619" };
+        var plan = BuildPlan("sota-timeout-survival", deckIds, isCombo: true);
+        var g = MakeWildGame(CardClass.PALADIN, CardClass.PRIEST,
+            keepInOwnDeck: new[] { "CORE_EX1_619", "TRL_300", "GDB_142", "CS2_231" },
+            mana: 6, turn: 12, ownLife: 6, enemyLife: 15, exhaustHeroPower: false, seed: 117);
+        var threat1 = AddBoard(g, false, "CS2_200", ready: true); // 6/7 lethal attacker
+        var threat2 = AddBoard(g, false, "SW_448", ready: true);  // 5/6 lethal attacker
+        var timeOut = AddHand(g, true, "TRL_302");
+        AddHand(g, true, "EX1_365");
+        AddHand(g, true, "AV_343");
+        AddHand(g, false, "CS2_182");
+
+        // Verify TRL_302e sets HeroImmuneUntilNextTurn, zeroes public threat, and flips PublicBoardSurvives to true.
+        var root = ProdView(g);
+        var playTimeOut = root.Actions.Single(a => a.Type == PlayerTaskType.PLAY_CARD && a.Source == timeOut.Id);
+        var after = root.Apply(playTimeOut);
+        var eval = DeckPlanEvaluator.ForProfile(plan, MasterProfile());
+        Require(after.Facts.Own.Hero.Immune && after.Facts.Own.HeroImmuneUntilNextTurn,
+            "TRL_302 must set Hero.Immune and HeroImmuneUntilNextTurn");
+        Require(DeckPlanEvaluator.PublicFaceDamage(after.Facts.Own, after.Facts.Opponent, after.Facts.CurrentPlayerId) == 0,
+            "PublicFaceDamage must be 0 while HeroImmuneUntilNextTurn is active");
+        Require(eval.PublicIncomingDamage(after.Facts) == 0,
+            "PublicIncomingDamage must be 0 while HeroImmuneUntilNextTurn is active");
+        Require(DeckPlanEvaluator.PublicBoardSurvives(after.Facts),
+            "PublicBoardSurvives must be true while HeroImmuneUntilNextTurn is active");
+
+        // Compare otherwise-identical immune states differing ONLY in HeroImmuneUntilNextTurn (TRL_302e).
+        var gTimeOutEnch = g.CloneExact();
+        Require(gTimeOutEnch.Process(PlayCardTask.Spell(gTimeOutEnch.Player1, gTimeOutEnch.Player1.HandZone.Single(c => c.Card.Id == "TRL_302"))),
+            "fixture: cast TRL_302 on clone");
+        var gNoEnch = gTimeOutEnch.CloneExact();
+        gNoEnch.Player1.Hero.AppliedEnchantments.RemoveAll(e => e.Card.Id == "TRL_302e");
+        gNoEnch.Player1.Hero[GameTag.IMMUNE] = 1;
+        var vWithEnch = ProdView(gTimeOutEnch);
+        var vNoEnch = ProdView(gNoEnch);
+        Require(vWithEnch.Facts.Own.Hero.Immune && vNoEnch.Facts.Own.Hero.Immune
+            && vWithEnch.Facts.Own.HeroImmuneUntilNextTurn && !vNoEnch.Facts.Own.HeroImmuneUntilNextTurn,
+            "fixture: clones must share Hero.Immune=true while differing only in HeroImmuneUntilNextTurn");
+        Require(GoldenPublicKey.For(vNoEnch, includeEffects: false) != GoldenPublicKey.For(vWithEnch, includeEffects: false),
+            "GoldenPublicKey must distinguish HeroImmuneUntilNextTurn when Hero.Immune, mana, hand, and board are identical");
+
+        // Advance through opponent's turn (immunity persists and blocks public threat) and into caster's next turn (immunity clears and lethal threat returns).
+        Require(gTimeOutEnch.Process(EndTurnTask.Any(gTimeOutEnch.Player1)), "fixture: end P1 turn after TRL_302");
+        var onOppTurn = ProdView(gTimeOutEnch).Facts;
+        Require(onOppTurn.Own.Hero.Immune && onOppTurn.Own.HeroImmuneUntilNextTurn,
+            "TRL_302e immunity must persist through opponent's turn");
+        Require(DeckPlanEvaluator.PublicFaceDamage(onOppTurn.Own, onOppTurn.Opponent, onOppTurn.CurrentPlayerId) == 0
+            && eval.PublicIncomingDamage(onOppTurn) == 0 && DeckPlanEvaluator.PublicBoardSurvives(onOppTurn),
+            "TRL_302e must zero public threat during opponent's turn");
+        Require(gTimeOutEnch.Process(EndTurnTask.Any(gTimeOutEnch.Player2)), "fixture: end P2 turn");
+        var onNextOwnTurn = ProdView(gTimeOutEnch).Facts;
+        Require(!onNextOwnTurn.Own.Hero.Immune && !onNextOwnTurn.Own.HeroImmuneUntilNextTurn,
+            "TRL_302e immunity must clear at the start of caster's next turn");
+        Require(DeckPlanEvaluator.PublicFaceDamage(onNextOwnTurn.Own, onNextOwnTurn.Opponent, onNextOwnTurn.CurrentPlayerId) >= 11
+            && !DeckPlanEvaluator.PublicBoardSurvives(onNextOwnTurn),
+            "lethal board threat must return once TRL_302e expires on caster's next turn");
+
+        var result = PlanMaster(g, plan);
+        Require(LinePlaysCard(g, result.Line, "TRL_302"),
+            "6 HP Paladin facing 11 lethal board attack must play TRL_302 (Time Out!) to survive; line=" + string.Join(";", result.Line));
+    }
 }
