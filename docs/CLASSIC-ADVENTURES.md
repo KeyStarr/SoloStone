@@ -20,7 +20,7 @@ from the public wiki named in the file's `source`. The card rules are in
 
 - `runs`: every file parses, every card in it has rules, and every fight is played to its end with random legal moves.
   `SOLOSTONE_LEGACY_ONLY=<id>` keeps to one adventure.
-- `engine-proof`: each boss's Hero Power and special rules (`--karazhan-only`).
+- `engine-proof`: each boss's Hero Power and special rules (`--karazhan-only`, `--naxxramas-only`).
 
 ## One Night in Karazhan
 
@@ -37,3 +37,20 @@ marks them `DOUBT` or follows the most likely reading; a look at a real match wo
 | Netherspite | One portal at each end of the player's side |
 | Free Medivh | Malchezaar arrives with four cards plus Twisting Nether, and 20 Armor on Heroic |
 | All fights | Who goes first is random |
+
+## Curse of Naxxramas
+
+Fifteen bosses in Normal and Heroic, and nine class challenges. Kel'Thuzad's Armor (10, Heroic 20) is from published guides to the
+fight, because the wiki gives no number. Not settled:
+
+| Fight | What the code does |
+|---|---|
+| Faerlina | Rain of Fire's missiles deal 1 damage each, at random living enemies |
+| Heigan | Eruption can't be used when there is no enemy minion |
+| Heigan, and Gothik on Heroic | The Mana Crystal gained is full |
+| Razuvious | He starts with two Understudies and you with the Mind Control Crystal, which takes every enemy Understudy for good |
+| Four Horsemen | Runeblade's bonus needs every Horseman off the board; the Heroic one is on top of his deck, not in his opening hand |
+| Patchwerk | He always goes first, so he never has the Coin |
+| Grobbulus | Poison Cloud brings one slime, however many minions die |
+| Kel'Thuzad | Phase two starts on his own 11th turn at the latest; on Heroic a minion he takes waits a turn to attack |
+| Kel'Thuzad | Mr. Bigglesworth has ordinary Stealth, lost when he attacks |

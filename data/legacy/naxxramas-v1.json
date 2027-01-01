@@ -1,0 +1,363 @@
+{
+ "schema": "solostone.legacy/1",
+ "id": "naxxramas",
+ "version": 1,
+ "name": "Curse of Naxxramas",
+ "source": "https://hearthstone.wiki.gg/wiki/Curse_of_Naxxramas",
+ "client": {
+  "adventure": 3,
+  "board": 5,
+  "wings": [1, 2, 3, 4, 5]
+ },
+ "fights": [
+  {
+   "boss": "anubrekhan",
+   "name": "Anub'Rekhan",
+   "mode": "normal",
+   "scenario": 273,
+   "hero": "NAX1_01",
+   "deck": ["CS2_024*2", "CS2_057*2", "EX1_059*2", "EX1_097*2", "EX1_302*2", "EX1_303", "FP1_002*2", "FP1_005*2", "FP1_006*2", "FP1_007*2", "FP1_009*2", "FP1_017*2", "FP1_026*2", "FP1_027*2", "NAX1_05*3"]
+  },
+  {
+   "boss": "anubrekhan",
+   "name": "Anub'Rekhan",
+   "mode": "heroic",
+   "scenario": 300,
+   "hero": "NAX1h_01",
+   "deck": ["CS2_024*2", "CS2_057*2", "EX1_059*2", "EX1_097*2", "EX1_302*2", "EX1_303", "FP1_002*2", "FP1_005*2", "FP1_006*2", "FP1_007*2", "FP1_009*2", "FP1_017*2", "FP1_026*2", "FP1_027*2", "NAX1_05*3"]
+  },
+  {
+   "boss": "grandwidowfaerlina",
+   "name": "Grand Widow Faerlina",
+   "mode": "normal",
+   "scenario": 274,
+   "hero": "NAX2_01",
+   "deck": ["CS2_062*2", "CS2_104*2", "CS2_188*2", "EX1_007*2", "EX1_392*2", "EX1_595", "EX1_607*2", "FP1_006*2", "FP1_007*2", "FP1_023*2", "FP1_028*2", "FP1_029*2", "NAX2_05*5", "NAXM_001*2"]
+  },
+  {
+   "boss": "grandwidowfaerlina",
+   "name": "Grand Widow Faerlina",
+   "mode": "heroic",
+   "scenario": 301,
+   "hero": "NAX2_01H",
+   "deck": ["CS2_062*2", "CS2_104*2", "CS2_188*2", "EX1_007*2", "EX1_392*2", "EX1_595", "EX1_607*2", "FP1_006*2", "FP1_007*2", "FP1_023*2", "FP1_028*2", "FP1_029*2", "NAX2_05H*5", "NAXM_001*2"]
+  },
+  {
+   "boss": "maexxna",
+   "name": "Maexxna",
+   "mode": "normal",
+   "scenario": 278,
+   "hero": "NAX3_01",
+   "deck": ["EX1_066*2", "EX1_162*2", "EX1_170*2", "EX1_586*2", "FP1_002*6", "FP1_005*2", "FP1_007*2", "FP1_011*2", "FP1_012*2", "FP1_025*2", "FP1_026*2", "FP1_027*2", "NAX3_03*2"]
+  },
+  {
+   "boss": "maexxna",
+   "name": "Maexxna",
+   "mode": "heroic",
+   "scenario": 302,
+   "hero": "NAX3_01H",
+   "npcBoard": ["FP1_002*2"],
+   "deck": ["EX1_066*2", "EX1_162*2", "EX1_170*2", "EX1_586*2", "FP1_002*6", "FP1_005*2", "FP1_007*2", "FP1_008*2", "FP1_011*2", "FP1_012*2", "FP1_026*2", "FP1_027*2", "NAX3_03*2"]
+  },
+  {
+   "boss": "noththeplaguebringer",
+   "name": "Noth the Plaguebringer",
+   "mode": "normal",
+   "scenario": 275,
+   "hero": "NAX4_01",
+   "deck": ["EX1_002", "EX1_007*2", "EX1_012", "EX1_059", "EX1_097*2", "EX1_287*2", "EX1_295", "EX1_302*2", "EX1_595*2", "FP1_004*2", "FP1_018*2", "FP1_024*2", "FP1_028*2", "NAX4_05*2", "NAXM_001*2", "NAXM_002*2", "tt_004*2"]
+  },
+  {
+   "boss": "noththeplaguebringer",
+   "name": "Noth the Plaguebringer",
+   "mode": "heroic",
+   "scenario": 303,
+   "hero": "NAX4_01H",
+   "deck": ["EX1_002", "EX1_007*2", "EX1_012", "EX1_059", "EX1_097*2", "EX1_287*2", "EX1_295", "EX1_302*2", "EX1_595*2", "FP1_004*2", "FP1_008*2", "FP1_018*2", "FP1_024*2", "FP1_028*2", "NAX4_05*2", "NAXM_001", "NAXM_002*2", "tt_004"]
+  },
+  {
+   "boss": "heigantheunclean",
+   "name": "Heigan the Unclean",
+   "mode": "normal",
+   "scenario": 276,
+   "hero": "NAX5_01",
+   "deck": ["CS2_059*2", "CS2_064*2", "CS2_065*2", "EX1_066*2", "EX1_301*2", "EX1_308*2", "EX1_310*2", "EX1_319*2", "EX1_320*2", "EX1_564*2", "EX1_596*2", "FP1_006*2", "FP1_022*4", "NAX5_03*2"]
+  },
+  {
+   "boss": "heigantheunclean",
+   "name": "Heigan the Unclean",
+   "mode": "heroic",
+   "scenario": 304,
+   "hero": "NAX5_01H",
+   "npcBoard": ["FP1_022"],
+   "deck": ["CS2_059*2", "CS2_064*2", "CS2_065*2", "EX1_066*2", "EX1_301*2", "EX1_308*2", "EX1_310*2", "EX1_319*2", "EX1_320*2", "EX1_564*2", "EX1_596*2", "FP1_006*2", "FP1_022*4", "NAX5_03*2"]
+  },
+  {
+   "boss": "loatheb",
+   "name": "Loatheb",
+   "mode": "normal",
+   "scenario": 277,
+   "hero": "NAX6_01",
+   "deck": ["CS1_069*2", "EX1_029*2", "EX1_066*2", "EX1_564*2", "FP1_005*2", "FP1_006*2", "FP1_008*2", "FP1_019*2", "FP1_024*2", "FP1_029*2", "NAX6_03*4", "NAX6_04*4", "tt_004*2"]
+  },
+  {
+   "boss": "loatheb",
+   "name": "Loatheb",
+   "mode": "heroic",
+   "scenario": 305,
+   "hero": "NAX6_01H",
+   "npcBoard": ["NAX6_03t", "CS1_069"],
+   "deck": ["CS1_069*2", "EX1_029*2", "EX1_066*2", "EX1_564*2", "FP1_005*2", "FP1_006*2", "FP1_008*2", "FP1_019*2", "FP1_024*2", "FP1_029*2", "NAX6_03*4", "NAX6_04*4", "tt_004*2"]
+  },
+  {
+   "boss": "instructorrazuvious",
+   "name": "Instructor Razuvious",
+   "mode": "normal",
+   "scenario": 279,
+   "hero": "NAX7_01",
+   "npcBoard": ["NAX7_02*2"],
+   "playerHand": ["NAX7_05"],
+   "deck": ["CS2_114*2", "CS2_188*2", "CS2_221*2", "EX1_002", "EX1_007*2", "EX1_384", "EX1_407*2", "FP1_006*2", "FP1_008*2", "FP1_009*2", "FP1_016*2", "FP1_029*2", "NAX7_04*4", "NAXM_001*2", "NEW1_037*2"]
+  },
+  {
+   "boss": "instructorrazuvious",
+   "name": "Instructor Razuvious",
+   "mode": "heroic",
+   "scenario": 306,
+   "hero": "NAX7_01H",
+   "npcBoard": ["NAX7_02*2"],
+   "playerHand": ["NAX7_05"],
+   "deck": ["CS2_114*2", "CS2_188*2", "CS2_221*2", "EX1_002", "EX1_007*2", "EX1_384", "EX1_407*2", "FP1_006*2", "FP1_008*2", "FP1_009*2", "FP1_016*2", "FP1_029*2", "NAX7_04H*4", "NAXM_001*2", "NEW1_037*2"]
+  },
+  {
+   "boss": "gothiktheharvester",
+   "name": "Gothik the Harvester",
+   "mode": "normal",
+   "scenario": 280,
+   "hero": "NAX8_01",
+   "deck": ["CS2_057*2", "CS2_061*2", "CS2_063*2", "CS2_155", "CS2_161", "EX1_058*2", "EX1_097*2", "EX1_302*2", "FP1_008*2", "FP1_024*2", "NAX8_03*4", "NAX8_04*4", "NAX8_05*4"]
+  },
+  {
+   "boss": "gothiktheharvester",
+   "name": "Gothik the Harvester",
+   "mode": "heroic",
+   "scenario": 307,
+   "hero": "NAX8_01H",
+   "deck": ["CS2_057*2", "CS2_061*2", "CS2_063*3", "EX1_058*2", "EX1_059*3", "EX1_097*3", "FP1_006*2", "FP1_024*2", "FP1_028*2", "NAX8_03*3", "NAX8_04*3", "NAX8_05*3"]
+  },
+  {
+   "boss": "thefourhorsemen",
+   "name": "The Four Horsemen",
+   "mode": "normal",
+   "scenario": 281,
+   "hero": "NAX9_01",
+   "npcBoard": ["NAX9_02", "NAX9_04", "NAX9_03"],
+   "deck": ["CS2_024*2", "CS2_057*2", "CS2_061*2", "CS2_063*2", "CS2_093*2", "CS2_234*2", "EX1_136*2", "EX1_302*2", "EX1_308*2", "EX1_332", "EX1_379*2", "EX1_622*2", "EX1_626", "FP1_020*2", "NAX9_05*2", "NAX9_07*2"]
+  },
+  {
+   "boss": "thefourhorsemen",
+   "name": "The Four Horsemen",
+   "mode": "heroic",
+   "scenario": 308,
+   "hero": "NAX9_01H",
+   "npcBoard": ["NAX9_02H", "NAX9_04H", "NAX9_03H"],
+   "deck": ["CS2_024*2", "CS2_057*2", "CS2_061*2", "CS2_063*2", "CS2_093*2", "CS2_234*2", "EX1_136*2", "EX1_302*2", "EX1_308*2", "EX1_332", "EX1_379*2", "EX1_622*2", "EX1_626", "FP1_020*2", "NAX9_05H*2", "NAX9_07*2"]
+  },
+  {
+   "boss": "patchwerk",
+   "name": "Patchwerk",
+   "mode": "normal",
+   "scenario": 282,
+   "hero": "NAX10_01",
+   "npcWeapon": "NAX10_02",
+   "firstPlayer": 2,
+   "deck": []
+  },
+  {
+   "boss": "patchwerk",
+   "name": "Patchwerk",
+   "mode": "heroic",
+   "scenario": 309,
+   "hero": "NAX10_01H",
+   "npcWeapon": "NAX10_02H",
+   "firstPlayer": 2,
+   "deck": []
+  },
+  {
+   "boss": "grobbulus",
+   "name": "Grobbulus",
+   "mode": "normal",
+   "scenario": 283,
+   "hero": "NAX11_01",
+   "firstPlayer": 1,
+   "deck": ["CS2_073*2", "CS2_105*2", "EX1_029*2", "EX1_066*2", "EX1_096*2", "EX1_097*2", "EX1_391*2", "EX1_595*2", "FP1_003*4", "FP1_007*2", "FP1_012*2", "FP1_029*2", "NAX11_04*4"]
+  },
+  {
+   "boss": "grobbulus",
+   "name": "Grobbulus",
+   "mode": "heroic",
+   "scenario": 310,
+   "hero": "NAX11_01H",
+   "firstPlayer": 1,
+   "deck": ["CS2_105*2", "EX1_029*2", "EX1_066*2", "EX1_096*2", "EX1_097*2", "EX1_391*2", "EX1_595*2", "FP1_003*4", "FP1_008*4", "FP1_012*2", "FP1_029*2", "NAX11_04*4"]
+  },
+  {
+   "boss": "gluth",
+   "name": "Gluth",
+   "mode": "normal",
+   "scenario": 284,
+   "hero": "NAX12_01",
+   "deck": ["CS2_221*2", "EX1_097*2", "EX1_570*2", "EX1_578*2", "FP1_001*6", "FP1_002*2", "FP1_012*2", "FP1_024*2", "NAX12_03*4", "NAX12_04*2", "NAXM_001*2", "NAXM_002*2"]
+  },
+  {
+   "boss": "gluth",
+   "name": "Gluth",
+   "mode": "heroic",
+   "scenario": 311,
+   "hero": "NAX12_01H",
+   "npcBoard": ["FP1_024", "FP1_001"],
+   "deck": ["CS2_221*2", "EX1_097*2", "EX1_570*2", "FP1_001*6", "FP1_008*2", "FP1_012*2", "FP1_024*4", "NAX12_03H*4", "NAX12_04*2", "NAXM_001*2", "NAXM_002*2"]
+  },
+  {
+   "boss": "thaddius",
+   "name": "Thaddius",
+   "mode": "normal",
+   "scenario": 285,
+   "hero": "NAX13_01",
+   "deck": ["EX1_066*2", "EX1_238*2", "EX1_251*2", "EX1_258*2", "EX1_259*2", "FP1_001*2", "FP1_002*2", "FP1_005*2", "FP1_007*2", "FP1_008*2", "FP1_012*4", "FP1_023*2", "FP1_027*2", "NAX13_03*2"]
+  },
+  {
+   "boss": "thaddius",
+   "name": "Thaddius",
+   "mode": "heroic",
+   "scenario": 312,
+   "hero": "NAX13_01H",
+   "deck": ["EX1_066*2", "EX1_238*2", "EX1_251*2", "EX1_258*2", "EX1_259*2", "FP1_001*2", "FP1_002*2", "FP1_005*2", "FP1_007*2", "FP1_008*2", "FP1_012*4", "FP1_023*2", "FP1_027*2", "NAX13_03*2"]
+  },
+  {
+   "boss": "sapphiron",
+   "name": "Sapphiron",
+   "mode": "normal",
+   "scenario": 287,
+   "hero": "NAX14_01",
+   "playerBoard": ["NAX14_03"],
+   "deck": ["CS2_024*2", "CS2_028*2", "CS2_031*2", "EX1_096*2", "EX1_275*2", "EX1_283*2", "FP1_005*2", "FP1_012*2", "FP1_016*2", "FP1_024*2", "FP1_029*2", "NAX14_04*2", "NAXM_001*2", "NAXM_002*2", "NEW1_012*2"]
+  },
+  {
+   "boss": "sapphiron",
+   "name": "Sapphiron",
+   "mode": "heroic",
+   "scenario": 313,
+   "hero": "NAX14_01H",
+   "deck": ["CS2_024*2", "CS2_028*2", "EX1_096*3", "EX1_284*2", "FP1_005*3", "FP1_008*3", "FP1_029*2", "NAX14_04*2", "NAXM_001*3", "NAXM_002*2", "NEW1_012*3", "NEW1_023*3"]
+  },
+  {
+   "boss": "kelthuzad",
+   "name": "Kel'Thuzad",
+   "mode": "normal",
+   "scenario": 286,
+   "hero": "NAX15_01",
+   "deck": ["CS2_024*2", "CS2_028", "CS2_037*2", "CS2_057*2", "EX1_007*2", "EX1_097*2", "EX1_283*2", "EX1_312*2", "EX1_334*2", "FP1_001*2", "FP1_005*2", "FP1_008*2", "FP1_012*2", "FP1_023*2", "FP1_027", "NAXM_002*2"]
+  },
+  {
+   "boss": "kelthuzad",
+   "name": "Kel'Thuzad",
+   "mode": "heroic",
+   "scenario": 314,
+   "hero": "NAX15_01H",
+   "deck": ["CS2_024*2", "CS2_028", "CS2_037*2", "CS2_057*2", "EX1_007*2", "EX1_097*2", "EX1_283*2", "EX1_312*2", "EX1_334*2", "FP1_001*2", "FP1_005*2", "FP1_008*2", "FP1_012*2", "FP1_023*2", "FP1_027", "NAXM_002*2"]
+  },
+  {
+   "boss": "loatheb",
+   "name": "Loatheb",
+   "mode": "challenge",
+   "scenario": 288,
+   "hero": "NAX6_01",
+   "deck": ["CS1_069*2", "EX1_029*2", "EX1_066*2", "EX1_564*2", "FP1_005*2", "FP1_006*2", "FP1_008*2", "FP1_019*2", "FP1_024*2", "FP1_029*2", "NAX6_03*4", "NAX6_04*4", "tt_004*2"],
+   "playerHero": "HERO_05",
+   "playerDeck": ["FP1_011*30"]
+  },
+  {
+   "boss": "grobbulus",
+   "name": "Grobbulus",
+   "mode": "challenge",
+   "scenario": 292,
+   "hero": "NAX11_01",
+   "firstPlayer": 1,
+   "deck": ["CS2_073*2", "CS2_105*2", "EX1_029*2", "EX1_066*2", "EX1_096*2", "EX1_097*2", "EX1_391*2", "EX1_595*2", "FP1_003*4", "FP1_007*2", "FP1_012*2", "FP1_029*2", "NAX11_04*4"],
+   "playerHero": "HERO_01",
+   "playerDeck": ["CS2_104", "CS2_106*2", "CS2_108", "CS2_114", "CS2_221", "EX1_007*2", "EX1_390*2", "EX1_392*2", "EX1_393*2", "EX1_400*2", "EX1_402*2", "EX1_407", "EX1_412*2", "EX1_414", "EX1_604*2", "FP1_014", "FP1_015", "FP1_021*2", "FP1_024*2"]
+  },
+  {
+   "boss": "maexxna",
+   "name": "Maexxna",
+   "mode": "challenge",
+   "scenario": 293,
+   "hero": "NAX3_01",
+   "deck": ["EX1_066*2", "EX1_162*2", "EX1_170*2", "EX1_586*2", "FP1_002*6", "FP1_005*2", "FP1_007*2", "FP1_011*2", "FP1_012*2", "FP1_025*2", "FP1_026*2", "FP1_027*2", "NAX3_03*2"],
+   "playerHero": "HERO_03",
+   "playerDeck": ["CS2_117", "CS2_147", "CS2_189*2", "CS2_196", "EX1_005", "EX1_011", "EX1_015", "EX1_049", "EX1_058", "EX1_083", "EX1_085", "EX1_093", "EX1_131", "EX1_134", "EX1_144", "EX1_283", "EX1_506", "EX1_561", "EX1_583", "FP1_003*5", "FP1_026*2", "FP1_030", "NEW1_041*2"]
+  },
+  {
+   "boss": "grandwidowfaerlina",
+   "name": "Grand Widow Faerlina",
+   "mode": "challenge",
+   "scenario": 294,
+   "hero": "NAX2_01",
+   "deck": ["CS2_062*2", "CS2_104*2", "CS2_188*2", "EX1_007*2", "EX1_392*2", "EX1_595", "EX1_607*2", "FP1_006*2", "FP1_007*2", "FP1_023*2", "FP1_028*2", "FP1_029*2", "NAX2_05*5", "NAXM_001*2"],
+   "playerHero": "HERO_06",
+   "playerDeck": ["CS2_005*2", "CS2_009*2", "CS2_012*2", "EX1_093*2", "EX1_155*2", "EX1_160*2", "EX1_161", "EX1_166", "EX1_169*2", "FP1_002*2", "FP1_003*2", "FP1_007*2", "FP1_019*2", "FP1_027*5", "NEW1_040"]
+  },
+  {
+   "boss": "thaddius",
+   "name": "Thaddius",
+   "mode": "challenge",
+   "scenario": 295,
+   "hero": "NAX13_01",
+   "deck": ["EX1_066*2", "EX1_238*2", "EX1_251*2", "EX1_258*2", "EX1_259*2", "FP1_001*2", "FP1_002*2", "FP1_005*2", "FP1_007*2", "FP1_008*2", "FP1_012*4", "FP1_023*2", "FP1_027*2", "NAX13_03*2"],
+   "playerHero": "HERO_09",
+   "playerDeck": ["CS1_129*2", "CS2_004*2", "CS2_236*2", "EX1_059*2", "EX1_091*2", "EX1_334*2", "EX1_335*2", "EX1_345*2", "EX1_350", "EX1_591*2", "EX1_623*2", "FP1_001*2", "FP1_007*2", "FP1_009*2", "FP1_010", "FP1_023*2"]
+  },
+  {
+   "boss": "gothiktheharvester",
+   "name": "Gothik the Harvester",
+   "mode": "challenge",
+   "scenario": 296,
+   "hero": "NAX8_01",
+   "deck": ["CS2_057*2", "CS2_061*2", "CS2_063*2", "CS2_155", "CS2_161", "EX1_058*2", "EX1_097*2", "EX1_302*2", "FP1_008*2", "FP1_024*2", "NAX8_03*4", "NAX8_04*4", "NAX8_05*4"],
+   "playerHero": "HERO_02",
+   "playerDeck": ["CS2_045*2", "EX1_016", "EX1_019*2", "EX1_083", "EX1_093*2", "EX1_110", "EX1_246*2", "EX1_250*2", "EX1_259*2", "EX1_565*3", "EX1_595", "FP1_002*3", "FP1_007*4", "FP1_014", "FP1_015", "FP1_025*2"]
+  },
+  {
+   "boss": "heigantheunclean",
+   "name": "Heigan the Unclean",
+   "mode": "challenge",
+   "scenario": 297,
+   "hero": "NAX5_01",
+   "deck": ["CS2_059*2", "CS2_064*2", "CS2_065*2", "EX1_066*2", "EX1_301*2", "EX1_308*2", "EX1_310*2", "EX1_319*2", "EX1_320*2", "EX1_564*2", "EX1_596*2", "FP1_006*2", "FP1_022*4", "NAX5_03*2"],
+   "playerHero": "HERO_08",
+   "playerDeck": ["EX1_012", "EX1_016", "EX1_080*2", "EX1_096*2", "EX1_110", "EX1_274*2", "EX1_287", "EX1_289", "EX1_294", "EX1_295", "EX1_594", "EX1_612*2", "FP1_004*4", "FP1_007*2", "FP1_012*2", "FP1_018*2", "FP1_028*2", "FP1_031", "tt_010"]
+  },
+  {
+   "boss": "kelthuzad",
+   "name": "Kel'Thuzad",
+   "mode": "challenge",
+   "scenario": 298,
+   "hero": "NAX15_01",
+   "deck": ["CS2_024*2", "CS2_028", "CS2_037*2", "CS2_057*2", "EX1_007*2", "EX1_097*2", "EX1_283*2", "EX1_312*2", "EX1_334*2", "FP1_001*2", "FP1_005*2", "FP1_008*2", "FP1_012*2", "FP1_023*2", "FP1_027", "NAXM_002*2"],
+   "playerHero": "HERO_04",
+   "playerDeck": ["CS2_088", "CS2_092*4", "CS2_093", "EX1_019", "EX1_020*2", "EX1_093", "EX1_349*2", "EX1_363*2", "EX1_366*2", "EX1_382*2", "FP1_003*7", "FP1_020*5"]
+  },
+  {
+   "boss": "thefourhorsemen",
+   "name": "The Four Horsemen",
+   "mode": "challenge",
+   "scenario": 299,
+   "hero": "NAX9_01",
+   "npcBoard": ["NAX9_02", "NAX9_04", "NAX9_03"],
+   "deck": ["CS2_024*2", "CS2_057*2", "CS2_061*2", "CS2_063*2", "CS2_093*2", "CS2_234*2", "EX1_136*2", "EX1_302*2", "EX1_308*2", "EX1_332", "EX1_379*2", "EX1_622*2", "EX1_626", "FP1_020*2", "NAX9_05*2", "NAX9_07*2"],
+   "playerHero": "HERO_07",
+   "playerDeck": ["CS2_057", "CS2_061*2", "CS2_064*2", "CS2_065*2", "EX1_301*2", "EX1_308", "EX1_310*2", "EX1_317*2", "EX1_320", "EX1_323", "EX1_596*2", "EX1_597*2", "EX1_614", "FP1_022*6", "FP1_024*2", "NEW1_003"]
+  }
+ ]
+}

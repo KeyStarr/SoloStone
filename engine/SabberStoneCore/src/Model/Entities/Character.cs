@@ -390,6 +390,7 @@ namespace SabberStoneCore.Model.Entities
                 || source is Weapon weaponSource && weaponSource.Card.Id == "BE_000";
 			var minion = this as Minion;
             if (!fatigue && !outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
+            if (combat && !outgoingApplied && hero != null) damage = CardSets.Client.Adventures.NaxxramasCards.CombatDamageToHero(source, damage);
             if (!fatigue && !outgoingApplied && minion != null)
             {
                 int minionFactor = Actions.CombatRules.MinionDamageMultiplier(source);

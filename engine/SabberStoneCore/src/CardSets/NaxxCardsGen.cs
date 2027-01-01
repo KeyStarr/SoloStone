@@ -493,8 +493,8 @@ namespace SabberStoneCore.CardSets
 				DeathrattleTask = new FuncNumberTask(src =>
 				{
 					Controller c = src.Controller;
-					if ((c.GraveyardZone.Any(p => p.Card.AssetId == 1797 && p.ToBeDestroyed) ||
-						 c.Opponent.GraveyardZone.Any(p => p.Card.AssetId == 1797 && p.ToBeDestroyed)) &&
+					if ((c.GraveyardZone.Any(p => (p.Card.AssetId == 1797 || p.Card.Id == "NAX13_04H") && p.ToBeDestroyed) ||
+						 c.Opponent.GraveyardZone.Any(p => (p.Card.AssetId == 1797 || p.Card.Id == "NAX13_04H") && p.ToBeDestroyed)) &&
 						!c.BoardZone.IsFull)
 						Generic.SummonBlock.Invoke(c.Game, (Minion)Entity.FromCard(c, Cards.FromId("FP1_014t")), -1, src);
 
@@ -517,8 +517,8 @@ namespace SabberStoneCore.CardSets
 				DeathrattleTask = new FuncNumberTask(src =>
 				{
 					Controller c = src.Controller;
-					if ((c.GraveyardZone.Any(p => p.Card.AssetId == 1796 && p.ToBeDestroyed) ||
-						 c.Opponent.GraveyardZone.Any(p => p.Card.AssetId == 1796 && p.ToBeDestroyed)) &&
+					if ((c.GraveyardZone.Any(p => (p.Card.AssetId == 1796 || p.Card.Id == "NAX13_05H") && p.ToBeDestroyed) ||
+						 c.Opponent.GraveyardZone.Any(p => (p.Card.AssetId == 1796 || p.Card.Id == "NAX13_05H") && p.ToBeDestroyed)) &&
 						!c.BoardZone.IsFull)
 						Generic.SummonBlock.Invoke(c.Game, (Minion)Entity.FromCard(c, Cards.FromId("FP1_014t")), -1, src);
 
