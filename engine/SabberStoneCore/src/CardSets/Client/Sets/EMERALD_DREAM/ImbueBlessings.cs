@@ -7,6 +7,7 @@ using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Presentation;
 using SabberStoneCore.Tasks;
 using SabberStoneCore.Tasks.SimpleTasks;
 
@@ -50,19 +51,29 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 int n = s[GameTag.TAG_SCRIPT_DATA_NUM_1];
                 var ctx = new EffectContext(g, c.Id, s.Id, stack: stack);
-                for (int i = 0; i < n && !c.BoardZone.IsFull; i++) ctx.Summon("EDR_851t");
-                int damage = (n + c.Hero.HeroPowerDamage) * (int)Math.Pow(2, c.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
-                for (int i = 0; i < damage; i++)
+                for (int i = 0; i < n && !c.BoardZone.IsFull; i++)
                 {
-                    var enemies = IncludeTask.GetEntities(EntityType.ENEMIES, c, s, null, null)
-                        .OfType<ICharacter>().Where(enemy => !enemy.ToBeDestroyed).ToArray();
-                    if (enemies.Length == 0) break;
-                    // Bonuses scale the total, not each one-damage missile.
-                    var target = enemies.Choose(g.Random);
-                    if (g.History) g.PowerHistory.SelectResolvedTarget(target);
-                    target.TakeDamage((IPlayable)s, 1);
-                    g.OnRandomHappened(true);
+                    using var hop = ImbueHistory.Cue(g, (HeroPower)s, ImbueHistory.WispHop);
+                    ctx.Summon("EDR_851t");
                 }
+                int damage = (n + c.Hero.HeroPowerDamage) * (int)Math.Pow(2, c.ControllerAuraEffects[GameTag.HERO_POWER_DOUBLE]);
+                IDisposable volley = null;
+                try
+                {
+                    for (int i = 0; i < damage; i++)
+                    {
+                        var enemies = IncludeTask.GetEntities(EntityType.ENEMIES, c, s, null, null)
+                            .OfType<ICharacter>().Where(enemy => !enemy.ToBeDestroyed).ToArray();
+                        if (enemies.Length == 0) break;
+                        volley ??= ImbueHistory.Cue(g, (HeroPower)s, ImbueHistory.WispVolley);
+                        // Bonuses scale the total, not each one-damage missile.
+                        var target = enemies.Choose(g.Random);
+                        if (g.History) g.PowerHistory.SelectResolvedTarget(target);
+                        target.TakeDamage((IPlayable)s, 1);
+                        g.OnRandomHappened(true);
+                    }
+                }
+                finally { volley?.Dispose(); }
             }) };
         }
 
