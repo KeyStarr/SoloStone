@@ -19,6 +19,7 @@
     <Compile Include="../../sim/HsSim/Canonical.cs" Link="Canonical.cs" />
     <Compile Include="../shared/OfflinePoolTestRecipes.cs" Link="OfflinePoolTestRecipes.cs" />
     <Compile Include="../shared/PinnedPoolFixture.cs" Link="PinnedPoolFixture.cs" />
+    <Compile Include="../../plugin/TypedImpactRules.cs" Link="TypedImpactRules.cs" />
     <Compile Include="../../plugin/NativeMatch.cs" Link="NativeMatch.cs" />
     <Compile Include="../../plugin/NativePetReactions.cs" Link="NativePetReactions.cs" />
     <Compile Include="../../plugin/NativePetLikes.cs" Link="NativePetLikes.cs" />

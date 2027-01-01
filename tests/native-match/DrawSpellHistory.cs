@@ -22,6 +22,7 @@ internal static partial class Program
     private static void DrawSpellHistory()
     {
         DrawEntryHistory();
+        DefrostAndWildDrawImpactHistory();
         var failures = new List<string>();
         int cases = 0;
         foreach (bool bot in new[] { false, true })
@@ -127,6 +128,99 @@ internal static partial class Program
         }
         Check(failures.Count == 0, string.Join("\n", failures));
         Console.WriteLine($"PASS draw spell history: {cases} cases; Spectral Sight normal/both Outcast edges, Baron battlecry/deathrattle; minion/spell/weapon/gift/copied; hand/deck boundaries; both players");
+    }
+
+    // #989: Defrost (RLK_101 / LEG_RLK_101) uses ReuseFX_Frost_DeathKnight_BuffImpact_CardDraw_Super, whose child FSM
+    // stalls forever if PowerSpellController infers unrevealed deck cards as targets. Also covers Wild DH mirrors
+    // (BT_035 Chaos Strike, BT_491 Spectral Sight, BT_175 Twin Slice) found in the 37.2 full-catalog sweep.
+    private static void DefrostAndWildDrawImpactHistory()
+    {
+        var failures = new List<string>();
+        int cases = 0;
+        foreach (bool bot in new[] { false, true })
+        foreach (string card in new[] { "RLK_101", "LEG_RLK_101" })
+        foreach (string mode in new[] { "no-corpses", "two-corpses", "empty-deck", "full-hand" })
+        {
+            string name = $"{card}-{mode}-{(bot ? "bot" : "human")}";
+            var (match, capture) = AnimationMatch(bot, "showcase-death-knight-dark-gift");
+            var game = match.Game;
+            var owner = game.CurrentPlayer;
+            foreach (var old in owner.HandZone.Concat(owner.DeckZone).ToArray())
+                owner.SetasideZone.Add(old.Zone.Remove(old));
+            owner[GameTag.CORPSES] = mode == "no-corpses" ? 0 : 4;
+            owner[GameTag.CORPSES_SPENT_THIS_GAME] = 0;
+            var source = EngineEntity.FromCard(owner, Cards.FromId(card), zone: owner.HandZone);
+            int held = mode == "full-hand" ? 9 : 2;
+            for (int i = 0; i < held; i++) EngineEntity.FromCard(owner, Cards.FromId("CS2_182"), zone: owner.HandZone);
+            var drawn = new List<IPlayable>();
+            if (mode != "empty-deck")
+            {
+                drawn.Add(EngineEntity.FromCard(owner, Cards.FromId("CS2_029"), zone: owner.DeckZone));
+                drawn.Add(EngineEntity.FromCard(owner, Cards.FromId("CS2_182"), zone: owner.DeckZone));
+            }
+            FlushFieldHistory(match);
+            int cursor = capture.Packets.Count;
+            int deckBefore = owner.DeckZone.Count;
+            InvokeProcess(match, owner.Options().First(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == source.Id));
+            FlushFieldHistory(match);
+
+            var data = History(capture, cursor);
+            AssertDrawImpactTargets(capture, source.Id, deathrattle: false, name, failures);
+            int power = data.FindIndex(e => e.HasPowerStart && e.PowerStart.Source == source.Id && (int)e.PowerStart.Type == (int)BlockType.POWER);
+            var meta = power >= 0 ? data.Skip(power + 1).TakeWhile(e => !e.HasPowerEnd && !e.HasPowerStart)
+                .Where(e => e.HasMetaData && (int)e.MetaData.Type == 0).ToArray() : Array.Empty<PowerHistoryData>();
+            if (meta.Length != 1 || !meta[0].MetaData.Info.SequenceEqual(new[] { owner.Hero.Id }))
+                failures.Add(name + ": Defrost POWER must target caster hero " + owner.Hero.Id + ", got ["
+                    + string.Join(",", meta.SelectMany(e => e.MetaData.Info)) + "]");
+
+            int expectedDraws = mode == "empty-deck" ? 0 : mode == "no-corpses" ? 1 : 2;
+            Check(owner.DeckZone.Count == deckBefore - expectedDraws, name + " draw count");
+            Check(owner[GameTag.CORPSES_SPENT_THIS_GAME] == (mode == "no-corpses" ? 0 : 2), name + " corpses spent");
+            foreach (var next in drawn.Where(c => c.Zone == owner.HandZone))
+            {
+                var show = data.Single(e => e.HasShowEntity && e.ShowEntity.Entity == next.Id);
+                Check(bot ? string.IsNullOrEmpty(show.ShowEntity.Name) : show.ShowEntity.Name == next.Card.Id,
+                    name + " draw identity privacy");
+            }
+            var packets = capture.HistorySnapshots().Select(p => (IReadOnlyList<PowerHistoryData>)p.List).ToArray();
+            failures.AddRange(NativeAdmission.ValidatePackets(packets).Select(f => name + ": " + f));
+
+            // Negative R1 control: stripping the hero TARGET from a drawing Defrost block must fail R1.
+            if (mode != "empty-deck")
+            {
+                var stripped = capture.HistorySnapshots().Select(p => (IReadOnlyList<PowerHistoryData>)p.List
+                    .Where(e => !(e.HasMetaData && (int)e.MetaData.Type == 0 && e.MetaData.Info.SequenceEqual(new[] { owner.Hero.Id }))).ToList()).ToArray();
+                if (!NativeAdmission.ValidatePackets(stripped).Any(f => f.Rule == "R1" && f.Source == source.Id))
+                    failures.Add(name + ": stripping TARGET from Defrost POWER must fail R1");
+            }
+            capture.SerializeAll();
+            cases++;
+        }
+
+        // Wild Demon Hunter mirrors sharing ReuseFX_Fel_DemonHunter_BuffImpact_Small_Super.
+        foreach (bool bot in new[] { false, true })
+        foreach (string card in new[] { "BT_035", "BT_491", "BT_175" })
+        {
+            string name = $"wild-{card}-{(bot ? "bot" : "human")}";
+            var (match, capture) = AnimationMatch(bot, "showcase-demon-hunter-outcast");
+            var owner = match.Game.CurrentPlayer;
+            foreach (var old in owner.HandZone.Concat(owner.DeckZone).ToArray())
+                owner.SetasideZone.Add(old.Zone.Remove(old));
+            var source = EngineEntity.FromCard(owner, Cards.FromId(card), zone: owner.HandZone);
+            EngineEntity.FromCard(owner, Cards.FromId("CS2_182"), zone: owner.DeckZone);
+            EngineEntity.FromCard(owner, Cards.FromId("CS2_029"), zone: owner.DeckZone);
+            FlushFieldHistory(match);
+            InvokeProcess(match, owner.Options().First(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD && t.Source?.Id == source.Id));
+            FlushFieldHistory(match);
+            AssertDrawImpactTargets(capture, source.Id, deathrattle: false, name, failures);
+            failures.AddRange(NativeAdmission.ValidatePackets(capture.HistorySnapshots().Select(p => (IReadOnlyList<PowerHistoryData>)p.List))
+                .Select(f => name + ": " + f));
+            capture.SerializeAll();
+            cases++;
+        }
+
+        Check(failures.Count == 0, string.Join("\n", failures));
+        Console.WriteLine($"PASS Defrost and Wild draw impacts: {cases} cases; RLK_101/LEG_RLK_101 (0/2 corpses, empty deck, overdraw, negative R1), BT_035/BT_491/BT_175 both seats");
     }
 
     private static void AssertDrawImpactTargets(Capture capture, int source, bool deathrattle,

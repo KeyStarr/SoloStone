@@ -43,16 +43,17 @@ internal static partial class NativeAdmission
         internal readonly List<(int Row, PowerHistoryData Data)> Tasks = new();
     }
 
-    internal static bool RequiresTypedImpact(PowerHistoryStart start, string card, PowerHistorySubSpellStart sub = null)
-    {
-        if (sub != null)
-            return (sub.SpellPrefabGuid ?? "").Split(':').Last() is
-                "4694fc2ee619cd54c9352938dbf84940" or "2084d102cd356b04ca792130b749cc21";
-        if (!string.IsNullOrEmpty(start.EffectCardId)) card = start.EffectCardId;
-        return start.EffectIndex == 0 && ((int)start.Type == (int)BlockType.POWER
-            && card is "CORE_BT_035" or "CORE_BT_491" or "RLK_708"
-            || (int)start.Type == (int)BlockType.TRIGGER && card is "CORE_BT_351" or "RLK_708");
-    }
+    internal static ulong SupportedImpactCardTypes(PowerHistoryStart start, string card, PowerHistorySubSpellStart sub = null) =>
+        TypedImpactRules.SupportedCardTypes(
+            (int)start.Type,
+            start.EffectIndex,
+            start.SubOption,
+            start.EffectCardId,
+            card,
+            sub != null ? (sub.SpellPrefabGuid ?? "") : null);
+
+    internal static bool RequiresTypedImpact(PowerHistoryStart start, string card, PowerHistorySubSpellStart sub = null) =>
+        SupportedImpactCardTypes(start, card, sub) != 0UL;
 
     internal static List<Fault> Validate(IReadOnlyList<PowerHistoryData> rows) => ValidatePackets(new[] { rows });
 
@@ -119,12 +120,14 @@ internal static partial class NativeAdmission
             int sourceId = segment.SubSpell?.SourceEntityId is > 0 ? segment.SubSpell.SourceEntityId : start.Source;
             if (!state.TryGetValue(sourceId, out var source) || source.Type is 1 or 2) return;
             if (segment.SubSpell == null && (int)start.Type is not ((int)BlockType.POWER) and not ((int)BlockType.TRIGGER)) return;
-            bool requiresTyped = RequiresTypedImpact(start, source.Card, segment.SubSpell);
+            ulong supportedMask = SupportedImpactCardTypes(start, source.Card, segment.SubSpell);
+            bool requiresTyped = supportedMask != 0UL;
+            bool IsSupportedType(int type) => TypedImpactRules.SupportsCardType(supportedMask, type);
             void CheckTarget(int id, string kind, bool typedRequired = true)
             {
                 if (!state.TryGetValue(id, out var target))
                     faults.Add(new("R1", row, sourceId, id, kind + " target does not exist at entry", source.Card));
-                else if (typedRequired && target.Type is 0 or 1 or 2 or 6)
+                else if (typedRequired && !IsSupportedType(target.Type))
                     faults.Add(new("R1", row, sourceId, id, kind + " target has unsupported logical CARDTYPE=" + target.Type, source.Card));
             }
             if (segment.SubSpell?.TargetEntityIds.Count > 0)
@@ -157,8 +160,17 @@ internal static partial class NativeAdmission
             }
             // Unknown FX may intentionally consume hidden cards (e.g. Vanessa's spawn-to-hand).
             // Mixed typed/untyped inference still admits unnecessary hidden targets; explicit IDs remain checked above.
-            if (inferred.Any(id => state[id].Type != 0) || requiresTyped)
+            if (requiresTyped)
+            {
+                if (inferred.Count > 0)
+                    foreach (int id in inferred.Where(id => !IsSupportedType(state[id].Type))) CheckTarget(id, "inferred");
+                else if (segment.SubSpell == null && start.Target != 0)
+                    CheckTarget(start.Target, "block-start");
+            }
+            else if (inferred.Any(id => state[id].Type != 0))
+            {
                 foreach (int id in inferred.Where(id => state[id].Type == 0)) CheckTarget(id, "inferred");
+            }
         }
         // R7 (#118, #82, #116). A card the human drops from the hand has a local prediction (InputManager.DropHeldMinionLikeCard /
         // DropHeldSpellLikeCard add a HAND -> PLAY zone change). ZoneMgr.CheckAndIgnoreServerChangeList pairs it with the server's own
