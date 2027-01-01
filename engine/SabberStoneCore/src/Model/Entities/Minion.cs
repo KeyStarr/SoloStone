@@ -267,7 +267,9 @@ namespace SabberStoneCore.Model.Entities
 
 			if (_history && Card[GameTag.TRIGGER_VISUAL] == 1) this[GameTag.TRIGGER_VISUAL] = 0;
 
+			bool asleep = CardSets.Client.Adventures.IcecrownCards.Asleep(this);
 			IsSilenced = true;
+            CardSets.Client.Adventures.IcecrownCards.PublishSleep(this, asleep);
             if (Actions.OldGodRules.Catalog(Card.Id).Length != 0) UpdateAttackReadinessAfterKeywordLoss();
             Actions.TitanRules.Silence(this);
             Actions.ColossalRules.StopRefill(this);

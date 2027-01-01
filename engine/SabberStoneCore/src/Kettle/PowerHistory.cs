@@ -380,6 +380,7 @@ namespace SabberStoneCore.Kettle
 				string cardId = !string.IsNullOrEmpty(sourceCardId) ? sourceCardId : null;
 				if (cardId != null)
 				{
+					if (Actions.BossRules.TriggersUnseen(cardId)) return -1;
 					int? slot = Presentation.TriggerEffectSlots.Find(cardId, triggerKeyword.GetValueOrDefault());
 					if (slot.HasValue) return slot;
 				}

@@ -1,0 +1,83 @@
+{
+ "schema": "solostone.legacy/1",
+ "id": "icecrown",
+ "version": 1,
+ "name": "Knights of the Frozen Throne",
+ "source": "https://hearthstone.wiki.gg/wiki/Knights_of_the_Frozen_Throne",
+ "client": {
+  "adventure": 402,
+  "board": 54,
+  "wings": [1616, 1617, 1618, 1619]
+ },
+ "fights": [
+  {
+   "boss": "afatefulencounter",
+   "name": "A Fateful Encounter",
+   "mode": "normal",
+   "scenario": 2199,
+   "hero": "ICCA01_001",
+   "deck": ["ICCA01_003", "ICCA01_004*29"],
+   "firstPlayer": 1,
+   "playerHero": "HERO_08",
+   "playerDeck": ["EX1_275*2", "CS2_028", "EX1_559", "CS2_032*2", "EX1_279*2", "EX1_005*2", "EX1_002", "NEW1_024", "EX1_564*2", "EX1_558", "EX1_116", "EX1_110", "NEW1_040", "EX1_016", "EX1_577", "EDR_856", "EX1_249", "NEW1_038", "EX1_298", "EX1_561", "EX1_563", "EX1_560", "EX1_562", "EX1_572", "NEW1_030"]
+  },
+  {
+   "boss": "lordmarrowgar",
+   "name": "Lord Marrowgar",
+   "mode": "normal",
+   "scenario": 2263,
+   "hero": "ICCA06_001",
+   "deck": ["AT_035", "EX1_012", "FP1_006*2", "FP1_012*2", "ICCA06_003", "ICCA06_004*5", "ICCA06_005*4", "ICCA11_001*2", "ICC_065*2", "ICC_201*2", "LOE_012*3", "LOE_019*3", "OG_330*2"]
+  },
+  {
+   "boss": "deathbringersaurfang",
+   "name": "Deathbringer Saurfang",
+   "mode": "normal",
+   "scenario": 2271,
+   "hero": "ICCA09_002",
+   "deck": ["CS2_106*2", "CS2_108*2", "EX1_007*2", "EX1_392", "EX1_604*2", "FP1_021*2", "GVG_052*2", "ICCA09_001t1*6", "ICCA11_001*2", "ICC_031*2", "ICC_064", "OG_150*2", "OG_218*2"]
+  },
+  {
+   "boss": "ladydeathwhisper",
+   "name": "Lady Deathwhisper",
+   "mode": "normal",
+   "scenario": 2495,
+   "hero": "ICCA10_009",
+   "deck": ["AT_114*2", "CS2_234*2", "EX1_334*2", "FP1_002*2", "FP1_009*2", "FP1_023*2", "GVG_097*2", "ICCA11_001*2", "ICC_029*2", "ICC_210*2", "ICC_213*2", "LOEA_01H*2", "OG_094*2", "OG_101*2", "tt_004*2"],
+   "playerBoard": ["ICCA10_001"]
+  },
+  {
+   "boss": "bloodqueenlanathel",
+   "name": "Blood-Queen Lana'thel",
+   "mode": "normal",
+   "scenario": 2262,
+   "hero": "ICCA05_001",
+   "deck": ["AT_019", "BRM_005*3", "BRM_006*2", "CFM_751", "CS2_063*2", "EX1_309*2", "EX1_319*4", "FP1_022*2", "GVG_045*2", "ICCA05_021*2", "ICC_075*2", "ICC_407*2", "LOEA_01H*3", "OG_113*2"],
+   "npcBoard": ["ICCA05_003*2"]
+  },
+  {
+   "boss": "professorputricide",
+   "name": "Professor Putricide",
+   "mode": "normal",
+   "scenario": 2264,
+   "hero": "ICCA07_001",
+   "deck": ["CFM_800", "CS2_023*3", "EX1_097*2", "EX1_287", "EX1_536", "EX1_594", "EX1_611", "FP1_004*2", "FP1_012*2", "FP1_018", "FP1_020", "ICCA07_004*6", "ICCA07_020*2", "ICC_082", "ICC_200", "KAR_004", "LOE_021", "LOE_027", "OG_300"]
+  },
+  {
+   "boss": "sindragosa",
+   "name": "Sindragosa",
+   "mode": "normal",
+   "scenario": 2212,
+   "hero": "ICCA04_001",
+   "deck": ["AT_017*2", "AT_071*2", "AT_123", "BRMA12_8t*2", "BRM_003*2", "BRM_004*2", "BRM_018*2", "BRM_026*2", "BRM_033*2", "CFM_605*2", "CFM_662*2", "EX1_002", "EX1_284*2", "ICCA04_002*4", "ICC_027*2"]
+  },
+  {
+   "boss": "thelichking",
+   "name": "The Lich King",
+   "mode": "normal",
+   "scenario": 2265,
+   "hero": "ICCA08_001",
+   "deck": ["CS2_028*2", "EX1_002", "FP1_010", "FP1_012*2", "ICCA08_017*2", "ICCA11_001*2", "ICC_026*2", "ICC_252*3", "ICC_314t6*2", "ICC_314t7*2", "ICC_466*2", "ICC_705*2", "CS2_033*2", "LOEA_01H*2", "OG_081", "UNG_205*2"]
+  }
+ ]
+}

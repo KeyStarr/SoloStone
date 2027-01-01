@@ -1050,6 +1050,10 @@ namespace SabberStoneCore.Model
 
 		private static void ActivatePassivePower(Controller player)
 		{
+			// A boss hero whose own rules are a trigger (the Icecrown missions).
+			var hero = player.Hero;
+			if (hero?.Power?.Trigger != null && hero.ActivatedTrigger == null && BossRules.HasStandingTrigger(hero.Card))
+				hero.Power.Trigger.Activate(hero);
 			var power = player.Hero?.HeroPower;
 			if (power == null || !(power.IsPassiveHeroPower || BossRules.HasStandingTrigger(power.Card))) return;
 			if (power.Power?.Trigger != null && power.ActivatedTrigger == null) power.Power.Trigger.Activate(power);

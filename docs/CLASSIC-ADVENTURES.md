@@ -16,7 +16,7 @@ from the public wiki named in the file's `source`. The card rules are in
 
 - `runs`: every file parses, every card in it has rules, and every fight is played to its end with random legal moves.
   `SOLOSTONE_LEGACY_ONLY=<id>` keeps to one adventure.
-- `engine-proof`: each boss's Hero Power and special rules (`--karazhan-only`).
+- `engine-proof`: each boss's Hero Power and special rules (`--karazhan-only`, `--icecrown-only`).
 
 ## One Night in Karazhan
 
@@ -33,3 +33,20 @@ marks them `DOUBT` or follows the most likely reading; a look at a real match wo
 | Netherspite | One portal at each end of the player's side |
 | Free Medivh | Malchezaar arrives with four cards plus Twisting Nether, and 20 Armor on Heroic |
 | All fights | Who goes first is random |
+
+## Knights of the Frozen Throne
+
+The Prologue and seven bosses. There is no Heroic and there are no class challenges. Not settled:
+
+| Fight | What the code does |
+|---|---|
+| Prologue | The Lich King's three turns are a script; Tirion's five scripted cards are dealt to him, but the AI chooses when to play them |
+| Prologue | Jaina's second deck has the 17 cards the wiki lists, though it speaks of 25; she rises with three cards and no Armor |
+| Prologue | The 2017 Xavius isn't in the card data, so Nightmare Lord Xavius stands in for him |
+| Saurfang | A hero attacking without a weapon, and fatigue, do nothing to him |
+| Deathwhisper | Whisper of Death is cast as the game starts, and on each of her turns |
+| Lana'thel | If you end a turn without using Vampiric Bite, it bites a random minion (retail blocks the End Turn button) |
+| Putricide | His Hero Powers change the cost of your cards too; his third phase has no Armor |
+| Sindragosa | One hit past both Health marks freezes your board once |
+| The Lich King | Frostmourne comes on his own seventh turn; if it takes no minions, it breaks at the end of that turn |
+| The Lich King, against a Priest | His class card does nothing, because emotes belong to the client |

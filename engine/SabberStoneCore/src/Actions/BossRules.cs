@@ -52,6 +52,12 @@ namespace SabberStoneCore.Actions
         internal static void MarkStandingTrigger(Card heroPower) => StandingTriggers.Add(heroPower.AssetId);
         public static bool HasStandingTrigger(Card heroPower) => StandingTriggers.Count != 0 && StandingTriggers.Contains(heroPower.AssetId);
 
+        // A boss whose trigger is only bookkeeping: its blocks open with no effect index (-1), because the client plays the hero
+        // card's first trigger effect at index 0, whatever the trigger did (the Prologue Lich King's is Jaina's death).
+        private static readonly HashSet<string> UnseenTriggers = new HashSet<string>();
+        internal static void MarkUnseenTrigger(Card hero) => UnseenTriggers.Add(hero.Id);
+        internal static bool TriggersUnseen(string cardId) => UnseenTriggers.Count != 0 && UnseenTriggers.Contains(cardId);
+
         // The hero has a partner who takes over when he is defeated, and with whom a Tag Team swaps him.
         internal static void MarkPartner(Card hero, string partnerHeroId) => Partners[hero.AssetId] = partnerHeroId;
 
@@ -129,9 +135,12 @@ namespace SabberStoneCore.Actions
 
         private static readonly Dictionary<int, Action<Controller>> DeathReplacements = new Dictionary<int, Action<Controller>>();
         internal static void ReplaceDeath(Card hero, Action<Controller> effect) => DeathReplacements.Add(hero.AssetId, effect);
+        // As ReplaceDeath, for the death of the hero facing this boss (the Icecrown Prologue's Jaina, whose own card is any Mage's).
+        private static readonly Dictionary<int, Action<Controller>> OpponentDeathReplacements = new Dictionary<int, Action<Controller>>();
+        internal static void ReplaceOpponentDeath(Card boss, Action<Controller> effect) => OpponentDeathReplacements.Add(boss.AssetId, effect);
         internal static void TryReplaceDeaths(Game game)
         {
-            if (DeathReplacements.Count == 0 || game.State == State.COMPLETE) return;
+            if (DeathReplacements.Count == 0 && OpponentDeathReplacements.Count == 0 || game.State == State.COMPLETE) return;
             TryReplaceDeath(game.Player1);
             TryReplaceDeath(game.Player2);
         }
@@ -139,7 +148,8 @@ namespace SabberStoneCore.Actions
         private static void TryReplaceDeath(Controller owner)
         {
             if (owner.Hero.ToBeDestroyed && owner.PlayState != PlayState.CONCEDED && owner.Game.State != State.COMPLETE
-                && DeathReplacements.TryGetValue(owner.Hero.Card.AssetId, out var effect))
+                && (DeathReplacements.TryGetValue(owner.Hero.Card.AssetId, out var effect)
+                    || OpponentDeathReplacements.TryGetValue(owner.Opponent.Hero.Card.AssetId, out effect) && !owner.Opponent.Hero.ToBeDestroyed))
                 effect(owner);
         }
 

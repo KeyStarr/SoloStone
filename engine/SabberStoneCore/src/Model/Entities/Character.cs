@@ -277,7 +277,7 @@ namespace SabberStoneCore.Model.Entities
 				var allTargetsTaunt = new List<ICharacter>(2);
 				foreach (Minion minion in Controller.Opponent.BoardZone.GetAll())
 				{
-					if (!minion.IsDead && !minion.HasStealth && !minion.IsImmune
+					if (!minion.IsDead && !minion.HasStealth && !minion.IsImmune && !CardSets.Client.Adventures.IcecrownCards.Asleep(minion)
                         && (!Actions.CoopRules.IsCoop(Game) || Actions.CoopRules.IsBossSide(minion)))
 					{
 						if (minion.HasTaunt && !ignoreTaunt)
@@ -448,6 +448,7 @@ namespace SabberStoneCore.Model.Entities
 			}
 
 			if (Actions.CombatRules.PreventsHeroDamage(hero)) return 0;
+            if (hero != null && CardSets.Client.Adventures.IcecrownCards.PreventsDamage(hero, source, fatigue)) return 0;
 			if (!IsImmune && Actions.CombatRules.ReplaceDamage(hero, damage)) return 0;
 			if (!IsImmune && Actions.CombatRules.RedirectHeroDamage(hero, source, damage, combat, fatigue)) return 0;
             if (hero != null && damage > 0 && !IsImmune
@@ -943,6 +944,7 @@ namespace SabberStoneCore.Model.Entities
 
 		private void SetDamage(int value, bool destroyOnLethal = true)
 		{
+                bool asleep = CardSets.Client.Adventures.IcecrownCards.Asleep(this);
                 int historyHealthBefore = this is Hero && ReferenceEquals(Controller.Hero,this) ? Health : 0;
 			// don't allow negative values
 			if (value < 0)
@@ -967,6 +969,7 @@ namespace SabberStoneCore.Model.Entities
 
 			_damage = value;
                 Game.Facts.HealthSet(this,historyHealthBefore);
+                CardSets.Client.Adventures.IcecrownCards.PublishSleep(this, asleep);
 		}
 
 		public int Health
@@ -980,6 +983,7 @@ namespace SabberStoneCore.Model.Entities
 					ToBeDestroyed = true;
 				}
 
+                bool asleep = CardSets.Client.Adventures.IcecrownCards.Asleep(this);
 				_modifiedHealth = value;
 				_damage = 0;
 
@@ -997,6 +1001,7 @@ namespace SabberStoneCore.Model.Entities
 					_data[GameTag.DAMAGE] = 0;
 				}
                 Game.Facts.HealthSet(this,historyHealthBefore);
+                CardSets.Client.Adventures.IcecrownCards.PublishSleep(this, asleep);
 			}
 		}
 
@@ -1004,6 +1009,7 @@ namespace SabberStoneCore.Model.Entities
 		{
 			get
 			{
+                if (CardSets.Client.Adventures.IcecrownCards.Asleep(this)) return true;
                 if ((AuraEffects?.CantAttack ?? false) || Actions.PlayLockRules.IsSleeping(this) || Actions.TemporaryRules.BlocksAttack(this)) return true;
 				if (!_data.TryGetValue(GameTag.CANT_ATTACK, out int value))
 					return Card.CantAttack || AuraEffects?.CantAttack == true;
