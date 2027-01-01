@@ -39,8 +39,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 Buff(g, s, c.Hero, "TSC_006e");
                 Buff(g, s, c.Hero, "TSC_006e2");
                 c.Hero.ExtraAttacksThisTurn += 1;
+                c.Hero.MinionOnlyExtraAttacksThisTurn += 1;
             })));
-            R(r, 72601, "TSC_006e", card => Enchant(card, Effects.Attack_N(2)));
+            R(r, 72601, "TSC_006e", card => { Enchant(card, Effects.Attack_N(2)); card.Power.Enchant.IsOneTurnEffect = true; });
             R(r, 78101, "TSC_006e2");
 
             // [TSC_057] Azsharan Defector (4) 5/3 Rush — Deathrattle: Put a 'Sunken Defector' on the bottom of your deck.

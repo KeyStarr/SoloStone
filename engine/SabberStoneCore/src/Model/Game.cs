@@ -1292,6 +1292,9 @@ namespace SabberStoneCore.Model
 
 				//c.Hero.NumTurnsInPlay++;
 				c.Hero.NumAttacksThisTurn = 0;
+				c.Hero.ExtraAttacksThisTurn = 0;
+				c.Hero.MinionOnlyExtraAttacksThisTurn = 0;
+				c.Hero.EnemyHeroAttacksThisTurn = 0;
 
 				c.NumCardsDrawnThisTurn = 0;
 				PlayLockRules.ResetPlayedCount(c);

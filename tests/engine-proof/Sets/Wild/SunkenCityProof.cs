@@ -7,6 +7,7 @@ using SabberStoneCore.Enums;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Decisions;
 using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Tasks.PlayerTasks;
 
 internal static class SunkenCityProof
 {
@@ -61,6 +62,7 @@ internal static class SunkenCityProof
         TestDormantDiversAndKelpkeeper();
         TestAzsharanSunkenCards();
         TestClassPayoffsAndAdaptiveCosts();
+        TestMultiStrike();
         TestQueenAzsharaAndHooktusk();
         TestEmergencyManeuversAndHolyMakiRoll();
         TestMiscPlayAndSnapshotRoundTrip();
@@ -69,7 +71,7 @@ internal static class SunkenCityProof
     }
 
     private static Game NewGame(CardClass p1 = CardClass.MAGE, CardClass p2 = CardClass.WARRIOR,
-        IEnumerable<string> d1 = null, IEnumerable<string> d2 = null)
+        IEnumerable<string> d1 = null, IEnumerable<string> d2 = null, bool history = true)
     {
         var game = new Game(new GameConfig
         {
@@ -79,7 +81,7 @@ internal static class SunkenCityProof
             Player2HeroClass = p2,
             FillDecks = false,
             Shuffle = false,
-            History = true,
+            History = history,
             Player1Deck = (d1 ?? Enumerable.Repeat("CS2_182", 15)).Select(Cards.FromId).ToList(),
             Player2Deck = (d2 ?? Enumerable.Repeat("CS2_182", 15)).Select(Cards.FromId).ToList(),
         });
@@ -659,6 +661,69 @@ internal static class SunkenCityProof
         g.Player1.BaseMana = 10; g.Player1.UsedMana = 10;
         Play(g.Player1, Hand(g.Player1, "TSC_652"));
         Check(g.Player1.RemainingMana >= 4, "TSC_652 refreshes empty Mana equal to highest spell in hand");
+    }
+
+    private static void TestMultiStrike()
+    {
+        // TSC_006 Multi-Strike: +2 Attack and one extra attack last for this turn only.
+        foreach (bool history in new[] { true, false })
+        {
+            var g = NewGame(p1: CardClass.DEMONHUNTER, history: history);
+            int baseAttack = g.Player1.Hero.AttackDamage;
+            Check(Play(g.Player1, Hand(g.Player1, "TSC_006")), $"TSC_006 plays (history={history})");
+            Check(g.Player1.Hero.AttackDamage == baseAttack + 2, $"TSC_006 gives +2 Attack this turn (history={history})");
+            Check(g.Player1.Hero.ExtraAttacksThisTurn == 1 && g.Player1.Hero.MinionOnlyExtraAttacksThisTurn == 1,
+                $"TSC_006 grants one extra attack (history={history})");
+            var clone = g.CloneExact();
+            Check(clone.Player1.Hero.AttackDamage == baseAttack + 2
+                && clone.Player1.Hero.ExtraAttacksThisTurn == 1
+                && clone.Player1.Hero.MinionOnlyExtraAttacksThisTurn == 1,
+                $"TSC_006 state survives a game clone (history={history})");
+            EndTurn(g);
+            Check(g.Player1.Hero.AttackDamage == baseAttack && g.Player1.Hero.ExtraAttacksThisTurn == 0
+                && g.Player1.Hero.MinionOnlyExtraAttacksThisTurn == 0,
+                $"TSC_006 Attack and extra attack expire after the turn (history={history})");
+            EndTurn(g);
+            Check(g.Player1.Hero.AttackDamage == baseAttack && g.Player1.Hero.ExtraAttacksThisTurn == 0,
+                $"TSC_006 does not return on the next turn (history={history})");
+        }
+
+        // The extra attack may hit a minion after the normal attack has hit the enemy hero, but not the hero twice.
+        var attack = NewGame(p1: CardClass.DEMONHUNTER);
+        var blocker = Board(attack.Player2, "CS2_182");
+        Check(Play(attack.Player1, Hand(attack.Player1, "TSC_006")), "TSC_006 plays for the attack sequence");
+        Check(attack.Process(HeroAttackTask.Any(attack.Player1, attack.Player2.Hero)),
+            "TSC_006 normal attack may hit the enemy hero");
+        Check(attack.Player1.Hero.EnemyHeroAttacksThisTurn == 1, "one enemy-hero attack is recorded");
+        Check(!attack.Player1.Hero.ValidAttackTargets.Contains(attack.Player2.Hero),
+            "TSC_006 does not offer a second attack on the enemy hero");
+        Check(!attack.Process(HeroAttackTask.Any(attack.Player1, attack.Player2.Hero)),
+            "TSC_006 rejects a second attack on the enemy hero");
+        Check(attack.Process(HeroAttackTask.Any(attack.Player1, blocker)),
+            "TSC_006's extra attack can hit an enemy minion");
+        Check(!attack.Player1.Hero.CanAttack, "TSC_006 has no attacks left after the minion attack");
+
+        // The single normal enemy-hero attack remains available when the minion was attacked first.
+        var minionFirst = NewGame(p1: CardClass.DEMONHUNTER);
+        var firstTarget = Board(minionFirst.Player2, "CS2_182");
+        Check(Play(minionFirst.Player1, Hand(minionFirst.Player1, "TSC_006")), "TSC_006 plays before a minion attack");
+        Check(minionFirst.Process(HeroAttackTask.Any(minionFirst.Player1, firstTarget)),
+            "TSC_006 first attack may hit a minion");
+        Check(minionFirst.Process(HeroAttackTask.Any(minionFirst.Player1, minionFirst.Player2.Hero)),
+            "after attacking a minion, TSC_006 may still make the single hero attack");
+        Check(minionFirst.Player1.Hero.EnemyHeroAttacksThisTurn == 1, "minion-first sequence uses the hero allowance once");
+
+        // Casting Multi-Strike after attacking a minion also makes the hero attack available again.
+        var lateSpell = NewGame(p1: CardClass.DEMONHUNTER);
+        var earlyTarget = Board(lateSpell.Player2, "CS2_182");
+        lateSpell.Player1.Hero.AttackDamage = 2;
+        Check(lateSpell.Process(HeroAttackTask.Any(lateSpell.Player1, earlyTarget)),
+            "hero attacks a minion before casting TSC_006");
+        Check(!lateSpell.Player1.Hero.CanAttack, "hero is exhausted before TSC_006");
+        Check(Play(lateSpell.Player1, Hand(lateSpell.Player1, "TSC_006")), "TSC_006 plays after a minion attack");
+        Check(lateSpell.Process(HeroAttackTask.Any(lateSpell.Player1, lateSpell.Player2.Hero)),
+            "TSC_006 allows the reserve hero attack after an earlier minion attack");
+        Check(lateSpell.Player1.Hero.EnemyHeroAttacksThisTurn == 1, "reserved hero attack is counted once");
     }
 
     private static void TestQueenAzsharaAndHooktusk()
