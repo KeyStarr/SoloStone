@@ -1,0 +1,331 @@
+{
+ "schema": "solostone.legacy/1",
+ "id": "karazhan",
+ "version": 1,
+ "name": "One Night in Karazhan",
+ "source": "https://hearthstone.wiki.gg/wiki/One_Night_in_Karazhan",
+ "client": {
+  "adventure": 10,
+  "board": 13,
+  "wings": [15, 16, 17, 18, 19]
+ },
+ "fights": [
+  {
+   "boss": "malchezaar",
+   "name": "Prince Malchezaar",
+   "mode": "normal",
+   "scenario": 1766,
+   "hero": "KARA_00_01",
+   "deck": ["BRM_006*2", "CS2_057*2", "CS2_062*2", "CS2_064*2", "CS2_065*2", "EX1_302", "EX1_309*2", "EX1_310*2", "EX1_316*2", "EX1_320*2", "EX1_411", "FP1_021*2", "FP1_022*2", "GVG_019*2", "GVG_021", "LOEA_01*2", "OG_239"],
+   "playerHero": "KARA_00_03",
+   "playerDeck": ["AT_004*2", "CS2_022", "CS2_024*2", "CS2_025*2", "CS2_029*2", "CS2_032", "EX1_277*2", "EX1_279", "KARA_00_05*2", "KARA_00_06*3", "KARA_00_07*3", "KARA_00_08*3", "KARA_00_09*2", "KARA_00_10*2", "KARA_00_11*2"],
+   "npcMana": 5
+  },
+  {
+   "boss": "malchezaar",
+   "name": "Prince Malchezaar",
+   "mode": "heroic",
+   "scenario": 1817,
+   "hero": "KARA_00_01H",
+   "deck": ["AT_020*2", "BRM_006*4", "CS2_057*2", "CS2_062*3", "CS2_064*5", "EX1_301*3", "EX1_302*2", "EX1_309*2", "EX1_310*4", "EX1_313*3", "EX1_317*3", "EX1_320*4", "EX1_411*2", "EX1_614", "FP1_021*4", "FP1_022*4", "GVG_019*4", "GVG_021", "LOEA_01H*5", "OG_239*2"],
+   "playerHero": "KARA_00_03H",
+   "playerDeck": ["AT_004*2", "CS2_022", "CS2_024*2", "CS2_025*2", "CS2_029*2", "CS2_032", "EX1_277*2", "EX1_279", "KARA_00_05*2", "KARA_00_06*3", "KARA_00_07*3", "KARA_00_08*3", "KARA_00_09*2", "KARA_00_10*2", "KARA_00_11*2"],
+   "npcMana": 5
+  },
+  {
+   "boss": "golem",
+   "name": "Silverware Golem",
+   "mode": "normal",
+   "scenario": 1765,
+   "hero": "KAR_A02_12",
+   "deck": ["AT_111*2", "EX1_164*2", "EX1_391*2", "EX1_606*2", "KAR_A02_02*3", "KAR_A02_03*4", "KAR_A02_04*3", "KAR_A02_05*4", "KAR_A02_09*2", "KAR_A02_10*2", "KAR_A02_11*4"]
+  },
+  {
+   "boss": "golem",
+   "name": "Silverware Golem",
+   "mode": "heroic",
+   "scenario": 1818,
+   "hero": "KAR_A02_12H",
+   "deck": ["AT_111*2", "EX1_391*2", "EX1_606*2", "KAR_A02_03H*4", "KAR_A02_04H*4", "KAR_A02_05H*8", "KAR_A02_06H*2", "KAR_A02_09*2", "KAR_A02_10*2", "LOEA_01H*2"]
+  },
+  {
+   "boss": "mirror",
+   "name": "Magic Mirror",
+   "mode": "normal",
+   "scenario": 1755,
+   "hero": "KAR_A01_01",
+   "deck": ["AT_004*2", "AT_093*2", "AT_114*2", "CS2_025*2", "CS2_142*2", "CS2_155*2", "CS2_197*2", "EX1_154*2", "EX1_277*2", "EX1_278*2", "EX1_582*2", "EX1_608*2", "NEW1_012*2", "NEW1_026*2", "OG_085*2"]
+  },
+  {
+   "boss": "mirror",
+   "name": "Magic Mirror",
+   "mode": "heroic",
+   "scenario": 1819,
+   "hero": "KAR_A01_01H",
+   "deck": ["AT_009", "BRM_002*2", "CS2_012*2", "CS2_023", "CS2_142*2", "EX1_012", "EX1_129*2", "EX1_154*2", "EX1_277*2", "EX1_287", "EX1_294*2", "EX1_559", "EX1_608*2", "FP1_004*2", "FP1_018*2", "LOEA_01H*2", "NEW1_012*2", "OG_082"]
+  },
+  {
+   "boss": "chess",
+   "name": "Chess",
+   "mode": "normal",
+   "scenario": 1749,
+   "hero": "KAR_a10_Boss2",
+   "deck": ["KAR_A10_01*16", "KAR_A10_03*4", "KAR_A10_06*4", "KAR_A10_07*4", "KAR_A10_10*2"],
+   "playerHero": "KAR_a10_Boss1",
+   "playerDeck": ["KAR_A10_02*16", "KAR_A10_04*4", "KAR_A10_05*4", "KAR_A10_08*4", "KAR_A10_09*2"]
+  },
+  {
+   "boss": "chess",
+   "name": "Chess",
+   "mode": "heroic",
+   "scenario": 1820,
+   "hero": "KAR_a10_Boss2H",
+   "deck": ["KAR_A10_01*8", "KAR_A10_03*2", "KAR_A10_06*2", "KAR_A10_07*2", "KAR_A10_10"],
+   "playerHero": "KAR_a10_Boss1H",
+   "playerDeck": ["KAR_A10_02*8", "KAR_A10_04*2", "KAR_A10_05*2", "KAR_A10_08*2", "KAR_A10_09"]
+  },
+  {
+   "boss": "julianne",
+   "name": "Romulo and Julianne",
+   "mode": "normal",
+   "scenario": 1753,
+   "hero": "KARA_06_02",
+   "deck": ["AT_067*2", "AT_082*2", "AT_085*2", "CS2_027*2", "EX1_007*2", "EX1_032*2", "EX1_126*2", "EX1_405*2", "EX1_623*2", "KAR_011*2", "KAR_030a*2", "LOE_022*2", "OG_156*2", "OG_218*2", "OG_221*2"],
+   "npcBoard": ["KARA_06_01"]
+  },
+  {
+   "boss": "julianne",
+   "name": "Romulo and Julianne",
+   "mode": "heroic",
+   "scenario": 1831,
+   "hero": "KARA_06_02heroic",
+   "deck": ["AT_067*2", "AT_082*2", "AT_084*2", "CS2_027*2", "EX1_007*2", "EX1_032*2", "EX1_126*2", "EX1_354*2", "EX1_623*2", "KAR_011*2", "LOEA_01H*2", "LOE_022*2", "OG_156*2", "OG_218*2", "OG_221*2"],
+   "npcBoard": ["KARA_06_01heroic"]
+  },
+  {
+   "boss": "wolf",
+   "name": "Big Bad Wolf",
+   "mode": "normal",
+   "scenario": 1724,
+   "hero": "KARA_05_01h",
+   "deck": ["CS2_011*2", "CS2_012*2", "CS2_125*2", "CS2_172*2", "EX1_028*2", "EX1_160*2", "EX1_162*2", "EX1_248*2", "EX1_549*2", "EX1_570*2", "KARA_05_02*2", "KAR_030a*2", "LOE_046*2", "OG_061*2", "OG_216*2"]
+  },
+  {
+   "boss": "wolf",
+   "name": "Big Bad Wolf",
+   "mode": "heroic",
+   "scenario": 1832,
+   "hero": "KARA_05_01hheroic",
+   "deck": ["CS2_011*2", "CS2_012*2", "CS2_125*2", "CS2_172*2", "EX1_028*2", "EX1_160*2", "EX1_162*2", "EX1_248*2", "EX1_549*2", "EX1_570*2", "KARA_05_02heroic*2", "KAR_030a*2", "LOE_046*2", "OG_061*2", "OG_216*2"],
+   "npcBoard": ["KAR_005", "KAR_005", "KAR_005"]
+  },
+  {
+   "boss": "crone",
+   "name": "The Crone",
+   "mode": "normal",
+   "scenario": 1723,
+   "hero": "KARA_04_01h",
+   "deck": ["AT_042*2", "AT_074*2", "CS2_124*2", "EX1_010*2", "EX1_023*2", "EX1_097*2", "EX1_160*2", "EX1_164", "EX1_165", "KARA_04_05*2", "LOEA_01*2", "NEW1_019*2", "OG_051*2", "OG_202*2", "OG_247*2", "OG_326*2"],
+   "playerBoard": ["KARA_04_01"]
+  },
+  {
+   "boss": "crone",
+   "name": "The Crone",
+   "mode": "heroic",
+   "scenario": 1833,
+   "hero": "KARA_04_01heroic",
+   "deck": ["AT_042", "AT_074", "AT_094", "CS2_092*2", "CS2_171", "CS2_188", "EX1_010", "EX1_097*2", "EX1_160*2", "EX1_165", "EX1_312*3", "KARA_04_05h*2", "LOEA_01H*2", "LOE_050*2"],
+   "playerBoard": ["KARA_04_01"]
+  },
+  {
+   "boss": "curator",
+   "name": "The Curator",
+   "mode": "normal",
+   "scenario": 1756,
+   "hero": "KARA_07_01",
+   "deck": ["AT_004*2", "CS2_122*2", "EX1_160*2", "EX1_238*2", "EX1_243*2", "EX1_259*2", "EX1_277*2", "KARA_07_03*2", "KARA_07_05*2", "KARA_07_06*2", "KARA_07_07*2", "KARA_07_08*2", "KAR_095*2", "KAR_300*2", "NEW1_037*2"]
+  },
+  {
+   "boss": "curator",
+   "name": "The Curator",
+   "mode": "heroic",
+   "scenario": 1834,
+   "hero": "KARA_07_01heroic",
+   "deck": ["AT_004*2", "CS2_122*2", "EX1_160*2", "EX1_238*2", "EX1_243*2", "EX1_259*2", "EX1_277*2", "KARA_07_03heroic*2", "KARA_07_05heroic*2", "KARA_07_06heroic*2", "KARA_07_07heroic*2", "KARA_07_08heroic*2", "KAR_095*2", "KAR_300*2", "NEW1_037*2"]
+  },
+  {
+   "boss": "nightbane",
+   "name": "Nightbane",
+   "mode": "normal",
+   "scenario": 1759,
+   "hero": "KARA_11_01",
+   "deck": ["AT_001*2", "AT_017*2", "AT_088*2", "BRM_003*2", "BRM_018", "BRM_025*2", "BRM_030", "BRM_031", "CS2_005*2", "CS2_201*2", "EX1_279", "EX1_563", "EX1_572", "EX1_581*2", "KAR_033*2", "KAR_041*2", "OG_152*2", "OG_271*2"]
+  },
+  {
+   "boss": "nightbane",
+   "name": "Nightbane",
+   "mode": "heroic",
+   "scenario": 1835,
+   "hero": "KARA_11_01heroic",
+   "deck": ["BRM_031", "CS2_023*2", "CS2_038*2", "CS2_039*2", "CS2_237*2", "DS1_178*2", "EX1_016", "EX1_298", "EX1_534*2", "EX1_539*2", "EX1_561", "EX1_617*2", "FP1_025*2", "LOEA_01H*2", "NEW1_030", "OG_122", "OG_152*2", "OG_308*2"]
+  },
+  {
+   "boss": "illhoof",
+   "name": "Terestian Illhoof",
+   "mode": "normal",
+   "scenario": 1758,
+   "hero": "KARA_09_01",
+   "deck": ["BRM_006*2", "CS2_063*2", "CS2_065*2", "EX1_308*2", "EX1_316*2", "EX1_320*2", "FP1_022*2", "KARA_09_03*2", "KARA_09_03a*8", "KARA_09_05*2", "KARA_09_06*2", "KARA_09_07*2"]
+  },
+  {
+   "boss": "illhoof",
+   "name": "Terestian Illhoof",
+   "mode": "heroic",
+   "scenario": 1836,
+   "hero": "KARA_09_01heroic",
+   "deck": ["BRM_006*2", "CS2_063*2", "CS2_065*2", "EX1_308*2", "EX1_310*2", "EX1_316*2", "EX1_596*2", "FP1_022*2", "KARA_09_03*2", "KARA_09_03a_heroic*6", "KARA_09_05*2", "KARA_09_06heroic*2", "KARA_09_07heroic*2"]
+  },
+  {
+   "boss": "aran",
+   "name": "Shade of Aran",
+   "mode": "normal",
+   "scenario": 1760,
+   "hero": "KARA_12_01",
+   "deck": ["AT_001*2", "AT_004*2", "CS2_022*2", "CS2_024*2", "CS2_025*2", "CS2_027*2", "CS2_028", "CS2_029*2", "CS2_033*2", "EX1_277*2", "EX1_279", "EX1_289*2", "KARA_12_03*2", "KAR_037*2", "KAR_092*2", "OG_086*2"]
+  },
+  {
+   "boss": "aran",
+   "name": "Shade of Aran",
+   "mode": "heroic",
+   "scenario": 1816,
+   "hero": "KARA_12_01H",
+   "deck": ["AT_004*2", "CS2_024*2", "CS2_025*2", "CS2_028*2", "CS2_029*2", "CS2_033*2", "EX1_277*2", "EX1_279*2", "EX1_287*2", "EX1_289*2", "FP1_004*2", "KARA_12_03H*2", "KAR_037*2", "KAR_092*2", "LOEA_01H*2"]
+  },
+  {
+   "boss": "netherspite",
+   "name": "Netherspite",
+   "mode": "normal",
+   "scenario": 1761,
+   "hero": "KARA_08_01",
+   "deck": ["CS2_005*2", "CS2_007*2", "CS2_008*2", "CS2_013*2", "CS2_023*2", "CS2_025*2", "EX1_154*2", "EX1_164*2", "EX1_173*2", "EX1_277*2", "EX1_570*2", "EX1_578*2", "KARA_08_03*2", "KARA_08_05*2", "NEW1_007*2"],
+   "playerBoard": ["KARA_08_06", "KARA_08_08"]
+  },
+  {
+   "boss": "netherspite",
+   "name": "Netherspite",
+   "mode": "heroic",
+   "scenario": 1815,
+   "hero": "KARA_08_01H",
+   "deck": ["AT_044*2", "CS2_005*2", "CS2_012*2", "CS2_022*2", "CS2_023*2", "CS2_025*2", "EX1_164*2", "EX1_173*2", "EX1_277*2", "EX1_312*2", "EX1_570*2", "KARA_08_03*2", "KARA_08_05*2", "LOEA_01H*2", "NEW1_007*2"],
+   "playerBoard": ["KARA_08_06", "KARA_08_08"]
+  },
+  {
+   "boss": "medivh",
+   "name": "Free Medivh!",
+   "mode": "normal",
+   "scenario": 1767,
+   "hero": "KARA_13_01",
+   "deck": ["AT_064*2", "CS2_105*2", "CS2_106*2", "CS2_112*2", "CS2_121*2", "CS2_122*2", "CS2_124*2", "CS2_181*2", "CS2_196*2", "CS2_226*2", "EX1_408*2", "EX1_603*2", "FP1_021*2", "NEW1_011*2", "PRO_001c*2"]
+  },
+  {
+   "boss": "medivh",
+   "name": "Free Medivh!",
+   "mode": "heroic",
+   "scenario": 1837,
+   "hero": "KARA_13_01H",
+   "deck": ["AT_064*2", "CS2_105*2", "CS2_106*2", "CS2_108*2", "CS2_112*2", "CS2_121*2", "CS2_124*2", "EX1_084*2", "EX1_391*2", "EX1_408*2", "EX1_409*2", "EX1_603*2", "FP1_021*2", "LOEA_01H*2", "NEW1_011*2"]
+  },
+  {
+   "boss": "curator",
+   "name": "The Curator",
+   "mode": "challenge",
+   "scenario": 1850,
+   "hero": "KARA_07_01",
+   "deck": ["AT_004*2", "CS2_122*2", "EX1_160*2", "EX1_238*2", "EX1_243*2", "EX1_259*2", "EX1_277*2", "KARA_07_03*2", "KARA_07_05*2", "KARA_07_06*2", "KARA_07_07*2", "KARA_07_08*2", "KAR_095*2", "KAR_300*2", "NEW1_037*2"],
+   "playerHero": "HERO_05",
+   "playerDeck": ["AT_056*2", "AT_060*2", "AT_061*2", "BRM_013*2", "DS1_185*2", "EX1_080*2", "EX1_533*2", "EX1_536*2", "EX1_539*2", "EX1_609*2", "EX1_610*2", "KAR_004*2", "KAR_006*2", "NEW1_031*2", "OG_061*2"]
+  },
+  {
+   "boss": "wolf",
+   "name": "Big Bad Wolf",
+   "mode": "challenge",
+   "scenario": 1853,
+   "hero": "KARA_05_01h",
+   "deck": ["CS2_011*2", "CS2_012*2", "CS2_125*2", "CS2_172*2", "EX1_028*2", "EX1_160*2", "EX1_162*2", "EX1_248*2", "EX1_549*2", "EX1_570*2", "KARA_05_02*2", "KAR_030a*2", "LOE_046*2", "OG_061*2", "OG_216*2"],
+   "playerHero": "HERO_04",
+   "playerDeck": ["AT_074*2", "AT_132", "BRM_020*2", "BRM_024*2", "CS2_092*2", "CS2_226*2", "EX1_284*2", "EX1_562", "EX1_572", "KAR_010*2", "KAR_029*2", "KAR_057*4", "KAR_077*2", "OG_122", "OG_223*2", "OG_271*2"]
+  },
+  {
+   "boss": "aran",
+   "name": "Shade of Aran",
+   "mode": "challenge",
+   "scenario": 1854,
+   "hero": "KARA_12_01",
+   "deck": ["AT_001*2", "AT_004*2", "CS2_022*2", "CS2_024*2", "CS2_025*2", "CS2_027*2", "CS2_028", "CS2_029*2", "CS2_033*2", "EX1_277*2", "EX1_279", "EX1_289*2", "KARA_12_03*2", "KAR_037*2", "KAR_092*2", "OG_086*2"],
+   "playerHero": "HERO_03",
+   "playerDeck": ["AT_033*2", "AT_118*2", "BRM_030", "CS2_072*2", "CS2_075*2", "EX1_012", "EX1_124*2", "EX1_129*2", "EX1_137", "EX1_278*2", "EX1_284*2", "KAR_069*2", "KAR_070*2", "KAR_094*2", "KAR_712*2", "OG_123", "OG_330*2"]
+  },
+  {
+   "boss": "illhoof",
+   "name": "Terestian Illhoof",
+   "mode": "challenge",
+   "scenario": 1856,
+   "hero": "KARA_09_01",
+   "deck": ["BRM_006*2", "CS2_063*2", "CS2_065*2", "EX1_308*2", "EX1_316*2", "EX1_320*2", "FP1_022*2", "KARA_09_03*2", "KARA_09_03a*8", "KARA_09_05*2", "KARA_09_06*2", "KARA_09_07*2"],
+   "playerHero": "HERO_01",
+   "playerDeck": ["AT_068*2", "AT_069*2", "EX1_400*2", "EX1_402*2", "EX1_603*2", "KAR_011*2", "KAR_026*2", "KAR_028*2", "KAR_091*2", "LOE_022*2", "OG_149*2", "OG_218*2", "OG_312*2", "OG_327*2", "OG_337*2"]
+  },
+  {
+   "boss": "julianne",
+   "name": "Romulo and Julianne",
+   "mode": "challenge",
+   "scenario": 1857,
+   "hero": "KARA_06_02",
+   "deck": ["AT_067*2", "AT_082*2", "AT_085*2", "CS2_027*2", "EX1_007*2", "EX1_032*2", "EX1_126*2", "EX1_405*2", "EX1_623*2", "KAR_011*2", "KAR_030a*2", "LOE_022*2", "OG_156*2", "OG_218*2", "OG_221*2"],
+   "npcBoard": ["KARA_06_01"],
+   "playerHero": "HERO_07",
+   "playerDeck": ["AT_021*2", "AT_022*2", "CS2_065*2", "EX1_306*2", "EX1_308*2", "EX1_310*2", "EX1_313*2", "EX1_319*2", "EX1_320", "KAR_025*2", "KAR_089*2", "KAR_712*2", "KAR_205*2", "LOE_023*2", "OG_109*2", "OG_121"]
+  },
+  {
+   "boss": "mirror",
+   "name": "Magic Mirror",
+   "mode": "challenge",
+   "scenario": 1860,
+   "hero": "KAR_A01_01",
+   "deck": ["AT_004*2", "AT_093*2", "AT_114*2", "CS2_025*2", "CS2_142*2", "CS2_155*2", "CS2_197*2", "EX1_154*2", "EX1_277*2", "EX1_278*2", "EX1_582*2", "EX1_608*2", "NEW1_012*2", "NEW1_026*2", "OG_085*2"],
+   "playerHero": "HERO_02",
+   "playerDeck": ["CS2_045*2", "CS2_169*2", "EX1_012", "EX1_162*2", "EX1_238*2", "EX1_245*2", "EX1_284*2", "EX1_565", "KAR_021", "KAR_061", "KAR_063*2", "KAR_073*2", "KAR_095*2", "KAR_702*2", "LOEA10_3*2", "NEW1_023*2", "OG_156*2"]
+  },
+  {
+   "boss": "golem",
+   "name": "Silverware Golem",
+   "mode": "challenge",
+   "scenario": 1861,
+   "hero": "KAR_A02_12",
+   "deck": ["AT_111*2", "EX1_164*2", "EX1_391*2", "EX1_606*2", "KAR_A02_02*3", "KAR_A02_03*4", "KAR_A02_04*3", "KAR_A02_05*4", "KAR_A02_09*2", "KAR_A02_10*2", "KAR_A02_11*4"],
+   "playerHero": "HERO_09",
+   "playerDeck": ["AT_018", "CS1_130*2", "CS2_004*2", "CS2_181*2", "CS2_234*2", "CS2_235*2", "EX1_045*2", "EX1_048*2", "EX1_093*2", "EX1_350", "KAR_013*2", "KAR_035*2", "KAR_041", "KAR_114", "KAR_204*2", "LOE_107*2", "LOE_111*2"]
+  },
+  {
+   "boss": "netherspite",
+   "name": "Netherspite",
+   "mode": "challenge",
+   "scenario": 1862,
+   "hero": "KARA_08_01",
+   "deck": ["CS2_005*2", "CS2_007*2", "CS2_008*2", "CS2_013*2", "CS2_023*2", "CS2_025*2", "EX1_154*2", "EX1_164*2", "EX1_173*2", "EX1_277*2", "EX1_570*2", "EX1_578*2", "KARA_08_03*2", "KARA_08_05*2", "NEW1_007*2"],
+   "playerBoard": ["KARA_08_06", "KARA_08_08"],
+   "playerHero": "HERO_06",
+   "playerDeck": ["AT_039*2", "AT_040*2", "AT_041*2", "AT_042*2", "BRM_010*2", "CS2_009*2", "EX1_028*2", "EX1_155", "EX1_165*2", "EX1_169*2", "KAR_065*2", "KAR_075*2", "KAR_300*2", "LOE_050*2", "OG_044", "OG_048*2"]
+  },
+  {
+   "boss": "nightbane",
+   "name": "Nightbane",
+   "mode": "challenge",
+   "scenario": 1863,
+   "hero": "KARA_11_01",
+   "deck": ["AT_001*2", "AT_017*2", "AT_088*2", "BRM_003*2", "BRM_018", "BRM_025*2", "BRM_030", "BRM_031", "CS2_005*2", "CS2_201*2", "EX1_279", "EX1_563", "EX1_572", "EX1_581*2", "KAR_033*2", "KAR_041*2", "OG_152*2", "OG_271*2"],
+   "playerHero": "HERO_08",
+   "playerDeck": ["BRM_002*2", "CS2_023*2", "CS2_028*2", "CS2_032*2", "EX1_279*2", "EX1_294*2", "EX1_295", "KAR_009*2", "KAR_037*2", "KAR_076*2", "KAR_092*2", "KAR_097", "KAR_711*2", "OG_085*2", "OG_090*2", "tt_010*2"]
+  }
+ ]
+}

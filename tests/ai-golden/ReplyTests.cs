@@ -112,6 +112,12 @@ public static class ReplyTests
             }
         }
     }
+    public static void TestAClasslessHeroDrawsFromTheNeutralPool()
+    {
+        var pool = CardFrequencies.For(CardClass.NEUTRAL);
+        Check(pool.Count > 50 && pool.All(x => Cards.FromId(x.CardId).Class == CardClass.NEUTRAL && x.Weight > 0), "a hero without a class gets neutral cards");
+        Check(CardFrequencies.Sample(CardClass.NEUTRAL, 10, 4, 10, 7).All(x => x.Cards.Count == 10), "and full sampled hands");
+    }
     public static void TestReplySlicesAndHiddenVariants()
     {
         var g = Fixture(); Board(g, true, "CS2_182"); Board(g, false, "CS2_182");

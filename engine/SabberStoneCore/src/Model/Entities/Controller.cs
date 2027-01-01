@@ -871,12 +871,13 @@ namespace SabberStoneCore.Model.Entities
 						tCount++;
 					}
 
-				if (tCount > 0)
+				bool heroTaunts = !ignoreTaunt && Actions.BossRules.HeroTaunts(Opponent.Hero);
+				if (tCount > 0 || heroTaunts)
 				{
 					var targets = new Minion[tCount];
-					Array.Copy(taunts, targets, tCount);
+					if (tCount > 0) Array.Copy(taunts, targets, tCount);
 					attackTargets = targets;
-					isOpHeroValidAttackTarget = false;  // some brawls allow taunt heros and this should be fixed
+					isOpHeroValidAttackTarget = heroTaunts && !Actions.BossRules.AvoidsEnemyHero(this);
 					CoopTargets();
 					return;
 				}

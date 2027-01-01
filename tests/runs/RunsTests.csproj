@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="../../plugin/Runs/*.cs" LinkBase="Runs" />
     <Compile Include="../../plugin/StableSeed.cs" Link="StableSeed.cs" />
+    <Compile Include="../../plugin/LegacyAdventure.cs" Link="LegacyAdventure.cs" />
     <Compile Include="../../plugin/Npc/EncounterSpec.cs" Link="EncounterSpec.cs" />
     <Compile Include="../../plugin/Npc/World/NpcWorldJson.cs" Link="NpcWorldJson.cs" />
     <!-- GrindTiers (with LadderRules' LadderPace): the reward table's payout check scales its rows by the real paces. -->
@@ -19,6 +20,7 @@
     <None Include="fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/runs/*.json" LinkBase="data/runs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/runs/duels/*.json" LinkBase="data/runs/duels" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../data/legacy/*.json" LinkBase="data/legacy" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/npc/personalities-v1.json" LinkBase="data/npc" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../facts/drift/violet-hold-2026-09.json" Link="violet-hold-2026-09.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="$(IntermediateOutputPath)NativeCardLookup.Generated.cs" />

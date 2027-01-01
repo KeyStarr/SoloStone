@@ -1073,6 +1073,7 @@ M	Assembly-CSharp	AdventureDataDbfRecord	get_AdventureId	System.Int32()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_AdventureSubDefPrefab	System.String()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_Description	DbfLocValue()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_DungeonCrawlSelectChapter	System.Boolean()
+M	Assembly-CSharp	AdventureDataDbfRecord	get_GameSaveDataClientKey	System.Int32()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_ModeId	System.Int32()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_ShortDescription	DbfLocValue()
 M	Assembly-CSharp	AdventureDataDbfRecord	get_StartingSubscene	Assets.AdventureData+Adventuresubscene()
@@ -1121,6 +1122,7 @@ M	Assembly-CSharp	AdventureProgressMgr	Get	AdventureProgressMgr()
 M	Assembly-CSharp	AdventureProgressMgr	GetRewardsForDefeatingScenario	*
 M	Assembly-CSharp	AdventureProgressMgr	HasDefeatedScenario	*
 M	Assembly-CSharp	AdventureProgressMgr	IsWingEventActive	*
+M	Assembly-CSharp	AdventureProgressMgr	IsWingLocked	*
 M	Assembly-CSharp	AdventureProgressMgr	OwnsOneOrMoreAdventureWings	*
 M	Assembly-CSharp	AdventureProgressMgr	OwnsWing	*
 M	Assembly-CSharp	AdventureScene	Awake	*
@@ -1136,6 +1138,7 @@ M	Assembly-CSharp	AdventureUtils	IsAnomalyModeAvailable	(AdventureDbId,Adventure
 M	Assembly-CSharp	AdventureUtils	IsAnomalyModeAvailable	System.Boolean(AdventureDbId,AdventureModeDbId,WingDbId)
 M	Assembly-CSharp	AdventureUtils	SelectableHeroPowersAndDecksExistForAdventure	*
 M	Assembly-CSharp	AdventureUtils+FirstChapterFreePopupCompleteCallback	Invoke	System.Void()
+M	Assembly-CSharp	AdventureWingDef	GetWingId	WingDbId()
 M	Assembly-CSharp	AlertPopup	ButtonPress	*
 M	Assembly-CSharp	AlertPopup	GetInfo	AlertPopup+PopupInfo()
 M	Assembly-CSharp	AlertPopup	GoBack	*
@@ -1714,6 +1717,7 @@ M	Assembly-CSharp	DeckPickerTrayDisplay	OnDestroy	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	OnFormatTypePickerPopupEvent	(System.String)
 M	Assembly-CSharp	DeckPickerTrayDisplay	OnNavigateBack	System.Boolean()
 M	Assembly-CSharp	DeckPickerTrayDisplay	OverridePlayButtonCallback	System.Void(UIEvent+Handler)
+M	Assembly-CSharp	DeckPickerTrayDisplay	PlayGame	System.Void()
 M	Assembly-CSharp	DeckPickerTrayDisplay	SetReplayableTutorialActive	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	SetupDeckPages	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	ShowFormatTypePickerPopup	()
@@ -3286,6 +3290,7 @@ M	Assembly-CSharp	SPJEntryButton	Awake	*
 M	Assembly-CSharp	SPJEntryButton	ShowButton	*
 M	Assembly-CSharp	SPJEntryButton	ShowSpj	*
 M	Assembly-CSharp	ScenarioDbfRecord	get_WingId	System.Int32()
+M	Assembly-CSharp	SceneMgr	DoesCurrentSceneSupportOfflineActivity	*
 M	Assembly-CSharp	SceneMgr	Get	SceneMgr()
 M	Assembly-CSharp	SceneMgr	GetMode	SceneMgr+Mode()
 M	Assembly-CSharp	SceneMgr	GetNextMode	SceneMgr+Mode()
@@ -3570,6 +3575,7 @@ M	UnityEngine.CoreModule	Unity.Collections.NativeArray`1	ToArray	!0[]()
 M	UnityEngine.CoreModule	UnityEngine.Application	OpenURL	System.Void(System.String)
 M	UnityEngine.CoreModule	UnityEngine.Application	Quit	System.Void()
 M	UnityEngine.CoreModule	UnityEngine.Application	Quit	System.Void(System.Int32)
+M	UnityEngine.CoreModule	UnityEngine.Application	add_quitting	System.Void(System.Action)
 M	UnityEngine.CoreModule	UnityEngine.Application	add_wantsToQuit	System.Void(System.Func`1<System.Boolean>)
 M	UnityEngine.CoreModule	UnityEngine.Application	get_isFocused	System.Boolean()
 M	UnityEngine.CoreModule	UnityEngine.Application	get_productName	System.String()
@@ -4251,6 +4257,7 @@ T	Assembly-CSharp	AdventureScene
 T	Assembly-CSharp	AdventureSubDef		
 T	Assembly-CSharp	AdventureUtils		
 T	Assembly-CSharp	AdventureUtils+FirstChapterFreePopupCompleteCallback		
+T	Assembly-CSharp	AdventureWingDef		
 T	Assembly-CSharp	AlertPopup		
 T	Assembly-CSharp	AlertPopup+Header		
 T	Assembly-CSharp	AlertPopup+PopupInfo		
@@ -5082,6 +5089,9 @@ V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	TREASURE_SATCHEL	6
 V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState	SHOWING_OPTIONS	1
 V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+PlayMatState	TRANSITIONING_FROM_PREV_STATE	2
 V	Assembly-CSharp	AdventureModeDbId	BONUS_CHALLENGE	6
+V	Assembly-CSharp	AdventureModeDbId	CLASS_CHALLENGE	4
+V	Assembly-CSharp	AdventureModeDbId	LINEAR	1
+V	Assembly-CSharp	AdventureModeDbId	LINEAR_HEROIC	3
 V	Assembly-CSharp	AlertPopup+PopupInfo+IconSet	None	2
 V	Assembly-CSharp	AlertPopup+Response	CANCEL	2
 V	Assembly-CSharp	AlertPopup+Response	CONFIRM	1
@@ -5096,9 +5106,11 @@ V	Assembly-CSharp	Anchor	TOP_RIGHT_XZ	13
 V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	ADVENTURER_PICKER	6
 V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	BONUS_CHALLENGE	7
 V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	CHOOSER	0
+V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	CLASS_CHALLENGE	4
 V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	DUNGEON_CRAWL	5
 V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	INVALID	-1
 V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	LOCATION_SELECT	8
+V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	MISSION_DISPLAY	3
 V	Assembly-CSharp	Assets.CardBack+Source	SEASON	1
 V	Assembly-CSharp	Assets.CardHero+HeroType	UNKNOWN	0
 V	Assembly-CSharp	Assets.CardHero+PortraitCurrency	GOLD	1

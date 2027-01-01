@@ -631,6 +631,10 @@ site NativeTurnTimerOption.Initialize | Patch | (target not known from the IL) #
 row F DeckTemplatePicker m_currentSelectedDeck # recipe guide: which template is selected
 site NativeUIProbe+<>c__DisplayClass254_0.<CurrentRecipeGuide>b__0 | Field | (unknown type) # FindCurrentRecipeGuide reads the picker's selected template; recipe guide only
 
+# NativeLegacyAdventure.PickerPlayReleased
+row M DeckPickerTrayDisplay PlayGame System.Void() # PlayGame of the tray's own type: the adventure's deck picker
+site NativeLegacyAdventure.PickerPlayReleased | Method | (unknown type) # row above; a miss is caught, logged and gives Play back
+
 # NativeUIProbe+<MassBoosterOpened>d__485.MoveNext
 row F PackOpeningDirector m_massPackOpeningHighlights # mass pack opening: the widgets must have loaded before the receipt is fed
 row F PackOpeningDirector m_massPackOpeningSummary # mass pack opening: the widgets must have loaded before the receipt is fed

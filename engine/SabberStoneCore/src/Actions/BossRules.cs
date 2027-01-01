@@ -44,6 +44,9 @@ namespace SabberStoneCore.Actions
         public static bool AvoidsEnemyHero(Controller controller) =>
             AvoidHeroDamage.Count != 0 && controller?.Hero != null && AvoidHeroDamage.Contains(controller.Hero.Card.AssetId);
 
+        // A hero with Taunt that can be attacked (The Curator, One Night in Karazhan): like a Taunt minion, it must be attacked first.
+        public static bool HeroTaunts(Hero hero) => hero != null && hero.HasTaunt && !hero.IsDead && !hero.IsImmune && !hero.HasStealth;
+
         // A usable Hero Power whose trigger is live from the start of the game too (Tad's Catch and Release notes damage to
         // him); passive powers get theirs anyway.
         internal static void MarkStandingTrigger(Card heroPower) => StandingTriggers.Add(heroPower.AssetId);
