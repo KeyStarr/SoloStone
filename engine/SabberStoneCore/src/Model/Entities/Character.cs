@@ -286,7 +286,7 @@ namespace SabberStoneCore.Model.Entities
 							tauntFlag = true;
 							continue;
 						}
-						if (!tauntFlag)
+						if (!tauntFlag && !Actions.BossRules.AttacksOnlyTaunts(this))
 							allTargets.Add(minion);
 					}
 				}
@@ -314,7 +314,8 @@ namespace SabberStoneCore.Model.Entities
 			get
 			{
 				if (Actions.CoopRules.IsCoop(Game)) return ValidAttackTargets.Any();
-				if (Controller.Opponent.BoardZone.AnyInteractable(m => !m.IsDead && !m.HasStealth && !m.IsImmune))
+				if (Controller.Opponent.BoardZone.AnyInteractable(m => !m.IsDead && !m.HasStealth && !m.IsImmune
+                    && (m.HasTaunt || !Actions.BossRules.AttacksOnlyTaunts(this))))
 					return true;
 
 				bool isOpHeroValidPlayTarget =

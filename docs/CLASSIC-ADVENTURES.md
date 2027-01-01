@@ -20,7 +20,7 @@ from the public wiki named in the file's `source`. The card rules are in
 
 - `runs`: every file parses, every card in it has rules, and every fight is played to its end with random legal moves.
   `SOLOSTONE_LEGACY_ONLY=<id>` keeps to one adventure.
-- `engine-proof`: each boss's Hero Power and special rules (`--karazhan-only`).
+- `engine-proof`: each boss's Hero Power and special rules (`--karazhan-only`, `--blackrock-only`).
 
 ## One Night in Karazhan
 
@@ -37,3 +37,21 @@ marks them `DOUBT` or follows the most likely reading; a look at a real match wo
 | Netherspite | One portal at each end of the player's side |
 | Free Medivh | Malchezaar arrives with four cards plus Twisting Nether, and 20 Armor on Heroic |
 | All fights | Who goes first is random |
+
+## Blackrock Mountain
+
+Seventeen bosses in Normal and Heroic, and nine class challenges. Nefarian's Armor (30 in Blackwing Lair and 10 in the Hidden
+Laboratory; Heroic 50 and 30) is from published guides to the fights, because the wiki gives no number. Not settled:
+
+| Fight | What the code does |
+|---|---|
+| Thaurissan | Power of the Firelord can aim at any character; Moira on either side stops it |
+| Geddon, Heroic | Ignite Mana looks at the Mana left at the end of your turn |
+| Majordomo | His board, hand, deck and Mana stay when Ragnaros takes over, and the turn goes on |
+| Rend Blackhand | After Dismount his Hero Power is Open the Gates again |
+| Razorgore | The Rookery also gives Health to an egg on your side; eggs hatch at the next card, or the start or end of a turn |
+| Chromaggus | The five Brood Afflictions are equally likely; Black copies each card he draws, once per Black held |
+| Nefarius | Nefarian arrives with full Health; Ragnaros's gifts start on your own third turn, each equally likely |
+| Omnotron, Heroic | Activate! brings any of the four Heroic Trons, equally likely |
+| Nefarian | Onyxia arrives with the Onyxiclaw, and the Bone Constructs stay |
+| Atramedes, Heroic | You get no Reverberating Gongs |

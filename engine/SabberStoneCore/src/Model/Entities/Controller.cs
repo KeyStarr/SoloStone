@@ -526,7 +526,8 @@ namespace SabberStoneCore.Model.Entities
 				GenerateAttackTargets();
 
 				for (int i = 0; i < attackTargets.Length; i++)
-					allOptions.Add(MinionAttackTask.Any(this, minion, attackTargets[i], skipPrePhase));
+					if (attackTargets[i].HasTaunt || !Actions.BossRules.AttacksOnlyTaunts(minion))
+						allOptions.Add(MinionAttackTask.Any(this, minion, attackTargets[i], skipPrePhase));
 
 				if (isOpHeroValidAttackTarget && !(minion.CantAttackHeroes || minion.AttackableByRush))
 					allOptions.Add(MinionAttackTask.Any(this, minion, Opponent.Hero, skipPrePhase));
