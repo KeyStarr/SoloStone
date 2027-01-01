@@ -105,7 +105,12 @@ minutes on a fast Mac (`engine-proof`, 5 to 6 minutes, and `launcher`, about 5 i
 | `--no-build --artifacts DIR` | Runs again without building. `DIR` is the folder of an earlier run with `--artifacts DIR` |
 | `--artifacts DIR` | Keeps the build output and one log per suite in `DIR` (the default is a temporary folder) |
 | `--dotnet PATH` | Uses this `dotnet` program (the default is `DOTNET`, then `PATH`) |
+| `--no-queue` | Bypasses the local cross-worktree test queue (or set `SOLOSTONE_NO_TEST_QUEUE=1`) |
 | `-v` | Shows each suite's output while it runs |
+
+Concurrent local `tests/run.py` runs across git worktrees of the same repository queue automatically (backed by an OS
+file lock so crashed runs release immediately). Queueing is skipped for `--list`, `--ci`, nested invocations,
+`--no-queue`, or `SOLOSTONE_NO_TEST_QUEUE=1`.
 
 GitHub runs the same suites with `python3 tests/run.py --ci` on every push to `main`, on every pull request, and when a
 maintainer starts it by hand ([tests.yml](../.github/workflows/tests.yml)). With `--ci` the runner leaves the `client`
@@ -211,7 +216,7 @@ compiled hooks against your client. That needs `references/bepinex/BepInEx.dll` 
 | `goldens-rerecord` | `goldens rerecord` restores only the changed games and leaves the rest of a golden file byte-identical |
 | `fuzz` | 200 random games: no crash, the same result twice, no broken invariant |
 | `launcher` | The launcher and installer logic. The runner builds the release launcher first, so its scans run. Some checks skip without a Hearthstone client, and so does the scan of the release plugin (that build needs the client's libraries; `installer/test-all.sh` builds and scans it) |
-| `run-tool` | This runner: `--client` refuses `references/game` itself, a link to it, or files that link into it, and a failed copy keeps the earlier copy |
+| `run-tool` | This runner: `--client` safety (refusing `references/game` or links into it, keeping earlier copies on failure), sharding, parallel prebuild, transport delegation and the local cross-worktree test queue |
 | `facts-drift` | The card drift file `facts/drift/<meta>.json`: header equals the card file's overlay header, `clientRows` and allowlist ids are base rows (no overlay id, none in both), sorted and unique, classes and field keys well formed. The comparison with the client export is private tooling (CI has no export) |
 | `installer-python` | The installer build tools (`installer/stage.py`, `installer/loader_inputs.py`). Not on Windows: these tests use unix paths and tools, so the runner skips them there and says so |
 
