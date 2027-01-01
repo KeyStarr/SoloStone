@@ -263,6 +263,8 @@ F	Assembly-CSharp	AdventureOptionWidget	m_databaseId	*
 F	Assembly-CSharp	AdventureSubDef	m_Texture	System.String
 F	Assembly-CSharp	AdventureSubDef	m_TextureOffset	UnityEngine.Vector2
 F	Assembly-CSharp	AdventureSubDef	m_TextureTiling	UnityEngine.Vector2
+F	Assembly-CSharp	AdventureWing	m_ReleaseLabelText	*
+F	Assembly-CSharp	AdventureWing	m_WingDef	*
 F	Assembly-CSharp	AlertPopup	m_alertText	*
 F	Assembly-CSharp	AlertPopup	m_body	NineSliceElement
 F	Assembly-CSharp	AlertPopup	m_buttonContainer	MultiSliceElement
@@ -593,6 +595,7 @@ F	Assembly-CSharp	GameDbf	AchievementCategory	Dbf`1<AchievementCategoryDbfRecord
 F	Assembly-CSharp	GameDbf	Adventure	Dbf`1<AdventureDbfRecord>
 F	Assembly-CSharp	GameDbf	AdventureData	Dbf`1<AdventureDataDbfRecord>
 F	Assembly-CSharp	GameDbf	AdventureGuestHeroes	Dbf`1<AdventureGuestHeroesDbfRecord>
+F	Assembly-CSharp	GameDbf	AdventureMission	Dbf`1<AdventureMissionDbfRecord>
 F	Assembly-CSharp	GameDbf	Board	Dbf`1<BoardDbfRecord>
 F	Assembly-CSharp	GameDbf	Booster	Dbf`1<BoosterDbfRecord>
 F	Assembly-CSharp	GameDbf	BoxDressing	Dbf`1<BoxDressingDbfRecord>
@@ -613,6 +616,7 @@ F	Assembly-CSharp	GameDbf	PetVariant	Dbf`1<PetVariantDbfRecord>
 F	Assembly-CSharp	GameDbf	Scenario	Dbf`1<ScenarioDbfRecord>
 F	Assembly-CSharp	GameDbf	SellableDeck	Dbf`1<SellableDeckDbfRecord>
 F	Assembly-CSharp	GameDbf	SideboardCard	Dbf`1<SideboardCardDbfRecord>
+F	Assembly-CSharp	GameDbf	Wing	Dbf`1<WingDbfRecord>
 F	Assembly-CSharp	GameMenu	m_concedeButton	*
 F	Assembly-CSharp	GameMenu	m_downloadManagerButton	*
 F	Assembly-CSharp	GameMenu	m_endGameButton	*
@@ -1113,6 +1117,11 @@ M	Assembly-CSharp	AdventureGuestHeroesDbfRecord	get_GuestHeroId	System.Int32()
 M	Assembly-CSharp	AdventureHeroPowerDbfRecord	get_CardId	System.Int32()
 M	Assembly-CSharp	AdventureLocationSelectBook	PlayButtonRelease	(UIEvent)
 M	Assembly-CSharp	AdventureLocationSelectBook	PlayButtonRelease	System.Void(UIEvent)
+M	Assembly-CSharp	AdventureMissionDbfRecord	get_GrantsProgress	System.Int32()
+M	Assembly-CSharp	AdventureMissionDbfRecord	get_GrantsWingId	System.Int32()
+M	Assembly-CSharp	AdventureMissionDbfRecord	get_ReqProgress	System.Int32()
+M	Assembly-CSharp	AdventureMissionDbfRecord	get_ReqWingId	System.Int32()
+M	Assembly-CSharp	AdventureMissionDbfRecord	get_ScenarioId	System.Int32()
 M	Assembly-CSharp	AdventureOptionWidget	InitWidget	*
 M	Assembly-CSharp	AdventureProgressMgr	CanPlayScenario	*
 M	Assembly-CSharp	AdventureProgressMgr	CreateOrUpdateProgress	*
@@ -1138,6 +1147,7 @@ M	Assembly-CSharp	AdventureUtils	IsAnomalyModeAvailable	(AdventureDbId,Adventure
 M	Assembly-CSharp	AdventureUtils	IsAnomalyModeAvailable	System.Boolean(AdventureDbId,AdventureModeDbId,WingDbId)
 M	Assembly-CSharp	AdventureUtils	SelectableHeroPowersAndDecksExistForAdventure	*
 M	Assembly-CSharp	AdventureUtils+FirstChapterFreePopupCompleteCallback	Invoke	System.Void()
+M	Assembly-CSharp	AdventureWing	UpdatePlateState	*
 M	Assembly-CSharp	AdventureWingDef	GetWingId	WingDbId()
 M	Assembly-CSharp	AlertPopup	ButtonPress	*
 M	Assembly-CSharp	AlertPopup	GetInfo	AlertPopup+PopupInfo()
@@ -3542,6 +3552,8 @@ M	Assembly-CSharp	UpgradeToGoldenPopup	HandleEvent	(System.String)
 M	Assembly-CSharp	UpgradeToGoldenPopup	HandleEvent	*
 M	Assembly-CSharp	VictoryScreen	JustEarnedHeroReward	*
 M	Assembly-CSharp	VictoryTwoScoop	StopFireworksAudio	System.Void()
+M	Assembly-CSharp	WingDbfRecord	get_OpenDiscouragedLabel	DbfLocValue()
+M	Assembly-CSharp	WingDbfRecord	get_RequiresLabel	DbfLocValue()
 M	Assembly-CSharp	Zone	GetCards	System.Collections.Generic.List`1<Card>()
 M	Assembly-CSharp	Zone	IsInputEnabled	System.Boolean()
 M	Assembly-CSharp	Zone	UpdateLayout	System.Void()
@@ -3846,6 +3858,7 @@ M	UnityEngine.CoreModule	UnityEngine.Vector2	get_right	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_up	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_zero	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Addition	UnityEngine.Vector2(UnityEngine.Vector2,UnityEngine.Vector2)
+M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Implicit	UnityEngine.Vector2(UnityEngine.Vector3)
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Inequality	System.Boolean(UnityEngine.Vector2,UnityEngine.Vector2)
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Subtraction	UnityEngine.Vector2(UnityEngine.Vector2,UnityEngine.Vector2)
 M	UnityEngine.CoreModule	UnityEngine.Vector3	Dot	System.Single(UnityEngine.Vector3,UnityEngine.Vector3)
@@ -3909,6 +3922,7 @@ M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	set_wordWrap	System.Void(System.B
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyleState	set_textColor	System.Void(UnityEngine.Color)
 M	UnityEngine.IMGUIModule	UnityEngine.GUIUtility	get_systemCopyBuffer	System.String()
 M	UnityEngine.IMGUIModule	UnityEngine.GUIUtility	set_systemCopyBuffer	System.Void(System.String)
+M	UnityEngine.InputLegacyModule	UnityEngine.Input	GetMouseButtonDown	System.Boolean(System.Int32)
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_anyKey	System.Boolean()
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_mousePosition	UnityEngine.Vector3()
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_mouseScrollDelta	UnityEngine.Vector2()
@@ -4250,6 +4264,7 @@ T	Assembly-CSharp	AdventureGuestHeroesDbfRecord
 T	Assembly-CSharp	AdventureHeroPowerDbfRecord		
 T	Assembly-CSharp	AdventureLoadoutTreasuresDbfRecord		
 T	Assembly-CSharp	AdventureLocationSelectBook		
+T	Assembly-CSharp	AdventureMissionDbfRecord		
 T	Assembly-CSharp	AdventureModeDbId		
 T	Assembly-CSharp	AdventureOptionWidget		
 T	Assembly-CSharp	AdventureProgressMgr		
@@ -4257,6 +4272,7 @@ T	Assembly-CSharp	AdventureScene
 T	Assembly-CSharp	AdventureSubDef		
 T	Assembly-CSharp	AdventureUtils		
 T	Assembly-CSharp	AdventureUtils+FirstChapterFreePopupCompleteCallback		
+T	Assembly-CSharp	AdventureWing		
 T	Assembly-CSharp	AdventureWingDef		
 T	Assembly-CSharp	AlertPopup		
 T	Assembly-CSharp	AlertPopup+Header		
@@ -4911,6 +4927,7 @@ T	Assembly-CSharp	VictoryScreen
 T	Assembly-CSharp	VictoryTwoScoop		
 T	Assembly-CSharp	VisualsFormatType		
 T	Assembly-CSharp	WingDbId		
+T	Assembly-CSharp	WingDbfRecord		
 T	Assembly-CSharp	Zone		
 T	Assembly-CSharp	ZoneChange		
 T	Assembly-CSharp	ZoneChangeList		

@@ -11,8 +11,9 @@ using UnityEngine;
 // The classic linear adventures (One Night in Karazhan first, data/legacy/) on the client's own screens: its chooser, its map of
 // wings with the boss coins, its class challenges and its deck picker. The client asks for a game on one of the adventure's
 // missions; the boss's hero, deck and starting board come from the definition, and the player brings a saved deck unless the
-// fight hands them one. Every wing is open. A fight is no ladder match: it settles nothing, and only the list of beaten bosses
-// is kept, in a file of its own beside the save (docs/CLASSIC-ADVENTURES.md).
+// fight hands them one. Wings and bosses open in the original order (LegacyLocks) unless the player unlocks them all
+// (NativeLegacyUnlockOption). A fight is no ladder match: it settles nothing, and only the list of beaten bosses is kept, in a file
+// of its own beside the save (docs/CLASSIC-ADVENTURES.md).
 internal static class NativeLegacyAdventure
 {
     private static ManualLogSource log;
@@ -84,9 +85,12 @@ internal static class NativeLegacyAdventure
         Answer(typeof(AdventureProgressMgr), "HasDefeatedScenario", nameof(HasDefeatedScenario), new[] { typeof(int), typeof(bool).MakeByRefType() });
         Answer(typeof(AdventureProgressMgr), "GetRewardsForDefeatingScenario", nameof(NoRewards));
         Answer(typeof(GameMgr), "FindGame", nameof(FindGame));
+        Answer(typeof(PopupDisplayManager), "ShowAnyOutstandingPopups", nameof(PopupsShown), new[] { typeof(Action) });
         Answer(typeof(AbsDeckPickerTrayDisplay), "OnPlayGameButtonReleased", nameof(PickerPlayReleased));
         Answer(typeof(AdventureConfig), "ChangeSubSceneToSelectedAdventure", nameof(EnteringAdventure));
         Answer(typeof(SceneMgr), "DoesCurrentSceneSupportOfflineActivity", nameof(SupportsOffline));
+        harmony.Patch(AccessTools.Method(typeof(AdventureWing), "UpdatePlateState"),
+            postfix: new HarmonyMethod(typeof(NativeLegacyAdventure), nameof(PlateShown)));
         harmony.Patch(AccessTools.Method(typeof(AdventureConfig), "OnAdventureSceneAwake"),
             postfix: new HarmonyMethod(typeof(NativeLegacyAdventure), nameof(SceneAwake)));
         foreach (string handler in new[] { "ContinueButtonPress_PrevMode", "ContinueButtonPress_Common" })
@@ -112,7 +116,7 @@ internal static class NativeLegacyAdventure
     {
         var adventure = Visible(LegacyCatalog.ForAdventure((int)adventureId));
         if (adventure == null) return true;
-        __result = adventure.Fights.Any(fight => ClientMode(fight.Mode) == modeId);
+        __result = adventure.Fights.Any(fight => ClientMode(fight.Mode) == modeId && (fight.Mode == LegacyMode.Normal || CanPlay(adventure, fight.Scenario)));
         return false;
     }
 
@@ -128,8 +132,9 @@ internal static class NativeLegacyAdventure
 
     private static bool WingLocked(AdventureWingDef __0, ref bool __result)
     {
-        if (__0 == null || Visible(LegacyCatalog.ForWing((int)__0.GetWingId())) == null) return true;
-        __result = false;
+        var adventure = __0 == null ? null : Visible(LegacyCatalog.ForWing((int)__0.GetWingId()));
+        if (adventure == null) return true;
+        __result = !LocksOf(adventure).IsWingOpen((int)__0.GetWingId(), beaten, NativeLegacyUnlockOption.Enabled);
         return false;
     }
 
@@ -142,8 +147,9 @@ internal static class NativeLegacyAdventure
 
     private static bool CanPlayScenario(int __0, ref bool __result)
     {
-        if (Visible(LegacyCatalog.ForScenario(__0)) == null) return true;
-        __result = true;
+        var adventure = Visible(LegacyCatalog.ForScenario(__0));
+        if (adventure == null) return true;
+        __result = CanPlay(adventure, __0);
         return false;
     }
 
@@ -155,6 +161,15 @@ internal static class NativeLegacyAdventure
         return false;
     }
 
+    // A cleared wing waits for the client's account popups before it announces its class challenges, and they need a Battle.net login:
+    // without an answer the map takes no more clicks. (NativeRunModes does the same for the book adventures.)
+    private static bool PopupsShown(Action __0)
+    {
+        if (__0 == null || !InAdventure || Network.IsLoggedIn()) return true;
+        __0();
+        return false;
+    }
+
     // The client would promise the retail card rewards; a fight here grants none.
     private static bool NoRewards(int __0, ref List<RewardData> __result)
     {
@@ -163,17 +178,52 @@ internal static class NativeLegacyAdventure
         return false;
     }
 
+    // ---- What is open ----
+    private static readonly Dictionary<string, LegacyLocks> locks = new Dictionary<string, LegacyLocks>(StringComparer.Ordinal);
+
+    private static LegacyLocks LocksOf(LegacyAdventure adventure)
+    {
+        if (locks.TryGetValue(adventure.Id, out var known)) return known;
+        var made = new LegacyLocks(adventure.Wings, GameDbf.AdventureMission.GetRecords().Where(row => adventure.Find(row.ScenarioId) != null)
+            .Select(row => new LegacyLocks.Mission(row.ScenarioId, row.ReqWingId, row.ReqProgress, row.GrantsWingId, row.GrantsProgress)));
+        return locks[adventure.Id] = made;
+    }
+
+    private static bool CanPlay(LegacyAdventure adventure, int scenario) => LocksOf(adventure).CanPlay(scenario, beaten, NativeLegacyUnlockOption.Enabled);
+
+    // A closed wing's plate says what it waits for, in the client's own words. Some wings have no such text and keep the plate's.
+    private static void PlateShown(AdventureWing __instance)
+    {
+        var wing = AccessTools.Field(typeof(AdventureWing), "m_WingDef").GetValue(__instance) as AdventureWingDef;
+        var label = AccessTools.Field(typeof(AdventureWing), "m_ReleaseLabelText").GetValue(__instance) as Component;
+        if (wing == null || label == null) return;
+        var adventure = Visible(LegacyCatalog.ForWing((int)wing.GetWingId()));
+        if (adventure == null || LocksOf(adventure).IsWingOpen((int)wing.GetWingId(), beaten, NativeLegacyUnlockOption.Enabled)) return;
+        var row = GameDbf.Wing.GetRecord((int)wing.GetWingId());
+        string text = row?.RequiresLabel?.GetString();
+        if (string.IsNullOrEmpty(text)) text = row?.OpenDiscouragedLabel?.GetString();
+        if (!string.IsNullOrEmpty(text)) ProfileFormKit.SetText(label, text);
+    }
+
+    // What each adventure's wings were seeded with this session: the option's state. A wing or boss opened since is left unseen, so
+    // the client plays its own opening. With everything unlocked nothing is new.
+    private static readonly Dictionary<string, bool> seeded = new Dictionary<string, bool>(StringComparer.Ordinal);
+
     // The map shows a wing behind a closed plate until its progress says it was opened and seen.
     private static void SeedWings(LegacyAdventure adventure)
     {
         var manager = AdventureProgressMgr.Get();
         if (manager == null) return;
+        bool unlocked = NativeLegacyUnlockOption.Enabled;
+        bool again = seeded.TryGetValue(adventure.Id, out bool before) && before == unlocked;
+        seeded[adventure.Id] = unlocked;
         foreach (int wing in adventure.Wings)
             try
             {
-                AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateProgress").Invoke(manager, new object[] { true, wing, 1 });
+                int progress = LocksOf(adventure).Progress(wing, beaten, unlocked);
+                AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateProgress").Invoke(manager, new object[] { true, wing, progress });
                 AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateWingFlags").Invoke(manager, new object[] { true, wing, 1UL });
-                AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateWingAck").Invoke(manager, new object[] { wing, 1 });
+                if (!again) AccessTools.Method(typeof(AdventureProgressMgr), "CreateOrUpdateWingAck").Invoke(manager, new object[] { wing, unlocked ? int.MaxValue : progress });
             }
             catch (Exception error) { log?.LogWarning("LEGACY wing " + wing + " not seeded: " + error.GetBaseException().Message); }
     }

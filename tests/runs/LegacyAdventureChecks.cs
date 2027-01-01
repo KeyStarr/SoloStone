@@ -24,6 +24,7 @@ internal static class LegacyAdventureChecks
         string only = Environment.GetEnvironmentVariable("SOLOSTONE_LEGACY_ONLY");
         if (!string.IsNullOrEmpty(only)) files = files.Where(f => Path.GetFileName(f).StartsWith(only + "-", StringComparison.Ordinal)).ToArray();
         check(files.Length > 0, "legacy: adventure files are present");
+        CheckLocks(check);
         var scenarios = new HashSet<int>();
         int fights = 0, ended = 0;
         foreach (string file in files)
@@ -53,6 +54,23 @@ internal static class LegacyAdventureChecks
         }
         check(ended == fights, "legacy: every random match reaches an end (" + ended + "/" + fights + ")");
         Console.WriteLine("legacy adventures: " + files.Length + " files, " + scenarios.Count + " fights, " + ended + "/" + fights + " random matches played out");
+    }
+
+    // Two wings of two bosses, each with a Heroic fight and a class challenge, numbered as the client's table does it.
+    private static void CheckLocks(Action<bool, string> check)
+    {
+        var locks = new LegacyLocks(new[] { 1, 2 }, new[] {
+            new LegacyLocks.Mission(10, 1, 1, 1, 2), new LegacyLocks.Mission(11, 1, 2, 1, 3), new LegacyLocks.Mission(12, 1, 3, 1, 0), new LegacyLocks.Mission(13, 1, 3, 1, 0),
+            new LegacyLocks.Mission(20, 2, 1, 2, 2), new LegacyLocks.Mission(21, 2, 2, 2, 3), new LegacyLocks.Mission(22, 2, 3, 2, 0) });
+        string Open(params int[] beaten) => string.Join(",", new[] { 10, 11, 12, 13, 20, 21, 22 }.Where(scenario => locks.CanPlay(scenario, beaten, false)));
+        check(Open() == "10", "legacy locks: only the first boss is open at the start, not " + Open());
+        check(Open(10) == "10,11", "legacy locks: a beaten boss opens the next, not " + Open(10));
+        check(Open(10, 11) == "10,11,12,13,20", "legacy locks: a cleared wing opens its Heroic fights, its challenges and the next wing, not " + Open(10, 11));
+        check(Open(10, 11, 12, 13) == "10,11,12,13,20", "legacy locks: Heroic fights and challenges open nothing");
+        check(Open(20) == "10,20,21", "legacy locks: a wing already begun stays open, not " + Open(20));
+        check(!locks.IsWingOpen(2, new[] { 10 }, false) && locks.IsWingOpen(2, new[] { 10, 11 }, false), "legacy locks: the second wing waits for the first");
+        check(new[] { 10, 11, 12, 13, 20, 21, 22 }.All(scenario => locks.CanPlay(scenario, new int[0], true)) && locks.IsWingOpen(2, new int[0], true), "legacy locks: the option opens everything");
+        check(locks.Progress(1, new[] { 10 }, false) == 2 && locks.Progress(2, new[] { 10 }, false) == 0, "legacy locks: progress is the client's own value");
     }
 
     private static CardClass ClassOf(EngineCard hero) => hero.Class == CardClass.INVALID ? CardClass.NEUTRAL : hero.Class;

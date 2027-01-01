@@ -5,7 +5,11 @@ and the deck picker. The client runs each fight as its own mission, so the boss'
 adds the boss's hero, deck and card rules.
 
 - You bring a saved deck, except where the fight hands you one (the class challenges, for example).
-- Every wing is open, and Heroic is too. There are no rewards.
+- Bosses open in the original order: one after another within a wing, then that wing's Heroic fights and class challenges. The
+  original sold the wings in order; here a wing opens when the one before it is cleared.
+- **Options > SoloStone Options > Unlock All Adventures** opens everything at once. It is off by default, and the list of beaten
+  bosses is kept either way.
+- There are no rewards.
 - Beaten bosses are kept in `legacy-progress.txt` beside the save.
 
 Each adventure is one file, `data/legacy/<id>-v1.json`: its missions, the boss decks and what each fight starts with. The decks come
