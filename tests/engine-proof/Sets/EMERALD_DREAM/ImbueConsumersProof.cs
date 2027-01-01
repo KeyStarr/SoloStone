@@ -208,6 +208,17 @@ internal static class ImbueConsumersProof
         Resolve(druid, druid.Player1, druidSource); Imbued(druid.Player1, 2);
         Core2026Proof.Check(druid.Player1.BoardZone.SlotCount == 7 && druid.Player1.BoardZone.Count(m => m.Card.Id == "EDR_847pt2") == 1,
             "Golem trigger respects physical board limit while Imbue still advances");
+
+        var doubled = ImbueProof.Make(CardClass.MAGE); var doubledOwner = doubled.Player1;
+        Summon(doubledOwner, "TOY_528");
+        int doubledUses = doubledOwner.NumTimesHeroPowerUsedThisGame;
+        Play(doubled, doubledOwner, id);
+        Core2026Proof.Check(doubledOwner.Opponent.Hero.Damage == 2
+            && doubledOwner.BoardZone.Count(m => m.Card.Id == "EDR_851t") == 2
+            && doubledOwner.UsedMana == 5
+            && doubledOwner.NumTimesHeroPowerUsedThisGame == doubledUses
+            && !doubledOwner.Hero.HeroPower.IsExhausted,
+            "Sing-Along Buddy doubles the triggered power without using the hero power");
     }
     private static void Guardian(Game g, Controller p, string id)
     {
