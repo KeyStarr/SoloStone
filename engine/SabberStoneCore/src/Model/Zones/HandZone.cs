@@ -50,12 +50,13 @@ namespace SabberStoneCore.Model.Zones
         {
             if (ordered == null || ordered.Count != _count)
                 throw new ArgumentException("Reordered hand must contain the exact current hand entities.");
+            var adaptiveBefore = CostRules.CaptureAdaptive(Game);
             for (int i = 0; i < _count; i++)
             {
                 _entities[i] = ordered[i];
                 _entities[i].ZonePosition = i;
             }
-            CostRules.RefreshHandAuras(Game);
+            CostRules.RefreshHandAuras(Game, capturedAdaptive: adaptiveBefore);
             DrainCardState();
         }
 
@@ -146,6 +147,7 @@ namespace SabberStoneCore.Model.Zones
 
 		public override void Add(IPlayable entity, int zonePosition = -1)
 		{
+			var adaptiveBefore = CostRules.CaptureAdaptive(Game);
 			int before = _count;
 			base.Add(entity, zonePosition);
             PayloadRules.ReplaceCoin(entity);
@@ -175,7 +177,7 @@ namespace SabberStoneCore.Model.Zones
             if (entity.AppliedEnchantments != null)
                 foreach (var actor in entity.AppliedEnchantments.ToArray())
                     if (actor.Card.CopyHandTrigger && actor.ActivatedTrigger == null) actor.Power.Trigger.Activate(actor);
-            CostRules.RefreshHandAuras(Game);
+            CostRules.RefreshHandAuras(Game, capturedAdaptive: adaptiveBefore);
             GeneratedDefinitionRules.ActivateHandAuras(entity);
             CostRules.EnterHand(entity);
             PlayLockRules.HandEntry(entity);
@@ -205,13 +207,14 @@ namespace SabberStoneCore.Model.Zones
             if (ownReduction > 0) entity.Cost = Math.Max(0, entity.Card.Cost - ownReduction);
             FollowRules.HandExit(entity);
 			entity.AppliedEnchantments?.ForEach(p => { if (!FollowRules.IsGrant(p)) p.ActivatedTrigger?.Remove(); });
+			var adaptiveBefore = CostRules.CaptureAdaptive(Game);
 			int before = _count;
 			var removed = base.Remove(entity);
 			if (!CardStateMutationActive && Controller.SecretZone.ModernQuests.Count != 0)
 				QuestRules.HandCountChanged(Controller, before, _count);
 			QuestRules.DeliverPendingRewards(Controller);
             DrawReplacementRules.DeliverBacklog(Controller);
-            CostRules.RefreshHandAuras(Game);
+            CostRules.RefreshHandAuras(Game, capturedAdaptive: adaptiveBefore);
             DrainCardState();
 			return removed;
 		}
@@ -234,28 +237,30 @@ namespace SabberStoneCore.Model.Zones
             PlayLockRules.HandExit(entity);
             PayloadRules.HandExit(entity);
             if (TemporaryRules.IsTemporary(entity)) TemporaryRules.OnHandExit(entity);
+			var adaptiveBefore = CostRules.CaptureAdaptive(Game);
 			int before = _count;
 			var removed = base.Remove(entity);
 			if (!CardStateMutationActive && Controller.SecretZone.ModernQuests.Count != 0)
 				QuestRules.HandCountChanged(Controller, before, _count);
 			QuestRules.DeliverPendingRewards(Controller);
             DrawReplacementRules.DeliverBacklog(Controller);
-            CostRules.RefreshHandAuras(Game);
+            CostRules.RefreshHandAuras(Game, capturedAdaptive: adaptiveBefore);
             DrainCardState();
 			return removed;
 		}
 
         public override void Swap(IPlayable first, IPlayable second)
         {
+            var adaptiveBefore = CostRules.CaptureAdaptive(Game);
             base.Swap(first, second);
-            CostRules.RefreshHandAuras(Game);
+            CostRules.RefreshHandAuras(Game, capturedAdaptive: adaptiveBefore);
             DrainCardState();
         }
 
         public override void ChangeEntity(IPlayable oldEntity, IPlayable newEntity)
         {
             base.ChangeEntity(oldEntity, newEntity);
-            CostRules.RefreshHandAuras(Game);
+            CostRules.RefreshHandAuras(Game, includeAdaptive: false);
         }
 
         // Swap committed slots without running hand-exit/entry or changing either hand count.

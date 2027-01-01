@@ -638,6 +638,7 @@ namespace SabberStoneCore.Model
         internal bool ResolvingPlayerAction => _snapshotOperationDepth != 0;
         [NonSerialized] private bool _interruptedAction;
         [NonSerialized] internal HashSet<int> FiringSecrets;
+        [NonSerialized] internal List<(IPlayable Source, int Amount, bool Both)> DeferredCombatLifesteal;
         [NonSerialized] private string _player1PrebuiltStartOfGameCardId;
         [NonSerialized] private string _player2PrebuiltStartOfGameCardId;
 
@@ -838,6 +839,8 @@ namespace SabberStoneCore.Model
 
         internal void CheckDeadHeroes()
         {
+            Player1.Hero.SettleDamageWound();
+            Player2.Hero.SettleDamageWound();
             Actions.CorpseRules.ResurrectHeroes(this);
             Actions.BossRules.TryReplaceDeaths(this);
             if (!Player2.Hero.ToBeDestroyed) CardSets.Client.Adventures.TombsOfTerror.TombsFinale.RescueExplorer(this);
