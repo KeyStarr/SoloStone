@@ -53,6 +53,13 @@ namespace SabberStoneCore.Actions
         internal static EntityData StartingTags(Card hero) =>
             hero != null && StartingArmor.TryGetValue(hero.Id, out int armor) ? new EntityData { [GameTag.ARMOR] = armor } : null;
 
+        // A fight that is outlasted (Temple Escape, Mine Cart Rush): the client's mission shows the turns left from the Cost of the
+        // game entity, which has to be there when the match is created.
+        private static readonly Dictionary<int, int> Countdowns = new Dictionary<int, int>();
+        internal static void DeclareCountdown(Card hero, int turns) => Countdowns[hero.AssetId] = turns;
+        internal static int CountdownOf(Card hero) => hero != null && Countdowns.TryGetValue(hero.AssetId, out int turns) ? turns : 0;
+        internal static void ShowCountdown(Game game, int left) => game[GameTag.COST] = Math.Max(0, left);
+
         // A hero with Taunt that can be attacked (The Curator, One Night in Karazhan): like a Taunt minion, it must be attacked first.
         public static bool HeroTaunts(Hero hero) => hero != null && hero.HasTaunt && !hero.IsDead && !hero.IsImmune && !hero.HasStealth;
 

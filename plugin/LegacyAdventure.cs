@@ -17,6 +17,8 @@ public sealed class LegacyFight
     public string NpcWeapon, NpcHeroPower;
     // NpcMana: the Mana Crystals the boss has on its first turn (0: one, as usual).
     public int Board, FirstPlayer, NpcMana;
+    // The client's own mission opens without a mulligan (Mine Cart Rush), and would wait for ever on one.
+    public bool SkipMulligan;
     public LegacyMode Mode;
     public int Scenario;
     // PlayerDeck is null when the player brings their own deck.
@@ -73,6 +75,7 @@ public sealed class LegacyAdventure
                 Board = row.ContainsKey("board") ? NpcWorldJson.Integer(row, "board") : 0,
                 NpcMana = row.ContainsKey("npcMana") ? NpcWorldJson.Integer(row, "npcMana") : 0,
                 FirstPlayer = row.ContainsKey("firstPlayer") ? NpcWorldJson.Integer(row, "firstPlayer") : 0,
+                SkipMulligan = NpcWorldJson.Boolean(row, "skipMulligan", false),
             };
             if (fight.NpcMana < 0 || fight.NpcMana > 10) throw new InvalidDataException("fights.npcMana must be 1 to 10");
             if (fight.FirstPlayer < 0 || fight.FirstPlayer > 2) throw new InvalidDataException("fights.firstPlayer must be 1 (the player) or 2 (the boss)");

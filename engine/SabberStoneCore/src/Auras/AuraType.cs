@@ -45,6 +45,7 @@ namespace SabberStoneCore.Auras
         ATTACHED,
         OP_BOARD,
         HAND_AND_DECK,
-        OP_HAND_AND_DECK
+        OP_HAND_AND_DECK,
+        OP_HERO
 	}
 }

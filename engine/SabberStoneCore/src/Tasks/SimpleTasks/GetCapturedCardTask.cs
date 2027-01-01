@@ -64,7 +64,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			if (c == null)
 				throw new Exception($"{e} does not have any captured Card.");
 
-			ISimpleTask task = c.Power.DeathrattleTask;
+			ISimpleTask task = c.Power?.DeathrattleTask;
 
 			if (task == null)
 			{ 

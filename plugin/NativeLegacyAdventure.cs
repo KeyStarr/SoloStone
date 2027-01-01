@@ -314,6 +314,7 @@ internal static class NativeLegacyAdventure
             // The engine counts the crystals before the first turn, which adds one.
             NpcStartingMana = Math.Max(0, next.NpcMana - 1), NpcStartingWeapon = next.NpcWeapon, NpcHeroPower = next.NpcHeroPower,
             FirstPlayer = next.FirstPlayer == 0 ? (int?)null : next.FirstPlayer, ForceFirstPlayer = next.FirstPlayer != 0,
+            SkipMulligan = next.SkipMulligan,
             MissionId = next.Scenario, BoardId = next.Board != 0 ? next.Board : adventure.Board, PreserveBossVoice = true,
         };
         int seed = random.Next();

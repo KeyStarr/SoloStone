@@ -524,6 +524,9 @@ namespace SabberStoneCore.Auras
 				case AuraType.HERO:
 					Apply(Owner.Controller.Hero);
 					break;
+				case AuraType.OP_HERO:
+					Apply(Owner.Controller.Opponent.Hero);
+					break;
 				case AuraType.HEROPOWER:
 					foreach (var power in Owner.Controller.HeroPowers) Apply(power);
 					break;
@@ -791,6 +794,9 @@ namespace SabberStoneCore.Auras
 					break;
 				case AuraType.HERO:
 					Renew(Owner.Controller.Hero);
+					break;
+				case AuraType.OP_HERO:
+					Renew(Owner.Controller.Opponent.Hero);
 					break;
 				case AuraType.ATTACHED:
 					if (((Enchantment)Owner).Target is IPlayable attached) Renew(attached);

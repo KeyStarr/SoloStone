@@ -20,7 +20,7 @@ from the public wiki named in the file's `source`. The card rules are in
 
 - `runs`: every file parses, every card in it has rules, and every fight is played to its end with random legal moves.
   `SOLOSTONE_LEGACY_ONLY=<id>` keeps to one adventure.
-- `engine-proof`: each boss's Hero Power and special rules (`--karazhan-only`).
+- `engine-proof`: each boss's Hero Power and special rules (`--karazhan-only`, `--explorers-only`).
 
 ## One Night in Karazhan
 
@@ -37,3 +37,18 @@ most Heroic ones) is from published guides to the fights, because the wiki gives
 | Big Bad Wolf and The Curator, Heroic | The Normal decks with the Heroic versions of the bosses' own cards |
 | Free Medivh | Malchezaar arrives with four cards plus Twisting Nether |
 | All fights | Who goes first is random |
+
+## The League of Explorers
+
+Thirteen fights in Normal and Heroic, and nine class challenges. The Heroic bosses' 15 Armor is from published guides to the fights.
+Not settled:
+
+| Fight | What the code does |
+|---|---|
+| Zinaar | The Wishes offer cards of your class and neutral ones; Wish for More Wishes can give itself |
+| Temple Escape | You escape after the boss's 10th turn, as the wiki's table of events suggests; the Rolling Boulder lands at the right end of your board |
+| Mine Cart Rush | You escape after the boss's 10th turn (one guide says ten turns, another nine); the odds of each pursuer are a guess |
+| Archaedas | His deck has 31 cards, as the wiki lists; Ancient Power can give a card of any class |
+| Giantfin | His Hero Power takes back dead Murlocs from both sides; the Shaman challenge deck has one Brann, because the wiki lists 31 cards |
+| Rafaam | The decks are swapped before the opening hands are drawn |
+| Rafaam Unleashed | Rummage finds each artifact once, in random order |

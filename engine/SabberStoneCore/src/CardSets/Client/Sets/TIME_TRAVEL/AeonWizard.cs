@@ -17,6 +17,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true;
             card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
+                // An adventure boss has no class, so no class spells (random matches reach this through Wild Magic).
+                if (c.HeroClass == CardClass.NEUTRAL || c.HeroClass == CardClass.INVALID) return;
                 var ctx = new EffectContext(g, c.Id, s.Id, stack: stack);
                 for (int i = 0; i < 2; i++)
                 {

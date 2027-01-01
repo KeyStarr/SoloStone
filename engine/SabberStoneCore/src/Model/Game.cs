@@ -380,6 +380,9 @@ namespace SabberStoneCore.Model
 			_players[0] = new Controller(this, gameConfig.Player1Name, 1, 2, p1Dict);
 			_players[1] = new Controller(this, gameConfig.Player2Name, 2, 3, p2Dict);
 
+			int countdown = Actions.BossRules.CountdownOf(gameConfig.Player2HeroCard);
+			if (countdown > 0) NativeTags[GameTag.COST] = countdown;
+
 			// add power history create game
 			if (history) PowerHistory.Add(PowerHistoryBuilder.CreateGame(this, _players));
 
@@ -1152,7 +1155,7 @@ namespace SabberStoneCore.Model
 				if (p != FirstPlayer && !tavern)
 				{
 					// Run modes can withhold the Coin (Dungeon Run's bosses get none); the fourth card stays.
-					if (!_gameConfig.SkipCoin)
+					if (!_gameConfig.SkipCoin && !CardSets.Client.Adventures.LeagueOfExplorersCards.WithholdsCoin(p))
 					{
 						IPlayable coin = FromCard(FirstPlayer.Opponent, Cards.FromId("GAME_005"), new EntityData
 						{
