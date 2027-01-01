@@ -13,11 +13,10 @@ internal static partial class Program
 {
     private static void WispHeroPowerHistory()
     {
-        // Blessing of the Wisp (EDR_851p) has no play effect in its card definition, so the client draws no damage
-        // visual by itself; the server sends one sub-spell per hit instead. This prefab is a stand-in (Arcane Missiles'
-        // crystal missile, #26's second report) because the retail asset is unknown, so the checks pin the sub-spell
-        // shape per hit and the recipe's current prefab.
-        const string arcane = "ReuseFX_Arcane_Missile_Crystal_Small_Super_Simultaneous_WithIdle:6c662c0f4f538374dbd930f66e205eb3";
+        // Retail 37.2 replay evidence (#746): Blessing of the Wisp (EDR_851p) sends no-target Crystal_Quick
+        // sub-spells from the power itself for its hits, plus one OverrideSpawn_Hop per Wisp it summons.
+        const string crystal = "ReuseFX_Arcane_Missile_Crystal_Small_Super_Quick:bf8ee57eaa36e41478b9af9d50741670";
+        const string hop = "ReuseFX_Arcane_OverrideSpawn_Hop_Super:344d741e42819844da4ea3e8f5087814";
         foreach (bool bot in new[] { false, true })
         foreach (string mode in new[] { "missiles", "wisp", "full-board", "mixed", "bonuses", "zero" })
         {
@@ -72,6 +71,8 @@ internal static partial class Program
                 }
             }
             int hits = mode == "bonuses" ? 8 : magnitude;
+            int wisps = wisp && mode != "full-board" ? magnitude : 0;
+            int volleys = !wisp || hits == 0 ? 0 : 1;
             var powers = rows.Where(e => e.HasPowerStart && e.PowerStart.Source == source.Id && (int)e.PowerStart.Type == 3).ToArray();
             Check(powers.Length == 1 && powers[0].PowerStart.EffectIndex == 0 && powers[0].PowerStart.SubOption == -1
                 && powers[0].PowerStart.Target == 0 && string.IsNullOrEmpty(powers[0].PowerStart.EffectCardId),
@@ -84,28 +85,97 @@ internal static partial class Program
                     && metadata[2 * i].Info.SequenceEqual(metadata[2 * i + 1].Info), "ordered per-hit target and damage");
             if (mode != "mixed") Check(owner.Opponent.Hero.Damage == hits, "split damage total unchanged: " + mode);
             Check(!wisp || owner.BoardZone.Count(p => p.Card.Id == "EDR_851t") == (mode == "full-board" ? 0 : magnitude), "Wisp summons unchanged");
-            Check(rows.Count(e => e.HasSubSpellStart) == (wisp ? hits : 0), "Wisp missing damage sub-spells: " + mode);
-            var blocks = new Stack<int>(); int scope = 0, target = 0, damage = 0;
+            var starts = rows.Where(e => e.HasSubSpellStart).Select(e => e.SubSpellStart).ToArray();
+            var hops = starts.Where(s => s.SpellPrefabGuid == hop).ToArray();
+            var crystals = starts.Where(s => s.SpellPrefabGuid == crystal).ToArray();
+            Check(starts.Length == wisps + volleys && hops.Length == wisps && crystals.Length == volleys,
+                "Wisp FX: one crystal volley per activation and one hop per summoned Wisp: " + mode);
+            Check(starts.All(s => s.SourceEntityId == source.Id && s.TargetEntityIds.Count == 0),
+                "Wisp FX starts at the hero power itself with no targets: " + mode);
+            int firstVolley = rows.FindIndex(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == crystal);
+            int lastHop = rows.FindLastIndex(e => e.HasSubSpellStart && e.SubSpellStart.SpellPrefabGuid == hop);
+            Check(volleys == 0 || lastHop < firstVolley, "Wisp hops play before the crystal volley: " + mode);
+            if (volleys > 0)
+            {
+                int volleyEnd = rows.FindIndex(firstVolley, e => e.HasSubSpellEnd);
+                int lastHit = rows.FindLastIndex(e => e.HasMetaData && (int)e.MetaData.Type == 1);
+                Check(firstVolley < lastHit && volleyEnd > lastHit,
+                    "the single crystal volley scope spans every damage hit: " + mode);
+            }
+            var blocks = new Stack<int>(); int open = 0;
             foreach (var row in rows)
             {
                 if (row.HasPowerStart) blocks.Push(row.PowerStart.Source);
                 if (row.HasPowerEnd) blocks.Pop();
                 if (row.HasSubSpellStart)
                 {
-                    Check(scope++ == 0 && blocks.Peek() == source.Id && row.SubSpellStart.SpellPrefabGuid == arcane
-                        && row.SubSpellStart.SourceEntityId == owner.Hero.Id, "public hero missile inside Wisp POWER");
-                    target = row.SubSpellStart.TargetEntityIds.Single(); damage = 0;
+                    Check(blocks.Count > 0 && blocks.Peek() == source.Id, "Wisp sub-spell inside its POWER block: " + mode);
+                    open++;
                 }
                 if (row.HasMetaData && (int)row.MetaData.Type == 1)
                 {
-                    Check(blocks.Peek() == source.Id && (!wisp || scope == 1 && row.MetaData.Info.Single() == target), "damage inside matching missile scope");
-                    damage++;
+                    Check(blocks.Count > 0 && blocks.Peek() == source.Id, "damage inside the Wisp POWER block: " + mode);
                 }
-                if (row.HasSubSpellEnd) Check(--scope == 0 && damage == 1, "one completed sub-spell per hit");
+                if (row.HasSubSpellEnd) Check(--open >= 0, "one completed sub-spell: " + mode);
             }
-            Check(scope == 0 && blocks.Count == 0, "balanced viewer blocks");
+            Check(open == 0 && blocks.Count == 0, "balanced viewer blocks");
             capture.SerializeAll();
         }
-        Console.WriteLine("PASS Wisp hero-power FX: Arcane Missiles analogue, both seats, repeated/mixed targets, full board, bonuses, zero, state/RNG equality");
+        foreach (bool bot in new[] { false, true })
+        {
+            var (match, capture) = AnimationMatch(bot);
+            var game = match.Game; var owner = game.CurrentPlayer; var foe = owner.Opponent;
+            ImbueRules.Imbue(owner, owner.Hero);
+            owner.Hero.HeroPowerDamage = 1;
+            EngineEntity.FromCard(foe, Cards.FromId("CS2_186"), zone: foe.BoardZone);
+            EngineEntity.FromCard(foe, Cards.FromId("CS2_186"), zone: foe.BoardZone);
+            FlushFieldHistory(match);
+            var rider = EngineEntity.FromCard(owner, Cards.FromId("BAR_544"), zone: owner.HandZone);
+            int cursor = capture.Packets.Count;
+            InvokeProcess(match, owner.Options().First(t => t.PlayerTaskType == PlayerTaskType.PLAY_CARD
+                && t.Source?.Id == rider.Id));
+            FlushFieldHistory(match);
+            var rows = History(capture, cursor);
+            var power = owner.Hero.HeroPower;
+            var starts = rows.Where(e => e.HasSubSpellStart
+                    && (e.SubSpellStart.SpellPrefabGuid == crystal || e.SubSpellStart.SpellPrefabGuid == hop))
+                .Select(e => e.SubSpellStart).ToArray();
+            Check(rows.Count(e => e.HasPowerStart && e.PowerStart.Source == power.Id
+                    && (int)e.PowerStart.Type == (int)BlockType.POWER) == 3,
+                "Reckless Apprentice puts its three hero-power invocations in the power's own POWER block");
+            var blocks = new Stack<(int Type, int Source)>(); int open = 0; int lastSub = -1; int scopeDepth = -1;
+            for (int ri = 0; ri < rows.Count; ri++)
+            {
+                var row = rows[ri];
+                if (row.HasPowerStart) blocks.Push(((int)row.PowerStart.Type, row.PowerStart.Source));
+                if (row.HasSubSpellStart)
+                {
+                    Check(blocks.Count > 0, "Reckless sub-spell inside a block");
+                    Check(blocks.Peek().Type == (int)BlockType.POWER && blocks.Peek().Source == power.Id,
+                        "Reckless Wisp sub-spell inside the power's own POWER block");
+                    if (open == 0) scopeDepth = blocks.Count;
+                    open++; lastSub = ri;
+                }
+                if (row.HasSubSpellEnd) Check(--open >= 0, "balanced Reckless sub-spell end");
+                if (row.HasPowerEnd)
+                {
+                    Check(blocks.Count > 0, "balanced Reckless block end");
+                    var block = blocks.Pop();
+                    Check(open == 0 || blocks.Count >= scopeDepth,
+                        "Reckless Wisp sub-spell closes before the block it opened in ends: row=" + ri + " subRow=" + lastSub
+                            + " block=" + block.Type + ":" + block.Source + " depth=" + blocks.Count + "/" + scopeDepth + " open=" + open);
+                }
+            }
+            Check(open == 0 && blocks.Count == 0, "balanced Reckless Wisp blocks");
+            int damage = foe.Hero.Damage + foe.BoardZone.Sum(m => m.Damage);
+            Check(owner.BoardZone.Count(m => m.Card.Id == "EDR_851t") == 3 && damage == 6,
+                "Reckless Apprentice fires an untargeted boosted Wisp power once per enemy: " + damage + " damage");
+            Check(starts.Length == 6 && starts.Count(s => s.SpellPrefabGuid == crystal) == 3
+                && starts.Count(s => s.SpellPrefabGuid == hop) == 3
+                && starts.All(s => s.SourceEntityId == power.Id && s.TargetEntityIds.Count == 0),
+                "Reckless Apprentice's Wisp volley carries the crystal and Hop sub-spells from the power");
+            capture.SerializeAll();
+        }
+        Console.WriteLine("PASS Wisp hero-power FX: one no-target Crystal_Quick volley scope from the power, a Hop per Wisp, both seats, full board, bonuses, zero, state/RNG equality");
     }
 }

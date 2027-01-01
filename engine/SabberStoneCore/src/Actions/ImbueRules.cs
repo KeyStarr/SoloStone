@@ -1,5 +1,6 @@
 using System;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -113,15 +114,45 @@ namespace SabberStoneCore.Actions
                 target = controller.Game.IdEntityDic[targetId.Value];
             }
             if (!power.IsValidPlayTarget(target as ICharacter)) return TaskState.STOP;
-            var history = controller.Game.History ? controller.Game.PowerHistory : null;
+            return InvokeDelegatedPower(controller, power, target);
+        }
+
+        // A minion's effect runs the power's task inside its own block. The client only plays the power's
+        // sub-spells (and its normal effect recipes) when they are in the power's own POWER block, as in a direct use.
+        // Open that block here, without paying or exhausting the power; set the delegated marker for the existing
+        // recipe fallback of other triggered powers.
+        internal static TaskState InvokeDelegatedPower(Controller controller, HeroPower power, IPlayable target)
+        {
+            var game = controller.Game;
+            var history = game.History ? game.PowerHistory : null;
+            if (history?.CurrentBlock is { BlockType: BlockType.POWER } outer
+                && outer.Source != power.Id && !history.CurrentBlockHasEntries)
+            {
+                // The client keeps a PowerSpellController for an enclosing activation only when it has a direct task.
+                // Delegated powers open a nested POWER block immediately, so the battlecry block would otherwise be
+                // empty and would lose the card's actor Battlecry animation (for example Reckless Apprentice).
+                // EFFECT_TIMING is presentation-only and carries no target or rules change.
+                history.Add(PowerHistoryBuilder.MetaData(MetaDataType.EFFECT_TIMING, 0, outer.Source));
+            }
             int previous = history?.DelegatedPowerSource ?? 0;
-            if (history != null) history.DelegatedPowerSource = power.Id;
+            if (history != null)
+            {
+                history.DelegatedPowerSource = power.Id;
+                history.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, power.Id, "", -1, target?.Id ?? 0));
+            }
             try
             {
-                return power.Power?.PowerTask?.Process(controller.Game, controller, power, target, new TaskStack())
+                return power.Power?.PowerTask?.Process(game, controller, power, target, new TaskStack())
                     ?? TaskState.STOP;
             }
-            finally { if (history != null) history.DelegatedPowerSource = previous; }
+            finally
+            {
+                if (history != null)
+                {
+                    history.Add(PowerHistoryBuilder.BlockEnd());
+                    history.DelegatedPowerSource = previous;
+                }
+            }
         }
     }
 }

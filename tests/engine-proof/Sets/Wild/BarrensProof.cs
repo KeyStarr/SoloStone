@@ -4,6 +4,7 @@ using System.Linq;
 using SabberStoneCore.Actions;
 using SabberStoneCore.Config;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks.PlayerTasks;
@@ -563,6 +564,27 @@ internal static class BarrensProof
         int hp = g.Player2.Hero.Health;
         Play(g, PutInHand(g.Player1, "BAR_544")); // Reckless Apprentice
         Check(g.Player2.Hero.Health < hp && e.Health < 5, "BAR_544 fires Hero Power at all enemies");
+
+        // An untargeted power still runs once for every enemy, not once total. At Imbue 1 the Mage power
+        // summons one Wisp and deals one damage per activation, so three enemies leave three Wisps and 3 damage.
+        var g3 = NewGame(p1: CardClass.MAGE);
+        ImbueRules.Imbue(g3.Player1, g3.Player1.Hero);
+        Summon(g3.Player2, "CS2_182");
+        Summon(g3.Player2, "CS2_182");
+        var apprentice = PutInHand(g3.Player1, "BAR_544");
+        int historyStart = g3.PowerHistory.Full.Count;
+        Play(g3, apprentice);
+        Check(g3.Player1.BoardZone.Count(m => m.Card.Id == "EDR_851t") == 3
+            && g3.Player2.Hero.Damage + g3.Player2.BoardZone.Sum(m => m.Damage) == 3,
+            "BAR_544 fires an untargeted Imbued Hero Power once per enemy");
+        var rows = g3.PowerHistory.Full.Skip(historyStart).ToArray();
+        int outer = Array.FindIndex(rows, row => row is PowerHistoryBlockStart block
+            && block.BlockType == BlockType.POWER && block.Source == apprentice.Id);
+        int nested = Array.FindIndex(rows, outer + 1, row => row is PowerHistoryBlockStart block
+            && block.BlockType == BlockType.POWER && block.Source == g3.Player1.Hero.HeroPower.Id);
+        Check(nested > outer + 1 && rows.Skip(outer + 1).Take(nested - outer - 1)
+            .OfType<PowerHistoryMetaData>().Any(meta => meta.Type == MetaDataType.EFFECT_TIMING),
+            "BAR_544 keeps its outer Battlecry activation non-empty for the card animation");
 
         g.Player1.UsedMana = 0;
         g.Player1.NumHeroPowerDamageThisGame = 10;

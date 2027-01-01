@@ -1615,9 +1615,15 @@ internal static partial class HistoryShapeProof
                 && hits.Where(m => (int)m.Type == 1).All(m => m.Data == 1),
                 id + " native wire matches retail Arcane Missiles TARGET/DAMAGE order");
             var shots = rows.Where(r => r.HasSubSpellStart).Select(r => r.SubSpellStart).ToArray();
-            Check(shots.Length == (id == "EDR_851p" ? 3 : 0) && rows.Count(r => r.HasSubSpellEnd) == shots.Length
-                && shots.All(s => s.SourceEntityId == f.Player.Hero.Id && s.TargetEntityIds.SequenceEqual(new[] { f.Player.Opponent.Hero.Id })),
-                id + " empty CardDef needs per-hit sub-spells; authored analogue does not");
+            const string crystal = "ReuseFX_Arcane_Missile_Crystal_Small_Super_Quick:bf8ee57eaa36e41478b9af9d50741670";
+            const string hop = "ReuseFX_Arcane_OverrideSpawn_Hop_Super:344d741e42819844da4ea3e8f5087814";
+            Check(shots.Length == (id == "EDR_851p" ? 4 : 0) && rows.Count(r => r.HasSubSpellEnd) == shots.Length
+                && shots.All(s => s.SourceEntityId == source.Id && s.TargetEntityIds.Count == 0)
+                && shots.Count(s => s.SpellPrefabGuid == crystal) == (id == "EDR_851p" ? 1 : 0)
+                && shots.Count(s => s.SpellPrefabGuid == hop) == (id == "EDR_851p" ? 3 : 0),
+                id + " empty CardDef uses one retail no-target Crystal_Quick volley and one Hop per Wisp; authored analogue does not (got "
+                    + shots.Length + ": " + string.Join(" | ", shots.Select(s => s.SpellPrefabGuid
+                        + " src=" + s.SourceEntityId + " targets=" + s.TargetEntityIds.Count)) + ")");
             f.Session.History.Finish();
             Check(f.Session.History.Findings.Count == 0 && !Invariants.Compare(f.Game, f.Session.Client).Any(),
                 id + " native HistoryShape and client state clean");

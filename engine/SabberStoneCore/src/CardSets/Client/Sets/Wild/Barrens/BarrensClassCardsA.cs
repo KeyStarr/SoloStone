@@ -478,23 +478,18 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Barrens
         private static void RecklessApprentice(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
         {
             var hp = c.Hero.HeroPower;
-            var effect = hp?.Card.Power?.PowerTask;
-            if (effect == null) return;
+            if (hp?.Card.Power?.PowerTask == null) return;
             bool targeted = hp.Card.RequiresTarget ||
-                            (hp.Card.PlayRequirements?.ContainsKey(PlayReq.REQ_TARGET_IF_AVAILABLE) == true);
-            if (targeted)
-            {
-                var enemies = new List<ICharacter>();
-                if (!c.Opponent.Hero.IsDead) enemies.Add(c.Opponent.Hero);
-                foreach (var m in c.Opponent.BoardZone.Interactable)
-                    if (!m.IsDead && !m.ToBeDestroyed) enemies.Add(m);
-                foreach (var enemy in enemies)
-                    effect.Process(g, c, hp, (IPlayable)enemy);
-            }
-            else
-            {
-                effect.Process(g, c, hp, null);
-            }
+            (hp.Card.PlayRequirements?.ContainsKey(PlayReq.REQ_TARGET_IF_AVAILABLE) == true);
+            bool minionsOnly = hp.Card.TargetingType is TargetingType.AllMinions
+                or TargetingType.FriendlyMinions or TargetingType.EnemyMinions;
+            var enemies = new List<ICharacter>();
+            if (!c.Opponent.Hero.IsDead) enemies.Add(c.Opponent.Hero);
+            foreach (var m in c.Opponent.BoardZone.Interactable)
+            if (!m.IsDead && !m.ToBeDestroyed) enemies.Add(m);
+            foreach (var enemy in enemies)
+                if (!(minionsOnly && enemy is Hero))
+                    SabberStoneCore.Actions.ImbueRules.InvokeDelegatedPower(c, hp, targeted ? enemy : null);
         }
 
         private static void VardenDawngrasp(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
