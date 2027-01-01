@@ -91,6 +91,8 @@ internal static class NativeLegacyAdventure
         Answer(typeof(SceneMgr), "DoesCurrentSceneSupportOfflineActivity", nameof(SupportsOffline));
         harmony.Patch(AccessTools.Method(typeof(AdventureWing), "UpdatePlateState"),
             postfix: new HarmonyMethod(typeof(NativeLegacyAdventure), nameof(PlateShown)));
+        harmony.Patch(AccessTools.Method(typeof(AdventureClassChallenge), "OnButtonCardDefLoaded"),
+            postfix: new HarmonyMethod(typeof(NativeLegacyAdventure), nameof(ChallengeButtonShown)));
         harmony.Patch(AccessTools.Method(typeof(AdventureConfig), "OnAdventureSceneAwake"),
             postfix: new HarmonyMethod(typeof(NativeLegacyAdventure), nameof(SceneAwake)));
         foreach (string handler in new[] { "ContinueButtonPress_PrevMode", "ContinueButtonPress_Common" })
@@ -168,6 +170,16 @@ internal static class NativeLegacyAdventure
         if (__0 == null || !InAdventure || Network.IsLoggedIn()) return true;
         __0();
         return false;
+    }
+
+    // The list of class challenges keeps one handle for all its pictures, so the client can unload a button's picture while it is on
+    // screen, and the button turns plain pink (Gothik, the Four Horsemen). Each button gets a copy of its own.
+    private static void ChallengeButtonShown(AdventureClassChallenge __instance, object __2)
+    {
+        if (!InAdventure || !(__2 is AdventureClassChallengeButton button)) return;
+        // The handle's type lives in an assembly the plugin does not reference, so it is read by reflection.
+        object handle = AccessTools.Field(typeof(AdventureClassChallenge), "m_portraitMaterialHandle").GetValue(__instance);
+        if (handle?.GetType().GetProperty("Asset")?.GetValue(handle, null) is Material picture) button.SetPortraitMaterial(new Material(picture));
     }
 
     // The client would promise the retail card rewards; a fight here grants none.
