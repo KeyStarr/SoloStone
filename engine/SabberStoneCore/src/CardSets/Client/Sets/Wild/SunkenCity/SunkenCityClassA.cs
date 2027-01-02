@@ -199,8 +199,11 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             R(r, 74886, "TSC_073", card => Triggered(card, TriggerType.AFTER_CAST, TriggerSource.FRIENDLY,
                 new CustomTask((g, c, s, t, k) =>
                 {
-                    if (t is Spell sp && sp.Cost > 0)
-                        Generic.DamageCharFunc((IPlayable)s, c.Opponent.Hero, sp.Cost, false);
+                    if (t is Spell sp)
+                    {
+                        int cost = CostRules.PlayedCost(sp);
+                        if (cost > 0) Generic.DamageCharFunc((IPlayable)s, c.Opponent.Hero, cost, false);
+                    }
                 })));
 
             // [TSC_929] Emergency Maneuvers (2) Secret — When a friendly minion dies, summon a copy of it. It's Dormant for 1 turn.
@@ -213,9 +216,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     SingleTask = new CustomTask((g, c, secret, victim, k) =>
                     {
                         if (!(victim is Minion dead) || dead.Controller != c || c.BoardZone.IsFull) return;
-                        var copy = (Minion)Entity.FromCard(c, dead.Card, new EntityData { [GameTag.CREATOR] = secret.Id, [GameTag.DISPLAYED_CREATOR] = secret.Id });
-                        Generic.SummonBlock(g, copy, -1, secret);
-                        DormantRules.Make(copy, 1, "TSC_647e", secret);
+                        ComplexTask.Secret(new CustomTask((g2, c2, s2, t2, k2) =>
+                        {
+                            var copy = (Minion)Entity.FromCard(c2, dead.Card, new EntityData { [GameTag.CREATOR] = s2.Id, [GameTag.DISPLAYED_CREATOR] = s2.Id });
+                            Generic.SummonBlock(g2, copy, -1, s2);
+                            DormantRules.Make(copy, 1, "TSC_647e", s2);
+                        })).Process(g, c, secret, victim, k);
                     })
                 }
             });
@@ -227,13 +233,16 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     OrderDeathByPlay = true,
                     SingleTask = new CustomTask((g, c, secret, victim, k) =>
                     {
-                        if (!(victim is Minion dead) || dead.Controller != c) return;
-                        for (int i = 0; i < 2 && !c.BoardZone.IsFull; i++)
+                        if (!(victim is Minion dead) || dead.Controller != c || c.BoardZone.IsFull) return;
+                        ComplexTask.Secret(new CustomTask((g2, c2, s2, t2, k2) =>
                         {
-                            var copy = (Minion)Entity.FromCard(c, dead.Card, new EntityData { [GameTag.CREATOR] = secret.Id, [GameTag.DISPLAYED_CREATOR] = secret.Id });
-                            Generic.SummonBlock(g, copy, -1, secret);
-                            DormantRules.Make(copy, 1, "TSC_647e", secret);
-                        }
+                            for (int i = 0; i < 2 && !c2.BoardZone.IsFull; i++)
+                            {
+                                var copy = (Minion)Entity.FromCard(c2, dead.Card, new EntityData { [GameTag.CREATOR] = s2.Id, [GameTag.DISPLAYED_CREATOR] = s2.Id });
+                                Generic.SummonBlock(g2, copy, -1, s2);
+                                DormantRules.Make(copy, 1, "TSC_647e", s2);
+                            }
+                        })).Process(g, c, secret, victim, k);
                     })
                 }
             });

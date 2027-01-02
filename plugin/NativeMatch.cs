@@ -409,6 +409,7 @@ public sealed class NativeMatch
     private RewardCheckpoint rewindRewards;
     private Dictionary<int, HashSet<int>> rewindPrivacy;
     private Dictionary<int, int> rewindDerivedPremiums;
+    private Dictionary<int, int> rewindDerivedSourcePremiums;
     private HashSet<int> rewindHighlights, rewindChoiceOffers, rewindAnonymousEntities;
     private bool hasRewound;
 #endif
@@ -757,8 +758,8 @@ public sealed class NativeMatch
         powerControllers.Clear(); transferredPowers.Clear(); historicalMana.Clear();
         startOfGameSources.Clear(); presentedStartOfGameSources.Clear();
         playedCardIds.Clear(); enemyBoardMinions.Clear(); defeatedEnemyMinions.Clear(); rewardControllers.Clear();
-        rewindPrivacy = null; rewindDerivedPremiums = null; rewindHighlights = null; rewindChoiceOffers = null; rewindAnonymousEntities = null;
-        derivedPremiums.Clear(); temporaryHandOrigins.Clear();
+        rewindPrivacy = null; rewindDerivedPremiums = null; rewindDerivedSourcePremiums = null; rewindHighlights = null; rewindChoiceOffers = null; rewindAnonymousEntities = null;
+        derivedPremiums.Clear(); derivedSourcePremiums.Clear(); temporaryHandOrigins.Clear();
         minimumHealth = 30; rewardPlayStartedAt = null; rewardPlayMilliseconds = 0; rewardRewindTurns = null;
         entityPremiums.Clear();
         foreach (var pair in premiums) entityPremiums.Add(pair.Key, pair.Value);
@@ -926,8 +927,11 @@ public sealed class NativeMatch
     // Presentation belongs to original entity IDs, never shared definitions or engine copy state.
     private readonly Dictionary<int, int> entityPremiums = new Dictionary<int, int>();
     // Retail: a created card takes the highest quality among the cards that created it; draws and moves never change it.
-    // Values are already resolved against the result card. Either side's premium cards credit either side's creations.
+    // derivedPremiums holds the value already resolved against the result card; derivedSourcePremiums preserves the
+    // unclamped source quality so multi-hop creations (e.g. Signature Reach Equilibrium -> sub-quests -> Sol'etos) keep
+    // Signature/Diamond when an intermediate card lacks that quality flag. Either side's premium cards credit either side's creations.
     private readonly Dictionary<int, int> derivedPremiums = new Dictionary<int, int>();
+    private readonly Dictionary<int, int> derivedSourcePremiums = new Dictionary<int, int>();
     private readonly Stack<KeyValuePair<int, int>> premiumBlocks = new Stack<KeyValuePair<int, int>>();
 
     private bool started;
@@ -2367,6 +2371,7 @@ public sealed class NativeMatch
             var rewindSource = Game.IdEntityDic[SourceId(task)];
             rewindPrivacy = privacyTargets.ToDictionary(pair => pair.Key, pair => new HashSet<int>(pair.Value));
             rewindDerivedPremiums = new Dictionary<int, int>(derivedPremiums);
+            rewindDerivedSourcePremiums = new Dictionary<int, int>(derivedSourcePremiums);
             rewindChoiceOffers = new HashSet<int>(privateChoiceOffers);
             rewindAnonymousEntities = new HashSet<int>(clientTransportCards.Where(pair => string.IsNullOrEmpty(pair.Value)).Select(pair => pair.Key));
             rewindHighlights = new HashSet<int>(poweredUpHighlights);
@@ -4461,6 +4466,7 @@ public sealed class NativeMatch
                 if (entry is PowerHistoryChangeEntity change)
                     RetireChooseOneActors(packet, change);
 #endif
+                AppendHiddenSecretPresentation(packet, native, index);
                 packet.List.Add(native);
 #if ENGINE_SOURCE
                 FoldHeroReplacementSpawnZone(native, entries, index);
@@ -4575,7 +4581,7 @@ public sealed class NativeMatch
         guessResult = null;
         PublishOpposingChoice(concealedOpposing);
         RecordUnpublishedNpcChoice();
-        if (Game.Rewind == null) { rewindPrivacy = null; rewindDerivedPremiums = null; rewindHighlights = null; rewindChoiceOffers = null; rewindAnonymousEntities = null; }
+        if (Game.Rewind == null) { rewindPrivacy = null; rewindDerivedPremiums = null; rewindDerivedSourcePremiums = null; rewindHighlights = null; rewindChoiceOffers = null; rewindAnonymousEntities = null; }
 #endif
 #if STANDARD_PROOF
         if (pendingTrade != null)
@@ -4727,6 +4733,14 @@ public sealed class NativeMatch
         return derivedPremiums.TryGetValue(id, out int premium) || entityPremiums.TryGetValue(id, out premium) ? premium : 0;
     }
 
+    private int SourceLineagePremium(int id)
+    {
+#if ENGINE_SOURCE
+        if (deckChoiceOriginals.TryGetValue(id, out int original)) id = original;
+#endif
+        return derivedSourcePremiums.TryGetValue(id, out int lineage) ? lineage : SourcePremium(id);
+    }
+
     private static int PremiumRank(int premium) => premium == 2 ? 3 : premium == 3 ? 2 : premium;
 
     // Diamond -> Diamond/Signature/Golden by what the result card defines; Signature -> Signature/Golden; Golden -> Golden.
@@ -4744,10 +4758,22 @@ public sealed class NativeMatch
         return PremiumRank(target) > PremiumRank(source) ? target : source;
     }
 
+    private int BlockLineagePremium()
+    {
+        if (premiumBlocks.Count == 0) return 0;
+        var block = premiumBlocks.Peek();
+        int source = InvolvedLineagePremium(block.Key), target = InvolvedLineagePremium(block.Value);
+        return PremiumRank(target) > PremiumRank(source) ? target : source;
+    }
+
     // A hidden NPC card credits nothing, so a public creation never reveals its premium; the human's own cards always do.
     private int PublicSourcePremium(int id) =>
         Game.IdEntityDic.TryGetValue(id, out var entity) && (entity.Controller?.PlayerId == HumanPlayerId || !IsHiddenFromHuman(id, null))
             ? SourcePremium(id) : 0;
+
+    private int PublicSourceLineagePremium(int id) =>
+        Game.IdEntityDic.TryGetValue(id, out var entity) && (entity.Controller?.PlayerId == HumanPlayerId || !IsHiddenFromHuman(id, null))
+            ? SourceLineagePremium(id) : 0;
 
     // An enchantment-owned effect carries the quality of the card that granted it and of the card it sits on.
     private int InvolvedPremium(int id)
@@ -4755,6 +4781,16 @@ public sealed class NativeMatch
         int premium = PublicSourcePremium(id);
         if (!Game.IdEntityDic.TryGetValue(id, out var entity) || !(entity is SabberStoneCore.Model.Entities.Enchantment enchantment)) return premium;
         int creator = PublicSourcePremium(enchantment.Creator?.Id ?? 0), attached = PublicSourcePremium(enchantment.Target?.Id ?? 0);
+        foreach (int other in new[] { creator, attached })
+            if (PremiumRank(other) > PremiumRank(premium)) premium = other;
+        return premium;
+    }
+
+    private int InvolvedLineagePremium(int id)
+    {
+        int premium = PublicSourceLineagePremium(id);
+        if (!Game.IdEntityDic.TryGetValue(id, out var entity) || !(entity is SabberStoneCore.Model.Entities.Enchantment enchantment)) return premium;
+        int creator = PublicSourceLineagePremium(enchantment.Creator?.Id ?? 0), attached = PublicSourceLineagePremium(enchantment.Target?.Id ?? 0);
         foreach (int other in new[] { creator, attached })
             if (PremiumRank(other) > PremiumRank(premium)) premium = other;
         return premium;
@@ -4789,29 +4825,71 @@ public sealed class NativeMatch
         int rebornFrom = full.RebornSource();
         if (rebornFrom != 0)
         {
-            // Reborn keeps the dead body's exact finish, independent of the effect that killed it.
+            // Reborn keeps the dead body's exact finish and unclamped lineage, independent of the effect that killed it.
             int premium = SourcePremium(rebornFrom);
             if (premium == 0 && visibleTransportTags.TryGetValue(rebornFrom, out var tags))
                 tags.TryGetValue((int)GameTag.PREMIUM, out premium);
             if (premium != 0) derivedPremiums[full.Entity.Id] = premium;
+            int lineage = SourceLineagePremium(rebornFrom);
+            if (lineage == 0) lineage = premium;
+            if (lineage != 0) derivedSourcePremiums[full.Entity.Id] = lineage;
             return;
         }
 #endif
-        int source = BlockPremium();
+        int source = BlockLineagePremium();
+        if (source == 0) source = PublicCombinedRewardLineage(cardId);
         var result = source == 0 ? null : LookupCard(cardId);
-        if (result != null) derivedPremiums[full.Entity.Id] = ResolvePremium(source, result);
+        if (result != null)
+        {
+            derivedPremiums[full.Entity.Id] = ResolvePremium(source, result);
+            derivedSourcePremiums[full.Entity.Id] = source;
+        }
+    }
+
+    // CombineHeldRewards retires both Sol'etos halves (making them hidden) before creating TLC_817t5.
+    // Follow DISPLAYED_CREATOR only to a publicly visible completed sub-quest in Graveyard so NPC Sol'etos
+    // inherits the public Signature quest without ever exposing private hand premiums.
+    private int PublicCombinedRewardLineage(string cardId)
+    {
+#if ENGINE_SOURCE
+        if (cardId != "TLC_817t5" || premiumBlocks.Count == 0) return 0;
+        int firstId = premiumBlocks.Peek().Key;
+        if (!Game.IdEntityDic.TryGetValue(firstId, out var first)
+            || first.Card.Id != "TLC_817t3" && first.Card.Id != "TLC_817t4")
+            return 0;
+        int creatorId = first[GameTag.DISPLAYED_CREATOR];
+        if (creatorId != 0 && Game.IdEntityDic.TryGetValue(creatorId, out var creator)
+            && creator.Zone?.Type == EngineZone.GRAVEYARD
+            && (creator.Card.Id == "TLC_817t" || creator.Card.Id == "TLC_817t2"))
+            return PublicSourceLineagePremium(creatorId);
+#endif
+        return 0;
     }
 
     // A transform re-resolves the entity's premium (and the involved cards') against the new card, downward too.
-    private void DeriveChangedPremium(int id, string cardId, bool inBlock)
+    private void DeriveChangedPremium(int id, string cardId, bool inBlock, IDictionary<GameTag, int> snapshotTags = null)
     {
         var result = LookupCard(cardId);
+        bool isHiddenNpc = Game.IdEntityDic.TryGetValue(id, out var entity)
+            && entity.Controller?.PlayerId != HumanPlayerId && IsHiddenFromHuman(id, snapshotTags);
         int current = SourcePremium(id);
-        if (result == null || current == 0 && !inBlock) return;
-        int premium = ResolvePremium(current, result);
-        int fromBlock = inBlock ? ResolvePremium(BlockPremium(), result) : 0;
+        int currentLineage = isHiddenNpc ? current : SourceLineagePremium(id);
+        if (result == null || current == 0 && currentLineage == 0 && !inBlock) return;
+        int premium = ResolvePremium(currentLineage, result);
+        int blockSource = inBlock ? BlockLineagePremium() : 0;
+        int fromBlock = inBlock ? ResolvePremium(blockSource, result) : 0;
         if (PremiumRank(fromBlock) > PremiumRank(premium)) premium = fromBlock;
         if (premium != 0 || current != 0) derivedPremiums[id] = premium;
+        if (isHiddenNpc)
+        {
+            // Never retain unclamped private source lineage across a transform of a hidden NPC card.
+            if (premium != 0 || currentLineage != 0) derivedSourcePremiums[id] = premium;
+        }
+        else
+        {
+            int bestLineage = PremiumRank(blockSource) > PremiumRank(currentLineage) ? blockSource : currentLineage;
+            if (bestLineage != 0) derivedSourcePremiums[id] = bestLineage;
+        }
     }
 
     // Copies of the saved deck's per-copy premiums when they match the deck exactly; otherwise null (all Normal).
@@ -5482,6 +5560,42 @@ public sealed class NativeMatch
         AppendPrivateAttachments(packet, sourceId);
 #endif
         return true;
+    }
+
+    // Non-PLAY opponent secrets (Start of Game passives such as Mysterious Tome, deck-to-secret effects like Mad
+    // Scientist, etc.) move into SECRET without a pre-PLAY block; emit face-down presentation tags before the zone
+    // change so ZoneSecret binds the class-colored Secret icon while keeping card identity concealed.
+    private void AppendHiddenSecretPresentation(NativePowerHistory packet, PowerHistoryData native, int position)
+    {
+        if (!native.HasTagChange || native.TagChange.Tag != (int)GameTag.ZONE
+            || native.TagChange.Value != (int)EngineZone.SECRET) return;
+        int id = native.TagChange.Entity;
+        if (revealedEntities.Contains(id)) return;
+        int owner = historicalControllers.TryGetValue(id, out int beforeOwner) ? beforeOwner
+            : Game.IdEntityDic.TryGetValue(id, out var live) ? live.Controller?.PlayerId ?? 0 : 0;
+        if (owner != BotPlayerId) return;
+#if ENGINE_SOURCE
+        var secret = IdentityAt(position, id, currentFirst: true, allowCurrent: true, definitionOnly: true);
+#else
+        var secret = Game.IdEntityDic.TryGetValue(id, out var entity) ? PowerHistoryBuilder.ShowEntity(entity).Entity : null;
+#endif
+        if (secret == null || DefinitionTag(secret.Name, GameTag.SECRET, TagValue(secret.Tags, GameTag.SECRET)) != 1) return;
+#if ENGINE_SOURCE
+        clientTransportTags.TryGetValue(id, out var sent);
+#endif
+        foreach (var tag in HiddenSecretPresentationTags(secret))
+        {
+#if ENGINE_SOURCE
+            if (sent != null && sent.TryGetValue((int)tag.Key, out int current) && current == tag.Value) continue;
+#endif
+            var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
+                Entity = id, Tag = (int)tag.Key, Value = tag.Value } };
+            packet.List.Add(change);
+            TrackVisibility(change);
+#if ENGINE_SOURCE
+            clientTransportTags.TryGetValue(id, out sent);
+#endif
+        }
     }
 
     private void AddSecretActivationReveal(NativePowerHistory packet, int sourceId)
@@ -6283,23 +6397,20 @@ public sealed class NativeMatch
         return segments;
     }
 
-    // Pinned DH/Frost child FSMs have no INVALID exit (draw-spell-impact-evidence.md).
-    // Card/slot bindings come from data/fx/empty-playeffect-37.0.0.254477.tsv; unknown FX retain native inference.
+    // Confirmed no-INVALID-exit impact animations (37.2.0.258741 audit, #989); unknown FX return 0 and retain native inference.
+    internal static ulong SupportedImpactCardTypes(PowerHistoryStart start, string sourceCard,
+        PegasusGame.PowerHistorySubSpellStart sub = null) =>
+        TypedImpactRules.SupportedCardTypes(
+            (int)start.Type,
+            start.EffectIndex,
+            start.SubOption,
+            start.EffectCardId,
+            sourceCard,
+            sub != null ? (sub.SpellPrefabGuid ?? "") : null);
+
     internal static bool RequiresTypedImpactTarget(PowerHistoryStart start, string sourceCard,
-        PegasusGame.PowerHistorySubSpellStart sub = null)
-    {
-        if (sub != null)
-        {
-            string guid = sub.SpellPrefabGuid ?? "";
-            guid = guid.Substring(guid.LastIndexOf(':') + 1);
-            return guid == "4694fc2ee619cd54c9352938dbf84940" || guid == "2084d102cd356b04ca792130b749cc21";
-        }
-        if (start.EffectIndex != 0) return false;
-        string card = string.IsNullOrEmpty(start.EffectCardId) ? sourceCard : start.EffectCardId;
-        return (int)start.Type == (int)BlockType.POWER
-            ? card is "CORE_BT_035" or "CORE_BT_491" or "RLK_708"
-            : (int)start.Type == (int)BlockType.TRIGGER && card is "CORE_BT_351" or "RLK_708";
-    }
+        PegasusGame.PowerHistorySubSpellStart sub = null) =>
+        SupportedImpactCardTypes(start, sourceCard, sub) != 0UL;
 
     private PowerHistoryData SafeImpactTargets(ImpactSegment segment, ISet<int> retiring)
     {
@@ -6318,7 +6429,9 @@ public sealed class NativeMatch
         if (segment.Sub == null && start.Type == HistoryBlock.Type.POWER
             && SabberStoneCore.Kettle.PowerHistory.IsHandSpawnPower(effectCard, start.EffectIndex, start.SubOption))
             return null;
-        bool Typed(int id) => wireEntities.TryGetValue(id, out var entity) && entity.CardType is not (0 or 1 or 2 or 6 or 45)
+        ulong supportedMask = SupportedImpactCardTypes(start, source.Card, segment.Sub?.Start);
+        bool Supported(int id) => wireEntities.TryGetValue(id, out var entity)
+            && TypedImpactRules.SupportsCardType(supportedMask, entity.CardType)
             && entity.Zone != (int)EngineZone.REMOVEDFROMGAME && entity.Zone != 9
             && (segment.Sub == null || !retiring.Contains(id));
         // A card's own deck-spawn spell (SpawnToDeckSpell) targets the DECK FULL_ENTITYs it creates; those anonymous
@@ -6330,12 +6443,12 @@ public sealed class NativeMatch
             && (t.MetaData.Data == 0 || t.MetaData.Data == start.Source)
             && !(t.MetaData.Info.Count > 0 && t.MetaData.Info.All(spawned.Contains))).ToArray();
         // Native scans the whole segment, not just tasks before the first hidden tag. Preserve valid late TARGETs.
-        if (segment.Sub == null && metadata.Any(t => t.MetaData.Info.Any(Typed))
-            && metadata.All(t => t.MetaData.Info.All(Typed))) return null;
-        if (segment.Sub?.Start.TargetEntityIds.Count > 0 && segment.Sub.Start.TargetEntityIds.All(Typed)) return null;
+        if (segment.Sub == null && metadata.Any(t => t.MetaData.Info.Any(Supported))
+            && metadata.All(t => t.MetaData.Info.All(Supported))) return null;
+        if (segment.Sub?.Start.TargetEntityIds.Count > 0 && segment.Sub.Start.TargetEntityIds.All(Supported)) return null;
         var seen = new HashSet<int>();
         var typed = new List<int>();
-        bool untyped = false;
+        bool hasUnsupported = false;
         // Explicit subspell IDs apply to its linked lists. Choose them at the opening's logical state;
         // an open subspell must already be bounded before a later packet can append hidden tasks.
         foreach (var task in segment.Sub?.Tasks ?? segment.Tasks)
@@ -6344,18 +6457,23 @@ public sealed class NativeMatch
             int id = task.TagChange.Entity;
             if (id == sourceId || !seen.Add(id) || !wireEntities.TryGetValue(id, out var target)
                 || segment.Sub == null && target.Zone == (int)EngineZone.SETASIDE || target.CardType is 1 or 2 or 6) continue;
-            if (target.CardType == 0 || target.CardType == 45 || target.Zone == 9) untyped = true;
-            else if (Typed(id)) typed.Add(id);
+            if (Supported(id)) typed.Add(id);
+            else if (supportedMask != 0UL || target.CardType is 0 or 45 || target.Zone == 9) hasUnsupported = true;
         }
+        // Ordinary SuperSpell falls back to BLOCK_START.Target when metadata resolves no targets and TAG_CHANGE inference is empty.
+        bool hasResolvedMetadata = metadata.Any(t => t.MetaData.Info.Any(id =>
+            wireEntities.TryGetValue(id, out var e) && e.CardType is not (1 or 2 or 6)));
+        bool unsafeBlockStartTarget = segment.Sub == null && supportedMask != 0UL && !hasResolvedMetadata
+            && typed.Count == 0 && !hasUnsupported && start.Target != 0 && !Supported(start.Target);
         // Spawn-to-hand FX can animate this anchor itself. Invent one only for proven no-INVALID-exit impacts.
-        if (typed.Count == 0 && !RequiresTypedImpactTarget(start, source.Card, segment.Sub?.Start)) return null;
-        var safe = typed.Count > 0 ? typed : Typed(sourceId) ? new List<int> { sourceId }
-            : Typed(source.Attached) ? new List<int> { source.Attached } : new List<int>();
+        if (typed.Count == 0 && supportedMask == 0UL) return null;
+        var safe = typed.Count > 0 ? typed : Supported(sourceId) ? new List<int> { sourceId }
+            : Supported(source.Attached) ? new List<int> { source.Attached } : new List<int>();
         // A detached enchantment / anonymous trigger cannot safely target itself. Its public hero is a
         // presentation anchor only; choose it from logical wire state, never private engine definitions.
         if (safe.Count == 0)
         {
-            int hero = wireEntities.Where(p => Typed(p.Key) && p.Value.CardType == (int)CardType.HERO
+            int hero = wireEntities.Where(p => Supported(p.Key) && p.Value.CardType == (int)CardType.HERO
                 && p.Value.Controller == source.Controller && p.Value.Zone == (int)EngineZone.PLAY)
                 .Select(p => p.Key).FirstOrDefault();
             if (hero != 0) safe.Add(hero);
@@ -6364,25 +6482,25 @@ public sealed class NativeMatch
         if (segment.Sub != null)
         {
             // SubSpellController (0x117d5) ignores TARGET metadata; only nonempty explicit IDs stop its fallback.
-            if (untyped || !segment.Sub.Closed || metadata.Any(t => t.MetaData.Info.Any(id => !Typed(id)))
-                || segment.Sub.Start.TargetEntityIds.Any(id => !Typed(id)))
+            if (hasUnsupported || !segment.Sub.Closed || metadata.Any(t => t.MetaData.Info.Any(id => !Supported(id)))
+                || segment.Sub.Start.TargetEntityIds.Any(id => !Supported(id)))
             {
-                var authored = segment.Sub.Start.TargetEntityIds.Where(Typed).ToList();
+                var authored = segment.Sub.Start.TargetEntityIds.Where(Supported).ToList();
                 segment.Sub.Start.TargetEntityIds = authored.Count > 0 ? authored : safe;
             }
             return null;
         }
-        if (metadata.Length > 0 && metadata.Any(t => t.MetaData.Info.Any(id => !Typed(id))))
+        if (metadata.Length > 0 && metadata.Any(t => t.MetaData.Info.Any(id => !Supported(id))))
         {
             foreach (var task in metadata)
             {
-                var valid = task.MetaData.Info.Where(Typed).ToList();
+                var valid = task.MetaData.Info.Where(Supported).ToList();
                 task.MetaData.Info = valid.Count > 0 ? valid : safe;
             }
             return null;
         }
-        if (!untyped) return null;
-        // SHOW tasks have not executed at entry. Bound impacts to logical typed candidates without disclosure.
+        if (!hasUnsupported && !unsafeBlockStartTarget) return null;
+        // SHOW tasks have not executed at entry. Bound impacts to logical supported candidates without disclosure.
         return new PowerHistoryData { MetaData = new PegasusGame.PowerHistoryMetaData {
             Type = (HistoryMeta.Type)0, Data = 0, Info = safe
         } };
@@ -6632,12 +6750,19 @@ public sealed class NativeMatch
                 derivedPremiums.Clear();
                 foreach (var pair in rewindDerivedPremiums) derivedPremiums[pair.Key] = pair.Value;
             }
+            if (rewindDerivedSourcePremiums != null)
+            {
+                derivedSourcePremiums.Clear();
+                foreach (var pair in rewindDerivedSourcePremiums) derivedSourcePremiums[pair.Key] = pair.Value;
+            }
             foreach (int id in derivedPremiums.Keys.Where(id => id > max).ToArray()) derivedPremiums.Remove(id);
+            foreach (int id in derivedSourcePremiums.Keys.Where(id => id > max).ToArray()) derivedSourcePremiums.Remove(id);
         }
-        else
+        else if (!sendingSeatSwap)
         {
             temporaryHandOrigins.Clear();
             derivedPremiums.Clear();
+            derivedSourcePremiums.Clear();
         }
         humanChoices = null; humanOptions = null; humanDecisionId = 0; humanDecisionController = 0;
         humanPlacementBoardHadLocations = false;
@@ -7314,6 +7439,13 @@ public sealed class NativeMatch
                 && piece.Card.Id is "DMF_254t3" or "DMF_254t4"
                 && (string.IsNullOrEmpty(start.EffectCardId) || start.EffectCardId == piece.Card.Id))
                 native.PowerStart.EffectCardId = piece.Card.Id == "DMF_254t3" ? "DMF_254" : "OG_161";
+            // Duels Magnetic Mine lacks the Bomb explosion effect slots; borrow BOT_511t (BurrowingMine_FX / Bomb_Explosion_FX).
+            if (((start.BlockType == BlockType.TRIGGER && start.TriggerKeyword == (int)GameTag.TOPDECK)
+                || (start.BlockType == BlockType.POWER && start.Index == -1))
+                && start.EffectIndex == 0
+                && (string.IsNullOrEmpty(start.EffectCardId) || start.EffectCardId == "PVPDR_YOP_WarriorP1s1")
+                && IdentityAt(identityPosition, start.Source, true, true, definitionOnly: true)?.Name == "PVPDR_YOP_WarriorP1s1")
+                native.PowerStart.EffectCardId = "BOT_511t";
             // A card cast as it is drawn (TOPDECK, 377): PowerProcessor makes its history tile, and its big card when the
             // card is shown in hand, only for a block marked ShowInHistory, as retail marks it.
             // QuestCompleteSpell supplies animation only; PowerProcessor needs this flag for the completion tile.
@@ -7424,7 +7556,7 @@ public sealed class NativeMatch
             EngineHistoryEntity entity = change.Entity;
             var tags = new Dictionary<GameTag, int>(entity.Tags);
             DeriveChangedPremium(entity.Id, change.CardId, premiumBlocks.Count > 0
-                && (premiumBlocks.Peek().Key == entity.Id || premiumBlocks.Peek().Value == entity.Id));
+                && (premiumBlocks.Peek().Key == entity.Id || premiumBlocks.Peek().Value == entity.Id), tags);
             if (TagValue(tags, GameTag.CARDTYPE) == (int)CardType.MINION)
             {
                 tags[GameTag.DAMAGE] = 0;

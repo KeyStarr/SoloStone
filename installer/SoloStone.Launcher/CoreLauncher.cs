@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Threading;
 using System.Xml;
 using Microsoft.Win32.SafeHandles;
 
@@ -206,6 +207,113 @@ namespace SoloStone
     // The stop message when the game never confirmed the plugin (#197). timedOut and the exit code read
     // BEFORE any kill decide it: a killed client reports a meaningless code, which used to print
     // "The game stopped (exit -1)" for what was really a slow start timing out.
+    public static class LauncherProcess
+    {
+        public static int RetryDelayMs = 150;
+        const int MaxAttempts = 6;
+        static bool IsTransientStartError(int code) => code == 2 || code == 3 || code == 5 || code == 32 || code == 33;
+
+        public static void StartApp(string root, string arguments, Action<ProcessStartInfo> start, Action<int> sleep = null, Action<string> log = null, string expectedSha = null) {
+            if (string.IsNullOrWhiteSpace(root)) throw new InvalidOperationException("The SoloStone installation folder is unknown. Open SoloStone from the Start menu or rerun setup.");
+            string appDir = Path.Combine(root, "app");
+            string exe = Path.Combine(appDir, "SoloStone.exe");
+            Action<int> wait = sleep ?? Thread.Sleep;
+            Win32Exception lastError = null;
+            string pinnedSha = string.IsNullOrEmpty(expectedSha) ? null : expectedSha;
+            for (int attempt = 0; attempt < MaxAttempts; attempt++) {
+                // Revalidate path and executable integrity immediately before every launch attempt; fail closed on links.
+                Safety.NoLinks(root);
+                Safety.NoLinks(appDir);
+                Safety.NoLinks(exe);
+                if (!File.Exists(exe)) {
+                    if (attempt < MaxAttempts - 1) { wait(Math.Min(RetryDelayMs << attempt, 500)); continue; }
+                    log?.Invoke("Could not reopen SoloStone.exe after update: file is missing (" + exe + ").");
+                    throw new InvalidOperationException("SoloStone could not reopen its launcher because SoloStone.exe is missing. Check your antivirus quarantine, then open SoloStone from the Start menu or rerun setup.");
+                }
+                ConfigRepair.RequireSingleLink(exe);
+                if (new FileInfo(exe).Length <= 0)
+                    throw new InvalidOperationException("SoloStone could not reopen its launcher because SoloStone.exe is empty or damaged. Open SoloStone from the Start menu or rerun setup.");
+                string actualSha = Hashes.FileHash(exe);
+                if (pinnedSha != null) {
+                    if (!Safety.Same(actualSha, pinnedSha))
+                        throw new InvalidOperationException("SoloStone.exe changed unexpectedly before launch. Open SoloStone from the Start menu or rerun setup.");
+                } else {
+                    pinnedSha = actualSha;
+                }
+                // Normalize attributes before unblocking; link/hardlink rejections propagate and fail closed.
+                FsOps.PrepareOwnedFile(exe, out _, out _);
+                Safety.NoLinks(exe);
+                ConfigRepair.RequireSingleLink(exe);
+                if (!Safety.Same(Hashes.FileHash(exe), pinnedSha))
+                    throw new InvalidOperationException("SoloStone.exe changed unexpectedly before launch. Open SoloStone from the Start menu or rerun setup.");
+                var info = new ProcessStartInfo(exe, arguments) { UseShellExecute = false, WorkingDirectory = appDir };
+                try {
+                    start(info);
+                    return;
+                }
+                catch (Win32Exception e) when (IsTransientStartError(e.NativeErrorCode) && attempt < MaxAttempts - 1) {
+                    lastError = e;
+                    wait(Math.Min(RetryDelayMs << attempt, 500));
+                }
+                catch (Win32Exception e) {
+                    lastError = e;
+                    break;
+                }
+                catch (FileNotFoundException e) {
+                    log?.Invoke("Could not reopen SoloStone.exe after update: " + e.Message);
+                    throw new InvalidOperationException("SoloStone could not reopen its launcher because SoloStone.exe is missing. Check your antivirus quarantine, then open SoloStone from the Start menu or rerun setup.", e);
+                }
+            }
+            int code = lastError?.NativeErrorCode ?? 0;
+            log?.Invoke("Could not reopen SoloStone.exe after update (Win32 error " + code + "): " + lastError?.Message);
+            if (code == 2 || code == 3)
+                throw new InvalidOperationException("SoloStone could not reopen its launcher because SoloStone.exe was not found. Check your antivirus quarantine, then open SoloStone from the Start menu or rerun setup.", lastError);
+            if (code == 5 || code == 225)
+                throw new InvalidOperationException("Windows or antivirus software blocked SoloStone.exe from starting (error " + code + "). Check your antivirus protection history, then open SoloStone from the Start menu.", lastError);
+            throw new InvalidOperationException("SoloStone could not reopen its launcher automatically (Windows error " + code + "). Open SoloStone from the Start menu.", lastError);
+        }
+
+        // Post-commit reopen after a successful helper/in-place upgrade: never turns a completed update into a failed
+        // install exit code (which would cause Inno Setup to falsely claim the previous version was kept).
+        public static bool TryStartAfterCommit(string root, string arguments, Action<ProcessStartInfo> start, out string warning, Action<int> sleep = null, Action<string> log = null, string expectedSha = null) {
+            try {
+                StartApp(root, arguments, start, sleep, log, expectedSha);
+                warning = null;
+                return true;
+            }
+            catch (Exception e) {
+                string detail = Messages.Friendly(e);
+                warning = "SoloStone finished updating, but could not reopen automatically. " + detail;
+                log?.Invoke("Post-update launch failed (update remains installed): " + detail);
+                return false;
+            }
+        }
+
+        public static void StartUninstaller(string path, bool deleteSaves, Action<ProcessStartInfo> start, Action<string> log = null, bool keepClient = false) {
+            if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException("The SoloStone uninstaller could not be found. Uninstall SoloStone from Windows Settings.");
+            Safety.NoLinks(path);
+            if (!File.Exists(path)) {
+                log?.Invoke("Uninstaller missing at " + path);
+                throw new InvalidOperationException("The SoloStone uninstaller (" + Path.GetFileName(path) + ") is missing. Uninstall SoloStone from Windows Settings or rerun setup.");
+            }
+            ConfigRepair.RequireSingleLink(path);
+            try {
+                start(new ProcessStartInfo(path, "/SILENT" + (deleteSaves ? " /DELETESAVES=1" : "") + (keepClient ? " /KEEPCLIENT=1" : "")) { UseShellExecute = true });
+            }
+            catch (Win32Exception e) when (e.NativeErrorCode == 1223) {
+                throw new InvalidOperationException("Uninstall was cancelled.", e);
+            }
+            catch (Win32Exception e) {
+                log?.Invoke("Could not start uninstaller (Win32 error " + e.NativeErrorCode + "): " + e.Message);
+                throw new InvalidOperationException("Could not start the SoloStone uninstaller (Windows error " + e.NativeErrorCode + "). Uninstall SoloStone from Windows Settings.", e);
+            }
+            catch (FileNotFoundException e) {
+                log?.Invoke("Uninstaller missing: " + e.Message);
+                throw new InvalidOperationException("The SoloStone uninstaller could not be found. Uninstall SoloStone from Windows Settings.", e);
+            }
+        }
+    }
+
     public static class LaunchStop
     {
         public const string TimeoutMessage="The game did not confirm the mod in time. SoloStone was stopped; your installation and saves were kept.";
@@ -435,8 +543,14 @@ namespace SoloStone
         }
         static string Sha(byte[] bytes) { using(var sha=SHA256.Create()) return FsOps.Hex(sha.ComputeHash(bytes)); }
 
-        // Windows only. Check before changing attributes or applying any permission to an owned file.
+        internal static Func<string,int> LinkCountOverride;
+        // Windows only (or unit-test override). Check before changing attributes or applying any permission to an owned file.
         internal static void RequireSingleLink(string path) {
+            if (LinkCountOverride != null) {
+                if (LinkCountOverride(path) != 1)
+                    throw new InvalidOperationException(Path.GetFileName(path)+" shares its bytes with another file. No change was made.");
+                return;
+            }
             if (Path.DirectorySeparatorChar == (char)92 && WindowsLinkCount(path) != 1)
                 throw new InvalidOperationException(Path.GetFileName(path)+" shares its bytes with another file. No change was made.");
         }

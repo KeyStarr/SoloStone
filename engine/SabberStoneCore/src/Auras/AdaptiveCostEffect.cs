@@ -49,6 +49,15 @@ namespace SabberStoneCore.Auras
 
 		private bool _isTriggered;
 		private bool _isAppliedThisTurn;
+        [NonSerialized] private int? _lastPublishedCost;
+        [NonSerialized] private int _publishVersion;
+
+        internal int PublishVersion => _publishVersion;
+        internal void RecordPublishedCost(int cost)
+        {
+            _lastPublishedCost = cost;
+            _publishVersion++;
+        }
 
 		/// <summary>
 		/// Creates an Adaptive Cost Effect that varies the owner's cost.
@@ -149,6 +158,7 @@ namespace SabberStoneCore.Auras
 		{
 			if (!cloning && !(owner.Zone is HandZone)) return;
 
+            int costBefore = !cloning && owner.Game.History ? owner.Cost : 0;
 			var instance = new AdaptiveCostEffect(this, owner);
 
 			if (owner._costManager == null)
@@ -187,6 +197,15 @@ namespace SabberStoneCore.Auras
 			}
 
 			owner.Game.Auras.Add(instance);
+
+            if (!cloning)
+            {
+                int costAfter = owner.Cost;
+                instance.RecordPublishedCost(costAfter);
+                if (owner.Game.History && costAfter != costBefore)
+                    owner.Game.PowerHistory.Add(PowerHistoryBuilder
+                        .TagChange(owner.Id, GameTag.COST, costAfter));
+            }
 		}
 
         internal void BindCostProbe(Playable probe)
@@ -277,9 +296,44 @@ namespace SabberStoneCore.Auras
 				_owner._costManager.UpdateAdaptiveEffect();
 
 			if (_owner.Game.History)
+            {
+                int cost = _owner.Cost;
 				_owner.Game.PowerHistory.Add(PowerHistoryBuilder
-					.TagChange(_owner.Id, GameTag.COST, _owner.Cost));
+					.TagChange(_owner.Id, GameTag.COST, cost));
+                RecordPublishedCost(cost);
+            }
 		}
+
+        internal void RefreshIfChanged(int? capturedBefore = null, int capturedVersion = 0)
+        {
+            if (_owner.Zone?.Type != Zone.HAND || _owner._costManager == null || _owner is Unknown) return;
+            int before = _owner.Game.History
+                ? (capturedBefore.HasValue && capturedVersion == _publishVersion
+                    ? capturedBefore.Value
+                    : _lastPublishedCost ?? _owner.Cost)
+                : 0;
+            if (_triggerType != TriggerType.NONE)
+            {
+                if (_initialisationFunction != null)
+                    _owner._costManager.UpdateAdaptiveEffect(_cachedValue);
+                else
+                {
+                    if (!_isTriggered || _isAppliedThisTurn) return;
+                    _owner._costManager.UpdateAdaptiveEffect(_value);
+                    _isAppliedThisTurn = true;
+                }
+            }
+            else
+                _owner._costManager.UpdateAdaptiveEffect();
+
+            int after = _owner.Cost;
+            if (_owner.Game.History && after != before)
+            {
+                _owner.Game.PowerHistory.Add(PowerHistoryBuilder
+                    .TagChange(_owner.Id, GameTag.COST, after));
+                RecordPublishedCost(after);
+            }
+        }
 
 		public void Clone(IPlayable clone)
 		{

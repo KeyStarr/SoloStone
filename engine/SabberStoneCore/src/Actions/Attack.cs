@@ -367,6 +367,8 @@ namespace SabberStoneCore.Actions
                 int excess = DeathContextRules.AllocateExcess(source, target, sourceAttack);
 
                 // hslog-tests/139963_battlegrounds_perfect_game.power.log:99182-99240: both hits precede poison.
+                // Retail combat ordering: both combat hits (and retaliation) resolve before Lifesteal heals.
+                using (HealingRules.DeferCombatLifesteal(game))
                 using (game.History ? game.PowerHistory.DamageWave(2 + cleaveTargets.Length) : null)
                 using (FrenzyRules.EnterWave())
                 {
@@ -400,7 +402,7 @@ namespace SabberStoneCore.Actions
                 DeathContextRules.ApplyExcess(source, excess);
 
                 foreach (var neighbor in cleaveTargets)
-                    neighbor.TakeDamage(source, sourceAttack);
+                    neighbor.TakeDamage(source, sourceAttack, deferCombatLifesteal: true);
                 }
 
 				if (minion != null && minion.HasStealth && !PermanentStealthRules.Keeps(minion))

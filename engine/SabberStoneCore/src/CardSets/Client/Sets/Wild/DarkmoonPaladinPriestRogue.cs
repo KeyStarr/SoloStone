@@ -152,7 +152,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 MinionTarget(card);
                 card.ConsumesHistory = true;
                 card.Power.Aura = new AdaptiveCostEffect(p => p.Controller.DeckZone.Count(x =>
-                    !p.Game.HistoryFacts.Query.StartedInDeck(x.Id, p.Controller.Id)));
+                    p.Game.HistoryFacts.Query.KnownOrigin(x.Id, p.Controller.Id) == false));
             });
             Register(61171, "DMF_519", configure: card =>
             {

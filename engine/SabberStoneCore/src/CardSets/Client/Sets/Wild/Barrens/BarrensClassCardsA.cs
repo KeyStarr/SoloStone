@@ -478,22 +478,23 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Barrens
         private static void RecklessApprentice(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
         {
             var hp = c.Hero.HeroPower;
-            var effect = hp?.Card.Power?.PowerTask;
-            if (effect == null) return;
-            bool targeted = hp.Card.RequiresTarget ||
-                            (hp.Card.PlayRequirements?.ContainsKey(PlayReq.REQ_TARGET_IF_AVAILABLE) == true);
-            if (targeted)
+            if (hp?.Card.Power?.PowerTask == null
+                || hp.IsPassiveHeroPower || SabberStoneCore.Actions.ImbueRules.IsPassivePower(hp.Card)
+                || hp.Card.ChooseOne)
+                return;
+            var enemies = new List<ICharacter>();
+            if (!c.Opponent.Hero.IsDead && !c.Opponent.Hero.ToBeDestroyed) enemies.Add(c.Opponent.Hero);
+            foreach (var m in c.Opponent.BoardZone.Interactable)
+                if (!m.IsDead && !m.ToBeDestroyed) enemies.Add(m);
+            foreach (var enemy in enemies)
             {
-                var enemies = new List<ICharacter>();
-                if (!c.Opponent.Hero.IsDead) enemies.Add(c.Opponent.Hero);
-                foreach (var m in c.Opponent.BoardZone.Interactable)
-                    if (!m.IsDead && !m.ToBeDestroyed) enemies.Add(m);
-                foreach (var enemy in enemies)
-                    effect.Process(g, c, hp, (IPlayable)enemy);
-            }
-            else
-            {
-                effect.Process(g, c, hp, null);
+                if (g.State == State.COMPLETE || c.Hero.HeroPower != hp) break;
+                bool stillEnemy = enemy == c.Opponent.Hero || enemy.Zone == c.Opponent.BoardZone;
+                if (!stillEnemy || enemy.IsDead || enemy.ToBeDestroyed) continue;
+                bool targeted = hp.Card.TargetingType != TargetingType.None
+                    && (hp.Card.TargetingAvailabilityPredicate?.Invoke(c, hp.Card) ?? true);
+                if (targeted && !hp.IsValidPlayTarget(enemy)) continue;
+                SabberStoneCore.Actions.ImbueRules.InvokeDelegatedPower(c, hp, targeted ? enemy : null);
             }
         }
 

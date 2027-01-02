@@ -6,6 +6,7 @@ using SabberStoneCore.Auras;
 using SabberStoneCore.Model.Costs;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -134,6 +135,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 {
                     PowerTask = new CustomTask((g, c, s, t, stack) =>
                     {
+                        // Authored Frost draw impact branches on logical CARDTYPE before draw SHOW;
+                        // target the caster's hero so the impact lands on the portrait in both seats (#989).
+                        if (g.History) g.PowerHistory.Add(new PowerHistoryMetaData
+                        {
+                            Type = MetaDataType.TARGET, Info = new List<int> { c.Hero.Id }
+                        });
                         Generic.Draw(c);
                         if (g.EnableCorpses && CorpseRules.TrySpend(c, 2, s))
                             Generic.Draw(c);

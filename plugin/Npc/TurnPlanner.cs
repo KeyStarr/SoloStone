@@ -608,6 +608,12 @@ internal sealed class TurnBeam : INodeJob
         bool positional = Positional(source);
         var partners = board.Where(Positional).ToArray();
         if (positional || partners.Length > 0) return options;
+        var magnetic = FairBotState.MagneticPlacements(facts, options);
+        if (magnetic != null) {
+            var kept = magnetic.ToList();
+            if (BossTurnRules.RotatesAtTurnEnd(facts.Own) && !kept.Contains(first)) kept.Add(first);
+            return kept.Distinct().OrderBy(a => a.Position);
+        }
         if (!source.Taunt) return BossTurnRules.RotatesAtTurnEnd(facts.Own)
             ? new[] { first, options.Last() } : new[] { options.Last() };
         // Plain Taunts keep the existing bounded positioning heuristic.
@@ -940,6 +946,19 @@ public sealed class TurnPlannerJob : INodeJob
         else if (index < leaves.Count) {
             if (reply == null) {
                 if (profile.Fixes.On("attack-allocation")) {
+                    // When the hold beat every normal finalist and all of them altered the enemy board, test a
+                    // quiet board-preserving play before spending the optional slot on another removal variant.
+                    if (index == normalReplyLimit && root.Facts.Opponent.Board.Count > 0
+                        && profile.Fixes.On("commit-useful-plays") && holdLine != null
+                        && scored.Count == normalReplyLimit && TurnLine.RankWithoutFace(scored).First() == holdLine
+                        && scored.Where(n => n != holdLine).All(n => n.SurvivorsKey != holdLine.SurvivorsKey)
+                        && leaves[index].SurvivorsKey != holdLine.SurvivorsKey) {
+                        var quiet = NextHoldExtension(preferSameSurvivors: true);
+                        if (quiet != null && cap - steps >= quiet.RebuildNodes +
+                            ReplyModel.SearchAllowance(replyK, replyNodes, quiet.NeedsActualReplay)) {
+                            leaves.Insert(index, quiet); ObserveLeaf?.Invoke(quiet, "shortlisted");
+                        }
+                    }
                     var finalist = leaves[index];
                     // An optional reply (combat slot or hold extension) must fit in the remaining budget, including every
                     // released ancestor. It is admitted like a normal finalist: search allowance here, verification from the
@@ -1043,6 +1062,22 @@ public sealed class TurnPlannerJob : INodeJob
     }
     private static bool UnderPressure(TurnLine line) =>
         line.PublicAttackDamage > 0 && line.PublicAttackDamage * 2 >= line.PublicAttackMargin + line.PublicAttackDamage;
+    private TurnLine NextHoldExtension(bool preferSameSurvivors)
+    {
+        var tested = new HashSet<string>(leaves.Select(n => n.Key), StringComparer.Ordinal);
+        bool allocation = profile.Fixes.On("attack-allocation") && root.Facts.Opponent.Board.Count > 0;
+        Func<TurnLine, string> commitment = n => allocation
+            ? n.HandCommitment
+            : string.Join(",", n.HandIds.Where(originalHand.Contains).OrderBy(id => id));
+        var testedCommitments = new HashSet<string>(leaves.Select(commitment), StringComparer.Ordinal);
+        return beam.ScoredLeaves.Where(n => !n.UnverifiedWin && n.Value > holdStaticValue
+                && !leaves.Contains(n) && originalHand.Except(n.HandIds).Any() && !tested.Contains(n.Key)
+                && (!preferSameSurvivors || (allocation && n.SurvivorsKey == holdLine.SurvivorsKey)))
+            .OrderBy(n => testedCommitments.Contains(commitment(n)) ? 1 : 0)
+            .ThenBy(n => originalHand.Except(n.HandIds).Count()).ThenByDescending(n => n.Value)
+            .ThenByDescending(n => n.Preference).ThenByDescending(n => n.TurnFace).ThenBy(n => n.Actions.Count).ThenBy(n => n.Key, StringComparer.Ordinal)
+            .FirstOrDefault();
+    }
     private bool ExtendHoldComparison()
     {
         if (!profile.Fixes.On("commit-useful-plays") || holdLine == null || scored.Count == 0
@@ -1051,12 +1086,9 @@ public sealed class TurnPlannerJob : INodeJob
         // A hold only beat the initial shortlist. Price an affordable, statically useful smaller commitment
         // before trusting it; a costly draw/combo prefix must not crowd out its quiet development alternative.
         // Compare recorded action keys: rebuilding released engine states here would bypass frame/node accounting.
-        var tested = new HashSet<string>(leaves.Select(n => n.Key), StringComparer.Ordinal);
-        var next = beam.ScoredLeaves.Where(n => !n.UnverifiedWin && n.Value > holdStaticValue
-                && !leaves.Contains(n) && originalHand.Except(n.HandIds).Any())
-            .OrderBy(n => originalHand.Except(n.HandIds).Count()).ThenByDescending(n => n.Value)
-            .ThenByDescending(n => n.Preference).ThenByDescending(n => n.TurnFace).ThenBy(n => n.Actions.Count).ThenBy(n => n.Key, StringComparer.Ordinal)
-            .FirstOrDefault(n => !tested.Contains(n.Key));
+        bool allocation = profile.Fixes.On("attack-allocation") && root.Facts.Opponent.Board.Count > 0;
+        bool preferQuiet = allocation && scored.Where(n => n != holdLine).All(n => n.SurvivorsKey != holdLine.SurvivorsKey);
+        var next = (preferQuiet ? NextHoldExtension(true) : null) ?? NextHoldExtension(false);
         if (next == null) return false;
         if (steps + next.RebuildNodes + ReplyModel.SearchAllowance(replyK, replyNodes, next.NeedsActualReplay) + 1 > cap) return false;
         leaves.Add(next); ObserveLeaf?.Invoke(next, "shortlisted"); return true;

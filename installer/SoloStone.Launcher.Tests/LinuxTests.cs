@@ -129,6 +129,31 @@ static partial class Program
                 && File.ReadAllText(profile)==ProfileXml(15),"Linux restore-saves --file restores the portable zip");
             var idRestored=Invoke("restore-saves","--id",older);
             Check(idRestored.Code==0 && idRestored.Error=="" && File.ReadAllText(profile)==ProfileXml(14),"Linux restore-saves --id restores by backup id");
+
+            // --keep-client is valid only with uninstall and preserves the client copy with .solostone-kept.json.
+            var badKeep=Invoke("status","--keep-client");
+            Check(badKeep.Code==1 && badKeep.Error.Contains("--keep-client"),"Linux rejects --keep-client outside uninstall");
+            WriteRel(client,"Hearthstone.exe","fake exe");
+            WriteRel(client,"winhttp.dll","fake loader");
+            WriteRel(client,"Hearthstone_Data/globalgamemanagers","prefix "+ClientIdentity.NewName+" suffix");
+            WriteRel(client,"Hearthstone_Data/app.info",ClientIdentity.NewName+"\nHearthstone");
+            record.Files["Hearthstone.exe"]=Hashes.FileHash(Path.Combine(client,"Hearthstone.exe"));
+            record.IdentityFiles=new Dictionary<string,string> {
+                {"Hearthstone_Data/globalgamemanagers",Hashes.FileHash(Path.Combine(client,"Hearthstone_Data","globalgamemanagers"))},
+                {"Hearthstone_Data/app.info",Hashes.FileHash(Path.Combine(client,"Hearthstone_Data","app.info"))}
+            };
+            Json.Save(Path.Combine(prefix.Root,"install.json"),record);
+            // macOS has no /proc for RequireIdle; finish a pending restore through uninstall --keep-client just like line 96 so the CLI path runs on macOS too.
+            if(!OperatingSystem.IsLinux()) {
+                var keepEngine=new UpdateEngine(prefix.Root,new FakeHost { Root=prefix.Root, SaveRoot=prefix.SaveRoot });
+                keepEngine.Fault=point=>{ if(point=="restore:aside") throw new SimulatedCrash(); };
+                using(Lease.Open(prefix.Root)) Throws<SimulatedCrash>(()=>keepEngine.RestoreBackup(newer),"prepare pending restore for macOS Linux CLI keep-client check");
+            }
+            var keptUninstall=Invoke("uninstall","--keep-client");
+            Check(keptUninstall.Code==0 && keptUninstall.Error=="" && keptUninstall.Output.Contains("Copied Hearthstone folder kept in")
+                && !File.Exists(Path.Combine(prefix.Root,"install.json")) && File.Exists(Path.Combine(client,"Hearthstone.exe"))
+                && !File.Exists(Path.Combine(client,"winhttp.dll")) && KeptClient.HasMarker(client),
+                "Linux uninstall --keep-client keeps client files, strips loader, and writes .solostone-kept.json; got "+keptUninstall.Code+" | "+keptUninstall.Error+" | "+keptUninstall.Output);
         } finally {
             Environment.SetEnvironmentVariable("XDG_CONFIG_HOME",oldConfig);
             Environment.SetEnvironmentVariable("XDG_DATA_HOME",oldData);

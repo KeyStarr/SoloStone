@@ -213,15 +213,97 @@ begin
     end;
   end;
 end;
+var UninstallBody: TLabel; UninstallKeepBox: TNewCheckBox; UninstallDeleteSaves: Boolean;
+procedure UpdateUninstallPrompt(Sender: TObject);
+var SavesLine: String;
+begin
+  if UninstallDeleteSaves then
+    SavesLine := 'Your own Hearthstone is kept. Your saves will be permanently deleted.'
+  else
+    SavesLine := 'Your own Hearthstone and your saves are kept.';
+  if (UninstallKeepBox <> nil) and UninstallKeepBox.Checked then
+    UninstallBody.Caption := 'Remove SoloStone, keeping its copied Hearthstone folder?' + #13#10#13#10 + 'SoloStone''s mod files and firewall rules are removed so setup can reuse the copy without copying Hearthstone again. ' + SavesLine
+  else
+    UninstallBody.Caption := 'Remove SoloStone and its offline copy of Hearthstone?' + #13#10#13#10 + SavesLine + #13#10 + 'Anything you added to the copy folder is deleted too.';
+end;
+function ConfirmUninstall(Root: String; DeleteSaves: Boolean; var KeepClient: Boolean): Boolean;
+var Form: TSetupForm; YesBtn, CancelBtn: TNewButton; HasInstall: Boolean;
+begin
+  Result := False;
+  UninstallDeleteSaves := DeleteSaves;
+  HasInstall := FileExists(Root + '\install.json');
+  Form := CreateCustomForm();
+  try
+    Form.ClientWidth := ScaleX(460);
+    Form.ClientHeight := ScaleY(206);
+    Form.Caption := 'Uninstall SoloStone';
+    Form.Position := poScreenCenter;
+    Form.BorderStyle := bsDialog;
+
+    UninstallBody := TLabel.Create(Form);
+    UninstallBody.Parent := Form;
+    UninstallBody.AutoSize := False;
+    UninstallBody.Left := ScaleX(16);
+    UninstallBody.Top := ScaleY(16);
+    UninstallBody.Width := Form.ClientWidth - ScaleX(32);
+    UninstallBody.Height := ScaleY(96);
+    UninstallBody.WordWrap := True;
+
+    UninstallKeepBox := TNewCheckBox.Create(Form);
+    UninstallKeepBox.Parent := Form;
+    UninstallKeepBox.Left := ScaleX(16);
+    UninstallKeepBox.Top := ScaleY(118);
+    UninstallKeepBox.Width := Form.ClientWidth - ScaleX(32);
+    UninstallKeepBox.Height := ScaleY(32);
+    UninstallKeepBox.Caption := 'Keep the copied Hearthstone folder so setup can reuse it later.';
+    UninstallKeepBox.Checked := KeepClient and HasInstall;
+    UninstallKeepBox.Visible := HasInstall;
+    UninstallKeepBox.OnClick := @UpdateUninstallPrompt;
+
+    UpdateUninstallPrompt(nil);
+
+    YesBtn := TNewButton.Create(Form);
+    YesBtn.Parent := Form;
+    YesBtn.Caption := 'Uninstall';
+    YesBtn.Width := ScaleX(84);
+    YesBtn.Height := ScaleY(26);
+    YesBtn.Left := Form.ClientWidth - ScaleX(84) - ScaleX(8) - YesBtn.Width - ScaleX(16);
+    YesBtn.Top := Form.ClientHeight - YesBtn.Height - ScaleY(14);
+    YesBtn.ModalResult := mrYes;
+    YesBtn.Default := True;
+
+    CancelBtn := TNewButton.Create(Form);
+    CancelBtn.Parent := Form;
+    CancelBtn.Caption := 'Cancel';
+    CancelBtn.Width := ScaleX(84);
+    CancelBtn.Height := ScaleY(26);
+    CancelBtn.Left := Form.ClientWidth - CancelBtn.Width - ScaleX(16);
+    CancelBtn.Top := YesBtn.Top;
+    CancelBtn.ModalResult := mrCancel;
+    CancelBtn.Cancel := True;
+
+    Form.ActiveControl := YesBtn;
+    Result := Form.ShowModal() = mrYes;
+    if Result then
+      KeepClient := HasInstall and UninstallKeepBox.Checked;
+  finally
+    UninstallBody := nil;
+    UninstallKeepBox := nil;
+    Form.Free;
+  end;
+end;
 function InitializeUninstall: Boolean;
-var Code: Integer; App: String; Root: String; Params: String; Launcher: String;
+var Code: Integer; App: String; Root: String; Params: String; Launcher: String; KeepClient, DeleteSaves, KeepExplicit: Boolean;
 begin
   Result := False;
   App := ExpandConstant('{app}');
   Root := ExtractFileDir(App);
+  DeleteSaves := ExpandConstant('{param:DELETESAVES|0}') = '1';
+  KeepClient := ExpandConstant('{param:KEEPCLIENT|0}') = '1';
+  KeepExplicit := (not UninstallSilent) or (ExpandConstant('{param:KEEPCLIENT|}') <> '');
   { The launcher window warns before it starts this silently. From Windows Settings this is the only warning. }
   if not UninstallSilent then
-    if MsgBox('Remove SoloStone and its offline copy of Hearthstone?' + #13#10#13#10 + 'Your own Hearthstone and your saves are kept.' + #13#10 + 'Anything you added to the copy folder is deleted too.', mbConfirmation, MB_YESNO) <> IDYES then exit;
+    if not ConfirmUninstall(Root, DeleteSaves, KeepClient) then exit;
   { Do not execute a helper through a redirected app path. The helper then checks ownership/registry. }
   Result := PlainTree(App) and DirExists(App);
   Code := 1;
@@ -234,7 +316,9 @@ begin
   if Result then begin
     Code := 1;
     Params := 'uninstall --quiet --root "' + Root + '" --inno';
-    if ExpandConstant('{param:DELETESAVES|0}') = '1' then Params := Params + ' --delete-saves';
+    if DeleteSaves then Params := Params + ' --delete-saves';
+    if KeepClient then Params := Params + ' --keep-client'
+    else if KeepExplicit then Params := Params + ' --no-keep-client';
     Result := Exec(Launcher,
       Params,
       '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code);

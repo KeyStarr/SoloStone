@@ -357,12 +357,13 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Alterac
 
         internal static void SummonCompanions(Game g, Controller c, IEntity source, int count)
         {
-            string[] ids = { "NEW1_034", "NEW1_033", "NEW1_032" };
+            string[] ids = CompanionRules.Roster(c);
             for (int i = 0; i < count && !c.BoardZone.IsFull; i++)
             {
                 var picked = Pick(g, ids);
                 SummonCard(g, c, picked, source);
             }
+            CompanionRules.SummonExtras(c, source);
         }
 
         internal static readonly ISimpleTask StopTask =

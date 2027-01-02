@@ -94,7 +94,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 			}
 
 			
-			minionSource = (Minion) Generic.ChangeEntity(controller, minionSource, minionTarget.Card, true, minionTarget, intercept: false);
+			minionSource = (Minion) Generic.ChangeEntity(controller, minionSource, minionTarget.Card, true, minionTarget, intercept: false, spawnColossal: false);
 
 			minionTarget.CopyInternalAttributes(minionSource);
             // A transform-copy of a Herald Soldier keeps its realized tier: ChangeEntity just reset the old entity's factor
@@ -209,6 +209,8 @@ namespace SabberStoneCore.Tasks.SimpleTasks
             // death check considers the destination's auras before removing a copy at zero Health.
             if (minionSource.Health <= 0)
                 minionSource.Damage = minionTarget.Damage;
+
+            Generic.SpawnTransformedColossal(minionSource);
 
 			if (_addToStack)
 				stack.Playables = new IPlayable[] {minionSource};

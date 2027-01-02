@@ -335,6 +335,9 @@ public sealed class LethalJob : INodeJob
 #if ENGINE_SOURCE
                 || source.Tags.TryGetValue(GameTag.RUSH, out int rush) && rush != 0
 #endif
+                || (FairBotState.IsMagnetic(source) && facts.Own.Board.Any(c => c.Position == action.Position
+                    && !c.Exhausted && !c.Frozen && !c.CantAttack && !c.CantAttackHeroes
+                    && c.AttacksThisTurn < c.AttackLimit && FairBotState.CanMagnetizeHost(source, c)))
                 || source.CardId == "EDR_492" || source.CardId == "CAP_107") return 2;
         }
         if (action.Type == PlayerTaskType.HERO_POWER) return 3;
