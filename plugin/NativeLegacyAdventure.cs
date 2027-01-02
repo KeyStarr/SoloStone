@@ -334,10 +334,13 @@ internal static class NativeLegacyAdventure
         fight = next;
         departing = null;
         DebugScenario scenario = null;
+        try
+        {
 #if !SOLOSTONE_RELEASE
-        scenario = DebugScenario.Read(null, message => log?.LogWarning(message), ClientBridge.ClientKnowsCard, DebugScenario.RunId, NativeTestControl.DiagnosticsEnabled);
+            scenario = DebugScenario.Read(null, message => log?.LogWarning(message), ClientBridge.ClientKnowsCard, DebugScenario.RunId, NativeTestControl.DiagnosticsEnabled);
 #endif
-        try { ClientBridge.StartRunMatch(match, id, scenario); }
+            ClientBridge.StartRunMatch(match, id, scenario);
+        }
         catch (Exception) { owner = null; fight = null; throw; }
     }
 
@@ -349,8 +352,12 @@ internal static class NativeLegacyAdventure
         Notice(error is InvalidOperationException ? error.Message : "The fight could not start. Select Play to try again.");
     }
 
+    // The adventure on screen, which a message is about.
+    private static LegacyAdventure Shown() => opening
+        ?? (AdventureConfig.Get() is { } config ? LegacyCatalog.ForAdventure((int)config.GetSelectedAdventure()) : null);
+
     private static void Notice(string text) => DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
-        m_id = "solostone.legacy.notice", m_headerText = (opening ?? LegacyCatalog.All.FirstOrDefault())?.Name ?? "Solo Adventures", m_text = text,
+        m_id = "solostone.legacy.notice", m_headerText = Shown()?.Name ?? "Solo Adventures", m_text = text,
         m_responseDisplay = AlertPopup.ResponseDisplay.OK });
 
     // The staged match never reached its game scene.
