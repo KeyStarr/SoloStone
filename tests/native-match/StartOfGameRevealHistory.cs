@@ -70,6 +70,7 @@ internal static partial class Program
         SogEngineParity();
         SogNoSourceBaseline();
         SogLoadoutBigCard();
+        SogOpponentMysteriousTomeSecrets();
         Console.WriteLine("PASS Start of Game reveal history");
     }
 
@@ -781,6 +782,94 @@ internal static partial class Program
         var resent = SogHistorySince(capture, packetCount);
         Check(!resent.Any(SogEffect) && !resent.Any(x => x.HasMetaData && (int)x.MetaData.Type == (int)MetaDataType.SHOW_BIG_CARD),
             "resend must not repeat loadout Start of Game block or SHOW_BIG_CARD");
+        capture.SerializeAll();
+    }
+
+    // Playtest regression (Duels Mysterious Tome, PVPDR_SCH_Passive06): an opponent Secret created into INVALID/SETASIDE
+    // or pulled from DECK and moved into SECRET without a PLAY block must still carry SECRET=1, CARDTYPE=SPELL, and its
+    // CLASS before ZONE=SECRET so ZoneSecret renders the Secret icon, while keeping the card identity concealed.
+    private static void SogOpponentMysteriousTomeSecrets()
+    {
+        var capture = new Capture();
+        var match = new NativeMatch(capture.Send, "mage", "mage", 8686) {
+            Encounter = new EncounterSpec {
+                PlayerHero = "HERO_01",
+                PlayerDeck = Enumerable.Repeat("CS2_182", 15).ToArray(),
+                NpcHero = "HERO_03",
+                NpcDeck = Enumerable.Repeat("CS2_120", 15).ToArray(),
+                NpcLoadout = new[] { "PVPDR_SCH_Passive06" },
+                FirstPlayer = 1,
+                MissionId = 3466,
+            }
+        };
+        match.Start();
+        match.SendChoices(capture.Last<EntityChoices>(17).Id, new List<int>());
+        var secrets = match.Game.Player2.SecretZone.ToArray();
+        Check(secrets.Length == 2, "opponent Mysterious Tome must arm 2 Secrets, got " + secrets.Length);
+        var history = SogHistory(capture);
+        Dictionary<int, int> EffectiveTagsBefore(List<PowerHistoryData> rows, int entityId, int limit)
+        {
+            var tags = new Dictionary<int, int>();
+            for (int i = 0; i < limit; i++)
+            {
+                var e = rows[i];
+                var snap = e.HasFullEntity ? e.FullEntity : e.HasShowEntity ? e.ShowEntity : e.HasChangeEntity ? e.ChangeEntity : null;
+                if (snap != null && snap.Entity == entityId)
+                    foreach (var t in snap.Tags) tags[t.Name] = t.Value;
+                else if (e.HasTagChange && e.TagChange.Entity == entityId)
+                    tags[e.TagChange.Tag] = e.TagChange.Value;
+            }
+            return tags;
+        }
+        foreach (var secret in secrets)
+        {
+            Check(history.Where(e => SnapshotEntity(e) == secret.Id).All(e => string.IsNullOrEmpty(SnapshotName(e))),
+                "opponent Mysterious Tome secret identity leaked: " + secret.Card.Id);
+            int zoneMove = history.FindIndex(e => e.HasTagChange && e.TagChange.Entity == secret.Id
+                && e.TagChange.Tag == (int)GameTag.ZONE && e.TagChange.Value == (int)EngineZone.SECRET);
+            Check(zoneMove > 0, "opponent Mysterious Tome secret missing ZONE=SECRET move");
+            var beforeMove = EffectiveTagsBefore(history, secret.Id, zoneMove);
+            Check(beforeMove.GetValueOrDefault((int)GameTag.SECRET) == 1, "opponent Mysterious Tome secret missing SECRET=1 before ZONE=SECRET");
+            Check(beforeMove.GetValueOrDefault((int)GameTag.CARDTYPE) == (int)CardType.SPELL, "opponent Mysterious Tome secret missing CARDTYPE=SPELL before ZONE=SECRET");
+            Check(beforeMove.GetValueOrDefault((int)GameTag.CLASS) == (int)secret.Card.Class,
+                "opponent Mysterious Tome secret missing CLASS=" + secret.Card.Class + " before ZONE=SECRET");
+        }
+        // Also verify a deck-to-secret move (e.g., Mad Scientist / Mysterious Challenger) carries face-down tags.
+        var bot = match.Game.Player2;
+        var deckSecret = (SabberStoneCore.Model.Entities.Spell)SabberStoneCore.Model.Entities.Entity.FromCard(
+            bot, Cards.FromId("EX1_289"), zone: bot.DeckZone);
+        FlushFieldHistory(match);
+        int deckCursor = capture.Packets.Count;
+        bot.DeckZone.Remove(deckSecret);
+        bot.SecretZone.Add(deckSecret);
+        deckSecret.Power?.Trigger?.Activate(deckSecret);
+        FlushFieldHistory(match);
+        var deckHistory = History(capture, deckCursor);
+        Check(deckHistory.Where(e => SnapshotEntity(e) == deckSecret.Id).All(e => string.IsNullOrEmpty(SnapshotName(e))),
+            "opponent deck-to-secret identity leaked");
+        int deckMove = deckHistory.FindIndex(e => e.HasTagChange && e.TagChange.Entity == deckSecret.Id
+            && e.TagChange.Tag == (int)GameTag.ZONE && e.TagChange.Value == (int)EngineZone.SECRET);
+        Check(deckMove > 0, "opponent deck-to-secret missing ZONE=SECRET move");
+        var beforeDeckMove = EffectiveTagsBefore(deckHistory, deckSecret.Id, deckMove);
+        Check(beforeDeckMove.GetValueOrDefault((int)GameTag.SECRET) == 1
+            && beforeDeckMove.GetValueOrDefault((int)GameTag.CARDTYPE) == (int)CardType.SPELL
+            && beforeDeckMove.GetValueOrDefault((int)GameTag.CLASS) == (int)CardClass.MAGE,
+            "opponent deck-to-secret missing face-down presentation tags before ZONE=SECRET");
+        // Negative check: a non-Secret occupant entering SECRET (e.g. a Quest) must not gain SECRET=1.
+        var botQuest = (SabberStoneCore.Model.Entities.Spell)SabberStoneCore.Model.Entities.Entity.FromCard(
+            bot, Cards.FromId("UNG_028"), zone: bot.HandZone);
+        FlushFieldHistory(match);
+        int questCursor = capture.Packets.Count;
+        bot.HandZone.Remove(botQuest);
+        bot.SecretZone.Add(botQuest);
+        FlushFieldHistory(match);
+        var questHistory = History(capture, questCursor);
+        Check(!questHistory.Any(e => e.HasTagChange && e.TagChange.Entity == botQuest.Id
+            && e.TagChange.Tag == (int)GameTag.SECRET && e.TagChange.Value == 1),
+            "non-Secret occupant in SECRET zone must not receive SECRET=1");
+        var faults = NativeAdmission.ValidatePackets(capture.HistorySnapshots().Select(p =>
+            (IReadOnlyList<PowerHistoryData>)p.List));
+        Check(!faults.Any(), "opponent non-PLAY secret native admission faults: " + string.Join(", ", faults));
         capture.SerializeAll();
     }
 

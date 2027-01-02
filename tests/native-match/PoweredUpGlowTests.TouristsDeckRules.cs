@@ -30,7 +30,7 @@ internal static partial class PoweredUpGlowTests
         var harmony = new Harmony("offline.tests.wild.tourists.deckrules");
         try
         {
-            // Verify every Tourist rule Harmony prefix/postfix binds cleanly to both 37.0 and 37.2 method parameters.
+            // Verify every Tourist rule Harmony prefix/postfix binds cleanly to 37.2 method parameters.
             foreach (var check in new (string Label, System.Reflection.MethodBase Target, string Hook)[] {
                 ("DeckRule_IsClassCardOrNeutral.Filter",
                     AccessTools.Method(typeof(DeckRule_IsClassCardOrNeutral), nameof(DeckRule_IsClassCardOrNeutral.Filter),
