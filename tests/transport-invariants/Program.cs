@@ -103,6 +103,7 @@ internal static class Program
             if (args is ["--hand-card-state-only"]) { TransportHooks.Install(); HandCardStateChecks.Run(); return 0; }
             if (args is ["--quest-only"]) { TransportHooks.Install(); QuestProof.Run(); return 0; }
             if (args is ["--godfrey-only"]) { TransportHooks.Install(); GodfreyHistoryProof.Run(); return 0; }
+            if (args is ["--wire-presentation-only"]) { TransportHooks.Install(); WirePresentationTransportProof.Run(); return 0; }
             if (args is ["--transform-status-only"]) { TransportHooks.Install(); TransformStatusProof.Run(); return 0; }
             if (args is ["--burned-card-only"]) { TransportHooks.Install(); HistoryShapeProof.BurnedCards(); return 0; }
             if (args is ["--rewind-transport-only"]) { TransportHooks.Install(); RewindTransportProof.Run(); return 0; }
@@ -198,6 +199,7 @@ internal static class Program
                 CorpseTransportProof.Run();
                 DrawRevealProof.Run();
                 GodfreyHistoryProof.Run();
+                WirePresentationTransportProof.Run();
                 PrivateReturnProof.Run();
                 DeathrattleReplayProof.Run();
                 ReplayRenewProof.Run();

@@ -352,15 +352,28 @@ namespace SabberStoneCore.Model
                 return;
             }
             if (entity.Zone != entity.Controller.HandZone || entity.Controller.DeckZone.IsFull) return;
-            // Lean dg11b: ordinary D6 cleanup removes other gifts, retaining Sweet Dreams itself.
-            if (!preserveAllGifts) Remove(entity, "EDR_100t8e1");
-            ((Entity)entity).PreserveDarkGiftsOnNextBackwardMove = true;
-            entity.Controller.HandZone.Remove(entity);
-            // Hand removal resets cost; reconstruct only the retained gifts' cost effects.
-            foreach (var effect in GiftsOf(entity).SelectMany(e => e.Card.Power.Enchant.Effects)
-                .Where(e => e.Tag == GameTag.COST)) effect.ApplyTo(entity);
-            entity.Controller.DeckZone.PutOnTop(entity);
-            HideInDeck(entity);
+            var game = entity.Game;
+            bool ownBlock = game.History;
+            // Separate the hand-to-deck relocation into its own task list so the client finishes
+            // drawing/revealing the +4/+5 card in hand before animating DoHandToDeckTransition.
+            if (ownBlock)
+                game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, entity.Controller.Id, "", -1, 0, effectIndex: -1));
+            try
+            {
+                // Lean dg11b: ordinary D6 cleanup removes other gifts, retaining Sweet Dreams itself.
+                if (!preserveAllGifts) Remove(entity, "EDR_100t8e1");
+                ((Entity)entity).PreserveDarkGiftsOnNextBackwardMove = true;
+                entity.Controller.HandZone.Remove(entity);
+                // Hand removal resets cost; reconstruct only the retained gifts' cost effects.
+                foreach (var effect in GiftsOf(entity).SelectMany(e => e.Card.Power.Enchant.Effects)
+                    .Where(e => e.Tag == GameTag.COST)) effect.ApplyTo(entity);
+                entity.Controller.DeckZone.PutOnTop(entity);
+                HideInDeck(entity);
+            }
+            finally
+            {
+                if (ownBlock) game.PowerHistory.Add(PowerHistoryBuilder.BlockEnd());
+            }
         }
 
         // A revealed card returning to DECK is hidden again, as Generic.ShuffleIntoDeck does.

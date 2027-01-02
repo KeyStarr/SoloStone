@@ -24,6 +24,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
             {
                 card.ConsumesHistory = true;
                 card.PoweredUpWhen(TidepoolReady);
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, TidepoolProgress);
                 card.Power = new Power
                 {
                     PowerTask = new DecisionBattlecryTask("wild/VAC_304/v1",
@@ -388,24 +389,27 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
         private static bool HoldingFiveCostSpell(IPlayable p) =>
             p?.Controller != null && p.Controller.HandZone.Any(c => c.Id != p.Id && c is Spell && c.Cost >= 5);
 
-        private static List<Card> SpellsCastWhileHolding(IPlayable pupil)
+        private static List<Card> FirstThreeSpellsCastWhileHolding(IPlayable pupil)
         {
             var q = pupil.Game.HistoryFacts.Query;
             var res = q.Residences(pupil.Id, Zone.HAND).LastOrDefault();
             if (res.EntrySequence == 0) return new List<Card>();
             return q.Casts(res.Window)
                 .Where(f => f.ControllerId == pupil.Controller.Id && f.CasterKind == HistoryCastKind.Player && f.Outcome == HistoryCastOutcome.Completed && f.DefinitionKnown)
+                .Take(3)
                 .Select(f => f.Definition.Materialize())
                 .ToList();
         }
 
-        private static bool TidepoolReady(IPlayable p) => SpellsCastWhileHolding(p).Count >= 3;
+        private static bool TidepoolReady(IPlayable p) => BoundedHeldPlayerSpellsCount(p, 3) >= 3;
+        private static int TidepoolProgress(IPlayable p) => BoundedHeldPlayerSpellsCount(p, 3);
 
         private static Card[] TidepoolOffers(Game g, Controller c, IEntity s, TaskStack k)
         {
-            var spells = SpellsCastWhileHolding((IPlayable)s);
+            if (BoundedHeldPlayerSpellsCount((IPlayable)s, 3) < 3) return Array.Empty<Card>();
+            var spells = FirstThreeSpellsCastWhileHolding((IPlayable)s);
             if (spells.Count < 3) return Array.Empty<Card>();
-            return spells.Take(3).GroupBy(x => x.Identity).Select(gr => gr.First()).ToArray();
+            return spells.GroupBy(x => x.Identity).Select(gr => gr.First()).ToArray();
         }
 
         private static Card[] OverplanOffers(Game g, Controller c, IEntity s, TaskStack k)

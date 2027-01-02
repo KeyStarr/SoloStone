@@ -103,6 +103,7 @@ namespace SabberStoneCore.Actions
             if (game.History) game.PowerHistory.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, ability.Id, "", -1, target?.Id ?? 0));
             try
             {
+                if (onBoard) OldGodRules.MarkAbilitySpent(source, ability);
                 switch (ability.Card.Id)
                 {
                     case "BE_013t1":

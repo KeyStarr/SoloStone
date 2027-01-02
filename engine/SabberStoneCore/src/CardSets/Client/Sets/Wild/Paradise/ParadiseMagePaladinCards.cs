@@ -355,16 +355,49 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
                         loc[GameTag.HEALTH] = Math.Max(1, me.BaseHealth);
                         loc[GameTag.DAMAGE] = me.Damage;
                         loc[GameTag.TAG_SCRIPT_DATA_NUM_1] = Math.Max(0, me.AttackDamage);
-                        c.BoardZone.Remove(me);
-                        PayloadRules.Retain(loc, SancAzelPayloadKey, me, PayloadPolicy.Copy);
-                        c.SetasideZone.Add(me);
-                        Generic.PlayLocation(c, g, loc, Math.Min(pos, c.BoardZone.SlotCount), automatic: true, preserveDurability: true);
-                        if (priorCooldown > 0 && loc.Zone == c.BoardZone)
+                        // Snapshot a private copy via PayloadRules.Store without marking the public attacker me as Stored,
+                        // and transfer me's live 1-turn expiry records (realized OneTurnEffects + IsOneTurnActive attachments)
+                        // onto the stored snapshot so same-turn activations keep their remaining 1-turn duration while
+                        // delayed next-turn activations (and VAC_529 location copies) never resurrect expired buffs.
+                        var liveOneTurnEffects = g.OneTurnEffects.Where(e => e.entityId == me.Id).Select(e => e.effect).ToArray();
+                        var liveOneTurnAttachments = me.AppliedEnchantments?
+                            .Where(e => e.IsOneTurnActive && e.Card.Id != "JAIL_907e02")
+                            .Select(e => (e.Card, CreatorId: e.Creator?.Id ?? 0,
+                                N1: e[GameTag.TAG_SCRIPT_DATA_NUM_1], N2: e[GameTag.TAG_SCRIPT_DATA_NUM_2]))
+                            .ToArray() ?? Array.Empty<(Card Card, int CreatorId, int N1, int N2)>();
+                        var snapshot = PayloadRules.Store(loc, SancAzelPayloadKey, me, PayloadPolicy.Copy) as Minion;
+                        if (snapshot != null)
                         {
-                            loc.IsExhausted = true;
-                            loc[GameTag.EXHAUSTED] = 1;
-                            loc[GameTag.LOCATION_ACTION_COOLDOWN] = 1;
+                            foreach (var eff in liveOneTurnEffects)
+                                g.OneTurnEffects.Add((snapshot.Id, eff));
+                            if (snapshot.AppliedEnchantments != null)
+                            {
+                                foreach (var item in liveOneTurnAttachments)
+                                {
+                                    var matchAtt = snapshot.AppliedEnchantments.FirstOrDefault(a =>
+                                        !a.IsOneTurnActive && a.Card.IsSameCardAs(item.Card)
+                                        && (a.Creator?.Id ?? 0) == item.CreatorId
+                                        && a[GameTag.TAG_SCRIPT_DATA_NUM_1] == item.N1
+                                        && a[GameTag.TAG_SCRIPT_DATA_NUM_2] == item.N2);
+                                    matchAtt?.ExpireAtEndOfTurn();
+                                }
+                            }
                         }
+                        g.OneTurnEffects.RemoveAll(e => e.entityId == me.Id);
+                        if (me.AppliedEnchantments != null)
+                            foreach (var actor in me.AppliedEnchantments) actor.FreezeForPayload();
+                        c.SetasideZone.Add(c.BoardZone.Remove(me));
+                        c.BoardZone.Add(loc, Math.Min(pos, c.BoardZone.SlotCount));
+                        bool coolingDown = priorCooldown > 0;
+                        loc.IsExhausted = coolingDown;
+                        loc[GameTag.EXHAUSTED] = coolingDown ? 1 : 0;
+                        loc[GameTag.LOCATION_ACTION_COOLDOWN] = coolingDown ? 1 : 0;
+                        if (loc.Zone == c.BoardZone)
+                        {
+                            loc.Power?.Trigger?.Activate(loc);
+                            loc.Power?.Aura?.Activate(loc);
+                        }
+                        g.DeathProcessingAndAuraUpdate();
                     })
                 }
             });
@@ -399,15 +432,26 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
                         var stored = PayloadRules.Entries(loc, SancAzelPayloadKey).OfType<Minion>().FirstOrDefault();
                         if (stored == null || stored.Zone != c.SetasideZone) return;
                         int pos = loc.ZonePosition;
-                        var back = (Minion)Generic.Copy(c, loc, stored, Zone.INVALID, preserveCapturedState: true);
-                        if (back == null) return;
-                        back[PayloadRules.Stored] = 0;
-                        back.Damage = nextDamage;
-                        back.NumAttacksThisTurn = 0;
-                        back[GameTag.TAG_SCRIPT_DATA_NUM_2] = 1; // Next location keeps cooldown from this activation
-                        c.BoardZone.Remove(loc);
-                        c.SetasideZone.Add(loc);
-                        Generic.SummonBlock(g, back, Math.Min(pos, c.BoardZone.SlotCount), loc);
+                        // Separate the Location -> Minion board replacement into its own trigger block so the
+                        // targeted VACFX_SancAzel_Location_Missile_Super spell completes before loc leaves ZonePlay.
+                        bool ownBlock = g.History;
+                        if (ownBlock)
+                            g.PowerHistory.Add(Kettle.PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, loc.Id, "", -1, 0, effectIndex: -1));
+                        try
+                        {
+                            var back = (Minion)Generic.Copy(c, loc, stored, Zone.INVALID, preserveCapturedState: true);
+                            if (back == null) return;
+                            back[PayloadRules.Stored] = 0;
+                            back.Damage = nextDamage;
+                            back.NumAttacksThisTurn = 0;
+                            back[GameTag.TAG_SCRIPT_DATA_NUM_2] = 1; // Next location keeps cooldown from this activation
+                            c.SetasideZone.Add(c.BoardZone.Remove(loc));
+                            Generic.SummonBlock(g, back, Math.Min(pos, c.BoardZone.SlotCount), loc);
+                        }
+                        finally
+                        {
+                            if (ownBlock) g.PowerHistory.Add(Kettle.PowerHistoryBuilder.BlockEnd());
+                        }
                     })
                 }
             });

@@ -28,7 +28,9 @@ public sealed class ZoneStateOracle
 
     internal static IEnumerable<string> Compare(Game game, ClientModel client, Func<int, int> wireId)
     {
-        var logicalIds = game.IdEntityDic.Values.Select(e => wireId(e.Id)).ToHashSet();
+        var logicalIds = game.IdEntityDic.Values
+            .Where(e => e is not SabberStoneCore.Model.Entities.Enchantment)
+            .Select(e => wireId(e.Id)).ToHashSet();
         foreach (var owner in new[] { game.Player1, game.Player2 })
         foreach (var zone in new[] { Zone.DECK, Zone.HAND, Zone.SETASIDE })
         {

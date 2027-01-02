@@ -144,6 +144,7 @@ public sealed class NativeMatch
         (GameTag)1077, // CASTS_WHEN_DRAWN: TooltipPanelManager reads the Casts When Drawn keyword.
         (GameTag)4706, // Exported either-side placement companion flag.
         (GameTag)4717, // Hero spell 330: Godfrey's persistent deck portal.
+        (GameTag)3808, // Hero spell 282: Kil'jaeden's persistent Demon portal deck.
         (GameTag)4398, // PLAYER_DEATHRATTLE: hero tag holding the entity id of the card PlayerDeathrattle shows beside the hero skull.
         (GameTag)3128, // SUMMONED_WHEN_DRAWN: exported Tortollan Ninja keyword.
         GameTag.DISPLAY_CARD_ON_MOUSEOVER, // Card and DisplayCardsInToolip show related cards.
@@ -4570,6 +4571,7 @@ public sealed class NativeMatch
 #endif
 #if ENGINE_SOURCE
         AppendHeraldDefinitions(packet);
+        AppendStarshipDefinitions(packet);
         AppendDecisionHandTarget(packet);
 #endif
 #if ENGINE_SOURCE
@@ -4969,6 +4971,10 @@ public sealed class NativeMatch
         if (!entity.NativeTags.ContainsKey(tag) && HandBurnTag(entity.Card, tag, entity.Zone?.Type ?? (EngineZone)entity[GameTag.ZONE],
             entity[GameTag.TAG_SCRIPT_DATA_NUM_2]) is int burn) return burn;
         if (entity.Card.Id == "JAIL_EVENT_100t" && tag == GameTag.MODULAR_ENTITY_PART_1) return 0;
+        if ((int)tag == 3808 && entity is SabberStoneCore.Model.Entities.Hero portalHero)
+            return portalHero.Game.State != State.COMPLETE
+                && portalHero.Controller?.Hero == portalHero
+                && portalHero.Controller.AppliedEnchantments?.Any(e => e.Card.Id == "GDB_145e") == true ? 1 : 0;
 #endif
         // Elusive is an alias: Silence and targeting auras never write tag 1211.
         if ((int)tag == 1211 && entity is Character character)
@@ -5396,6 +5402,154 @@ public sealed class NativeMatch
                     Entity = id, Tag = (int)stat.Item1, Value = stat.Item2, ChangeDef = true } }));
             heraldDefinitions[id] = wanted;
         }
+    }
+
+    private static List<NativeTag> StarshipInitialDefTags(IDictionary<GameTag, int> tags) => new List<NativeTag>
+    {
+        new NativeTag { Name = (int)GameTag.COST, Value = TagValue(tags, GameTag.COST) },
+        new NativeTag { Name = (int)GameTag.ATK, Value = TagValue(tags, GameTag.ATK) },
+        new NativeTag { Name = (int)GameTag.HEALTH, Value = TagValue(tags, GameTag.HEALTH) },
+        new NativeTag { Name = (int)GameTag.HIDE_COST, Value = 0 },
+        new NativeTag { Name = 3471, Value = 0 },
+        new NativeTag { Name = 3472, Value = 0 },
+        new NativeTag { Name = (int)GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD,
+            Value = TagValue(tags, SabberStoneCore.Actions.StarshipRules.LaunchpadTag) != 0 ? 1 : 0 },
+    };
+
+    // BigCard.SetupActor binds board Starships to entity.GetEntityDef() (overwriting entity-level ignoreHideStats),
+    // and DBF Starship tokens carry 0/0/0 with HIDE_COST=1, 3471=1, 3472=1. Keep each visible Starship's dynamic
+    // EntityDef synchronized with its assembled stats, cleared hide-number flags, and launchpad hover override (#970).
+    private readonly Dictionary<int, (int Atk, int Health, int Cost, int HideCost, int HideHealth, int HideAttack, int IgnoreHideBigCard)> starshipDefinitions
+        = new Dictionary<int, (int Atk, int Health, int Cost, int HideCost, int HideHealth, int HideAttack, int IgnoreHideBigCard)>();
+    private readonly Dictionary<int, (int Revision, int Launchpad)> starshipObservedState
+        = new Dictionary<int, (int Revision, int Launchpad)>();
+
+    private void AppendStarshipDefinitions(NativePowerHistory packet)
+    {
+        var anchors = new Dictionary<int, int>();
+        var candidateIds = new HashSet<int>();
+        int resetRunEnd = 0;
+        for (int i = 0; i < packet.List.Count; i++)
+        {
+            var row = packet.List[i];
+            if (row.HasCreateGame || row.HasResetGame)
+            {
+                starshipDefinitions.Clear();
+                starshipObservedState.Clear();
+                anchors.Clear();
+                candidateIds.Clear();
+                resetRunEnd = i + 1;
+                while (resetRunEnd < packet.List.Count && packet.List[resetRunEnd].HasFullEntity) resetRunEnd++;
+                continue;
+            }
+            if (row.HasHideEntity)
+            {
+                starshipDefinitions.Remove(row.HideEntity.Entity);
+                starshipObservedState.Remove(row.HideEntity.Entity);
+                candidateIds.Remove(row.HideEntity.Entity);
+                continue;
+            }
+            if (row.HasTagChange)
+            {
+                int changedId = row.TagChange.Entity;
+                if (starshipDefinitions.ContainsKey(changedId))
+                    candidateIds.Add(changedId);
+                continue;
+            }
+            var identity = row.HasFullEntity ? row.FullEntity : row.HasShowEntity ? row.ShowEntity : row.HasChangeEntity ? row.ChangeEntity : null;
+            if (identity == null) continue;
+            anchors[identity.Entity] = i + 1;
+            var card = LookupCard(identity.Name);
+            if (card == null || !SabberStoneCore.Actions.StarshipRules.IsStarshipCard(card))
+            {
+                starshipDefinitions.Remove(identity.Entity);
+                starshipObservedState.Remove(identity.Entity);
+                candidateIds.Remove(identity.Entity);
+                continue;
+            }
+            int DefOrCard(int tagName, int fallback) => identity.DefTags.FirstOrDefault(t => t.Name == tagName)?.Value ?? fallback;
+            starshipDefinitions[identity.Entity] = (
+                DefOrCard((int)GameTag.ATK, card.ATK),
+                DefOrCard((int)GameTag.HEALTH, card.Health),
+                DefOrCard((int)GameTag.COST, card.Cost),
+                DefOrCard((int)GameTag.HIDE_COST, card[GameTag.HIDE_COST]),
+                DefOrCard(3471, card[(GameTag)3471]),
+                DefOrCard(3472, card[(GameTag)3472]),
+                DefOrCard((int)GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD, card[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD]));
+            starshipObservedState.Remove(identity.Entity);
+            candidateIds.Add(identity.Entity);
+        }
+
+        // Also check already-tracked visible Starships whose assembly revision or launchpad state changed without an identity/tag row.
+        foreach (int trackedId in starshipDefinitions.Keys)
+        {
+            if (candidateIds.Contains(trackedId) || !Game.IdEntityDic.TryGetValue(trackedId, out var trackedEntity)) continue;
+            var state = (SabberStoneCore.Actions.StarshipRules.AssemblyRevision(trackedEntity),
+                trackedEntity[SabberStoneCore.Actions.StarshipRules.LaunchpadTag] != 0 ? 1 : 0);
+            if (!starshipObservedState.TryGetValue(trackedId, out var prevState) || prevState != state)
+                candidateIds.Add(trackedId);
+        }
+        if (candidateIds.Count == 0) return;
+
+        var insertions = new List<(int At, int Order, List<PowerHistoryData> Rows)>();
+        int order = 0;
+        foreach (int id in candidateIds.OrderBy(value => value))
+        {
+            if (!revealedEntities.Contains(id) || !Game.IdEntityDic.TryGetValue(id, out var entity)
+                || !SabberStoneCore.Actions.StarshipRules.IsStarshipCard(entity.Card)
+                || !clientTransportCards.TryGetValue(id, out string shown) || shown != entity.Card.Id || IsHiddenFromHuman(id, null)) continue;
+            var assembled = SabberStoneCore.Actions.StarshipRules.AssembledDefinitionStats(entity);
+            int ignoreBigCard = entity[SabberStoneCore.Actions.StarshipRules.LaunchpadTag] != 0 ? 1 : 0;
+            starshipObservedState[id] = (SabberStoneCore.Actions.StarshipRules.AssemblyRevision(entity), ignoreBigCard);
+            (int Atk, int Health, int Cost, int HideCost, int HideHealth, int HideAttack, int IgnoreHideBigCard) wanted = (
+                assembled.Atk, assembled.Health, assembled.Cost, 0, 0, 0, ignoreBigCard);
+            (int Atk, int Health, int Cost, int HideCost, int HideHealth, int HideAttack, int IgnoreHideBigCard) held =
+                starshipDefinitions.TryGetValue(id, out var known) ? known : (
+                    entity.Card.ATK, entity.Card.Health, entity.Card.Cost,
+                    entity.Card[GameTag.HIDE_COST], entity.Card[(GameTag)3471], entity.Card[(GameTag)3472],
+                    entity.Card[GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD]);
+            if (held == wanted) continue;
+
+            int at = anchors.TryGetValue(id, out int anchor) ? anchor : 0;
+            if (resetRunEnd > 0 && at > 0 && at <= resetRunEnd) at = resetRunEnd;
+            int lastRelevant = -1;
+            for (int i = at; i < packet.List.Count; i++)
+                if (packet.List[i].HasTagChange && packet.List[i].TagChange.Entity == id
+                    && (packet.List[i].TagChange.Tag == (int)GameTag.ATK
+                        || packet.List[i].TagChange.Tag == (int)GameTag.HEALTH
+                        || packet.List[i].TagChange.Tag == (int)GameTag.COST
+                        || packet.List[i].TagChange.Tag == (int)SabberStoneCore.Actions.StarshipRules.LaunchpadTag
+                        || packet.List[i].TagChange.Tag == (int)GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD))
+                    lastRelevant = i;
+            if (lastRelevant >= 0)
+            {
+                at = lastRelevant + 1;
+                while (at < packet.List.Count && packet.List[at].HasTagChange && packet.List[at].TagChange.Entity == id) at++;
+            }
+            else if (!anchors.ContainsKey(id))
+            {
+                at = packet.List.Count;
+                while (at > 0 && packet.List[at - 1].HasPowerEnd) at--;
+            }
+
+            var diffs = new List<(int Tag, int Value)>();
+            if (held.Cost != wanted.Cost) diffs.Add(((int)GameTag.COST, wanted.Cost));
+            if (held.Atk != wanted.Atk) diffs.Add(((int)GameTag.ATK, wanted.Atk));
+            if (held.Health != wanted.Health) diffs.Add(((int)GameTag.HEALTH, wanted.Health));
+            if (held.HideCost != wanted.HideCost) diffs.Add(((int)GameTag.HIDE_COST, wanted.HideCost));
+            if (held.HideHealth != wanted.HideHealth) diffs.Add((3471, wanted.HideHealth));
+            if (held.HideAttack != wanted.HideAttack) diffs.Add((3472, wanted.HideAttack));
+            if (held.IgnoreHideBigCard != wanted.IgnoreHideBigCard) diffs.Add(((int)GameTag.IGNORE_HIDE_STATS_FOR_BIG_CARD, wanted.IgnoreHideBigCard));
+
+            insertions.Add((at, order++, diffs.Select(d =>
+                new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
+                    Entity = id, Tag = d.Tag, Value = d.Value, ChangeDef = true } }).ToList()));
+            starshipDefinitions[id] = wanted;
+        }
+
+        // Apply insertions in descending index order so no InsertRange shifts an earlier Starship anchor before its FULL_ENTITY.
+        foreach (var ins in insertions.OrderByDescending(x => x.At).ThenByDescending(x => x.Order))
+            packet.List.InsertRange(ins.At, ins.Rows);
     }
 #endif
 
@@ -6714,7 +6868,18 @@ public sealed class NativeMatch
         var previous = clientTransportTags.ToDictionary(pair => pair.Key, pair => new Dictionary<int, int>(pair.Value));
         var cards = new Dictionary<int, string>(clientTransportCards);
         if (!reset.SourceIsRewind)
+        {
             rewindAnonymousEntities = new HashSet<int>();
+#if ENGINE_SOURCE
+            // PowerHistoryBuilder.SnapshotTags filters internal range 31140..31143; restore ReplacedHiddenZone onto
+            // live non-Rewind reset snapshots (hot-seat / scenario resets) so IsHiddenFromHuman keeps retired decks private.
+            foreach (var full in fulls)
+                if (Game.IdEntityDic.TryGetValue(full.Entity.Id, out var live)
+                    && live[SabberStoneCore.Actions.CardStateBoundary.ReplacedHiddenZone] != 0)
+                    full.Entity.Tags[SabberStoneCore.Actions.CardStateBoundary.ReplacedHiddenZone] =
+                        live[SabberStoneCore.Actions.CardStateBoundary.ReplacedHiddenZone];
+#endif
+        }
         else if (rewindAnonymousEntities == null)
             rewindAnonymousEntities = new HashSet<int>(cards.Where(pair => string.IsNullOrEmpty(pair.Value)).Select(pair => pair.Key));
         // An opposing card the client holds burned stays in GRAVEYARD for good. When the restored state needs it elsewhere (burned
@@ -6741,6 +6906,12 @@ public sealed class NativeMatch
         substitutedTargetSource = 0;
         leylineTextEntities.Clear();
         premiumBlocks.Clear();
+#if ENGINE_SOURCE
+        starshipDefinitions.Clear();
+        starshipObservedState.Clear();
+        openDarkGiftPlaySource = 0;
+        pendingSweetDreamsHides.Clear();
+#endif
         if (reset.SourceIsRewind)
         {
             foreach (int id in temporaryHandOrigins.Keys.Where(id => id > max).ToArray()) temporaryHandOrigins.Remove(id);
@@ -6827,11 +6998,24 @@ public sealed class NativeMatch
         restored[resetPacket.ResetGame.CreateGame.GameEntity.Id] = resetPacket.ResetGame.CreateGame.GameEntity.Tags.ToDictionary(tag => tag.Name, tag => tag.Value);
         foreach (var player in resetPacket.ResetGame.CreateGame.Players)
             restored[player.Entity.Id] = player.Entity.Tags.ToDictionary(tag => tag.Name, tag => tag.Value);
+        var portalHeroIds = new HashSet<int>();
+        if (TagValue(reset.CreateGame.Game.Tags, GameTag.STATE) != (int)State.COMPLETE)
+        {
+            foreach (var player in reset.CreateGame.Players)
+            {
+                int heroId = TagValue(player.PowerEntity.Tags, GameTag.HERO_ENTITY);
+                if (heroId != 0 && resetEntities.Values.Any(e => e.Name == "GDB_145e"
+                    && TagValue(e.Tags, GameTag.ATTACHED) == player.PowerEntity.Id
+                    && TagValue(e.Tags, GameTag.ZONE) == (int)EngineZone.PLAY))
+                    portalHeroIds.Add(heroId);
+            }
+        }
         var snapshots = new List<PegasusGame.PowerHistoryEntity>();
         foreach (var full in fulls)
         {
             var entity = new EngineHistoryEntity { Id = full.Entity.Id, Name = full.Entity.Name,
                 Tags = new Dictionary<GameTag, int>(full.Entity.Tags) };
+            if (portalHeroIds.Contains(entity.Id)) entity.Tags[(GameTag)3808] = 1;
             if (reset.SourceIsRewind && rewindHighlights?.Contains(entity.Id) == true) entity.Tags[GameTag.POWERED_UP] = 1;
             var native = ToNativeHistoryEntity(entity, resetEntities: resetEntities);
             // Reset snapshots (seat swap, Rewind, or scenario) rebuild the game for the current viewer; FULL_ENTITY merges, so send explicit zeroes too.
@@ -7733,6 +7917,7 @@ public sealed class NativeMatch
             predictedHeroPowerExhaust = 0;
             EnsureHeroPowerPredictionSettled(packet, wireId);
         }
+        NormalizeDarkGiftPlayHistory(packet);
         // PowerProcessor.BuildTaskList: END as a packet's last row falls out of its switch, enqueues the list twice and
         // replays the prefab. Blocks stay open across choices, so any recipe can reach this; zero SLUSH_TIME is inert.
         if (packet.List.Count > 0 && packet.List[packet.List.Count - 1].HasSubSpellEnd)
@@ -7747,6 +7932,361 @@ public sealed class NativeMatch
     }
 
 #if ENGINE_SOURCE
+    private const GameTag EngineDecisionSourceTag = (GameTag)31001;
+    private int openDarkGiftPlaySource;
+    private readonly List<(int EntityId, List<PowerHistoryData> HideRows)> pendingSweetDreamsHides
+        = new List<(int EntityId, List<PowerHistoryData> HideRows)>();
+
+    private int PendingDarkGiftDecisionPlaySource()
+    {
+        if (Game == null) return 0;
+        foreach (var c in new[] { Game.Player1, Game.Player2 })
+        {
+            int decisionSource = c[EngineDecisionSourceTag];
+            if (decisionSource == 0) continue;
+            if (c.Choice != null && Game.IdEntityDic.TryGetValue(c.Choice.SourceId, out var choiceSrc)
+                && choiceSrc.Card.Id == "EDR_102t")
+                return decisionSource;
+            if (openDarkGiftPlaySource != 0 && openDarkGiftPlaySource == decisionSource)
+                return openDarkGiftPlaySource;
+        }
+        return 0;
+    }
+
+    // #984: Keep a Dark Gift DecisionBattlecry PLAY block (Xavius EDR_856 and siblings) open across its choice(s) so the
+    // resumed POWER's SHOW_ENTITY(HAND) populates the minion's single PLAY history tile. When a Sweet Dreams relocation
+    // TRIGGER is the final hand/deck action before BLOCK_END(PLAY), hoist the whole TRIGGER after BLOCK_END(PLAY); when
+    // dependent hand/deck mutations follow in the same step (e.g. FIR_924 Shadowflame Stalker copying into a 9-card hand)
+    // or repeated Battlecries continue into another choice packet (e.g. Brann + Xavius), keep the TRIGGER's ZONE=DECK move
+    // in place (preserving hand slot capacity and deck order) and defer only the friendly HIDE_ENTITY rows until PLAY closes
+    // (or until an earlier deck shuffle / re-reveal of that entity).
+    private void NormalizeDarkGiftPlayHistory(NativePowerHistory packet)
+    {
+        var list = packet.List;
+        if (list.Any(r => r.HasCreateGame || r.HasResetGame))
+        {
+            openDarkGiftPlaySource = 0;
+            pendingSweetDreamsHides.Clear();
+        }
+
+        int pendingPlay = PendingDarkGiftDecisionPlaySource();
+        bool wasContinuingOpenPlay = openDarkGiftPlaySource != 0;
+        if (openDarkGiftPlaySource == 0 && pendingPlay != 0)
+        {
+            int depth = 0, playStart = -1, playEnd = -1;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].HasPowerStart)
+                {
+                    if (depth == 0 && list[i].PowerStart.Type == HistoryBlock.Type.PLAY
+                        && list[i].PowerStart.Source == pendingPlay)
+                    {
+                        playStart = i;
+                        playEnd = -1;
+                    }
+                    depth++;
+                }
+                else if (list[i].HasPowerEnd)
+                {
+                    depth--;
+                    if (depth == 0 && playStart >= 0 && playEnd < 0)
+                        playEnd = i;
+                }
+            }
+            if (playStart >= 0 && playEnd >= 0
+                && !list.Skip(playEnd + 1).Any(r => r.HasPowerStart || r.HasPowerEnd))
+            {
+                list.RemoveAt(playEnd);
+                openDarkGiftPlaySource = pendingPlay;
+            }
+        }
+        else if (openDarkGiftPlaySource != 0 && pendingPlay == 0)
+        {
+            list.Add(new PowerHistoryData { PowerEnd = new PowerHistoryEnd() });
+            openDarkGiftPlaySource = 0;
+        }
+
+        HoistSweetDreamsAfterPlayEnd(list, wasContinuingOpenPlay, openDarkGiftPlaySource != 0);
+    }
+
+    private bool RowReferencesSweetDreamsEntity(PowerHistoryData row, int entityId)
+    {
+        if (HistoryEntity(row) == entityId) return true;
+        if (row.HasMetaData && row.MetaData.Info.Contains(entityId)) return true;
+        if (row.HasSubSpellStart && (row.SubSpellStart.SourceEntityId == entityId
+            || row.SubSpellStart.TargetEntityIds.Contains(entityId))) return true;
+        return false;
+    }
+
+    private static bool RowRevealsOrMovesPendingDeckEntity(PowerHistoryData row, int entityId)
+    {
+        var snap = row.FullEntity ?? row.ShowEntity ?? row.ChangeEntity;
+        if (snap != null && snap.Entity == entityId) return true;
+        if (row.HasTagChange && row.TagChange.Entity == entityId
+            && row.TagChange.Tag == (int)GameTag.ZONE && row.TagChange.Value != (int)EngineZone.DECK)
+            return true;
+        return false;
+    }
+
+    private bool RowMutatesHandOrDeck(PowerHistoryData row)
+    {
+        var snap = row.FullEntity ?? row.ShowEntity ?? row.ChangeEntity;
+        if (snap != null)
+            return snap.Tags.Any(t => t.Name == (int)GameTag.ZONE
+                && (t.Value == (int)EngineZone.HAND || t.Value == (int)EngineZone.DECK));
+        if (row.HasHideEntity)
+            return row.HideEntity.Zone == (int)EngineZone.HAND || row.HideEntity.Zone == (int)EngineZone.DECK;
+        if (!row.HasTagChange) return false;
+        int tag = row.TagChange.Tag, val = row.TagChange.Value;
+        if (tag == (int)GameTag.ZONE_POSITION) return true;
+        if (tag == (int)GameTag.ZONE)
+        {
+            if (val == (int)EngineZone.HAND || val == (int)EngineZone.DECK) return true;
+            return wireEntities.TryGetValue(row.TagChange.Entity, out var w)
+                && (w.Zone == (int)EngineZone.HAND || w.Zone == (int)EngineZone.DECK);
+        }
+        if (tag == (int)GameTag.CONTROLLER)
+            return wireEntities.TryGetValue(row.TagChange.Entity, out var wc)
+                && (wc.Zone == (int)EngineZone.HAND || wc.Zone == (int)EngineZone.DECK);
+        return false;
+    }
+
+    private int FlushPendingSweetDreamsHidesBeforeRow(List<PowerHistoryData> list, int rowIndex)
+    {
+        if (pendingSweetDreamsHides.Count == 0) return 0;
+        var row = list[rowIndex];
+        if (row.HasShuffleDeck)
+        {
+            var all = pendingSweetDreamsHides.SelectMany(p => p.HideRows).ToList();
+            pendingSweetDreamsHides.Clear();
+            list.InsertRange(rowIndex, all);
+            return all.Count;
+        }
+        int inserted = 0;
+        for (int p = 0; p < pendingSweetDreamsHides.Count; p++)
+        {
+            if (!RowRevealsOrMovesPendingDeckEntity(row, pendingSweetDreamsHides[p].EntityId)) continue;
+            var hides = pendingSweetDreamsHides[p].HideRows;
+            pendingSweetDreamsHides.RemoveAt(p--);
+            list.InsertRange(rowIndex + inserted, hides);
+            inserted += hides.Count;
+        }
+        return inserted;
+    }
+
+    private void HoistSweetDreamsAfterPlayEnd(List<PowerHistoryData> list, bool wasContinuingOpenPlay, bool isStillOpenPlay)
+    {
+        // Locate the active PLAY interior [scanStart .. scanEnd) and optional closing top-level PLAY PowerEnd (playEnd >= 0).
+        int depth = 0, currentTopPlay = -1, playStart = -1, playEnd = -1;
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].HasPowerStart)
+            {
+                if (depth == 0 && list[i].PowerStart.Type == HistoryBlock.Type.PLAY)
+                {
+                    currentTopPlay = i;
+                    playStart = i;
+                }
+                depth++;
+            }
+            else if (list[i].HasPowerEnd)
+            {
+                depth--;
+                if (depth == 0 && currentTopPlay >= 0)
+                {
+                    playEnd = i;
+                    currentTopPlay = -1;
+                }
+                else if (depth == -1)
+                {
+                    playStart = -1;
+                    playEnd = i;
+                    depth = 0;
+                }
+            }
+        }
+
+        int scanStart, scanEnd;
+        bool hasClosingPlayEnd = playEnd >= 0;
+        if (hasClosingPlayEnd)
+        {
+            scanStart = playStart >= 0 ? playStart + 1 : 0;
+            scanEnd = playEnd;
+        }
+        else if (wasContinuingOpenPlay || isStillOpenPlay)
+        {
+            scanStart = playStart >= 0 ? playStart + 1 : 0;
+            scanEnd = list.Count;
+        }
+        else
+        {
+            return;
+        }
+
+        // Flush any cross-packet pending Sweet Dreams hides before a deck shuffle or re-reveal of the same entity.
+        if (pendingSweetDreamsHides.Count > 0)
+        {
+            for (int i = scanStart; i < scanEnd; i++)
+            {
+                int added = FlushPendingSweetDreamsHidesBeforeRow(list, i);
+                if (added > 0)
+                {
+                    i += added;
+                    scanEnd += added;
+                    if (hasClosingPlayEnd) playEnd += added;
+                }
+            }
+        }
+
+        // Scan inside the PLAY scope for Sweet Dreams relocation TRIGGER blocks:
+        // TRIGGER (EffectIndex == -1, Source == Player1/Player2) moving one entity to DECK and hiding it in DECK.
+        var triggers = new List<(int Start, int End, int HideIdx, int RelocatedId)>();
+        for (int i = scanStart; i < scanEnd; i++)
+        {
+            if (!list[i].HasPowerStart) continue;
+            var ps = list[i].PowerStart;
+            if (ps.Type != HistoryBlock.Type.TRIGGER || !ps.HasEffectIndex || ps.EffectIndex != -1
+                || (ps.Source != Game.Player1.Id && ps.Source != Game.Player2.Id))
+                continue;
+
+            int subDepth = 1, end = -1, movedDeck = 0, hiddenDeck = 0, hideIdx = -1;
+            bool nestedBlocks = false;
+            for (int j = i + 1; j < scanEnd; j++)
+            {
+                if (list[j].HasPowerStart) { nestedBlocks = true; subDepth++; }
+                else if (list[j].HasPowerEnd)
+                {
+                    subDepth--;
+                    if (subDepth == 0) { end = j; break; }
+                }
+                else if (list[j].HasTagChange && list[j].TagChange.Tag == (int)GameTag.ZONE
+                    && list[j].TagChange.Value == (int)EngineZone.DECK)
+                {
+                    movedDeck = movedDeck == 0 || movedDeck == list[j].TagChange.Entity ? list[j].TagChange.Entity : -1;
+                }
+                else if (list[j].HasHideEntity && list[j].HideEntity.Zone == (int)EngineZone.DECK)
+                {
+                    hiddenDeck = hiddenDeck == 0 || hiddenDeck == list[j].HideEntity.Entity ? list[j].HideEntity.Entity : -1;
+                    hideIdx = j;
+                }
+            }
+            if (!nestedBlocks && end > i && movedDeck > 0 && movedDeck == hiddenDeck && hideIdx > i && end - i > 2)
+            {
+                triggers.Add((i, end, hideIdx, movedDeck));
+                i = end;
+            }
+        }
+
+        List<PowerHistoryData> wholeBlockHoistedAfterPlayEnd = null;
+        for (int t = 0; t < triggers.Count; t++)
+        {
+            var (triggerStart, triggerEnd, hideIdx, relocatedId) = triggers[t];
+            int nextBoundary = t + 1 < triggers.Count ? triggers[t + 1].Start : scanEnd;
+
+            // Collect trailing HIDE_ENTITY rows for gift enchantments attached to relocatedId before any later touch of relocatedId.
+            var attachmentHides = new List<int>();
+            for (int i = triggerEnd + 1; i < nextBoundary; i++)
+            {
+                var row = list[i];
+                if (RowReferencesSweetDreamsEntity(row, relocatedId)) break;
+                if (row.HasHideEntity && Game.IdEntityDic.TryGetValue(row.HideEntity.Entity, out var hiddenEnt)
+                    && hiddenEnt is SabberStoneCore.Model.Entities.Enchantment ench
+                    && ench.Target?.Id == relocatedId)
+                    attachmentHides.Add(i);
+            }
+            var attachmentHideSet = new HashSet<int>(attachmentHides);
+
+            bool canHoistWholeTrigger = hasClosingPlayEnd && t == triggers.Count - 1;
+            if (canHoistWholeTrigger)
+            {
+                for (int i = triggerEnd + 1; i < scanEnd; i++)
+                {
+                    if (attachmentHideSet.Contains(i)) continue;
+                    var row = list[i];
+                    if (row.HasPowerEnd) continue;
+                    if (row.HasShuffleDeck || RowReferencesSweetDreamsEntity(row, relocatedId) || RowMutatesHandOrDeck(row))
+                    {
+                        canHoistWholeTrigger = false;
+                        break;
+                    }
+                }
+            }
+
+            if (canHoistWholeTrigger)
+            {
+                wholeBlockHoistedAfterPlayEnd = new List<PowerHistoryData>();
+                for (int i = triggerStart; i <= triggerEnd; i++) wholeBlockHoistedAfterPlayEnd.Add(list[i]);
+                foreach (int idx in attachmentHides) wholeBlockHoistedAfterPlayEnd.Add(list[idx]);
+
+                for (int k = attachmentHides.Count - 1; k >= 0; k--)
+                    list.RemoveAt(attachmentHides[k]);
+                int removedTriggerCount = triggerEnd - triggerStart + 1;
+                list.RemoveRange(triggerStart, removedTriggerCount);
+                int totalRemoved = removedTriggerCount + attachmentHides.Count;
+                scanEnd -= totalRemoved;
+                playEnd -= totalRemoved;
+                break;
+            }
+
+            // Keep TRIGGER(ZONE=DECK) in place so dependent hand copies (FIR_924 on a 9-card hand) and repeated Battlecries
+            // (Brann + Xavius) see exact hand slot occupancy and deck ordering. Defer only friendly HIDE_ENTITY rows until PLAY closes.
+            bool revealedToHuman = Game.IdEntityDic.TryGetValue(relocatedId, out var relEnt)
+                && relEnt.Controller?.PlayerId == HumanPlayerId;
+            if (!revealedToHuman) continue;
+
+            var deferredHides = new List<PowerHistoryData> { list[hideIdx] };
+            foreach (int idx in attachmentHides) deferredHides.Add(list[idx]);
+
+            for (int k = attachmentHides.Count - 1; k >= 0; k--)
+                list.RemoveAt(attachmentHides[k]);
+            list.RemoveAt(hideIdx);
+
+            int removedCount = 1 + attachmentHides.Count;
+            scanEnd -= removedCount;
+            if (hasClosingPlayEnd) playEnd -= removedCount;
+            for (int u = t + 1; u < triggers.Count; u++)
+            {
+                var next = triggers[u];
+                triggers[u] = (next.Start - removedCount, next.End - removedCount, next.HideIdx - removedCount, next.RelocatedId);
+            }
+
+            pendingSweetDreamsHides.Add((relocatedId, deferredHides));
+
+            // Check any remaining rows before the next trigger / scanEnd for an immediate shuffle or re-reveal of relocatedId.
+            int checkLimit = t + 1 < triggers.Count ? triggers[t + 1].Start : scanEnd;
+            for (int i = triggerEnd; i < checkLimit && pendingSweetDreamsHides.Count > 0; i++)
+            {
+                int added = FlushPendingSweetDreamsHidesBeforeRow(list, i);
+                if (added > 0)
+                {
+                    i += added;
+                    checkLimit += added;
+                    scanEnd += added;
+                    if (hasClosingPlayEnd) playEnd += added;
+                    for (int u = t + 1; u < triggers.Count; u++)
+                    {
+                        var next = triggers[u];
+                        triggers[u] = (next.Start + added, next.End + added, next.HideIdx + added, next.RelocatedId);
+                    }
+                }
+            }
+        }
+
+        if (hasClosingPlayEnd)
+        {
+            int insertAt = playEnd + 1;
+            if (pendingSweetDreamsHides.Count > 0)
+            {
+                var hides = pendingSweetDreamsHides.SelectMany(p => p.HideRows).ToList();
+                pendingSweetDreamsHides.Clear();
+                list.InsertRange(insertAt, hides);
+                insertAt += hides.Count;
+            }
+            if (wholeBlockHoistedAfterPlayEnd != null)
+                list.InsertRange(insertAt, wholeBlockHoistedAfterPlayEnd);
+        }
+    }
+
     private readonly Dictionary<int, int> wireDivineShield = new Dictionary<int, int>();
 
     // Ensure empowered shield capacity (DIVINE_SHIELD=3) reaches the wire before any Toreth crack/break tag
@@ -8992,6 +9532,8 @@ public sealed class NativeMatch
                     new NativeTag { Name = (int)GameTag.HIDE_COST, Value = 0 },
                     new NativeTag { Name = 3471, Value = 0 },
                     new NativeTag { Name = 3472, Value = 0 } }
+                : !hidden && raceDefinition != null && SabberStoneCore.Actions.StarshipRules.IsStarshipCard(raceDefinition)
+                ? StarshipInitialDefTags(entity.Tags)
                 // A guess shows the printed cost of each printing. The client may have a different
                 // baseline for legacy cards, which would otherwise color an unmodified offer red or green.
                 : handGuessOffer

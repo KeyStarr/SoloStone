@@ -497,20 +497,129 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
             c != null && card != null && card.Class != CardClass.NEUTRAL && card.Class != CardClass.INVALID
             && !CardClassRules.IsAllowedInDeck(card, c.HeroClass);
 
+        private sealed class ParadiseHistoryCache
+        {
+            internal int CastFactCount;
+            internal uint P1SchoolMask, P2SchoolMask;
+            internal int DamageFactCount, DamageTurn = -1;
+            internal int P1TurnHeroDamage, P2TurnHeroDamage;
+            internal readonly Dictionary<int, (long EntrySeq, int FactCount, int BoundedSpells)> TidepoolByEntity
+                = new Dictionary<int, (long, int, int)>();
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<HistoryFacts, ParadiseHistoryCache> HistoryCache
+            = new System.Runtime.CompilerServices.ConditionalWeakTable<HistoryFacts, ParadiseHistoryCache>();
+
+        private static int PopCount(uint mask)
+        {
+            int count = 0;
+            while (mask != 0) { mask &= mask - 1; count++; }
+            return count;
+        }
+
+        private static HistoryFact FactAt(HistoryFacts facts, int index)
+        {
+            int chunkIdx = index >> 6;
+            int offset = index & 63;
+            return chunkIdx < facts.PublishedChunks.Count ? facts.PublishedChunks[chunkIdx][offset] : facts.TailChunk[offset];
+        }
+
+        private static uint CachedSchoolMask(Controller c)
+        {
+            var facts = c.Game.HistoryFacts;
+            var cache = HistoryCache.GetOrCreateValue(facts);
+            int total = (facts.PublishedChunks.Count << 6) + facts.TailCount;
+            for (int i = cache.CastFactCount; i < total; i++)
+            {
+                if (FactAt(facts, i) is SpellCastFact f && f.SpellSchool > 0 && f.SpellSchool < 32)
+                {
+                    if (f.ControllerId == c.Game.Player1.Id) cache.P1SchoolMask |= 1u << f.SpellSchool;
+                    else if (f.ControllerId == c.Game.Player2.Id) cache.P2SchoolMask |= 1u << f.SpellSchool;
+                }
+            }
+            cache.CastFactCount = total;
+            return c.Id == c.Game.Player1.Id ? cache.P1SchoolMask : cache.P2SchoolMask;
+        }
+
+        internal static int SpellSchoolsCastCount(Controller c) => c == null ? 0 : PopCount(CachedSchoolMask(c));
+
         internal static HashSet<int> SpellSchoolsCast(Controller c)
         {
             var set = new HashSet<int>();
-            foreach (var f in c.Game.HistoryFacts.Query.Casts())
-                if (f.ControllerId == c.Id && f.SpellSchool > 0) set.Add(f.SpellSchool);
+            uint mask = CachedSchoolMask(c);
+            for (int school = 1; mask != 0 && school < 32; school++)
+            {
+                uint bit = 1u << school;
+                if ((mask & bit) != 0) { set.Add(school); mask &= ~bit; }
+            }
             return set;
         }
 
         internal static int HeroDamageThisTurn(Controller c)
         {
-            var q = c.Game.HistoryFacts.Query;
-            return q.Damage(q.ThisTurn)
-                .Where(f => f.VictimType == CardType.HERO && f.VictimControllerId == c.Id)
-                .Sum(f => f.Amount);
+            var facts = c.Game.HistoryFacts;
+            var cache = HistoryCache.GetOrCreateValue(facts);
+            int turn = facts.CurrentTurn;
+            int total = (facts.PublishedChunks.Count << 6) + facts.TailCount;
+            if (cache.DamageTurn != turn)
+            {
+                cache.DamageTurn = turn;
+                cache.P1TurnHeroDamage = 0;
+                cache.P2TurnHeroDamage = 0;
+                // Rewind backwards only across the current turn's tail/chunks once on turn transition.
+                int start = total;
+                while (start > 0 && FactAt(facts, start - 1).Turn == turn) start--;
+                cache.DamageFactCount = start;
+            }
+            for (int i = cache.DamageFactCount; i < total; i++)
+            {
+                if (FactAt(facts, i) is DamageResolvedHistoryFact d && d.Turn == turn && d.VictimType == CardType.HERO && d.Amount > 0)
+                {
+                    if (d.VictimControllerId == c.Game.Player1.Id) cache.P1TurnHeroDamage += d.Amount;
+                    else if (d.VictimControllerId == c.Game.Player2.Id) cache.P2TurnHeroDamage += d.Amount;
+                }
+            }
+            cache.DamageFactCount = total;
+            return c.Id == c.Game.Player1.Id ? cache.P1TurnHeroDamage : cache.P2TurnHeroDamage;
+        }
+
+        internal static int BoundedHeldPlayerSpellsCount(IPlayable pupil, int cap = 3)
+        {
+            if (pupil?.Controller == null) return 0;
+            var facts = pupil.Game.HistoryFacts;
+            var q = facts.Query;
+            var res = q.Residences(pupil.Id, Zone.HAND).LastOrDefault();
+            if (res.EntrySequence == 0) return 0;
+            var cache = HistoryCache.GetOrCreateValue(facts);
+            int total = (facts.PublishedChunks.Count << 6) + facts.TailCount;
+            bool ongoingHold = pupil.Zone == pupil.Controller.HandZone && res.ExitSequence == long.MaxValue;
+            if (ongoingHold && cache.TidepoolByEntity.TryGetValue(pupil.Id, out var prev) && prev.EntrySeq == res.EntrySequence)
+            {
+                if (prev.BoundedSpells >= cap || prev.FactCount == total) return prev.BoundedSpells;
+                int count = prev.BoundedSpells;
+                for (int i = prev.FactCount; i < total && count < cap; i++)
+                {
+                    if (FactAt(facts, i) is SpellCastFact f && f.Sequence >= res.EntrySequence
+                        && f.ControllerId == pupil.Controller.Id && f.CasterKind == HistoryCastKind.Player
+                        && f.Outcome == HistoryCastOutcome.Completed && f.DefinitionKnown)
+                        count++;
+                }
+                cache.TidepoolByEntity[pupil.Id] = (res.EntrySequence, total, count);
+                return count;
+            }
+
+            int bounded = 0;
+            foreach (var f in q.Casts(res.Window))
+            {
+                if (f.ControllerId == pupil.Controller.Id && f.CasterKind == HistoryCastKind.Player
+                    && f.Outcome == HistoryCastOutcome.Completed && f.DefinitionKnown)
+                {
+                    bounded++;
+                    if (bounded >= cap) break;
+                }
+            }
+            if (ongoingHold) cache.TidepoolByEntity[pupil.Id] = (res.EntrySequence, total, bounded);
+            return bounded;
         }
 
         internal static int HeroDamagedTimesOnOwnTurns(Controller c) =>

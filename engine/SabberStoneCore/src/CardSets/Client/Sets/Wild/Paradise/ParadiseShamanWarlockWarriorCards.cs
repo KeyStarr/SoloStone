@@ -46,6 +46,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
             register(106303, "VAC_301", card =>
             {
                 card.ConsumesHistory = true;
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, DazzlerProgress);
                 SetPower(card, (g, c, s, t, k) =>
                 {
                     int n = 1 + SpellSchoolsCast(c).Count;
@@ -292,6 +293,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
             register(107812, "VAC_942", card =>
             {
                 card.ConsumesHistory = true;
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, FlamejugglerProgress);
                 SetPower(card, (g, c, s, t, k) =>
                 {
                     int n = HeroDamageThisTurn(c);
@@ -614,6 +616,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Paradise
             });
         }
 
+        private static int DazzlerProgress(IPlayable p) => p?.Controller == null ? 0 : SpellSchoolsCastCount(p.Controller);
+        private static int FlamejugglerProgress(IPlayable p) => p?.Controller == null ? 0 : HeroDamageThisTurn(p.Controller);
         private static bool VonaReady(IPlayable p) => p?.Controller != null && DamageTakenOnOwnTurns(p.Controller) >= 8;
         private static int VonaProgress(IPlayable p) => p?.Controller == null ? 0 : Math.Min(8, DamageTakenOnOwnTurns(p.Controller));
         private static bool ExactlyOneMinionInHand(IPlayable p) => p?.Controller != null && p.Controller.HandZone.Count(x => x is Minion) == 1;

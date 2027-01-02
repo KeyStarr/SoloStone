@@ -317,8 +317,10 @@ internal static class OfflinePoolProof
                 }
                 int engineCreator = source.Card.Id is "CATA_484" or "CORE_CATA_009" or "CORE_RLK_066" or "RLK_025" ? source.Id : 0;
                 bool summoned = output is Minion && output.Zone.Type == Zone.PLAY;
+                // #896: PrepareHandSpawn stamps wire CREATOR = block source on cards created directly in HAND so they fly from their source.
+                bool handSpawned = output.Zone.Type == Zone.HAND && source.Card.Id != "JAIL_892";
                 Identity(game, session, output.Id, output.Card, output[GameTag.DISPLAYED_CREATOR], output.Zone.Type,
-                    engineCreator: engineCreator, nativeCreator: summoned ? source.Id : engineCreator,
+                    engineCreator: engineCreator, nativeCreator: summoned || handSpawned ? source.Id : engineCreator,
                     nativeSummonSource: summoned ? source.Id : 0, cost: output.Cost);
             }
             Check(!Invariants.Compare(game, session.Client).Any(), declaration.CardId + " pilot transport");

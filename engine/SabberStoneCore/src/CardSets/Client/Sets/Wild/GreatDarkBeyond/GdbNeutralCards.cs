@@ -235,8 +235,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.GreatDarkBeyond
                     if (c[GdbSharedRules.KiljaedenPortalActive] != 0) return;
                     foreach (var p in c.DeckZone.ToArray())
                     {
-                        c.DeckZone.Remove(p);
-                        p[GameTag.ZONE] = (int)Zone.REMOVEDFROMGAME;
+                        p[CardStateBoundary.ReplacedHiddenZone] = (int)Zone.DECK;
+                        c.SetasideZone.Add(c.DeckZone.Remove(p));
                     }
                     c[GdbSharedRules.KiljaedenPortalActive] = 1;
                     GdbSharedRules.GiveEnchant(g, s, c, "GDB_145e");
@@ -620,9 +620,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.GreatDarkBeyond
             {
                 var demon = OfflineCardPools.Pick(g, RandomCollectibleDemon, c.HeroClass, 112361, PoolDestination.Deck, c);
                 if (demon == null) break;
-                var entity = Entity.FromCard(c, demon, new EntityData { [GameTag.CREATOR] = source.Id });
+                var entity = Entity.FromCard(c, demon, new EntityData { [GameTag.CREATOR] = source.Id }, zone: c.DeckZone);
                 entity[GdbSharedRules.KiljaedenPortalCard] = 1;
-                c.DeckZone.Add(entity);
             }
         }
 

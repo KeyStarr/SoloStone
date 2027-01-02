@@ -997,6 +997,7 @@ F	blizzard.bgsclient	PegasusGame.PowerHistoryData	HasPowerEnd	System.Boolean
 F	blizzard.bgsclient	PegasusGame.PowerHistoryData	HasPowerStart	System.Boolean
 F	blizzard.bgsclient	PegasusGame.PowerHistoryData	HasResetGame	System.Boolean
 F	blizzard.bgsclient	PegasusGame.PowerHistoryData	HasShowEntity	System.Boolean
+F	blizzard.bgsclient	PegasusGame.PowerHistoryData	HasShuffleDeck	System.Boolean
 F	blizzard.bgsclient	PegasusGame.PowerHistoryData	HasSubSpellEnd	System.Boolean
 F	blizzard.bgsclient	PegasusGame.PowerHistoryData	HasSubSpellStart	System.Boolean
 F	blizzard.bgsclient	PegasusGame.PowerHistoryData	HasTagChange	System.Boolean
@@ -1032,6 +1033,7 @@ M	Assembly-CSharp	Actor	ActivateSpellBirthState	*
 M	Assembly-CSharp	Actor	Destroy	System.Void()
 M	Assembly-CSharp	Actor	GetCard	Card()
 M	Assembly-CSharp	Actor	GetCollider	UnityEngine.Collider()
+M	Assembly-CSharp	Actor	GetEntity	()
 M	Assembly-CSharp	Actor	GetEntity	Entity()
 M	Assembly-CSharp	Actor	GetEntityDef	EntityDef()
 M	Assembly-CSharp	Actor	GetMeshRenderer	UnityEngine.MeshRenderer(System.Boolean)
@@ -1048,9 +1050,11 @@ M	Assembly-CSharp	Actor	SetPortraitMaterial	System.Void(UnityEngine.Material,Sys
 M	Assembly-CSharp	Actor	SetPortraitTexture	System.Void(UnityEngine.Texture)
 M	Assembly-CSharp	Actor	SetPortraitTextureOverride	System.Void(UnityEngine.Texture)
 M	Assembly-CSharp	Actor	SetPremium	System.Void(TAG_PREMIUM)
+M	Assembly-CSharp	Actor	UpdateActivatableMinionPips	*
 M	Assembly-CSharp	Actor	UpdateAllComponents	System.Void(System.Boolean)
 M	Assembly-CSharp	Actor	UpdatePortraitTexture	*
 M	Assembly-CSharp	Actor	UpdateTextComponents	System.Void()
+M	Assembly-CSharp	Actor	UpdateUldirQuarantinePips	*
 M	Assembly-CSharp	ActorNames	GetHandActor	System.String(EntityDef,TAG_PREMIUM)
 M	Assembly-CSharp	AdjustBuyingAmount	RefreshQuantity	()
 M	Assembly-CSharp	AdventureChooserTray	BackToGameModes	*
@@ -1958,6 +1962,7 @@ M	Assembly-CSharp	Entity	GetHeroCard	Card()
 M	Assembly-CSharp	Entity	GetHeroPowerCard	Card()
 M	Assembly-CSharp	Entity	GetName	System.String()
 M	Assembly-CSharp	Entity	GetPetCard	Card()
+M	Assembly-CSharp	Entity	GetTag	(System.Int32)
 M	Assembly-CSharp	Entity	GetWeaponCard	Card()
 M	Assembly-CSharp	Entity	HasHandTarget	System.Boolean()
 M	Assembly-CSharp	Entity	HasQueuedChangeEntity	System.Boolean()

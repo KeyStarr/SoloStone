@@ -68,14 +68,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Stormwind
             Reg(register, 65704, "DED_524", card =>
             {
                 card.ConsumesHistory = true;
+                card.HistoryDisplay(GameTag.TAG_SCRIPT_DATA_NUM_1, MulticasterProgress);
                 card.Power = new Power
                 {
                     PowerTask = new CustomTask((g, c, s, t, stack) =>
                     {
-                        int schools = g.HistoryFacts.Query.Casts()
-                            .Where(f => f.ControllerId == c.Id && f.CasterKind == HistoryCastKind.Player
-                                && f.Outcome == HistoryCastOutcome.Completed && f.SpellSchool > 0)
-                            .Select(f => f.SpellSchool).Distinct().Count();
+                        int schools = CompletedPlayerSpellSchoolsCount(c);
                         for (int i = 0; i < schools; i++) Generic.Draw(c);
                     })
                 };
@@ -586,6 +584,41 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Stormwind
             flyer[GameTag.TAG_SCRIPT_DATA_NUM_2] = idx + 1;
             DormantRules.Make(flyer, DungarTurns[idx], DungarConds[idx], flyer);
         }
+
+        private sealed class MulticasterSchoolCache
+        {
+            internal int CastFactCount;
+            internal uint P1Mask, P2Mask;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<HistoryFacts, MulticasterSchoolCache> MulticasterCache
+            = new System.Runtime.CompilerServices.ConditionalWeakTable<HistoryFacts, MulticasterSchoolCache>();
+
+        private static int CompletedPlayerSpellSchoolsCount(Controller c)
+        {
+            if (c == null) return 0;
+            var facts = c.Game.HistoryFacts;
+            var cache = MulticasterCache.GetOrCreateValue(facts);
+            int total = (facts.PublishedChunks.Count << 6) + facts.TailCount;
+            for (int i = cache.CastFactCount; i < total; i++)
+            {
+                int chunkIdx = i >> 6;
+                var fact = chunkIdx < facts.PublishedChunks.Count ? facts.PublishedChunks[chunkIdx][i & 63] : facts.TailChunk[i & 63];
+                if (fact is SpellCastFact f && f.CasterKind == HistoryCastKind.Player
+                    && f.Outcome == HistoryCastOutcome.Completed && f.SpellSchool > 0 && f.SpellSchool < 32)
+                {
+                    if (f.ControllerId == c.Game.Player1.Id) cache.P1Mask |= 1u << f.SpellSchool;
+                    else if (f.ControllerId == c.Game.Player2.Id) cache.P2Mask |= 1u << f.SpellSchool;
+                }
+            }
+            cache.CastFactCount = total;
+            uint mask = c.Id == c.Game.Player1.Id ? cache.P1Mask : cache.P2Mask;
+            int count = 0;
+            while (mask != 0) { mask &= mask - 1; count++; }
+            return count;
+        }
+
+        private static int MulticasterProgress(IPlayable p) => CompletedPlayerSpellSchoolsCount(p?.Controller);
 
         private static void DungarAwaken(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)
         {
