@@ -669,6 +669,285 @@ internal static partial class Program
             AssertPremiumReplay(capture, shuffled.Id, 1, "drawn shuffled card");
             capture.SerializeAll();
         }
+
+        // h. #973: Signature Reach Equilibrium (TLC_817) propagates Signature lineage through non-Signature
+        // sub-quests (TLC_817t Cleanse the Shadow / TLC_817t2 Corrupt the Light, which lack HAS_SIGNATURE_QUALITY)
+        // so both Sol'etos halves (TLC_817t3 / TLC_817t4) and combined Cycle's Rebirth (TLC_817t5) are Signature.
+        ReachEquilibriumSignatureHistory();
+        // i. Multi-hop Diamond lineage survives a non-Diamond intermediate card.
+        DiamondLineageMultiHopHistory();
+        // j. Pass 1 review regressions: hidden NPC transform clamp, untargeted Evolve lineage,
+        // Reborn lineage inheritance, NPC Sol'etos combination, and hot-seat swap preservation.
+        HiddenNpcTransformClampsLineageHistory();
+        UntargetedTransformPreservesLineageHistory();
+        RebornPreservesLineageHistory();
+        NpcReachEquilibriumSignatureHistory();
+        SeatSwapPreservesDerivedPremiumsHistory();
+    }
+
+    private static void ReachEquilibriumSignatureHistory()
+    {
+        var (match, capture) = AnimationMatch();
+        var game = match.Game;
+        var player = game.Player1;
+        player.BaseMana = 10;
+        player.UsedMana = 0;
+
+        var questCard = Cards.FromId("TLC_817");
+        Check(questCard[(GameTag)SignatureQuality] == 1, "TLC_817 must carry HAS_SIGNATURE_QUALITY");
+        Check(Cards.FromId("TLC_817t")[(GameTag)SignatureQuality] == 0
+            && Cards.FromId("TLC_817t2")[(GameTag)SignatureQuality] == 0,
+            "TLC_817 sub-quests lack HAS_SIGNATURE_QUALITY in the pinned client");
+        foreach (string rewardId in new[] { "TLC_817t3", "TLC_817t4", "TLC_817t5" })
+            Check(Cards.FromId(rewardId)[(GameTag)SignatureQuality] == 1, rewardId + " must carry HAS_SIGNATURE_QUALITY");
+
+        var quest = PremiumCard(match, "TLC_817", 3);
+        var playedQuest = PlayPremiumCard(match, capture, quest);
+        var holy = player.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_817t");
+        var shadow = player.SecretZone.ModernQuests.Single(q => q.Card.Id == "TLC_817t2");
+        // Sub-quests display Golden (1) because they lack HAS_SIGNATURE_QUALITY, while lineage stays Signature (3).
+        AssertDerived(capture, playedQuest, holy.Id, 1, "Cleanse the Shadow display");
+        AssertDerived(capture, playedQuest, shadow.Id, 1, "Corrupt the Light display");
+        var lineage = (Dictionary<int, int>)typeof(NativeMatch)
+            .GetField("derivedSourcePremiums", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(match);
+        Check(lineage[holy.Id] == 3 && lineage[shadow.Id] == 3, "TLC_817 sub-quests lost Signature source lineage");
+
+        // Complete Holy sub-quest -> Sol'etos, Life's Breath (TLC_817t3) must be Signature (3).
+        game.Player2.Hero.Health = 30;
+        List<PowerHistoryData> lastHistory = null;
+        for (int i = 0; i < 4; i++)
+        {
+            player.BaseMana = 10; player.UsedMana = 0;
+            var spell = EngineEntity.FromCard(player, Cards.FromId("CORE_CS2_093"), zone: player.HandZone);
+            lastHistory = PlayPremiumCard(match, capture, spell);
+        }
+        var life = player.HandZone.Single(c => c.Card.Id == "TLC_817t3");
+        AssertDerived(capture, lastHistory, life.Id, 3, "Sol'etos, Life's Breath from Signature TLC_817");
+
+        // Complete Shadow sub-quest -> Sol'etos, Death's Touch (TLC_817t4) AND combined Cycle's Rebirth (TLC_817t5) must be Signature (3).
+        var victim = EngineEntity.FromCard(game.Player2, Cards.FromId("CS2_182"), zone: game.Player2.BoardZone);
+        for (int i = 0; i < 4; i++)
+        {
+            player.BaseMana = 10; player.UsedMana = 0;
+            var spell = EngineEntity.FromCard(player, Cards.FromId("CORE_EX1_302"), zone: player.HandZone);
+            lastHistory = PlayPremiumCard(match, capture, spell, victim);
+        }
+        var deathSnapshots = lastHistory.Where(entry => SnapshotName(entry) == "TLC_817t4").ToList();
+        Check(deathSnapshots.Count > 0, "Sol'etos, Death's Touch was never published");
+        foreach (var entry in deathSnapshots) AssertPremiumSnapshot(entry, 3, "Sol'etos, Death's Touch from Signature TLC_817");
+        var combined = player.HandZone.Single(c => c.Card.Id == "TLC_817t5");
+        AssertDerived(capture, lastHistory, combined.Id, 3, "Sol'etos, Cycle's Rebirth from Signature TLC_817");
+        capture.SerializeAll();
+        Console.WriteLine("PASS #973 Signature Reach Equilibrium propagates Signature through non-Signature sub-quests to Sol'etos t3/t4/t5");
+    }
+
+    private static void DiamondLineageMultiHopHistory()
+    {
+        var diamondCard = Cards.All.First(card => card[(GameTag)DiamondQuality] == 1);
+        var plainCard = Cards.FromId("CS2_182");
+        Check(plainCard[(GameTag)DiamondQuality] == 0 && plainCard[(GameTag)SignatureQuality] == 0, "plain intermediate card");
+        var (match, capture) = AnimationMatch();
+        var game = match.Game;
+        var player = game.Player1;
+        var source = PremiumCard(match, diamondCard.Id, 2);
+
+        int cursor = capture.Packets.Count;
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.POWER, source.Id, "", -1, 0));
+        var mid = EngineEntity.FromCard(player, plainCard, zone: player.HandZone, creator: source);
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+        FlushFieldHistory(match);
+        AssertDerived(capture, History(capture, cursor), mid.Id, 1, "plain intermediate displays Golden");
+
+        cursor = capture.Packets.Count;
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.POWER, mid.Id, "", -1, 0));
+        var final = EngineEntity.FromCard(player, diamondCard, zone: player.HandZone, creator: mid);
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+        FlushFieldHistory(match);
+        AssertDerived(capture, History(capture, cursor), final.Id, 2, "Diamond result keeps Diamond lineage through plain intermediate");
+        capture.SerializeAll();
+    }
+
+    private static void HiddenNpcTransformClampsLineageHistory()
+    {
+        var diamondCard = Cards.All.First(card => card[(GameTag)DiamondQuality] == 1);
+        var molten = Cards.FromId("UNG_948");
+        Check(molten[(GameTag)DiamondQuality] == 0 && molten[(GameTag)SignatureQuality] == 0, "Molten Reflection lacks Diamond/Signature");
+
+        int RunCopyPremium(int hiddenPremium)
+        {
+            var (match, capture) = AnimationMatch();
+            var game = match.Game;
+            var npc = game.Player2;
+            var hidden = PremiumCard(match, diamondCard.Id, hiddenPremium, opponent: true);
+            FlushFieldHistory(match);
+            // Transform the hidden NPC card outside any targeted block into a Golden-only copy spell.
+            int cursor = capture.Packets.Count;
+            game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.POWER, npc.Hero.Id, "", -1, 0));
+            Generic.ChangeEntityBlock(npc, hidden, molten, true);
+            game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+            FlushFieldHistory(match);
+
+            // Reveal and cast the transformed spell (move from hidden hand to Graveyard) to copy a Normal Diamond-capable minion.
+            var target = PremiumCard(match, diamondCard.Id, 0, board: true);
+            npc.HandZone.Remove(hidden);
+            npc.GraveyardZone.Add(hidden);
+            FlushFieldHistory(match);
+            cursor = capture.Packets.Count;
+            game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.PLAY, hidden.Id, "", -1, target.Id));
+            var copy = EngineEntity.FromCard(npc, diamondCard, zone: npc.BoardZone, creator: hidden);
+            game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+            FlushFieldHistory(match);
+            int shown = SnapshotTag(History(capture, cursor).Last(e => SnapshotEntity(e) == copy.Id && SnapshotName(e) == diamondCard.Id), GameTag.PREMIUM);
+            capture.SerializeAll();
+            return shown;
+        }
+
+        int fromGolden = RunCopyPremium(1);
+        int fromDiamond = RunCopyPremium(2);
+        Check(fromGolden == 1 && fromDiamond == 1,
+            $"Hidden NPC transform leaked unclamped Diamond lineage: golden={fromGolden}, diamond={fromDiamond}");
+        Console.WriteLine("PASS hidden NPC transform clamps private lineage (Golden == Diamond == 1)");
+    }
+
+    private static void UntargetedTransformPreservesLineageHistory()
+    {
+        var diamondCard = Cards.All.First(card => card[(GameTag)DiamondQuality] == 1);
+        var plainCard = Cards.FromId("CS2_182");
+        var (match, capture) = AnimationMatch();
+        var game = match.Game;
+        var player = game.Player1;
+        var source = PremiumCard(match, diamondCard.Id, 2);
+
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.POWER, source.Id, "", -1, 0));
+        var mid = EngineEntity.FromCard(player, plainCard, zone: player.BoardZone, creator: source);
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+        FlushFieldHistory(match);
+
+        // Untargeted Evolve-style transform: inBlock is false (neither Key nor Value of the block is mid.Id).
+        var evolve = EngineEntity.FromCard(player, Cards.FromId("OG_027"), zone: player.HandZone);
+        int cursor = capture.Packets.Count;
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.PLAY, evolve.Id, "", -1, 0));
+        Generic.ChangeEntityBlock(player, mid, diamondCard, true);
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+        FlushFieldHistory(match);
+
+        var change = History(capture, cursor).Single(e => e.HasChangeEntity && e.ChangeEntity.Entity == mid.Id);
+        AssertPremiumSnapshot(change, 2, "untargeted transform keeps Diamond lineage");
+        AssertPremiumReplay(capture, mid.Id, 2, "untargeted transform keeps Diamond lineage");
+        capture.SerializeAll();
+        Console.WriteLine("PASS untargeted transform resolves from preserved lineage");
+    }
+
+    private static void RebornPreservesLineageHistory()
+    {
+        var diamondCard = Cards.All.First(card => card[(GameTag)DiamondQuality] == 1);
+        var wakener = Cards.FromId("GDB_468");
+        Check(wakener[(GameTag)DiamondQuality] == 0 && wakener[(GameTag)SignatureQuality] == 0, "Wakener fixture lacks Diamond/Signature");
+        var (match, capture) = AnimationMatch();
+        var game = match.Game;
+        var player = game.Player1;
+        var source = PremiumCard(match, diamondCard.Id, 2);
+
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.POWER, source.Id, "", -1, 0));
+        var first = (Minion)EngineEntity.FromCard(player, wakener, zone: player.BoardZone, creator: source);
+        first[GameTag.REBORN] = 1;
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+        FlushFieldHistory(match);
+
+        // First Deathrattle summon must inherit Diamond (2).
+        int cursor = capture.Packets.Count;
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, first.Id, "", -1, 0));
+        var firstSummon = EngineEntity.FromCard(player, diamondCard, zone: player.BoardZone, creator: first);
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+        FlushFieldHistory(match);
+        AssertDerived(capture, History(capture, cursor), firstSummon.Id, 2, "first Deathrattle summon is Diamond");
+
+        // Kill first Wakener -> Reborn copy displays Golden (1) but keeps Diamond lineage (2).
+        cursor = capture.Packets.Count;
+        first.Destroy();
+        game.DeathProcessingAndAuraUpdate();
+        FlushFieldHistory(match);
+        var reborn = player.BoardZone.Single(m => m.Card.Id == wakener.Id && m.Id != first.Id);
+        AssertDerived(capture, History(capture, cursor), reborn.Id, 1, "Reborn Wakener displays Golden");
+
+        // Second Deathrattle summon from the Reborn copy must ALSO inherit Diamond (2).
+        cursor = capture.Packets.Count;
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.TRIGGER, reborn.Id, "", -1, 0));
+        var secondSummon = EngineEntity.FromCard(player, diamondCard, zone: player.BoardZone, creator: reborn);
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+        FlushFieldHistory(match);
+        AssertDerived(capture, History(capture, cursor), secondSummon.Id, 2, "Reborn Deathrattle summon is Diamond");
+        capture.SerializeAll();
+        Console.WriteLine("PASS Reborn preserves unclamped lineage across both Deathrattles");
+    }
+
+    private static void NpcReachEquilibriumSignatureHistory()
+    {
+        var (match, capture) = AnimationMatch();
+        var game = match.Game;
+        var npc = game.Player2;
+        var human = game.Player1;
+        InvokeProcess(match, EndTurnTask.Any(human));
+        FlushFieldHistory(match);
+
+        npc.BaseMana = 10; npc.UsedMana = 0;
+        var quest = PremiumCard(match, "TLC_817", 3, opponent: true);
+        PlayFor(npc, match, capture, quest);
+        human.Hero.Health = 30;
+        for (int i = 0; i < 4; i++)
+        {
+            npc.BaseMana = 10; npc.UsedMana = 0;
+            var holySpell = EngineEntity.FromCard(npc, Cards.FromId("CORE_CS2_093"), zone: npc.HandZone);
+            PlayFor(npc, match, capture, holySpell);
+        }
+        var victim = EngineEntity.FromCard(human, Cards.FromId("CS2_182"), zone: human.BoardZone);
+        int cursor = capture.Packets.Count;
+        for (int i = 0; i < 4; i++)
+        {
+            npc.BaseMana = 10; npc.UsedMana = 0;
+            var shadowSpell = EngineEntity.FromCard(npc, Cards.FromId("CORE_EX1_302"), zone: npc.HandZone);
+            PlayFor(npc, match, capture, shadowSpell, victim);
+        }
+        var combined = npc.HandZone.Single(c => c.Card.Id == "TLC_817t5");
+        var hiddenCombined = History(capture, cursor).Where(e => SnapshotEntity(e) == combined.Id).ToList();
+        Check(hiddenCombined.Count > 0 && hiddenCombined.All(e => SnapshotName(e).Length == 0 && SnapshotTag(e, GameTag.PREMIUM) == 0),
+            "NPC combined Sol'etos leaked identity or premium while in hand");
+
+        // When NPC plays combined Sol'etos, it reveals as Signature (3) with HAS_SIGNATURE_QUALITY (2589).
+        npc.BaseMana = 10; npc.UsedMana = 0;
+        var revealed = PlayFor(npc, match, capture, combined);
+        var shown = revealed.Last(e => SnapshotEntity(e) == combined.Id && SnapshotName(e) == "TLC_817t5");
+        AssertPremiumSnapshot(shown, 3, "NPC Sol'etos, Cycle's Rebirth reveals Signature");
+        AssertPremiumReplay(capture, combined.Id, 3, "NPC Sol'etos, Cycle's Rebirth reveals Signature");
+        capture.SerializeAll();
+        Console.WriteLine("PASS NPC Signature Reach Equilibrium combines anonymously and reveals Signature on play");
+    }
+
+    private static void SeatSwapPreservesDerivedPremiumsHistory()
+    {
+        var diamondCard = Cards.All.First(card => card[(GameTag)DiamondQuality] == 1);
+        var plainCard = Cards.FromId("CS2_182");
+        var (match, capture) = AnimationMatch();
+        var game = match.Game;
+        var player = game.Player1;
+        var source = PremiumCard(match, diamondCard.Id, 2);
+
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(BlockType.POWER, source.Id, "", -1, 0));
+        var mid = EngineEntity.FromCard(player, plainCard, zone: player.BoardZone, creator: source);
+        game.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+        FlushFieldHistory(match);
+
+        var derived = DerivedPremiums(match);
+        var lineage = (Dictionary<int, int>)typeof(NativeMatch)
+            .GetField("derivedSourcePremiums", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(match);
+        Check(derived[mid.Id] == 1 && lineage[mid.Id] == 2, "pre-swap derived premium and lineage");
+
+        typeof(NativeMatch).GetMethod("SwapSeat", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(match, null);
+        Check(derived.TryGetValue(mid.Id, out int dAfter) && dAfter == 1
+            && lineage.TryGetValue(mid.Id, out int lAfter) && lAfter == 2,
+            "hot-seat swap cleared derivedPremiums or derivedSourcePremiums");
+        capture.SerializeAll();
+        Console.WriteLine("PASS hot-seat swap preserves derivedPremiums and derivedSourcePremiums");
     }
 
     private static void AssertPremiumSnapshot(PowerHistoryData entry, int premium, string label)
