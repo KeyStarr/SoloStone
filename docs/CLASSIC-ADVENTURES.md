@@ -25,7 +25,8 @@ from the public wiki named in the file's `source`. The card rules are in
 ## One Night in Karazhan
 
 Thirteen bosses in Normal and Heroic, and nine class challenges. These points are not settled by the card text or the wiki. The code
-marks them `DOUBT` or follows the most likely reading; a look at a real match would settle each one.
+marks them `DOUBT` or follows the most likely reading; a look at a real match would settle each one. The bosses' starting Armor (15 for
+most Heroic ones) is from published guides to the fights, because the wiki gives no numbers.
 
 | Fight | What the code does |
 |---|---|
@@ -34,5 +35,5 @@ marks them `DOUBT` or follows the most likely reading; a look at a real match wo
 | Chess | A piece with nothing opposite hits the enemy King; Castle offers White pieces |
 | The Crone, Heroic | Her deck has 22 cards: the wiki lists no more, and gives "3+" Twisting Nethers; from her 8th turn she always draws one, made new when her deck has none left |
 | Big Bad Wolf and The Curator, Heroic | The Normal decks with the Heroic versions of the bosses' own cards |
-| Free Medivh | Malchezaar arrives with four cards plus Twisting Nether, and 20 Armor on Heroic |
+| Free Medivh | Malchezaar arrives with four cards plus Twisting Nether |
 | All fights | Who goes first is random |
