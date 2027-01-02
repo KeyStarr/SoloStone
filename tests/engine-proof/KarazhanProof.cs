@@ -222,6 +222,19 @@ internal static class KarazhanProof
         Check(!left.HasTaunt, "her effects end with her");
         End(g);
         Check(Power(g) && g.State == State.COMPLETE && g.Player1.PlayState == PlayState.LOST, "Twister ends the match when Dorothee is dead");
+        foreach (string hero in new[] { "KARA_04_01h", "KARA_04_01heroic" })
+        {
+            var h = Start(hero, playerBoard: new[] { "KARA_04_01" });
+            for (int turn = 1; turn <= 10; turn++)
+            {
+                End(h);
+                h.Player1.Hero.Damage = 0;
+                bool drew = h.Player2.HandZone.Any(c => c.Card.Id == "EX1_312");
+                Check(drew == (hero == "KARA_04_01heroic" && turn >= 8), hero + " turn " + turn + (drew ? " holds" : " has no") + " Twisting Nether");
+                foreach (var card in h.Player2.HandZone.ToArray()) h.Player2.HandZone.Remove(card);
+                End(h);
+            }
+        }
     }
 
     private static void Curator()
@@ -282,7 +295,7 @@ internal static class KarazhanProof
 
     private static void Netherspite()
     {
-        var g = Start("KARA_08_01", playerBoard: new[] { "KARA_08_06", "KARA_08_08" });
+        var g = Start("KARA_08_01", playerBoard: new[] { "KARA_08_08", "KARA_08_06" });
         Hero boss = g.Player2.Hero;
         Check(KarazhanCards.InBeam(g, "KARA_08_06") == boss && KarazhanCards.InBeam(g, "KARA_08_08") == boss, "with no minions both beams rest on Netherspite");
         int health = boss.Health;
@@ -299,6 +312,10 @@ internal static class KarazhanProof
         Check(Power(g) && boss.AttackDamage == 3, "Nether Rage gives +3 Attack");
         Check(Play(g, "KARA_08_03") && yeti.Health == 1, "Nether Breath sets enemy minions to 1 Health");
         Check(g.Player1.BoardZone.Count(m => m.Card.Id.StartsWith("KARA_08_0")) == 2, "the portals stay");
+        var two = Start("KARA_08_01", playerBoard: new[] { "KARA_08_08", "KARA_08_06" });
+        Play(two, Yeti, position: 1); two.Player1.BaseMana = 10; two.Player1.UsedMana = 0;
+        Play(two, "CS2_179", position: 2);
+        Check(KarazhanCards.InBeam(two, "KARA_08_08")?.Card.Id == Yeti && KarazhanCards.InBeam(two, "KARA_08_06")?.Card.Id == "CS2_179", "the red beam is on the left, the blue one on the right");
     }
 
     private static void FreeMedivh()
@@ -350,7 +367,7 @@ internal static class KarazhanProof
         foreach (string boss in new[] { "KARA_00_01", "KAR_A02_12", "KAR_A01_01", "KAR_a10_Boss2", "KARA_06_02", "KARA_05_01h", "KARA_04_01h", "KARA_07_01", "KARA_11_01", "KARA_09_01", "KARA_12_01", "KARA_08_01", "KARA_13_01", "KARA_13_06" })
             foreach (string id in new[] { boss, Cards.All.Any(c => c.Id == boss + "H") ? boss + "H" : Cards.All.Any(c => c.Id == boss + "heroic") ? boss + "heroic" : boss })
             {
-                string[] board = id.StartsWith("KARA_08") ? new[] { "KARA_08_06", "KARA_08_08" } : id.StartsWith("KARA_04") ? new[] { "KARA_04_01" } : null;
+                string[] board = id.StartsWith("KARA_08") ? new[] { "KARA_08_08", "KARA_08_06" } : id.StartsWith("KARA_04") ? new[] { "KARA_04_01" } : null;
                 var copy = Start(id, playerBoard: board).CloneForSimulation(7);
                 var random = new Random(7);
                 int moves = 0;

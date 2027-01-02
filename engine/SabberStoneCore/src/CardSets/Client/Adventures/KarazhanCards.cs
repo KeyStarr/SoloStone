@@ -275,10 +275,24 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             cards.Add("KARA_05_01e", Enchantment(Effects.SetAttackHealth(1)));
 
             // Twister (0): Deal 100 damage. Can't be used if Dorothee is alive. (Always the enemy hero. Dorothee is on the player's side.)
-            cards.Add("KARA_04_02hp", new CardDef(new Power { PowerTask = new DamageTask(100, EntityType.OP_HERO) }) {
+            // Heroic: from her 8th turn on she always draws Twisting Nether. DOUBT: one is made when her deck has none left.
+            cards.Add("KARA_04_02hp", new CardDef(new Power
+            {
+                PowerTask = new DamageTask(100, EntityType.OP_HERO),
+                Trigger = new Trigger(TriggerType.TURN_START)
+                {
+                    SingleTask = new CustomTask((g, c, s, t, stack) =>
+                    {
+                        if (c.Hero.Card.Id != "KARA_04_01heroic" || g.HistoryFacts.Query.TurnsTaken(c.Id) < 8) return;
+                        IPlayable nether = c.DeckZone.FirstOrDefault(p => p.Card.Id == "EX1_312") ?? (c.DeckZone.IsFull ? null : Entity.FromCard(c, Cards.FromId("EX1_312")));
+                        if (nether != null) c.DeckZone.PutOnTop(nether);
+                    })
+                }
+            }) {
                 Configure = card =>
                 {
                     card.PlayAvailabilityPredicate = (c, _) => !DorotheeLives(c.Game);
+                    BossRules.MarkStandingTrigger(card);
                     card.Tags[GameTag.AI_MUST_PLAY] = 1;
                 }
             });
@@ -443,8 +457,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                     { PlayReq.REQ_TARGET_TO_PLAY, 0 }, { PlayReq.REQ_MINION_TARGET, 0 }, { PlayReq.REQ_ENEMY_TARGET, 0 } },
                     new Power { PowerTask = new ReturnHandTask(EntityType.TARGET) }));
 
-            // The portals stand on the player's side, Blue at the left end and Red at the right, and can't be touched. A beam goes to the
-            // minion next to its portal; with none there it goes to Netherspite. DOUBT: where retail puts the portals.
+            // The portals stand on the player's side, Red at the left end and Blue at the right, and can't be touched. A beam goes to the
+            // minion next to its portal; with none there it goes to Netherspite.
             // Blue Portal: The character in the blue beam only takes 1 damage at a time. (CombatRules' damage caps read InBeam.)
             cards.Add(BluePortal, new CardDef(new Power()));
             // Red Portal: The character in the red beam has Windfury. (A minion through the board aura, Netherspite through his Hero Power's.)
@@ -473,7 +487,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                 // untouchable-ok: the portal itself is Untouchable, and the beam reads the board position next to it.
                 var portal = side.BoardZone.FirstOrDefault(m => Is(m, portalId));
                 if (portal == null) continue;
-                int next = portal.ZonePosition + (portalId == BluePortal ? 1 : -1);
+                int next = portal.ZonePosition + (portalId == RedPortal ? 1 : -1);
                 // untouchable-ok: the beam reads the board position next to the portal and checks Untouchable itself.
                 if (next >= 0 && next < side.BoardZone.Count && side.BoardZone[next] is Minion m && !m.Untouchable && !m.IsDead) return m;
                 return new[] { g.Player1.Hero, g.Player2.Hero }.FirstOrDefault(h => h.Card.Id == "KARA_08_01" || h.Card.Id == "KARA_08_01H");

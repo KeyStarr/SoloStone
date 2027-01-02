@@ -32,8 +32,7 @@ marks them `DOUBT` or follows the most likely reading; a look at a real match wo
 | Prologue | Malchezaar has 5 Mana Crystals on his first turn (the wiki says he "starts with" 5) |
 | Silverware Golem, Heroic | His Hero Power summons the Normal 1/1 Plate, as its text says |
 | Chess | A piece with nothing opposite hits the enemy King; Castle offers White pieces |
-| The Crone, Heroic | Her deck has 22 cards: the wiki lists no more, and gives "3+" Twisting Nethers |
+| The Crone, Heroic | Her deck has 22 cards: the wiki lists no more, and gives "3+" Twisting Nethers; from her 8th turn she always draws one, made new when her deck has none left |
 | Big Bad Wolf and The Curator, Heroic | The Normal decks with the Heroic versions of the bosses' own cards |
-| Netherspite | One portal at each end of the player's side |
 | Free Medivh | Malchezaar arrives with four cards plus Twisting Nether, and 20 Armor on Heroic |
 | All fights | Who goes first is random |
