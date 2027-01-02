@@ -482,7 +482,7 @@ namespace SoloStone
             foreach(var row in record.Payload.Files) {
                 cancel.ThrowIfCancellationRequested();
                 string target=Safety.Child(record.Client,row.Key); Directory.CreateDirectory(Path.GetDirectoryName(target));
-                File.Copy(Safety.Child(Path.Combine(bundle,"payload"),row.Key),target,false);
+                FsOps.CopyFresh(Safety.Child(Path.Combine(bundle,"payload"),row.Key),target);
             }
             record.Payload.Verify(record.Client);
             Say(progress,SetupStep.Finish,"Finishing…");
