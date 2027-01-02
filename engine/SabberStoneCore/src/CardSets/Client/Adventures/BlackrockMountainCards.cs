@@ -44,6 +44,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             BlackwingLair(cards);
             Laboratory(cards);
             foreach (var entry in cards) register(entry.Key, card => Configure(card, entry.Value));
+
+            // Starting Armor, Heroic only, as published guides to the fights give it. Garr and Chromaggus have none.
+            BossRules.DeclareArmor(15, "BRMA01_1H", "BRMA02_1H", "BRMA03_1H", "BRMA06_1H", "BRMA07_1H", "BRMA09_1H", "BRMA10_1H", "BRMA11_1H",
+                "BRMA14_1H", "BRMA15_1H", "BRMA16_1H");
+            BossRules.DeclareArmor(50, "BRMA05_1H");
+            BossRules.DeclareArmor(30, "BRMA08_1H");
         }
 
         // Heroes without a rule of their own, and minions and weapons whose whole text is in their tags.
@@ -157,10 +163,13 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             // The Majordomo (2): Summon a 1/3 (heroic 3/3) Flamewaker Acolyte.
             cards.Add("BRMA06_2", SummonCard("BRMA06_4", 1));
             cards.Add("BRMA06_2H", SummonCard("BRMA06_4H", 1));
-            // Majordomo's defeat brings Ragnaros (8 Health, heroic 30) instead of ending the match. DOUBT: everything else on his
-            // side stays (board, hand, deck, Mana) and the turn goes on.
-            foreach ((string id, string ragnaros) in new[] { ("BRMA06_1", "BRMA06_3"), ("BRMA06_1H", "BRMA06_3H") })
-                cards.Add(id, new CardDef(new Power()) { Configure = card => BossRules.ReplaceDeath(card, owner => SwapBoss(owner, ragnaros)) });
+            // Majordomo's defeat brings Ragnaros (8 Health and 8 Armor, heroic 30 and 30) instead of ending the match. DOUBT: everything
+            // else on his side stays (board, hand, deck, Mana) and the turn goes on.
+            foreach ((string id, string ragnaros, int armor) in new[] { ("BRMA06_1", "BRMA06_3", 8), ("BRMA06_1H", "BRMA06_3H", 30) })
+                cards.Add(id, new CardDef(new Power())
+                {
+                    Configure = card => BossRules.ReplaceDeath(card, owner => SwapBoss(owner, ragnaros, new EntityData { [GameTag.ARMOR] = armor }))
+                });
         }
 
         private static void SwapBoss(Controller owner, string heroId, EntityData tags = null)

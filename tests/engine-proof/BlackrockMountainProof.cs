@@ -25,13 +25,25 @@ internal static class BlackrockMountainProof
     {
         checks = 0;
         Failures.Clear();
-        foreach (Action proof in new Action[] { Registered, Direbrew, Grimstone, Thaurissan, Garr, Geddon, Majordomo, Omokk, Drakkisath, Rend,
+        foreach (Action proof in new Action[] { Registered, Armor, Direbrew, Grimstone, Thaurissan, Garr, Geddon, Majordomo, Omokk, Drakkisath, Rend,
             Razorgore, Vaelastrasz, Chromaggus, Nefarius, Omnotron, Maloriak, Atramedes, Nefarian, Clones })
             try { proof(); }
             catch (Exception e) { Failures.Add(proof.Method.Name + " threw " + e); }
         foreach (string failure in Failures) Console.WriteLine("BlackrockMountainProof FAIL: " + failure);
         if (Failures.Count > 0) throw new Exception("BlackrockMountainProof: " + Failures.Count + " failures");
         Console.WriteLine("PASS BlackrockMountainProof (" + checks + " checks)");
+    }
+
+    // What the guides say each boss starts with, on Heroic; none on Normal, but for Nefarian in the Hidden Laboratory.
+    private static void Armor()
+    {
+        foreach (var (boss, armor) in new[] { ("BRMA01_1", 15), ("BRMA02_1", 15), ("BRMA03_1", 15), ("BRMA04_1", 0), ("BRMA05_1", 50), ("BRMA06_1", 15),
+            ("BRMA07_1", 15), ("BRMA08_1", 30), ("BRMA09_1", 15), ("BRMA10_1", 15), ("BRMA11_1", 15), ("BRMA12_1", 0), ("BRMA13_1", 0), ("BRMA14_1", 15),
+            ("BRMA15_1", 15), ("BRMA16_1", 15) })
+        {
+            Check(Start(boss).Player2.Hero.Armor == 0, boss + ": no Armor");
+            Check(Start(boss + "H").Player2.Hero.Armor == armor, boss + "H: " + armor + " Armor");
+        }
     }
 
     // The boss is player 2; the player moves first.
@@ -216,14 +228,14 @@ internal static class BlackrockMountainProof
             End(g);
             Check(Power(g) && On(g.Player2, acolyte) == 1 && g.Player2.BoardZone[0].AttackDamage == attack, "The Majordomo summons an Acolyte");
             End(g);
-            Hit(g, g.Player2.Hero, 40);
-            Check(g.State != State.COMPLETE && g.Player2.Hero.Card.Id == ragnaros && g.Player2.Hero.Health == health, "Ragnaros takes Majordomo's place (" + g.Player2.Hero.Card.Id + " " + g.Player2.Hero.Health + ")");
+            Hit(g, g.Player2.Hero, 50);
+            Check(g.State != State.COMPLETE && g.Player2.Hero.Card.Id == ragnaros && g.Player2.Hero.Health == health && g.Player2.Hero.Armor == health, "Ragnaros takes Majordomo's place (" + g.Player2.Hero.Card.Id + " " + g.Player2.Hero.Health + ")");
             Check(PowerId(g.Player2) == power && g.Player2.BoardZone.Count == 1 && g.CurrentPlayer == g.Player1, "with DIE, INSECT!; the board stays");
             End(g);
             int before = g.Player1.Hero.Health;
             Check(Power(g) && g.Player1.Hero.Health == before - 8 * blasts, "DIE, INSECT! deals 8, " + blasts + " time(s)");
             End(g);
-            Hit(g, g.Player2.Hero, 40);
+            Hit(g, g.Player2.Hero, 2 * health);
             Check(g.State == State.COMPLETE && g.Player1.PlayState == PlayState.WON, "killing Ragnaros wins");
         }
     }
@@ -240,7 +252,7 @@ internal static class BlackrockMountainProof
         End(h);
         Check(h.Player2.Hero.HeroPower.Cost == 0 && Power(h) && h.Player1.BoardZone.Count == 0, "Heroic: any minion, free");
         int health = h.Player1.Hero.Health;
-        Check(Play(h, "BRMA07_3") && h.Player1.Hero.Health == health - 5 && h.Player2.Hero.Armor == 5, "TIME FOR SMASH");
+        Check(Play(h, "BRMA07_3") && h.Player1.Hero.Health == health - 5 && h.Player2.Hero.Armor == 15 + 5, "TIME FOR SMASH");
     }
 
     private static void Drakkisath()
@@ -538,7 +550,7 @@ internal static class BlackrockMountainProof
     {
         var g = Start("BRMA06_1H");
         var copy = g.CloneExact();
-        Hit(copy, copy.Player2.Hero, 40);
+        Hit(copy, copy.Player2.Hero, 50);
         Check(copy.Player2.Hero.Card.Id == "BRMA06_3H" && g.Player2.Hero.Card.Id == "BRMA06_1H", "a clone changes boss on its own");
         var n = Start("BRMA17_2");
         var nc = n.CloneExact();

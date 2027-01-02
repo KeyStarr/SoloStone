@@ -40,8 +40,9 @@ most Heroic ones) is from published guides to the fights, because the wiki gives
 
 ## Blackrock Mountain
 
-Seventeen bosses in Normal and Heroic, and nine class challenges. Nefarian's Armor (30 in Blackwing Lair and 10 in the Hidden
-Laboratory; Heroic 50 and 30) is from published guides to the fights, because the wiki gives no number. Not settled:
+Seventeen bosses in Normal and Heroic, and nine class challenges. The bosses' Armor is from published guides to the fights, because the
+wiki gives no numbers: Nefarian's (30 in Blackwing Lair and 10 in the Hidden Laboratory; Heroic 50 and 30), Ragnaros's (8, Heroic 30),
+and what most Heroic bosses start with (15; Geddon 50, Drakkisath 30). Not settled:
 
 | Fight | What the code does |
 |---|---|
