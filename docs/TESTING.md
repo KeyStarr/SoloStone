@@ -194,6 +194,7 @@ compiled hooks against your client. That needs `references/bepinex/BepInEx.dll` 
 | `ai-golden` | Opponent AI decisions on recorded positions (lethal, replies, planning, mulligan) and the three golden decks |
 | `ai-golden-audit` | The dated AI audit reproductions of 2026-10-31 for planning, replies, lethal and mulligan (the `ai-golden` program under `--audit`) |
 | `parallel-groups` | The card lists behind each offline card pool, and the group proof checks |
+| `controller` | Controller support (`plugin/PadLogic.cs`): moving the focus over the board and the menus, and the mouse the client is shown |
 | `tier-presentation` | The rank tier reward screen steps (with stand-in game classes) |
 | `deck-ui` | Deck layout geometry, button chrome and handheld rules of the native screens |
 | `projection` | How menu and match state is projected onto the native screens, and which zero-tag differences between the engine and the client count as equal |
@@ -337,6 +338,7 @@ These need no R7 case, because the client loses nothing there:
 | Packs (`data/packs/`, `plugin/FairPack*.cs`) | `fair-packs`, `cards` |
 | Native screens, the match flow or the client calls the plugin patches (`plugin/Native*.cs`, `plugin/client-bindings.txt`) | `native-bindings-logic`; with a client also `native-bindings`, `native-match`, `transport-invariants` |
 | What a play sends to the client (the history of a PLAY block, `plugin/NativeMatch.cs`) | As above (`native-match` runs admission rule R7), plus a live check with a real drag: see [Client drop prediction](#client-drop-prediction) |
+| Controller support (`plugin/PadLogic.cs`, `plugin/NativePad.cs`, `plugin/PadMenu.cs`, `plugin/PadGlow.cs`, `plugin/PadDevice.cs`) | `controller`, a live match and a walk through the menus: no suite sees the client's side |
 | Ranked ladder (`plugin/LadderRules.cs`) or rank rewards | `ladder-rules`, `tier-presentation`, `ladder`, `ladder-extended` |
 | Card data (`facts/`, including `facts/drift/`) | `facts-drift`, `cards`, `goldens`, `engine-proof`, `ai-golden`, `launcher` (locale files) |
 | The launcher, installer or their scripts (`installer/`) | `launcher`, `installer-python` |

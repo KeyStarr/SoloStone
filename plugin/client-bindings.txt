@@ -398,6 +398,7 @@ F	Assembly-CSharp	CardListPopup+Info	m_changes	System.Collections.Generic.Dictio
 F	Assembly-CSharp	CardListPopup+Info	m_description	System.String
 F	Assembly-CSharp	CardListPopup+Info	m_useMultiLineDescription	System.Boolean
 F	Assembly-CSharp	CardStandIn	linkedCard	Card
+F	Assembly-CSharp	CardStandIn	standInCollider	UnityEngine.Collider
 F	Assembly-CSharp	CatalogNetworkPages	m_pages	*
 F	Assembly-CSharp	CatalogNetworkPages	m_placements	*
 F	Assembly-CSharp	ChapterPageData	ScenarioRecords	System.Collections.Generic.List`1<ScenarioDbfRecord>
@@ -405,6 +406,7 @@ F	Assembly-CSharp	CheckBox	m_check	UnityEngine.GameObject
 F	Assembly-CSharp	CheckBox	m_uberText	*
 F	Assembly-CSharp	ChestRewardDisplay	m_parent	UnityEngine.Transform
 F	Assembly-CSharp	ChestRewardDisplay	m_screenEffectsHandle	*
+F	Assembly-CSharp	ChoiceCardMgr	m_confirmChoiceButton	*
 F	Assembly-CSharp	ChoiceCardMgr	m_friendlyChoicesShown	*
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_cards	System.Collections.Generic.List`1<Card>
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_choiceDisplayType	ChoiceCardMgr+ChoiceState+ChoiceDisplayType
@@ -678,6 +680,10 @@ F	Assembly-CSharp	Hearthstone.UI.VisualController	m_stateCollection	*
 F	Assembly-CSharp	Hearthstone.UI.WeakAssetReference	AssetString	System.String
 F	Assembly-CSharp	Hearthstone.UI.WidgetInstance	m_widgetTemplate	*
 F	Assembly-CSharp	HeroPickerButton	m_heroClassIcon	UnityEngine.GameObject
+F	Assembly-CSharp	HighlightRenderState	m_Material	UnityEngine.Material
+F	Assembly-CSharp	HighlightRenderState	m_StateType	ActorStateType
+F	Assembly-CSharp	HighlightState	m_HighlightStates	System.Collections.Generic.List`1<HighlightRenderState>
+F	Assembly-CSharp	HighlightState	m_RenderPlane	UnityEngine.GameObject
 F	Assembly-CSharp	HistoryItem	m_mainCardActor	Actor
 F	Assembly-CSharp	HistoryItemInitInfo	m_entity	Entity
 F	Assembly-CSharp	HistoryManager	m_currentBigCard	*
@@ -685,6 +691,7 @@ F	Assembly-CSharp	HistoryManager	m_pendingBigCardEntry	*
 F	Assembly-CSharp	HistoryManager	m_showingBigCard	*
 F	Assembly-CSharp	HistoryManager+BigCardEntry	m_finishedCallback	*
 F	Assembly-CSharp	HistoryManager+BigCardEntry	m_waitForSecretSpell	*
+F	Assembly-CSharp	InputCollection	m_Inputs	*
 F	Assembly-CSharp	InputManager	m_dragging	System.Boolean
 F	Assembly-CSharp	InputManager	m_lastInputDrag	*
 F	Assembly-CSharp	InputManager	m_lastMouseDownPosition	UnityEngine.Vector3
@@ -1023,6 +1030,7 @@ M	Assembly-CSharp	AchievementSubcategoryDbfRecord	get_Icon	System.String()
 M	Assembly-CSharp	AchievementSubcategoryDbfRecord	get_SortOrder	System.Int32()
 M	Assembly-CSharp	Actor	ActivateSpellBirthState	*
 M	Assembly-CSharp	Actor	Destroy	System.Void()
+M	Assembly-CSharp	Actor	GetActorStateMgr	ActorStateMgr()
 M	Assembly-CSharp	Actor	GetCard	Card()
 M	Assembly-CSharp	Actor	GetCollider	UnityEngine.Collider()
 M	Assembly-CSharp	Actor	GetEntity	Entity()
@@ -1045,6 +1053,7 @@ M	Assembly-CSharp	Actor	UpdateAllComponents	System.Void(System.Boolean)
 M	Assembly-CSharp	Actor	UpdatePortraitTexture	*
 M	Assembly-CSharp	Actor	UpdateTextComponents	System.Void()
 M	Assembly-CSharp	ActorNames	GetHandActor	System.String(EntityDef,TAG_PREMIUM)
+M	Assembly-CSharp	ActorStateMgr	ChangeState	System.Boolean(ActorStateType)
 M	Assembly-CSharp	AdjustBuyingAmount	RefreshQuantity	()
 M	Assembly-CSharp	AdventureChooserTray	BackToGameModes	*
 M	Assembly-CSharp	AdventureConfig	CanPlayMode	*
@@ -1221,9 +1230,13 @@ M	Assembly-CSharp	BnetBarMenuButton	UpdateHighlight	*
 M	Assembly-CSharp	BnetPresenceMgr	SetGameFieldBlob	*
 M	Assembly-CSharp	BnetPresenceMgr	SetGameFieldBlob	System.Boolean(System.UInt32,IProtoBuf)
 M	Assembly-CSharp	Board	FindCollider	UnityEngine.Collider(System.String)
+M	Assembly-CSharp	Board	Get	Board()
 M	Assembly-CSharp	Board	SetCornerEnabled	(CornerReplacementPosition,System.Boolean)
 M	Assembly-CSharp	BoardDbfRecord	get_NoteDesc	System.String()
 M	Assembly-CSharp	BoardDbfRecord	get_Prefab	System.String()
+M	Assembly-CSharp	BookPageManager	CanUserTurnPages	*
+M	Assembly-CSharp	BookPageManager	PageLeft	*
+M	Assembly-CSharp	BookPageManager	PageRight	*
 M	Assembly-CSharp	BoosterDbfRecord	get_ArenaPrefab	System.String()
 M	Assembly-CSharp	BoosterDbfRecord	get_Name	()
 M	Assembly-CSharp	BoosterDbfRecord	get_Name	*
@@ -1319,6 +1332,7 @@ M	Assembly-CSharp	CameraOverridePass	get_viewMatrixOverride	UnityEngine.Matrix4x
 M	Assembly-CSharp	CameraUtils	CreateInputBlocker	UnityEngine.GameObject(UnityEngine.Camera,System.String,UnityEngine.Component,UnityEngine.Component,System.Single)
 M	Assembly-CSharp	CameraUtils	FindFirstByLayer	(System.Int32)
 M	Assembly-CSharp	CameraUtils	FindFirstByLayerMask	UnityEngine.Camera(UnityEngine.LayerMask)
+M	Assembly-CSharp	CameraUtils	Raycast	System.Boolean(UnityEngine.Camera,UnityEngine.Vector3,UnityEngine.LayerMask,UnityEngine.RaycastHit&,CameraOverridePass)
 M	Assembly-CSharp	Card	EnableAttacking	System.Void(System.Boolean)
 M	Assembly-CSharp	Card	GetActor	Actor()
 M	Assembly-CSharp	Card	GetController	Player()
@@ -1332,6 +1346,7 @@ M	Assembly-CSharp	Card	InitEmoteList	()
 M	Assembly-CSharp	Card	InitEmoteList	*
 M	Assembly-CSharp	Card	IsActorLoading	System.Boolean()
 M	Assembly-CSharp	Card	IsActorReady	System.Boolean()
+M	Assembly-CSharp	Card	IsInDeckActionArea	System.Boolean(UnityEngine.Vector3)
 M	Assembly-CSharp	Card	IsInputEnabled	System.Boolean()
 M	Assembly-CSharp	Card	IsShowingTooltip	System.Boolean()
 M	Assembly-CSharp	Card	IsShown	System.Boolean()
@@ -1351,6 +1366,7 @@ M	Assembly-CSharp	Card	SuppressKeywordDeaths	System.Void(System.Boolean)
 M	Assembly-CSharp	Card	TransitionToZone	(Zone,ZoneChange)
 M	Assembly-CSharp	Card	TransitionToZone	*
 M	Assembly-CSharp	Card	TransitionToZone	System.Void(Zone,ZoneChange)
+M	Assembly-CSharp	Card	UpdateActorState	System.Void(System.Boolean)
 M	Assembly-CSharp	Card	get_HasCardDef	System.Boolean()
 M	Assembly-CSharp	CardBackDbfRecord	get_Data1	System.Int64()
 M	Assembly-CSharp	CardBackDbfRecord	get_Description	DbfLocValue()
@@ -1411,6 +1427,7 @@ M	Assembly-CSharp	ChestRewardDisplay	ShowRewardBags	*
 M	Assembly-CSharp	ChestRewardDisplay	ShowRewards_Quest	System.Boolean(System.Collections.Generic.List`1<RewardData>,UnityEngine.Transform,System.String,System.String,System.Boolean,System.Int32)
 M	Assembly-CSharp	ChoiceCardMgr	Get	ChoiceCardMgr()
 M	Assembly-CSharp	ChoiceCardMgr	GetChoiceStateForPlayer	ChoiceCardMgr+ChoiceState(System.Int32)
+M	Assembly-CSharp	ChoiceCardMgr	GetFriendlyCards	System.Collections.Generic.List`1<Card>()
 M	Assembly-CSharp	ChoiceCardMgr	GetFriendlyChoiceState	ChoiceCardMgr+ChoiceState()
 M	Assembly-CSharp	ChoiceCardMgr	GetFriendlyPreChoiceTaskList	PowerTaskList()
 M	Assembly-CSharp	ChoiceCardMgr	GetSubOptionParentCard	Card()
@@ -1974,12 +1991,15 @@ M	Assembly-CSharp	EntityBase	GetReferencedTag	System.Int32(GAME_TAG)
 M	Assembly-CSharp	EntityBase	GetTag	*
 M	Assembly-CSharp	EntityBase	GetTag	System.Int32(GAME_TAG)
 M	Assembly-CSharp	EntityBase	GetZone	TAG_ZONE()
+M	Assembly-CSharp	EntityBase	HasDeckAction	System.Boolean()
 M	Assembly-CSharp	EntityBase	HasReferencedTag	(GAME_TAG)
 M	Assembly-CSharp	EntityBase	HasReferencedTag	*
 M	Assembly-CSharp	EntityBase	HasTag	System.Boolean(GAME_TAG)
 M	Assembly-CSharp	EntityBase	IsActivatableMinion	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsDormant	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsHero	System.Boolean()
+M	Assembly-CSharp	EntityBase	IsLocation	System.Boolean()
+M	Assembly-CSharp	EntityBase	IsMinion	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsSecret	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsWeapon	System.Boolean()
 M	Assembly-CSharp	EntityBase	SetTag	System.Void(GAME_TAG,System.Int32)
@@ -2099,6 +2119,7 @@ M	Assembly-CSharp	GameState	HasPetEndgame	System.Boolean()
 M	Assembly-CSharp	GameState	HasResponse	System.Boolean(Entity,System.Nullable`1<System.Boolean>,System.Nullable`1<System.Boolean>,System.Nullable`1<System.Boolean>)
 M	Assembly-CSharp	GameState	IsBlockingPowerProcessor	()
 M	Assembly-CSharp	GameState	IsBusy	System.Boolean()
+M	Assembly-CSharp	GameState	IsChoice	System.Boolean(Entity)
 M	Assembly-CSharp	GameState	IsEntityInputEnabled	System.Boolean(Entity)
 M	Assembly-CSharp	GameState	IsFriendlySidePlayerTurn	System.Boolean()
 M	Assembly-CSharp	GameState	IsGameCreating	System.Boolean()
@@ -2115,6 +2136,7 @@ M	Assembly-CSharp	GameState	IsMulliganManagerActive	System.Boolean()
 M	Assembly-CSharp	GameState	IsMulliganPhase	System.Boolean()
 M	Assembly-CSharp	GameState	IsMulliganPhaseNowOrPending	System.Boolean()
 M	Assembly-CSharp	GameState	IsResponsePacketBlocked	System.Boolean()
+M	Assembly-CSharp	GameState	IsValidOptionTarget	System.Boolean(Entity,System.Boolean)
 M	Assembly-CSharp	GameState	MustWaitForChoices	System.Boolean()
 M	Assembly-CSharp	GameState	ReconnectIfStuck	()
 M	Assembly-CSharp	GameState	SetBusy	System.Void(System.Boolean)
@@ -2532,6 +2554,8 @@ M	Assembly-CSharp	HeroSkinUtils	IsHeroSkinOwned	*
 M	Assembly-CSharp	HeroSkinUtils+HeroSkinProductData	set_CurrencyType	System.Void(Assets.CardHero+PortraitCurrency)
 M	Assembly-CSharp	HeroSkinUtils+HeroSkinProductData	set_IsDelayedRelease	System.Void(System.Boolean)
 M	Assembly-CSharp	HeroSkinUtils+HeroSkinProductData	set_ProductId	System.Void(System.Int32)
+M	Assembly-CSharp	HighlightState	ChangeState	*
+M	Assembly-CSharp	HighlightState	get_CurrentState	ActorStateType()
 M	Assembly-CSharp	HistoryCard	GetDisplayTimeMS	System.Int32()
 M	Assembly-CSharp	HistoryCard	HasBigCardPostTransformedEntity	System.Boolean()
 M	Assembly-CSharp	HistoryInfo	GetDuplicatedEntity	Entity()
@@ -2664,6 +2688,7 @@ M	Assembly-CSharp	Navigation	GoBack	System.Boolean()
 M	Assembly-CSharp	Navigation	Push	System.Void(Navigation+NavigateBackHandler)
 M	Assembly-CSharp	Navigation	PushUnique	System.Void(Navigation+NavigateBackHandler)
 M	Assembly-CSharp	Navigation	RemoveHandler	System.Boolean(Navigation+NavigateBackHandler)
+M	Assembly-CSharp	Navigation	get_CanGoBack	System.Boolean()
 M	Assembly-CSharp	Navigation+NavigateBackHandler	Invoke	System.Boolean()
 M	Assembly-CSharp	NetCache	Get	*
 M	Assembly-CSharp	NetCache	Get	NetCache()
@@ -3094,6 +3119,7 @@ M	Assembly-CSharp	PackOpeningDirector	Play	System.Void(System.Int32,System.Singl
 M	Assembly-CSharp	PackOpeningDirector	SetNumPacksOpened	System.Void(System.Int32)
 M	Assembly-CSharp	PackOpeningDirector	get_IsDoneButtonShown	System.Boolean()
 M	Assembly-CSharp	PegUI	AddInputCamera	System.Void(UnityEngine.Camera)
+M	Assembly-CSharp	PegUI	FindHitElement	*
 M	Assembly-CSharp	PegUI	FindHitElement	PegUIElement()
 M	Assembly-CSharp	PegUI	Get	PegUI()
 M	Assembly-CSharp	PegUI	RemoveInputCamera	System.Void(UnityEngine.Camera)
@@ -3133,6 +3159,7 @@ M	Assembly-CSharp	PlayButton	Enable	System.Void()
 M	Assembly-CSharp	PlayButton	SetSecondaryText	System.Void(System.String)
 M	Assembly-CSharp	PlayButton	SetTertiaryText	System.Void(System.String)
 M	Assembly-CSharp	PlayButton	SetText	System.Void(System.String)
+M	Assembly-CSharp	Player	GetBattlefieldZone	ZonePlay()
 M	Assembly-CSharp	Player	GetHandZone	ZoneHand()
 M	Assembly-CSharp	Player	GetPlayerId	System.Int32()
 M	Assembly-CSharp	Player	GetRank	()
@@ -3499,9 +3526,11 @@ M	Assembly-CSharp	UIBButton	Flip	System.Void(System.Boolean,System.Boolean)
 M	Assembly-CSharp	UIBButton	SetText	System.Void(System.String)
 M	Assembly-CSharp	UIBButton	get_BubbleUpEvent	System.String()
 M	Assembly-CSharp	UIBButton	set_BubbleUpEvent	System.Void(System.String)
+M	Assembly-CSharp	UIBScrollable	AddScroll	*
 M	Assembly-CSharp	UIBScrollable	Awake	()
 M	Assembly-CSharp	UIBScrollable	GetScroll	System.Single()
 M	Assembly-CSharp	UIBScrollable	GetScrollableItemsHeight	()
+M	Assembly-CSharp	UIBScrollable	IsEnabledAndScrollable	System.Boolean()
 M	Assembly-CSharp	UIBScrollable	Pause	System.Void(System.Boolean)
 M	Assembly-CSharp	UIBScrollable	PauseUpdateScrollHeight	System.Void(System.Boolean)
 M	Assembly-CSharp	UIBScrollable	get_ScrollObject	UnityEngine.GameObject()
@@ -3541,12 +3570,14 @@ M	Assembly-CSharp	ZoneChange	GetSourceZone	Zone()
 M	Assembly-CSharp	ZoneChangeList	GetChanges	System.Collections.Generic.List`1<ZoneChange>()
 M	Assembly-CSharp	ZoneChangeList	GetTaskList	PowerTaskList()
 M	Assembly-CSharp	ZoneHand	GetMousedOverCard	()
+M	Assembly-CSharp	ZoneHand	GetStandIn	CardStandIn(Card)
 M	Assembly-CSharp	ZoneHand	HandEnlarged	System.Boolean()
 M	Assembly-CSharp	ZoneHand	HandleInput	System.Void()
 M	Assembly-CSharp	ZoneHand	get_CurrentStandIn	CardStandIn()
 M	Assembly-CSharp	ZoneMgr	Get	ZoneMgr()
 M	Assembly-CSharp	ZoneMgr	HasActiveLocalChange	System.Boolean()
 M	Assembly-CSharp	ZoneMgr	HasPendingLocalChange	System.Boolean()
+M	Assembly-CSharp	ZonePlay	GetSlotWidth	System.Single()
 M	Blizzard.T5.Core	Blizzard.T5.Core.Map`2	Add	System.Void(!0,!1)
 M	Blizzard.T5.Core	Blizzard.T5.Core.Map`2	TryGetValue	System.Boolean(!0,!1&)
 M	Blizzard.T5.Core	Blizzard.T5.Core.Map`2	get_Item	!1(!0)
@@ -3618,6 +3649,7 @@ M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentInParent	!!0()
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentInParent	!!0(System.Boolean)
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentInParent	UnityEngine.Component(System.Type)
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponents	!!0[]()
+M	UnityEngine.CoreModule	UnityEngine.Component	GetComponents	System.Void(System.Collections.Generic.List`1<!!0>)
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentsInChildren	!!0[]()
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentsInChildren	!!0[](System.Boolean)
 M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentsInChildren	System.Void(System.Boolean,System.Collections.Generic.List`1<!!0>)
@@ -3625,6 +3657,7 @@ M	UnityEngine.CoreModule	UnityEngine.Component	GetComponentsInChildren	UnityEngi
 M	UnityEngine.CoreModule	UnityEngine.Component	TryGetComponent	System.Boolean(!!0&)
 M	UnityEngine.CoreModule	UnityEngine.Component	get_gameObject	UnityEngine.GameObject()
 M	UnityEngine.CoreModule	UnityEngine.Component	get_transform	UnityEngine.Transform()
+M	UnityEngine.CoreModule	UnityEngine.Cursor	set_visible	System.Void(System.Boolean)
 M	UnityEngine.CoreModule	UnityEngine.Debug	Log	System.Void(System.Object)
 M	UnityEngine.CoreModule	UnityEngine.Debug	LogError	System.Void(System.Object)
 M	UnityEngine.CoreModule	UnityEngine.Debug	LogWarning	System.Void(System.Object)
@@ -3650,7 +3683,10 @@ M	UnityEngine.CoreModule	UnityEngine.LayerMask	op_Implicit	UnityEngine.LayerMask
 M	UnityEngine.CoreModule	UnityEngine.Light	set_cullingMask	System.Void(System.Int32)
 M	UnityEngine.CoreModule	UnityEngine.Material	CopyPropertiesFromMaterial	System.Void(UnityEngine.Material)
 M	UnityEngine.CoreModule	UnityEngine.Material	GetColor	UnityEngine.Color(System.String)
+M	UnityEngine.CoreModule	UnityEngine.Material	GetFloat	System.Single(System.String)
 M	UnityEngine.CoreModule	UnityEngine.Material	HasProperty	System.Boolean(System.String)
+M	UnityEngine.CoreModule	UnityEngine.Material	SetColor	System.Void(System.String,UnityEngine.Color)
+M	UnityEngine.CoreModule	UnityEngine.Material	SetFloat	System.Void(System.String,System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Material	get_mainTexture	UnityEngine.Texture()
 M	UnityEngine.CoreModule	UnityEngine.Material	get_mainTextureOffset	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Material	get_mainTextureScale	UnityEngine.Vector2()
@@ -3669,7 +3705,9 @@ M	UnityEngine.CoreModule	UnityEngine.Mathf	CeilToInt	System.Int32(System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Mathf	Clamp	System.Int32(System.Int32,System.Int32,System.Int32)
 M	UnityEngine.CoreModule	UnityEngine.Mathf	Clamp	System.Single(System.Single,System.Single,System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Mathf	Clamp01	System.Single(System.Single)
+M	UnityEngine.CoreModule	UnityEngine.Mathf	Cos	System.Single(System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Mathf	FloorToInt	System.Int32(System.Single)
+M	UnityEngine.CoreModule	UnityEngine.Mathf	Lerp	System.Single(System.Single,System.Single,System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Mathf	Max	System.Int32(System.Int32,System.Int32)
 M	UnityEngine.CoreModule	UnityEngine.Mathf	Max	System.Single(System.Single,System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Mathf	Max	System.Single(System.Single[])
@@ -3832,9 +3870,11 @@ M	UnityEngine.CoreModule	UnityEngine.Transform	set_rotation	System.Void(UnityEng
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_magnitude	System.Single()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_one	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_right	UnityEngine.Vector2()
+M	UnityEngine.CoreModule	UnityEngine.Vector2	get_sqrMagnitude	System.Single()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_up	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_zero	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Addition	UnityEngine.Vector2(UnityEngine.Vector2,UnityEngine.Vector2)
+M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Division	UnityEngine.Vector2(UnityEngine.Vector2,System.Single)
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Implicit	UnityEngine.Vector2(UnityEngine.Vector3)
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Inequality	System.Boolean(UnityEngine.Vector2,UnityEngine.Vector2)
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Subtraction	UnityEngine.Vector2(UnityEngine.Vector2,UnityEngine.Vector2)
@@ -3910,6 +3950,8 @@ M	UnityEngine.PhysicsModule	UnityEngine.BoxCollider	set_size	System.Void(UnityEn
 M	UnityEngine.PhysicsModule	UnityEngine.Collider	get_bounds	UnityEngine.Bounds()
 M	UnityEngine.PhysicsModule	UnityEngine.Collider	get_enabled	System.Boolean()
 M	UnityEngine.PhysicsModule	UnityEngine.Collider	set_enabled	System.Void(System.Boolean)
+M	UnityEngine.PhysicsModule	UnityEngine.RaycastHit	get_collider	UnityEngine.Collider()
+M	UnityEngine.PhysicsModule	UnityEngine.RaycastHit	get_point	UnityEngine.Vector3()
 M	UnityEngine.PhysicsModule	UnityEngine.RaycastHit	get_transform	UnityEngine.Transform()
 M	UnityEngine.ScreenCaptureModule	UnityEngine.ScreenCapture	CaptureScreenshot	System.Void(System.String)
 M	blizzard.bgsclient	Blizzard.GameService.SDK.Client.Integration.BattleNet	GenerateAppWebCredentials	*
@@ -4217,6 +4259,8 @@ T	Assembly-CSharp	AchievementSubcategoryDbfRecord
 T	Assembly-CSharp	Actor		
 T	Assembly-CSharp	ActorAttackSpell		
 T	Assembly-CSharp	ActorNames		
+T	Assembly-CSharp	ActorStateMgr		
+T	Assembly-CSharp	ActorStateType		
 T	Assembly-CSharp	AdjustBuyingAmount		
 T	Assembly-CSharp	AdventureBonusChallengeDisplay		
 T	Assembly-CSharp	AdventureChooserTray		
@@ -4591,6 +4635,8 @@ T	Assembly-CSharp	HeroPickerButton
 T	Assembly-CSharp	HeroSkinInfoManager		
 T	Assembly-CSharp	HeroSkinUtils		
 T	Assembly-CSharp	HeroSkinUtils+HeroSkinProductData		
+T	Assembly-CSharp	HighlightRenderState		
+T	Assembly-CSharp	HighlightState		
 T	Assembly-CSharp	HistoryCard		
 T	Assembly-CSharp	HistoryInfo		
 T	Assembly-CSharp	HistoryItem		
@@ -4602,6 +4648,7 @@ T	Assembly-CSharp	Hub
 T	Assembly-CSharp	IDraggableCollectionVisual		
 T	Assembly-CSharp	IGamemodeAvailabilityService		
 T	Assembly-CSharp	IGamemodeAvailabilityService+Status		
+T	Assembly-CSharp	IInput		
 T	Assembly-CSharp	InactivePlayerKicker		
 T	Assembly-CSharp	InputCategory		
 T	Assembly-CSharp	InputCollection		
@@ -4796,6 +4843,7 @@ T	Assembly-CSharp	SceneMgr+TransitionHandlerType
 T	Assembly-CSharp	ScreenCategory		
 T	Assembly-CSharp	ScreenEffectParameters		
 T	Assembly-CSharp	ScreenEffectsHandle		
+T	Assembly-CSharp	ScrollBarThumb		
 T	Assembly-CSharp	ScrollbarControl		
 T	Assembly-CSharp	SecretSpellController		
 T	Assembly-CSharp	SellableDeckDbfRecord		
@@ -4935,6 +4983,7 @@ T	UnityEngine.CoreModule	UnityEngine.Color
 T	UnityEngine.CoreModule	UnityEngine.Color32		
 T	UnityEngine.CoreModule	UnityEngine.Component		
 T	UnityEngine.CoreModule	UnityEngine.Coroutine		
+T	UnityEngine.CoreModule	UnityEngine.Cursor		
 T	UnityEngine.CoreModule	UnityEngine.Debug		
 T	UnityEngine.CoreModule	UnityEngine.FilterMode		
 T	UnityEngine.CoreModule	UnityEngine.FindObjectsSortMode		
@@ -5072,6 +5121,10 @@ T	blizzard.bgsclient	PegasusUtil.MedalInfoData
 T	blizzard.bgsclient	PegasusUtil.ProductType		
 T	blizzard.bgsclient	PegasusUtil.RewardTrackXpChange		
 T	blizzard.bgsclient	PegasusUtil.SaveArenaDeckResponse		
+V	Assembly-CSharp	ActorStateType	CARD_IDLE	1
+V	Assembly-CSharp	ActorStateType	CARD_MOUSE_OVER	2
+V	Assembly-CSharp	ActorStateType	HIGHLIGHT_OFF	29
+V	Assembly-CSharp	ActorStateType	NONE	0
 V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	LOOT	1
 V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	SHRINE_TREASURE	3
 V	Assembly-CSharp	AdventureDungeonCrawlPlayMat+OptionType	TREASURE	2
@@ -5341,6 +5394,7 @@ V	Assembly-CSharp	VisualsFormatType	VFT_WILD	1
 V	UnityEngine.CoreModule	UnityEngine.CameraClearFlags	SolidColor	2
 V	UnityEngine.CoreModule	UnityEngine.FindObjectsSortMode	None	0
 V	UnityEngine.CoreModule	UnityEngine.HideFlags	HideAndDontSave	61
+V	UnityEngine.CoreModule	UnityEngine.KeyCode	Escape	27
 V	UnityEngine.CoreModule	UnityEngine.KeyCode	S	115
 V	UnityEngine.CoreModule	UnityEngine.KeyCode	T	116
 V	UnityEngine.CoreModule	UnityEngine.RenderTextureFormat	ARGB32	0

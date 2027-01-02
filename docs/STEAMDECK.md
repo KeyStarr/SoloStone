@@ -102,6 +102,7 @@ If Wi-Fi drops during the 13 GB first copy, reconnect and run deploy again — i
    - If the shortcut wasn't added automatically, in Desktop Mode open Steam → **Games → Add a Non-Steam Game → Browse**, and choose `~/Games/SoloStone/launcher/solostone`.
 2. Open SoloStone's library page → tap the **Controller icon** → **Current Layout** → **Templates** → **"Mouse Only"**.
    - Right trackpad moves the mouse, **R2** clicks, **L2** right-clicks (touchscreen also works).
+   - To play with the buttons and sticks instead, choose a **Gamepad** template: the D-pad or left stick moves from card to card, **A** selects or plays, **B** cancels or puts the raised card down, **X** is the hero power, hold **Y** to end the turn, **Menu** opens the game menu, and the right stick moves a free pointer.
 3. Press **Play**. Leave Steam's **Compatibility / Force Proton** setting unchanged — SoloStone's launcher starts Proton itself inside the offline network namespace.
 
 Handheld UI defaults and battery frame-rate protection turn on automatically on Steam Deck. You can adjust them in **Options → SoloStone Options** inside the game.
