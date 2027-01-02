@@ -399,6 +399,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeCashInRank.Initialize(harmony, Logger);
         NativeTurnTimerOption.Initialize(harmony, Logger, Config);
         NativeFpsCounter.Initialize(Logger, Config);
+        NativePad.Initialize(harmony, Logger, Config);
         NativeDeckInferenceOption.Initialize(Logger, Config);
         NativePlainCardsOption.Initialize(Logger, Config);
         NativeOpponentPetsOption.Initialize(Logger, Config);
@@ -572,6 +573,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         HubMusic.Tick(Time.realtimeSinceStartup);
         stage = DeckExperience.TraceStage("hub-music", stage);
         DeckExperience.Tick();
+        NativePad.Tick();
         NativeFpsCounter.Tick();
         NativeDeckInferenceOption.Tick();
         MatchOverlay.Tick();
@@ -611,7 +613,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         }
     }
 
-    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); }
+    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); NativePad.Draw(); }
     private void OnApplicationPause(bool paused)
     {
         if (paused) NativeMatchTracker.EndDrag();

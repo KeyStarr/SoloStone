@@ -30,6 +30,7 @@ static partial class Program
         {"NativeShop.cs", ClassWords.ToDictionary(w=>w,w=>"DeckClasses English labels: the fallback NativeStrings.ClassName(hero.Label) translates")},
         {"LocalCollectionUI.cs", new[]{"Shop","Packs","Next"}.ToDictionary(w=>w,w=>"legacy IMGUI collection screen; nothing opens it")},
         {"NativeResultsUI.cs", new Dictionary<string,string>{{"Continue","test-control element label, never drawn"}}},
+        {"PadMenu.cs", new Dictionary<string,string>{{"Cancel","part of the client object name of a window's Cancel button, never drawn"}}},
     };
     // Lines where these words are ids, not labels: config sections, serialized names, binding tables, comparisons, cases, events.
     static readonly Regex LabelNotALabel=new Regex(@"Config\.Bind\(|XmlArray|new\[\] \{ ""(Field|Method)""|==\s*""[^""]*""\s*[?|&)]|case\s+""|Emit\(");

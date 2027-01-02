@@ -143,6 +143,7 @@ SUITES = [
     Suite('ai-golden-audit', 'dotnet', 'the dated AI audit reproductions of 2026-10-31 for planning, replies, lethal and mulligan',
           'tests/ai-golden/GoldenTests.csproj', args=['--audit']),
     Suite('parallel-groups', 'dotnet', 'the card lists behind each offline card pool, and the group proof checks', 'tests/parallel-groups/ParallelGroupsTests.csproj'),
+    Suite('controller', 'dotnet', 'controller support: moving the focus over the board and the mouse the client is shown', 'tests/controller/ControllerTests.csproj'),
     Suite('tier-presentation', 'dotnet', 'the rank tier reward screen steps (with stand-in game classes)', 'tests/tier-presentation/TierPresentationTests.csproj'),
     Suite('fire-fx-scene', 'dotnet', 'the fire effect scene helper', 'tests/fire-fx-scene/FireFxSceneTests.csproj'),
     Suite('dormant', 'dotnet', 'engine rules for Dormant cards', 'tests/dormant/DormantProofTests.csproj', needs_engine=True),
