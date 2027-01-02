@@ -557,6 +557,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             if (heroic) tags[GameTag.ARMOR] = 30;
             owner.AddHeroAndPower(Cards.FromId(heroic ? "KARA_13_06H" : "KARA_13_06"), null, tags);
             HeroSwapRules.RebindAuras(owner, nazra, owner.Hero);
+            // The client's own scene for his arrival: his name on the plate, and what he and Moroes say.
+            g[GameTag.MISSION_EVENT] = 9;
             owner.PlayState = PlayState.PLAYING;
             int crystals = heroic ? 10 : 8;
             if (owner.BaseMana < crystals) Generic.ChangeManaCrystal(owner, crystals - owner.BaseMana, false);

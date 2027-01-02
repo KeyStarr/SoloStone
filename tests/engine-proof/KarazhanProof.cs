@@ -347,6 +347,7 @@ internal static class KarazhanProof
             int mine = g.Player1.Hero.Health;
             Play(g, Fireball, g.Player2.Hero);
             Check(g.State != State.COMPLETE && g.Player2.Hero.Card.Id == "KARA_13_06" + tail, "Nazra's defeat brings Malchezaar (" + g.Player2.Hero.Card.Id + ", " + g.State + ")");
+            Check(g[GameTag.MISSION_EVENT] == 9, "and the client plays his arrival");
             Check(g.Player2.Hero.Health == g.Player2.Hero.BaseHealth && g.Player2.Hero.Weapon == null && g.Player2.BoardZone.Count == 0, "he starts fresh");
             Check(g.Player1.Hero.Health == mine, "the Leper Gnome's Deathrattle did not trigger");
             Check(g.Player1.Hero.Weapon?.Card.Id == "KARA_13_26" && g.Player1.BoardZone.Contains(yeti), "the player gets Atiesh and keeps the board");
