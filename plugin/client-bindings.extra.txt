@@ -264,38 +264,19 @@ site NativeUIProbe.InitializeDeckCopyRules | Patch | (target not known from the 
 row F CollectionCardVisual m_cardLock CollectionCardLock # Harmony injects the native lock plate for unowned Core tiles
 row M LocalOptions LoadAllLines System.Boolean(System.String[],System.Boolean&) # skip malformed entries before native per-line error logging
 site NativeHiddenEntries.Initialize | Patch | (target not known from the IL) # LuckyDrawRefreshMethods selects the exact refresh hooks below
-either M CollectionManager GetCard CollectibleCard(System.String,TAG_PREMIUM) | M CollectionManager GetCard CollectibleCard(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CollectionManager GetTrialCardCount System.Int32(System.String,TAG_PREMIUM) | M CollectionManager GetTrialCardCount System.Int32(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CollectionManager IsCardInCollection System.Boolean(System.String,TAG_PREMIUM) | M CollectionManager IsCardInCollection System.Boolean(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CollectionManager GetNumCopiesInCollection System.Int32(System.String,TAG_PREMIUM) | M CollectionManager GetNumCopiesInCollection System.Int32(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CollectionDeck CanCardBeAddedAsOwned System.Boolean(System.String,TAG_PREMIUM) | M CollectionDeck CanCardBeAddedAsOwned System.Boolean(System.String,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CollectionDeck CanAddCard System.Boolean(EntityDef,TAG_PREMIUM,DeckRule+RuleType[]) | M CollectionDeck CanAddCard System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,DeckRule+RuleType[]) # 37.2 adds a premium variant parameter
-either M DeckRuleset CanAddToDeck System.Boolean(EntityDef,TAG_PREMIUM,CollectionDeck,RuleInvalidReason&,DeckRule&,DeckRule+RuleType[]) | M DeckRuleset CanAddToDeck System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,CollectionDeck,RuleInvalidReason&,DeckRule&,DeckRule+RuleType[]) # 37.2 adds a premium variant parameter
-either M DeckRuleset CanAddToDeck System.Boolean(EntityDef,TAG_PREMIUM,CollectionDeck,System.Collections.Generic.List`1<RuleInvalidReason>&,System.Collections.Generic.List`1<DeckRule>&,DeckRule+RuleType[]) | M DeckRuleset CanAddToDeck System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,CollectionDeck,System.Collections.Generic.List`1<RuleInvalidReason>&,System.Collections.Generic.List`1<DeckRule>&,DeckRule+RuleType[]) # 37.2 adds a premium variant parameter
-site NativeTouristDeckRules.Initialize | Patch | (target not known from the IL) # patches NativeClientApi.RulesetCanAddSingleMethod/ListMethod (covered by the DeckRuleset CanAddToDeck either rows)
-either M CollectionDeck AddCard System.Boolean(System.String,TAG_PREMIUM,System.Boolean,EntityDef,DeckRule+RuleType[]) | M CollectionDeck AddCard System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean,EntityDef,DeckRule+RuleType[]) # 37.2 adds a premium variant parameter
-either M CollectionDeck InsertSlotWithCard CollectionDeckSlot(System.String,TAG_PREMIUM,System.Boolean,System.Int32) | M CollectionDeck InsertSlotWithCard CollectionDeckSlot(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32) # 37.2 adds a premium variant parameter
-either M CollectionDeckSlot GetCount System.Int32(TAG_PREMIUM) | M CollectionDeckSlot GetCount System.Int32(TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CollectionDeckSlot SetCount System.Void(System.Int32,TAG_PREMIUM) | M CollectionDeckSlot SetCount System.Void(System.Int32,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CraftingManager CanUpgradeCardToGolden CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,EntityDef) | M CraftingManager CanUpgradeCardToGolden CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,System.Int32,EntityDef) # 37.2 adds a premium variant parameter
-either M CraftingManager CanCraftCardRightNow CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM) | M CraftingManager CanCraftCardRightNow CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CraftingManager GetShownCardInfo System.Boolean(EntityDef&,TAG_PREMIUM&) | M CraftingManager GetShownCardInfo System.Boolean(EntityDef&,TAG_PREMIUM&,System.Int32&) # 37.2 adds a premium variant parameter
-either M CraftingUI IsCraftingEventForCardActive System.Boolean(System.String,TAG_PREMIUM,System.Boolean&) | M CraftingUI IsCraftingEventForCardActive System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean&) # 37.2 adds a premium variant parameter
-either M RewardUtils InitializeRewardItemDataModel System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.String&) | M RewardUtils InitializeRewardItemDataModel System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.Int32,System.String&) # 37.2 adds a premium variant parameter
-either M CardDef GetPortraitTexturePath System.String(TAG_PREMIUM,System.Boolean,TAG_PREMIUM&) | M CardDef GetPortraitTexturePath System.String(TAG_PREMIUM,System.Int32,System.Boolean,TAG_PREMIUM&) # 37.2 adds a premium variant parameter
-either M CardDef GetPortraitMaterialPath System.String(TAG_PREMIUM) | M CardDef GetPortraitMaterialPath System.String(TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CardDef GetPortraitTexture Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Texture>(TAG_PREMIUM,System.Boolean,System.Boolean) | M CardDef GetPortraitTexture Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Texture>(TAG_PREMIUM,System.Int32,System.Boolean,System.Boolean) # 37.2 adds a premium variant parameter
-either M CardDef GetPortraitMaterial Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM) | M CardDef GetPortraitMaterial Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CardDef GetDeckCardBarPortrait Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM) | M CardDef GetDeckCardBarPortrait Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CraftingManager GetCardValue NetCache+CardValue(System.String,TAG_PREMIUM,CardValueDbfRecord&) | M CraftingManager GetCardValue NetCache+CardValue(System.String,TAG_PREMIUM,System.Int32,CardValueDbfRecord&) # 37.2 adds a premium variant parameter
-either C CardRewardData .ctor System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean) | C CardRewardData .ctor System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32) # 37.2 adds a premium variant parameter
-either C CardWithPremiumStatus .ctor System.Void(System.Int64,TAG_PREMIUM) | C CardWithPremiumStatus .ctor System.Void(System.Int64,TAG_PREMIUM,System.Int32) # 37.2 adds a premium variant parameter
-either M CardWithPremiumStatus get_cardId System.Int64() | M CardWithPremiumStatus get_cardId System.Int32() # 37.2 narrows CardWithPremiumStatus.cardId from long to int
-either M Hearthstone.Store.ProductDataService SetProduct System.Boolean(Network+Bundle) | M Hearthstone.Store.ProductDataService UpdateServerProduct System.Boolean(Network+Bundle) # 37.2 renames the server-bundle updater
-either M Hearthstone.Store.ProductDataService get_ProductCatalog System.Collections.Generic.HashSet`1<System.Int64>() | M Hearthstone.Store.ProductDataService get_KnownPmtIds System.Collections.Generic.HashSet`1<System.Int64>() # 37.2 renames the product ID set
-either M Hearthstone.Store.ProductDataService ReconcileHearthstoneServerAndCommerceSdkProducts System.Collections.Generic.IList`1<Hearthstone.Store.ProductInfo>() | M Hearthstone.Store.ProductDataService RemoveInvalidProductInfos System.Void() # 37.2 replaces shop reconciliation
-either M LuckyDrawButton OnEnable System.Void() | M LuckyDrawButton RefreshData System.Boolean() # 37.2 refreshes its button through RefreshData
-either M LuckyDrawButton SetButtonEnabledAndVisible System.Void(System.Boolean) | M LuckyDrawButton RefreshData System.Boolean() # 37.2 refreshes its button through RefreshData
+site NativeTouristDeckRules.Initialize | Patch | (target not known from the IL) # patches NativeClientApi.RulesetCanAddSingleMethod/ListMethod (covered by the DeckRuleset CanAddToDeck rows)
+row M CollectionDeck CanAddCard System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,DeckRule+RuleType[]) # NativeClientApi.CanAddCardMethod Harmony patch target
+row M DeckRuleset CanAddToDeck System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,CollectionDeck,RuleInvalidReason&,DeckRule&,DeckRule+RuleType[]) # NativeClientApi.RulesetCanAddSingleMethod Harmony patch target
+row M DeckRuleset CanAddToDeck System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,CollectionDeck,System.Collections.Generic.List`1<RuleInvalidReason>&,System.Collections.Generic.List`1<DeckRule>&,DeckRule+RuleType[]) # NativeClientApi.RulesetCanAddListMethod Harmony patch target
+row M CollectionDeck AddCard System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean,EntityDef,DeckRule+RuleType[]) # NativeClientApi.AddCardMethod Harmony patch target
+row M CraftingManager CanUpgradeCardToGolden CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,System.Int32,EntityDef) # NativeClientApi.CanUpgradeMethod Harmony patch target
+row M CraftingManager CanCraftCardRightNow CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM,System.Int32) # NativeClientApi.CanCraftMethod Harmony patch target
+row M CraftingManager GetCardValue NetCache+CardValue(System.String,TAG_PREMIUM,System.Int32,CardValueDbfRecord&) # NativeClientApi.CraftPriceMethod Harmony patch target
+row M CraftingUI IsCraftingEventForCardActive System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean&) # NativeClientApi.CraftEventMethod Harmony patch target
+row M CardDef GetPortraitTexture Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Texture>(TAG_PREMIUM,System.Int32,System.Boolean,System.Boolean) # return type AssetHandle is outside references/game
+row M CardDef GetPortraitMaterial Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM,System.Int32) # return type AssetHandle is outside references/game
+row M CardDef GetDeckCardBarPortrait Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM,System.Int32) # return type AssetHandle is outside references/game
+row M LuckyDrawButton RefreshData System.Boolean() # NativeClientApi.LuckyDrawRefreshMethods Harmony patch target
 
 # NativeCrafting.SetUiText
 site NativeCrafting.SetUiText | Property | (unknown type) # UberText.Text on CraftingUI.m_craftValue (a compiled row); UberText is outside references/game; a miss throws in the token craft cost label (#74)
@@ -627,7 +608,7 @@ row M SoundManager Play # GetDeclaredMethods().Single(name == Play && 4 paramete
 site NativeTurnTimerOption.Initialize | Enumerate | SoundManager.(members chosen at run time) # row above: the Single(...) lookup
 site NativeTurnTimerOption.Initialize | Patch | (target not known from the IL) # row above: the Single(...) lookup
 
-# NativeUIProbe+<>c__DisplayClass251_0.<CurrentRecipeGuide>b__0
+# NativeUIProbe+<>c__DisplayClass254_0.<CurrentRecipeGuide>b__0
 row F DeckTemplatePicker m_currentSelectedDeck # recipe guide: which template is selected
 site NativeUIProbe+<>c__DisplayClass254_0.<CurrentRecipeGuide>b__0 | Field | (unknown type) # FindCurrentRecipeGuide reads the picker's selected template; recipe guide only
 
@@ -635,7 +616,7 @@ site NativeUIProbe+<>c__DisplayClass254_0.<CurrentRecipeGuide>b__0 | Field | (un
 row M DeckPickerTrayDisplay PlayGame System.Void() # PlayGame of the tray's own type: the adventure's deck picker
 site NativeLegacyAdventure.PickerPlayReleased | Method | (unknown type) # row above; a miss is caught, logged and gives Play back
 
-# NativeUIProbe+<MassBoosterOpened>d__485.MoveNext
+# NativeUIProbe+<MassBoosterOpened>d__489.MoveNext
 row F PackOpeningDirector m_massPackOpeningHighlights # mass pack opening: the widgets must have loaded before the receipt is fed
 row F PackOpeningDirector m_massPackOpeningSummary # mass pack opening: the widgets must have loaded before the receipt is fed
 site NativeUIProbe+<MassBoosterOpened>d__489.MoveNext | Field | (unknown type) # director is a local typed PackOpeningDirector; rows above. A miss fails the pack opening closed
@@ -789,7 +770,7 @@ row M CollectionDeck RemoveCard # NativeDuelsDeck.PatchAllOverloads protects the
 row M CollectionDeckTray RemoveCard # NativeDuelsDeck.PatchAllOverloads protects the signature treasure slot
 site ClientBridge.Initialize | Enumerate | CollectionDeck.(members chosen at run time) # NativeDuelsDeck.PatchAllOverloads for CollectionDeck.RemoveCard
 site ClientBridge.Initialize | Enumerate | CollectionDeckTray.(members chosen at run time) # NativeDuelsDeck.PatchAllOverloads for CollectionDeckTray.RemoveCard
-site NativeDuelsDeck.Install | Patch | (target not known from the IL) # patches NativeClientApi.AddCardMethod (covered by the CollectionDeck AddCard either row)
+site NativeDuelsDeck.Install | Patch | (target not known from the IL) # patches NativeClientApi.AddCardMethod (covered by the CollectionDeck AddCard row)
 site NativeDuelsDeck.PatchAllOverloads | Patch | (target not known from the IL) # patches the RemoveCard overloads rowed above
 site NativeDuelsDeck.Close | Method | (unknown type) # Remove(long) on CollectionManager.m_decks and m_baseDecks maps
 site NativeDuelsDeck.HideCraftingButtonsInDuels | Property | (unknown type) # UberText.Text on CraftingUI.m_soulboundTitle and m_soulboundDesc (outside references/game)
