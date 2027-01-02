@@ -214,7 +214,7 @@ compiled hooks against your client. That needs `references/bepinex/BepInEx.dll` 
 | `standard-native` | Native Standard-format flow checks that need no client: quest definitions, playability policy, loaners, definition audit, input trace binding |
 | `goldens` | Recorded games replay to the same result on the current engine, with a well-formed event history (see below) |
 | `goldens-rerecord` | `goldens rerecord` restores only the changed games and leaves the rest of a golden file byte-identical |
-| `fuzz` | 200 random games: no crash, the same result twice, no broken invariant |
+| `fuzz` | 200 random games: no crash, the same result twice, no broken invariant. Always the same 200 (seed 1); new seeds, Wild decks and run bosses are played every night, see "Nightly random games" |
 | `launcher` | The launcher and installer logic. The runner builds the release launcher first, so its scans run. Some checks skip without a Hearthstone client, and so does the scan of the release plugin (that build needs the client's libraries; `installer/test-all.sh` builds and scans it) |
 | `run-tool` | This runner: `--client` safety (refusing `references/game` or links into it, keeping earlier copies on failure), sharding, parallel prebuild, transport delegation and the local cross-worktree test queue |
 | `facts-drift` | The card drift file `facts/drift/<meta>.json`: header equals the card file's overlay header, `clientRows` and allowlist ids are base rows (no overlay id, none in both), sorted and unique, classes and field keys well formed. The comparison with the client export is private tooling (CI has no export) |
@@ -269,6 +269,27 @@ definition in three seeded games and checks clone and snapshot parity.
 The fixtures use the match's Wild pool policy. Wild-only generation membership is still pending, so
 a passing gameplay case does not certify that a card has full retail generation or native FX parity.
 Set `WILD_HELD=1` to run the optional diagnostic cases that report their results outside the manifest.
+
+## Nightly random games
+
+[nightly-fuzz.yml](../.github/workflows/nightly-fuzz.yml) plays 1,500 games of each kind of deck every night, with that run's
+number as the seed. It judges no pull request.
+
+| `--pool` | Decks |
+|---|---|
+| `mixed` (default) | The fixed Classic, modern, Core and Standard decks of the `fuzz` suite |
+| `wild` | Two random 30-card decks of admitted Wild cards, legal for their class, with the Wild generation pool |
+| `dungeon` | A boss of Dungeon Run, Monster Hunt, The League of Explorers: Revived! or Blackrock Crash with its deck, weapon and board, against a run deck of that round without treasures |
+
+Not played: Dalaran Heist, Tombs of Terror and Duels (the plugin builds those fights), co-op and mirror bosses, treasures, and cards
+that need a sideboard. A failed game is saved with its moves as `sim/failures/<id>.json` and kept with the run for 30 days. Play it
+again with the same commit, or play a whole night again with its seed. Both commands need the build on the first line:
+
+```text
+dotnet build sim/HsSim/HsSim.csproj -c Release --artifacts-path sim/out/build -p:EngineSource=true
+dotnet sim/out/build/bin/HsSim/release/HsSim.dll replay sim/failures/fuzz-wild-3-0068.json
+dotnet sim/out/build/bin/HsSim/release/HsSim.dll fuzz --pool wild --games 1500 --seed 3
+```
 
 ## Client drop prediction
 

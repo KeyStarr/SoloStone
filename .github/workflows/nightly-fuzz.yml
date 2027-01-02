@@ -1,0 +1,71 @@
+# Random games that the pull request checks do not play. `tests` runs `fuzz` with one fixed seed, so a pull request is judged on
+# the same 200 games every time. Here every night has new seeds, and two more kinds of decks: random Wild decks and the bosses
+# of the run modes. It judges no pull request: a red night means an engine bug was found, not that a change broke something.
+# It needs no Hearthstone files and downloads nothing from Blizzard (docs/TESTING.md, "Nightly random games").
+name: nightly-fuzz
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Seed to play (empty = this run's own number)
+        required: false
+        default: ''
+      games:
+        description: Games for each kind of deck
+        required: false
+        default: '1500'
+
+concurrency:
+  group: nightly-fuzz
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    if: github.event_name != 'schedule' || github.repository == 'KeyStarr/SoloStone'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        pool: [mixed, wild, dungeon]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Build the simulator
+        run: dotnet build sim/HsSim/HsSim.csproj -c Release --artifacts-path "$RUNNER_TEMP/build" -p:EngineSource=true -p:NuGetAudit=false --nologo -v quiet
+      - name: Play random games
+        env:
+          POOL: ${{ matrix.pool }}
+          SEED: ${{ inputs.seed || github.run_number }}
+          GAMES: ${{ inputs.games || '1500' }}
+        run: |
+          set -eu
+          log="$RUNNER_TEMP/fuzz.log"
+          status=0
+          dotnet "$RUNNER_TEMP/build/bin/HsSim/release/HsSim.dll" fuzz --pool "$POOL" --games "$GAMES" --seed "$SEED" > "$log" 2>&1 || status=$?
+          grep -v '^fuzz pool census' "$log" | tail -n 60
+          {
+            echo "### $POOL decks, seed $SEED: exit $status"
+            echo '```'
+            grep -E '^(fuzz: |FAIL )' "$log" | cut -c 1-300 | head -n 40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Keep the games that failed
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: fuzz-failures-${{ matrix.pool }}
+          path: |
+            sim/failures/*.json
+            ${{ runner.temp }}/fuzz.log
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 30

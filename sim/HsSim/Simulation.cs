@@ -56,13 +56,125 @@ public sealed class GameRecord
     }
 }
 
-public sealed record DeckSpec(string Id, string Hero, string OpponentName, string[] Cards);
+public sealed record DeckSpec(string Id, string Hero, string OpponentName, string[] Cards)
+{
+    // Only the fuzz pool `dungeon` sets these (a boss fight's own start); 0 and null leave the game's defaults.
+    public int Health { get; init; }
+    public int StartingMana { get; init; }
+    public string Weapon { get; init; }
+    public string[] Board { get; init; }
+}
+
+#if SOURCE_ENGINE
+// Decks for `fuzz --pool wild` and `fuzz --pool dungeon`. Everything a deck holds follows from its id, so a saved failure
+// replays from its file alone (on the same card registry and run data).
+public static class FuzzDecks
+{
+    public static readonly string[] Pools = { "mixed", "wild", "dungeon" };
+    // The modes whose bosses are listed with whole decks. Dalaran Heist and Tombs of Terror build theirs in the plugin.
+    private static readonly string[] Runs = { "loot-v1", "gil-v1", "loe-revival-v1", "blackrock-crash-v1" };
+    private const int WildDeckSize = 30, CardsPerWin = 3;
+    private static readonly string[] Heroes = Enumerable.Range(1, 11).Select(i => $"HERO_{i:D2}").ToArray();
+    // Cards that stand for a whole deck, or need cards chosen beside it (E.T.C., Zilliax), have no meaning in a random deck.
+    private static readonly Lazy<Card[]> WildCards = new(() => SabberStoneCore.Loader.WildCatalog.AdmittedIds
+        .Where(id => !LocalDecks.IsPrebuiltDeckCard(id) && !SabberStoneCore.Actions.DeckbuildingRules.HasSideboard(id)).Select(Cards.FromId)
+        .Where(card => card is { Collectible: true, Implemented: true } && card.Type != CardType.HERO_POWER).ToArray());
+    private static readonly Lazy<Dictionary<string, System.Text.Json.JsonElement>> Definitions = new(() => Runs.ToDictionary(
+        run => run, run => System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("data", "runs", run + ".json"))).RootElement));
+    private static readonly Lazy<(string Player, string Boss)[]> Fights = new(() => Definitions.Value.SelectMany(run =>
+        run.Value.GetProperty("bosses").EnumerateArray()
+            .Where(boss => !boss.TryGetProperty("coop", out _) && !boss.TryGetProperty("mirrorsPlayerDeck", out _))
+            .SelectMany(boss => boss.GetProperty("rounds").EnumerateArray().SelectMany(round =>
+                run.Value.GetProperty("classes").EnumerateArray()
+                    .Where(entry => !boss.TryGetProperty("classes", out var only)
+                        || only.EnumerateArray().Any(name => name.GetString() == entry.GetProperty("class").GetString()))
+                    .Select(entry => ($"run:{run.Key}:{entry.GetProperty("class").GetString()}:{round.GetInt32()}",
+                        $"boss:{run.Key}:{boss.GetProperty("id").GetString()}:{round.GetInt32()}"))))).ToArray());
+
+    public static (string First, string Second) Next(string pool, PolicyRandom random)
+    {
+        if (pool == "wild") return ($"wild:{random.Next():x16}", $"wild:{random.Next():x16}");
+        var (player, boss) = Fights.Value[random.Index(Fights.Value.Length)];
+        return ($"{player}:{random.Next():x16}", boss);
+    }
+
+    public static DeckSpec Find(string id)
+    {
+        string[] part = id.Split(':');
+        return part[0] switch {
+            "wild" => Wild(id, Seed(part[1])),
+            "run" => Player(id, Definitions.Value[part[1]], part[2], int.Parse(part[3]), Seed(part[4])),
+            "boss" => Boss(id, Definitions.Value[part[1]], part[2], int.Parse(part[3])),
+            _ => null
+        };
+    }
+
+    private static PolicyRandom Seed(string hex) => new(Convert.ToUInt64(hex, 16));
+
+    private static DeckSpec Wild(string id, PolicyRandom random)
+    {
+        string hero = Heroes[random.Index(Heroes.Length)];
+        CardClass heroClass = Cards.FromId(hero).Class;
+        var allowed = WildCards.Value.Where(card => SabberStoneCore.Actions.CardClassRules.IsAllowedInDeck(card, heroClass)).ToArray();
+        var deck = new List<Card>();
+        while (deck.Count < WildDeckSize)
+        {
+            Card card = allowed[random.Index(allowed.Length)];
+            if (deck.Count(other => other.Id == card.Id) < (card.Rarity == Rarity.LEGENDARY ? 1 : 2)
+                && !(SabberStoneCore.Actions.CardClassRules.IsTourist(card) && deck.Any(SabberStoneCore.Actions.CardClassRules.IsTourist))
+                && SabberStoneCore.Actions.RuneRules.IsLegalForClass(SabberStoneCore.Actions.RuneRules.FromCards(deck.Append(card)), heroClass))
+                deck.Add(card);
+        }
+        return new(id, hero, "Wild fuzz", deck.Select(card => card.Id).ToArray());
+    }
+
+    // A run's player at this round: the class's starting deck, one loot pick of three cards for each win, and the run's Health.
+    // Treasures are left out: the plugin, not the engine, decides how a run hands them over.
+    private static DeckSpec Player(string id, System.Text.Json.JsonElement run, string className, int round, PolicyRandom random)
+    {
+        var entry = run.GetProperty("classes").EnumerateArray().Single(c => c.GetProperty("class").GetString() == className);
+        var buckets = run.GetProperty("buckets").EnumerateArray().Where(b => b.GetProperty("class").GetString() == className)
+            .Select(b => Ids(b.GetProperty("cards"))).ToArray();
+        var cards = Ids(entry.GetProperty("deck")).ToList();
+        for (int win = 1; win < round && buckets.Length > 0; win++)
+        {
+            string[] bucket = buckets[random.Index(buckets.Length)];
+            for (int i = 0; i < CardsPerWin; i++) cards.Add(bucket[random.Index(bucket.Length)]);
+        }
+        var health = run.GetProperty("playerHealth");
+        return new(id, entry.TryGetProperty("hero", out var hero) ? hero.GetString()
+            : Cards.HeroCard(Enum.Parse<CardClass>(className)).Id, "Player", cards.Select(Printed).ToArray()) {
+            Health = health.GetProperty("base").GetInt32() + (round - 1) * health.GetProperty("perWin").GetInt32(),
+            Board = entry.TryGetProperty("startingBoard", out var board) ? Ids(board).Select(Printed).ToArray() : null };
+    }
+
+    private static DeckSpec Boss(string id, System.Text.Json.JsonElement run, string bossId, int round)
+    {
+        var boss = run.GetProperty("bosses").EnumerateArray().Single(b => b.GetProperty("id").GetString() == bossId);
+        var rules = run.GetProperty("rounds").EnumerateArray().Single(r => r.GetProperty("round").GetInt32() == round);
+        string hero = boss.GetProperty("hero").GetString();
+        return new(id, hero, Cards.FromId(hero)?.Name ?? bossId, boss.GetProperty("deck").EnumerateArray()
+            .SelectMany(card => Enumerable.Repeat(Printed(card.GetProperty("id").GetString()), card.GetProperty("count").GetInt32())).ToArray()) {
+            Health = boss.TryGetProperty("health", out var health) ? health.GetInt32() : 0,
+            StartingMana = rules.TryGetProperty("bossStartingMana", out var mana) ? mana.GetInt32() : 0,
+            Weapon = boss.TryGetProperty("startingWeapon", out var weapon) ? Printed(weapon.GetString()) : null,
+            Board = boss.TryGetProperty("board", out var board) ? Ids(board).Select(Printed).ToArray() : null };
+    }
+
+    private static string[] Ids(System.Text.Json.JsonElement list) => list.EnumerateArray().Select(id => id.GetString()).ToArray();
+    // As RunEncounterSpec.CurrentPrinting: a run names a card by its first printing, and the fight plays the current one.
+    private static string Printed(string id) =>
+        SabberStoneCore.CardSets.Client.RebalancedCore2026.ByOriginalId.TryGetValue(id, out string current) ? current : id;
+}
+#endif
+
 public static class Simulation
 {
     public static readonly string[] ModernIds = { "proof-mage", "proof-warrior" };
     public static DeckSpec Deck(string id)
     {
 #if SOURCE_ENGINE
+        if (FuzzDecks.Find(id) is { } fuzzDeck) return fuzzDeck;
         if (id.StartsWith("death-knight-v1-", StringComparison.Ordinal))
         {
             string common = "CORE_EDR_002 CORE_RLK_062 CORE_RLK_121 EDR_816 JAIL_440 RLK_708 RLK_958 TLC_443";
@@ -241,7 +353,13 @@ public static class Simulation
             FormatType = record.Suite is "standard-spike1" or "standard-batch-1" or "offline-standard-pools-v1" ? FormatType.FT_STANDARD : FormatType.FT_WILD, StartPlayer = 1, Shuffle = true,
 #if SOURCE_ENGINE
             EnableCorpses = true, // matches NativeMatch.Start: Corpses are tracked in every game (owner, 2026-10-21)
-            PoolFormat = SabberStoneCore.Config.GenerationFormat.Standard,
+            // As in NativeMatch.Start: Wild matches and boss fights generate from the Wild pool.
+            PoolFormat = record.Suite is "wild" or "dungeon" ? SabberStoneCore.Config.GenerationFormat.Wild
+                : SabberStoneCore.Config.GenerationFormat.Standard,
+            SkipCoin = record.Suite == "dungeon",
+            Player1StartingHealth = first.Health, Player2StartingHealth = second.Health,
+            Player2StartingMana = second.StartingMana, Player2StartingWeapon = second.Weapon,
+            Player1StartingBoard = first.Board, Player2StartingBoard = second.Board,
             ReplayPools = pools,
             Player1Sideboards = Sideboards(first), Player2Sideboards = Sideboards(second),
 #endif
