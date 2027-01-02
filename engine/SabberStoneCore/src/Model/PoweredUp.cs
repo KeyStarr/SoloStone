@@ -14,12 +14,13 @@ namespace SabberStoneCore.Model
         private const GameTag KindredTag = (GameTag)4028;
         private static readonly Dictionary<string, Func<IPlayable, bool>> Conditions =
             new Dictionary<string, Func<IPlayable, bool>>(StringComparer.Ordinal);
-        private static readonly HashSet<string> InPlayIds = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, Func<IPlayable, bool>> InPlayConditions =
+            new Dictionary<string, Func<IPlayable, bool>>(StringComparer.Ordinal);
 
         internal static void RegisterInPlay(Card card, Func<IPlayable, bool> condition)
         {
             Register(card, condition);
-            InPlayIds.Add(card.Id);
+            InPlayConditions.Add(card.Id, condition);
         }
 
         internal static void Register(Card card, Func<IPlayable, bool> condition)
@@ -42,9 +43,8 @@ namespace SabberStoneCore.Model
 
         internal static void CopyFrom(Card original, Card copy)
         {
-            if (!Conditions.TryGetValue(original.Id, out var condition)) return;
-            Register(copy, condition);
-            if (InPlayIds.Contains(original.Id)) InPlayIds.Add(copy.Id);
+            if (InPlayConditions.TryGetValue(original.Id, out var inPlay)) RegisterInPlay(copy, inPlay);
+            else if (Conditions.TryGetValue(original.Id, out var condition)) Register(copy, condition);
         }
 
         public static bool HasCondition(Card card) => Conditions.ContainsKey(card.Id)
@@ -54,9 +54,8 @@ namespace SabberStoneCore.Model
         public static bool IsMet(IPlayable entity)
         {
             if (entity.Game.State != State.RUNNING) return false;
-            if (InPlayIds.Contains(entity.Card.Id))
-                return (entity.Zone == entity.Controller.BoardZone || entity == entity.Controller.Hero?.HeroPower)
-                    && Conditions[entity.Card.Id](entity);
+            if (InPlayConditions.TryGetValue(entity.Card.Id, out var inPlay))
+                return (entity.Zone == entity.Controller.BoardZone || entity == entity.Controller.Hero?.HeroPower) && inPlay(entity);
             if (entity.Zone != entity.Controller.HandZone) return false;
             return (Conditions.TryGetValue(entity.Card.Id, out var condition) && condition(entity))
                 || (entity.Card.Id == "CATA_470t1" && GeneratedDefinitionRules.Parts(entity.Card)
