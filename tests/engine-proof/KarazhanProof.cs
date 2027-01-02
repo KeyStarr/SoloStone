@@ -105,7 +105,8 @@ internal static class KarazhanProof
         var g = Start("KARA_00_01", "KARA_00_03");
         int hand = g.Player1.HandZone.Count;
         Check(Power(g) && g.Player1.HandZone.Count == hand + 3, "Brilliance draws 3 cards");
-        Check(Play(g, "KARA_00_09") && g.Player1.Hero.Armor == 10, "Mage Armor gives 10 Armor");
+        Check(g.Player1.Hero.Armor == 30 && g.Player2.Hero.Armor == 30, "both start with 30 Armor");
+        Check(Play(g, "KARA_00_09") && g.Player1.Hero.Armor == 40, "Mage Armor gives 10 Armor");
         Check(Play(g, "KARA_00_10") && g.Player1.SecretZone.Count == 5, "Mysterious Rune puts 5 Secrets into play (" + g.Player1.SecretZone.Count + ")");
         Check(Play(g, "KARA_00_06") && g.Player1.CurrentSpellPower == 5, "Arcane Power gives Spell Damage +5");
         End(g);
@@ -141,6 +142,9 @@ internal static class KarazhanProof
         End(g);
         Check(Play(g, Yeti) && g.Player2.BoardZone.Count == 2, "the boss's own minions are copied for the boss");
         var h = Start("KAR_A01_01H");
+        Check(g.Player2.Hero.Armor == 0 && h.Player2.Hero.Armor == 15 && h.Player1.Hero.Armor == 0, "the Heroic Mirror starts with 15 Armor, the Normal one and the player with none");
+        Check(h.PowerHistory.Full.OfType<SabberStoneCore.Kettle.PowerHistoryFullEntity>().Any(e => e.Entity.Id == h.Player2.Hero.Id
+            && e.Entity.Tags.TryGetValue(GameTag.ARMOR, out int armor) && armor == 15), "and the client is told as his hero is created");
         Check(Play(h, Yeti) && h.Player1.BoardZone.Count == 1 && h.Player2.BoardZone.Count == 1 && h.Player2.BoardZone[0].AttackDamage == 1, "Heroic: the Mirror gets the copy");
         // The copy comes before the Battlecry: Argus (a 2/3) stands beside it and gives it +1/+1 and Taunt.
         var before = Start("KAR_A01_01");

@@ -38,6 +38,12 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             Spire(cards);
             FreeMedivh(cards);
             foreach (var entry in cards) register(entry.Key, card => Configure(card, entry.Value));
+
+            // Starting Armor, as published guides to the fights give it. In the Prologue, Medivh has as much as Malchezaar on Normal.
+            BossRules.DeclareArmor(30, "KARA_00_01", "KARA_00_03");
+            BossRules.DeclareArmor(60, "KARA_00_01H");
+            BossRules.DeclareArmor(15, "KAR_A02_12H", "KAR_A01_01H", "KARA_06_02heroic", "KARA_05_01hheroic", "KARA_04_01heroic",
+                "KARA_07_01heroic", "KARA_11_01heroic", "KARA_12_01H", "KARA_08_01H");
         }
 
         // Heroes without a rule of their own, and minions and weapons whose whole text is in their tags.
@@ -531,7 +537,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
         // Nazra Wildaxe's weapon and minions go without their Deathrattles; Prince Malchezaar stands in her place with full Health, 8 Mana
         // Crystals (heroic 10) and a deck and hand of his own; Medivh hands the player Atiesh; and the player's turn ends.
         // Twisting Nether is on top of the deck: he draws it at the start of his first turn.
-        // DOUBT: the size of his new hand (4), his heroic Armor (20).
+        // DOUBT: the size of his new hand (4). His heroic Armor (30) is from published guides to the fight.
         public static readonly IReadOnlyList<(string Card, int Count)> MalchezaarDeck = new[] {
             ("CS2_234", 2), ("CS2_063", 2), ("EX1_596", 2), ("EX1_316", 2), ("EX1_309", 2), ("CS2_065", 2), ("BRM_006", 2), ("EX1_312", 1), ("EX1_411", 1),
             ("EX1_319", 2), ("EX1_306", 2), ("KAR_089", 2), ("CS2_059", 2), ("KARA_13_11", 2), ("KARA_13_12", 2), ("EX1_301", 2)
@@ -548,7 +554,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             foreach (var card in owner.HandZone.ToArray()) owner.SetasideZone.Add(owner.HandZone.Remove(card));
             foreach (var card in owner.DeckZone.ToArray()) owner.SetasideZone.Add(owner.DeckZone.Remove(card));
             var tags = new EntityData { [GameTag.ZONE] = (int)Zone.PLAY };
-            if (heroic) tags[GameTag.ARMOR] = 20;
+            if (heroic) tags[GameTag.ARMOR] = 30;
             owner.AddHeroAndPower(Cards.FromId(heroic ? "KARA_13_06H" : "KARA_13_06"), null, tags);
             HeroSwapRules.RebindAuras(owner, nazra, owner.Hero);
             owner.PlayState = PlayState.PLAYING;
