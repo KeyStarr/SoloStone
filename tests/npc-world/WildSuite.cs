@@ -131,8 +131,28 @@ internal static class WildSuite
                 Program.Require(SameMap(npc.HeroSkins, s.HeroSkins) && SameMap(npc.HeroSkinPowers, s.HeroSkinPowers),
                     "Standard cosmetics untouched: " + npc.Id);
             }
+
+            // 6. Format isolation (#881): Standard decks must never enter Wild SOTA scope or receive a playbook.
+            var testProfile = NpcCatalog.All[0];
+            foreach (var stdDeck in library.Decks)
+            {
+                var stdPlan = AutoDeckPlan.Derive(stdDeck);
+                Program.Require(!stdPlan.IsWild && !AiFixes.IsWildSotaScope(stdPlan, testProfile),
+                    "Standard deck leaked into Wild SOTA scope: " + stdDeck.Id);
+                Program.Require(stdPlan.Playbook == null || stdPlan.Playbook.Kinds == PlaybookKind.None,
+                    "Standard deck unexpectedly received a Wild playbook: " + stdDeck.Id);
+            }
+            int wildScopedCount = 0;
+            foreach (var wildDeck in wildLibrary.Decks)
+            {
+                var wildPlan = AutoDeckPlan.Derive(wildDeck);
+                Program.Require(wildPlan.IsWild, "Wild deck plan missing IsWild flag: " + wildDeck.Id);
+                if (AiFixes.IsWildSotaScope(wildPlan, testProfile)) wildScopedCount++;
+            }
+            Program.Require(wildScopedCount > 0, "Wild library must have playbook decks inside Wild SOTA scope");
+
             Console.WriteLine("wild skins suite passed (" + skinned + " skinned, " + unskinned + " unskinned, "
-                + wildOnlySkinned + " wild-only skins)");
+                + wildOnlySkinned + " wild-only skins, " + wildScopedCount + " wild-sota scoped)");
         }
         finally { NpcWorldRuntime.Uninstall(); }
     }

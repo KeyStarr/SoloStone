@@ -5,7 +5,7 @@ using System.Linq;
 // Immutable per-profile switches. Registry entries default ON; never depend on game information or RNG.
 public sealed class AiFixes
 {
-    public static IReadOnlyList<string> Registered { get; } = Array.AsReadOnly(new[] { "selftest", "survival-scoring", "commit-useful-plays", "attack-allocation", "plan-reuse", "carried-cards", "recurring-value", "settle-fallback", "reuse-mistake-rate", "lethal-recheck", "face-tiebreak", "doomed-minions", "death-value", "death-measured", "death-chip", "death-held", "starved-replies", "replan-reserve", "trigger-value", "trigger-attack", "trigger-plays", "trigger-damage", "own-deck-value", "carried-reuse" });
+    public static IReadOnlyList<string> Registered { get; } = Array.AsReadOnly(new[] { "selftest", "survival-scoring", "commit-useful-plays", "attack-allocation", "plan-reuse", "carried-cards", "recurring-value", "settle-fallback", "reuse-mistake-rate", "lethal-recheck", "face-tiebreak", "doomed-minions", "death-value", "death-measured", "death-chip", "death-held", "starved-replies", "replan-reserve", "trigger-value", "trigger-attack", "trigger-plays", "trigger-damage", "own-deck-value", "carried-reuse", "archetype-playbooks", "sota-playbook-v3", "sota-fair-reply-policy" });
     public IReadOnlyList<string> Disabled { get; }
     public AiFixes(IEnumerable<string> disabled = null)
     {
@@ -18,6 +18,11 @@ public sealed class AiFixes
         if (!Registered.Contains(id, StringComparer.Ordinal)) throw new ArgumentException("Unknown AI fix: " + id);
     }
     public bool On(string id) { Validate(id); return !Disabled.Contains(id, StringComparer.Ordinal); }
+    // Wild SOTA scope: positively identified Wild non-Arena decks with an inferred archetype playbook.
+    internal static bool IsWildSotaScope(DeckPlan plan, NpcProfile profile) =>
+        profile != null && profile.Arena == null && plan != null
+        && plan.IsWild
+        && plan.Playbook != null && plan.Playbook.Kinds != PlaybookKind.None;
     // Search-budget fixes for tiers without softmax noise only. Softmax picks among candidate values, so more replies on
     // capped searches would move a lower tier's mistake rate and strength (2026-11-02: shallow candidates tripled it).
     private static readonly string[] NoiselessOnly = { "starved-replies", "replan-reserve" };

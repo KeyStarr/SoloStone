@@ -42,7 +42,12 @@ internal struct TurnManaSetup
             bool overloadPayoff = enabledOverload && !setup && ((card != null && UsesOverload(card))
                 || after.Own.OverloadOwed < before.Own.OverloadOwed
                 || after.Own.OverloadLocked < before.Own.OverloadLocked);
-            if (combo || overloadPayoff) result = default;
+            bool spellChainPayoff = !setup && card != null && card.Type == CardType.SPELL
+                && after.Own.SpellsPlayedThisTurn > before.Own.SpellsPlayedThisTurn
+                && after.Own.SpellsPlayedThisTurn % 3 == 0
+                && card.Cost < Cards.FromId(card.CardId).Cost
+                && before.Own.Board.Any(m => m.CardId == "BT_255" && DeckPlanEvaluator.Tag(m, GameTag.SILENCED) == 0);
+            if (combo || overloadPayoff || spellChainPayoff) result = default;
             else if (spellCosts != null && card?.Type == CardType.SPELL)
             {
                 result.wasted = !UsesDiscount(spellCosts, card);

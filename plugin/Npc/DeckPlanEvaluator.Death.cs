@@ -16,7 +16,9 @@ public sealed partial class DeckPlanEvaluator
             ZeroDoomed = profile.Fixes.On("doomed-minions"),
             DeathFixes = profile.Fixes,
             TriggerFixes = profile.Fixes,
-            OwnDeckValue = profile.Fixes.On("own-deck-value")
+            OwnDeckValue = profile.Fixes.On("own-deck-value"),
+            ArchetypePlaybooks = profile.Fixes.On("archetype-playbooks") && AiFixes.IsWildSotaScope(plan, profile),
+            SotaPlaybookV3 = AiFixes.IsWildSotaScope(plan, profile) && profile.Fixes.On("sota-playbook-v3")
         };
     // The evaluator a search on this profile uses, for the search-free fallbacks: they read the same flags or none of them.
     internal static DeckPlanEvaluator ForFallback(DeckPlan plan, NpcProfile profile) =>

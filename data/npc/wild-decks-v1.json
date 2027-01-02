@@ -13661,6 +13661,398 @@
           ]
         }
       ]
+    },
+    {
+      "id": "npc-wild-demon-seed-warlock",
+      "version": 1,
+      "name": "Demon Seed Warlock",
+      "hero": "HERO_07",
+      "class": "WARLOCK",
+      "origin": "candidate:wild-demon-seed-warlock",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "combo",
+        "powerTier": 1,
+        "pilotDifficulty": 4,
+        "annoyance": 3,
+        "fun": 4,
+        "bands": [
+          "platinum",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SW_091",
+          "count": 1
+        },
+        {
+          "id": "GDB_125",
+          "count": 2
+        },
+        {
+          "id": "SCH_514",
+          "count": 2
+        },
+        {
+          "id": "BOT_447",
+          "count": 2
+        },
+        {
+          "id": "LOOT_014",
+          "count": 2
+        },
+        {
+          "id": "LOOT_017",
+          "count": 2
+        },
+        {
+          "id": "MIS_707",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_302",
+          "count": 2
+        },
+        {
+          "id": "SCH_312",
+          "count": 2
+        },
+        {
+          "id": "SW_090",
+          "count": 2
+        },
+        {
+          "id": "ULD_717",
+          "count": 2
+        },
+        {
+          "id": "ICC_041",
+          "count": 2
+        },
+        {
+          "id": "BT_307",
+          "count": 2
+        },
+        {
+          "id": "SW_089",
+          "count": 1
+        },
+        {
+          "id": "SCH_140",
+          "count": 2
+        },
+        {
+          "id": "EX1_620",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-infinite-shudderwock-shaman",
+      "version": 1,
+      "name": "Infinite Shudderwock Shaman",
+      "hero": "HERO_02",
+      "class": "SHAMAN",
+      "origin": "candidate:wild-infinite-shudderwock-shaman",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "combo",
+        "powerTier": 1,
+        "pilotDifficulty": 5,
+        "annoyance": 3,
+        "fun": 4,
+        "bands": [
+          "diamond",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "SCH_427",
+          "count": 2
+        },
+        {
+          "id": "DAL_077",
+          "count": 1
+        },
+        {
+          "id": "TSC_908",
+          "count": 1
+        },
+        {
+          "id": "AV_266",
+          "count": 2
+        },
+        {
+          "id": "SW_115",
+          "count": 1
+        },
+        {
+          "id": "BAR_860",
+          "count": 1
+        },
+        {
+          "id": "CORE_CFM_790",
+          "count": 2
+        },
+        {
+          "id": "CFM_696",
+          "count": 2
+        },
+        {
+          "id": "ICC_089",
+          "count": 1
+        },
+        {
+          "id": "RLK_222",
+          "count": 1
+        },
+        {
+          "id": "WC_005",
+          "count": 2
+        },
+        {
+          "id": "DED_509",
+          "count": 2
+        },
+        {
+          "id": "LOOT_516",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_259",
+          "count": 1
+        },
+        {
+          "id": "CFM_668",
+          "count": 2
+        },
+        {
+          "id": "FP1_030",
+          "count": 1
+        },
+        {
+          "id": "TOY_500",
+          "count": 1
+        },
+        {
+          "id": "AV_255",
+          "count": 2
+        },
+        {
+          "id": "LOOT_358",
+          "count": 1
+        },
+        {
+          "id": "TTN_800",
+          "count": 1
+        },
+        {
+          "id": "WC_030",
+          "count": 1
+        },
+        {
+          "id": "GIL_820",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-holy-wrath-paladin",
+      "version": 1,
+      "name": "Holy Wrath Control Paladin",
+      "hero": "HERO_04",
+      "class": "PALADIN",
+      "origin": "candidate:wild-holy-wrath-paladin",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "control",
+        "powerTier": 1,
+        "pilotDifficulty": 4,
+        "annoyance": 3,
+        "fun": 4,
+        "bands": [
+          "diamond",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "BAR_873",
+          "count": 2
+        },
+        {
+          "id": "BOT_909",
+          "count": 2
+        },
+        {
+          "id": "VAC_922",
+          "count": 1
+        },
+        {
+          "id": "CORE_EX1_619",
+          "count": 2
+        },
+        {
+          "id": "GIL_815",
+          "count": 1
+        },
+        {
+          "id": "MAW_016",
+          "count": 2
+        },
+        {
+          "id": "TRL_307",
+          "count": 2
+        },
+        {
+          "id": "AV_343",
+          "count": 2
+        },
+        {
+          "id": "EX1_349",
+          "count": 1
+        },
+        {
+          "id": "TRL_302",
+          "count": 2
+        },
+        {
+          "id": "TRL_308",
+          "count": 1
+        },
+        {
+          "id": "CORE_CS2_093",
+          "count": 2
+        },
+        {
+          "id": "SCH_428",
+          "count": 1
+        },
+        {
+          "id": "EX1_365",
+          "count": 2
+        },
+        {
+          "id": "AV_342",
+          "count": 2
+        },
+        {
+          "id": "TID_077",
+          "count": 1
+        },
+        {
+          "id": "EX1_620",
+          "count": 2
+        },
+        {
+          "id": "TRL_300",
+          "count": 1
+        },
+        {
+          "id": "GDB_142",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "npc-wild-hostage-waygate-mage",
+      "version": 1,
+      "name": "Hostage Waygate Mage",
+      "hero": "HERO_08",
+      "class": "MAGE",
+      "origin": "candidate:wild-hostage-waygate-mage",
+      "admission": "admitted",
+      "tags": {
+        "archetype": "combo",
+        "powerTier": 1,
+        "pilotDifficulty": 5,
+        "annoyance": 3,
+        "fun": 4,
+        "bands": [
+          "diamond",
+          "legend"
+        ]
+      },
+      "cards": [
+        {
+          "id": "UNG_028",
+          "count": 1
+        },
+        {
+          "id": "DAL_577",
+          "count": 2
+        },
+        {
+          "id": "KAR_009",
+          "count": 2
+        },
+        {
+          "id": "LOOT_231",
+          "count": 2
+        },
+        {
+          "id": "DAL_603",
+          "count": 1
+        },
+        {
+          "id": "EX1_608",
+          "count": 2
+        },
+        {
+          "id": "UNG_941",
+          "count": 2
+        },
+        {
+          "id": "REV_504",
+          "count": 2
+        },
+        {
+          "id": "VAC_304",
+          "count": 2
+        },
+        {
+          "id": "CORE_CS2_023",
+          "count": 2
+        },
+        {
+          "id": "CORE_EX1_287",
+          "count": 1
+        },
+        {
+          "id": "CS2_026",
+          "count": 1
+        },
+        {
+          "id": "EX1_295",
+          "count": 2
+        },
+        {
+          "id": "BAR_748",
+          "count": 1
+        },
+        {
+          "id": "SCH_352",
+          "count": 2
+        },
+        {
+          "id": "TSC_087",
+          "count": 1
+        },
+        {
+          "id": "TOY_375",
+          "count": 2
+        },
+        {
+          "id": "AV_200",
+          "count": 1
+        },
+        {
+          "id": "RLK_803",
+          "count": 1
+        }
+      ]
     }
   ]
 }

@@ -20,8 +20,8 @@ public static class ReplyModel
     public static ReplyJob Job(FairBotState leaf, NpcProfile profile, int seed, DeckPlanEvaluator evaluator,
         IEnumerable<string> publiclyPlayed = null, int replyNodes = -1, int samples = -1) => new ReplyJob(leaf, profile, seed, evaluator, publiclyPlayed, replyNodes, samples);
     internal static (FairBotState Actual, FairBotState Policy) SampleRoots(FairBotState ended, HandSample sample,
-        int seed, bool keepDeckOrder, bool searchPolicy = false)
-        => ended.SampleReplyRoots(sample.Cards, seed, keepDeckOrder, searchPolicy);
+        int seed, bool keepDeckOrder, bool searchPolicy = false, bool maskOwnerDeckInPolicy = false)
+        => ended.SampleReplyRoots(sample.Cards, seed, keepDeckOrder, searchPolicy, maskOwnerDeckInPolicy);
     internal static double Blend(IEnumerable<KeyValuePair<double, double>> outcomes, double beta)
     {
         var sorted = outcomes.OrderBy(p => p.Key).ToArray(); double mass = sorted.Sum(p => p.Value);
@@ -53,6 +53,7 @@ public sealed class ReplyJob : INodeJob
     private readonly NpcProfile profile;
     private readonly DeckPlanEvaluator evaluator;
     private readonly int seed, replyNodes, samples;
+    private readonly bool fairReplyPolicy;
     private readonly double uncertainValue;
     private readonly string[] played;
     private FairBotState ended;
@@ -62,6 +63,7 @@ public sealed class ReplyJob : INodeJob
     private bool actualEnded;
     private readonly List<BotAction> actualWitness = new List<BotAction>();
     private TurnBeam beam;
+    private TurnBeam extraTurnBeam;
     private LethalJob verification;
     private IReadOnlyList<BotAction> verificationLine;
     private double sampleValue;
@@ -100,12 +102,26 @@ public sealed class ReplyJob : INodeJob
         this.samples = samples < 0 ? profile.Budget.ReplyK : samples;
         this.leaf = leaf; facts = leaf.Facts; this.profile = profile; this.seed = seed; this.evaluator = evaluator;
         this.replyNodes = replyNodes < 0 ? profile.Budget.ReplyR : replyNodes;
+        fairReplyPolicy = !GoldenAblation.LegacyEval && AiFixes.IsWildSotaScope(evaluator?.Plan, profile) && profile.Fixes.On("sota-fair-reply-policy");
         played = (publiclyPlayed ?? Enumerable.Empty<string>()).ToArray(); Value = leaf.Evaluate(evaluator);
         uncertainValue = Math.Max(-998000, Math.Min(998000, Value));
     }
     public void StepNode()
     {
         if (IsDone) return; Nodes++;
+        if (extraTurnBeam != null) {
+            extraTurnBeam.StepNode();
+            if (extraTurnBeam.IsDone) {
+                var best = extraTurnBeam.Leaves.Where(n => !double.IsNegativeInfinity(n.Value))
+                    .OrderByDescending(n => n.Value).ThenBy(n => n.Key, StringComparer.Ordinal).FirstOrDefault();
+                if (best != null && best.Value >= 999000) {
+                    Value = Math.Max(Value, 850.0);
+                }
+                extraTurnBeam = null;
+                Finish();
+            }
+            return;
+        }
         if (ended == null) {
             if (Math.Abs(Value) >= 999000) { Finish(); return; }
             // A capped own line can stop inside a pending choice (Discover, Reborn picks): answer it with the
@@ -122,8 +138,23 @@ public sealed class ReplyJob : INodeJob
             catch (Exception error) when (FairHistory.IsPrivate(error)) {
                 Finish(); return;
             }
+            catch (SimulationFailureException error) {
+                leaf.ReportFault(error); Finish(); return;
+            }
             Value = GoldenAblation.LegacyEval ? ended.Evaluate() : ended.Evaluate(evaluator);
-            if (Math.Abs(Value) >= 999000 || ended.Facts.CurrentPlayerId == facts.Own.PlayerId) { Finish(); return; }
+            if (Math.Abs(Value) >= 999000) { Finish(); return; }
+            if (ended.Facts.CurrentPlayerId == facts.Own.PlayerId) {
+                // Bounded 2nd-turn lookahead for queued extra turns (e.g. Time Warp UNG_028t):
+                // strictly bounded by SearchAllowance(samples, replyNodes) (never floors above replyNodes, uses BeamWidth).
+                if (!GoldenAblation.LegacyEval && profile.Fixes.On("archetype-playbooks") && evaluator != null && evaluator.ArchetypePlaybooks && ended.CanExpand && samples > 0 && replyNodes > 0) {
+                    int extraCap = Math.Min(160, replyNodes);
+                    extraTurnBeam = new TurnBeam(ended, s => s.Evaluate(evaluator), extraCap, ReplyModel.BeamWidth, true, evaluator,
+                        prune: profile.Budget.Brain != null && profile.Budget.Brain.Prune);
+                    return;
+                }
+                Finish();
+                return;
+            }
             return;
         }
         if (Samples.Count == 0) {
@@ -176,12 +207,16 @@ public sealed class ReplyJob : INodeJob
                 return;
             }
             if (beam == null) {
-                var roots = ReplyModel.SampleRoots(ended, Samples[index], SampleSeed, KeepDeckOrder, searchPolicy: true);
+                var roots = ReplyModel.SampleRoots(ended, Samples[index], SampleSeed, KeepDeckOrder, searchPolicy: true, maskOwnerDeckInPolicy: fairReplyPolicy);
                 actualRoot = roots.Policy != null ? roots.Actual : null;
                 sampleRoot = roots.Policy ?? roots.Actual;
-                beam = GoldenAblation.LegacyEval ? new TurnBeam(sampleRoot, s => s.Evaluate(), replyNodes, ReplyModel.BeamWidth, true)
-                    : new TurnBeam(sampleRoot, s => -evaluator.ReplyValue(s.Facts, facts, s.ForReplyHand(facts), s.ForReplySecrets(facts)), replyNodes, ReplyModel.BeamWidth, true,
-                        prune: profile.Budget.Brain != null && profile.Budget.Brain.Prune);
+                Func<FairBotState, double> policyEval = GoldenAblation.LegacyEval
+                    ? (Func<FairBotState, double>)(s => s.Evaluate())
+                    : fairReplyPolicy
+                        ? (Func<FairBotState, double>)(s => evaluator.ReplierPolicyValue(s.Facts))
+                        : s => -evaluator.ReplyValue(s.Facts, facts, s.ForReplyHand(facts), s.ForReplySecrets(facts));
+                beam = new TurnBeam(sampleRoot, policyEval, replyNodes, ReplyModel.BeamWidth, true,
+                    prune: !GoldenAblation.LegacyEval && !fairReplyPolicy && profile.Budget.Brain != null && profile.Budget.Brain.Prune);
                 beam.SettleFallback = profile.Fixes.On("settle-fallback");
                 return;
             }
@@ -190,11 +225,22 @@ public sealed class ReplyJob : INodeJob
                 var best = beam.Leaves.Where(n => !double.IsNegativeInfinity(n.Value))
                     .OrderByDescending(n => n.Value).ThenBy(n => n.Key, StringComparer.Ordinal).FirstOrDefault();
                 if (best == null && beam.Leaves.Count > 0) throw new InvalidOperationException("No settled reply leaf.");
-                double score = best == null ? Value : -best.Value;
                 if (actualRoot != null && best != null && best.Actions.Count > 0) {
-                    // Policy searches a belief; only the real, owner-known Secret determines the scored outcome.
+                    // Policy searches a belief; only the real, owner-known Secret/deck determines the scored outcome.
                     actualReply = actualRoot; actualLine = best.Actions; actualIndex = 0; actualSettlements = 0; actualEnded = false; actualWitness.Clear();
-                } else ScoreSample(score, best?.Actions, best?.State);
+                } else {
+                    var scoredState = actualRoot ?? best?.State;
+                    if (actualRoot != null) sampleRoot = actualRoot;
+                    // Under fairReplyPolicy, score the finished reply leaf with owner's full ReplyValue (real hand/secrets/playbook).
+                    double score = best == null ? Value
+                        : actualRoot != null
+                            ? (GoldenAblation.LegacyEval ? -actualRoot.Evaluate()
+                                : evaluator.ReplyValue(actualRoot.Facts, facts, actualRoot.ForReplyHand(facts), actualRoot.ForReplySecrets(facts)))
+                            : fairReplyPolicy && best.State != null
+                                ? evaluator.ReplyValue(best.State.Facts, facts, best.State.ForReplyHand(facts), best.State.ForReplySecrets(facts))
+                                : -best.Value;
+                    ScoreSample(score, best?.Actions, scoredState);
+                }
 
             }
         }

@@ -47,7 +47,8 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         || f.Own.ImbueCount != 0 || f.Opponent.ImbueCount != 0
         || Tag(f.Own.Hero, GameTag.HEROPOWER_DAMAGE) != 0 || Tag(f.Opponent.Hero, GameTag.HEROPOWER_DAMAGE) != 0
         || f.Own.Board.Any(c => c.CardId == "TIME_005" && Tag(c, GameTag.NUM_TURNS_IN_PLAY) == 1)
-        || OwnDeckValue && f.Own.DeckAdded.Count + f.Own.DeckUpgraded.Count + f.Opponent.DeckAdded.Count != 0;
+        || OwnDeckValue && f.Own.DeckAdded.Count + f.Own.DeckUpgraded.Count + f.Opponent.DeckAdded.Count != 0
+        || ArchetypePlaybooks && Plan.Playbook != null && Plan.Playbook.Kinds != PlaybookKind.None && PlaybookBoundaryChanges(f);
     internal double FriendlyBoardCredit(FairCard c) => Math.Max(0, OwnBoard(c) * k.OwnBoard);
     internal double FriendlyAttackCredit(FairCard c, int expiringAttack) => ZeroDoomed && c.Doomed ? 0 : k.OwnBoard *
         (expiringAttack * W.BoardAttack * k.BoardAttack
@@ -64,6 +65,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         inferredClass = startingClass; inferredPlays = GoldenData.Copy(plays); inferredTable = null;
         playedCopies = inferredPlays.GroupBy(x => x, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         playedCount = inferredPlays.Count;
+        CacheOpponentPostureEvidence(inferredPlays);
     }
     internal double ReplyValue(FairFacts reply, FairFacts leaf, IReadOnlyList<FairCard> hand, bool terminal = true)
         => ReplyValue(reply, leaf, hand, leaf.Own.Secrets.Where(c => reply.Opponent.SecretEntityIds.Contains(c.EntityId)), terminal);
@@ -74,8 +76,40 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         if (GoldenAblation.ReplyHandCost && Math.Abs(value) < 999000) value -= Hand(reply.Own.Hand);
         return value;
     }
+    private static readonly IReadOnlyDictionary<string, int> EmptyDeckKnowledge = new Dictionary<string, int>();
+    private static readonly AiFixes NeutralReplierFixes = new AiFixes();
+    private static readonly DeckPlan NeutralReplierPlan = new DeckPlan(
+        "neutral-replier-policy", null, Array.Empty<MatchupClasses>(),
+        Array.Empty<MulliganRule>(), Array.Empty<CardRoleEntry>(), Array.Empty<HoldRule>(),
+        Array.Empty<RemovalThreshold>(),
+        new[] { new AggressionPoint(1, int.MaxValue, int.MaxValue, 1.0) },
+        Array.Empty<PlanHint>(), Array.Empty<DiscoverPreference>(), Array.Empty<RewindPreference>(),
+        new EvaluatorWeights(1.0, 1.0, 2.2, 1.2, 1.6, 2.0, 0, 0, 0, 1.0, 0, 0),
+        DeckPlaybook.Empty, isWild: false);
+    private static readonly DeckPlanEvaluator NeutralReplierEvaluator = new DeckPlanEvaluator(NeutralReplierPlan, brain: null)
+    {
+        RecurringValue = true,
+        ZeroDoomed = true,
+        DeathFixes = NeutralReplierFixes,
+        TriggerFixes = NeutralReplierFixes,
+        OwnDeckValue = true,
+        ArchetypePlaybooks = false,
+        SotaPlaybookV3 = false
+    };
+
+    // Strictly replier-observable policy score (M4): evaluates exclusively through the static neutral
+    // replier evaluator so ZERO owner deck weights, aggression curves, BrainOptions, playbooks, holds,
+    // secrets, deck knowledge, or concrete owner hand/drawn cards can influence the replier's decisions.
+    internal double ReplierPolicyValue(FairFacts reply)
+    {
+        double ownerScore = NeutralReplierEvaluator.Score(reply.Opponent, reply.Own, reply.Turn, 0, EmptyDeckKnowledge,
+            Array.Empty<FairCard>(), Array.Empty<FairCard>(), reply, reversed: true, terminal: true, replierPolicy: true);
+        if (Math.Abs(ownerScore) >= 999000) return -ownerScore;
+        ownerScore += 5.5 * reply.Opponent.Hand.Count + 4.0 * reply.Opponent.SecretEntityIds.Count;
+        return -Math.Max(-998000, Math.Min(998000, ownerScore));
+    }
     private double Score(FairPlayer own, FairPlayer enemy, int turn, int damaged, IReadOnlyDictionary<string, int> deck,
-        IReadOnlyList<FairCard> hand, IEnumerable<FairCard> secrets, FairFacts facts, bool reversed = false, bool terminal = true)
+        IReadOnlyList<FairCard> hand, IEnumerable<FairCard> secrets, FairFacts facts, bool reversed = false, bool terminal = true, bool replierPolicy = false)
     {
         if (terminal && (own.PlayState == PlayState.WON || enemy.PlayState == PlayState.LOST)) return 1000000;
         if (terminal && (own.PlayState == PlayState.LOST || enemy.PlayState == PlayState.WON)) return -1000000;
@@ -100,12 +134,14 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
             + QuestAssets(own, hand, true) - QuestAssets(enemy, enemy.Hand, false)
             + (w.ActiveAura * k.Aura) * (own.Auras.Sum(c => (long)AuraTicks(c)) - enemy.Auras.Sum(c => (long)AuraTicks(c)))
             + (2 * k.Location) * (own.Locations.Sum(c => (long)c.Durability) - enemy.Locations.Sum(c => (long)c.Durability));
-        if (hasClassicOverlay) value += DeckPlans.ClassicPosition(Plan.DeckId, own, enemy, hand, secrets);
+        if (!replierPolicy && hasClassicOverlay) value += DeckPlans.ClassicPosition(Plan.DeckId, own, enemy, hand, secrets);
         if (RecurringValue) value += RecurringTerm(own, enemy, turn, life, otherLife);
         if (TriggerValue) value += TriggerTerm(own, enemy);
-        if (OwnDeckValue) value += DeckTerm(own, true, turn, life, otherLife) - DeckTerm(enemy, false, turn, life, otherLife);
+        if (OwnDeckValue) value += (replierPolicy ? 0 : DeckTerm(own, true, turn, life, otherLife)) - DeckTerm(enemy, false, turn, life, otherLife);
         if (ZeroDoomed && !reversed) value -= DoomedSwing(enemy, facts) * k.EnemyBoard;
         if (DeathHeld) value -= EnemyHeld(enemy);
+        if (!replierPolicy && ArchetypePlaybooks && Plan.Playbook != null && Plan.Playbook.Kinds != PlaybookKind.None)
+            value += PlaybookScore(own, enemy, turn, life, otherLife, deck, hand, secrets, facts, reversed);
         // An own Secret that stops fatal damage (Ice Block) survives the threatened turn; the life already lost is still priced.
         // Once the opponent's reply is over, the bot has a full turn to answer the board; mid-reply, ready attackers still threaten.
         bool answersNext = reversed && facts.CurrentPlayerId == own.PlayerId;
@@ -115,7 +151,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         }
         if (!answersNext && !secrets.Any(c => PreventsFatalDamage(c.CardId)))
             value -= Math.Min(200 * k.Threat, Math.Max(0, PublicThreatBound(facts, reversed) - life + 1) * (50.0 * k.Threat));
-        foreach (var hold in GoldenAblation.NoHolds ? new HoldRule[0] : Plan.Holds) {
+        foreach (var hold in GoldenAblation.NoHolds || replierPolicy ? new HoldRule[0] : Plan.Holds) {
             var held = hand.Where(c => hold.CardIds.Contains(c.CardId)).ToArray();
             // Playing the last held Aura preserves Timeways coverage instead of destroying its setup value.
             bool activeAura = hold.Condition == HoldCondition.AuraForTimeways
@@ -145,9 +181,12 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         if (own.HeroPower.CardId == "JAIL_800hp2" && Tag(own.HeroPower, GameTag.TAG_SCRIPT_DATA_NUM_1) == 4
             && hand.Any(c => c.Cost <= own.Mana && UsefulBattlecry(c, own, deck))) value += w.BattlecrySetup;
         if (own.Board.Count + own.Locations.Count >= 7 && hand.Any(c => Roles(c.CardId, CardRole.Rush | CardRole.Payoff))) value -= w.BoardSpace;
-        value -= ClearExposure(own, enemy, enemy.PlayerId == facts.CurrentPlayerId);
-        if (Brain != null && Brain.ClearBonus > 0 && enemy.Board.Count == 0) value += Brain.ClearBonus * Math.Min(10, turn);
-        if (Brain?.Value != null) value += Brain.ValueBlend * Brain.Value.Correction(own, enemy, turn, hand);
+        if (!replierPolicy)
+        {
+            value -= ClearExposure(own, enemy, enemy.PlayerId == facts.CurrentPlayerId);
+            if (Brain != null && Brain.ClearBonus > 0 && enemy.Board.Count == 0) value += Brain.ClearBonus * Math.Min(10, turn);
+            if (Brain?.Value != null) value += Brain.ValueBlend * Brain.Value.Correction(own, enemy, turn, hand);
+        }
         if (TrackClamps && (value < -998000 || value > 998000)) ClampHits++;
         return Math.Max(-998000, Math.Min(998000, value));
     }
@@ -229,7 +268,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     {
         var f = state.Facts;
         return string.Join("|", new[] { f.Own, f.Opponent }.Select(p => string.Join(":", (int)p.PlayState, p.BaseMana, p.DeckCount, p.OverloadOwed,
-            p.ResurrectionHealth, string.Join(",", p.PendingQuestRewards), string.Join(",", p.SecretEntityIds), string.Join(";", new[] { p.Hero, p.HeroPower, p.Weapon }.Concat(p.Board).Concat(p.Hand.Where(c => c.EntityId != except)).Concat(p.Locations)
+            p.ResurrectionHealth, p.ExtraTurnsLeft, string.Join(",", p.PendingQuestRewards), string.Join(",", p.SecretEntityIds), string.Join(";", new[] { p.Hero, p.HeroPower, p.Weapon }.Concat(p.Board).Concat(p.Hand.Where(c => c.EntityId != except)).Concat(p.Locations)
                 .Concat(p.Auras).Concat(p.Quests).Concat(p.QuestEffects).Concat(p.DeckAdded).Concat(p.DeckUpgraded).Where(c => c != null).Select(c => string.Join(",", c.EntityId, c.CardId, c.Cost, c.Attack,
                     c.Health, c.Armor, c.Durability, c.Taunt, c.DivineShield, c.Frozen, c.Stealth, c.Immune, c.CantAttack, c.AttackLimit,
                     string.Join(",", c.Tags.Where(t => t.Key != GameTag.ZONE_POSITION).OrderBy(t => (int)t.Key).Select(t => (int)t.Key + "=" + t.Value))))))))
@@ -482,7 +521,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     private readonly Dictionary<string, double> incomingAllowance = new Dictionary<string, double>(StringComparer.Ordinal);
     internal double PublicIncomingDamage(FairFacts f)
     {
-        if (f.Own.Hero.Immune && BossTurnRules.BlocksFaceAttacks(f.Own)) return 0;
+        if (f.Own.Hero.Immune && (BossTurnRules.BlocksFaceAttacks(f.Own) || f.Own.HeroImmuneUntilNextTurn)) return 0;
         var enemy = f.Opponent;
         bool active = enemy.PlayerId == f.CurrentPlayerId;
         // Projected turns can transiently expose more spent mana than available crystals.
@@ -540,7 +579,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
     [ThreadStatic] private static ThreatSearch threatSearch;
     internal static long PublicFaceDamage(FairPlayer own, FairPlayer enemy, int currentPlayer, long lifeThreshold = 0)
     {
-        if (BossTurnRules.BlocksFaceAttacks(own)) return 0;
+        if (BossTurnRules.BlocksFaceAttacks(own) || (own.Hero.Immune && own.HeroImmuneUntilNextTurn)) return 0;
         bool active = enemy.PlayerId == currentPlayer;
         long face = 0; int count = 0;
         for (int i = 0; i < enemy.Board.Count; i++) {
@@ -717,7 +756,7 @@ public static class GoldenPublicKey
         b.Append(f.Turn).Append('|').Append(f.CurrentPlayerId).Append('|').Append(f.DistinctFriendlyCharactersDamagedThisTurn)
             .Append('|').Append(f.OpponentSecretCount);
         foreach (var p in new[] { f.Own, f.Opponent }) {
-            b.Append('|').Append(p.PlayerId).Append(':').Append(p.Mana).Append(':').Append(p.BaseMana).Append(':').Append(p.MaxMana).Append(':').Append(p.ImbueCount).Append(':').Append(p.HeroDamageCappedToOne ? 1 : 0).Append(':').Append(p.DeckCount).Append(':').Append((int)p.PlayState)
+            b.Append('|').Append(p.PlayerId).Append(':').Append(p.Mana).Append(':').Append(p.BaseMana).Append(':').Append(p.MaxMana).Append(':').Append(p.ImbueCount).Append(':').Append(p.HeroDamageCappedToOne ? 1 : 0).Append(':').Append(p.HeroImmuneUntilNextTurn ? 1 : 0).Append(':').Append(p.DeckCount).Append(':').Append((int)p.PlayState)
                 .Append(':').Append(p.OverloadOwed).Append(':').Append(p.OverloadLocked)
                 .Append(':').Append(string.Join(",", p.SecretEntityIds));
             if (p.PendingQuestRewards.Count > 0) b.Append(":quest-rewards:").Append(string.Join(",", p.PendingQuestRewards));

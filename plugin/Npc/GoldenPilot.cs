@@ -62,7 +62,8 @@ public sealed class GoldenPilot : IFrameSlicedGoldenPilot, IGoldenPilotHost
         Options = new DriverOptions { Rewind = KeepRewind, FairViewFactory = (game, owner, seed, style) => {
             var fallbackEval = DeckPlanEvaluator.ForFallback(Plan, Profile);
             var fairOptions = new FairOptions {
-                RemoveOpponentSecrets = true, ShowOwnCarriedCards = Profile.Fixes.On("carried-cards"), ShowPublicCaptures = Profile.Fixes.On("death-value") && Profile.Fixes.On("death-held"),
+                RemoveOpponentSecrets = true,
+                ShowOwnCarriedCards = Profile.Fixes.On("carried-cards"), ShowPublicCaptures = Profile.Fixes.On("death-value") && Profile.Fixes.On("death-held"),
                 FallbackEvaluator = fallbackEval,
 #if ENGINE_SOURCE
                 TrackOwnDeck = true, MaterializeOwnDeckTriggers = true, Observations = deckObservations

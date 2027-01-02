@@ -13,6 +13,9 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading;
 using System.Linq;
+#if ENGINE_SOURCE
+using System.Linq.Expressions;
+#endif
 using System.Reflection;
 using SabberStoneCore.Enchants;
 using SabberStoneCore.Enums;
@@ -34,6 +37,8 @@ public sealed class FairOptions
     internal bool KeepOpponentOkaniChoice;
     // Reply views only, own-deck-value: keep the simulated deck orders, so a card the line added is not sorted to the top by its new id.
     internal bool KeepDeckOrder;
+    // Reply views only: keep the replier's opponent (the bot) deck order when materialized and high-to-low ordered.
+    internal bool KeepOpponentDeckOrder;
     // AiFixes "carried-cards" (golden factory): the owner's own stored payload that its own hand/board host displays by
     // identity stays in the fair copy. Default false keeps every stored actor private (pre-fix behaviour).
     public bool ShowOwnCarriedCards;
@@ -111,12 +116,44 @@ public sealed class FairCard
             }
             var effects = card.AppliedEnchantments;
             if (effects != null)
+            {
+                List<string> boardHeld = null;
                 for (int i = 0; i < effects.Count; i++)
-                    if (effects[i].Power?.DeathrattleTask != null) {
+                {
+                    if (effects[i].Power?.DeathrattleTask != null)
+                    {
                         DeathValue = DeathValue.Plus(FairDeathValue.For(effects[i].Card, card.Card));
                         var granted = DeathMeasures.For(effects[i].Card, card.Card);
                         Death = Death == null ? granted : Death.Plus(granted);
                     }
+#if ENGINE_SOURCE
+                    // Carnivorous Cube (LOOT_161e) stores the publicly destroyed board minion's entity ID in TAG_SCRIPT_DATA_NUM_1.
+                    // Summons TWO full-health printed copies on death; populate both legacy DeathValue and measured Death
+                    // (which respects available board slots via DeckPlanEvaluator.MeasuredDeath).
+                    if (!minion.IsSilenced && effects[i].Card.Id == "LOOT_161e")
+                    {
+                        int swallowedId = effects[i][GameTag.TAG_SCRIPT_DATA_NUM_1];
+                        if (swallowedId > 0 && card.Game.IdEntityDic.TryGetValue(swallowedId, out var swallowed)
+                            && !(swallowed is EngineUnknown) && swallowed.Card.Type == CardType.MINION)
+                        {
+                            var copyBody = FairDeathValue.Body(swallowed.Card);
+                            DeathValue = DeathValue.Plus(copyBody).Plus(copyBody);
+                            var copyVec = DeathVector.Body(swallowed.Card);
+                            var cubeNow = copyVec.Plus(copyVec);
+                            var swallowedDr = swallowed.Card.Power?.DeathrattleTask != null
+                                ? DeathMeasures.For(swallowed.Card, swallowed.Card) : null;
+                            var cubeLater = swallowedDr != null
+                                ? default(DeathVector).Plus(swallowedDr.Now, 1.3) : default(DeathVector);
+                            var cubeMeasure = new FairDeathMeasure(cubeNow, cubeLater);
+                            Death = Death == null ? cubeMeasure : Death.Plus(cubeMeasure);
+                            if (boardHeld == null) boardHeld = new List<string>();
+                            boardHeld.Add(swallowed.Card.Id);
+                        }
+                    }
+#endif
+                }
+                if (boardHeld != null && boardHeld.Count > 0) Held = boardHeld.ToArray();
+            }
             if (card[GameTag.REBORN] != 0 && card[GameTag.HAS_BEEN_REBORN] == 0) {
                 RebornValue = FairDeathValue.Body(card.Card, 1);
                 if (card.Card.Power?.DeathrattleTask != null) {
@@ -228,10 +265,60 @@ public struct FairDeathValue
     }
 }
 
+internal sealed class PlayerHistorySummary
+{
+    internal static readonly IReadOnlyList<string> EmptyStrings = Array.AsReadOnly(new string[0]);
+    internal static readonly PlayerHistorySummary Empty = new PlayerHistorySummary(EmptyStrings, EmptyStrings, 0, 0, 0, 0);
+
+    internal readonly IReadOnlyList<string> DeadMinionIds;
+    internal readonly IReadOnlyList<string> PlayedCardIds;
+    internal readonly int SpellsPlayedTurn;
+    internal readonly int SpellsPlayedInTurn;
+    internal readonly long LastValidOrderSeq;
+    internal readonly long LastDeckDisruptSeq;
+
+    internal bool DeckOrderedHighToLow => LastValidOrderSeq > LastDeckDisruptSeq;
+    internal int SpellsPlayedThisTurn(int gameTurn) => SpellsPlayedTurn == gameTurn ? SpellsPlayedInTurn : 0;
+
+    internal PlayerHistorySummary(IReadOnlyList<string> deadMinionIds, IReadOnlyList<string> playedCardIds,
+        int spellsPlayedTurn, int spellsPlayedInTurn, long lastValidOrderSeq, long lastDeckDisruptSeq)
+    {
+        DeadMinionIds = deadMinionIds;
+        PlayedCardIds = playedCardIds;
+        SpellsPlayedTurn = spellsPlayedTurn;
+        SpellsPlayedInTurn = spellsPlayedInTurn;
+        LastValidOrderSeq = lastValidOrderSeq;
+        LastDeckDisruptSeq = lastDeckDisruptSeq;
+    }
+}
+
+internal sealed class HistorySummaryState
+{
+    internal readonly int Player1EntityId, Player2EntityId;
+    internal readonly long LastProcessedSeq;
+    internal readonly PlayerHistorySummary P1, P2;
+    internal readonly Dictionary<long, (int ControllerId, long StartSeq)> PendingOrderCasts;
+
+    internal HistorySummaryState(int p1Id, int p2Id, long lastProcessedSeq, PlayerHistorySummary p1, PlayerHistorySummary p2,
+        Dictionary<long, (int ControllerId, long StartSeq)> pendingOrderCasts)
+    {
+        Player1EntityId = p1Id;
+        Player2EntityId = p2Id;
+        LastProcessedSeq = lastProcessedSeq;
+        P1 = p1;
+        P2 = p2;
+        PendingOrderCasts = pendingOrderCasts;
+    }
+
+    internal PlayerHistorySummary For(int controllerEntityId) =>
+        controllerEntityId == Player1EntityId ? P1 : controllerEntityId == Player2EntityId ? P2 : PlayerHistorySummary.Empty;
+}
+
 public sealed class FairPlayer
 {
     public readonly int PlayerId, Mana, BaseMana, MaxMana, ImbueCount, DeckCount;
     public readonly bool HeroDamageCappedToOne;
+    public readonly bool HeroImmuneUntilNextTurn;
     public readonly CardClass Class;
     public readonly PlayState PlayState;
     public readonly FairCard Hero, HeroPower, Weapon;
@@ -247,8 +334,34 @@ public sealed class FairPlayer
     public readonly IReadOnlyDictionary<int, string> OpaqueQuestRewards;
     // Unknown opponent hand counts at the moments this player's simulated WC_030 Battlecries resolved without a confirmed WC_030e hit.
     public readonly IReadOnlyList<int> UnconfirmedMutanusUnknowns;
+    // Fair-view public history summaries (strictly public plays/deaths/order; never inspects hidden hands or unordered deck slots).
+    // Resolved lazily via a delegate when constructed from FairBotState.Facts so search nodes that never read history pay zero scan cost,
+    // and FairPlayer retains zero direct SabberStoneCore references.
+#if ENGINE_SOURCE
+    private readonly Func<HistorySummaryState> historyResolver;
+    private readonly int historyEntityId;
+    private readonly int historyGameTurn;
+    private readonly bool historyIsOwn;
+    private PlayerHistorySummary cachedHistorySummary;
+    private PlayerHistorySummary ResolveHistorySummary()
+    {
+        return cachedHistorySummary
+            ?? (cachedHistorySummary = historyResolver?.Invoke()?.For(historyEntityId) ?? PlayerHistorySummary.Empty);
+    }
+    public IReadOnlyList<string> DeadMinionIds => ResolveHistorySummary().DeadMinionIds;
+    public IReadOnlyList<string> PlayedCardIds => ResolveHistorySummary().PlayedCardIds;
+    public int SpellsPlayedThisTurn => ResolveHistorySummary().SpellsPlayedThisTurn(historyGameTurn);
+    public bool DeckOrderedHighToLow => historyIsOwn && ResolveHistorySummary().DeckOrderedHighToLow;
+#else
+    public IReadOnlyList<string> DeadMinionIds => NoStrings;
+    public IReadOnlyList<string> PlayedCardIds => NoStrings;
+    public int SpellsPlayedThisTurn => 0;
+    public bool DeckOrderedHighToLow => false;
+#endif
+    public readonly int ExtraTurnsLeft;
     internal FairPlayer(EngineController player, bool own = false, IReadOnlyDictionary<int, string> opaqueRewards = null,
-        HashSet<int> deckRoot = null, IReadOnlyList<int> mutanusUnknowns = null)
+        HashSet<int> deckRoot = null, IReadOnlyList<int> mutanusUnknowns = null, PlayerHistorySummary historySummary = null,
+        bool extraTurnEndpoint = false, Func<HistorySummaryState> historyResolver = null)
     {
         UnconfirmedMutanusUnknowns = mutanusUnknowns == null || mutanusUnknowns.Count == 0 ? NoIds : Array.AsReadOnly(mutanusUnknowns.ToArray());
         List<FairCard> added = null, upgraded = null;
@@ -267,6 +380,7 @@ public sealed class FairPlayer
         MaxMana = player[GameTag.MAXRESOURCES] > 0 ? Math.Min(99, player[GameTag.MAXRESOURCES]) : 10;
         ImbueCount = player[GameTag.IMBUE];
         HeroDamageCappedToOne = player.Hero.AppliedEnchantments != null && player.Hero.AppliedEnchantments.Any(e => e.Card.Id == "REV_504e");
+        HeroImmuneUntilNextTurn = player.Hero.AppliedEnchantments != null && player.Hero.AppliedEnchantments.Any(e => e.Card.Id == "TRL_302e");
 #else
         MaxMana = 10;
 #endif
@@ -317,14 +431,32 @@ public sealed class FairPlayer
         Locations = locations.Length == 0 ? NoCards : Array.AsReadOnly(locations.Select(c => new FairCard(c)).ToArray());
         var auras = player.SecretZone.Auras;
         Auras = auras.Count == 0 ? NoCards : Array.AsReadOnly(auras.Select(c => new FairCard(c)).ToArray());
+        var playerGame = player.Game;
+        historyIsOwn = own;
+        historyEntityId = player.Id;
+        historyGameTurn = playerGame != null ? playerGame.Turn : 0;
+        if (historyResolver != null && historySummary == null)
+        {
+            this.historyResolver = historyResolver;
+            cachedHistorySummary = null;
+        }
+        else
+        {
+            cachedHistorySummary = historySummary
+                ?? (playerGame != null ? FairBotState.BuildHistorySummary(playerGame)?.For(player.Id) : null)
+                ?? PlayerHistorySummary.Empty;
+        }
+        ExtraTurnsLeft = Math.Max(extraTurnEndpoint ? 1 : 0, FairBotState.CountExtraTurnsFor(playerGame, player));
 #else
         Locations = new FairCard[0];
         Auras = new FairCard[0];
+        ExtraTurnsLeft = Math.Max(extraTurnEndpoint ? 1 : 0, FairBotState.CountExtraTurnsFor(null, player));
 #endif
     }
     // Shared empties: immutable, and most snapshots have no secrets, quests, locations or auras.
     private static readonly IReadOnlyList<FairCard> NoCards = Array.AsReadOnly(new FairCard[0]);
     private static readonly IReadOnlyList<int> NoIds = Array.AsReadOnly(new int[0]);
+    private static readonly IReadOnlyList<string> NoStrings = Array.AsReadOnly(new string[0]);
     private static readonly IReadOnlyDictionary<int, string> NoRewards = new ReadOnlyDictionary<int, string>(new Dictionary<int, string>());
     private static IReadOnlyList<FairCard> Snapshot<T>(SabberStoneCore.Model.Zones.Zone<T> zone) where T : IPlayable
     {
@@ -382,13 +514,18 @@ public sealed class FairFacts
     internal long? OwnThreatBound, OpponentThreatBound;
     internal FairFacts(EngineGame game, EngineController owner, int opponentSecrets, IReadOnlyDictionary<string, int> ownDeck,
         IReadOnlyDictionary<int, string> opaqueRewards = null, Dictionary<int, HashSet<int>> deckRoots = null,
-        IReadOnlyList<int> ownMutanus = null, IReadOnlyList<int> opponentMutanus = null)
+        IReadOnlyList<int> ownMutanus = null, IReadOnlyList<int> opponentMutanus = null, HistorySummaryState historySummary = null,
+        bool extraTurnEndpoint = false, Func<HistorySummaryState> historyResolver = null)
     {
         Turn = game.Turn; CurrentPlayerId = game.CurrentPlayer.PlayerId;
         HashSet<int> ownRoot = null, opponentRoot = null;
         if (deckRoots != null) { deckRoots.TryGetValue(owner.PlayerId, out ownRoot); deckRoots.TryGetValue(owner.Opponent.PlayerId, out opponentRoot); }
-        Own = new FairPlayer(owner, true, opaqueRewards, ownRoot, ownMutanus);
-        Opponent = new FairPlayer(owner.Opponent, false, opaqueRewards, opponentRoot, opponentMutanus);
+#if ENGINE_SOURCE
+        if (historyResolver == null && historySummary == null && game.HistoryFacts != null)
+            historySummary = FairBotState.BuildHistorySummary(game);
+#endif
+        Own = new FairPlayer(owner, true, opaqueRewards, ownRoot, ownMutanus, historySummary?.For(owner.Id), extraTurnEndpoint, historyResolver);
+        Opponent = new FairPlayer(owner.Opponent, false, opaqueRewards, opponentRoot, opponentMutanus, historySummary?.For(owner.Opponent.Id), false, historyResolver);
         OpponentSecretCount = opponentSecrets; OwnDeckKnowledge = ownDeck;
         HealingDoesDamage = owner.ControllerAuraEffects[GameTag.HEALING_DOES_DAMAGE] != 0;
 #if ENGINE_SOURCE
@@ -574,11 +711,24 @@ public sealed class FairBotState
             p => new HashSet<int>(p.Value.Where(ids.ContainsKey).Select(id => ids[id])));
         if (state.owner == owner)
         {
+            if (ids == null)
+            {
+                state.historySummary = historySummary;
+                state.syntheticDeckSeqRanges = syntheticDeckSeqRanges;
+                state.syntheticDeckControllerId = syntheticDeckControllerId;
+            }
             state.ownMutanusUnknowns = ownMutanusUnknowns;
             state.opponentMutanusUnknowns = opponentMutanusUnknowns;
         }
         else
         {
+            // Owner flipped (ProjectReply): history was re-projected for the new viewer, so never reuse
+            // the previous viewer's cached summary; keep synthetic ranges scoped only to their original controller.
+            if (ids == null)
+            {
+                state.syntheticDeckSeqRanges = syntheticDeckSeqRanges;
+                state.syntheticDeckControllerId = syntheticDeckControllerId;
+            }
             state.ownMutanusUnknowns = opponentMutanusUnknowns;
             state.opponentMutanusUnknowns = ownMutanusUnknowns;
         }
@@ -599,6 +749,372 @@ public sealed class FairBotState
     private IReadOnlyDictionary<int, int> replySourceIds;
     // own-deck-value: each player's deck slots, by PlayerId, when the root view was built. Reply views keep them across the owner flip.
     private Dictionary<int, HashSet<int>> deckRoots;
+    // Sequences emitted by CreateCore's own-deck ReplaceUnknown materialization; ignored only for syntheticDeckControllerId.
+    private long[] syntheticDeckSeqRanges;
+    private int syntheticDeckControllerId;
+    private HistorySummaryState historySummary;
+    internal static bool IsSyntheticDeckSeq(long seq, long[] ranges)
+    {
+        if (ranges == null) return false;
+        for (int i = 0; i + 1 < ranges.Length; i += 2)
+            if (seq >= ranges[i] && seq <= ranges[i + 1]) return true;
+        return false;
+    }
+    private static long[] AppendSeqRange(long[] existing, long start, long end)
+    {
+        if (existing == null || existing.Length == 0) return new[] { start, end };
+        var combined = new long[existing.Length + 2];
+        Array.Copy(existing, combined, existing.Length);
+        combined[existing.Length] = start;
+        combined[existing.Length + 1] = end;
+        return combined;
+    }
+    internal static int CountExtraTurnsFor(EngineGame game, EngineController player)
+    {
+        if (player == null) return 0;
+        int extra = Math.Max(0, player[GameTag.NUM_TURNS_LEFT] - 1);
+#if ENGINE_SOURCE
+        if (game != null)
+        {
+            // TurnQueueRules stores count in tag 32200 and scheduled controller entity IDs in tags 40000 + i.
+            int queued = game[(GameTag)32200];
+            if (queued > 0)
+            {
+                int i = 0;
+                if (game.CurrentPlayer == player)
+                {
+                    int leading = 0;
+                    while (i < queued && game[(GameTag)(40000 + i)] == player.Id) { leading++; i++; }
+                    extra += leading;
+                }
+                else
+                {
+                    while (i < queued && game[(GameTag)(40000 + i)] != player.Id) i++;
+                    int run = 0;
+                    while (i < queued && game[(GameTag)(40000 + i)] == player.Id) { run++; i++; }
+                    if (run > 1) extra += run - 1;
+                }
+            }
+        }
+#endif
+        return extra;
+    }
+#if ENGINE_SOURCE
+    private const int Maw016DbfId = 78144;
+    private const int Sch428DbfId = 60278;
+    private static Func<HistoryFacts, T> CompileFieldGetter<T>(string fieldName)
+    {
+        var field = typeof(HistoryFacts).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+        var param = Expression.Parameter(typeof(HistoryFacts), "hf");
+        return Expression.Lambda<Func<HistoryFacts, T>>(Expression.Field(param, field), param).Compile();
+    }
+    private static readonly Func<HistoryFacts, List<HistoryFact[]>> historyChunksGetter = CompileFieldGetter<List<HistoryFact[]>>("_chunks");
+    private static readonly Func<HistoryFacts, HistoryFact[]> historyTailGetter = CompileFieldGetter<HistoryFact[]>("_tail");
+    private static readonly Func<HistoryFacts, int> historyTailCountGetter = CompileFieldGetter<int>("_tailCount");
+
+    internal static HistorySummaryState BuildHistorySummary(EngineGame game)
+    {
+        var hf = game?.HistoryFacts;
+        return hf == null ? null : AdvanceHistorySummary(null, hf, game.Player1.Id, game.Player2.Id, null, 0);
+    }
+
+    internal HistorySummaryState GetHistorySummary()
+    {
+        var hf = game?.HistoryFacts;
+        if (hf == null) return null;
+        if (historySummary != null && historySummary.LastProcessedSeq == hf.RecordCount)
+            return historySummary;
+        return historySummary = AdvanceHistorySummary(historySummary, hf, game.Player1.Id, game.Player2.Id,
+            syntheticDeckSeqRanges, syntheticDeckControllerId);
+    }
+
+    private static bool ComputeDeckOrderedHighToLowFast(HistoryFacts hf, int controllerEntityId,
+        long[] syntheticDeckSeqRanges = null, int syntheticDeckControllerId = 0)
+    {
+        if (hf == null) return false;
+        long total = hf.RecordCount;
+        if (total <= 0) return false;
+        var chunks = historyChunksGetter(hf);
+        var tail = historyTailGetter(hf);
+        int chunkCount = chunks.Count;
+        int tailCount = historyTailCountGetter(hf);
+        long storedTotal = (long)chunkCount * 64L + tailCount;
+        if (storedTotal < total) total = storedTotal;
+
+        long lastDisruptSeq = 0;
+        Dictionary<long, long> completedMawCasts = null;
+
+        for (long idx = total - 1; idx >= 0; idx--)
+        {
+            int chunkIdx = (int)(idx >> 6);
+            int slotIdx = (int)(idx & 63);
+            var fact = chunkIdx < chunkCount ? chunks[chunkIdx][slotIdx] : tail[slotIdx];
+            if (fact == null) continue;
+
+            if (fact is ShuffleOperationFact sh)
+            {
+                if (sh.DestinationControllerId != controllerEntityId) continue;
+                if (completedMawCasts == null) return false;
+                if (lastDisruptSeq == 0) lastDisruptSeq = sh.Sequence;
+            }
+            else if (fact is ResidenceChangedFact res)
+            {
+                if (res.Zone != EngineZone.DECK || !res.Entered || res.ControllerId != controllerEntityId) continue;
+                if (controllerEntityId == syntheticDeckControllerId && IsSyntheticDeckSeq(res.Sequence, syntheticDeckSeqRanges))
+                    continue;
+                if (completedMawCasts == null) return false;
+                if (lastDisruptSeq == 0) lastDisruptSeq = res.Sequence;
+            }
+            else if (fact is MinionSummonedFact summon)
+            {
+                if (summon.FromPlayId > 0 && summon.DefinitionKnown && summon.DbfId == Sch428DbfId && summon.ControllerId == controllerEntityId)
+                {
+                    if (lastDisruptSeq == 0) return true;
+                }
+            }
+            else if (fact is SpellCastFact cast)
+            {
+                if (!cast.DefinitionKnown || cast.DbfId != Maw016DbfId || cast.ControllerId != controllerEntityId) continue;
+                if (cast.Outcome == HistoryCastOutcome.Completed)
+                {
+                    if (lastDisruptSeq == 0 || cast.Sequence > lastDisruptSeq)
+                    {
+                        if (completedMawCasts == null) completedMawCasts = new Dictionary<long, long>();
+                        completedMawCasts[cast.CastId] = cast.Sequence;
+                    }
+                }
+                else if (cast.Outcome == HistoryCastOutcome.Started)
+                {
+                    if (completedMawCasts != null && completedMawCasts.Remove(cast.CastId))
+                    {
+                        if (cast.Sequence > lastDisruptSeq) return true;
+                        if (completedMawCasts.Count == 0 && lastDisruptSeq > 0) return false;
+                    }
+                }
+            }
+            else if (fact is SpellBodyStartedFact body)
+            {
+                if (completedMawCasts != null && completedMawCasts.Remove(body.CastId))
+                {
+                    if (body.Sequence > lastDisruptSeq) return true;
+                    if (completedMawCasts.Count == 0 && lastDisruptSeq > 0) return false;
+                }
+            }
+        }
+
+        if (completedMawCasts != null)
+        {
+            foreach (var kv in completedMawCasts)
+                if (kv.Value > lastDisruptSeq) return true;
+        }
+        return false;
+    }
+
+    private bool OwnDeckOrderedHighToLow
+    {
+        get
+        {
+            var hf = game?.HistoryFacts;
+            if (hf == null) return false;
+            if (historySummary != null && historySummary.LastProcessedSeq == hf.RecordCount)
+                return historySummary.For(Bot.Id).DeckOrderedHighToLow;
+            return ComputeDeckOrderedHighToLowFast(hf, Bot.Id, syntheticDeckSeqRanges, syntheticDeckControllerId);
+        }
+    }
+
+    private static IReadOnlyList<string> ConcatReadOnly(IReadOnlyList<string> existing, List<string> added)
+    {
+        int baseCount = existing.Count;
+        var merged = new string[baseCount + added.Count];
+        for (int i = 0; i < baseCount; i++) merged[i] = existing[i];
+        for (int i = 0; i < added.Count; i++) merged[baseCount + i] = added[i];
+        return Array.AsReadOnly(merged);
+    }
+
+    private static HistorySummaryState AdvanceHistorySummary(HistorySummaryState prev, HistoryFacts hf,
+        int p1Id, int p2Id, long[] syntheticDeckSeqRanges, int syntheticDeckControllerId)
+    {
+        long total = hf.RecordCount;
+        if (prev != null && prev.LastProcessedSeq == total && prev.Player1EntityId == p1Id && prev.Player2EntityId == p2Id)
+            return prev;
+        if (prev != null && (prev.LastProcessedSeq > total || prev.Player1EntityId != p1Id || prev.Player2EntityId != p2Id))
+            prev = null;
+
+        var prevP1 = prev != null ? prev.P1 : PlayerHistorySummary.Empty;
+        var prevP2 = prev != null ? prev.P2 : PlayerHistorySummary.Empty;
+        if (total == 0)
+            return new HistorySummaryState(p1Id, p2Id, 0, prevP1, prevP2, null);
+
+        var chunks = historyChunksGetter(hf);
+        var tail = historyTailGetter(hf);
+        int chunkCount = chunks.Count;
+        int tailCount = historyTailCountGetter(hf);
+        long storedTotal = (long)chunkCount * 64L + tailCount;
+        long startIdx = prev != null ? prev.LastProcessedSeq : 0;
+        if (storedTotal < total) total = storedTotal;
+
+        List<string> p1Dead = null, p1Played = null, p2Dead = null, p2Played = null;
+        int p1SpellsTurn = prevP1.SpellsPlayedTurn, p1SpellsInTurn = prevP1.SpellsPlayedInTurn;
+        int p2SpellsTurn = prevP2.SpellsPlayedTurn, p2SpellsInTurn = prevP2.SpellsPlayedInTurn;
+        long p1OrderSeq = prevP1.LastValidOrderSeq, p1DisruptSeq = prevP1.LastDeckDisruptSeq;
+        long p2OrderSeq = prevP2.LastValidOrderSeq, p2DisruptSeq = prevP2.LastDeckDisruptSeq;
+        bool p1Changed = false, p2Changed = false;
+        Dictionary<long, (int ControllerId, long StartSeq)> pending = prev?.PendingOrderCasts;
+        bool pendingCopied = false;
+
+        void EnsurePendingWritable()
+        {
+            if (pendingCopied) return;
+            pending = pending == null
+                ? new Dictionary<long, (int ControllerId, long StartSeq)>()
+                : new Dictionary<long, (int ControllerId, long StartSeq)>(pending);
+            pendingCopied = true;
+        }
+
+        for (long idx = startIdx; idx < total; idx++)
+        {
+            int chunkIdx = (int)(idx >> 6);
+            int slotIdx = (int)(idx & 63);
+            var fact = chunkIdx < chunkCount ? chunks[chunkIdx][slotIdx] : tail[slotIdx];
+            if (fact == null) continue;
+
+            if (fact is MinionDiedFact death)
+            {
+                if (!death.DefinitionKnown) continue;
+                if (death.ControllerId == p1Id)
+                {
+                    (p1Dead ?? (p1Dead = new List<string>())).Add(Cards.FromAssetId(death.DbfId).Id);
+                    p1Changed = true;
+                }
+                else if (death.ControllerId == p2Id)
+                {
+                    (p2Dead ?? (p2Dead = new List<string>())).Add(Cards.FromAssetId(death.DbfId).Id);
+                    p2Changed = true;
+                }
+            }
+            else if (fact is CardPlayedFact play)
+            {
+                if (play.ControllerId == p1Id)
+                {
+                    if (play.DefinitionKnown)
+                    {
+                        (p1Played ?? (p1Played = new List<string>())).Add(Cards.FromAssetId(play.DbfId).Id);
+                        p1Changed = true;
+                    }
+                }
+                else if (play.ControllerId == p2Id)
+                {
+                    if (play.DefinitionKnown)
+                    {
+                        (p2Played ?? (p2Played = new List<string>())).Add(Cards.FromAssetId(play.DbfId).Id);
+                        p2Changed = true;
+                    }
+                }
+            }
+            else if (fact is SpellCastFact cast)
+            {
+                if (cast.CasterKind == HistoryCastKind.Player && cast.Outcome == HistoryCastOutcome.Completed)
+                {
+                    if (cast.ControllerId == p1Id)
+                    {
+                        if (cast.Turn == p1SpellsTurn) p1SpellsInTurn++;
+                        else if (cast.Turn > p1SpellsTurn) { p1SpellsTurn = cast.Turn; p1SpellsInTurn = 1; }
+                        p1Changed = true;
+                    }
+                    else if (cast.ControllerId == p2Id)
+                    {
+                        if (cast.Turn == p2SpellsTurn) p2SpellsInTurn++;
+                        else if (cast.Turn > p2SpellsTurn) { p2SpellsTurn = cast.Turn; p2SpellsInTurn = 1; }
+                        p2Changed = true;
+                    }
+                }
+                if (!cast.DefinitionKnown || cast.DbfId != Maw016DbfId) continue;
+                if (cast.Outcome == HistoryCastOutcome.Started)
+                {
+                    EnsurePendingWritable();
+                    pending[cast.CastId] = (cast.ControllerId, cast.Sequence);
+                }
+                else if (cast.Outcome == HistoryCastOutcome.Countered)
+                {
+                    if (pending != null && pending.ContainsKey(cast.CastId))
+                    {
+                        EnsurePendingWritable();
+                        pending.Remove(cast.CastId);
+                    }
+                }
+                else if (cast.Outcome == HistoryCastOutcome.Completed)
+                {
+                    long orderSeq = cast.Sequence;
+                    if (pending != null && pending.TryGetValue(cast.CastId, out var entry))
+                    {
+                        orderSeq = entry.StartSeq;
+                        EnsurePendingWritable();
+                        pending.Remove(cast.CastId);
+                    }
+                    if (cast.ControllerId == p1Id && orderSeq > p1OrderSeq) { p1OrderSeq = orderSeq; p1Changed = true; }
+                    else if (cast.ControllerId == p2Id && orderSeq > p2OrderSeq) { p2OrderSeq = orderSeq; p2Changed = true; }
+                }
+            }
+            else if (fact is SpellBodyStartedFact body)
+            {
+                if (pending != null && pending.TryGetValue(body.CastId, out var entry))
+                {
+                    EnsurePendingWritable();
+                    pending[body.CastId] = (entry.ControllerId, body.Sequence);
+                }
+            }
+            else if (fact is MinionSummonedFact summon)
+            {
+                // Played SCH_428 (Polkelt) only reaches board entry / Battlecry when not countered by Okani or Objection!.
+                if (summon.FromPlayId > 0 && summon.DefinitionKnown && summon.DbfId == Sch428DbfId)
+                {
+                    if (summon.ControllerId == p1Id && summon.Sequence > p1OrderSeq) { p1OrderSeq = summon.Sequence; p1Changed = true; }
+                    else if (summon.ControllerId == p2Id && summon.Sequence > p2OrderSeq) { p2OrderSeq = summon.Sequence; p2Changed = true; }
+                }
+            }
+            else if (fact is ShuffleOperationFact sh)
+            {
+                if (sh.DestinationControllerId == p1Id && sh.Sequence > p1DisruptSeq) { p1DisruptSeq = sh.Sequence; p1Changed = true; }
+                else if (sh.DestinationControllerId == p2Id && sh.Sequence > p2DisruptSeq) { p2DisruptSeq = sh.Sequence; p2Changed = true; }
+            }
+            else if (fact is ResidenceChangedFact res)
+            {
+                if (res.Zone == EngineZone.DECK && res.Entered)
+                {
+                    if (res.ControllerId == syntheticDeckControllerId && IsSyntheticDeckSeq(res.Sequence, syntheticDeckSeqRanges))
+                        continue;
+                    if (res.ControllerId == p1Id && res.Sequence > p1DisruptSeq) { p1DisruptSeq = res.Sequence; p1Changed = true; }
+                    else if (res.ControllerId == p2Id && res.Sequence > p2DisruptSeq) { p2DisruptSeq = res.Sequence; p2Changed = true; }
+                }
+            }
+        }
+
+        if (pending != null && pending.Count == 0) pending = null;
+        var nextP1 = !p1Changed ? prevP1 : new PlayerHistorySummary(
+            p1Dead == null ? prevP1.DeadMinionIds : ConcatReadOnly(prevP1.DeadMinionIds, p1Dead),
+            p1Played == null ? prevP1.PlayedCardIds : ConcatReadOnly(prevP1.PlayedCardIds, p1Played),
+            p1SpellsTurn, p1SpellsInTurn, p1OrderSeq, p1DisruptSeq);
+        var nextP2 = !p2Changed ? prevP2 : new PlayerHistorySummary(
+            p2Dead == null ? prevP2.DeadMinionIds : ConcatReadOnly(prevP2.DeadMinionIds, p2Dead),
+            p2Played == null ? prevP2.PlayedCardIds : ConcatReadOnly(prevP2.PlayedCardIds, p2Played),
+            p2SpellsTurn, p2SpellsInTurn, p2OrderSeq, p2DisruptSeq);
+        return new HistorySummaryState(p1Id, p2Id, total, nextP1, nextP2, pending);
+    }
+
+    // SabberStone DeckZone.Draw() draws from index Count - 1 (TopCard), so ascending Cost leaves the
+    // highest-Cost card on top while preserving the caller's randomized order within equal-Cost ties.
+    private static void StableSortDeckAscendingByCost(SabberStoneCore.Model.Zones.DeckZone deck)
+    {
+        int count = deck.Count;
+        if (count < 2) return;
+        var entities = (IPlayable[])zoneEntities.GetValue(deck);
+        var snapshot = new IPlayable[count];
+        for (int i = 0; i < count; i++) snapshot[i] = entities[i];
+        int idx = 0;
+        foreach (var card in snapshot.OrderBy(e => e is EngineUnknown ? -1 : e.Cost))
+            entities[idx++] = card;
+    }
+#endif
     private IStateEvaluator fallbackEvaluator;
     // The search-free policies (BoundedFallbackJob, FastFinish) value a state here, so a clock cut plays by the same rules as the search.
     internal IStateEvaluator FallbackEvaluator => fallbackEvaluator;
@@ -942,7 +1458,9 @@ public sealed class FairBotState
                 if (!offered.Contains(card.Id) && !(exact && options?.MaterializeOwnDeckTriggers == true && !(card is EngineUnknown)))
                     Mask(copy, player, card);
 #if ENGINE_SOURCE
-            if (!(exact && options?.KeepDeckOrder == true)) player.DeckZone.MaskOrderForFairView();
+            bool preserveOrder = exact && (options?.KeepDeckOrder == true
+                || options?.KeepOpponentDeckOrder == true && player.PlayerId != owner);
+            if (!preserveOrder) player.DeckZone.MaskOrderForFairView();
 #else
             var deck = player.DeckZone.OrderBy(c => c.Id).ToArray();
             foreach (var card in player.DeckZone.ToArray()) player.DeckZone.Remove(card);
@@ -1129,6 +1647,12 @@ public sealed class FairBotState
 #endif
         // The ledger's slot origins apply whenever it ran; only MaterializeOwnDeckTriggers turns samples into cards.
         bool materialize = options?.MaterializeOwnDeckTriggers == true;
+#if ENGINE_SOURCE
+        bool ownDeckOrdered = false;
+        if (!exact && materialize)
+            ownDeckOrdered = ComputeDeckOrderedHighToLowFast(copy.HistoryFacts, copyChooser.Id);
+        long matSeqStart = copy.HistoryFacts.RecordCount + 1;
+#endif
         if (!exact && options != null && (options.TrackOwnDeck || materialize))
         {
             var bot = copy.Player1.PlayerId == owner ? copy.Player1 : copy.Player2;
@@ -1175,7 +1699,7 @@ public sealed class FairBotState
                 bool flag = flags[i]; flags[i] = flags[j]; flags[j] = flag;
                 int? sc = sampleCosts[i]; sampleCosts[i] = sampleCosts[j]; sampleCosts[j] = sc;
             }
-            for (int i = 0; i < slots.Length; i++)
+        for (int i = 0; i < slots.Length; i++)
             {
                 if (materialize && samples[i] != null)
                 {
@@ -1188,6 +1712,10 @@ public sealed class FairBotState
                 sampledOrigins[slots[i].Id] = samples[i] != null && flags[i];
 #endif
             }
+#if ENGINE_SOURCE
+            if (materialize && ownDeckOrdered)
+                StableSortDeckAscendingByCost(bot.DeckZone);
+#endif
         }
 #if ENGINE_SOURCE
         if (options?.MaterializeOwnDeckTriggers == true && !exact && retainedSlots.Length != 0)
@@ -1208,6 +1736,7 @@ public sealed class FairBotState
                 sample[SabberStoneCore.Actions.PayloadRules.Stored] = 1;
             }
         }
+        long matSeqEnd = copy.HistoryFacts.RecordCount;
 #endif
         var secretSlots = options?.RemoveOpponentSecrets == true && secretCount > 0 ? new int[secretCount] : Array.Empty<int>();
 #if ENGINE_SOURCE
@@ -1317,6 +1846,11 @@ public sealed class FairBotState
 #if ENGINE_SOURCE
         result.sampledBranchIds = sampledBranches;
         result.opaqueQuestRewards = opaqueRewards.ToDictionary(p => canonicalIds != null && canonicalIds.TryGetValue(p.Key, out int id) ? id : p.Key, p => p.Value);
+        if (matSeqEnd >= matSeqStart)
+        {
+            result.syntheticDeckSeqRanges = new[] { matSeqStart, matSeqEnd };
+            result.syntheticDeckControllerId = copyChooser.Id;
+        }
 #endif
         return result;
     }
@@ -1515,12 +2049,16 @@ public sealed class FairBotState
         var bot = game.Player1.PlayerId == botId ? game.Player1 : game.Player2;
         var own = bot.SecretZone.Where(card => card.IsSecret).OrderBy(card => card.Id).ToArray();
         if (own.Length == 0) return;
-        var pool = SecretPool(game.PoolFormat, bot.BaseClass).ToList();
-        var random = new Random(seed);
+        // Remove all private Secrets first so later real slots never bias earlier slots' sampling pools.
         foreach (var old in own)
         {
             old.ActivatedTrigger?.Remove(); old.OngoingEffect?.Remove();
             bot.SecretZone.Remove(old);
+        }
+        var pool = SecretPool(game.PoolFormat, bot.BaseClass).ToList();
+        var random = new Random(seed);
+        foreach (var old in own)
+        {
             var free = pool.Where(id => !bot.SecretZone.Any(c => c.Card.Id == id)).ToList();
             if (free.Count == 0) { bot.SetasideZone.Add(old); Mask(game, bot, old); continue; }
             var fresh = EngineEntity.FromCard(bot, Cards.FromId(free[random.Next(free.Count)]), zone: bot.SecretZone, id: old.Id);
@@ -2637,7 +3175,19 @@ public sealed class FairBotState
             [GameTag.CONTROLLER] = player.PlayerId, [GameTag.ZONE] = (int)EngineZone.REMOVEDFROMGAME }, fresh.Id);
     }
     private FairFacts facts;
-    public FairFacts Facts => facts ?? (facts = new FairFacts(game, Bot, opponentSecretCount, ownDeckKnowledge, opaqueQuestRewards, deckRoots, ownMutanusUnknowns, opponentMutanusUnknowns));
+    // True only on an endpoint state returned by ForReplyEndTurn() after consuming a queued extra turn.
+    private bool inExtraTurnEndpoint;
+    private Func<HistorySummaryState> historySummaryResolver;
+    private Func<HistorySummaryState> HistorySummaryResolver =>
+        historySummaryResolver ?? (historySummaryResolver = GetHistorySummary);
+    public FairFacts Facts => facts ?? (facts = new FairFacts(game, Bot, opponentSecretCount, ownDeckKnowledge, opaqueQuestRewards, deckRoots, ownMutanusUnknowns, opponentMutanusUnknowns,
+        null, inExtraTurnEndpoint,
+#if ENGINE_SOURCE
+        HistorySummaryResolver
+#else
+        null
+#endif
+        ));
     public double Evaluate(IStateEvaluator evaluator) => evaluator == null ? Evaluate() : evaluator.Evaluate(Facts);
     // Each worker owns its lazy facts/options, game and RNG; callbacks drain on the pumping thread.
     // Fork on the thread that owns this state: tag arrays are shared copy-on-write, so a write during the fork would reach the fork.
@@ -2662,7 +3212,12 @@ public sealed class FairBotState
 #if ENGINE_SOURCE
         var clone = game.CloneExact();
         clone.SetRandomSeed(unchecked((int)game.Seed + sampleIndex * (int)0x9E3779B9u));
-        if (materializeOwnDeckTriggers) (clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2).DeckZone.Shuffle();
+        if (materializeOwnDeckTriggers)
+        {
+            var ownDeck = (clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2).DeckZone;
+            ownDeck.Shuffle();
+            if (OwnDeckOrderedHighToLow) StableSortDeckAscendingByCost(ownDeck);
+        }
         return InheritReporter(new FairBotState(clone, owner, style, RewindKeep, opponentSecretCount, ownDeckKnowledge, materializeOwnDeckTriggers, opponentSecretSlots));
 #else
         // The vendor clone retains the authoritative root Seed, so it cannot safely derive fair samples.
@@ -2731,8 +3286,16 @@ public sealed class FairBotState
 #if ENGINE_SOURCE
         var clone = game.CloneExact();
         var own = clone.Player1.PlayerId == owner ? clone.Player1 : clone.Player2;
+        long seqStart = clone.HistoryFacts.RecordCount + 1;
         foreach (var card in own.DeckZone.ToArray()) { Mask(clone, own, card); ReplaceUnknown(clone, own, clone.IdEntityDic[card.Id], cardId); }
-        return InheritReporter(new FairBotState(clone, owner, style, RewindKeep, opponentSecretCount, ownDeckKnowledge, materializeOwnDeckTriggers, opponentSecretSlots));
+        long seqEnd = clone.HistoryFacts.RecordCount;
+        var next = InheritReporter(new FairBotState(clone, owner, style, RewindKeep, opponentSecretCount, ownDeckKnowledge, materializeOwnDeckTriggers, opponentSecretSlots));
+        if (seqEnd >= seqStart)
+        {
+            next.syntheticDeckSeqRanges = AppendSeqRange(next.syntheticDeckSeqRanges, seqStart, seqEnd);
+            next.syntheticDeckControllerId = own.Id;
+        }
+        return next;
 #else
         throw new NotSupportedException("Naming the own deck requires the source engine.");
 #endif
@@ -2871,7 +3434,10 @@ public sealed class FairBotState
         if (game.State == EngineState.COMPLETE || game.CurrentPlayer.PlayerId != owner) return this;
         // Unknown draws prohibit expansion, but ending the turn requires no private card identity.
         if (Bot.Choice != null) throw new InvalidOperationException("Cannot end a pending choice.");
-        return Apply(BotAction.From(EndTurnTask.Any(Bot)));
+        bool queuedExtra = CountExtraTurnsFor(game, Bot) > 0;
+        var next = Apply(BotAction.From(EndTurnTask.Any(Bot)));
+        if (queuedExtra && next.game.CurrentPlayer.PlayerId == owner) next.inExtraTurnEndpoint = true;
+        return next;
     }
     public FairBotState ForReply(bool sampleSecrets = false, bool keepDeckOrder = false)
     {
@@ -2896,22 +3462,28 @@ public sealed class FairBotState
 #endif
     internal bool NeedsActualReplay => HasOwnSecrets || HasOwnOkaniChoice;
     internal bool MayNeedActualReplay => NeedsActualReplay || HasPendingOwnOkaniChoice;
+    internal bool HasMaterializedOwnDeck => materializeOwnDeckTriggers && (
+#if ENGINE_SOURCE
+        OwnDeckOrderedHighToLow ||
+#endif
+        Bot.DeckZone.Any(c => !(c is EngineUnknown)));
     internal (FairBotState Actual, FairBotState Policy) SampleReplyRoots(IReadOnlyList<string> opponentHand, int seed,
-        bool keepDeckOrder, bool searchPolicy)
+        bool keepDeckOrder, bool searchPolicy, bool maskOwnerDeckInPolicy = false)
     {
         var actual = DeterminizedGame(opponentHand, seed, out var branches);
         EngineGame policy = null;
+        bool needPolicyFork = searchPolicy && (NeedsActualReplay || (maskOwnerDeckInPolicy && HasMaterializedOwnDeck));
         // Fork before either perspective masks actors or replaces the actual known Secrets with a policy belief.
-        if (searchPolicy && NeedsActualReplay)
+        if (needPolicyFork)
 #if ENGINE_SOURCE
             policy = actual.CloneExact();
 #else
             policy = actual.Clone(logging:false, resetRandomSeed:false, history:false);
 #endif
         return (ProjectReply(actual, false, keepDeckOrder, branches),
-            policy == null ? null : ProjectReply(policy, true, keepDeckOrder, branches));
+            policy == null ? null : ProjectReply(policy, true, keepDeckOrder, branches, maskOwnerDeckInPolicy));
     }
-    private FairBotState ProjectReply(EngineGame clone, bool sampleSecrets, bool keepDeckOrder, HashSet<int> branches)
+    private FairBotState ProjectReply(EngineGame clone, bool sampleSecrets, bool keepDeckOrder, HashSet<int> branches, bool maskOwnerDeck = false)
     {
         if (clone.CurrentPlayer.PlayerId == owner || clone.State == EngineState.COMPLETE)
             throw new InvalidOperationException("Reply view requires the opponent turn after END_TURN.");
@@ -2930,7 +3502,12 @@ public sealed class FairBotState
         var reply = CreateCore(clone, enemy.PlayerId, 0, style,
             new FairOptions { RemoveOpponentSecrets = !ownSecrets, KeepOpponentSecrets = ownSecrets,
                 KeepOpponentOkaniChoice = !sampleSecrets && HasOwnOkaniChoice,
-                MaterializeOwnDeckTriggers = materializeOwnDeckTriggers, KeepDeckOrder = keepDeckOrder }, true, branches, out var ids);
+                MaterializeOwnDeckTriggers = materializeOwnDeckTriggers && !maskOwnerDeck,
+                KeepDeckOrder = keepDeckOrder && !maskOwnerDeck,
+#if ENGINE_SOURCE
+                KeepOpponentDeckOrder = materializeOwnDeckTriggers && !maskOwnerDeck && OwnDeckOrderedHighToLow
+#endif
+            }, true, branches, out var ids);
         InheritReporter(reply, ids);
 #if ENGINE_SOURCE
         foreach (var card in reply.Bot.HandZone) recordResidence.Invoke(historyRecorder.GetValue(reply.game, null), new object[] { card, EngineZone.HAND, true });
