@@ -31,8 +31,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                         if (stolen.OngoingEffect is AdaptiveCostEffect costEffect) costEffect.Remove();
                         // Hand-to-hand theft preserves permanent costs; normal Remove resets them.
                         c.Opponent.HandZone.RemoveForTrade(stolen);
-                        stolen.Controller = c;
-                        stolen[GameTag.CONTROLLER] = c.PlayerId;
+                        SwapRules.TransferController(stolen, c);
                         Generic.AddHandPhase(c, stolen);
                     }
                 })

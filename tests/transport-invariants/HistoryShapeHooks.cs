@@ -63,7 +63,7 @@ internal static class HistoryShapeHooks
             prefix: new(typeof(HistoryShapeHooks), nameof(BeforeDamage)), postfix: new(typeof(HistoryShapeHooks), nameof(AfterCall)));
         harmony.Patch(AccessTools.Method(typeof(Character), nameof(Character.TakeHeal)),
             prefix: new(typeof(HistoryShapeHooks), nameof(BeforeHeal)), postfix: new(typeof(HistoryShapeHooks), nameof(AfterCall)));
-        harmony.Patch(AccessTools.Method(typeof(HealingRules), nameof(HealingRules.Heal)),
+        harmony.Patch(AccessTools.Method(typeof(HealingRules), nameof(HealingRules.HealAndCountOverheals)),
             prefix: new(typeof(HistoryShapeHooks), nameof(BeforeHealing)), postfix: new(typeof(HistoryShapeHooks), nameof(AfterHealing)));
         harmony.Patch(AccessTools.Method(typeof(EngineHistory), nameof(EngineHistory.Add)),
             postfix: new(typeof(HistoryShapeHooks), nameof(AfterHistory)));

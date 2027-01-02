@@ -389,8 +389,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.NefarianRises
             if (card.OngoingEffect is AdaptiveCostEffect costEffect) costEffect.Remove();
             from.HandZone.RemoveForTrade(card);
             inTransit?.Invoke();
-            card.Controller = to;
-            card[GameTag.CONTROLLER] = to.PlayerId;
+            SwapRules.TransferController(card, to);
             Generic.AddHandPhase(to, card);
         }
 

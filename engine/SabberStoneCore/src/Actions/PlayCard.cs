@@ -486,6 +486,7 @@ namespace SabberStoneCore.Actions
                     {
                         minion.Controller = c;
                         minion[GameTag.CONTROLLER] = c.PlayerId;
+                        SwapRules.TransferChooseOneOptions(minion, c);
                     }
                     c.SetasideZone.Add(minion);
                     game.DeathProcessingAndAuraUpdate();
@@ -559,6 +560,7 @@ namespace SabberStoneCore.Actions
                     {
                         minion.Controller = c;
                         minion[GameTag.CONTROLLER] = c.PlayerId;
+                        SwapRules.TransferChooseOneOptions(minion, c);
                     }
                     c.SetasideZone.Add(minion);
                     game.DeathProcessingAndAuraUpdate();

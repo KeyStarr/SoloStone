@@ -143,7 +143,7 @@ namespace SabberStoneCore.Actions
             if (first.TargetingType != TargetingType.None || second.TargetingType != TargetingType.None)
                 requirements[first.MustHaveTargetToPlay || second.MustHaveTargetToPlay
                     ? PlayReq.REQ_TARGET_TO_PLAY : PlayReq.REQ_TARGET_IF_AVAILABLE] = 0;
-            var result = Build(template, tags, first.Text + "\n" + second.Text, requirements);
+            var result = Build(template, tags, MergeComposedText(first.Text, second.Text), requirements);
             result.ConsumesHistory = first.ConsumesHistory || second.ConsumesHistory;
             result.UseGeneratedTargeting();
             result.Dormant = first.Dormant ?? second.Dormant; // Unpinned (owner ruling 2026-11-18, #181): a Dormant part makes the composition Dormant.
@@ -293,7 +293,7 @@ namespace SabberStoneCore.Actions
             };
             var requirements = new Dictionary<PlayReq, int>();
             if (first.Id == "CFM_621t2" || second.Id == "CFM_621t2") requirements[PlayReq.REQ_TARGET_TO_PLAY] = 0;
-            var result = Build(template, tags, first.Text + "\n" + second.Text, requirements);
+            var result = Build(template, tags, MergeComposedText(first.Text, second.Text), requirements);
             result.ConsumesHistory = first.ConsumesHistory || second.ConsumesHistory;
             result.Power = new Power { PowerTask = Chain(first.Power.PowerTask, second.Power.PowerTask) };
             return result;
@@ -301,6 +301,42 @@ namespace SabberStoneCore.Actions
 
         private static ISimpleTask Chain(ISimpleTask first, ISimpleTask second) => first == null ? second :
             second == null ? first : StateTaskList.Chain(first, second);
+
+        // Composed minions (e.g. Zombeast DRG_066 + ICC_419) can share a standalone bold keyword line such as <b>Elusive</b> (#814).
+        internal static string MergeComposedText(string first, string second)
+        {
+            if (string.IsNullOrEmpty(first) || string.IsNullOrEmpty(second)) return first + "\n" + second;
+            var firstLines = first.Replace("\r\n", "\n").Split('\n');
+            var secondLines = second.Replace("\r\n", "\n").Split('\n');
+            var seenKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string line in firstLines)
+                if (IsStandaloneKeywordLine(line, out string key)) seenKeywords.Add(key);
+            if (seenKeywords.Count == 0) return first + "\n" + second;
+            var kept = new List<string>(secondLines.Length);
+            bool dropped = false;
+            foreach (string line in secondLines)
+            {
+                if (IsStandaloneKeywordLine(line, out string key) && seenKeywords.Contains(key))
+                {
+                    dropped = true;
+                    continue;
+                }
+                kept.Add(line);
+            }
+            if (!dropped) return first + "\n" + second;
+            return kept.Count == 0 ? first : first + "\n" + string.Join("\n", kept);
+        }
+
+        private static bool IsStandaloneKeywordLine(string line, out string normalized)
+        {
+            normalized = null;
+            if (string.IsNullOrWhiteSpace(line)) return false;
+            string trimmed = line.Trim();
+            if (!trimmed.StartsWith("<b>", StringComparison.Ordinal) || !trimmed.EndsWith("</b>", StringComparison.Ordinal)) return false;
+            if (trimmed.IndexOf("<b>", 3, StringComparison.Ordinal) >= 0 || trimmed.IndexOf("</b>", StringComparison.Ordinal) != trimmed.Length - 4) return false;
+            normalized = trimmed;
+            return true;
+        }
 
         private static Card Build(Card template, Dictionary<GameTag, int> tags, string text, Dictionary<PlayReq, int> requirements)
         {

@@ -50,10 +50,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				IPlayable removedEntity = p.Zone?.Remove(p) ?? p;
 				removedEntity.Reset();
 				if (removedEntity.Controller != c)
-				{
-					removedEntity.Controller = c;
-					removedEntity[GameTag.CONTROLLER] = c.PlayerId;
-				}
+					SwapRules.TransferController(removedEntity, c);
 
 				game.Log(LogLevel.INFO, BlockType.PLAY, "MoveToDeck",
 					!game.Logging ? "" : $"{c.Name} takes control of {p} and shuffles it into their deck.");

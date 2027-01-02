@@ -122,13 +122,13 @@ internal static partial class NativeAdmission
             if (segment.SubSpell == null && (int)start.Type is not ((int)BlockType.POWER) and not ((int)BlockType.TRIGGER)) return;
             ulong supportedMask = SupportedImpactCardTypes(start, source.Card, segment.SubSpell);
             bool requiresTyped = supportedMask != 0UL;
-            bool IsSupportedType(int type) => TypedImpactRules.SupportsCardType(supportedMask, type);
+            bool IsSupportedEntity(EntityState target) => TypedImpactRules.SupportsCardType(supportedMask, target.Type) && target.Zone != 9;
             void CheckTarget(int id, string kind, bool typedRequired = true)
             {
                 if (!state.TryGetValue(id, out var target))
                     faults.Add(new("R1", row, sourceId, id, kind + " target does not exist at entry", source.Card));
-                else if (typedRequired && !IsSupportedType(target.Type))
-                    faults.Add(new("R1", row, sourceId, id, kind + " target has unsupported logical CARDTYPE=" + target.Type, source.Card));
+                else if (typedRequired && !IsSupportedEntity(target))
+                    faults.Add(new("R1", row, sourceId, id, kind + " target has unsupported logical CARDTYPE=" + target.Type + " ZONE=" + target.Zone, source.Card));
             }
             if (segment.SubSpell?.TargetEntityIds.Count > 0)
             {
@@ -160,16 +160,18 @@ internal static partial class NativeAdmission
             }
             // Unknown FX may intentionally consume hidden cards (e.g. Vanessa's spawn-to-hand).
             // Mixed typed/untyped inference still admits unnecessary hidden targets; explicit IDs remain checked above.
+            // Cosmetic pet entities (CARDTYPE=45, ZONE=9) also lack a PlayMaker SpellCardTypeAction branch (#969).
+            static bool UnsupportedGeneric(EntityState target) => target.Type is 0 or 45 || target.Zone == 9;
             if (requiresTyped)
             {
                 if (inferred.Count > 0)
-                    foreach (int id in inferred.Where(id => !IsSupportedType(state[id].Type))) CheckTarget(id, "inferred");
+                    foreach (int id in inferred.Where(id => !IsSupportedEntity(state[id]))) CheckTarget(id, "inferred");
                 else if (segment.SubSpell == null && start.Target != 0)
                     CheckTarget(start.Target, "block-start");
             }
-            else if (inferred.Any(id => state[id].Type != 0))
+            else if (inferred.Any(id => !UnsupportedGeneric(state[id])))
             {
-                foreach (int id in inferred.Where(id => state[id].Type == 0)) CheckTarget(id, "inferred");
+                foreach (int id in inferred.Where(id => UnsupportedGeneric(state[id]))) CheckTarget(id, "inferred");
             }
         }
         // R7 (#118, #82, #116). A card the human drops from the hand has a local prediction (InputManager.DropHeldMinionLikeCard /

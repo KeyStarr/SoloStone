@@ -101,8 +101,7 @@ namespace SabberStoneCore.Actions
             original.Zone.Remove(original);
             PayloadRules.Remove(original);
             original[PayloadRules.Stored] = 0;
-            original.Controller = recipient;
-            original[GameTag.CONTROLLER] = recipient.PlayerId;
+            SwapRules.TransferController(original, recipient);
             // As with backlog delivery, SHOW must carry the private destination, not SETASIDE.
             original[GameTag.ZONE] = (int)Zone.HAND;
             Generic.AddHandPhase(recipient, original);

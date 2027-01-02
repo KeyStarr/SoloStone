@@ -28,8 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     {
                         if (c.Opponent.DeckZone.IsFull) return;
                         chosen.Zone.Remove(chosen);
-                        chosen.Controller = c.Opponent;
-                        chosen[SabberStoneCore.Enums.GameTag.CONTROLLER] = c.Opponent.PlayerId;
+                        SwapRules.TransferController(chosen, c.Opponent);
                         c.Opponent.DeckZone.PutOnTop(chosen);
                     }
                     else if (option?.Card.Id == "EDR_517A")

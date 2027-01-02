@@ -17,7 +17,7 @@ internal static class TypedImpactRules
     internal static bool SupportsCardType(ulong mask, int cardType)
     {
         if (mask == 0)
-            return cardType is not (0 or 1 or 2 or 6);
+            return cardType is not (0 or 1 or 2 or 6 or 45);
         return cardType >= 0 && cardType < 64 && (mask & (1UL << cardType)) != 0;
     }
 
