@@ -4461,6 +4461,7 @@ public sealed class NativeMatch
                 if (entry is PowerHistoryChangeEntity change)
                     RetireChooseOneActors(packet, change);
 #endif
+                AppendHiddenSecretPresentation(packet, native, index);
                 packet.List.Add(native);
 #if ENGINE_SOURCE
                 FoldHeroReplacementSpawnZone(native, entries, index);
@@ -5472,6 +5473,42 @@ public sealed class NativeMatch
         AppendPrivateAttachments(packet, sourceId);
 #endif
         return true;
+    }
+
+    // Non-PLAY opponent secrets (Start of Game passives such as Mysterious Tome, deck-to-secret effects like Mad
+    // Scientist, etc.) move into SECRET without a pre-PLAY block; emit face-down presentation tags before the zone
+    // change so ZoneSecret binds the class-colored Secret icon while keeping card identity concealed.
+    private void AppendHiddenSecretPresentation(NativePowerHistory packet, PowerHistoryData native, int position)
+    {
+        if (!native.HasTagChange || native.TagChange.Tag != (int)GameTag.ZONE
+            || native.TagChange.Value != (int)EngineZone.SECRET) return;
+        int id = native.TagChange.Entity;
+        if (revealedEntities.Contains(id)) return;
+        int owner = historicalControllers.TryGetValue(id, out int beforeOwner) ? beforeOwner
+            : Game.IdEntityDic.TryGetValue(id, out var live) ? live.Controller?.PlayerId ?? 0 : 0;
+        if (owner != BotPlayerId) return;
+#if ENGINE_SOURCE
+        var secret = IdentityAt(position, id, currentFirst: true, allowCurrent: true, definitionOnly: true);
+#else
+        var secret = Game.IdEntityDic.TryGetValue(id, out var entity) ? PowerHistoryBuilder.ShowEntity(entity).Entity : null;
+#endif
+        if (secret == null || DefinitionTag(secret.Name, GameTag.SECRET, TagValue(secret.Tags, GameTag.SECRET)) != 1) return;
+#if ENGINE_SOURCE
+        clientTransportTags.TryGetValue(id, out var sent);
+#endif
+        foreach (var tag in HiddenSecretPresentationTags(secret))
+        {
+#if ENGINE_SOURCE
+            if (sent != null && sent.TryGetValue((int)tag.Key, out int current) && current == tag.Value) continue;
+#endif
+            var change = new PowerHistoryData { TagChange = new PegasusGame.PowerHistoryTagChange {
+                Entity = id, Tag = (int)tag.Key, Value = tag.Value } };
+            packet.List.Add(change);
+            TrackVisibility(change);
+#if ENGINE_SOURCE
+            clientTransportTags.TryGetValue(id, out sent);
+#endif
+        }
     }
 
     private void AddSecretActivationReveal(NativePowerHistory packet, int sourceId)
@@ -7304,6 +7341,13 @@ public sealed class NativeMatch
                 && piece.Card.Id is "DMF_254t3" or "DMF_254t4"
                 && (string.IsNullOrEmpty(start.EffectCardId) || start.EffectCardId == piece.Card.Id))
                 native.PowerStart.EffectCardId = piece.Card.Id == "DMF_254t3" ? "DMF_254" : "OG_161";
+            // Duels Magnetic Mine lacks the Bomb explosion effect slots; borrow BOT_511t (BurrowingMine_FX / Bomb_Explosion_FX).
+            if (((start.BlockType == BlockType.TRIGGER && start.TriggerKeyword == (int)GameTag.TOPDECK)
+                || (start.BlockType == BlockType.POWER && start.Index == -1))
+                && start.EffectIndex == 0
+                && (string.IsNullOrEmpty(start.EffectCardId) || start.EffectCardId == "PVPDR_YOP_WarriorP1s1")
+                && IdentityAt(identityPosition, start.Source, true, true, definitionOnly: true)?.Name == "PVPDR_YOP_WarriorP1s1")
+                native.PowerStart.EffectCardId = "BOT_511t";
             // A card cast as it is drawn (TOPDECK, 377): PowerProcessor makes its history tile, and its big card when the
             // card is shown in hand, only for a block marked ShowInHistory, as retail marks it.
             // QuestCompleteSpell supplies animation only; PowerProcessor needs this flag for the completion tile.
