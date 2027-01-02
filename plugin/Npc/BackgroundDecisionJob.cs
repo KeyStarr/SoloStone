@@ -373,8 +373,11 @@ internal sealed class BackgroundDecisionJob : IGoldenDecisionJob, INpcThinkingCa
             Interlocked.Exchange(ref workerFinishedTicks, System.Diagnostics.Stopwatch.GetTimestamp());
             Interlocked.Exchange(ref workerFinishedAtBits, BitConverter.DoubleToInt64Bits(clock()));
             Volatile.Write(ref workerState, finalState);
+            WorkerStopped?.Invoke();
         }
     }
+    // The AI helper's wake-up call; the game polls every frame instead.
+    internal Action WorkerStopped { get; set; }
 
     private void JoinWorker()
     {

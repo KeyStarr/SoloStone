@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The test starts itself again as the helper, so it needs nothing published. -->
+  <Import Project="../../tools/ai-helper/AiSources.props" />
+  <PropertyGroup><AssemblyName>AiHelperTests</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../shared/MiniJSON.cs" LinkBase="json" />
+    <ProjectReference Include="../../engine/SabberStoneCore/SabberStoneCore.csproj" SetTargetFramework="TargetFramework=netstandard2.1" />
+  </ItemGroup>
+</Project>

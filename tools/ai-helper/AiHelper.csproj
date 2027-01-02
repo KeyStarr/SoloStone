@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The opponent's search as its own program: the plugin's AI sources on modern .NET, against the very engine build the plugin loads. -->
+  <Import Project="AiSources.props" />
+  <PropertyGroup><AssemblyName>SoloStone.AI</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <!-- Published: precompiled from the very engine file the plugin ships (EngineDll). Precompiling keeps the file's identity, which every position carries. -->
+    <ProjectReference Condition="'$(EngineDll)' == ''" Include="../../engine/SabberStoneCore/SabberStoneCore.csproj" SetTargetFramework="TargetFramework=netstandard2.1" />
+    <Reference Condition="'$(EngineDll)' != ''" Include="SabberStoneCore"><HintPath>$(EngineDll)</HintPath></Reference>
+  </ItemGroup>
+</Project>

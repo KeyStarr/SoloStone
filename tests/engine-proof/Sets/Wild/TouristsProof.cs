@@ -108,8 +108,8 @@ internal static class TouristsProof
     [GroupProof("wild-tourists")]
     internal static void Run()
     {
-        // Preserve the exact origin/main (9b5dfd51) SnapshotSchema layout fingerprint (non-serialized SelectorSpec/GameConfig fields).
-        const string mainFingerprint = "qvkQhn3RN2maoxPOwgnqHHPi/5lbC2JzglT3RdeEb7g=";
+        // Preserve the SnapshotSchema layout fingerprint: engine types only, so it is the same on Mono and .NET (non-serialized SelectorSpec/GameConfig fields).
+        const string mainFingerprint = "D30paBTOHRjinSnG0jQgUnClcncR0UAlJPO7twLhG7s=";
         Check(SabberStoneCore.Model.Snapshots.SnapshotSchema.Fingerprint == mainFingerprint,
             "SnapshotSchema.Fingerprint must match origin/main (got " + SabberStoneCore.Model.Snapshots.SnapshotSchema.Fingerprint + ")");
         DeckbuildingRulesChecks();

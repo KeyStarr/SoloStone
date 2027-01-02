@@ -1,0 +1,17 @@
+<Project>
+  <!-- The opponent AI on modern .NET, outside the game: shared by the helper program and its tests. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion><ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable>
+    <EngineSource>true</EngineSource><DefineConstants>$(DefineConstants);ENGINE_SOURCE</DefineConstants>
+    <InvariantGlobalization>true</InvariantGlobalization><SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection><TieredPGO>true</TieredPGO>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile><NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)../../plugin/LocalDecks.cs;$(MSBuildThisFileDirectory)../../plugin/LocalDeckCards.cs;$(MSBuildThisFileDirectory)../../plugin/LocalCardCatalog.cs;$(MSBuildThisFileDirectory)../../plugin/FairBotState.cs;$(MSBuildThisFileDirectory)../../plugin/BotSearch.cs;$(MSBuildThisFileDirectory)../../plugin/BotDriver.cs;$(MSBuildThisFileDirectory)../../plugin/LocalBot.cs;$(MSBuildThisFileDirectory)../../plugin/LadderRules.cs;$(MSBuildThisFileDirectory)../../plugin/StableSeed.cs;$(MSBuildThisFileDirectory)../../plugin/GrindTiers.cs;$(MSBuildThisFileDirectory)../../plugin/NpcDifficultyIds.cs" LinkBase="plugin" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../plugin/Npc/**/*.cs" LinkBase="Npc" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../plugin/arena/ArenaReplyTable.cs;$(MSBuildThisFileDirectory)../../plugin/arena/ArenaMatchmaker.cs" LinkBase="arena" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../data/arena/legendary-groups-v1.json" LogicalName="SoloStone.Arena.legendary-groups-v1.json" />
+  </ItemGroup>
+</Project>
