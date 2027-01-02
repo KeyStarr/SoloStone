@@ -21,15 +21,6 @@ libraries in `references/game/` and `BepInEx.dll` and `0Harmony.dll` in `referen
 [BUILDING.md](../../docs/BUILDING.md)). The project builds the plugin first. The checks that need no client are in
 `native-bindings-logic`. See [TESTING.md](../../docs/TESTING.md) and the [testing guide](../../docs/TESTING-GUIDE.md).
 
-Run the same build against the other supported client's libraries from the repository root:
-
-```sh
-dotnet run --no-build --project tests/native-bindings -c Release -- --game-references "/path/to/other/Managed"
-```
-
-The suite reads the client line from metadata and verifies its exact half of each compatibility pair, including the
-crafting prefixes whose by-reference arguments moved in 37.2.
-
 Use the guide's "Client bindings list" command to verify the complete startup list, `plugin/client-bindings.txt`.
 
 ## Unity runtime guard
