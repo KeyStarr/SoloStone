@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup Condition="'$(SoloStoneEnableAnalyzers)' == ''">
+    <SoloStoneEnableAnalyzers>true</SoloStoneEnableAnalyzers>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(SoloStoneEnableAnalyzers)' == 'true'">
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(SoloStoneEnableAnalyzers)' == 'true'">
+    <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
+</Project>

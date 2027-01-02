@@ -7,6 +7,7 @@
     python3 tests/run.py --no-build --artifacts DIR   run again without building (needs the DIR of an earlier run)
     python3 tests/run.py --client DIR         also run the suites that need your own Hearthstone client
     python3 tests/run.py --ci                 what GitHub runs: only the suites that need no client, and a skip fails
+    python3 tests/run.py --coverage DIR       collect Cobertura reports for .NET suites and HsSim commands
 
 Needs the .NET SDK that global.json names (put it on PATH, or set DOTNET, or pass --dotnet).
 
@@ -314,15 +315,19 @@ def tail(path, count=TAIL_LINES):
 
 
 class Runner:
-    def __init__(self, dotnet, artifacts, build, verbose, *, strict_transport=None):
+    def __init__(self, dotnet, artifacts, build, verbose, *, strict_transport=None, coverage=None):
         self.dotnet, self.artifacts, self.build, self.verbose = dotnet, Path(artifacts), build, verbose
         self.strict_transport = strict_transport
+        self.coverage = Path(coverage).resolve() if coverage is not None else None
         self.logs = self.artifacts / 'logs'
         self.logs.mkdir(parents=True, exist_ok=True)
         self.engine_built = None  # None not tried, else True or False
         self._build_lock = threading.Lock()
         self._built = {}
+        self._instrumented = set()
+        self._instrumentation_failed = set()
         self.env = dict(os.environ, SOLOSTONE_ROOT=str(ROOT), DOTNET_CLI_TELEMETRY_OPTOUT='1', DOTNET_NOLOGO='1', DOTNET_SKIP_FIRST_TIME_EXPERIENCE='1',
+                        DOTNET_COVERAGE_TELEMETRY_OPTOUT='1', DOTNET_COVERAGE_NOLOGO='1',
                         PYTHONDONTWRITEBYTECODE='1', SOLOSTONE_PYTHON=sys.executable)
 
     def shared(self):
@@ -436,6 +441,26 @@ class Runner:
                 self.engine_built = (not self.build) or self._build_project_locked(log, 'sim/HsSim/HsSim.csproj', self.shared())
             return self.engine_built and self.hssim_dll().is_file() and self.engine_dll().is_file()
 
+    def _ensure_instrumented(self, log, dll_path):
+        with self._build_lock:
+            if dll_path in self._instrumentation_failed:
+                return False
+            if dll_path not in self._instrumented:
+                command = [self.dotnet, 'tool', 'run', 'dotnet-coverage', '--', 'instrument', str(dll_path)]
+                if not self.step(log, command, 'instrument'):
+                    self._instrumentation_failed.add(dll_path)
+                    return False
+                self._instrumented.add(dll_path)
+            return True
+
+    def _coverage_command(self, command, report_name):
+        if self.coverage is None:
+            return command
+        self.coverage.mkdir(parents=True, exist_ok=True)
+        report = self.coverage / f'{report_name}.cobertura.xml'
+        return [self.dotnet, 'tool', 'run', 'dotnet-coverage', '--', 'collect', '--nologo', '-f', 'cobertura',
+                '-o', str(report), '--', *command]
+
     def run(self, suite):
         log = self.logs / (suite.name + '.log')
         log.write_bytes(b'')
@@ -474,7 +499,9 @@ class Runner:
         if not program.is_file():
             Path(log).write_bytes(Path(log).read_bytes() + f'missing build output {program}\n'.encode())
             return False
-        command = [self.dotnet, program, *suite.args]
+        if self.coverage is not None and not self._ensure_instrumented(log, program):
+            return False
+        command = self._coverage_command([self.dotnet, program, *suite.args], suite.name)
         if suite.name == 'transport-invariants' and os.name != 'nt':
             import fcntl
 
@@ -524,9 +551,13 @@ class Runner:
     def run_hssim(self, suite, log):
         if not self.ensure_hssim(log):
             return False
+        program = self.hssim_dll()
+        if self.coverage is not None and not self._ensure_instrumented(log, program):
+            return False
         ok = True
-        for command in suite.commands:
-            ok = self.step(log, [self.dotnet, self.hssim_dll(), *command], 'run') and ok
+        for index, args in enumerate(suite.commands):
+            command = self._coverage_command([self.dotnet, program, *args], f'{suite.name}-{index}')
+            ok = self.step(log, command, 'run') and ok
         return ok
 
     def run_python(self, suite, log):
@@ -587,6 +618,7 @@ def parse(argv):
     parser.add_argument('--shard', metavar='K/N', help='run deterministic shard K of N (1-based, e.g. 1/4)')
     parser.add_argument('--no-build', action='store_true', help='skip the builds; needs --artifacts of an earlier run')
     parser.add_argument('--artifacts', type=Path, help='keep build output and logs here (default: a temporary folder, removed after)')
+    parser.add_argument('--coverage', type=Path, metavar='DIR', help='write Cobertura reports for .NET runs here')
     parser.add_argument('--dotnet', help='path of the dotnet program (default: DOTNET, then PATH)')
     parser.add_argument('--client', metavar='DIR', help='your Hearthstone folder (or its Managed folder): copy its libraries into '
                         'references/game so the client-tier suites can run')
@@ -646,7 +678,8 @@ def main(argv=None, *, strict_transport=None):
         artifacts = Path(temporary)
     results = [None] * len(chosen)
     try:
-        runner = Runner(dotnet, artifacts, not args.no_build, args.verbose, strict_transport=strict_transport)
+        runner = Runner(dotnet, artifacts, not args.no_build, args.verbose,
+                        strict_transport=strict_transport, coverage=args.coverage)
         say(f'run.py: {len(chosen)} suites, artifacts in {artifacts}')
         skip_reasons = [suite.skip_reason() for suite in chosen]
         runnable = [suite for suite, reason in zip(chosen, skip_reasons) if reason is None]
