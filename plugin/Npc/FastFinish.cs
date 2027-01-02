@@ -41,6 +41,8 @@ public static class FastFinish
             return true;
         }
         var facts = state.Facts;
+        var magneticLethal = ChooseMagneticLethal(state, facts, actions, Spend);
+        if (magneticLethal != null) { kind = Mana; return magneticLethal; }
         var attack = ChooseAttack(state, actions, Spend, out _);
         if (attack != null) { kind = Attack; return attack; }
         var mana = ChooseMana(state, facts, actions, Spend) ?? ChooseTargetedPlay(state, facts, actions, Spend);
@@ -232,6 +234,55 @@ public static class FastFinish
         return job.Result;
     }
 
+    // Before spending ready attacks, check whether magnetizing onto a ready face-capable host unlocks immediate lethal.
+    private static BotAction ChooseMagneticLethal(FairBotState state, FairFacts facts, BotAction[] actions, Func<bool> spend)
+    {
+        if (facts.OpponentSecretCount != 0) return null;
+        if (facts.Opponent.Board.Any(m => m.Taunt && !m.Stealth && !m.Immune && !m.Untouchable)) return null;
+        int face = facts.Opponent.Hero.EntityId;
+        var own = new Dictionary<int, FairCard>();
+        foreach (var card in facts.Own.Board.Concat(new[] { facts.Own.Hero })) if (card.EntityId != 0) own[card.EntityId] = card;
+        var faceSwings = actions.Where(a => (a.Type == PlayerTaskType.MINION_ATTACK || a.Type == PlayerTaskType.HERO_ATTACK)
+            && a.Target == face && own.ContainsKey(a.Source) && own[a.Source].Attack > 0).ToArray();
+        long currentFace = faceSwings.GroupBy(a => a.Source).Sum(g => (long)own[g.Key].Attack * AttacksLeft(own[g.Key]));
+        long enemyLife = (long)facts.Opponent.Hero.Health + facts.Opponent.Hero.Armor;
+        if (currentFace >= enemyLife) return null;
+        var readyFaceHosts = new Dictionary<int, FairCard>();
+        foreach (var c in facts.Own.Board)
+            if (c.EntityId != 0 && !c.Exhausted && !c.Frozen && !c.CantAttack && !c.CantAttackHeroes
+                && !c.Untouchable && !c.RushOnly && c.AttacksThisTurn < c.AttackLimit)
+                readyFaceHosts[c.Position] = c;
+        if (readyFaceHosts.Count == 0) return null;
+        var hand = new Dictionary<int, FairCard>();
+        foreach (var card in facts.Own.Hand) if (card.EntityId != 0) hand[card.EntityId] = card;
+        var candidates = actions.Where(a => a.Type == PlayerTaskType.PLAY_CARD && a.Target == 0 && a.ChooseOne <= 0
+                && hand.TryGetValue(a.Source, out var card) && card.Attack > 0 && !NeedsChoice(card)
+                && readyFaceHosts.TryGetValue(a.Position, out var host) && FairBotState.CanMagnetizeHost(card, host)
+                && currentFace + (long)card.Attack * AttacksLeft(host) >= enemyLife)
+            .OrderByDescending(a => (long)hand[a.Source].Attack * AttacksLeft(readyFaceHosts[a.Position]))
+            .ThenBy(a => a.Source).ThenBy(a => a.Position).ToArray();
+        foreach (var action in candidates)
+        {
+            if (spend != null && !spend()) break;
+            try
+            {
+                var next = state.Apply(action);
+                if (next.HasPendingChoice || !HeroSurvives(next.Facts.Own) || !KeepsBoard(facts, next.Facts)) continue;
+                if (next.Facts.Own.PlayState == PlayState.WON) return action;
+                if (next.Facts.Opponent.Board.Any(m => m.Taunt && !m.Stealth && !m.Immune && !m.Untouchable)) continue;
+                var nextOwn = new Dictionary<int, FairCard>();
+                foreach (var c in next.Facts.Own.Board.Concat(new[] { next.Facts.Own.Hero })) if (c.EntityId != 0) nextOwn[c.EntityId] = c;
+                long nextFace = next.Actions.Where(a => (a.Type == PlayerTaskType.MINION_ATTACK || a.Type == PlayerTaskType.HERO_ATTACK)
+                        && a.Target == face && nextOwn.ContainsKey(a.Source) && nextOwn[a.Source].Attack > 0)
+                    .GroupBy(a => a.Source).Sum(g => (long)nextOwn[g.Key].Attack * AttacksLeft(nextOwn[g.Key]));
+                long nextLife = (long)next.Facts.Opponent.Hero.Health + next.Facts.Opponent.Hero.Armor;
+                if (nextFace >= nextLife) return action;
+            }
+            catch (Exception error) when (!(error is OutOfMemoryException)) { }
+        }
+        return null;
+    }
+
     // Obvious mana: untargeted minions without Choose One/Discover or a carried card (rightmost slot), then an untargeted
     // or face hero power; highest cost first. Each must strictly improve the fair one-ply evaluation and keep every
     // friendly minion on board at its stats, so a public drawback or a board wipe in a battlecry skips it. Spells are
@@ -244,7 +295,8 @@ public static class FastFinish
         int face = facts.Opponent.Hero.EntityId;
         var minions = actions.Where(a => a.Type == PlayerTaskType.PLAY_CARD && a.Target == 0 && a.ChooseOne <= 0
                 && hand.TryGetValue(a.Source, out var card) && card.Type == CardType.MINION && !NeedsChoice(card))
-            .GroupBy(a => a.Source).Select(g => g.OrderByDescending(a => a.Position).First())
+            .GroupBy(a => a.Source).SelectMany(g => FairBotState.MagneticPlacements(facts, g)
+                ?? new[] { g.OrderByDescending(a => a.Position).First() })
             .Select(a => (Action: a, Cost: hand[a.Source].Cost, Order: 0));
         var powers = actions.Where(a => a.Type == PlayerTaskType.HERO_POWER && (a.Target == 0 || a.Target == face))
             .Select(a => (Action: a, Cost: facts.Own.HeroPower.Cost, Order: 1));
