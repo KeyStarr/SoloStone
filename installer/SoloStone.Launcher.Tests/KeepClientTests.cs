@@ -442,8 +442,11 @@ static partial class Program
             "SameAsSource kept copy reuses Step 2 warning acceptance without double-prompting");
 
         string iss = Source("SoloStone.iss");
-        Check(iss.Contains("KEEPCLIENT") && iss.Contains("--keep-client") && iss.Contains("--no-keep-client") && iss.Contains("ConfirmUninstall") && iss.Contains("UninstallKeepBox") && iss.Contains("Your saves will be permanently deleted."),
-            "SoloStone.iss supports interactive keep-client checkbox, /KEEPCLIENT=1, --no-keep-client, and accurate /DELETESAVES=1 wording");
+        Check(iss.Contains("KEEPCLIENT") && iss.Contains("--keep-client") && iss.Contains("--no-keep-client") && iss.Contains("ConfirmUninstall") && iss.Contains("UninstallKeepBox") && iss.Contains("Your saves will be permanently deleted.")
+            && iss.Contains("UninstallBody: TLabel;")
+            && iss.IndexOf("UninstallBody.AutoSize := False;", StringComparison.Ordinal) > 0
+            && iss.IndexOf("UninstallBody.AutoSize := False;", StringComparison.Ordinal) < iss.IndexOf("UninstallBody.WordWrap := True;", StringComparison.Ordinal),
+            "SoloStone.iss supports interactive keep-client checkbox, /KEEPCLIENT=1, --no-keep-client, accurate /DELETESAVES=1 wording, and non-clipped TLabel multi-line body");
         string progSrc = Source("Program.cs"), winOpsSrc = Source("Gui/WindowsOps.cs");
         int preKeep = progSrc.IndexOf("Installer.PrecheckKeepClient(", StringComparison.Ordinal);
         int fwDel = progSrc.IndexOf("if(WindowsHost.HasRules(record)) WindowsHost.Firewall(record,false);", StringComparison.Ordinal);

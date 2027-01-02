@@ -213,7 +213,7 @@ begin
     end;
   end;
 end;
-var UninstallBody: TNewStaticText; UninstallKeepBox: TNewCheckBox; UninstallDeleteSaves: Boolean;
+var UninstallBody: TLabel; UninstallKeepBox: TNewCheckBox; UninstallDeleteSaves: Boolean;
 procedure UpdateUninstallPrompt(Sender: TObject);
 var SavesLine: String;
 begin
@@ -240,14 +240,14 @@ begin
     Form.Position := poScreenCenter;
     Form.BorderStyle := bsDialog;
 
-    UninstallBody := TNewStaticText.Create(Form);
+    UninstallBody := TLabel.Create(Form);
     UninstallBody.Parent := Form;
+    UninstallBody.AutoSize := False;
     UninstallBody.Left := ScaleX(16);
     UninstallBody.Top := ScaleY(16);
     UninstallBody.Width := Form.ClientWidth - ScaleX(32);
     UninstallBody.Height := ScaleY(96);
     UninstallBody.WordWrap := True;
-    UninstallBody.AutoSize := False;
 
     UninstallKeepBox := TNewCheckBox.Create(Form);
     UninstallKeepBox.Parent := Form;
@@ -255,7 +255,7 @@ begin
     UninstallKeepBox.Top := ScaleY(118);
     UninstallKeepBox.Width := Form.ClientWidth - ScaleX(32);
     UninstallKeepBox.Height := ScaleY(32);
-    UninstallKeepBox.Caption := 'Keep the copied Hearthstone folder so setup can reuse it later';
+    UninstallKeepBox.Caption := 'Keep the copied Hearthstone folder so setup can reuse it later.';
     UninstallKeepBox.Checked := KeepClient and HasInstall;
     UninstallKeepBox.Visible := HasInstall;
     UninstallKeepBox.OnClick := @UpdateUninstallPrompt;
