@@ -386,7 +386,7 @@ namespace SabberStoneCore.Tasks
 					Util.DeepCloneableRandom rnd = controller.Game.Random;
 
 					// Two printings of one beast are one choice in a pinned match pool (#225).
-					IReadOnlyList<Card> Beasts(string name) => CardIdentity.Distinct(LegacyGenerationV1.Get(format + name).ToArray());
+					IReadOnlyList<Card> Beasts(string name) => CardIdentity.Distinct(LegacyGenerationV1.Get(format + name, controller.Game).ToArray());
 					Card[] first = Beasts("/Beasts/First").ChooseNElements(3, rnd);
 					Card[] second = Beasts("/Beasts/Second").ChooseNElements(3, rnd);
 
@@ -1292,7 +1292,11 @@ namespace SabberStoneCore.Tasks
 				in IPlayable target,
 				in TaskStack stack = null)
 			{
-				Card[] pool = Candidates(GenerationBans.Unlocked(controller));
+				var unlocked = GenerationBans.Unlocked(controller);
+				// In an era match the past is what had already left Standard by then.
+				Card[] pool = game.OfflinePools?.EraId is string era
+					? Loader.EraCatalog.PastOf(era).Where(c => c.Type == CardType.MINION && c.Rarity == Rarity.LEGENDARY && !GenerationBans.Banned(c, unlocked)).ToArray()
+					: Candidates(unlocked);
 				if (pool.Length == 0) return TaskState.COMPLETE;
 				Card pick = pool.Choose(game.Random);
 				Entity.FromCard(in controller, in pick, null, controller.HandZone);

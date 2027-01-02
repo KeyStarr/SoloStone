@@ -300,11 +300,22 @@ internal sealed class NativeArenaMenu : ButtonListMenu
             ? NpcWorldRuntime.ClassicArena != null : NpcWorldRuntime.Arena != null,
             mode == ArenaMode.Legacy ? ArenaMode.Regular : mode);
 
+    internal static string EraName(string era)
+    {
+#if ENGINE_SOURCE
+        return NativeEraOption.Name(era);
+#else
+        return era;
+#endif
+    }
+
     private void ModeRow(LocalProfile profile, ArenaMode mode, bool available)
     {
         var run = profile.GetArenaRun(mode);
-        var rules = DraftRules.For(run?.Mode ?? mode, run?.RulesVersion ?? DraftRules.CurrentVersion);
-        string label = (run?.Mode ?? mode).ToString();
+        string era = run == null ? ArenaService.EraFor(mode) : run.Era;
+        if (era != null) NpcWorldBoot.PrepareEraArena(era);
+        var rules = DraftRules.For(run?.Mode ?? mode, run?.RulesVersion ?? DraftRules.CurrentVersion, era);
+        string label = era == null ? (run?.Mode ?? mode).ToString() : EraName(era);
         string status = !available ? "Unavailable" : run?.Phase == ArenaPhase.RedraftPending || run?.Phase == ArenaPhase.Redrafting ? "Redraft"
             : run?.Phase == ArenaPhase.Editing ? "Edit" : run == null ? rules.MaxWins + " wins"
             : run.Phase == ArenaPhase.RewardPending ? "Rewards" : run.Phase == ArenaPhase.Drafting || run.Phase == ArenaPhase.ChoosingHero

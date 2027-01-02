@@ -803,7 +803,9 @@ public sealed partial class LocalProfile : IDisposable
     // V36: Wizard Duels Season 1 feats, PVPDR_Hero_* synthetic skins, card backs 208/216/219, DuelsFeatUnlocks, and
     // WinsAfterSecondLoss; V35 rejects those hero skins, card backs, and feat ledgers on load. Every V35 save upgrades
     // with a .v35.bak backup.
-    private const int CurrentVersion = 36;
+    // V37: an Arena run may draft from a past era (ArenaRun.Era, no legendary package); V36 rejects that run on load. Every
+    // V36 save upgrades with a .v36.bak backup.
+    private const int CurrentVersion = 37;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -1065,7 +1067,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == 34 || version == 35 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == 34 || version == 35 || version == 36 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -2070,6 +2072,14 @@ public sealed partial class LocalProfile : IDisposable
             .SelectMany(board => (IEnumerable<string>)board?.Cards ?? Array.Empty<string>())));
     }
 
+    // What keeps a saved Wild deck out of the selected era (LocalDecks.Era); empty for every other deck.
+    public IReadOnlyList<string> EraOutsiders(long id)
+    {
+        var deck = GetDraft(id);
+        return deck?.Format != WildFormat ? Array.Empty<string>()
+            : LocalDecks.OutsideEra(deck.Hero, deck.Cards ?? new LocalDeckCards(), deck.Sideboards);
+    }
+
     // Why a saved deck cannot be played, for messages: its format, its Wild cards, or missing cards.
     public string NotPlayableReason(long id)
     {
@@ -2077,6 +2087,7 @@ public sealed partial class LocalProfile : IDisposable
         if (deck == null) return "The saved deck no longer exists.";
         string format = deck.Format ?? StandardFormat;
         if (format == ClassicFormat) return "The Classic deck is incomplete or contains unowned cards.";
+        if (EraOutsiders(id).Count != 0) return "The Wild deck holds cards from outside the selected era.";
         if (format == WildFormat) return "The Wild deck is incomplete or contains unowned or unadmitted cards.";
         if (format != StandardFormat) return "The saved deck is a " + format + " deck; only Standard, Wild and Classic decks can be played.";
         var wild = WildCards(id);
@@ -2089,7 +2100,8 @@ public sealed partial class LocalProfile : IDisposable
         var deck = GetDraft(id);
         if (deck == null) return false;
         string format = deck.Format ?? StandardFormat;
-        if (format != StandardFormat && format != ClassicFormat && format != WildFormat || WildCards(id).Count != 0) return false;
+        if (format != StandardFormat && format != ClassicFormat && format != WildFormat || WildCards(id).Count != 0
+            || EraOutsiders(id).Count != 0) return false;
         try {
             PlayableDeck(deck.Name, deck.Hero, deck.Cards, deck.Sideboards, deck.Format);
             // Retail CollectionDeck.CanCardBeAddedAsOwned (254477): a sideboard copy is owned only beyond the main deck's

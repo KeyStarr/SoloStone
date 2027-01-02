@@ -180,7 +180,7 @@ The game's **Options** has two extra buttons in its Other group: **SoloStone Opt
 opens a window like the one **Sound Options** opens. **Back** or Escape returns to Options, and **Done** or a click
 outside the window closes it.
 
-**SoloStone Options** holds these. Turn Timer, NPC Deck Guess, Show Plain Cards, and Show Opponents' Pets take effect
+**SoloStone Options** holds these. Turn Timer, NPC Deck Guess, Show Plain Cards, Show Opponents' Pets and Era take effect
 from the next match. Language and UI Mode apply on the next start. The other settings change at once.
 
 - **Turn Timer** puts the burning rope on your turns.
@@ -193,6 +193,17 @@ from the next match. Language and UI Mode apply on the next start. The other set
   are not affected.
 - **Touch Controls** switches between mouse controls and Hearthstone's touch controls right away.
 - **Pace: <tier>** opens the Pace page, and its **Back** returns to this window. The button is hidden during a match.
+- **Era: <name>** sets Wild and the Regular Arena to a point in Hearthstone's past, from Naxxramas (2014) to Madness at the
+  Darkmoon Faire (2021). Press it for the next era and right-click for the one before; **All** is normal Wild.
+  With an era set:
+  - Only cards that were in Standard at that time can be used in Wild decks (before Standard began: every card released by
+    then). Your other Wild decks are kept and can be played again once you change the era. Random effects find only cards
+    of the era too.
+  - Wild opponents, ranked and casual, play decks known from that time and decks of their own made from the era's cards.
+    They make new ones every 10 Wild matches.
+  - A new Regular Arena run drafts from the era's cards, against opponents who did the same. A run keeps its era to the end.
+  - Cards have today's cost, stats and text. For the original 2014 cards with their 2014 numbers, play Classic.
+  - Wild has one rank for all eras.
 - **Language: <name>** is covered under "Game language" below.
 - **UI Mode: <mode>** switches between **Desktop**, **Tablet**, and **Phone** layouts on the next start.
 - **Restore Starter Decks** appears only while you have a starter deck hidden.

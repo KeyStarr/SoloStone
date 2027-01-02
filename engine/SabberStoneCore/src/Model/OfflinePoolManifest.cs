@@ -30,6 +30,10 @@ namespace SabberStoneCore.Model
         public string CatalogDigest { get; }
         public string Hash { get; }
 
+        /// <summary>The past point in time this pool belongs to; null for every other pool. PolicyVersion carries it through a snapshot.</summary>
+        [field: NonSerialized]
+        public string EraId { get; }
+
         internal static Card Definition(OfflinePoolPolicy.Member member)
         {
             var card = Cards.FromId(member.CardId);
@@ -55,6 +59,35 @@ namespace SabberStoneCore.Model
             Past = Array.Empty<OfflinePoolPolicy.Member>();
             var metadata = new StringBuilder();
             foreach (var card in Cards.All.Where(c => Loader.ClassicMatchCatalog.Contains(c.Id)).OrderBy(c => c.AssetId))
+            {
+                Record(metadata, "card", card.Id, Number(card.AssetId));
+                foreach (var tag in card.Tags.OrderBy(t => t.Key))
+                    Record(metadata, "tag", Number((int)tag.Key), Number(tag.Value));
+            }
+            CatalogDigest = Sha256(metadata.ToString());
+            Hash = Sha256(CanonicalText());
+        }
+
+        private const string EraPolicyPrefix = "era-v1/";
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<OfflinePoolManifest>> Eras =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<OfflinePoolManifest>>(StringComparer.Ordinal);
+        /// <summary>The pool of a past point in time (Loader.EraCatalog): its cards are the match's whole Standard pool.</summary>
+        internal static OfflinePoolManifest ForEra(string eraId)
+        {
+            var era = Loader.EraCatalog.Required(eraId);
+            return Eras.GetOrAdd(era.Id, _ => new Lazy<OfflinePoolManifest>(() => new OfflinePoolManifest(era))).Value;
+        }
+
+        private OfflinePoolManifest(Loader.EraCatalog.Era era)
+        {
+            EraId = era.Id; PolicyVersion = EraPolicyPrefix + era.Id; SamplingVersion = CurrentSamplingVersion;
+            var cards = Loader.EraCatalog.CardsOf(era.Id);
+            NewestSetId = era.Sets[era.Sets.Count - 1];
+            Standard = Array.AsReadOnly(cards.Select(c => new OfflinePoolPolicy.Member(c, "Standard")).ToArray());
+            Sets = Array.AsReadOnly(Standard.Select(m => m.Set).Distinct().OrderBy(s => s, StringComparer.Ordinal).ToArray());
+            Past = Array.Empty<OfflinePoolPolicy.Member>();
+            var metadata = new StringBuilder("era\n");
+            foreach (var card in cards)
             {
                 Record(metadata, "card", card.Id, Number(card.AssetId));
                 foreach (var tag in card.Tags.OrderBy(t => t.Key))
@@ -123,7 +156,10 @@ namespace SabberStoneCore.Model
         {
             try
             {
-                var installed = policyVersion == "classic-v2" ? Classic : Installed;
+                var installed = policyVersion == "classic-v2" ? Classic
+                    : policyVersion != null && policyVersion.StartsWith(EraPolicyPrefix, StringComparison.Ordinal)
+                        && Loader.EraCatalog.Find(policyVersion.Substring(EraPolicyPrefix.Length)) is Loader.EraCatalog.Era era ? ForEra(era.Id)
+                    : Installed;
                 if (policyVersion != installed.PolicyVersion || manifestHash != installed.Hash)
                     throw new SerializationException("Snapshot offline pool policy/hash missing or mismatched.");
                 return installed;

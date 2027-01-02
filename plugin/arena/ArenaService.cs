@@ -25,11 +25,15 @@ public sealed class ArenaService : IArenaService, IArenaRedraft
     internal static string ClassicAvailabilityError => ClassicCompatibility.Enabled
         ? "Classic cards are unavailable on this client." : ClassicCompatibility.UnavailableReason ?? "Classic is unavailable on this client.";
 
+    // A new Regular run drafts from the selected era; Underground is today's Arena and Classic is its own point in time.
+    internal static string EraFor(ArenaMode mode) => mode == ArenaMode.Regular ? LocalDecks.Era : null;
+
     public ArenaView View()
     {
         var run = profile.GetArenaRun(Mode);
         var mode = run?.Mode ?? Mode;
-        var rules = DraftRules.For(mode, run?.RulesVersion ?? DraftRules.CurrentVersion);
+        string era = run == null ? EraFor(mode) : run.Era;
+        var rules = DraftRules.For(mode, run?.RulesVersion ?? DraftRules.CurrentVersion, era);
         bool drafting = run?.Phase == ArenaPhase.Drafting || run?.Phase == ArenaPhase.Redrafting;
         var reserve = mode == ArenaMode.Underground ? run?.Reserve() : null;
         var currentRedraft = run?.Phase == ArenaPhase.Redrafting || run?.Phase == ArenaPhase.Editing
@@ -44,7 +48,7 @@ public sealed class ArenaService : IArenaService, IArenaRedraft
             CurrentRedraft = currentRedraft?.Select(copy => copy.Id).ToList() ?? new List<string>(),
             CurrentRedraftPremiums = currentRedraft?.Select(copy => run.PremiumsDisabled ? 0 : copy.Premium).ToList() ?? new List<int>(),
             RedraftSlot = run?.Phase == ArenaPhase.Redrafting ? run.RedraftPicks.Count % ArenaRun.ExtraPicks + 1 : 0,
-            Mode = mode, Phase = run?.Phase ?? ArenaPhase.None, RunId = run?.RunId, Wins = run?.Wins ?? 0, Losses = run?.Losses ?? 0,
+            Mode = mode, Era = era, Phase = run?.Phase ?? ArenaPhase.None, RunId = run?.RunId, Wins = run?.Wins ?? 0, Losses = run?.Losses ?? 0,
             MaxWins = rules.MaxWins, MaxLosses = rules.MaxLosses, MaxSlot = rules.MaxSlot,
             Slot = run == null || run.Hero == null ? 0 : run.Picks.Count + (run.Phase == ArenaPhase.Drafting ? 1 : 0),
             HeroCardId = run?.Hero, HeroOffers = run?.HeroOffers.ToList() ?? new List<string>(),
@@ -113,7 +117,8 @@ public sealed class ArenaService : IArenaService, IArenaRedraft
         if (profile.Pending != null) return Error("A match is pending.");
         if (profile.HasPendingRewardPresentation || profile.PackRevealPending) return Error("A reward presentation is pending.");
         if (!opponentsAvailable()) return Error("Arena opponents are unavailable.");
-        var rules = DraftRules.For(Mode);
+        string era = EraFor(Mode);
+        var rules = DraftRules.For(Mode, DraftRules.CurrentVersion, era);
         if (profile.Gold < rules.EntryGold) return Error("Arena costs " + rules.EntryGold + " gold. You have " + profile.Gold + " gold.");
         return Change(next => {
             if (next.ArenaEntryRequestIds.Contains(requestId)) throw new InvalidOperationException("Entry request already used.");
@@ -124,7 +129,7 @@ public sealed class ArenaService : IArenaService, IArenaRedraft
             string id = Guid.NewGuid().ToString("D");
             long seed = BitConverter.ToInt64(Guid.NewGuid().ToByteArray(), 0);
             if (!profile.InfiniteGold) next.GoldBalance = checked(next.GoldBalance - rules.EntryGold);
-            next.SetArenaRun(Mode, new ArenaRun { RunId = id, Mode = Mode, Seed = seed, RulesVersion = rules.Version, GrindTier = next.GrindTier,
+            next.SetArenaRun(Mode, new ArenaRun { RunId = id, Mode = Mode, Era = era, Seed = seed, RulesVersion = rules.Version, GrindTier = next.GrindTier,
                 Phase = ArenaPhase.ChoosingHero, HeroOffers = rules.HeroOffers(seed).ToList(), EntryGold = rules.EntryGold, EntryRequestId = requestId });
             next.ArenaEntryRequestIds.Add(requestId);
         });
@@ -134,7 +139,7 @@ public sealed class ArenaService : IArenaService, IArenaRedraft
     {
         var run = profile.GetArenaRun(Mode);
         if (run == null) return Error("No Arena run.");
-        var rules = DraftRules.For(run.Mode, run.RulesVersion);
+        var rules = DraftRules.For(run.Mode, run.RulesVersion, run.Era);
         if (index < 0 || index >= rules.OfferSize) return Error("Invalid choice index.");
         int expected = run.Hero == null ? 0 : run.Picks.Count + 1;
         if (expected > 0 && slot == expected - 1 && (slot == 0 ? run.HeroIndex : run.Picks[slot - 1].Index) == index) return View();

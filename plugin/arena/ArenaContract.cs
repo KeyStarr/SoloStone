@@ -37,6 +37,7 @@ public sealed class ArenaView
     public bool UndergroundUnlocked;
     public bool PremiumsDisabled;
     public ArenaMode Mode;
+    public string Era;               // EraCatalog id of the run (of the next run when Phase == None); null = today's cards
     public ArenaPhase Phase;
     public string RunId;             // null when Phase == None
     public int Wins, Losses;

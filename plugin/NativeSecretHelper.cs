@@ -63,7 +63,7 @@ internal static class NativeSecretHelper
     private static IEnumerable<SecretOption> Pool(SabberStoneCore.Model.Game game)
     {
         var them = game.Player2;
-        return FairBotState.TrackerSecretPool(game.PoolFormat, them.HeroClass, them.Hero.Card.Id)
+        return FairBotState.TrackerSecretPool(game.PoolFormat, them.HeroClass, them.Hero.Card.Id, game.OfflinePools?.EraId)
             .Select(card => new SecretOption { Id = card.Id, Name = card.Name, Cost = card.Cost,
                 Legendary = card.Rarity == SabberStoneCore.Enums.Rarity.LEGENDARY });
     }

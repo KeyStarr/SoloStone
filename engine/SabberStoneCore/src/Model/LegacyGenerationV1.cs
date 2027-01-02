@@ -48,6 +48,13 @@ namespace SabberStoneCore.Model
                 return card;
             }).ToArray()));
 
+        /// <summary>The list for one match: in an era match (GameConfig.Era) only the era's cards, else the list itself.</summary>
+        internal static IReadOnlyList<Card> Get(string name, Game game) => game.OfflinePools?.EraId is string era
+            ? EraLists.GetOrAdd((era, name), key => Array.AsReadOnly(Get(key.Item2).Where(c => Loader.EraCatalog.IsLegal(key.Item1, c.Id)).ToArray()))
+            : Get(name);
+        private static readonly ConcurrentDictionary<(string, string), ReadOnlyCollection<Card>> EraLists =
+            new ConcurrentDictionary<(string, string), ReadOnlyCollection<Card>>();
+
         internal static string[] Ids(string name) => Inputs[name]
             .Select(identity => identity.Substring(0, identity.LastIndexOf(':'))).ToArray();
 

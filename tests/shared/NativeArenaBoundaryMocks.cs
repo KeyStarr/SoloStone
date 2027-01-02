@@ -43,6 +43,7 @@ internal static class NativeArenaMenu
 {
     internal static LocalProfile OpenedProfile;
     internal static int Opens;
+    internal static string EraName(string era) => era;
     internal static bool IsOpen => OpenedProfile != null;
     internal static void Open(LocalProfile profile) { OpenedProfile = profile; Opens++; }
     internal static void Close() => OpenedProfile = null;

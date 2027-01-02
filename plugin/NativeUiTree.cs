@@ -120,6 +120,9 @@ internal static class NativeUiTree
         Name(NativeCashInRank.ChestButton, NativeCashInRank.ChestId);
         Name(NativeOptionsPace.OptionsButton, NativeOptionsPaceText.Id);
         Name(NativeOptionsDifficulty.OptionsButton, NativeOptionsDifficulty.Id);
+#if ENGINE_SOURCE
+        Name(NativeEraOption.OptionsButton, NativeEraOption.Id);
+#endif
         Name(NativeTurnTimerOption.Checkbox, NativeTurnTimerOption.Id);
         Name(HandheldUi.Checkbox, OptionsPanelText.HandheldId);
         Name(NativeFpsCounter.Checkbox, NativeFpsCounterText.Id);

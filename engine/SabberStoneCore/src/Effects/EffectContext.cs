@@ -25,6 +25,8 @@ namespace SabberStoneCore.EffectSystem
         public int? TargetId { get; }
         public HistoryQuery History => _game.HistoryFacts.Query;
         public FormatType Format => _game.FormatType;
+        /// <summary>A frozen list as this match may use it: an era match keeps its own cards only.</summary>
+        internal IReadOnlyList<Card> LegacyPool(string name) => LegacyGenerationV1.Get(name, _game);
         public int? EventSourceId { get; }
         public int? EventTargetId { get; }
         public int EventNumber { get; }

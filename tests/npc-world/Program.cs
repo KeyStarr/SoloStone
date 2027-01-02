@@ -28,7 +28,7 @@ internal static class Program
             if (args.Length == 1 && args[0] == "--world")
             {
                 DeckLibrarySuite.Run(); SkillSuite.Run(); QuestSuite.Run(); MistakeTargetSuite.Run(); ZeroCostBlunderSuite.Run(); DuelsDifficultyCurveSuite.Run();
-                PopulationSuite.Run(); MatchmakerSuite.Run(); PetSuite.Run(); CasualSuite.Run(); ArenaSuite.Run(); WildSuite.Run(); CastSuite.Run();
+                PopulationSuite.Run(); MatchmakerSuite.Run(); PetSuite.Run(); CasualSuite.Run(); ArenaSuite.Run(); WildSuite.Run(); EraSuite.Run(); CastSuite.Run();
                 Console.WriteLine("npc-world deck and world suites passed");
                 return 0;
             }
@@ -41,6 +41,7 @@ internal static class Program
             if (args.Length == 1 && args[0] == "--replacement-lethal") { ReplacementLethalSuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--deck-library") { DeckLibrarySuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--matchmaker") { MatchmakerSuite.Run(); return 0; }
+            if (args.Length == 1 && args[0] == "--eras") { EraSuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--wild-skins") { WildSuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--difficulty") { DifficultySuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--hard-pin-print") { Console.WriteLine(HardPin.Fingerprint()); return 0; }
@@ -71,6 +72,7 @@ internal static class Program
             CasualSuite.Run();        // #37 Standard Casual
             ArenaSuite.Run();         // #6 Arena
             WildSuite.Run();          // #81 Wild Ranked/Casual skins
+            EraSuite.Run();           // #221 past points in time
             CastSuite.Run();          // #66 named cast
             DifficultySuite.Run();    // NPC difficulty (2026-11-15)
             Console.WriteLine("npc-world tests passed");

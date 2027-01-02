@@ -724,6 +724,7 @@ internal static partial class NativeArena
         (view.Mode == ArenaMode.Underground ? "Underground rating " + Math.Round(view.Rating ?? 0)
             + ". After each non-final loss, draft five more cards and choose 30 for your next game. "
             : view.Mode == ArenaMode.Classic ? "Classic Arena uses the original nine classes and awards Classic packs. "
+            : view.Era != null ? "This Arena uses only the cards of " + NativeArenaMenu.EraName(view.Era) + " and the sets before it that were in play then. "
             : view.Rating.HasValue ? view.Mode + " Arena rating " + Math.Round(view.Rating.Value) + ". " : "")
         + "Draft a deck of 30 cards, then play NPC opponents who drafted decks of their own. "
         + "Your run ends at " + view.MaxWins + " wins or " + view.MaxLosses + " losses. "

@@ -16,6 +16,9 @@ public sealed class ArenaRun
     public string RunId;
     public ArenaMode Mode;
     public bool ShouldSerializeMode() => Mode != ArenaMode.Legacy;
+    // The point in time this run drafts from (an EraCatalog id), fixed at entry; null = today's Arena.
+    public string Era;
+    public bool ShouldSerializeEra() => Era != null;
     public long Seed;
     public int RulesVersion;
     public string GrindTier;
@@ -88,7 +91,7 @@ public sealed class ArenaRun
     public bool Retired;
 
     public ArenaRun Copy() => new ArenaRun {
-        RunId = RunId, Mode = Mode, Seed = Seed, RulesVersion = RulesVersion, GrindTier = GrindTier, Phase = Phase,
+        RunId = RunId, Mode = Mode, Era = Era, Seed = Seed, RulesVersion = RulesVersion, GrindTier = GrindTier, Phase = Phase,
         HeroOffers = HeroOffers.ToList(), Hero = Hero, HeroIndex = HeroIndex,
         RedraftPicks = RedraftPicks.Select(pick => pick.Copy()).ToList(), DraftedPremiums = DraftedPremiums.ToList(),
         Picks = Picks.Select(pick => pick.Copy()).ToList(), Deck = Deck.ToList(), DeckPremiums = DeckPremiums?.ToList() ?? new List<int>(),
@@ -110,7 +113,7 @@ public sealed class ArenaRun
         if (result == "Won") next.Wins++;
         else if (IsLoss(result)) next.Losses++;
         else if (result != "Tied") throw new InvalidOperationException("Invalid Arena match result.");
-        var rules = DraftRules.For(Mode, RulesVersion);
+        var rules = DraftRules.For(Mode, RulesVersion, Era);
         if (next.Wins == rules.MaxWins || next.Losses == rules.MaxLosses) next.End(false, packType);
         else if (Mode == ArenaMode.Underground && next.Losses > Losses) next.Phase = ArenaPhase.RedraftPending;
         next.Validate();
@@ -122,13 +125,13 @@ public sealed class ArenaRun
     internal void End(bool retired, string packType)
     {
         Retired = retired; Phase = ArenaPhase.RewardPending; PendingOffers.Clear(); PendingPackages.Clear();
-        Reward = DraftRules.For(Mode, RulesVersion).Reward(RunId, Wins, GrindTier, packType);
+        Reward = DraftRules.For(Mode, RulesVersion, Era).Reward(RunId, Wins, GrindTier, packType);
     }
 
     // Validate the stored draft history without rechecking today's card pool or reward table.
     internal void Validate()
     {
-        var rules = DraftRules.For(Mode, RulesVersion);
+        var rules = DraftRules.For(Mode, RulesVersion, Era);
         if (!Guid.TryParseExact(RunId, "D", out _) || !ValidRequest(EntryRequestId) || !GrindTiers.IsKnown(GrindTier)
             || EntryGold <= 0 || HeroOffers == null || Picks == null || Deck == null || PendingOffers == null || PendingPackages == null
             || DeckPremiums == null || (DeckPremiums.Count != 0 && DeckPremiums.Count != Deck.Count)
