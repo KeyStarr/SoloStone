@@ -27,6 +27,7 @@ __pycache__/
 /data/carddb
 /data/shop/client
 /data/fx/*37.0.0*
+/data/fx/*37.2.0*
 CardDefs.xml
 ClientOverlay.xml
 

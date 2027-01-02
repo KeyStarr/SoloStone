@@ -48,7 +48,7 @@ static partial class Program
             var spec=TestedClient.Compiled();
             string version=ClientVersion.Read(Path.Combine(temp,"cv-real"));
             string hash=Hashes.FileHash(Path.Combine(client,"Assembly-CSharp.dll"));
-            Check(new[]{spec}.Concat(spec.AlsoTested).Any(pin=>pin.Version==version && pin.Files[ClientVersion.AssemblyPath]==hash),"reference DLL matches a qualified version and hash");
+            Check(new[]{spec}.Concat(spec.AlsoTested ?? Array.Empty<TestedClient>()).Any(pin=>pin.Version==version && pin.Files[ClientVersion.AssemblyPath]==hash),"reference DLL matches a qualified version and hash");
             File.Delete(Path.Combine(client,"Assembly-CSharp.dll"));
         }
     }
@@ -56,12 +56,14 @@ static partial class Program
         ClientVersionTests(temp);
         var tested=TestedClient.Compiled();
         Check(tested.Version=="37.2.0" && tested.Build=="258741" && tested.Files.Count==4 && tested.Files.Keys.All(ClientFacts.PinnedFiles.Contains),"embedded tested client");
-        var previous=tested.AlsoTested.Single();
-        var staged=ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),tested,null,null,BindingResult.Passed,null);
-        Check(previous.Version=="37.0.0" && Verdict.FromJson(staged.ToJson()).Kind==VerdictKind.Allow && staged.Exact,"staged 0.6.0 allows the exact older copy offline");
-        var badBinding=ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),tested,null,null,BindingResult.Failed("missing signature"),null);
+        Check(tested.AlsoTested==null || tested.AlsoTested.Length==0,"embedded tested client targets 37.2.0 only");
+        var previous=new TestedClient { Schema=1, Version="37.0.0", Build="254477", Files=Hashed('P') };
+        var withAlsoTested=new TestedClient { Schema=tested.Schema, Version=tested.Version, Build=tested.Build, Files=tested.Files, AlsoTested=new[]{previous} };
+        var staged=ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),withAlsoTested,null,null,BindingResult.Passed,null);
+        Check(Verdict.FromJson(staged.ToJson()).Kind==VerdictKind.Allow && staged.Exact,"alsoTested allows an exact older copy offline");
+        var badBinding=ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),withAlsoTested,null,null,BindingResult.Failed("missing signature"),null);
         Check(badBinding.Kind==VerdictKind.Block && Verdict.FromJson(badBinding.ToJson()).ClientMismatch,"a broken binding blocks even the older pinned copy");
-        var busy=ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),tested,null,null,BindingResult.Failed("missing signature"),new[]{ClientPolicy.CopyRunning});
+        var busy=ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),withAlsoTested,null,null,BindingResult.Failed("missing signature"),new[]{ClientPolicy.CopyRunning});
         Check(busy.Kind==VerdictKind.Block && !busy.ClientMismatch && busy.RetryRunning,"running game takes precedence over binding mismatch");
         string incomplete=Path.Combine(temp,"metadata-only-client");
         var incompleteSpec=FakeClient(incomplete,previous.Version);
@@ -72,7 +74,7 @@ static partial class Program
             && ClientPolicy.Decide(ClientFacts.Read(incomplete),incompleteSpec,null,null,missingMembers,null).Kind==VerdictKind.Block,
             "release check refuses an exact version and hashes when required members are absent");
         var unreadable=new ReleaseBindingCheck().Check(Path.Combine(temp,"absent-managed"));
-        var invalid= ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),tested,null,null,unreadable,null);
+        var invalid= ClientPolicy.Decide(FactsOf(previous.Version,previous.Files),withAlsoTested,null,null,unreadable,null);
         Check(unreadable.State==BindingState.Unreadable && invalid.Kind==VerdictKind.Block && !invalid.ClientMismatch,
             "an unreadable binding contract cannot offer a paired upgrade");
         var pins=tested.Files; var other=Hashed('B');
