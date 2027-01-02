@@ -498,6 +498,8 @@ namespace SabberStoneCore.Model.Entities
 					if (heroPowerCard.IsPlayableByCardReq(this))
 					{
 						Character[] targets = GetTargets(heroPowerCard);
+						if (targets != null && heroPowerCard.SourceTargetingPredicate != null)
+							targets = targets.Where(t => heroPowerCard.SourceTargetingPredicate(power, t)).ToArray();
 						if (targets != null)
 							for (int i = 0; i < targets.Length; i++)
 								allOptions.Add(HeroPowerTask.Any(this, targets[i], skipPrePhase: true, heroPowerId: powerId));
@@ -510,7 +512,7 @@ namespace SabberStoneCore.Model.Entities
 			#endregion
 
 			#region MinionAttackTasks
-			Minion[] attackTargets = null;
+			Minion[] attackTargets = null, rushTargets = null;
 			bool isOpHeroValidAttackTarget = false;
 			var boardSpan = BoardZone.GetSpan();
 			for (int j = 0; j < boardSpan.Length; j++)
@@ -525,8 +527,9 @@ namespace SabberStoneCore.Model.Entities
 
 				GenerateAttackTargets();
 
-				for (int i = 0; i < attackTargets.Length; i++)
-					allOptions.Add(MinionAttackTask.Any(this, minion, attackTargets[i], skipPrePhase));
+				Minion[] minionTargets = minion.AttackableByRush ? rushTargets : attackTargets;
+				for (int i = 0; i < minionTargets.Length; i++)
+					allOptions.Add(MinionAttackTask.Any(this, minion, minionTargets[i], skipPrePhase));
 
 				if (isOpHeroValidAttackTarget && !(minion.CantAttackHeroes || minion.AttackableByRush))
 					allOptions.Add(MinionAttackTask.Any(this, minion, Opponent.Hero, skipPrePhase));
@@ -856,7 +859,7 @@ namespace SabberStoneCore.Model.Entities
 			{
 				if (attackTargets != null) return;
 
-				Minion[] eMinions = Opponent.BoardZone.GetAll(m => !m.IsDead && !m.HasStealth && !m.IsImmune);
+				Minion[] eMinions = Opponent.BoardZone.GetAll(m => !m.IsDead && !m.HasStealth && !m.IsImmune && !CardSets.Client.Adventures.IcecrownCards.Asleep(m));
                 if (Actions.CoopRules.IsCoop(Game)) eMinions = eMinions.Where(Actions.CoopRules.IsBossSide).ToArray();
                 bool ignoreTaunt = Actions.CombatRules.IgnoresTaunt(Hero);
 				//var taunts = new Minion[eMinions.Length];
@@ -871,16 +874,19 @@ namespace SabberStoneCore.Model.Entities
 						tCount++;
 					}
 
-				if (tCount > 0)
+				bool heroTaunts = !ignoreTaunt && Actions.BossRules.HeroTaunts(Opponent.Hero);
+				if (tCount > 0 || heroTaunts)
 				{
 					var targets = new Minion[tCount];
-					Array.Copy(taunts, targets, tCount);
+					if (tCount > 0) Array.Copy(taunts, targets, tCount);
 					attackTargets = targets;
-					isOpHeroValidAttackTarget = false;  // some brawls allow taunt heros and this should be fixed
+					// A hero's own Taunt does not hold a minion that may only Rush at minions this turn.
+					rushTargets = tCount > 0 ? targets : eMinions;
+					isOpHeroValidAttackTarget = heroTaunts && !Actions.BossRules.AvoidsEnemyHero(this);
 					CoopTargets();
 					return;
 				}
-				attackTargets = eMinions;
+				attackTargets = rushTargets = eMinions;
 
 				isOpHeroValidAttackTarget =
 					!Opponent.Hero.IsDead && !Opponent.Hero.IsImmune && !Opponent.Hero.HasStealth && !Actions.BossRules.AvoidsEnemyHero(this);
@@ -893,6 +899,7 @@ namespace SabberStoneCore.Model.Entities
 			{
 				if (!Actions.CoopRules.IsCoop(Game)) return;
 				attackTargets = attackTargets.Where(Actions.CoopRules.IsBossSide).ToArray();
+				rushTargets = rushTargets.Where(Actions.CoopRules.IsBossSide).ToArray();
 				isOpHeroValidAttackTarget = false;
 			}
 

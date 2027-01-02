@@ -44,10 +44,28 @@ namespace SabberStoneCore.Actions
         public static bool AvoidsEnemyHero(Controller controller) =>
             AvoidHeroDamage.Count != 0 && controller?.Hero != null && AvoidHeroDamage.Contains(controller.Hero.Card.AssetId);
 
+        // The Armor a boss starts its fight with (most Heroic adventure bosses: 15). It is there when the match is created.
+        private static readonly Dictionary<string, int> StartingArmor = new Dictionary<string, int>();
+        internal static void DeclareArmor(int armor, params string[] heroes)
+        {
+            foreach (string hero in heroes) StartingArmor[hero] = armor;
+        }
+        internal static EntityData StartingTags(Card hero) =>
+            hero != null && StartingArmor.TryGetValue(hero.Id, out int armor) ? new EntityData { [GameTag.ARMOR] = armor } : null;
+
+        // A hero with Taunt that can be attacked (The Curator, One Night in Karazhan): like a Taunt minion, it must be attacked first.
+        public static bool HeroTaunts(Hero hero) => hero != null && hero.HasTaunt && !hero.IsDead && !hero.IsImmune && !hero.HasStealth;
+
         // A usable Hero Power whose trigger is live from the start of the game too (Tad's Catch and Release notes damage to
         // him); passive powers get theirs anyway.
         internal static void MarkStandingTrigger(Card heroPower) => StandingTriggers.Add(heroPower.AssetId);
         public static bool HasStandingTrigger(Card heroPower) => StandingTriggers.Count != 0 && StandingTriggers.Contains(heroPower.AssetId);
+
+        // A boss whose trigger is only bookkeeping: its blocks open with no effect index (-1), because the client plays the hero
+        // card's first trigger effect at index 0, whatever the trigger did (the Prologue Lich King's is Jaina's death).
+        private static readonly HashSet<string> UnseenTriggers = new HashSet<string>();
+        internal static void MarkUnseenTrigger(Card hero) => UnseenTriggers.Add(hero.Id);
+        internal static bool TriggersUnseen(string cardId) => UnseenTriggers.Count != 0 && UnseenTriggers.Contains(cardId);
 
         // The hero has a partner who takes over when he is defeated, and with whom a Tag Team swaps him.
         internal static void MarkPartner(Card hero, string partnerHeroId) => Partners[hero.AssetId] = partnerHeroId;
@@ -106,10 +124,15 @@ namespace SabberStoneCore.Actions
             }
         }
 
+        // The hero plays no cards while this is true of its controller (the Lich King, as long as he holds Frostmourne).
+        private static readonly Dictionary<int, Func<Controller, bool>> HoldWhile = new Dictionary<int, Func<Controller, bool>>();
+        internal static void HoldCardsWhile(Card hero, Func<Controller, bool> condition) => HoldWhile[hero.AssetId] = condition;
+
         internal static bool HoldsCards(IPlayable target)
         {
-            if (HoldUntilTurn.Count == 0) return false;
             var hero = target.Controller.Hero;
+            if (HoldWhile.Count != 0 && hero != null && HoldWhile.TryGetValue(hero.Card.AssetId, out var holds) && holds(target.Controller)) return true;
+            if (HoldUntilTurn.Count == 0) return false;
             // TurnsTaken counts the turn under way: on the hero's first turn it is 1.
             return hero != null && HoldUntilTurn.TryGetValue(hero.Card.AssetId, out int turn)
                 && target.Game.HistoryFacts.Query.TurnsTaken(target.Controller.Id) < turn;
@@ -126,9 +149,12 @@ namespace SabberStoneCore.Actions
 
         private static readonly Dictionary<int, Action<Controller>> DeathReplacements = new Dictionary<int, Action<Controller>>();
         internal static void ReplaceDeath(Card hero, Action<Controller> effect) => DeathReplacements.Add(hero.AssetId, effect);
+        // As ReplaceDeath, for the death of the hero facing this boss (the Icecrown Prologue's Jaina, whose own card is any Mage's).
+        private static readonly Dictionary<int, Action<Controller>> OpponentDeathReplacements = new Dictionary<int, Action<Controller>>();
+        internal static void ReplaceOpponentDeath(Card boss, Action<Controller> effect) => OpponentDeathReplacements.Add(boss.AssetId, effect);
         internal static void TryReplaceDeaths(Game game)
         {
-            if (DeathReplacements.Count == 0 || game.State == State.COMPLETE) return;
+            if (DeathReplacements.Count == 0 && OpponentDeathReplacements.Count == 0 || game.State == State.COMPLETE) return;
             TryReplaceDeath(game.Player1);
             TryReplaceDeath(game.Player2);
         }
@@ -136,7 +162,8 @@ namespace SabberStoneCore.Actions
         private static void TryReplaceDeath(Controller owner)
         {
             if (owner.Hero.ToBeDestroyed && owner.PlayState != PlayState.CONCEDED && owner.Game.State != State.COMPLETE
-                && DeathReplacements.TryGetValue(owner.Hero.Card.AssetId, out var effect))
+                && (DeathReplacements.TryGetValue(owner.Hero.Card.AssetId, out var effect)
+                    || OpponentDeathReplacements.TryGetValue(owner.Opponent.Hero.Card.AssetId, out effect) && !owner.Opponent.Hero.ToBeDestroyed))
                 effect(owner);
         }
 

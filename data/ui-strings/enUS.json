@@ -76,6 +76,7 @@
   "options.tracker.disable-all": "Disable All",
   "options.tracker.enable-all": "Enable All",
   "options.turn-timer": "Turn Timer",
+  "options.unlock-adventures": "Unlock All Adventures",
   "options.ui-mode": "UI Mode: {0}",
   "options.ui-mode.Desktop": "Desktop",
   "options.ui-mode.Phone": "Phone",

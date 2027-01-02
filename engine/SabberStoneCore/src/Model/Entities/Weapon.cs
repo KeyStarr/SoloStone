@@ -128,6 +128,7 @@ namespace SabberStoneCore.Model.Entities
 			get => base.ToBeDestroyed;
 			set
 			{
+				if (value && CardSets.Client.Adventures.IcecrownCards.Unbreakable(this)) return;
 				(Game.ClearWeapons ??= new System.Collections.Generic.List<int>()).Add(Controller.Hero.Id);
 				base.ToBeDestroyed = value;
 			}

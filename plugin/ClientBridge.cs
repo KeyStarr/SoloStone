@@ -65,7 +65,7 @@ internal static partial class ClientBridge
     internal static string DiagnosticRunId => runId;
     // The match test control names: the ladder's, or a run mode's fight (which has no ladder record).
     internal static string TestControlMatchId => LocalLadder.MatchId.Length > 0 ? LocalLadder.MatchId
-        : NativeRunModes.OwnsMatch || NativeDuelsMode.OwnsMatch || match?.HotSeat == true ? matchId ?? "" : "";
+        : NativeRunModes.OwnsMatch || NativeDuelsMode.OwnsMatch || NativeLegacyAdventure.OwnsMatch(match) || match?.HotSeat == true ? matchId ?? "" : "";
     internal static bool OwnsClassicMatch => staged && match?.IsClassic == true;
     internal static bool OwnsLocalPostMatch => staged && match?.Game?.State == SabberStoneCore.Enums.State.COMPLETE
         && matchId == LocalLadder.MatchId && SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY;
@@ -580,6 +580,7 @@ internal static partial class ClientBridge
             else RecoverSpecialMatchStart(new InvalidOperationException("Gameplay closed before co-op started."));
         }
         NativeCoopMode.UpdateStartRecovery();
+        NativeLegacyAdventure.Update(leftGameplay, gameplayDisconnected);
         if (match?.Game != null && requested && (!localConnected || npcGameplaySeen && !gameplay))
         {
             match.StopNpc();
@@ -917,6 +918,12 @@ internal static partial class ClientBridge
             NativeCoopMode.RecoverStartFailure(failed, error);
             return true;
         }
+        if (NativeLegacyAdventure.OwnsMatch(failed))
+        {
+            ReleaseMatch(failed);
+            NativeLegacyAdventure.RecoverStartFailure(failed, error);
+            return true;
+        }
         if (NativeDuelsMode.IsStarting(failed))
         {
             ReleaseMatch(failed);
@@ -950,7 +957,29 @@ internal static partial class ClientBridge
         EnsureCanStart();
         if (encounter == null || !encounter.ReplacesPlayerDeck || !encounter.ReplacesNpcDeck || encounter.PlayerHero == null || encounter.NpcHero == null)
             throw new ArgumentException("A run fight needs both heroes and both decks.");
-        var cards = encounter.PlayerDeck.Concat(encounter.NpcDeck).Concat(encounter.PlayerLoadout ?? new string[0])
+        CheckEncounterCards(encounter);
+        // The ladder deck ids only fill the constructor: the encounter replaces both sides before the game is built.
+        return new NativeMatch(Send, RunPlaceholderDeck, RunPlaceholderDeck, seed) { Encounter = encounter, PlainCards = NativePlainCardsOption.Enabled };
+    }
+
+    // A classic adventure's boss fight (NativeLegacyAdventure): the encounter replaces the opponent, the player plays the deck
+    // they picked. Like a run fight it never settles on the ladder.
+    internal static NativeMatch PrepareLegacyMatch(EncounterSpec encounter, int seed, string deckKey, LocalDeck player, bool personal,
+        IReadOnlyList<LocalDeckCard> premiumEntries)
+    {
+        if (encounter == null || encounter.ReplacesPlayerDeck || !encounter.ReplacesNpcDeck || encounter.NpcHero == null)
+            throw new ArgumentException("An adventure fight needs the boss's hero and deck, and the player's own deck.");
+        CheckEncounterCards(encounter);
+        ValidateDeckDefinitions(player, DefLoader.Get().GetAllEntityDefs());
+        var prepared = PrepareLocalMatch(deckKey, RunPlaceholderDeck, seed, 0, personal ? player : null,
+            personal ? NativeMatch.PremiumEntries(player.CardIds, premiumEntries, message => log.LogWarning(message)) : null).Match;
+        prepared.Encounter = encounter;
+        return prepared;
+    }
+
+    private static void CheckEncounterCards(EncounterSpec encounter)
+    {
+        var cards = (encounter.PlayerDeck ?? new string[0]).Concat(encounter.NpcDeck).Concat(encounter.PlayerLoadout ?? new string[0])
             .Concat(encounter.PlayerBoard ?? new string[0]).Concat(encounter.NpcBoard ?? new string[0])
             .Concat(encounter.PlayerHand ?? new string[0])
             .Concat(encounter.NpcStartingWeapon == null ? new string[0] : new[] { encounter.NpcStartingWeapon })
@@ -959,8 +988,6 @@ internal static partial class ClientBridge
             .Concat(encounter.PlayerDeckEnchantments?.SelectMany(ids => ids) ?? Enumerable.Empty<string>());
         string missing = cards.FirstOrDefault(id => !ClientKnowsCard(id));
         if (missing != null) throw new InvalidOperationException("Current card definition missing: " + missing);
-        // The ladder deck ids only fill the constructor: the encounter replaces both sides before the game is built.
-        return new NativeMatch(Send, RunPlaceholderDeck, RunPlaceholderDeck, seed) { Encounter = encounter, PlainCards = NativePlainCardsOption.Enabled };
     }
 
     private const string RunPlaceholderDeck = "warrior";
@@ -1364,7 +1391,8 @@ internal static partial class ClientBridge
     private static bool SkipAccountPrompt() { return false; }
     private static bool AllowIdleThinkEmotes() { return OfflineProbe.IdleThinkEmotes.Value; }
     // A run fight's own end screen loads no rewards either; NativeRunModes.EndScreenShowing marks it loaded for that.
-    private static bool SkipLocalRewards(EndGameScreen __instance) => !NativeResultsUI.OwnsScreen(__instance) && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch;
+    private static bool SkipLocalRewards(EndGameScreen __instance) => !NativeResultsUI.OwnsScreen(__instance) && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch
+        && !NativeLegacyAdventure.OwnsMatch(match);
     private static bool ShowLocalResult(EndGameScreen __instance)
     {
         if (!OwnsLocalPostMatch && !NativeResultsUI.OwnsScreen(__instance)) return true;

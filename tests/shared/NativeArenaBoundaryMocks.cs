@@ -39,6 +39,7 @@ internal static class NativeRunModes { internal static bool OwnsMatch; }
 internal sealed class MockMatch { internal bool HotSeat; }
 internal static class ClientBridge { internal static MockMatch CurrentMatch; }
 internal static class NativeCoopMode { internal static bool OwnsMatch(MockMatch match) => false; }
+internal static class NativeLegacyAdventure { internal static bool OwnsMatch(MockMatch match) => false; }
 internal static class NativeArenaMenu
 {
     internal static LocalProfile OpenedProfile;

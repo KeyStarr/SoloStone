@@ -407,13 +407,13 @@ namespace SabberStoneCore.Model
 			{
 				var p1HeroCard = p1Recipe != null ? Cards.FromId(p1Recipe.HeroId) : gameConfig.Player1HeroCard ?? Cards.HeroCard(gameConfig.Player1HeroClass);
 				var p1PowerCard = p1Recipe != null ? (p1Recipe.HeroPowerId != null ? Cards.FromId(p1Recipe.HeroPowerId) : null) : gameConfig.Player1HeroPower;
-				_players[0].AddHeroAndPower(p1HeroCard, p1PowerCard);
+				_players[0].AddHeroAndPower(p1HeroCard, p1PowerCard, Actions.BossRules.StartingTags(p1HeroCard));
 				_players[0].BaseClass = _players[0].HeroClass;
 				ApplyStartingHealth(_players[0], gameConfig.Player1StartingHealth);
 
 				var p2HeroCard = p2Recipe != null ? Cards.FromId(p2Recipe.HeroId) : gameConfig.Player2HeroCard ?? Cards.HeroCard(gameConfig.Player2HeroClass);
 				var p2PowerCard = p2Recipe != null ? (p2Recipe.HeroPowerId != null ? Cards.FromId(p2Recipe.HeroPowerId) : null) : gameConfig.Player2HeroPower;
-				_players[1].AddHeroAndPower(p2HeroCard, p2PowerCard);
+				_players[1].AddHeroAndPower(p2HeroCard, p2PowerCard, Actions.BossRules.StartingTags(p2HeroCard));
 				_players[1].BaseClass = _players[1].HeroClass;
 				ApplyStartingHealth(_players[1], gameConfig.Player2StartingHealth);
 			}
@@ -1053,6 +1053,10 @@ namespace SabberStoneCore.Model
 
 		private static void ActivatePassivePower(Controller player)
 		{
+			// A boss hero whose own rules are a trigger (the Icecrown missions).
+			var hero = player.Hero;
+			if (hero?.Power?.Trigger != null && hero.ActivatedTrigger == null && BossRules.HasStandingTrigger(hero.Card))
+				hero.Power.Trigger.Activate(hero);
 			var power = player.Hero?.HeroPower;
 			if (power == null || !(power.IsPassiveHeroPower || BossRules.HasStandingTrigger(power.Card))) return;
 			if (power.Power?.Trigger != null && power.ActivatedTrigger == null) power.Power.Trigger.Activate(power);
