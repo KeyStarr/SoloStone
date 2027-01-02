@@ -76,6 +76,7 @@
   "options.tracker.disable-all": "ปิดทั้งหมด",
   "options.tracker.enable-all": "เปิดทั้งหมด",
   "options.turn-timer": "เวลาเทิร์น",
+  "options.unlock-adventures": "ปลดล็อกการผจญภัยทั้งหมด",
   "options.ui-mode": "โหมด UI: {0}",
   "options.ui-mode.Desktop": "คอมพิวเตอร์",
   "options.ui-mode.Phone": "มือถือ",

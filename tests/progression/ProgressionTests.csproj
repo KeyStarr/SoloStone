@@ -13,6 +13,7 @@
     <Compile Include="../../plugin/DeckInferenceSettings.cs" />
     <Compile Include="../../plugin/PlainCardsSettings.cs" />
     <Compile Include="../../plugin/OpponentPetsSettings.cs" />
+    <Compile Include="../../plugin/LegacyUnlockSettings.cs" />
     <Compile Include="../../plugin/TouchUiMode.cs" />
     <Compile Include="../../plugin/TouchUiSettings.cs" />
     <Compile Include="../shared/BepInExStandIns.cs" Link="BepInExStandIns.cs" />

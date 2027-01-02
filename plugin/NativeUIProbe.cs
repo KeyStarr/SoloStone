@@ -267,6 +267,7 @@ internal static partial class NativeUIProbe
         NativeRunModes.Install(harmony, log);
         NativeDuelsMode.Install(harmony, log, Reports);
         NativeCoopMode.Install(harmony, log);
+        NativeLegacyAdventure.Install(harmony, log);
         Hook(harmony, typeof(CollectionManager), "SendCreateDeck", nameof(CreateLocalDraft));
         InitializeCosmeticTrayBinding(harmony);
         Hook(harmony, typeof(CollectionManager), "OnDeckDeletedWhileOffline", nameof(DeleteLocalDraft));
@@ -502,7 +503,8 @@ internal static partial class NativeUIProbe
         if (!SceneMgr.IsInitialized()) return;
         // A run fight's, Duels match's, or co-op match's game scene belongs to its mode, which leaves it for its own screen.
         bool stable = active && ready && !sceneWaiting && !SceneMgr.Get().IsTransitioning() && !NativeRewardUI.Active
-            && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch && !NativeCoopMode.OwnsMatch(ClientBridge.CurrentMatch);
+            && !NativeRunModes.OwnsMatch && !NativeDuelsMode.OwnsMatch && !NativeCoopMode.OwnsMatch(ClientBridge.CurrentMatch)
+            && !NativeLegacyAdventure.OwnsMatch(ClientBridge.CurrentMatch);
         if (LocalRewardPresentation.ShouldRouteFinishedToPicker(stable, Profile?.HasPendingRewardPresentation == true,
             Profile?.HasPendingMatch == true, LocalLadder.Screen, SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY))
             Navigate(SceneMgr.Mode.TOURNAMENT);
@@ -1513,6 +1515,16 @@ internal static partial class NativeUIProbe
             + "|" + SideboardSignature(ReadSideboards(native));
     }
 
+    // The saved or starter deck behind a picker deck, checked as a ladder start checks it, and the key it plays under.
+    internal static LocalDeck ResolveDeck(CollectionDeck native, out string key, out bool personal)
+    {
+        var local = TryValidatePickerSelection(native, "adventure") ?? throw new InvalidOperationException("This starter deck can't be played right now. Choose another deck.");
+        personal = Profile.GetDraft(native.ID) != null;
+        if (personal && !Profile.IsDeckComplete(native.ID)) throw new InvalidOperationException("Acquire missing cards and complete this deck before playing.");
+        key = LocalDeckRecord.KeyFor(personal, native.ID, local.Id);
+        return local;
+    }
+
     private static LocalDeck ValidateNative(CollectionDeck native)
     {
         if (native == null || !decks.TryGetValue(native.ID, out LocalDeck local) || !native.NetworkContentsLoaded())
@@ -2416,12 +2428,12 @@ internal static partial class NativeUIProbe
     {
         if (!active) return true;
         bool valid = __0 != null && __0.Count > 0 && __0.All(k => NativeUIProjection.AllowedPreference(k.ToString()) || NativeRunModes.OwnsKey(k)
-            || NativeDuelsMode.OwnsKey(k) || NativeRunModes.IgnoresKey(k));
+            || NativeDuelsMode.OwnsKey(k) || NativeRunModes.IgnoresKey(k) || NativeLegacyAdventure.OwnsKey(k));
         if (valid) foreach (var key in __0)
         {
             if (NativeRunModes.OwnsKey(key)) NativeRunModes.Serve(key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
             else if (NativeDuelsMode.OwnsKey(key)) NativeDuelsMode.Serve(key, GameSaveDataManager.Get().ApplyGameSaveDataUpdate);
-            else if (!NativeRunModes.IgnoresKey(key)) EnsurePreference(key);
+            else if (!NativeRunModes.IgnoresKey(key) && !NativeLegacyAdventure.OwnsKey(key)) EnsurePreference(key);
         }
         else Fail(new InvalidOperationException("Unknown preference request: " + string.Join(",", __0 ?? new List<GameSaveKeyId>())));
         callbacks.Enqueue(() => __1?.Invoke(valid)); return false;

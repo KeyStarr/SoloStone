@@ -76,6 +76,7 @@
   "options.tracker.disable-all": "모두 끄기",
   "options.tracker.enable-all": "모두 켜기",
   "options.turn-timer": "턴 타이머",
+  "options.unlock-adventures": "모든 모험 모드 개방",
   "options.ui-mode": "UI 모드: {0}",
   "options.ui-mode.Desktop": "PC",
   "options.ui-mode.Phone": "모바일",

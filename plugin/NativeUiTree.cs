@@ -126,6 +126,7 @@ internal static class NativeUiTree
         Name(NativeDeckInferenceOption.Checkbox, NativeDeckInferenceText.Id);
         Name(NativePlainCardsOption.Checkbox, PlainCardsSettings.Id);
         Name(NativeOpponentPetsOption.Checkbox, NativeOpponentPetsOption.Id);
+        Name(NativeLegacyUnlockOption.Checkbox, NativeLegacyUnlockOption.Id);
         Name(NativeLanguageOption.OptionsButton, GameLanguage.Id);
         Name(NativeMatchTrackerOptions.Box(0), OptionsPanelText.CountdownId);
         Name(NativeMatchTrackerOptions.Box(1), OptionsPanelText.DeckTrackerId);
