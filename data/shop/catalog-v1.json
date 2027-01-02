@@ -2854,6 +2854,39 @@
       "Tier": "Legendary"
     },
     {
+      "Id": "cardback-580",
+      "Kind": "CardBack",
+      "Price": 500,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "CardBack": 580,
+      "Description": "Lilian",
+      "verify": false,
+      "Tier": "Ornate"
+    },
+    {
+      "Id": "cardback-585",
+      "Kind": "CardBack",
+      "Price": 800,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "CardBack": 585,
+      "Description": "Setesh",
+      "verify": false,
+      "Tier": "Legendary"
+    },
+    {
+      "Id": "cardback-586",
+      "Kind": "CardBack",
+      "Price": 500,
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "CardBack": 586,
+      "Description": "Celestial Nightmare",
+      "verify": false,
+      "Tier": "Ornate"
+    },
+    {
       "Id": "coin-2",
       "Kind": "Coin",
       "MinQuantity": 1,
@@ -3182,6 +3215,17 @@
       "verify": false,
       "Price": 400,
       "Tier": "Ornate"
+    },
+    {
+      "Id": "coin-101",
+      "Kind": "Coin",
+      "MinQuantity": 1,
+      "MaxQuantity": 1,
+      "Coin": 101,
+      "Description": "Yogg-Saron Coin",
+      "verify": false,
+      "Price": 600,
+      "Tier": "Legendary"
     },
     {
       "Id": "recipe-egg-death-knight",
@@ -7779,8 +7823,8 @@
     "CurationCounts": {
       "Primary": 110,
       "Alternate": 44,
-      "CardBacks": 47,
-      "Coins": 30
+      "CardBacks": 50,
+      "Coins": 31
     },
     "PriceTiers": {
       "HeroSkin": {
@@ -7807,13 +7851,13 @@
       },
       "CardBack": {
         "Classic": 14,
-        "Ornate": 21,
-        "Legendary": 12
+        "Ornate": 23,
+        "Legendary": 13
       },
       "Coin": {
         "Classic": 11,
         "Ornate": 13,
-        "Legendary": 6
+        "Legendary": 7
       }
     },
     "LegacyPrices": {
@@ -9036,8 +9080,11 @@
       575,
       578,
       579,
+      580,
       581,
-      582
+      582,
+      585,
+      586
     ],
     "ClientVersion": "37.0.0.254477",
     "HeroSource": "data/carddb/37.0.0.254477/cards.json.gz",
@@ -9048,7 +9095,7 @@
       "noncollectible form": 11,
       "other mode, encounter or playable hero card": 2206
     },
-    "CardBackSource": "data/shop/client/cardbacks-37.0.0.254477.json",
+    "CardBackSource": "data/shop/client/cardbacks-37.2.0.258741.json",
     "CardBackExclusions": {
       "always-owned default": 1,
       "ladder-exclusive reservation": 7,
@@ -9152,9 +9199,10 @@
       96,
       97,
       98,
-      100
+      100,
+      101
     ],
-    "CoinSource": "data/shop/client/coins-37.0.0.254477.json"
+    "CoinSource": "data/shop/client/coins-37.2.0.258741.json"
   },
   "HubCosmeticsSource": {
     "Verification": "verify=true items await a live check (theme viewed at HUB; board loaded in a real match); set verify=false per item after it passes.",

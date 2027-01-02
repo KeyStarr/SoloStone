@@ -1,5 +1,6 @@
 using System;
 using SabberStoneCore.Enums;
+using SabberStoneCore.Kettle;
 using SabberStoneCore.Model;
 using SabberStoneCore.Model.Entities;
 using SabberStoneCore.Tasks;
@@ -113,15 +114,76 @@ namespace SabberStoneCore.Actions
                 target = controller.Game.IdEntityDic[targetId.Value];
             }
             if (!power.IsValidPlayTarget(target as ICharacter)) return TaskState.STOP;
-            var history = controller.Game.History ? controller.Game.PowerHistory : null;
-            int previous = history?.DelegatedPowerSource ?? 0;
-            if (history != null) history.DelegatedPowerSource = power.Id;
-            try
+            return InvokeDelegatedPower(controller, power, target);
+        }
+
+        // A minion's effect runs the power's task inside its own block. The client only plays the power's
+        // sub-spells (and its normal effect recipes) when they are in the power's own POWER block, as in a direct use.
+        // Open that block here, without paying or exhausting the power; set the delegated marker for the existing
+        // recipe fallback of other triggered powers.
+        internal static TaskState InvokeDelegatedPower(Controller controller, HeroPower power, IPlayable target)
+        {
+            var game = controller.Game;
+            var history = game.History ? game.PowerHistory : null;
+            if (history?.CurrentBlock is { BlockType: BlockType.POWER } outer
+                && outer.Source != power.Id && !history.CurrentBlockHasEntries)
             {
-                return power.Power?.PowerTask?.Process(controller.Game, controller, power, target, new TaskStack())
-                    ?? TaskState.STOP;
+                // The client keeps a PowerSpellController for an enclosing activation only when it has a direct task.
+                // Delegated powers open a nested POWER block immediately, so the battlecry block would otherwise be
+                // empty and would lose the card's actor Battlecry animation (for example Reckless Apprentice).
+                // EFFECT_TIMING is presentation-only and carries no target or rules change.
+                history.Add(PowerHistoryBuilder.MetaData(MetaDataType.EFFECT_TIMING, 0, outer.Source));
             }
-            finally { if (history != null) history.DelegatedPowerSource = previous; }
+            int previous = history?.DelegatedPowerSource ?? 0;
+            // Repeat sources such as Sing-Along Buddy double a Hero Power trigger, including a delegated one. Keep the
+            // delegated history scopes and never charge or exhaust the power for the repeat.
+            int triggers = RepeatRules.DoublesHeroPower(controller) ? 2 : 1;
+            TaskState result = TaskState.STOP;
+            for (int i = 0; i < triggers; i++)
+            {
+                if (i > 0)
+                {
+                    game.DeathProcessingAndAuraUpdate();
+                    if (game.State == State.COMPLETE || game.Resolution.HasSuspendedEffect
+                        || controller.Hero.HeroPower != power
+                        || (target != null && (!(target is ICharacter character)
+                            || character.IsDead || character.ToBeDestroyed
+                            || (character != character.Controller.Hero && character.Zone != character.Controller.BoardZone)
+                            || !power.IsValidPlayTarget(character))))
+                        break;
+                }
+                if (history != null)
+                {
+                    history.DelegatedPowerSource = power.Id;
+                    history.Add(PowerHistoryBuilder.BlockStart(BlockType.POWER, power.Id, "", -1, target?.Id ?? 0));
+                }
+                var powerTask = power.Power?.PowerTask;
+                bool automaticSuspendable = powerTask is SuspendableTask;
+                int previousAutomatic = automaticSuspendable ? controller[Generic.AutomaticDecisionTag] : 0;
+                if (automaticSuspendable) controller[Generic.AutomaticDecisionTag] = 1;
+                RepeatRules.BeginHeroPowerEffect(controller);
+                try
+                {
+                    result = powerTask?.Process(game, controller, power, target, new TaskStack())
+                        ?? TaskState.STOP;
+                }
+                finally
+                {
+                    RepeatRules.EndHeroPowerEffect(controller);
+                    if (automaticSuspendable)
+                    {
+                        if (previousAutomatic != 0) controller[Generic.AutomaticDecisionTag] = previousAutomatic;
+                        else controller.NativeTags.Remove(Generic.AutomaticDecisionTag);
+                    }
+                    if (history != null)
+                    {
+                        history.Add(PowerHistoryBuilder.BlockEnd());
+                        history.DelegatedPowerSource = previous;
+                    }
+                }
+                if (powerTask == null) break;
+            }
+            return result;
         }
     }
 }
