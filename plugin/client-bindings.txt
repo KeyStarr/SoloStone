@@ -1896,6 +1896,7 @@ M	Assembly-CSharp	DraftManager	OnLoggedIn	*
 M	Assembly-CSharp	DraftManager	OnLoggedIn	System.Void()
 M	Assembly-CSharp	DraftManager	PromptToDisablePremium	()
 M	Assembly-CSharp	DraftManager	PromptToDisablePremium	*
+M	Assembly-CSharp	DraftManager	SetClientState	(ArenaClientStateType)
 M	Assembly-CSharp	DraftManager	SetUndergroundState	*
 M	Assembly-CSharp	DraftManager	SetUndergroundState	System.Void(System.Boolean)
 M	Assembly-CSharp	DraftScene	NotifySceneLoadedWhenReady	*
@@ -3840,6 +3841,7 @@ M	UnityEngine.CoreModule	UnityEngine.Vector2	get_right	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_up	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_zero	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Addition	UnityEngine.Vector2(UnityEngine.Vector2,UnityEngine.Vector2)
+M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Implicit	UnityEngine.Vector2(UnityEngine.Vector3)
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Inequality	System.Boolean(UnityEngine.Vector2,UnityEngine.Vector2)
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Subtraction	UnityEngine.Vector2(UnityEngine.Vector2,UnityEngine.Vector2)
 M	UnityEngine.CoreModule	UnityEngine.Vector3	Dot	System.Single(UnityEngine.Vector3,UnityEngine.Vector3)
@@ -3903,6 +3905,7 @@ M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	set_wordWrap	System.Void(System.B
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyleState	set_textColor	System.Void(UnityEngine.Color)
 M	UnityEngine.IMGUIModule	UnityEngine.GUIUtility	get_systemCopyBuffer	System.String()
 M	UnityEngine.IMGUIModule	UnityEngine.GUIUtility	set_systemCopyBuffer	System.Void(System.String)
+M	UnityEngine.InputLegacyModule	UnityEngine.Input	GetMouseButtonDown	System.Boolean(System.Int32)
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_anyKey	System.Boolean()
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_mousePosition	UnityEngine.Vector3()
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_mouseScrollDelta	UnityEngine.Vector2()
@@ -5093,6 +5096,8 @@ V	Assembly-CSharp	AlertPopup+ResponseDisplay	NONE	0
 V	Assembly-CSharp	AlertPopup+ResponseDisplay	OK	1
 V	Assembly-CSharp	Anchor	TOP_LEFT_XZ	11
 V	Assembly-CSharp	Anchor	TOP_RIGHT_XZ	13
+V	Assembly-CSharp	ArenaClientStateType	Underground_Draft	9
+V	Assembly-CSharp	ArenaClientStateType	Underground_Redraft	10
 V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	ADVENTURER_PICKER	6
 V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	BONUS_CHALLENGE	7
 V	Assembly-CSharp	Assets.AdventureData+Adventuresubscene	CHOOSER	0

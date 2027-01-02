@@ -121,6 +121,7 @@ internal static partial class NativeArena
         Patch(harmony, typeof(DraftDisplay), "PlayButtonPress", nameof(PlayButtonPress));
         Patch(harmony, typeof(DraftDisplay), "OnEditDeckButtonReleased", nameof(ConfirmDeckEdit));
         Patch(harmony, typeof(DraftManager), "SetUndergroundState", nameof(NormalMode));
+        Patch(harmony, typeof(DraftManager), "SetClientState", nameof(RedraftClientState), typeof(ArenaClientStateType));
         Patch(harmony, typeof(DraftManager), "IsRedraftOnLossEnabled", nameof(RedraftEnabled));
         Patch(harmony, typeof(DraftManager), "PromptToDisablePremium", nameof(BeforePremiumPrompt));
         Patch(harmony, typeof(DraftManager), "OnDraftRemovePremiumsResponse", nameof(RemoveEditingPremiums));
@@ -347,7 +348,12 @@ internal static partial class NativeArena
         if (!Offline) return true;
         if (disabled) return Inert(false);
         if (__0 != IsUnderground) { Notice(UndergroundNotice); return false; }
-        QueueContents(Read());
+        // Returning through the landing page can request contents without pressing Play.
+        // Commit the first offer once. Subsequent requests must replay the saved choices.
+        var view = Read();
+        if (__0 && view.Phase == ArenaPhase.RedraftPending && !mutationPending)
+            return RedraftRequest(true);
+        QueueContents(view);
         return false;
     }
     private static ArenaView BeginRun()
@@ -576,6 +582,15 @@ internal static partial class NativeArena
         if (!Offline) return true;
         __result = IsUnderground;
         return false;
+    }
+
+    // The landing page can enter the ordinary draft screen even when the session has redraft offers.
+    private static void RedraftClientState(ref ArenaClientStateType __0)
+    {
+        if (__0 != ArenaClientStateType.Underground_Draft || !Live) return;
+        var view = Read();
+        if (view.Mode == ArenaMode.Underground && view.Phase == ArenaPhase.Redrafting)
+            __0 = ArenaClientStateType.Underground_Redraft;
     }
 
     // The real Play button starts a redraft by requesting contents. It does not send RedraftBegin.

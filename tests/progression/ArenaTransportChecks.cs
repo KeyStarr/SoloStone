@@ -87,6 +87,7 @@ internal static partial class NativeArena
         void Tick() { Time.frameCount++; Update(); }
         try {
             CheckUndergroundBack(ArenaPhase.RedraftPending);
+            CheckContentsFirstRedraft(profile);
             bool enabled = false;
             bool unlocked = false;
             Check(!ToggleStartingState(new ArenaModeToggleButton(), ref unlocked) && unlocked && Widget.LastEvent == "START_DEFAULT",
@@ -167,6 +168,47 @@ internal static partial class NativeArena
             LocalLadder.Profile = null;
             ArenaServiceRegistry.Current = null;
             NativeUIProbe.Active = false;
+        }
+    }
+
+    private static void CheckContentsFirstRedraft(LocalProfile profile)
+    {
+        string path = profile.FilePath + ".resume-redraft.xml";
+        File.Copy(profile.FilePath, path);
+        using var fork = new LocalProfile(path);
+        var previousService = ArenaServiceRegistry.Current;
+        var previousReceive = Network.Receive;
+        try {
+            ArenaServiceRegistry.Current = new ArenaService(fork, () => true, ArenaMode.Underground);
+            var before = Read();
+            var state = ArenaClientStateType.Underground_Draft;
+            RedraftClientState(ref state);
+            Check(state == ArenaClientStateType.Underground_Draft, "pending run has no redraft offers yet");
+            int delivered = 0;
+            Network.Receive = id => {
+                Network.DraftChoicesAndContents contents = null;
+                Check(id == ContentsId && !ContentsReply(ref contents) && contents.RedraftSlot == 0
+                    && contents.Choices.Count == 3 && contents.Session.State == ArenaSessionState.REDRAFTING
+                    && contents.Choices.Select(choice => choice.CardDef.Name).SequenceEqual(Read().Offers),
+                    "landing page receives the first three redraft choices without Play");
+                delivered++;
+            };
+            ContentsRequest(true); Time.frameCount++; Update();
+            var first = Read();
+            RedraftClientState(ref state);
+            Check(state == ArenaClientStateType.Underground_Redraft, "resume enters the redraft screen");
+            state = ArenaClientStateType.Underground_DeckEdit;
+            RedraftClientState(ref state);
+            Check(state == ArenaClientStateType.Underground_DeckEdit, "leave other transitions alone");
+            ContentsRequest(true); Time.frameCount++; Update();
+            var again = Read();
+            Check(delivered == 2 && !mutationPending && again.RedraftSlot == 1
+                && again.Offers.SequenceEqual(first.Offers) && again.Deck.SequenceEqual(before.Deck)
+                && again.Wins == before.Wins && again.Losses == before.Losses,
+                "reopening the redraft keeps the offers, deck and record");
+        } finally {
+            ArenaServiceRegistry.Current = previousService;
+            Network.Receive = previousReceive;
         }
     }
 

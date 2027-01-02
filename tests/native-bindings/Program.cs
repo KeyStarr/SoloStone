@@ -445,6 +445,7 @@ var hooks = new[] {
     ("DraftManager", "AddCardAndPackageCardsToDeck", "NativeArena", "CountPackageAsOnePick"),
     ("ArenaLandingPageManager", "StartMatchmaking", "NativeArena", "FindGame"),
     ("DraftDisplay", "PlayButtonPress", "NativeArena", "PlayButtonPress"),
+    ("DraftManager", "SetClientState", "NativeArena", "RedraftClientState"),
     ("DraftDisplay", "OnEditDeckButtonReleased", "NativeArena", "ConfirmDeckEdit"),
     ("DraftManager", "IsRedraftOnLossEnabled", "NativeArena", "RedraftEnabled"),
     ("GameMgr", "GetPostGameSceneMode", "NativeArena", "ReturnToDraft"),
