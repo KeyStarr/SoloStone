@@ -99,6 +99,23 @@ namespace SoloStone
             }
             return false;
         }
+        internal static bool RunningInstallGame(string root) {
+            string copy=null;
+            try { if(!string.IsNullOrEmpty(root)) copy=Path.Combine(InstallRecord.Load(root).Client,"Hearthstone.exe"); }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
+            foreach(var process in Process.GetProcessesByName("Hearthstone")) {
+                using(process) {
+                    string path=ImagePath(process,out int openError);
+                    if(path==null) {
+                        if(openError==87) continue;
+                        try { if(process.HasExited) continue; } catch(System.ComponentModel.Win32Exception) { } catch(InvalidOperationException) { continue; }
+                        return true;
+                    }
+                    if(copy==null || Safety.Same(path,copy)) return true;
+                }
+            }
+            return false;
+        }
         internal static void RequireIdle(string root=null,bool maintenance=false) { foreach(string failure in IdleFailures(root,maintenance)) throw new InvalidOperationException(failure); }
         internal static string[] Executables(InstallRecord record) => Safety.Tree(record.Client)
             .Where(p=>p.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)).OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();
@@ -213,6 +230,7 @@ namespace SoloStone
                 Hashes.Verify(record.Client,record.Files);
                 ClientIdentity.Verify(record.Client,record.IdentityFiles); // A copy without its own company name would write the key retail uses.
                 ConfigRepair.RepairAndVerify(record,bundle,progress);
+                LoaderHygiene.SanitizeLoaderFiles(record.Client,record.Payload?.Files?.Keys,record.Root);
                 if(!isolated) {
                     var programs=Executables(record);
                     if(!new HashSet<string>(FirewallPlan.Programs(record),StringComparer.OrdinalIgnoreCase).SetEquals(programs))
@@ -238,6 +256,8 @@ namespace SoloStone
                         +(previous==null?"":" -hs-profile-previous-run "+previous+" -hs-profile-relaunch-token "+token)
                         +" -logFile "+FirewallPlan.Quote(Path.Combine(reports,"Unity.log"))
                 };
+                LoaderHygiene.ScrubDoorstopEnvironment(start.EnvironmentVariables);
+                if(isolated) LoaderHygiene.ScrubProcessDoorstopEnvironment();
                 // #197: the log baseline is read before the client starts, so an unchanged log from a previous
                 // run never counts as progress during the slow-start extension below.
                 var bootLog=ClientLogProgress.Baseline(Path.Combine(reports,"Unity.log"));

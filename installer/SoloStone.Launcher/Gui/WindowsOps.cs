@@ -73,32 +73,48 @@ namespace SoloStone
     {
         readonly string root, bundle;
         readonly bool afterHelper;
+        UpdateEngine lastEngine;
+        string expectedExeSha;
         internal WindowsLauncherOps(string root, bool afterHelper = false) { this.root = root; this.afterHelper = afterHelper; bundle = AppDomain.CurrentDomain.BaseDirectory; }
         public bool AfterHelper => afterHelper;
-        UpdateEngine Engine(Action<string> progress = null) => new UpdateEngine(root, new WindowsUpdateHost(root), progress);
-        UpdateService NewService() => new UpdateService(root, UpdateConfig.Compiled(), new WebHttp(), Engine(), afterHelper);
+        UpdateEngine Engine(Action<string> progress = null) => lastEngine = new UpdateEngine(root, new WindowsUpdateHost(root), progress);
+        UpdateService NewService(UpdateEngine engine = null) => new UpdateService(root, UpdateConfig.Compiled(), new WebHttp(), engine ?? Engine(), afterHelper);
         // Startup must be able to display the installation and the recovery
         // error even when cleanup fails. All other actions retry under the lease.
         public IDisposable Lease(bool startup = false) => Program.OpenLease(root, recover: !startup);
         public ResumeOutcome Resume() {
             WindowsSandbox.Recover(root);
-            return Engine().Resume();
+            var outcome = Engine().Resume();
+            expectedExeSha = lastEngine?.ExpectedAppExeSha() ?? expectedExeSha;
+            return outcome;
         }
         public StatusReport Status()
             => StatusReport.Build(root, Engine(), TestedClient.Compiled(), UpdateConfig.Compiled(), new ReleaseBindingCheck(), WindowsHost.IdleFailures(root));
         public bool FinishRestore() => Engine().FinishRestore();
         public UpdateStatus Check(CancellationToken cancel) => NewService().Check(cancel);
-        public UpdateResult Apply(bool acceptWarning, CancellationToken cancel, string offeredVersion, Action committing, string source = null)
-            => NewService().Apply(acceptWarning, cancel, offeredVersion, committing, source);
-        public UpdateResult ApplyLocalFile(string path, bool acceptWarning, CancellationToken cancel, Action committing, string source = null, string expectedVersion = null, string expectedPackageSha256 = null)
-            => UpdateService.ApplyLocalPackage(root, UpdateConfig.Compiled(), Engine(), path, acceptWarning, cancel, committing, source, expectedVersion, expectedPackageSha256);
+        public UpdateResult Apply(bool acceptWarning, CancellationToken cancel, string offeredVersion, Action committing, string source = null) {
+            var engine = Engine();
+            var result = NewService(engine).Apply(acceptWarning, cancel, offeredVersion, committing, source);
+            expectedExeSha = engine.ExpectedAppExeSha() ?? expectedExeSha;
+            return result;
+        }
+        public UpdateResult ApplyLocalFile(string path, bool acceptWarning, CancellationToken cancel, Action committing, string source = null, string expectedVersion = null, string expectedPackageSha256 = null) {
+            var engine = Engine();
+            var result = UpdateService.ApplyLocalPackage(root, UpdateConfig.Compiled(), engine, path, acceptWarning, cancel, committing, source, expectedVersion, expectedPackageSha256);
+            expectedExeSha = engine.ExpectedAppExeSha() ?? expectedExeSha;
+            return result;
+        }
         // The old process must load nothing more once the new release is in place, so it starts the new one and leaves at once.
         public void Restart() {
             GuiHost.ReleaseInstance();
             // A helper is waiting for this process to exit, and it opens the launcher when it finishes.
             if (WindowsUpdateHost.HandedOff) Environment.Exit(0);
-            string exe = Path.Combine(root, "app", "SoloStone.exe");
-            Process.Start(new ProcessStartInfo(exe, "launch --root " + FirewallPlan.Quote(root)) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) });
+            _ = Path.Combine(root, "app", "SoloStone.exe");
+            string sha = expectedExeSha ?? Engine().ExpectedAppExeSha();
+            LauncherProcess.StartApp(root, "launch --root " + FirewallPlan.Quote(root),
+                info => Process.Start(info)?.Dispose(),
+                log: line => InstallerLog.Write(root, line),
+                expectedSha: sha);
             Environment.Exit(0);
         }
         public int Launch(bool acceptWarning, Action<string> progress) {
@@ -108,16 +124,23 @@ namespace SoloStone
             return WindowsHost.Launch(record, bundle, Engine(progress), acceptWarning, progress);
         }
         public RollbackResult Rollback() {
-            var result = Engine().Rollback();
+            var engine = Engine();
+            var result = engine.Rollback();
             if (result.Outcome == RollbackOutcome.NoPrevious && ClientUpgrade.BackupInfo(root)?.CanRestore == true) {
                 WindowsHost.RequireIdle(root);
                 var restored = ClientUpgrade.RestoreBackup(root, WindowsHost.RegisteredFolders());
                 if (WindowsHost.NeedsFirewall(restored.Record, restored.FirewallUpdateNeeded)) WindowsHost.Firewall(restored.Record, true);
                 return new RollbackResult { Outcome = RollbackOutcome.Done, Version = restored.RestoredVersion, Message = "Rolled back client copy to Hearthstone " + restored.RestoredVersion + "." };
             }
+            expectedExeSha = engine.ExpectedAppExeSha() ?? expectedExeSha;
             return result;
         }
-        public RollbackResult ReturnToStable() => Engine().ReturnToStable();
+        public RollbackResult ReturnToStable() {
+            var engine = Engine();
+            var result = engine.ReturnToStable();
+            expectedExeSha = engine.ExpectedAppExeSha() ?? expectedExeSha;
+            return result;
+        }
         public RestoreResult RestoreBackup(string id, bool rollback, bool returnStable = false)
             => returnStable ? Engine().RestoreStableBackup(id) : rollback ? Engine().RestoreRollbackBackup(id) : Engine().RestoreBackup(id);
         public BackupResult BackupSaves() => Engine().BackupSaves(InstallRecord.Load(root));
