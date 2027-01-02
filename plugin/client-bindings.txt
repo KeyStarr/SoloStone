@@ -1708,6 +1708,7 @@ M	Assembly-CSharp	DeckPickerTrayDisplay	Get	DeckPickerTrayDisplay()
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetFormatPickerEvent	()
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetLastChosenDeckId	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	GetSelectedCollectionDeck	CollectionDeck()
+M	Assembly-CSharp	DeckPickerTrayDisplay	HandleMissingAndInvalidCards	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	NavigateToCollectionManager	()
 M	Assembly-CSharp	DeckPickerTrayDisplay	NavigateToCollectionManager	*
 M	Assembly-CSharp	DeckPickerTrayDisplay	OnDestroy	*
@@ -2126,6 +2127,7 @@ M	Assembly-CSharp	GameState	WasConcedeRequested	System.Boolean()
 M	Assembly-CSharp	GameState	WasRestartRequested	System.Boolean()
 M	Assembly-CSharp	GameStrings	Format	System.String(System.String,System.Object[])
 M	Assembly-CSharp	GameStrings	Get	System.String(System.String)
+M	Assembly-CSharp	GameStrings	GetCardSetName	System.String(TAG_CARD_SET)
 M	Assembly-CSharp	GameUtils	GetAllCollectibleCardIds	*
 M	Assembly-CSharp	GameUtils	GetAllWildPlayableSets	TAG_CARD_SET[]()
 M	Assembly-CSharp	GameUtils	GetCardHeroRecordForCardId	CardHeroDbfRecord(System.Int32)
@@ -3840,6 +3842,7 @@ M	UnityEngine.CoreModule	UnityEngine.Vector2	get_right	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_up	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	get_zero	UnityEngine.Vector2()
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Addition	UnityEngine.Vector2(UnityEngine.Vector2,UnityEngine.Vector2)
+M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Implicit	UnityEngine.Vector2(UnityEngine.Vector3)
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Inequality	System.Boolean(UnityEngine.Vector2,UnityEngine.Vector2)
 M	UnityEngine.CoreModule	UnityEngine.Vector2	op_Subtraction	UnityEngine.Vector2(UnityEngine.Vector2,UnityEngine.Vector2)
 M	UnityEngine.CoreModule	UnityEngine.Vector3	Dot	System.Single(UnityEngine.Vector3,UnityEngine.Vector3)
@@ -3903,6 +3906,7 @@ M	UnityEngine.IMGUIModule	UnityEngine.GUIStyle	set_wordWrap	System.Void(System.B
 M	UnityEngine.IMGUIModule	UnityEngine.GUIStyleState	set_textColor	System.Void(UnityEngine.Color)
 M	UnityEngine.IMGUIModule	UnityEngine.GUIUtility	get_systemCopyBuffer	System.String()
 M	UnityEngine.IMGUIModule	UnityEngine.GUIUtility	set_systemCopyBuffer	System.Void(System.String)
+M	UnityEngine.InputLegacyModule	UnityEngine.Input	GetMouseButtonDown	System.Boolean(System.Int32)
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_anyKey	System.Boolean()
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_mousePosition	UnityEngine.Vector3()
 M	UnityEngine.InputLegacyModule	UnityEngine.Input	get_mouseScrollDelta	UnityEngine.Vector2()
