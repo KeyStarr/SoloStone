@@ -28,7 +28,7 @@ internal static class IcecrownProof
         checks = 0;
         Failures.Clear();
         foreach (Action proof in new Action[] { Registered, Prologue, PrologueTirion, Marrowgar, SkeletalKnight, Saurfang, Deathwhisper,
-            Lanathel, Putricide, Sindragosa, LichKingPowers, Frostmourne, FrostmourneEmptyBoard, Challenges, Clones })
+            Lanathel, Putricide, Sindragosa, LichKingPowers, Frostmourne, FrostmourneFullHand, FrostmourneEmptyBoard, Challenges, Clones })
             try { proof(); }
             catch (Exception e) { Failures.Add(proof.Method.Name + " threw " + e); }
         foreach (string failure in Failures) Console.WriteLine("IcecrownProof FAIL: " + failure);
@@ -359,6 +359,12 @@ internal static class IcecrownProof
         int spells = p.HandZone.Count(c => c is Spell);
         health = p.Hero.Health;
         Check(Play(g, "ICCA04_002") && p.Hero.Health == health - 3 * spells, "Unchained Magic: 3 for each spell (" + spells + ")");
+
+        // The fight opens with four Blocks of Ice on the player's side: three places are left, and nothing touches them.
+        var iced = Start("ICCA04_001", playerBoard: new[] { "ICCA04_004", "ICCA04_004", "ICCA04_004", "ICCA04_004" });
+        Check(On(iced.Player1, "ICCA04_004") == 4 && iced.Player1.BoardZone.All(m => m.Untouchable), "four Blocks of Ice that can't be touched");
+        for (int i = 0; i < 3; i++) Check(Play(iced, Wisp), "room for minion " + (i + 1));
+        Check(iced.Player1.BoardZone.IsFull, "and no more than three");
     }
 
     private static void LichKingPowers()
@@ -406,6 +412,8 @@ internal static class IcecrownProof
         int durability = boss.Hero.Weapon.Durability;
         g.Process(HeroAttackTask.Any(boss, p.Hero));
         Check(boss.Hero.Weapon?.Durability == durability, "attacking does not wear the blade");
+        var held = Hold(boss, Wisp);
+        Check(!g.Process(PlayCardTask.Any(boss, held)) && !boss.Options().OfType<PlayCardTask>().Any(o => o.Source is not HeroPower), "he plays no cards while he wields it");
         End(g);
         Check(Play(g, "EX1_066") && boss.Hero.Weapon?.Card.Id == "ICCA08_020", "Acidic Swamp Ooze can't break it");
         var souls = boss.BoardZone.Where(m => m.Card.Id == "ICCA08_033").ToList();
@@ -423,6 +431,25 @@ internal static class IcecrownProof
         Check(p.Hero.Health == health - 2, "2 the second");
         End(g); health = p.Hero.Health; End(g);
         Check(p.Hero.Health == health - 3, "3 the third");
+    }
+
+    private static void FrostmourneFullHand()
+    {
+        var g = Start("ICCA08_001", "HERO_06", bossCard: "OG_081");
+        Controller boss = g.Player2;
+        int Blades() => boss.HandZone.Count(c => c.Card.Id == "ICCA08_020");
+        for (int turn = 0; turn < 13; turn++)
+        {
+            if (turn == 12) { while (boss.HandZone.Count < 10) Hold(boss, Wisp); }
+            else while (g.CurrentPlayer.HandZone.Count > 2) g.CurrentPlayer.HandZone.Remove(g.CurrentPlayer.HandZone[0]);
+            End(g);
+        }
+        Check(boss.HandZone.Count == 10 && Blades() == 1 && boss.HandZone[9].Card.Id == "ICCA08_020", "with a full hand the rightmost card becomes Frostmourne (" + Blades() + ")");
+        boss.HandZone.Remove(boss.HandZone[0]); boss.HandZone.Remove(boss.HandZone[0]);
+        End(g); End(g);
+        Check(Blades() == 2, "and the next turn brings another (" + Blades() + ")");
+        End(g); End(g);
+        Check(Blades() == 2, "but no third");
     }
 
     private static void FrostmourneEmptyBoard()

@@ -474,9 +474,10 @@ namespace SabberStoneCore.CardSets.Client.Adventures
         // ================================================================ The Frozen Throne: the Lich King
         private static void FrozenThrone(IDictionary<string, CardDef> cards)
         {
-            // His turns: the class's challenge card on the first; Frostmourne put on top of his deck on the seventh.
+            // His turns: the class's challenge card on the first; Frostmourne put on top of his deck on the seventh. With a full hand
+            // his rightmost card becomes Frostmourne instead, and the next turn tries again. He plays no cards while he wields it.
             // DOUBT: "turn 7" is read as the Lich King's own seventh turn.
-            cards.Add(LichKing, Standing(new Power
+            cards.Add(LichKing, new CardDef(new Power
             {
                 Trigger = new MultiTrigger(
                     new Trigger(TriggerType.TURN_START)
@@ -487,7 +488,15 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                             var hero = (Hero)s;
                             int turn = hero[GameTag.TAG_SCRIPT_DATA_NUM_1] += 1;
                             if (turn == 1) PlayChallenge(g, c, hero);
-                            if (turn == 7 && !c.DeckZone.IsFull) Entity.FromCard(c, Cards.FromId(Frostmourne), zone: c.DeckZone);
+                            if (turn >= 7 && hero[GameTag.TAG_SCRIPT_DATA_NUM_2] == 0)
+                            {
+                                if (c.HandZone.IsFull) Generic.ChangeEntityBlock(c, c.HandZone[c.HandZone.Count - 1], Cards.FromId(Frostmourne), true);
+                                else
+                                {
+                                    hero[GameTag.TAG_SCRIPT_DATA_NUM_2] = 1;
+                                    if (!c.DeckZone.IsFull) Entity.FromCard(c, Cards.FromId(Frostmourne), zone: c.DeckZone);
+                                }
+                            }
                             CheckSouls(c);
                         })
                     },
@@ -501,7 +510,14 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                             if (c.Hero == s && t?.Card.IsSameCardAs(Cards.FromId(Soul)) == true) CheckSouls(c);
                         })
                     })
-            }));
+            })
+            {
+                Configure = card =>
+                {
+                    BossRules.MarkStandingTrigger(card);
+                    BossRules.HoldCardsWhile(card, c => c.Hero.Weapon?.Card.IsSameCardAs(Cards.FromId(Frostmourne)) == true);
+                }
+            });
             // The Scourge (2): Summon a 2/2 Ghoul.
             cards.Add(Scourge, new CardDef(new Dictionary<PlayReq, int> { { PlayReq.REQ_NUM_MINION_SLOTS, 1 } },
                 new Power { PowerTask = new SummonTask("ICCA08_002t") })

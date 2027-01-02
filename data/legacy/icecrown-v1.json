@@ -69,13 +69,15 @@
    "mode": "normal",
    "scenario": 2212,
    "hero": "ICCA04_001",
-   "deck": ["AT_017*2", "AT_071*2", "AT_123", "BRMA12_8t*2", "BRM_003*2", "BRM_004*2", "BRM_018*2", "BRM_026*2", "BRM_033*2", "CFM_605*2", "CFM_662*2", "EX1_002", "EX1_284*2", "ICCA04_002*4", "ICC_027*2"]
+   "deck": ["AT_017*2", "AT_071*2", "AT_123", "BRMA12_8t*2", "BRM_003*2", "BRM_004*2", "BRM_018*2", "BRM_026*2", "BRM_033*2", "CFM_605*2", "CFM_662*2", "EX1_002", "EX1_284*2", "ICCA04_002*4", "ICC_027*2"],
+   "playerBoard": ["ICCA04_004*4"]
   },
   {
    "boss": "thelichking",
    "name": "The Lich King",
    "mode": "normal",
    "scenario": 2265,
+   "firstPlayer": 1,
    "hero": "ICCA08_001",
    "deck": ["CS2_028*2", "EX1_002", "FP1_010", "FP1_012*2", "ICCA08_017*2", "ICCA11_001*2", "ICC_026*2", "ICC_252*3", "ICC_314t6*2", "ICC_314t7*2", "ICC_466*2", "ICC_705*2", "CS2_033*2", "LOEA_01H*2", "OG_081", "UNG_205*2"]
   }

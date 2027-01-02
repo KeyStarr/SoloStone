@@ -115,10 +115,15 @@ namespace SabberStoneCore.Actions
             }
         }
 
+        // The hero plays no cards while this is true of its controller (the Lich King, as long as he holds Frostmourne).
+        private static readonly Dictionary<int, Func<Controller, bool>> HoldWhile = new Dictionary<int, Func<Controller, bool>>();
+        internal static void HoldCardsWhile(Card hero, Func<Controller, bool> condition) => HoldWhile[hero.AssetId] = condition;
+
         internal static bool HoldsCards(IPlayable target)
         {
-            if (HoldUntilTurn.Count == 0) return false;
             var hero = target.Controller.Hero;
+            if (HoldWhile.Count != 0 && hero != null && HoldWhile.TryGetValue(hero.Card.AssetId, out var holds) && holds(target.Controller)) return true;
+            if (HoldUntilTurn.Count == 0) return false;
             // TurnsTaken counts the turn under way: on the hero's first turn it is 1.
             return hero != null && HoldUntilTurn.TryGetValue(hero.Card.AssetId, out int turn)
                 && target.Game.HistoryFacts.Query.TurnsTaken(target.Controller.Id) < turn;
