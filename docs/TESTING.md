@@ -151,14 +151,14 @@ These suites read data that is exported from a Hearthstone client and so is neve
 
 | File | Read by |
 |---|---|
-| `data/carddb/37.0.0.254477/cards.json.gz` (the client's card export) | `engine-proof-client`, `native-match`, `transport-invariants`, `progression-standard-batches`; optional for `engine-proof` |
+| `data/carddb/37.0.0.254477/cards.json.gz` (the September 2026 baseline card export) | `engine-proof-client`, `native-match`, `transport-invariants`, `progression-standard-batches`; optional for `engine-proof` |
 | `data/carddb/37.0.0.254477/set-overrides.json` | `engine-proof-client`, `progression-standard-batches` |
-| `data/fx/empty-playeffect-37.0.0.254477.tsv` | `native-match` |
+| `data/fx/empty-playeffect-37.2.0.258741.tsv` | `native-match` |
 
 For a compatibility run of `native-match` and `transport-invariants` on another local build, set
-`SOLOSTONE_TEST_CLIENT_BUILD` to the four-part `clientVersion` in the card export.
+`SOLOSTONE_TEST_CLIENT_BUILD` to the four-part `clientVersion` in the card export (or `SOLOSTONE_TEST_FX_CLIENT_BUILD` to override only the FX census build).
 Put the matching inputs in `data/carddb/<build>/cards.json.gz` and `data/fx/empty-playeffect-<build>.tsv`.
-The historical fixture default remains 37.0.0.254477.
+The card-balance baseline remains 37.0.0.254477; the FX census default is 37.2.0.258741.
 
 The tools that export these files from a client are not in this repository yet. Until they are, those suites are
 **skipped on any machine that does not already have the files**, and the runner prints which file is missing. A skip is

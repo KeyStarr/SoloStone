@@ -40,7 +40,7 @@ internal static class ShopJsonTests
                 products.Remove(row);
         }
         var backs = shop.Products.Where(p => p.Kind == "CardBack").ToArray();
-        check(backs.Length == 47 && backs.All(p => p.Id == "cardback-" + p.CardBack), "DBF card backs listed (verify flag set by native admission)");
+        check(backs.Length == 50 && backs.All(p => p.Id == "cardback-" + p.CardBack), "DBF card backs listed (verify flag set by native admission)");
         check(!backs.Any(p => p.CardBack == 0 || p.CardBack == 158
             || LocalShop.LadderExclusiveCardBacks.Values.Contains(p.CardBack.Value)), "default, random and reserved backs excluded");
         var skins = expectedCatalog["Products"]!.AsArray().Where(p => (string)p!["Kind"]! == "HeroSkin").ToArray();
@@ -62,7 +62,7 @@ internal static class ShopJsonTests
                 && ((string)p["Tier"]!) == (p["Price"]!.GetValue<int>() == 1000 ? "Classic" : p["Price"]!.GetValue<int>() == 1800 ? "Diamond" : "Legendary")),
             "every curated hero skin prices at a valid tier");
         var coins = shop.Products.Where(p => p.Kind == "Coin").ToArray();
-        check(coins.Length == 30 && curation["Coins"]!.AsArray().Select(id => (int)id!).ToHashSet()
+        check(coins.Length == 31 && curation["Coins"]!.AsArray().Select(id => (int)id!).ToHashSet()
             .SetEquals(coins.Select(p => p.Coin!.Value)), "shipped coins exactly match curation");
         check(coins.All(p => p.Coin > 1 && !p.verify), "shipped coins admitted; default never sold");
         // Three price tiers per kind, cheapest first; every curated item sells at exactly its tier price.
@@ -71,7 +71,7 @@ internal static class ShopJsonTests
         foreach (var (kind, prices) in new[] { ("HeroSkin", new[] { 1000, 1800, 2500 }), ("CardBack", new[] { 300, 500, 800 }), ("Coin", new[] { 250, 400, 600 }) }) {
             var tiers = curation["PriceTiers"]![kind]!.AsArray();
             check(tiers.Select(t => (int)t!["Price"]!).SequenceEqual(prices), kind + " tier prices " + string.Join("/", prices));
-            check(tiers.Sum(t => t!["Items"]!.AsArray().Count) == (kind == "HeroSkin" ? 154 : kind == "CardBack" ? 47 : 30), kind + " tiers cover every curated item");
+            check(tiers.Sum(t => t!["Items"]!.AsArray().Count) == (kind == "HeroSkin" ? 154 : kind == "CardBack" ? 50 : 31), kind + " tiers cover every curated item");
             foreach (var tier in tiers)
                 foreach (var item in tier!["Items"]!.AsArray()) {
                     var row = cosmetics[(kind == "HeroSkin" ? "heroskin-" : kind == "CardBack" ? "cardback-" : "coin-") + item];

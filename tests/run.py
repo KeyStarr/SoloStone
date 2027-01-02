@@ -212,10 +212,17 @@ SUITES += [
 # repository, except what is built locally from a client (needs_local).
 # Card and shop data exported from your own client with maintainer tools (docs/TESTING.md, "Data built locally"). Never committed.
 CARDDB = 'data/carddb/37.0.0.254477/cards.json.gz'
-FX_CENSUS = 'data/fx/empty-playeffect-37.0.0.254477.tsv'
+FX_CENSUS = 'data/fx/empty-playeffect-37.2.0.258741.tsv'
 
 
 def client_input(path):
+    if path == FX_CENSUS:
+        fx = os.getenv('SOLOSTONE_TEST_FX_CLIENT_BUILD')
+        name, build = ('SOLOSTONE_TEST_FX_CLIENT_BUILD', fx) if fx else (
+            'SOLOSTONE_TEST_CLIENT_BUILD', os.getenv('SOLOSTONE_TEST_CLIENT_BUILD') or '37.2.0.258741')
+        if not all(part.isascii() and part.isdecimal() for part in build.split('.')) or len(build.split('.')) != 4:
+            raise ValueError(f'{name} must be a four-part numeric version')
+        return path.replace('37.2.0.258741', build)
     build = os.getenv('SOLOSTONE_TEST_CLIENT_BUILD') or '37.0.0.254477'
     if not all(part.isascii() and part.isdecimal() for part in build.split('.')) or len(build.split('.')) != 4:
         raise ValueError('SOLOSTONE_TEST_CLIENT_BUILD must be a four-part numeric version')
