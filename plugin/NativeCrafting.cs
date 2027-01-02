@@ -56,7 +56,7 @@ internal static class NativeCrafting
         Prefix(harmony, typeof(CollectionManager), "OnMassDisenchantResponse", nameof(MassCompleted));
         Prefix(harmony, typeof(MassDisenchant), "UpdateContents", nameof(PreviewMass));
         var price = NativeClientApi.CraftPriceMethod;
-        harmony.Patch(price, prefix: new HarmonyMethod(typeof(NativeCrafting), price.GetParameters().Length == 4 ? nameof(PriceWithVariant) : nameof(Price)));
+        harmony.Patch(price, prefix: new HarmonyMethod(typeof(NativeCrafting), nameof(Price)));
         harmony.Patch(NativeClientApi.CanCraftMethod, prefix: new HarmonyMethod(typeof(NativeCrafting), nameof(CanCraft)));
         Prefix(harmony, typeof(CraftingUI), "DoCreate", nameof(BeforeCreate), typeof(bool));
         Prefix(harmony, typeof(CraftingUI), "DoDisenchant", nameof(BeforeDisenchant));
@@ -69,7 +69,7 @@ internal static class NativeCrafting
             postfix: new HarmonyMethod(typeof(NativeCrafting), nameof(ShowTokenCraft)));
         Prefix(harmony, typeof(FixedRewardsMgr), "CanCraftCard", nameof(Permission));
         var craftEvent = NativeClientApi.CraftEventMethod;
-        harmony.Patch(craftEvent, prefix: new HarmonyMethod(typeof(NativeCrafting), craftEvent.GetParameters().Length == 4 ? nameof(CraftingEventWithVariant) : nameof(CraftingEvent)));
+        harmony.Patch(craftEvent, prefix: new HarmonyMethod(typeof(NativeCrafting), nameof(CraftingEvent)));
         Prefix(harmony, typeof(CollectionManager), "RequestDeckContentsForDecksWithoutContentsLoaded", nameof(DeckContentsReady));
         Prefix(harmony, typeof(CollectionDeck), "SendChanges", nameof(PreserveRecipe));
         // These transports otherwise run as side effects of options, warnings and reconciliation.
@@ -152,13 +152,10 @@ internal static class NativeCrafting
                 || (CraftingManager.Get()?.GetPendingClientTransaction()?.CardID == cardId
                     && CraftingManager.Get().GetPendingClientTransaction().GoldenUpgradeFromNormalCount > 0)));
 
-    private static bool PriceWithVariant(string __0, TAG_PREMIUM __1, ref CardValueDbfRecord __3, ref NetCache.CardValue __result) =>
-        Price(__0, __1, ref __3, ref __result);
-
-    private static bool Price(string __0, TAG_PREMIUM __1, ref CardValueDbfRecord __2, ref NetCache.CardValue __result)
+    private static bool Price(string __0, TAG_PREMIUM __1, ref CardValueDbfRecord __3, ref NetCache.CardValue __result)
     {
         if (!Enabled) return true;
-        __2 = null;
+        __3 = null;
         bool priced = LocalCrafting.TryGetPrice(__0, (int)__1, out int buy, out int sell);
         // A held craft token pays for a Normal craft (#74): native shows, checks and overlays a 0 cost. The value is the
         // same for the whole card view (tokens change only on commit), so the in-view Undo refunds the same 0 and the
@@ -532,13 +529,10 @@ internal static class NativeCrafting
         return false;
     }
 
-    private static bool CraftingEventWithVariant(string __0, TAG_PREMIUM __1, ref bool __3, ref bool __result) =>
-        CraftingEvent(__0, __1, ref __3, ref __result);
-
-    private static bool CraftingEvent(string __0, TAG_PREMIUM __1, ref bool __2, ref bool __result)
+    private static bool CraftingEvent(string __0, TAG_PREMIUM __1, ref bool __3, ref bool __result)
     {
         if (!Enabled) return true;
-        __2 = false;
+        __3 = false;
         __result = PresentationEligible(__0, __1);
         return false;
     }

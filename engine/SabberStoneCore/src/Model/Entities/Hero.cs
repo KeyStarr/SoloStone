@@ -262,6 +262,27 @@ namespace SabberStoneCore.Model.Entities
             AddWeapon(weapon);
         }
 
+        internal bool RescuedFromDamageWound => NativeTags.ContainsKey(Actions.HealingRules.DamageWound) && base.ToBeDestroyed && Health > 0;
+        internal bool HasDamageOnlyLethalWound => NativeTags.ContainsKey(Actions.HealingRules.DamageWound) && base.ToBeDestroyed;
+
+        internal void SettleDamageWound()
+        {
+            bool rescued = RescuedFromDamageWound;
+            NativeTags.Remove(Actions.HealingRules.DamageWound);
+            if (rescued) base.ToBeDestroyed = false;
+        }
+
+        public override bool ToBeDestroyed
+        {
+            get => base.ToBeDestroyed && !RescuedFromDamageWound;
+            set
+            {
+                NativeTags.Remove(Actions.HealingRules.DamageWound);
+                if (value == base.ToBeDestroyed) return;
+                base.ToBeDestroyed = value;
+            }
+        }
+
 		public override IPlayable Clone(in Controller controller)
 		{
 			return new Hero(in controller, this);

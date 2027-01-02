@@ -149,7 +149,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
 				for (int i = 0; i < 2 && !c.DeckZone.IsEmpty; i++)
 					c.GraveyardZone.Add(c.DeckZone.Remove(c.DeckZone.TopCard));
 			});
-			cards.Add("ULDA_030", new CardDef(new Power { PowerTask = sandTrap, TopdeckTask = sandTrap }));
+			cards.Add("ULDA_030", new CardDef(new Power { PowerTask = sandTrap, TopdeckTask = ComplexTask.DrawAfter(sandTrap) }));
 
 			// ---------------------------------------------------------------- 09 Demolisher 3V-11
 			// [ULDA_BOSS_09p] Armor Repairs (2) — Gain 2 Armor. If you have less than 10 Armor, gain 4 Armor instead.

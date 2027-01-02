@@ -138,7 +138,7 @@ namespace SabberStoneCore.Model.Entities
 			public void AddCostEnchantment(EffectOperator @operator, int value)
 			{
                 if (_cachedValue == int.MaxValue || _cachedValue == int.MinValue) _toBeUpdated = true;
-                if (_costEffects.Exists(e => e.Operator == EffectOperator.SUB_TO_ONE)) QueueUpdate();
+                if (_adaptiveCostEffect != null || _costEffects.Exists(e => e.Operator == EffectOperator.SUB_TO_ONE)) QueueUpdate();
                 if (TransformBaseCost.HasValue)
                     TransformBaseCost = @operator switch
                     {
@@ -324,7 +324,13 @@ namespace SabberStoneCore.Model.Entities
             if (persistent && CostRules.HasManaNumbers(this))
                 CostRules.Manager(this).AddCostEnchantment(EffectOperator.SET, value);
             if (Card.Shatter != null) _costManager?.QueueUpdate();
-            if (_history) Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Id, GameTag.COST, Cost));
+            if (_history)
+            {
+                int cost = Cost;
+                Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(Id, GameTag.COST, cost));
+                if (OngoingEffect is AdaptiveCostEffect adaptive)
+                    adaptive.RecordPublishedCost(cost);
+            }
         }
 
         internal void RebaseTransformedCost(int printedCost)

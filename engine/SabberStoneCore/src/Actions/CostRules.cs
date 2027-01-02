@@ -95,7 +95,11 @@ namespace SabberStoneCore.Actions
                 int cost = target.Cost;
                 var kind = PaymentKind(target);
                 if (old.Cost != cost)
+                {
                     target.Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(target.Id, GameTag.COST, cost));
+                    if (target.OngoingEffect is AdaptiveCostEffect adaptive)
+                        adaptive.RecordPublishedCost(cost);
+                }
                 if (old.Kind != kind)
                     target.Game.PowerHistory.Add(PowerHistoryBuilder.TagChange(target.Id, GameTag.CARD_ALTERNATE_COST, (int)kind));
             }
@@ -156,11 +160,43 @@ namespace SabberStoneCore.Actions
             Publish(before);
         }
 
-        internal static void RefreshHandAuras(Game game)
+        public static int PlayedCost(IPlayable card) =>
+            card == null ? 0 : card.NativeTags.TryGetValue(GameTag.TAG_LAST_KNOWN_COST_IN_HAND, out int paid) ? paid : card.Cost;
+
+        internal static (AdaptiveCostEffect Aura, int Cost, int Version)[] CaptureAdaptive(Game game)
+        {
+            if (!game.History || game.Auras == null) return null;
+            List<(AdaptiveCostEffect, int, int)> captured = null;
+            for (int i = 0; i < game.Auras.Count; i++)
+            {
+                if (game.Auras[i] is AdaptiveCostEffect adaptive && adaptive.Owner is Playable owner
+                    && owner.Zone?.Type == Zone.HAND && !(owner is Unknown))
+                {
+                    captured ??= new List<(AdaptiveCostEffect, int, int)>();
+                    captured.Add((adaptive, owner.Cost, adaptive.PublishVersion));
+                }
+            }
+            return captured?.ToArray();
+        }
+
+        internal static void RefreshHandAuras(Game game, bool includeAdaptive = true,
+            (AdaptiveCostEffect Aura, int Cost, int Version)[] capturedAdaptive = null)
         {
             if (game.Auras == null) return;
-            foreach (var aura in game.Auras.Where(a => a is ConditionalHeroPowerCostAura || a is HandAdjacencyCostAura).ToArray())
-                aura.Update();
+            foreach (var aura in game.Auras.Where(a => a is ConditionalHeroPowerCostAura || a is HandAdjacencyCostAura || (includeAdaptive && a is AdaptiveCostEffect)).ToArray())
+            {
+                if (aura is AdaptiveCostEffect adaptive)
+                {
+                    int? before = null;
+                    int version = 0;
+                    if (capturedAdaptive != null)
+                        for (int i = 0; i < capturedAdaptive.Length; i++)
+                            if (ReferenceEquals(capturedAdaptive[i].Aura, adaptive))
+                            { before = capturedAdaptive[i].Cost; version = capturedAdaptive[i].Version; break; }
+                    adaptive.RefreshIfChanged(before, version);
+                }
+                else aura.Update();
+            }
         }
 
         private static readonly Dictionary<int, Action<Game, Controller, Weapon, Spell, int>> WeaponSpellManaListeners =

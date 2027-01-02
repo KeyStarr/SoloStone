@@ -176,7 +176,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 		internal static List<Minion> SummonCompanions(Controller c, IEntity source, int random = 1)
 		{
 			Game g = c.Game;
-			var companions = new[] { "NEW1_034", "NEW1_033", "NEW1_032" }.Select(TryCard).Where(x => x != null).ToList();
+			var companions = CompanionRules.Roster(c).Select(TryCard).Where(x => x != null).ToList();
 			var summoned = new List<Minion>();
 			foreach (Card card in companions.OrderBy(_ => g.Random.Next()).Take(random).ToList())
 			{
@@ -185,6 +185,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.DalaranHeist
 				Generic.SummonBlock.Invoke(g, m, -1, source);
 				if (m.Zone?.Type == Zone.PLAY) summoned.Add(m);
 			}
+			CompanionRules.SummonExtras(c, source);
 			return summoned;
 		}
 
