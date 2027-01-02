@@ -289,7 +289,7 @@ namespace SoloStone
             }
         }
 
-        public static void StartUninstaller(string path, bool deleteSaves, Action<ProcessStartInfo> start, Action<string> log = null) {
+        public static void StartUninstaller(string path, bool deleteSaves, Action<ProcessStartInfo> start, Action<string> log = null, bool keepClient = false) {
             if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException("The SoloStone uninstaller could not be found. Uninstall SoloStone from Windows Settings.");
             Safety.NoLinks(path);
             if (!File.Exists(path)) {
@@ -298,7 +298,7 @@ namespace SoloStone
             }
             ConfigRepair.RequireSingleLink(path);
             try {
-                start(new ProcessStartInfo(path, "/SILENT" + (deleteSaves ? " /DELETESAVES=1" : "")) { UseShellExecute = true });
+                start(new ProcessStartInfo(path, "/SILENT" + (deleteSaves ? " /DELETESAVES=1" : "") + (keepClient ? " /KEEPCLIENT=1" : "")) { UseShellExecute = true });
             }
             catch (Win32Exception e) when (e.NativeErrorCode == 1223) {
                 throw new InvalidOperationException("Uninstall was cancelled.", e);

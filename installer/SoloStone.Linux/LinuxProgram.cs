@@ -48,7 +48,7 @@ Commands:
   restore-backup --id <id> Restore a save backup.
   restore-saves (--file <file> | --id <id>)
                            Restore a portable backup .zip, a profile .xml, or a backup by ID.
-  uninstall [--delete-saves]
+  uninstall [--delete-saves] [--keep-client]
 
 Options:
   --prefix <folder>  The Wine/Proton compat prefix (setup only; default ~/.local/share/SoloStone/prefix or ~/Games/SoloStone/compat for --steam-deck).
@@ -85,7 +85,7 @@ Steam Deck examples:
             string command="play", source=null, prefixPath=null, wine=null, backupId=null, file=null, outPath=null, fromDir=null, savesZip=null, protonArg=null, steamDir=null;
             string host=null, user=null, password=null, keyPath=null, keyPassphrase=null;
             int? port=null;
-            bool json=false, acceptWarning=false, deleteSaves=false, desktop=false, steamDeck=false;
+            bool json=false, acceptWarning=false, deleteSaves=false, keepClient=false, desktop=false, steamDeck=false;
             bool updateOnly=false, fullInstall=false, includeSaves=false, trustHostKey=false;
             Action<string> progress=line=>Console.WriteLine(LinuxMessages.Adapt(line));
             try {
@@ -117,6 +117,7 @@ Steam Deck examples:
                     case "--json": json=true; break;
                     case "--accept-warning": acceptWarning=true; break;
                     case "--delete-saves": deleteSaves=true; break;
+                    case "--keep-client": keepClient=true; break;
                     case "--desktop": desktop=true; break;
                     case "--steam-deck": steamDeck=true; break;
                     case "--update-only": updateOnly=true; break;
@@ -144,12 +145,13 @@ Steam Deck examples:
                 if((host!=null || port!=null || user!=null || password!=null || keyPath!=null || keyPassphrase!=null || trustHostKey) && command!="deploy-deck") throw new InvalidOperationException("--host, --port, --user, --password, --key, --key-passphrase and --trust-host-key are only valid with deploy-deck.");
                 if(command=="restore-saves" && (file==null)==(backupId==null)) throw new InvalidOperationException("Use restore-saves --file <file> or --id <backup id>, not both.");
                 if(desktop && command!="play") throw new InvalidOperationException("--desktop is only valid with play.");
+                if((deleteSaves || keepClient) && command!="uninstall") throw new InvalidOperationException("--delete-saves and --keep-client are only valid with uninstall.");
                 bool steamLaunched=command=="play" && !desktop && !json && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SteamGameId"));
                 bool uiDesktop=desktop || steamLaunched;
                 if(uiDesktop) { var log=Desktop.OpenLog(); progress=line=>log(LinuxMessages.Adapt(line)); }
                 if(command=="play" && !uiDesktop && !json) Console.Error.WriteLine(Texts.FreeNoticeWithUrl);
                 var deckOpts=new DeckCliOptions { Host=host, Port=port, User=user, Password=password, KeyPath=keyPath, KeyPassphrase=keyPassphrase, UpdateOnly=updateOnly, FullInstall=fullInstall, IncludeSaves=includeSaves, TrustHostKey=trustHostKey, AcceptWarning=acceptWarning };
-                return Run(command,source,prefixPath,wine,backupId,file,outPath,fromDir,savesZip,protonArg,steamDir,steamDeck,json,acceptWarning,deleteSaves,progress,uiDesktop,updateHost,deckOpts);
+                return Run(command,source,prefixPath,wine,backupId,file,outPath,fromDir,savesZip,protonArg,steamDir,steamDeck,json,acceptWarning,deleteSaves,keepClient,progress,uiDesktop,updateHost,deckOpts);
             } catch(Exception e) {
                 string message=command=="deploy-deck"
                     ? LinuxMessages.Adapt(SteamDeckSshClient.FriendlyError(e,host??"steamdeck.local"))
@@ -169,7 +171,7 @@ Steam Deck examples:
 
         static string Icon => Path.Combine(AppContext.BaseDirectory,"solostone.png");
 
-        static int Run(string command,string source,string prefixPath,string wine,string backupId,string file,string outPath,string fromDir,string savesZip,string protonArg,string steamDir,bool steamDeck,bool json,bool acceptWarning,bool deleteSaves,Action<string> progress,bool desktop,Func<WinePrefix,IUpdateHost> updateHost,DeckCliOptions deckOpts) {
+        static int Run(string command,string source,string prefixPath,string wine,string backupId,string file,string outPath,string fromDir,string savesZip,string protonArg,string steamDir,bool steamDeck,bool json,bool acceptWarning,bool deleteSaves,bool keepClient,Action<string> progress,bool desktop,Func<WinePrefix,IUpdateHost> updateHost,DeckCliOptions deckOpts) {
             if(command=="desktop-entry") { DesktopEntry.Write(Environment.ProcessPath,Icon); progress("Added SoloStone to your applications menu: "+DesktopEntry.FilePath); return 0; }
             if(command=="steam-shortcut") {
                 try { DesktopEntry.Write(Environment.ProcessPath,Icon); }
@@ -254,7 +256,8 @@ Steam Deck examples:
                 }
                 if(command=="setup") {
                     LinuxHost.RequireIdle(prefix,allowStaleProtonServer:true);
-                    if(source==null) {
+                    bool reusingKept=KeptClient.HasMarker(Installer.DefaultClient(root));
+                    if(source==null && !reusingKept) {
                         string[] found=LinuxHost.FindClients();
                         if(found.Length!=1) throw new InvalidOperationException(found.Length==0
                             ? "No Hearthstone folder was found. Pass it with --source <folder> (the folder that holds Hearthstone.exe)."
@@ -263,7 +266,7 @@ Steam Deck examples:
                     }
                     // Saved before the first write, so recover and uninstall can find a copy this setup leaves half done.
                     config.Save();
-                    progress("Preparing your offline copy of "+source+"…");
+                    progress(reusingKept?"Verifying your kept offline copy…":"Preparing your offline copy of "+source+"…");
                     string last=null;
                     Installer.Setup(new SetupOptions { Source=source, Root=root, Bundle=bundle, SaveRoot=prefix.SaveRoot, Registered=LinuxHost.Registered,
                         Check=facts=>ClientGate.Evaluate(facts,TestedClient.Compiled(),new ManifestStore(root,UpdateConfig.Compiled()).Current(),new NoBindingManifest(),LinuxHost.IdleFailures(prefix)),
@@ -294,16 +297,18 @@ Steam Deck examples:
                 if(command=="uninstall") {
                     if(engine.RestorePending) engine.FinishRestore();
                     else LinuxHost.RequireIdle(prefix);
+                    string keptPath=null;
                     if(File.Exists(Path.Combine(root,"install.json"))) {
+                        if(keepClient) keptPath=InstallRecord.Load(root).Client;
                         // The prefix's registry holds the copy's settings; deleting the prefix removes them. LocalLow is a folder like any other.
-                        Installer.Uninstall(root,LinuxHost.Registered,prefix.LocalData,null,prefix.LocalLow);
+                        Installer.Uninstall(root,LinuxHost.Registered,prefix.LocalData,null,prefix.LocalLow,keepClient);
                     }
                     else if(File.Exists(Path.Combine(root,"install.pending.json"))) {
                         Installer.RemovePartial(root,LinuxHost.Registered);
                     }
                     if(deleteSaves) Installer.DeleteSaves(root,prefix.SaveRoot);
                     DesktopEntry.Remove();
-                    progress("Copied client removed. "+(deleteSaves?"Saves removed.":"Saves kept in "+prefix.SaveRoot+".")+" The "+(prefix.Proton!=null?"Proton":"Wine")+" prefix stays in "+prefix.Path+".");
+                    progress((keptPath!=null?"SoloStone removed. Copied Hearthstone folder kept in "+keptPath+". ":"Copied client removed. ")+(deleteSaves?"Saves removed.":"Saves kept in "+prefix.SaveRoot+".")+" The "+(prefix.Proton!=null?"Proton":"Wine")+" prefix stays in "+prefix.Path+".");
                     return 0;
                 }
                 if(engine.Resume()==ResumeOutcome.HandedOff) { progress(Messages.UpdateFinishing); return 0; }

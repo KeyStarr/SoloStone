@@ -22,14 +22,14 @@ namespace SoloStone
         internal const string FreeNoticeWithUrl = FreeNoticePrefix + ProjectUrl + FreeNoticeSuffix;
         public const string FolderTitle = "Your Hearthstone folder";
         public const string FolderHint = "Not sure where it is? In Battle.net, open Hearthstone, click the gear next to Play, then Show in Explorer.";
-        public const string FolderHelp = "Choose the folder where Hearthstone is installed. SoloStone only reads it.";
+        public const string FolderHelp = "Choose the folder where Hearthstone is installed (SoloStone only reads it), or choose a kept SoloStone copy to reuse it.";
         public const string FolderBrowse = "Browse…";
         public const string Recheck = "Check again";
         public const string FolderNone = "No Hearthstone folder was found. Choose it with Browse.";
         public const string FolderChecking = "Checking this folder…";
         public const string AcceptWarning = "I understand. Continue with this client anyway.";
         public const string CopyTitle = "Where to put the offline copy";
-        public const string CopyHelp = "The copy takes a lot of space. It must be a new or empty folder, outside your Hearthstone folder.";
+        public const string CopyHelp = "The copy takes a lot of space. Choose a new or empty folder outside your Hearthstone folder, or a kept SoloStone copy to reuse it.";
         public const string ReviewTitle = "What will happen";
         public const string ReviewUpdates = "Check for updates when SoloStone starts";
         public const string ReviewUpdatesOff = "Updates are not set up in this build, so there is nothing to check.";
@@ -113,14 +113,17 @@ namespace SoloStone
         public const string UninstallAsk = "Remove SoloStone and its copy of Hearthstone? Your own Hearthstone is not touched. Saves are kept unless you choose to delete them.";
         // SoloStone records only the files it must check, not all 12 GB, so it can't tell what a player added to the copy.
         public static string UninstallAskFor(string client) => UninstallAsk + (string.IsNullOrEmpty(client) ? "" : " Everything in " + client + " is deleted, including anything you added there. Move your own files out first.");
+        public const string UninstallKeepClient = "Keep the copied Hearthstone folder so setup can reuse it later.";
+        public static string UninstallKeepClientAskFor(string client) => "Remove SoloStone, keeping the Hearthstone copy" + (string.IsNullOrEmpty(client) ? "" : " in " + client) + "? SoloStone's mod files and firewall rules are removed so setup can reuse it without copying Hearthstone again. Your own Hearthstone is not touched. Saves are kept unless you choose to delete them.";
         public const string UninstallSaves = "Also delete my saves. This cannot be undone.";
         public const string UninstallGo = "Uninstall";
         public const string UninstallKeep = "Keep SoloStone";
         public const string NotInstalled = "SoloStone is not set up yet.";
 
-        public static string ReviewBody(string source, string target, bool updatesConfigured) =>
-            "• Copy and check Hearthstone from " + source + " to " + target + ".\r\n"
-            + "• Add offline files and give the copy separate Windows settings.\r\n"
+        public static string ReviewBody(string source, string target, bool updatesConfigured, bool reusingKeptCopy = false) =>
+            (reusingKeptCopy
+                ? "• Verify and reuse the kept Hearthstone copy in " + target + " (no full copy needed).\r\n• Add offline files and verify separate Windows settings.\r\n"
+                : "• Copy and check Hearthstone from " + source + " to " + target + ".\r\n• Add offline files and give the copy separate Windows settings.\r\n")
             + (updatesConfigured ? "• If enabled, check GitHub for signed updates at launch. GitHub sees your internet address; SoloStone sends nothing else about you.\r\n" : "")
             + "Your Hearthstone folder, Battle.net and account stay unchanged. Your saves are kept when you uninstall.";
         public static string TestedLine(string tested) => "Latest client we tested with: " + (string.IsNullOrEmpty(tested) ? "unknown" : tested);
@@ -128,6 +131,13 @@ namespace SoloStone
         public static string SoloStoneLine(string release) => "SoloStone: " + (string.IsNullOrEmpty(release) ? "unknown" : release + (SemVer.IsPrerelease(release) ? " (" + PlaytestBadge + ")" : ""));
         public static string SpaceLine(long required, long free) =>
             "About " + Gb(required) + " needed. " + Gb(Math.Max(0, free)) + " available on that drive.";
+        public static string KeptCopySpaceLine(string version, long required, long free, string sourceVersion = null) =>
+            "Kept Hearthstone copy found" + (string.IsNullOrEmpty(version) ? "" : " (" + version + ")")
+            + ". Setup will verify and reuse it without copying Hearthstone again. "
+            + SpaceLine(required, free)
+            + (!string.IsNullOrEmpty(sourceVersion) && !string.IsNullOrEmpty(version) && !string.Equals(sourceVersion, version, StringComparison.OrdinalIgnoreCase)
+                ? " Your selected Hearthstone folder is " + sourceVersion + "; choose another empty folder to copy it instead, or update the copy from the launcher later."
+                : "");
         static string Gb(long bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GB";
         public static string Version(string version, string build) => string.IsNullOrEmpty(version) || string.IsNullOrEmpty(build) ? version : (build.IndexOf('.') >= 0 ? build : version + "." + build);
         public static VerdictTone VerdictColor(VerdictKind? kind) => kind == VerdictKind.Block ? VerdictTone.Block : kind == VerdictKind.Warning ? VerdictTone.Warning : VerdictTone.Neutral;

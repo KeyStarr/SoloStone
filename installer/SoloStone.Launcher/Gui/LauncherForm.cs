@@ -36,6 +36,7 @@ namespace SoloStone
         readonly FlowLayoutPanel upgradeButtons = new FlowLayoutPanel { Name = "upgrade.buttons", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
         readonly Button upgradeGo = Ui.Button("upgrade.go", Texts.UpgradeClientGo), upgradeCancel = Ui.Button("upgrade.cancel", Texts.Cancel);
         readonly WrapText uninstallText = new WrapText("uninstall.text") { Visible = false };
+        readonly CheckBox keepClient = Ui.Check("uninstall.keep-client", Texts.UninstallKeepClient);
         readonly CheckBox deleteSaves = Ui.Check("uninstall.delete-saves", Texts.UninstallSaves);
         readonly FlowLayoutPanel uninstallButtons = new FlowLayoutPanel { Name = "uninstall.buttons", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true };
         readonly Button uninstallGo = Ui.Button("uninstall.go", Texts.UninstallGo), uninstallKeep = Ui.Button("uninstall.keep", Texts.UninstallKeep);
@@ -50,9 +51,10 @@ namespace SoloStone
         readonly System.Windows.Forms.Timer retryTimer = new System.Windows.Forms.Timer { Interval = 2000 };
         readonly CancellationTokenSource skipUpdate = new CancellationTokenSource();
         CancellationTokenSource applying, upgrading;
-        bool updating, confirmingUninstall, retrying, wasOfferingBackup;
+        bool updating, confirmingUninstall, retrying, wasOfferingBackup, wasConfirmingUninstall;
         internal string UninstallerPath;
         internal bool DeleteSavesChosen;
+        internal bool KeepClientChosen;
         internal int ExitCode => model.ExitCode;
 
         internal LauncherForm(WindowsLauncherOps ops, bool warningPreAccepted) {
@@ -104,7 +106,7 @@ namespace SoloStone
             ClientSizeChanged += (s, e) => freeNotice.MaximumSize = new Size(ClientSize.Width, 0);
             footer.FlowDirection = FlowDirection.LeftToRight; footer.Padding = new Padding(16, 10, 16, 10);
             var footerDivider = new Panel { Name = "launcher.footer-divider", Dock = DockStyle.Bottom, Height = 1, BackColor = SystemColors.ControlLight };
-            stack.Controls.AddRange(new Control[] { headline, tested, yours, release, detail, accept, play, update, bar, updateButtons, updateTools, notice, restore, protection, changeProtection, upgradeRow, upgradeStatus, upgradeAccept, upgradeButtons, uninstall, uninstallText, deleteSaves, uninstallButtons, fanNotice });
+            stack.Controls.AddRange(new Control[] { headline, tested, yours, release, detail, accept, play, update, bar, updateButtons, updateTools, notice, restore, protection, changeProtection, upgradeRow, upgradeStatus, upgradeAccept, upgradeButtons, uninstall, uninstallText, keepClient, deleteSaves, uninstallButtons, fanNotice });
             foreach (var button in new[] { backupSaves, restoreSaves, exportLogs, upgradeClient, steamDeck, returnToStable, rollback, deleteClientBackup, firewall }) footer.Controls.Add(button);
             stack.Dock = DockStyle.Fill; Controls.Add(stack); Controls.Add(footerDivider); Controls.Add(footer); Controls.Add(freeNotice); Controls.Add(header);
             AcceptButton = play;
@@ -256,7 +258,8 @@ namespace SoloStone
             firewall.Click += (s, e) => { if (model.CanFixFirewall) { model.Busy("Windows will ask for permission…"); Render(); Background(() => runner.RepairFirewall()); } };
             switchBox.CheckedChanged += (s, e) => { if (!updating && model.CanSwitch) { bool on = switchBox.Checked; Background(() => runner.SetUpdates(on)); } };
             uninstall.Click += (s, e) => { if (model.CanUninstall) { confirmingUninstall = true; Render(); } };
-            uninstallKeep.Click += (s, e) => { confirmingUninstall = false; deleteSaves.Checked = false; Render(); };
+            keepClient.CheckedChanged += (s, e) => { if (!updating) Render(); };
+            uninstallKeep.Click += (s, e) => { confirmingUninstall = false; keepClient.Checked = false; deleteSaves.Checked = false; Render(); };
             uninstallGo.Click += (s, e) => Uninstall();
         }
         void RestoreAndContinueSelectedBackup(string id, bool returnStable) {
@@ -293,15 +296,15 @@ namespace SoloStone
         }
         void Uninstall() {
             if (!confirmingUninstall || !model.CanUninstall) return;
-            bool saves = deleteSaves.Checked;
+            bool saves = deleteSaves.Checked, keep = keepClient.Checked;
             model.Busy("Removing SoloStone…"); confirmingUninstall = false; Render();
             Background(() => {
                 string failure = null, path = null;
-                try { path = ops.Uninstall(saves, message => Ui.Post(this, () => { model.Info(message); Render(); })); }
+                try { path = ops.Uninstall(saves, keep, message => Ui.Post(this, () => { model.Info(message); Render(); })); }
                 catch (Exception e) when (Messages.Expected(e)) { failure = Messages.Friendly(e); }
                 Ui.Post(this, () => {
                     if (failure != null) { model.Failure(failure); Render(); return; }
-                    UninstallerPath = path; DeleteSavesChosen = saves;
+                    UninstallerPath = path; DeleteSavesChosen = saves; KeepClientChosen = keep;
                     model.Info(path == null ? "SoloStone was removed." : "Opening the SoloStone uninstaller…");
                     model.Ready(); Close();
                 });
@@ -353,7 +356,8 @@ namespace SoloStone
                 upgradeGo.Enabled = model.CanRunClientUpgrade; upgradeRecheck.Enabled = showUpgrade && model.Idle && !model.UpgradeChecking; upgradeCancel.Enabled = showUpgrade && model.Idle;
                 updateTools.Visible = installed && !showUpgrade && model.Report.UpdatesConfigured;
                 switchBox.Visible = installed && !showUpgrade && model.Report.UpdatesConfigured; switchBox.Enabled = model.CanSwitch; switchBox.Checked = model.UpdatesOn;
-                uninstallText.Visible = confirmingUninstall; uninstallText.SetText(Texts.UninstallAskFor(model.Report?.ClientPath));
+                uninstallText.Visible = confirmingUninstall; uninstallText.SetText(keepClient.Checked ? Texts.UninstallKeepClientAskFor(model.Report?.ClientPath) : Texts.UninstallAskFor(model.Report?.ClientPath));
+                keepClient.Visible = confirmingUninstall;
                 deleteSaves.Visible = confirmingUninstall; uninstallButtons.Visible = confirmingUninstall;
                 bool free = !confirmingUninstall && !showUpgrade;
                 play.Enabled = model.CanPlay && free; rollback.Text = model.RollbackButtonText; rollback.Visible = model.CanRollback || (installed && (!string.IsNullOrEmpty(model.Report.PreviousVersion) || model.Report.ClientBackupRestorable)); rollback.Enabled = model.CanRollback && free;
@@ -379,7 +383,9 @@ namespace SoloStone
             bool showRestore = model.OffersBackup;
             stack.PerformLayout();
             if (showRestore && !wasOfferingBackup) stack.ScrollControlIntoView(restore);
+            if (confirmingUninstall && !wasConfirmingUninstall) stack.ScrollControlIntoView(uninstallButtons);
             wasOfferingBackup = showRestore;
+            wasConfirmingUninstall = confirmingUninstall;
         }
         protected override void Dispose(bool disposing) {
             if (disposing) { skipUpdate.Dispose(); applying?.Dispose(); upgrading?.Dispose(); }
