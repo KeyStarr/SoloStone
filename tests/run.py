@@ -7,6 +7,7 @@
     python3 tests/run.py --no-build --artifacts DIR   run again without building (needs the DIR of an earlier run)
     python3 tests/run.py --client DIR         also run the suites that need your own Hearthstone client
     python3 tests/run.py --ci                 what GitHub runs: only the suites that need no client, and a skip fails
+    python3 tests/run.py --no-queue           bypass the local cross-worktree test queue (or SOLOSTONE_NO_TEST_QUEUE=1)
 
 Needs the .NET SDK that global.json names (put it on PATH, or set DOTNET, or pass --dotnet).
 
@@ -32,6 +33,7 @@ skipped, 2 the tool could not start (no SDK, unknown suite, bad --client folder,
 """
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import importlib.util
 import os
 from pathlib import Path
 import re
@@ -167,7 +169,7 @@ SUITES = [
     Suite('launcher', 'dotnet', 'the launcher and installer logic (some checks skip without a Hearthstone client)',
           'installer/SoloStone.Launcher.Tests/SoloStone.Launcher.Tests.csproj', artifacts='launcher', needs_engine=True,
           release_launcher=True, prebuild=['installer/SoloStone.Linux/SoloStone.Linux.csproj']),
-    Suite('run-tool', 'python', 'this runner: --client never loses the copy already in references/game', folder='tests/run-tool'),
+    Suite('run-tool', 'python', 'this runner: --client safety, sharding, parallel prebuild, transport delegation and local test queue', folder='tests/run-tool'),
     Suite('facts-drift', 'python', 'the card drift file (facts/drift/) is well formed and agrees with the card file', folder='tests/facts-drift'),
     Suite('installer-python', 'python', 'the installer build tools (stage and loader checks; not on Windows)', folder='installer',
           unix_only=True),
@@ -329,6 +331,9 @@ class Runner:
         self.engine_built = None  # None not tried, else True or False
         self._build_lock = threading.Lock()
         self._built = {}
+        self._proc_lock = threading.Lock()
+        self._active_procs = set()
+        self._cancelled = threading.Event()
         self.env = dict(os.environ, SOLOSTONE_ROOT=str(ROOT), DOTNET_CLI_TELEMETRY_OPTOUT='1', DOTNET_NOLOGO='1', DOTNET_SKIP_FIRST_TIME_EXPERIENCE='1',
                         PYTHONDONTWRITEBYTECODE='1', SOLOSTONE_PYTHON=sys.executable)
 
@@ -341,22 +346,98 @@ class Runner:
     def hssim_dll(self):
         return self.shared() / 'bin' / 'HsSim' / 'release' / 'HsSim.dll'
 
+    def cancel(self):
+        """Stop new steps from starting and terminate/reap any active child subprocesses."""
+        self._cancelled.set()
+        with self._proc_lock:
+            procs = list(self._active_procs)
+        for proc in procs:
+            if proc.poll() is None:
+                try:
+                    proc.terminate()
+                except OSError:
+                    pass
+        deadline = time.monotonic() + 2.0
+        for proc in procs:
+            remaining = max(0.0, deadline - time.monotonic())
+            try:
+                proc.wait(timeout=remaining)
+            except subprocess.TimeoutExpired:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+                try:
+                    proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
+                    pass
+
+    @staticmethod
+    def _terminate_and_reap(proc):
+        if proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2.0)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    proc.kill()
+                    proc.wait(timeout=2.0)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+
     def step(self, log, command, label, env=None, *, pass_fds=()):
         """Run one command from the repository root, appending its output to `log`. Returns True on exit 0."""
+        if self._cancelled.is_set():
+            return False
+        defer_signals = _load_local_queue().defer_signals
         with open(log, 'ab') as handle:
             handle.write(f'$ {" ".join(str(part) for part in command)}\n'.encode())
             handle.flush()
-            if self.verbose:
-                result = subprocess.run([str(part) for part in command], cwd=ROOT, env=env or self.env, stdout=subprocess.PIPE,
-                                        stderr=subprocess.STDOUT, pass_fds=pass_fds)
-                handle.write(result.stdout)
-                sys.stdout.buffer.write(result.stdout)
-                sys.stdout.flush()
-            else:
-                result = subprocess.run([str(part) for part in command], cwd=ROOT, env=env or self.env, stdout=handle,
-                                        stderr=subprocess.STDOUT, pass_fds=pass_fds)
-            handle.write(f'[{label} exit {result.returncode}]\n'.encode())
-        return result.returncode == 0
+            stdout_target = subprocess.PIPE if self.verbose else handle
+            proc = None
+            cancelled_now = False
+            try:
+                with defer_signals():
+                    if self._cancelled.is_set():
+                        return False
+                    proc = subprocess.Popen(
+                        [str(part) for part in command],
+                        cwd=ROOT,
+                        env=env or self.env,
+                        stdout=stdout_target,
+                        stderr=subprocess.STDOUT,
+                        pass_fds=pass_fds,
+                    )
+                    with self._proc_lock:
+                        self._active_procs.add(proc)
+                        cancelled_now = self._cancelled.is_set()
+                if cancelled_now:
+                    with defer_signals():
+                        self._terminate_and_reap(proc)
+                    return False
+                if self.verbose:
+                    output, _ = proc.communicate()
+                    handle.write(output)
+                    sys.stdout.buffer.write(output)
+                    sys.stdout.flush()
+                else:
+                    proc.wait()
+            except BaseException:
+                if proc is not None:
+                    with defer_signals():
+                        self._terminate_and_reap(proc)
+                raise
+            finally:
+                if proc is not None:
+                    with self._proc_lock:
+                        self._active_procs.discard(proc)
+                    if proc.stdout is not None:
+                        try:
+                            proc.stdout.close()
+                        except OSError:
+                            pass
+            handle.write(f'[{label} exit {proc.returncode}]\n'.encode())
+        return proc.returncode == 0
 
     def _build_key(self, project, artifacts, props=()):
         return (project, str(Path(artifacts)), tuple(props))
@@ -446,6 +527,8 @@ class Runner:
     def run(self, suite):
         log = self.logs / (suite.name + '.log')
         log.write_bytes(b'')
+        if self._cancelled.is_set():
+            return False, 0.0, log
         started = time.monotonic()
         try:
             ok = getattr(self, 'run_' + suite.kind)(suite, log)
@@ -587,6 +670,19 @@ def select_shard(suites, index, total):
     return [suite for _, suite in sorted(buckets[index - 1], key=lambda item: item[0])]
 
 
+def _load_local_queue():
+    name = 'solostone_local_queue'
+    cached = sys.modules.get(name)
+    if cached is not None:
+        return cached
+    path = Path(__file__).resolve().with_name('local_queue.py')
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--list', action='store_true', help='list the suites and exit')
@@ -598,9 +694,20 @@ def parse(argv):
     parser.add_argument('--client', metavar='DIR', help='your Hearthstone folder (or its Managed folder): copy its libraries into '
                         'references/game so the client-tier suites can run')
     parser.add_argument('--ci', action='store_true', help='what GitHub runs: only the suites that need no client; any skip is a failure')
+    parser.add_argument('--no-queue', action='store_true', help='bypass the local cross-worktree test execution queue '
+                        '(or set SOLOSTONE_NO_TEST_QUEUE=1)')
     parser.add_argument('-j', '--jobs', type=int, default=1, metavar='N', help='run up to N suites in parallel (default: 1)')
     parser.add_argument('-v', '--verbose', action='store_true', help='show each suite output while it runs')
     return parser.parse_args(argv)
+
+
+def _format_suites_label(args, chosen):
+    if args.suite:
+        head = ', '.join(args.suite[:4])
+        return head + (f' (+{len(args.suite) - 4} more)' if len(args.suite) > 4 else '')
+    if args.shard:
+        return f'shard {args.shard} ({len(chosen)} suites)'
+    return f'all ({len(chosen)} suites)'
 
 
 def main(argv=None, *, strict_transport=None):
@@ -635,81 +742,111 @@ def main(argv=None, *, strict_transport=None):
     except Usage as error:
         print('run.py: ' + str(error), file=sys.stderr)
         return 2
-    if managed:
-        try:
-            collect_client(managed)
-        except (OSError, Usage) as error:
-            print(f'run.py: could not copy the client libraries: {error}', file=sys.stderr)
-            return 2
-        say(f'run.py: copied {len(CLIENT_FILES)} client libraries from {managed} to references/game')
-    temporary = None
     if args.artifacts:
-        artifacts = args.artifacts.resolve()
-        if args.no_build and not artifacts.is_dir():
-            print(f'run.py: {artifacts} does not exist', file=sys.stderr)
+        artifacts_target = args.artifacts.resolve()
+        if args.no_build and not artifacts_target.is_dir():
+            print(f'run.py: {artifacts_target} does not exist', file=sys.stderr)
             return 2
     else:
-        temporary = tempfile.mkdtemp(prefix='solostone-tests-')
-        artifacts = Path(temporary)
+        artifacts_target = None
+    queue_mod = _load_local_queue()
+    bypass_queue = args.ci or args.no_queue or queue_mod.env_disables_queue()
+    suites_label = _format_suites_label(args, chosen)
+    temporary = None
     results = [None] * len(chosen)
     try:
-        runner = Runner(dotnet, artifacts, not args.no_build, args.verbose, strict_transport=strict_transport)
-        say(f'run.py: {len(chosen)} suites, artifacts in {artifacts}')
-        skip_reasons = [suite.skip_reason() for suite in chosen]
-        runnable = [suite for suite, reason in zip(chosen, skip_reasons) if reason is None]
-        batched_ok, batched_count, batched_seconds = runner.batch_build(runnable)
-        if batched_count:
-            if batched_ok:
-                say(f'run.py: prebuilt {batched_count} projects ({batched_seconds:.0f}s)')
+        with queue_mod.LocalTestQueue(ROOT, suites_label=suites_label, bypass=bypass_queue):
+            if managed:
+                try:
+                    collect_client(managed)
+                except (OSError, Usage) as error:
+                    print(f'run.py: could not copy the client libraries: {error}', file=sys.stderr)
+                    return 2
+                say(f'run.py: copied {len(CLIENT_FILES)} client libraries from {managed} to references/game')
+            if artifacts_target is not None:
+                artifacts = artifacts_target
             else:
-                say(f'run.py: parallel prebuild failed ({batched_seconds:.0f}s); falling back to per-suite builds')
-        if args.jobs == 1:
-            for index, (suite, reason) in enumerate(zip(chosen, skip_reasons)):
-                say(f'--- {suite.name}')
-                if reason:
-                    results[index] = (suite.name, None, 0.0, None)
-                    say(f'SKIP {suite.name}: {reason}')
-                    continue
-                ok, seconds, log = runner.run(suite)
-                results[index] = (suite.name, ok, seconds, log)
-                say(f'{"PASS" if ok else "FAIL"} {suite.name} ({seconds:.0f}s)')
-                if not ok and not args.verbose:
-                    say(tail(log))
-        else:
-            pending = []
-            for index, (suite, reason) in enumerate(zip(chosen, skip_reasons)):
-                if reason:
-                    results[index] = (suite.name, None, 0.0, None)
-                    say(f'SKIP {suite.name}: {reason}')
+                temporary = tempfile.mkdtemp(prefix='solostone-tests-')
+                artifacts = Path(temporary)
+            runner = Runner(dotnet, artifacts, not args.no_build, args.verbose, strict_transport=strict_transport)
+            say(f'run.py: {len(chosen)} suites, artifacts in {artifacts}')
+            skip_reasons = [suite.skip_reason() for suite in chosen]
+            runnable = [suite for suite, reason in zip(chosen, skip_reasons) if reason is None]
+            batched_ok, batched_count, batched_seconds = runner.batch_build(runnable)
+            if batched_count:
+                if batched_ok:
+                    say(f'run.py: prebuilt {batched_count} projects ({batched_seconds:.0f}s)')
                 else:
-                    pending.append((index, suite))
-            # Start heavier suites first so long ones do not trail at the end of a parallel run.
-            pending.sort(key=lambda item: (-SHARD_WEIGHTS.get(item[1].name, 10), item[0]))
-            with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-                futures = {pool.submit(runner.run, suite): (index, suite) for index, suite in pending}
-                for future in as_completed(futures):
-                    index, suite = futures[future]
-                    ok, seconds, log = future.result()
+                    say(f'run.py: parallel prebuild failed ({batched_seconds:.0f}s); falling back to per-suite builds')
+            if args.jobs == 1:
+                for index, (suite, reason) in enumerate(zip(chosen, skip_reasons)):
+                    say(f'--- {suite.name}')
+                    if reason:
+                        results[index] = (suite.name, None, 0.0, None)
+                        say(f'SKIP {suite.name}: {reason}')
+                        continue
+                    ok, seconds, log = runner.run(suite)
                     results[index] = (suite.name, ok, seconds, log)
                     say(f'{"PASS" if ok else "FAIL"} {suite.name} ({seconds:.0f}s)')
                     if not ok and not args.verbose:
                         say(tail(log))
-        say()
-        width = max(len(name) for name, *_ in results)
-        for name, ok, seconds, log in results:
-            label = 'SKIP' if ok is None else 'PASS' if ok else 'FAIL'
-            say(f'{label}  {name.ljust(width)}  {seconds:6.1f}s' + (f'  log: {log}' if ok is False else ''))
-        failed = [name for name, ok, *_ in results if ok is False]
-        skipped = [name for name, ok, *_ in results if ok is None]
-        say()
-        say(f'{len(results) - len(failed) - len(skipped)} of {len(results)} suites passed, {len(skipped)} skipped'
-            + (f' ({", ".join(skipped)})' if skipped else '')
-            + (f'; failed: {", ".join(failed)}' if failed else ''))
-        if failed and temporary:
-            say('(logs are removed with the temporary folder; use --artifacts DIR to keep them)')
-        if skipped and args.ci:
-            say(f'run.py --ci: {len(skipped)} skipped, and in CI a skip is a failure: {", ".join(skipped)}')
-        return 1 if failed or (skipped and args.ci) else 0
+            else:
+                pending = []
+                for index, (suite, reason) in enumerate(zip(chosen, skip_reasons)):
+                    if reason:
+                        results[index] = (suite.name, None, 0.0, None)
+                        say(f'SKIP {suite.name}: {reason}')
+                    else:
+                        pending.append((index, suite))
+                # Start heavier suites first so long ones do not trail at the end of a parallel run.
+                pending.sort(key=lambda item: (-SHARD_WEIGHTS.get(item[1].name, 10), item[0]))
+                pool = ThreadPoolExecutor(max_workers=args.jobs)
+                interrupted = False
+                futures = {}
+                try:
+                    futures = {pool.submit(runner.run, suite): (index, suite) for index, suite in pending}
+                    for future in as_completed(futures):
+                        index, suite = futures[future]
+                        ok, seconds, log = future.result()
+                        results[index] = (suite.name, ok, seconds, log)
+                        say(f'{"PASS" if ok else "FAIL"} {suite.name} ({seconds:.0f}s)')
+                        if not ok and not args.verbose:
+                            say(tail(log))
+                except BaseException:
+                    interrupted = True
+                    for future in futures:
+                        future.cancel()
+                    runner.cancel()
+                    pool.shutdown(wait=True, cancel_futures=True)
+                    raise
+                finally:
+                    if not interrupted:
+                        pool.shutdown(wait=True)
+            say()
+            width = max(len(name) for name, *_ in results)
+            for name, ok, seconds, log in results:
+                label = 'SKIP' if ok is None else 'PASS' if ok else 'FAIL'
+                say(f'{label}  {name.ljust(width)}  {seconds:6.1f}s' + (f'  log: {log}' if ok is False else ''))
+            failed = [name for name, ok, *_ in results if ok is False]
+            skipped = [name for name, ok, *_ in results if ok is None]
+            say()
+            say(f'{len(results) - len(failed) - len(skipped)} of {len(results)} suites passed, {len(skipped)} skipped'
+                + (f' ({", ".join(skipped)})' if skipped else '')
+                + (f'; failed: {", ".join(failed)}' if failed else ''))
+            if failed and temporary:
+                say('(logs are removed with the temporary folder; use --artifacts DIR to keep them)')
+            if skipped and args.ci:
+                say(f'run.py --ci: {len(skipped)} skipped, and in CI a skip is a failure: {", ".join(skipped)}')
+            return 1 if failed or (skipped and args.ci) else 0
+    except KeyboardInterrupt:
+        print('run.py: interrupted', file=sys.stderr)
+        return 130
+    except queue_mod.QueueInterrupted as error:
+        print(f'run.py: interrupted by signal {error.signum}', file=sys.stderr)
+        return 128 + error.signum
+    except queue_mod.QueueError as error:
+        print(f'run.py: {error}', file=sys.stderr)
+        return 2
     finally:
         if temporary:
             shutil.rmtree(temporary, ignore_errors=True)
