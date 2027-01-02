@@ -320,6 +320,7 @@ internal sealed class CollectionDeck
     internal IEnumerable<CollectionDeckSlot> GetSlotsIncludingSideboards() => Slots;
 #endif
 }
+internal enum ArenaClientStateType { Underground_Draft, Underground_Redraft, Underground_DeckEdit }
 internal sealed class DraftManager
 {
     internal static CollectionDeck EditedDeck;
