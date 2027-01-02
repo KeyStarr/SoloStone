@@ -5430,8 +5430,7 @@ public sealed class NativeMatch
     private int PoweredUpHighlight(IPlayable entity) =>
         Game.State == State.RUNNING
         && Game.CurrentPlayer == HumanSeat && entity.Controller == HumanSeat
-        && entity.Zone?.Type == EngineZone.HAND
-        && (HasFollowGrant(entity) || SabberStoneCore.Model.PoweredUp.IsMet(entity)) ? 1 : 0;
+        && (entity.Zone?.Type == EngineZone.HAND && HasFollowGrant(entity) || SabberStoneCore.Model.PoweredUp.IsMet(entity)) ? 1 : 0;
 #else
     internal static bool HasPoweredUpHighlight(IPlayable entity) => entity.Card[(GameTag)1333] == 1
 #if MODERN_MECHANICS
