@@ -22,6 +22,7 @@
     <Compile Include="../shared/FairViewFixture.cs" Link="FairViewFixture.cs" />
     <Compile Include="../shared/CosmeticsFixture.cs" Link="CosmeticsFixture.cs" />
     <Compile Include="../../plugin/NativeStallClock.cs" Link="NativeStallClock.cs" />
+    <Compile Include="../../plugin/TypedImpactRules.cs" Link="TypedImpactRules.cs" />
     <Compile Include="../../plugin/TestControlRules.cs" Link="TestControlRules.cs" />
     <Compile Include="../../plugin/Npc/*.cs" LinkBase="Npc" />
     <Compile Include="../../plugin/arena/ArenaReplyTable.cs" LinkBase="arena" />

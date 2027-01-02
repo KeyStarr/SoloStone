@@ -6387,23 +6387,20 @@ public sealed class NativeMatch
         return segments;
     }
 
-    // Pinned DH/Frost child FSMs have no INVALID exit (draw-spell-impact-evidence.md).
-    // Card/slot bindings come from data/fx/empty-playeffect-37.0.0.254477.tsv; unknown FX retain native inference.
+    // Confirmed no-INVALID-exit impact animations (37.2.0.258741 audit, #989); unknown FX return 0 and retain native inference.
+    internal static ulong SupportedImpactCardTypes(PowerHistoryStart start, string sourceCard,
+        PegasusGame.PowerHistorySubSpellStart sub = null) =>
+        TypedImpactRules.SupportedCardTypes(
+            (int)start.Type,
+            start.EffectIndex,
+            start.SubOption,
+            start.EffectCardId,
+            sourceCard,
+            sub != null ? (sub.SpellPrefabGuid ?? "") : null);
+
     internal static bool RequiresTypedImpactTarget(PowerHistoryStart start, string sourceCard,
-        PegasusGame.PowerHistorySubSpellStart sub = null)
-    {
-        if (sub != null)
-        {
-            string guid = sub.SpellPrefabGuid ?? "";
-            guid = guid.Substring(guid.LastIndexOf(':') + 1);
-            return guid == "4694fc2ee619cd54c9352938dbf84940" || guid == "2084d102cd356b04ca792130b749cc21";
-        }
-        if (start.EffectIndex != 0) return false;
-        string card = string.IsNullOrEmpty(start.EffectCardId) ? sourceCard : start.EffectCardId;
-        return (int)start.Type == (int)BlockType.POWER
-            ? card is "CORE_BT_035" or "CORE_BT_491" or "RLK_708"
-            : (int)start.Type == (int)BlockType.TRIGGER && card is "CORE_BT_351" or "RLK_708";
-    }
+        PegasusGame.PowerHistorySubSpellStart sub = null) =>
+        SupportedImpactCardTypes(start, sourceCard, sub) != 0UL;
 
     private PowerHistoryData SafeImpactTargets(ImpactSegment segment, ISet<int> retiring)
     {
@@ -6422,7 +6419,9 @@ public sealed class NativeMatch
         if (segment.Sub == null && start.Type == HistoryBlock.Type.POWER
             && SabberStoneCore.Kettle.PowerHistory.IsHandSpawnPower(effectCard, start.EffectIndex, start.SubOption))
             return null;
-        bool Typed(int id) => wireEntities.TryGetValue(id, out var entity) && entity.CardType is not (0 or 1 or 2 or 6)
+        ulong supportedMask = SupportedImpactCardTypes(start, source.Card, segment.Sub?.Start);
+        bool Supported(int id) => wireEntities.TryGetValue(id, out var entity)
+            && TypedImpactRules.SupportsCardType(supportedMask, entity.CardType)
             && entity.Zone != (int)EngineZone.REMOVEDFROMGAME
             && (segment.Sub == null || !retiring.Contains(id));
         // A card's own deck-spawn spell (SpawnToDeckSpell) targets the DECK FULL_ENTITYs it creates; those anonymous
@@ -6434,12 +6433,12 @@ public sealed class NativeMatch
             && (t.MetaData.Data == 0 || t.MetaData.Data == start.Source)
             && !(t.MetaData.Info.Count > 0 && t.MetaData.Info.All(spawned.Contains))).ToArray();
         // Native scans the whole segment, not just tasks before the first hidden tag. Preserve valid late TARGETs.
-        if (segment.Sub == null && metadata.Any(t => t.MetaData.Info.Any(Typed))
-            && metadata.All(t => t.MetaData.Info.All(Typed))) return null;
-        if (segment.Sub?.Start.TargetEntityIds.Count > 0 && segment.Sub.Start.TargetEntityIds.All(Typed)) return null;
+        if (segment.Sub == null && metadata.Any(t => t.MetaData.Info.Any(Supported))
+            && metadata.All(t => t.MetaData.Info.All(Supported))) return null;
+        if (segment.Sub?.Start.TargetEntityIds.Count > 0 && segment.Sub.Start.TargetEntityIds.All(Supported)) return null;
         var seen = new HashSet<int>();
         var typed = new List<int>();
-        bool untyped = false;
+        bool hasUnsupported = false;
         // Explicit subspell IDs apply to its linked lists. Choose them at the opening's logical state;
         // an open subspell must already be bounded before a later packet can append hidden tasks.
         foreach (var task in segment.Sub?.Tasks ?? segment.Tasks)
@@ -6448,18 +6447,23 @@ public sealed class NativeMatch
             int id = task.TagChange.Entity;
             if (id == sourceId || !seen.Add(id) || !wireEntities.TryGetValue(id, out var target)
                 || segment.Sub == null && target.Zone == (int)EngineZone.SETASIDE || target.CardType is 1 or 2 or 6) continue;
-            if (target.CardType == 0) untyped = true;
-            else if (Typed(id)) typed.Add(id);
+            if (Supported(id)) typed.Add(id);
+            else if (supportedMask != 0UL || target.CardType == 0) hasUnsupported = true;
         }
+        // Ordinary SuperSpell falls back to BLOCK_START.Target when metadata resolves no targets and TAG_CHANGE inference is empty.
+        bool hasResolvedMetadata = metadata.Any(t => t.MetaData.Info.Any(id =>
+            wireEntities.TryGetValue(id, out var e) && e.CardType is not (1 or 2 or 6)));
+        bool unsafeBlockStartTarget = segment.Sub == null && supportedMask != 0UL && !hasResolvedMetadata
+            && typed.Count == 0 && !hasUnsupported && start.Target != 0 && !Supported(start.Target);
         // Spawn-to-hand FX can animate this anchor itself. Invent one only for proven no-INVALID-exit impacts.
-        if (typed.Count == 0 && !RequiresTypedImpactTarget(start, source.Card, segment.Sub?.Start)) return null;
-        var safe = typed.Count > 0 ? typed : Typed(sourceId) ? new List<int> { sourceId }
-            : Typed(source.Attached) ? new List<int> { source.Attached } : new List<int>();
+        if (typed.Count == 0 && supportedMask == 0UL) return null;
+        var safe = typed.Count > 0 ? typed : Supported(sourceId) ? new List<int> { sourceId }
+            : Supported(source.Attached) ? new List<int> { source.Attached } : new List<int>();
         // A detached enchantment / anonymous trigger cannot safely target itself. Its public hero is a
         // presentation anchor only; choose it from logical wire state, never private engine definitions.
         if (safe.Count == 0)
         {
-            int hero = wireEntities.Where(p => Typed(p.Key) && p.Value.CardType == (int)CardType.HERO
+            int hero = wireEntities.Where(p => Supported(p.Key) && p.Value.CardType == (int)CardType.HERO
                 && p.Value.Controller == source.Controller && p.Value.Zone == (int)EngineZone.PLAY)
                 .Select(p => p.Key).FirstOrDefault();
             if (hero != 0) safe.Add(hero);
@@ -6468,25 +6472,25 @@ public sealed class NativeMatch
         if (segment.Sub != null)
         {
             // SubSpellController (0x117d5) ignores TARGET metadata; only nonempty explicit IDs stop its fallback.
-            if (untyped || !segment.Sub.Closed || metadata.Any(t => t.MetaData.Info.Any(id => !Typed(id)))
-                || segment.Sub.Start.TargetEntityIds.Any(id => !Typed(id)))
+            if (hasUnsupported || !segment.Sub.Closed || metadata.Any(t => t.MetaData.Info.Any(id => !Supported(id)))
+                || segment.Sub.Start.TargetEntityIds.Any(id => !Supported(id)))
             {
-                var authored = segment.Sub.Start.TargetEntityIds.Where(Typed).ToList();
+                var authored = segment.Sub.Start.TargetEntityIds.Where(Supported).ToList();
                 segment.Sub.Start.TargetEntityIds = authored.Count > 0 ? authored : safe;
             }
             return null;
         }
-        if (metadata.Length > 0 && metadata.Any(t => t.MetaData.Info.Any(id => !Typed(id))))
+        if (metadata.Length > 0 && metadata.Any(t => t.MetaData.Info.Any(id => !Supported(id))))
         {
             foreach (var task in metadata)
             {
-                var valid = task.MetaData.Info.Where(Typed).ToList();
+                var valid = task.MetaData.Info.Where(Supported).ToList();
                 task.MetaData.Info = valid.Count > 0 ? valid : safe;
             }
             return null;
         }
-        if (!untyped) return null;
-        // SHOW tasks have not executed at entry. Bound impacts to logical typed candidates without disclosure.
+        if (!hasUnsupported && !unsafeBlockStartTarget) return null;
+        // SHOW tasks have not executed at entry. Bound impacts to logical supported candidates without disclosure.
         return new PowerHistoryData { MetaData = new PegasusGame.PowerHistoryMetaData {
             Type = (HistoryMeta.Type)0, Data = 0, Info = safe
         } };
