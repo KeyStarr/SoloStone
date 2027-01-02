@@ -60,8 +60,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
             R(101382,"WW_053",card=>{
                 card.ConsumesHistory=true;
                 card.Power.PowerTask=new CustomTask((g,c,s,t,k)=>{
+                    // Each copy adds to the history, so read all the plays before giving any.
                     foreach(var play in g.HistoryFacts.Query.Plays(g.HistoryFacts.Query.PreviousTurnOf(c.Opponent.Id))
-                        .Where(f=>f.ControllerId==c.Opponent.Id&&f.DefinitionKnown))
+                        .Where(f=>f.ControllerId==c.Opponent.Id&&f.DefinitionKnown).ToArray())
                     {
                         if(c.HandZone.IsFull)break;
                         Generic.AddHandPhase(c,Entity.FromCard(c,play.Definition.Materialize(),new EntityData{[GameTag.DISPLAYED_CREATOR]=s.Id}));

@@ -603,7 +603,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                 card.ConsumesHistory = true;
                 Power(card, (g, c, s, t, k) =>
                 {
-                    foreach (var play in g.HistoryFacts.Query.Plays())
+                    // Each copy adds to the history, so read all the plays before giving any.
+                    foreach (var play in g.HistoryFacts.Query.Plays().ToArray())
                     {
                         if (c.HandZone.IsFull) break;
                         if (play.ControllerId != c.Id || play.EntityId == s.Id || !play.DefinitionKnown) continue;
