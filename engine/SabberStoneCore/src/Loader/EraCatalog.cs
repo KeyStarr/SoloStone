@@ -107,6 +107,20 @@ namespace SabberStoneCore.Loader
 
         public static bool IsLegal(string eraId, string cardId) => cardId != null && IdsByEra[Required(eraId).Id].Value.Contains(cardId);
 
+        private const string CorePrefix = "CORE_";
+
+        /// <summary>What a player's deck may hold: the era's cards, and their free Core set printings where those play the same
+        /// (Lord Jaraxxus became another card).</summary>
+        public static bool IsPlayable(string eraId, string cardId)
+        {
+            if (IsLegal(eraId, cardId)) return true;
+            if (cardId == null || !cardId.StartsWith(CorePrefix, StringComparison.OrdinalIgnoreCase)) return false;
+            string original = cardId.Substring(CorePrefix.Length);
+            if (!IsLegal(eraId, original)) return false;
+            Card core = Cards.FromId(cardId), old = Cards.FromId(original);
+            return core.Cost == old.Cost && core.ATK == old.ATK && core.Type == old.Type && core.Class == old.Class;
+        }
+
         /// <summary>Demon Hunter joined with Ashes of Outland; Death Knight is in no era here.</summary>
         public static bool HasClass(string eraId, CardClass cardClass)
         {

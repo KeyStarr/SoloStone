@@ -46,7 +46,8 @@ internal static class EraCatalogProof
             Check(cards.All(c => c.Collectible && c.Implemented), era.Id + ": collectible and implemented");
             Check(cards.Select(c => c.Id).Distinct().Count() == cards.Count, era.Id + ": no duplicates");
             // No card may share its name with another: a Core or anniversary reprint would be a second copy of an old card.
-            var twice = cards.GroupBy(c => c.Name).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();
+            // (Other proofs in this process install test copies of real cards, with negative dbf ids.)
+            var twice = cards.Where(c => c.AssetId > 0).GroupBy(c => c.Name).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();
             Check(twice.Length == 0, era.Id + ": one printing per card, twice: " + string.Join(", ", twice));
             foreach (int set in era.Sets) Check(cards.Any(c => (int)c.Set == set), era.Id + ": set " + set + " has cards");
             Check(cards.Count > 380, era.Id + ": holds the launch sets, " + cards.Count);
@@ -124,6 +125,11 @@ internal static class EraCatalogProof
                 Check(LegacyGenerationV1.Get(list, NewGame(null)) == LegacyGenerationV1.Get(list), list + " is untouched without an era");
             }
         // Toki's "from the past" is what had rotated by then: Loatheb in the Witchwood, nothing before the first rotation.
+        Check(EraCatalog.IsPlayable("naxxramas", "EX1_029") && EraCatalog.IsPlayable("naxxramas", "CORE_CS2_029") && !EraCatalog.IsLegal("naxxramas", "CORE_CS2_029"),
+            "a deck may hold the Core printing of an era card; the match's own pool has one printing");
+        Check(!EraCatalog.IsPlayable("naxxramas", "CORE_EX1_323"), "today's Lord Jaraxxus is another card");
+        Check(!EraCatalog.IsPlayable("naxxramas", "CORE_LOOT_101") && EraCatalog.IsPlayable("kobolds", "CORE_LOOT_101"), "a Core printing follows its card's era");
+        Check(!EraCatalog.IsPlayable("naxxramas", "no-such-card") && !EraCatalog.IsPlayable("naxxramas", null), "unknown cards are not playable");
         Check(EraCatalog.PastOf("explorers").Count == 0, "nothing had rotated before Standard");
         var past = EraCatalog.PastOf("witchwood");
         Check(past.Any(c => c.Name == "Loatheb") && past.All(c => !EraCatalog.IsLegal("witchwood", c.Id))

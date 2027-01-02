@@ -30,7 +30,8 @@ namespace SabberStoneCore.Model
         public string CatalogDigest { get; }
         public string Hash { get; }
 
-        /// <summary>The past point in time this pool belongs to; null for every other pool.</summary>
+        /// <summary>The past point in time this pool belongs to; null for every other pool. PolicyVersion carries it through a snapshot.</summary>
+        [field: NonSerialized]
         public string EraId { get; }
 
         internal static Card Definition(OfflinePoolPolicy.Member member)
