@@ -36,7 +36,7 @@ internal static class BlackrockMountainProof
 
     // The boss is player 2; the player moves first.
     private static Game Start(string boss, string[] bossBoard = null, string[] playerBoard = null, string playerCard = Yeti, string bossCard = Yeti,
-        string player = "HERO_08")
+        string player = "HERO_08", string[] bossDeck = null)
     {
         Card h1 = Cards.FromId(player), h2 = Cards.FromId(boss);
         var game = new Game(new GameConfig
@@ -48,7 +48,7 @@ internal static class BlackrockMountainProof
             Player2HeroClass = h2.Class == CardClass.INVALID ? CardClass.NEUTRAL : h2.Class,
             Player2HeroCard = h2,
             Player1Deck = Enumerable.Repeat(playerCard, 20).Select(Cards.FromId).ToList(),
-            Player2Deck = Enumerable.Repeat(bossCard, 20).Select(Cards.FromId).ToList(),
+            Player2Deck = (bossDeck ?? Enumerable.Repeat(bossCard, 20)).Select(Cards.FromId).ToList(),
             Player1StartingBoard = playerBoard,
             Player2StartingBoard = bossBoard,
             FillDecks = false,
@@ -252,6 +252,11 @@ internal static class BlackrockMountainProof
             Check(g.Player1.HandZone.All(c => c.Cost == 1), "the player's cards cost (1)");
             End(g);
             Check(g.Player2.HandZone.Where(c => c.Card.Id != "GAME_005").All(c => c.Cost == 1), "the boss's cards cost (1)");
+            // The Sprint lies in the middle of his deck, unshuffled.
+            var first = Start(boss, bossDeck: Enumerable.Repeat(Yeti, 10).Append("CS2_077").Concat(Enumerable.Repeat(Yeti, 10)).ToArray());
+            Check(!first.Player2.HandZone.Any(c => c.Card.Id == "CS2_077"), "no Sprint in his opening hand");
+            End(first);
+            Check(first.Player2.HandZone.Any(c => c.Card.Id == "CS2_077") == (own == 2), "only the Heroic Drakkisath draws Sprint first");
             End(g); End(g); End(g); End(g);
             Check(g.Player1.BaseMana == 1 && g.Player2.BaseMana == own, "the Mana caps hold (" + g.Player1.BaseMana + "/" + g.Player2.BaseMana + ")");
             End(g);
@@ -508,7 +513,11 @@ internal static class BlackrockMountainProof
             }
             Check(dealt.SequenceEqual(new[] { 1, 2, 1, 3, 1, 4, 0, 20, 20 }), "the fire from above: " + string.Join(",", dealt));
             End(g);
+            Put(g.Player1, "CS2_182");
+            Minion deathrattle = Put(g.Player1, "FP1_007"), his = Put(g.Player2, "CS2_182");
             Hit(g, g.Player2.Hero, 50);
+            Check(g.Player1.BoardZone.Count == 1 && g.Player1.BoardZone[0].Card.Id == "FP1_007t" && g.Player2.BoardZone.Contains(his),
+                "his return destroys the player's minions, and Deathrattles follow (" + string.Join(",", g.Player1.BoardZone.Select(m => m.Card.Id)) + ")");
             Check(g.State != State.COMPLETE && g.Player2.Hero.Card.Id == boss && g.Player2.Hero.Health == 25 && g.Player2.Hero.Armor == 0,
                 "Onyxia dies and Nefarian returns with his 25 Health (" + g.Player2.Hero.Health + ")");
             Check(PowerId(g.Player2) == bones && g.Player2.Hero.Weapon == null, "with Bone Minions and no claw");

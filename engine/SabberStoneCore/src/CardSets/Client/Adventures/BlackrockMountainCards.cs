@@ -204,6 +204,8 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                         {
                             c[GameTag.MAXRESOURCES] = own;
                             c.Opponent[GameTag.MAXRESOURCES] = 1;
+                            // Heroic: his first draw is always Sprint.
+                            if (own == 2 && c.DeckZone.FirstOrDefault(p => p.Card.Id == "CS2_077") is { } sprint) c.DeckZone.PutOnTop(sprint);
                         })
                     }
                 }) { Configure = PassiveHeroPowerRules.Mark });
@@ -544,7 +546,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                         })
                 }) { Configure = BossRules.MarkStandingTrigger });
 
-            // Onyxia's death brings Nefarian back with the Health he had, and no more Armor.
+            // Onyxia's death brings Nefarian back with the Health he had, and no more Armor. He destroys the player's minions.
             foreach ((string id, string nefarian) in new[] { ("BRMA17_3", "BRMA17_2"), ("BRMA17_3H", "BRMA17_2H") })
                 cards.Add(id, new CardDef(new Power())
                 {
@@ -553,6 +555,11 @@ namespace SabberStoneCore.CardSets.Client.Adventures
                         int damage = owner.Hero[NefarianDamage];
                         if (owner.Hero.Weapon != null) owner.Hero.RemoveWeapon();
                         SwapBoss(owner, nefarian, new EntityData { [ReturnedStage] = 1, [GameTag.DAMAGE] = damage });
+                        foreach (Minion minion in owner.Opponent.BoardZone.Interactable.Where(m => !m.IsDead).ToArray())
+                        {
+                            DeathContextRules.RecordDestroy(minion, owner.Hero);
+                            minion.Destroy();
+                        }
                     })
                 });
 
