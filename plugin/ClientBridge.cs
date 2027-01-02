@@ -157,8 +157,8 @@ internal static partial class ClientBridge
         StartupTiming.Mark("bridge-gameplay-rank");
         NativeProfileSelector.Initialize(harmony, logger, launch);
         StartupTiming.Mark("bridge-profile-selector");
-#if STANDARD_PROOF
         InstallNpcWorld();
+#if STANDARD_PROOF
         OpenSaves();
         StartupTiming.Mark("bridge-save-bind");
 #endif
@@ -455,6 +455,7 @@ internal static partial class ClientBridge
         {
             if (profile.WelcomeSkipped != null) log.LogWarning("SAVE_WELCOME_SKIPPED missing profile.xml but " + profile.WelcomeSkipped + ": " + path);
             LocalLadder.Initialize(profile);
+            NpcWorldBoot.OnProfileSelected(profile);
             DiagnosticProfilePath = path;
             NativeUIProbe.BindStartupProfile(profile);
             if (id != null)

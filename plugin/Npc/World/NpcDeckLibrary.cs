@@ -9,6 +9,9 @@ public enum DeckArchetype { Aggro, Tempo, Midrange, Control, Combo }
 // League order matches LadderRules star indices: Bronze 0-29 ... Diamond 120-149, Legend 150.
 public enum LadderBand { Bronze, Silver, Gold, Platinum, Diamond, Legend }
 
+// BuiltIn keeps the pre-existing deck-id tuned plan (when one exists); Auto derives only from the current cards and style.
+public enum NpcPlanSource { BuiltIn, Auto }
+
 public sealed class NpcDeckCard
 {
     public string Id { get; }
@@ -64,16 +67,25 @@ public sealed class NpcDeckEntry
     public NpcDeckSource Source { get; }
     public IReadOnlyList<NpcDeckCard> Cards { get; }
     public IReadOnlyList<NpcDeckSideboard> Sideboards { get; }
+    public int MatchWeight { get; }         // 1..100 multiplier for ownership and match-time deck selection
+    public NpcPlanSource PlanSource { get; }
     public NpcDeckEntry(string id, int version, string name, string cardClass, string hero, string origin, string admission,
         string planId, NpcDeckTags tags, NpcDeckSource source, IEnumerable<NpcDeckCard> cards, IEnumerable<NpcDeckSideboard> sideboards)
+        : this(id, version, name, cardClass, hero, origin, admission, planId, tags, source, cards, sideboards, 1, NpcPlanSource.BuiltIn)
+    { }
+    public NpcDeckEntry(string id, int version, string name, string cardClass, string hero, string origin, string admission,
+        string planId, NpcDeckTags tags, NpcDeckSource source, IEnumerable<NpcDeckCard> cards, IEnumerable<NpcDeckSideboard> sideboards,
+        int matchWeight, NpcPlanSource planSource)
     { Id = id; Version = version; Name = name; Class = cardClass; Hero = hero; Origin = origin; Admission = admission;
-      PlanId = planId; Tags = tags; Source = source; Cards = GoldenData.Copy(cards); Sideboards = GoldenData.Copy(sideboards); }
+      PlanId = planId; Tags = tags; Source = source; Cards = GoldenData.Copy(cards); Sideboards = GoldenData.Copy(sideboards);
+      MatchWeight = matchWeight; PlanSource = planSource; }
     public bool IsClassic => Id.StartsWith("npc-classic-", StringComparison.Ordinal)
         || Id.StartsWith("npc-arena-classic-", StringComparison.Ordinal);   // the Classic Arena catalog's VAN_ drafts
     public bool IsWild => Id.StartsWith("npc-wild-", StringComparison.Ordinal);
     public bool Admitted => Admission == "admitted";
     // Plan id the pilot resolves through DeckPlans.ForId: hand-written overlay if present, else the derived plan.
-    public string EffectivePlanId => PlanId ?? AutoDeckPlan.PlanIdFor(Id);
+    public string EffectivePlanId => PlanSource == NpcPlanSource.Auto ? AutoDeckPlan.PlanIdFor(Id)
+        : PlanId ?? AutoDeckPlan.PlanIdFor(Id);
     public IEnumerable<string> ExpandedCardIds() => Cards.SelectMany(card => Enumerable.Repeat(card.Id, card.Count));
 }
 
@@ -208,7 +220,7 @@ public sealed class NpcDeckLibrary
         {
             DeckPlan plan;
             if (plans.TryGetValue(planId, out plan)) return plan;
-            var hand = DeckPlans.All.FirstOrDefault(p => p.DeckId == entry.Id);
+            var hand = entry.PlanSource == NpcPlanSource.Auto ? null : DeckPlans.All.FirstOrDefault(p => p.DeckId == entry.Id);
             plan = AutoDeckPlan.Derive(entry);
             if (hand != null) plan = AutoDeckPlan.Overlay(plan, hand);
             plans.Add(planId, plan);
@@ -235,6 +247,7 @@ public sealed class NpcDeckLibrary
             if (deck.Origin == null || !(deck.Origin == "golden" || deck.Origin.StartsWith("recipe:", StringComparison.Ordinal)
                 || deck.Origin.StartsWith("candidate:", StringComparison.Ordinal) || deck.Origin.StartsWith("batch-3:", StringComparison.Ordinal)
                 || (deck.Origin == "casual-curated" && deck.Admission == "casual")
+                || (deck.Origin == "custom" && (deck.Admission == "admitted" || deck.Admission == "casual"))
                 || ((deck.Origin == NpcCoreDecks.Origin || deck.Origin == NpcBeginnerDecks.Origin) && deck.Admission == NpcCoreDecks.Admission)))
                 problems.Add(at + "bad origin " + deck.Origin);
             int total = deck.Cards.Sum(c => c.Count);
@@ -248,6 +261,8 @@ public sealed class NpcDeckLibrary
             if (t.PowerTier < 1 || t.PowerTier > 5 || t.PilotDifficulty < 1 || t.PilotDifficulty > 5 || t.Annoyance < 0 || t.Annoyance > 3
                 || t.Fun < 1 || t.Fun > 5 || t.MinBand > t.MaxBand) problems.Add(at + "tags out of range");
             if (deck.PlanId != null && AutoDeckPlan.IsAutoPlanId(deck.PlanId)) problems.Add(at + "planId must be a hand-written id; omit it for auto");
+            if (deck.MatchWeight < 1 || deck.MatchWeight > 100) problems.Add(at + "matchWeight outside 1..100");
+            if (!Enum.IsDefined(typeof(NpcPlanSource), deck.PlanSource)) problems.Add(at + "unknown plan source");
         }
         return problems;
     }
@@ -321,7 +336,8 @@ public sealed class NpcDeckLibrary
                 NpcWorldJson.List(row, "sideboards", false).Cast<object>().Select(board => {
                     var b = NpcWorldJson.Object(board);
                     return new NpcDeckSideboard(NpcWorldJson.Text(b, "owner"), ParseCards(b));
-                })));
+                }),
+                NpcWorldJson.Integer(row, "matchWeight", 1), NpcPlanSource.BuiltIn));
         }
         return new NpcDeckLibrary(NpcWorldJson.Integer(top, "schema"), NpcWorldJson.Integer(top, "libraryVersion"),
             NpcWorldJson.Text(top, "activeMeta"), decks);

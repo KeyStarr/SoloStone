@@ -409,6 +409,8 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeMatchTracker.Initialize(Logger);
         CardArt.Initialize(Logger);
         NativeStatsScreen.Initialize(harmony, Logger);
+        NativeNpcDecksOption.Initialize(Logger);
+        NativeNpcDeckManager.Initialize(harmony, Logger);
         NativeTurnClock.Initialize(Logger);
         NativeMatchTrackerOptions.Initialize(Logger);
         // SoloStone Options and Tracker Options: the two Options planks and the panels holding the controls above.
@@ -578,6 +580,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeMatchTracker.Tick();
         CardArt.Tick();
         NativeStatsScreen.Tick();
+        NativeNpcDeckManager.Tick();
         NativeTurnClock.Tick();
         NativeOptionsPanels.Tick();
         stage = DeckExperience.TraceStage("deck-experience", stage);
@@ -611,7 +614,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         }
     }
 
-    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); }
+    private void OnGUI() { LocalLadder.Draw(); NativeBrandLabel.Draw(); NativeFpsCounter.Draw(); NativeMatchTracker.Draw(); NativeTurnClock.Draw(); NativeStatsScreen.Draw(); NativeNpcDeckManager.Draw(); }
     private void OnApplicationPause(bool paused)
     {
         if (paused) NativeMatchTracker.EndDrag();

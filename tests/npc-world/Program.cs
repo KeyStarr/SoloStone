@@ -27,7 +27,7 @@ internal static class Program
             }
             if (args.Length == 1 && args[0] == "--world")
             {
-                DeckLibrarySuite.Run(); SkillSuite.Run(); QuestSuite.Run(); MistakeTargetSuite.Run(); ZeroCostBlunderSuite.Run(); DuelsDifficultyCurveSuite.Run();
+                DeckEditSuite.Run(); DeckLibrarySuite.Run(); SkillSuite.Run(); QuestSuite.Run(); MistakeTargetSuite.Run(); ZeroCostBlunderSuite.Run(); DuelsDifficultyCurveSuite.Run();
                 PopulationSuite.Run(); MatchmakerSuite.Run(); PetSuite.Run(); CasualSuite.Run(); ArenaSuite.Run(); WildSuite.Run(); CastSuite.Run();
                 Console.WriteLine("npc-world deck and world suites passed");
                 return 0;
@@ -40,6 +40,7 @@ internal static class Program
             if (args.Length == 2 && args[0] == "--reported-play") { ReportedPlaySuite.Run(args[1]); return 0; }
             if (args.Length == 1 && args[0] == "--replacement-lethal") { ReplacementLethalSuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--deck-library") { DeckLibrarySuite.Run(); return 0; }
+            if (args.Length == 1 && args[0] == "--deck-edits") { DeckEditSuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--matchmaker") { MatchmakerSuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--wild-skins") { WildSuite.Run(); return 0; }
             if (args.Length == 1 && args[0] == "--difficulty") { DifficultySuite.Run(); return 0; }
@@ -59,6 +60,7 @@ internal static class Program
             CappedPassSuite.Run();
             PlanReuseMistakeSuite.Run();
             PassivitySuite.Run();
+            DeckEditSuite.Run();
             DeckLibrarySuite.Run();   // WP1
             SkillSuite.Run();         // WP2
             QuestSuite.Run();

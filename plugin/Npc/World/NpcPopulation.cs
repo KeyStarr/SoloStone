@@ -348,13 +348,14 @@ public static class NpcPopulationRules
     {
         int power = Math.Max(1, Math.Min(5, deck.Tags.PowerTier)), fun = Math.Max(1, Math.Min(5, deck.Tags.Fun));
         double strength = 6 - power;
+        double user = Math.Max(1, Math.Min(100, deck.MatchWeight));
         switch (taste)
         {
-            case DeckTaste.Tryhard: return strength * strength * strength;
-            case DeckTaste.Netdecker: return strength * strength * (0.8 + 0.1 * fun);
-            case DeckTaste.Brewer: return fun * (power >= 3 ? 2.0 : 1.0);
-            case DeckTaste.MemeLord: return fun * fun * (power >= 4 ? 3.0 : power == 3 ? 1.5 : 0.7);
-            default: return strength * (0.8 + 0.1 * fun);   // ClassLoyalist: inside its classes
+            case DeckTaste.Tryhard: return user * strength * strength * strength;
+            case DeckTaste.Netdecker: return user * strength * strength * (0.8 + 0.1 * fun);
+            case DeckTaste.Brewer: return user * fun * (power >= 3 ? 2.0 : 1.0);
+            case DeckTaste.MemeLord: return user * fun * fun * (power >= 4 ? 3.0 : power == 3 ? 1.5 : 0.7);
+            default: return user * strength * (0.8 + 0.1 * fun);   // ClassLoyalist: inside its classes
         }
     }
 }

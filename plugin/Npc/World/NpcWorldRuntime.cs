@@ -40,6 +40,9 @@ public static class NpcWorldRuntime
     internal static bool HasWildOpponents => WildRanked != null && WildCasual != null;
 
     public static bool Installed { get { return World != null; } }
+    // Bumped whenever an installed world changes shape. Rematch offers and other UI caches key on it so a reload
+    // cannot keep serving a decision built from the previous opponent pool.
+    public static int WorldRevision { get; private set; }
 
     public static void Install(NpcWorld world, IMatchmaker matchmaker)
     {
@@ -47,6 +50,7 @@ public static class NpcWorldRuntime
         if (matchmaker == null) throw new ArgumentNullException(nameof(matchmaker));
         ClearClassic();
         World = world; Matchmaker = matchmaker; Active = null; Casual = null; Arena = null; ClassicArena = null;
+        WorldRevision++;
         Legend = (matchmaker as LadderMatchmaker)?.Legend ?? new NpcLegendField(world);
         lock (planGate) plans.Clear();
         deckResolver = world.Catalogs.Decks.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
@@ -85,14 +89,7 @@ public static class NpcWorldRuntime
     public static void InstallClassic(NpcDeckLibrary library, ArenaDeckCatalog arenaClassic = null)
     {
         if (World == null || library.ActiveMeta != "classic") throw new InvalidOperationException("Classic world requires a Classic library.");
-        var errors = library.Validate();
-        if (errors.Count != 0) throw new InvalidOperationException(string.Join("; ", errors));
-        foreach (var entry in library.Decks)
-        {
-            if (!entry.IsClassic || entry.Sideboards.Count != 0 || !entry.Cards.All(c => LocalDecks.IsLegalClassicCard(c.Id)))
-                throw new InvalidOperationException("Illegal Classic NPC deck: " + entry.Id);
-            NpcDeckLibrary.ToLocalDeck(entry, entry.Name).Build();
-        }
+        ValidateClassicLibrary(library);
 
         // Stable identities and ratings keep saved head-to-head and Legend numbers meaningful across formats.
         // Each identity has a budget and competitive list in each of two classes, independent of the player's deck.
@@ -115,6 +112,7 @@ public static class NpcWorldRuntime
             new PopulationDeck(d.Id, LocalDecks.HeroClass(d.Hero), d.ExpandedCardIds())));
         ClassicRanked = ranked;
         ClassicCasual = casual;
+        WorldRevision++;
         // Drafts allow repeated cards. Keep them out of constructed validation, ladder, Casual and inference.
         ClassicArena = null;
         if (arenaClassic != null) {
@@ -138,16 +136,8 @@ public static class NpcWorldRuntime
     public static void InstallWild(NpcDeckLibrary library)
     {
         if (World == null || library.ActiveMeta != "wild") throw new InvalidOperationException("Wild world requires a Wild library.");
-        var errors = library.Validate();
-        if (errors.Count != 0) throw new InvalidOperationException(string.Join("; ", errors));
-        foreach (var entry in library.Decks)
-        {
-            if (!entry.IsWild || !entry.Cards.All(c => LocalDecks.IsLegalWildCard(c.Id)))
-                throw new InvalidOperationException("Illegal Wild NPC deck: " + entry.Id);
-            NpcDeckLibrary.ToLocalDeck(entry, entry.Name).Build();
-        }
+        ValidateWildLibrary(library);
         var classes = library.Admitted.Select(d => d.Class).Distinct().OrderBy(c => c, StringComparer.Ordinal).ToArray();
-        if (classes.Length < 2) throw new InvalidOperationException("Expected at least two Wild NPC classes.");
         var allWildHeroes = library.Decks.Select(d => d.Hero).Where(h => h != null).Distinct(StringComparer.Ordinal)
             .OrderBy(h => h, StringComparer.Ordinal).ToArray();
         var bandAdmitted = Enumerable.Range(0, 6).Select(b => library.ForBand((LadderBand)b).ToArray()).ToArray();
@@ -217,7 +207,40 @@ public static class NpcWorldRuntime
         var casual = new CasualMatchmaker(world, new CasualDeckCatalog(casualLibrary, null), ranked.Legend);
         WildRanked = ranked;
         WildCasual = casual;
+        WorldRevision++;
         wildResolver = library.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
+    }
+
+    // Pure structural checks shared by installation and pre-save validation. Both throw with the same messages
+    // InstallWild/InstallClassic used before a rebuild became possible.
+    public static void ValidateWildLibrary(NpcDeckLibrary library)
+    {
+        if (library == null || library.ActiveMeta != "wild") throw new InvalidOperationException("Wild world requires a Wild library.");
+        var errors = library.Validate();
+        if (errors.Count != 0) throw new InvalidOperationException(string.Join("; ", errors));
+        foreach (var entry in library.Decks)
+        {
+            if (!entry.IsWild || !entry.Cards.All(c => LocalDecks.IsLegalWildCard(c.Id)))
+                throw new InvalidOperationException("Illegal Wild NPC deck: " + entry.Id);
+            NpcDeckLibrary.ToLocalDeck(entry, entry.Name).Build();
+        }
+        if (library.Admitted.Select(d => d.Class).Distinct(StringComparer.Ordinal).Count() < 2)
+            throw new InvalidOperationException("Expected at least two Wild NPC classes.");
+    }
+
+    public static void ValidateClassicLibrary(NpcDeckLibrary library)
+    {
+        if (library == null || library.ActiveMeta != "classic") throw new InvalidOperationException("Classic world requires a Classic library.");
+        var errors = library.Validate();
+        if (errors.Count != 0) throw new InvalidOperationException(string.Join("; ", errors));
+        foreach (var entry in library.Decks)
+        {
+            if (!entry.IsClassic || entry.Sideboards.Count != 0 || !entry.Cards.All(c => LocalDecks.IsLegalClassicCard(c.Id)))
+                throw new InvalidOperationException("Illegal Classic NPC deck: " + entry.Id);
+            NpcDeckLibrary.ToLocalDeck(entry, entry.Name).Build();
+        }
+        if (library.Admitted.Select(d => d.Class).Distinct(StringComparer.Ordinal).Count() != 9)
+            throw new InvalidOperationException("Expected nine Classic NPC classes.");
     }
 
     private const long WildSkinTag = 0x57444c53;    // "WDLS"
@@ -440,7 +463,8 @@ public static class NpcWorldRuntime
             if (deck == null) return null;
             plan = AutoDeckPlan.Derive(deck);
             // Static catalog only (DeckPlans.All): ForId would call back into this hook.
-            var handWritten = auto && deck.PlanId != null ? DeckPlans.All.SingleOrDefault(p => p.Id == deck.PlanId) : null;
+        var handWritten = auto && deck.PlanSource == NpcPlanSource.BuiltIn && deck.PlanId != null
+            ? DeckPlans.All.SingleOrDefault(p => p.Id == deck.PlanId) : null;
             if (handWritten != null) plan = AutoDeckPlan.Overlay(plan, handWritten);
             plans[planId] = plan;
             return plan;

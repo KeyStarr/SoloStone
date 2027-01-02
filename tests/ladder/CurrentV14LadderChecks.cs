@@ -13,6 +13,7 @@ internal static class CurrentV14LadderChecks
         try
         {
             StartTrapChecks.Run(root);
+            NpcDeckBookProfileChecks.Run(root);
             LadderLedgerChecks.RunCurrent(root);
             RatingPlacementChecks.RunCurrent(root);
             MilestoneLedgerChecks.Run(root);

@@ -399,6 +399,7 @@ internal static class LocalLadder
     private static bool rematchCasual;
     private static string rematchDifficulty;
     private static PegasusShared.FormatType rematchFormat;
+    private static int rematchWorld = -1;
     private static NpcEncounter rematchOffer;
     internal static string RematchRefusal { get; private set; }
     internal static void ForgetRematchOffer() { rematchMatches = -1; rematchOffer = null; }
@@ -408,9 +409,11 @@ internal static class LocalLadder
         bool casual = NativeUIProjection.CasualPlayMode;   // the picker's Ranked/Casual switch: Rematch is Ranked-only (#37)
         var format = NativeUIProbe.LocalDeckFormat;
         if (rematchMatches == profile.MatchCount && rematchSelected == selected && rematchPending == profile.PendingMatchId
-            && rematchCasual == casual && rematchDifficulty == profile.NpcDifficulty && rematchFormat == format) return rematchOffer;
+            && rematchCasual == casual && rematchDifficulty == profile.NpcDifficulty && rematchFormat == format
+            && rematchWorld == NpcWorldRuntime.WorldRevision) return rematchOffer;
         rematchMatches = profile.MatchCount; rematchSelected = selected; rematchPending = profile.PendingMatchId; rematchOffer = null;
         rematchCasual = casual; rematchDifficulty = profile.NpcDifficulty; rematchFormat = format;   // Options/format can change while the picker is open
+        rematchWorld = NpcWorldRuntime.WorldRevision;
         try
         {
             string refusal = LocalRematch.CasualRefusal;

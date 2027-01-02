@@ -92,7 +92,8 @@ public static class AutoDeckPlan
             aggression = AggressionFor(DeckArchetype.Tempo);
         var derived = new DeckPlan(PlanIdFor(deck.Id), deck.Id, Matchups, mulligan, roles, holds, thresholds, aggression,
             new PlanHint[0], new DiscoverPreference[0], new RewindPreference[0], weights);
-        return deck.IsClassic ? Overlay(derived, DeckPlans.ClassicOverlay(deck.Id)) : derived;
+        return deck.IsClassic && deck.PlanSource == NpcPlanSource.BuiltIn
+            ? Overlay(derived, DeckPlans.ClassicOverlay(deck.Id)) : derived;
     }
 
     private const int BurnPlanDamage = 15;

@@ -175,7 +175,7 @@ public sealed class CasualMatchmaker
             var rest = pool.Where(d => chosen.All(c => Catalog.FamilyOf(c.Id) != Catalog.FamilyOf(d.Id))).ToList();
             while (chosen.Count < Math.Min(Rules.DecksPerNpc, pool.Count) && rest.Count > 0)
             {
-                int pick = random.Pick(rest.Select(d => 1.0 / size[Catalog.FamilyOf(d.Id)]).ToArray());
+                int pick = random.Pick(rest.Select(d => d.MatchWeight / (double)size[Catalog.FamilyOf(d.Id)]).ToArray());
                 var deck = rest[pick]; chosen.Add(deck);
                 rest.RemoveAll(d => Catalog.FamilyOf(d.Id) == Catalog.FamilyOf(deck.Id));
             }
@@ -305,12 +305,21 @@ public sealed class CasualMatchmaker
                 .Select(d => new DeckOption { Deck = d }).ToList();
             if (decks.Count == 0) continue;
             bool signature = decks.Count > 1 && decks[0].Deck.Id == hosted;
+            double baseTotal = 0, weightedTotal = 0;
             for (int i = 0; i < decks.Count; i++)
-                decks[i].Weight = decks.Count == 1 ? 1 : signature
+            {
+                double share = decks.Count == 1 ? 1 : signature
                     ? (i == 0 ? Rules.SignatureDeckShare : (1 - Rules.SignatureDeckShare) / (decks.Count - 1)) : 1.0 / decks.Count;
+                baseTotal += share;
+                decks[i].Weight = share * decks[i].Deck.MatchWeight;
+                weightedTotal += decks[i].Weight;
+            }
+            // Keeping the NPC's base weight proportional to the weighted offer makes a high-weight deck raise its
+            // owner's chance of being selected, not only its chance inside that owner. All weights 1 factor to exactly 1.
+            double matchWeightFactor = baseTotal > 0 ? weightedTotal / baseTotal : 1;
             double z = (candidate.Rating - target) / (sigma > 0 ? sigma : Rules.JitterSigma);
             options.Add(new Option { Npc = npc, Rating = candidate.Rating, Decks = decks });
-            logWeights.Add(-0.5 * z * z + Math.Log(npc.Notable ? Rules.NotableWeight : 1));
+            logWeights.Add(-0.5 * z * z + Math.Log((npc.Notable ? Rules.NotableWeight : 1) * matchWeightFactor));
         }
         if (options.Count == 0) return options;
         double max = logWeights.Max();

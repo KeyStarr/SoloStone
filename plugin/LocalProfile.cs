@@ -469,6 +469,8 @@ public sealed class LocalProfileData
     }
     public LocalCustomDeck CustomDeck;
     public List<LocalCustomDeck> CustomDecks = new List<LocalCustomDeck>();
+    // V37: player-authored AI opponent deck edits. Opaque XML validated structurally here and by NpcDeckOverlay in the plugin.
+    public string NpcDeckBookXml;
     public long NextCustomDeckId;
     public LocalPackResult LastPack;
     public bool PackRevealPending;
@@ -803,7 +805,8 @@ public sealed partial class LocalProfile : IDisposable
     // V36: Wizard Duels Season 1 feats, PVPDR_Hero_* synthetic skins, card backs 208/216/219, DuelsFeatUnlocks, and
     // WinsAfterSecondLoss; V35 rejects those hero skins, card backs, and feat ledgers on load. Every V35 save upgrades
     // with a .v35.bak backup.
-    private const int CurrentVersion = 36;
+    // V37: player-authored AI opponent deck edits. Older builds would drop the book on their next save.
+    private const int CurrentVersion = 37;
     internal const int SaveVersion = CurrentVersion;
     internal const string ClassicFormat = "Classic";
     internal const string StandardFormat = "Standard";
@@ -984,6 +987,10 @@ public sealed partial class LocalProfile : IDisposable
     public int ClassLevel(string hero) => LocalCoreProgression.Level(ClassXp.TryGetValue(hero, out int xp) ? xp : 0);
     public bool PackPoolComplete => LocalEconomy.PackPoolComplete(CollectionMap(data.Collection));
     public IReadOnlyList<LocalCustomDeck> CustomDecks => VisibleDrafts(data).Select(Copy).ToArray();
+    // Opaque to the profile: the NPC layer parses and validates the book. A save must stay bounded and byte-for-byte
+    // round-trippable; a corrupt string is quarantined by the NPC layer instead of making the whole profile unreadable.
+    internal string NpcDeckBookXml => data.NpcDeckBookXml;
+    internal const int MaximumNpcDeckBookCharacters = 1000000;
     public long NextCustomDeckId => data.NextCustomDeckId;
     public LocalCustomDeck CustomDeck {
         get {
@@ -1065,7 +1072,7 @@ public sealed partial class LocalProfile : IDisposable
 
     // Versions the constructor loads (older ones are upgraded in place). The startup preflight shares this so the two cannot drift.
     internal static bool IsSupportedVersion(int version) =>
-        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == 34 || version == 35 || version == CurrentVersion;
+        version == 13 || version == 14 || version == 15 || version == ClassicMigrationVersion || version == 17 || version == 18 || version == 19 || version == 20 || version == 21 || version == 22 || version == 23 || version == 24 || version == 25 || version == 26 || version == 27 || version == 28 || version == 29 || version == 30 || version == AdventureFeatsVersion || version == 32 || version == 33 || version == 34 || version == 35 || version == 36 || version == CurrentVersion;
 
     public LocalProfile(string path) : this(path, false) { }
 
@@ -2712,6 +2719,7 @@ public sealed partial class LocalProfile : IDisposable
         return new LocalProfileData {
         SourceLedger = source,
         Version = CurrentVersion, GrindTier = source.GrindTier, NpcDifficulty = source.NpcDifficulty,
+        NpcDeckBookXml = source.NpcDeckBookXml,
         ArenaRun = source.ArenaRun?.Copy(),
         ClassicArenaRun = source.ClassicArenaRun?.Copy(),
         UndergroundArenaRun = source.UndergroundArenaRun?.Copy(),
@@ -2820,6 +2828,121 @@ public sealed partial class LocalProfile : IDisposable
         finally
         {
             ReleaseCommit(reservation);
+        }
+    }
+
+    internal sealed class PreparedNpcDeckBook
+    {
+        internal bool Finalized;
+        internal LocalProfile Owner;
+        internal LocalProfileData Previous, Next;
+    }
+
+    internal PreparedNpcDeckBook PrepareNpcDeckBook(string xml)
+    {
+        if (xml != null && xml.Length > MaximumNpcDeckBookCharacters)
+            throw new InvalidOperationException("The AI deck book is too large to save.");
+        var reservation = ReserveCommit();
+        bool handedOff = false;
+        try
+        {
+            var next = Snapshot();
+            next.NpcDeckBookXml = xml;
+            handedOff = true;
+            return new PreparedNpcDeckBook { Owner = this, Previous = data, Next = next };
+        }
+        finally
+        {
+            if (!handedOff) ReleaseCommit(reservation);
+        }
+    }
+
+    internal CommitWriteResult ExecutePreparedNpcDeckBook(PreparedNpcDeckBook prepared)
+    {
+        if (prepared == null || !ReferenceEquals(prepared.Owner, this) || prepared.Finalized)
+            throw new InvalidOperationException("Prepared AI deck book does not belong to this profile.");
+        return ExecuteCommitOnDisk(prepared.Next, prepared.Previous, allowRecoveredResult: false);
+    }
+
+    // Background save used by the in-game AI deck manager. The caller awaits the returned task and completes or aborts
+    // it on the main thread (or Dispose settles an in-flight save after the game exits).
+    internal System.Threading.Tasks.Task<CommitWriteResult> BeginPreparedNpcDeckBookCommit(PreparedNpcDeckBook prepared)
+    {
+        if (prepared == null || !ReferenceEquals(prepared.Owner, this))
+            throw new InvalidOperationException("Prepared AI deck book does not belong to this profile.");
+        System.Threading.Tasks.Task<CommitWriteResult> task;
+        Action<CommitWriteResult> apply;
+        Action abort;
+        bool attachDisposeFinalizer;
+        lock (commitGate)
+        {
+            if (prepared.Finalized) throw new InvalidOperationException("Prepared AI deck book was already finalized.");
+            if (activeCommitTask != null) throw new InvalidOperationException("A profile save is already in progress.");
+            task = System.Threading.Tasks.Task.Run(() => ExecuteCommitOnDisk(prepared.Next, prepared.Previous, allowRecoveredResult: true));
+            activeCommitTask = task;
+            if (activeFinalization == null)
+                activeFinalization = new System.Threading.Tasks.TaskCompletionSource<bool>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+            apply = written => CompletePreparedNpcDeckBook(prepared, written);
+            abort = () => AbortPreparedNpcDeckBook(prepared);
+            activeCommitApply = apply;
+            activeCommitAbort = abort;
+            attachDisposeFinalizer = disposing;
+        }
+        if (attachDisposeFinalizer)
+            task.ContinueWith(completed => FinalizeCommitTask(completed, apply, abort), System.Threading.Tasks.TaskScheduler.Default);
+        return task;
+    }
+
+    internal void CompletePreparedNpcDeckBook(PreparedNpcDeckBook prepared, CommitWriteResult written)
+    {
+        if (prepared == null || !ReferenceEquals(prepared.Owner, this))
+            throw new InvalidOperationException("Prepared AI deck book does not belong to this profile.");
+        System.Threading.Tasks.TaskCompletionSource<bool> completion;
+        bool applied = false;
+        lock (commitGate)
+        {
+            if (!prepared.Finalized)
+            {
+                prepared.Finalized = true;
+                ApplyCommitted(written, null);
+                completion = activeFinalization;
+                applied = true;
+            }
+            else completion = null;
+        }
+        if (applied) ReleaseCommit(completion);
+    }
+
+    internal void AbortPreparedNpcDeckBook(PreparedNpcDeckBook prepared)
+    {
+        if (prepared == null || !ReferenceEquals(prepared.Owner, this)) return;
+        System.Threading.Tasks.TaskCompletionSource<bool> completion;
+        lock (commitGate)
+        {
+            if (prepared.Finalized) return;
+            prepared.Finalized = true;
+            commitInFlight = false;
+            activeCommitTask = null;
+            activeCommitApply = null;
+            activeCommitAbort = null;
+            completion = activeFinalization;
+            activeFinalization = null;
+        }
+        completion?.TrySetResult(true);
+    }
+
+    internal void CommitNpcDeckBookNow(string xml)
+    {
+        var prepared = PrepareNpcDeckBook(xml);
+        try
+        {
+            var written = ExecutePreparedNpcDeckBook(prepared);
+            CompletePreparedNpcDeckBook(prepared, written);
+        }
+        catch
+        {
+            AbortPreparedNpcDeckBook(prepared);
+            throw;
         }
     }
 
@@ -3061,6 +3184,8 @@ public sealed partial class LocalProfile : IDisposable
         if (profile?.NpcDifficulty != null && !NpcDifficultyIds.IsSelectable(profile.NpcDifficulty))
             throw new InvalidOperationException("Invalid NPC difficulty.");
         ValidateV8(profile, allCosmetics, legendRating, allDecks, skipPendingPackReplay);
+        if (profile.NpcDeckBookXml != null && profile.NpcDeckBookXml.Length > MaximumNpcDeckBookCharacters)
+            throw new InvalidOperationException("Invalid AI deck book.");
         ValidateArena(profile);
         ValidateAchievements(profile);
         if (profile.HiddenLoaners == null || profile.HiddenLoaners.Any(key => !IsStarterLoanerShape(key))

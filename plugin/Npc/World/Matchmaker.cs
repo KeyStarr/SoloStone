@@ -407,6 +407,9 @@ public sealed class LadderMatchmaker : IMatchmaker
                         if (share >= Rules.ArchetypeCap - 1e-9) factor = Rules.ArchetypeSoftWeight;
                     }
                 }
+                // MatchWeight is a player multiplier on the actual deck served; a difficulty replacement core deck
+                // keeps its own neutral weight instead of borrowing the replaced deck's weight.
+                factor *= deck.MatchWeight;
                 decks.Add(new DeckOption { Deck = deck, Own = own, Weight = factor });
             }
             if (decks.Count == 0) continue;
