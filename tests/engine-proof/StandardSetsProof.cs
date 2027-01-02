@@ -208,6 +208,9 @@ internal static class StandardSetsProof
         Console.WriteLine($"standard-sets: cards={StandardSets.CollectibleIds.Count}/{StandardSets.CollectibleIds.Count}; seeds=3; PASS");
     }
 
+    // After a failed unit, so that the units after it do not report its failures again. What it proved stays proved.
+    internal static void ForgetFailures() => Failures.Clear();
+
     internal static void Reset()
     {
         Failures.Clear();
