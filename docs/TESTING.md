@@ -120,7 +120,8 @@ skip single checks inside itself, as `launcher` does without a client; those sho
 requests it runs only when `installer/`, the shared plugin binding files it compiles (`plugin/ClientBindingRows.cs`,
 `plugin/*-bindings.txt`), `global.json`, `tests/run.py`, or `.github/workflows/tests.yml` change (the `launcher` and
 `launcher-macos` suites themselves run on Ubuntu for every full PR), and it always runs on pushes to `main` and on
-manual dispatch.
+manual dispatch. When GitHub has no macOS machine to give, that job is abandoned before its first step: the `tests`
+check then passes with a warning that the native macOS launcher was not built. Any other result but success fails it.
 
 Three checks in the `ci` tier read your client's own library, so they skip on a machine without one and run on a machine
 with one (see "The client tier"): the pinned section-loader code of the native shop (`shop`), the pinned sideboard tag

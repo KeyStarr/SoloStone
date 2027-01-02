@@ -182,7 +182,14 @@ jobs:
           if [ "$MODE" = "full" ]; then
             test "$SHARD_RESULT" = "success" || { echo "::error::shard matrix did not succeed ($SHARD_RESULT)"; exit 1; }
             if [ "$RUN_MACOS" = "true" ]; then
-              test "$MACOS_RESULT" = "success" || { echo "::error::macOS launcher checks did not succeed ($MACOS_RESULT)"; exit 1; }
+              # "abandoned" means GitHub never found a macOS machine ("The job was not acquired by Runner of type hosted"), so no step
+              # ran and the change was not judged. Only that result is let through, with a warning. A failed, cancelled or timed-out
+              # job still fails here, and the `launcher` and `launcher-macos` suites have run on Ubuntu (the shards) either way.
+              if [ "$MACOS_RESULT" = "abandoned" ]; then
+                echo "::warning title=macOS launcher not checked::GitHub had no macOS machine, so the native macOS launcher was not built. Re-run the macos-launcher job before a release."
+              else
+                test "$MACOS_RESULT" = "success" || { echo "::error::macOS launcher checks did not succeed ($MACOS_RESULT)"; exit 1; }
+              fi
             elif [ "$RUN_MACOS" = "false" ]; then
               test "$MACOS_RESULT" = "skipped" || { echo "::error::macos-launcher should be skipped when run_macos=false, got ($MACOS_RESULT)"; exit 1; }
             else
