@@ -41,10 +41,7 @@ var signatures = new TypeNames();
 var versionConstant = gameMetadata.GetConstant(Field(gameMetadata, "Network", "CosmeticVersion").GetDefaultValue());
 var versionBlob = gameMetadata.GetBlobReader(versionConstant.Value);
 string clientLine = versionBlob.ReadUTF16(versionBlob.Length);
-bool hasVariant = clientLine switch { "37.0" => false, "37.2" => true, _ => throw new Exception("Unpinned client line " + clientLine) };
-string[] Variant(int position, params string[] old) => hasVariant
-    ? old.Take(position).Concat(new[] { "Int32" }).Concat(old.Skip(position)).ToArray()
-    : old;
+if (clientLine != "37.2") throw new Exception("Unpinned client line " + clientLine);
 var pairSignatures = new TypeNames(qualified: true);
 string manifestPath = Path.Combine(root, "plugin/client-bindings.txt");
 var manifest = pluginMetadata.ManifestResources.Select(pluginMetadata.GetManifestResource)
@@ -55,20 +52,9 @@ if (!embedded.ReadBytes(embedded.ReadInt32()).SequenceEqual(File.ReadAllBytes(ma
     throw new Exception("Embedded client-bindings.txt differs from the disk manifest");
 var nativeAlternatives = File.ReadLines(manifestPath)
     .Where(row => row.Contains(" | ", StringComparison.Ordinal)).ToArray();
-if (nativeAlternatives.Length == 0) throw new Exception("The binding manifest has no dual-client contracts");
-foreach (string pair in nativeAlternatives)
-{
-    var columns = pair.Split(" | ")[hasVariant ? 1 : 0].Split('\t');
-    bool resolved = gameMetadata.TypeDefinitions
-        .Where(handle => pairSignatures.GetTypeFromDefinition(gameMetadata, handle, 0) == columns[2])
-        .SelectMany(handle => gameMetadata.GetTypeDefinition(handle).GetMethods())
-        .Select(gameMetadata.GetMethodDefinition)
-        .Where(method => gameMetadata.GetString(method.Name) == columns[3] && method.RelativeVirtualAddress != 0)
-        .Select(method => method.DecodeSignature(pairSignatures, (object)null))
-        .Any(signature => signature.ReturnType + "(" + string.Join(",", signature.ParameterTypes) + ")" == columns[4]);
-    if (!resolved) throw new Exception("Client " + clientLine + " cannot resolve " + string.Join(" ", columns));
-}
-Console.WriteLine("PASS " + clientLine + " exact alternatives (" + nativeAlternatives.Length + ")");
+if (nativeAlternatives.Length != 0)
+    throw new Exception("The binding manifest still contains dual-client rows: " + string.Join("; ", nativeAlternatives.Take(3)));
+Console.WriteLine("PASS " + clientLine + " single-client binding manifest");
 var enumValueRows = File.ReadLines(manifestPath)
     .Where(row => row.StartsWith("V\t", StringComparison.Ordinal)).ToArray();
 if (enumValueRows.Length == 0) throw new Exception("The binding manifest has no pinned client enum values");
@@ -551,14 +537,14 @@ var hooks = new[] {
     ("Network", "GetMassDisenchantResponse", "NativeCrafting", "MassResponse"),
     ("CollectionManager", "OnMassDisenchantResponse", "NativeCrafting", "MassCompleted"),
     ("MassDisenchant", "UpdateContents", "NativeCrafting", "PreviewMass"),
-    ("CraftingManager", "GetCardValue", "NativeCrafting", hasVariant ? "PriceWithVariant" : "Price"),
+    ("CraftingManager", "GetCardValue", "NativeCrafting", "Price"),
     ("CraftingManager", "CanCraftCardRightNow", "NativeCrafting", "CanCraft"),
     ("CraftingUI", "DoCreate", "NativeCrafting", "BeforeCreate"),
     ("CraftingUI", "DoDisenchant", "NativeCrafting", "BeforeDisenchant"),
     ("UpgradeToGoldenPopup", "HandleEvent", "NativeCrafting", "BeforeUpgradeEvent"),
     ("CraftingUI", "UpdateCraftingButtonsAndSoulboundText", "NativeCrafting", "ProtectPremiumButton"),
     ("FixedRewardsMgr", "CanCraftCard", "NativeCrafting", "Permission"),
-    ("CraftingUI", "IsCraftingEventForCardActive", "NativeCrafting", hasVariant ? "CraftingEventWithVariant" : "CraftingEvent"),
+    ("CraftingUI", "IsCraftingEventForCardActive", "NativeCrafting", "CraftingEvent"),
     ("CollectionManager", "RequestDeckContentsForDecksWithoutContentsLoaded", "NativeCrafting", "DeckContentsReady"),
     ("CollectionDeck", "SendChanges", "NativeCrafting", "PreserveRecipe"),
     ("Network", "ValidateAchieve", "NativeCrafting", "LocalOnly"),
@@ -744,7 +730,7 @@ var failures = new List<string>();
     // change here is a failure of this check, not of a launch.
     try { if (Field(gameMetadata, "Actor", "m_usingInitialPortraitMaterial").DecodeSignature(signatures, (object)null) != "Boolean") failures.Add("Actor.m_usingInitialPortraitMaterial is no longer Boolean: re-check the golden Creation material hook"); }
     catch (Exception error) { failures.Add("Actor.m_usingInitialPortraitMaterial is missing: re-check the golden Creation material hook (" + error.Message + ")"); }
-    try { MethodSignature(gameMetadata, "CardDef", "GetPortraitMaterial", Variant(1, "TAG_PREMIUM"), "AssetHandle`1<Material>", signatures); }
+    try { MethodSignature(gameMetadata, "CardDef", "GetPortraitMaterial", new[] { "TAG_PREMIUM", "Int32" }, "AssetHandle`1<Material>", signatures); }
     catch (Exception error) { failures.Add("CardDef.GetPortraitMaterial returning AssetHandle<Material> is missing: re-check the golden Creation material hook (" + error.Message + ")"); }
     foreach (string required in new[] { "\"m_usingInitialPortraitMaterial\"", "PortraitMaterial(premium)", "SetPortraitMaterial(material, -1)", "TAG_PREMIUM.DIAMOND ? TAG_PREMIUM.GOLDEN", "material.mainTexture == null" })
         if (!creation.Contains(required)) failures.Add("NativeCreationPortrait golden material hook lost: " + required);
@@ -810,21 +796,21 @@ foreach (var (typeName, methodName, patchType, patchName) in hooks)
             new[] { "PegasusShared.FormatType", "System.Boolean", "System.Boolean", "System.Boolean" },
             "System.Void", qualifiedSignatures),
         ("CraftingManager", "GetCardValue") => MethodSignature(gameMetadata, typeName, methodName,
-            Variant(2, "String", "TAG_PREMIUM", "CardValueDbfRecord&"), "CardValue", signatures),
+            new[] { "String", "TAG_PREMIUM", "Int32", "CardValueDbfRecord&" }, "CardValue", signatures),
         ("CraftingManager", "CanCraftCardRightNow") => MethodSignature(gameMetadata, typeName, methodName,
-            Variant(2, "EntityDef", "TAG_PREMIUM"), "CanCraftCardResult", signatures),
+            new[] { "EntityDef", "TAG_PREMIUM", "Int32" }, "CanCraftCardResult", signatures),
         ("CraftingUI", "IsCraftingEventForCardActive") => MethodSignature(gameMetadata, typeName, methodName,
-            Variant(2, "String", "TAG_PREMIUM", "Boolean&"), "Boolean", signatures),
+            new[] { "String", "TAG_PREMIUM", "Int32", "Boolean&" }, "Boolean", signatures),
         ("DeckRuleset", "Filter") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "EntityDef", "CollectionDeck", "DeckRule&", "RuleType[]" }, "Boolean", signatures),
         ("DeckRuleset", "CanAddToDeck") when patchName == "LocalRulesetCanAddSingle" => MethodSignature(gameMetadata, typeName, methodName,
-            Variant(2, "EntityDef", "TAG_PREMIUM", "CollectionDeck", "RuleInvalidReason&", "DeckRule&", "RuleType[]"), "Boolean", signatures),
+            new[] { "EntityDef", "TAG_PREMIUM", "Int32", "CollectionDeck", "RuleInvalidReason&", "DeckRule&", "RuleType[]" }, "Boolean", signatures),
         ("DeckRuleset", "CanAddToDeck") when patchName == "LocalRulesetCanAddList" => MethodSignature(gameMetadata, typeName, methodName,
-            Variant(2, "EntityDef", "TAG_PREMIUM", "CollectionDeck", "List`1<RuleInvalidReason>&", "List`1<DeckRule>&", "RuleType[]"), "Boolean", signatures),
+            new[] { "EntityDef", "TAG_PREMIUM", "Int32", "CollectionDeck", "List`1<RuleInvalidReason>&", "List`1<DeckRule>&", "RuleType[]" }, "Boolean", signatures),
         ("DeckRuleset", "IsDeckValid") => MethodSignature(gameMetadata, typeName, methodName,
             new[] { "CollectionDeck", "IList`1<DeckRuleViolation>&", "RuleType[]" }, "Boolean", signatures),
         ("CollectionDeck", "CanAddCard") => MethodSignature(gameMetadata, typeName, methodName,
-            Variant(2, "EntityDef", "TAG_PREMIUM", "RuleType[]"), "Boolean", signatures),
+            new[] { "EntityDef", "TAG_PREMIUM", "Int32", "RuleType[]" }, "Boolean", signatures),
         // #185: the idle-kick patch selects the parameterless overload with Type.EmptyTypes, so the pinned client
         // must keep exactly instance void CheckInactivity() — a new overload or a signature change is a drift this
         // check names, not a silent patch onto whatever still matches the bare name.
@@ -1449,13 +1435,13 @@ foreach (var contract in new[] {
     ("CollectionManager", "OnMassDisenchantResponse", Array.Empty<string>(), "Void"),
     ("MassDisenchant", "BlockUI", new[] { "Boolean" }, "Void"),
     ("CollectionDeck", "MarkNetworkContentsLoaded", Array.Empty<string>(), "Void"),
-    ("CollectionDeck", "InsertSlotWithCard", Variant(2, "String", "TAG_PREMIUM", "Boolean", "Int32"), "CollectionDeckSlot"),
+    ("CollectionDeck", "InsertSlotWithCard", new[] { "String", "TAG_PREMIUM", "Int32", "Boolean", "Int32" }, "CollectionDeckSlot"),
     ("CollectionDeck", "GetAllSideboards", Array.Empty<string>(), "Dictionary`2<String,SideboardDeck>"),
     ("CollectionDeckTray", "GetDecksContent", Array.Empty<string>(), "DeckTrayDeckListContent"),
     ("DeckTrayDeckListContent", "RefreshMissingCardIndicators", Array.Empty<string>(), "Void"),
     ("CraftingManager", "ResetUnCommitedArcaneDustChanges", Array.Empty<string>(), "Void"),
     // Collection seen state and dust frame (NativeCollectionStatus): native marks seen, then acknowledges once.
-    ("CollectionManager", "MarkAllInstancesAsSeen", Variant(2, "String", "TAG_PREMIUM"), "Void"),
+    ("CollectionManager", "MarkAllInstancesAsSeen", new[] { "String", "TAG_PREMIUM", "Int32" }, "Void"),
     ("Network", "AckCardSeenBefore", new[] { "Int32", "TAG_PREMIUM" }, "Void"),
     ("GameUtils", "TranslateDbIdToCardId", new[] { "Int32", "Boolean" }, "String"),
     ("BnetBar", "ToggleActive", new[] { "Boolean" }, "Void"),
@@ -1538,7 +1524,7 @@ MethodSignature(pluginMetadata, "NativeCrafting", "CoreCardSet", new[] { "CardSe
     foreach (var call in new[] { ("GameDbfIndex", "GetCardSet"), ("CardSetDbfRecord", "get_IsFeaturedCardSet"), ("CardSetDbfRecord", "get_IsCoreCardSet") })
         if (soulbound.Count(found => found == call) != 1)
             failures.Add("CraftingUI soulbound card-set call sites changed: " + call.Item1 + "::" + call.Item2);
-    MethodSignature(gameMetadata, "CraftingManager", "GetShownCardInfo", hasVariant ? new[] { "EntityDef&", "TAG_PREMIUM&", "Int32&" } : new[] { "EntityDef&", "TAG_PREMIUM&" }, "Boolean", signatures);
+    MethodSignature(gameMetadata, "CraftingManager", "GetShownCardInfo", new[] { "EntityDef&", "TAG_PREMIUM&", "Int32&" }, "Boolean", signatures);
 }
 if (!Calls(plugin, pluginMetadata, Method(pluginMetadata, "NativeUIProbe", "SaveLocalDraft"))
     .Contains(("NativeUIProbe", "IsUnrestoredCraftingRecipe")))
