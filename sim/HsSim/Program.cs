@@ -153,10 +153,10 @@ public static class Program
             }
             if (args[0] == "fuzz")
             {
-                var options = Options(args[1..], "games", "seed", "clone-probes");
+                var options = Options(args[1..], "games", "seed", "clone-probes", "pool");
                 int games = Positive(Get(options, "games", "300"));
                 int seed = int.Parse(Get(options, "seed", "1"));
-                return Fuzz(games, seed, options.ContainsKey("clone-probes"));
+                return Fuzz(games, seed, options.ContainsKey("clone-probes"), Get(options, "pool", "mixed"));
             }
             throw new ArgumentException("unknown command: " + args[0]);
         }
@@ -491,9 +491,10 @@ public static class Program
         (expected.DecisionsSha == null || current.DecisionsSha == expected.DecisionsSha) && current.StateSha == expected.StateSha
         && current.Turns == expected.Turns && current.Winner == expected.Winner;
 
-    private static int Fuzz(int count, int seed, bool cloneProbes)
+    private static int Fuzz(int count, int seed, bool cloneProbes, string pool)
     {
 #if SOURCE_ENGINE
+        if (!FuzzDecks.Pools.Contains(pool)) throw new ArgumentException("fuzz --pool must be one of: " + string.Join(", ", FuzzDecks.Pools));
         PoolSnapshots.Save();
 #endif
         var watch = Stopwatch.StartNew();
@@ -517,13 +518,23 @@ public static class Program
 #endif
         var fuzzGames = new (string First, string Second, int GameSeed)[count];
         for (int i = 0; i < count; i++)
+        {
+#if SOURCE_ENGINE
+            if (pool != "mixed")
+            {
+                var (player, opponent) = FuzzDecks.Next(pool, random);
+                fuzzGames[i] = (player, opponent, unchecked((int)random.Next()));
+                continue;
+            }
+#endif
             fuzzGames[i] = (ids[random.Index(ids.Length)], ids[random.Index(ids.Length)], unchecked((int)random.Next()));
+        }
         object fuzzLock = new();
         int doneCount = 0;
         void RunFuzz(int i)
         {
             var (first, second, gameSeed) = fuzzGames[i];
-            var record = new GameRecord { Id = $"fuzz-{seed}-{i:D4}", Suite = "mixed", Player = first,
+            var record = new GameRecord { Id = pool == "mixed" ? $"fuzz-{seed}-{i:D4}" : $"fuzz-{pool}-{seed}-{i:D4}", Suite = pool, Player = first,
                 Opponent = second, Seed = gameSeed, Policy = "random" };
             try
             {
@@ -585,7 +596,7 @@ public static class Program
         Console.Error.WriteLine($"fuzz pool census: legacyBranchCalls={legacyPoolCalls}; callers={poolCallers.Count} [{string.Join(",", poolCallers.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "x" + p.Value))}]");
         if (legacyPoolCalls != 0) { failures["pool.legacy-branch-in-live-game"] = legacyPoolCalls; }
 #endif
-        Console.Error.WriteLine($"fuzz: games={count}; failures={failures.Values.Sum()}; completed={completed}; deterministic={deterministic}; cloneProbes={cloneProbes.ToString().ToLowerInvariant()}; cloneProbesPassed={probes}; reprintsPlayed={reprintsPlayed.Count}; reprintsTraded={JsonSerializer.Serialize(reprintsTraded.Order(StringComparer.Ordinal))}; invariants={JsonSerializer.Serialize(failures)}; wall={watch.Elapsed.TotalSeconds:F3}s");
+        Console.Error.WriteLine($"fuzz: pool={pool}; games={count}; failures={failures.Values.Sum()}; completed={completed}; deterministic={deterministic}; cloneProbes={cloneProbes.ToString().ToLowerInvariant()}; cloneProbesPassed={probes}; reprintsPlayed={reprintsPlayed.Count}; reprintsTraded={JsonSerializer.Serialize(reprintsTraded.Order(StringComparer.Ordinal))}; invariants={JsonSerializer.Serialize(failures)}; wall={watch.Elapsed.TotalSeconds:F3}s");
         return failures.Count == 0 ? 0 : 1;
     }
 
