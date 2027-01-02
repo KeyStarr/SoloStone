@@ -56,6 +56,7 @@ namespace SabberStoneCore.Tasks.SimpleTasks
 				game.AuraUpdate();
 				removedEntity.Controller = Opposite ? controller.Opponent : controller;
 				removedEntity[GameTag.CONTROLLER] = removedEntity.Controller.PlayerId;
+				SabberStoneCore.Actions.SwapRules.TransferChooseOneOptions(removedEntity, removedEntity.Controller);
 				game.Log(LogLevel.INFO, BlockType.PLAY, "ControlTask",
 					!game.Logging ? "" : $"{controller.Name} is taking control of {p}.");
 

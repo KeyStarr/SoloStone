@@ -28,8 +28,7 @@ namespace SabberStoneCore.CardSets.Client.Sets
                     // Reset leaves the targeting cache set by Silence; restore printed Elusive.
                     minion.CantBeTargetedBySpells = minion.Card.CantBeTargetedBySpells;
                     if (minion.Controller != destination) {
-                        minion.Controller = destination;
-                        minion[GameTag.CONTROLLER] = destination.PlayerId;
+                        SwapRules.TransferController(minion, destination);
                     }
                     if (!Generic.ShuffleFromBoardIntoDeck(destination, s, minion)) destination.GraveyardZone.Add(minion);
                 }

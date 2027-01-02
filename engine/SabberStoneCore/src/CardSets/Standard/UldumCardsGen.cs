@@ -1869,7 +1869,18 @@ namespace SabberStoneCore.CardSets.Standard
 			{
 				PowerTask = ComplexTask.Create(
                     new DamageTask(5, EntityType.ALLMINIONS, true),
-                    new CustomTask((g,c,s,t,stack) => g.DeathProcessingAndAuraUpdate()),
+                    new CustomTask((g, c, s, t, stack) => {
+                        // Retail splits Earthquake into Primary (EffectIndex=0, 5 dmg) -> DEATHS -> Secondary (EffectIndex=1, 2 dmg)
+                        // so Earthquake_FX_Secondary plays the aftershock wave and clears Earthquake_FX_Primary's cracked-earth VFX (#983).
+                        var cur = g.History ? g.PowerHistory.CurrentBlock : null;
+                        bool splitPower = cur != null && cur.BlockType == BlockType.POWER && cur.Source == s.Id && (cur.EffectIndex ?? 0) == 0;
+                        if (splitPower) g.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockEnd());
+                        g.DeathProcessingAndAuraUpdate();
+                        if (splitPower)
+                            g.PowerHistory.Add(SabberStoneCore.Kettle.PowerHistoryBuilder.BlockStart(
+                                BlockType.POWER, s.Id, cur.EffectCardId, cur.Index, cur.Target,
+                                effectIndex: 1, sourceCardId: cur.SourceCardId));
+                    }),
                     new DamageTask(2, EntityType.ALLMINIONS, true))
 			}) { Configure = card => {
                 card.Text = "Deal $5 damage to all minions, then deal $2 damage to all minions.";

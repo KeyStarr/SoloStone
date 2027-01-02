@@ -66,7 +66,14 @@ internal static class RexxarZombeastProof
             Core2026Proof.Check(enemy.Zone == p.Opponent.GraveyardZone && beast.Zone == p.BoardZone && beast.Damage == 0 && !beast.HasDivineShield,
                 "Poisonous kills the target while Divine Shield absorbs retaliation");
         }
-        Console.WriteLine("PASS #478 Rexxar Build-A-Beast: Rush, Battlecry, Divine Shield and Poisonous after snapshot and without history");
+        var chimaeraBearshark = Card.CreateZombeastCard(Cards.FromId("DRG_066"), Cards.FromId("ICC_419"));
+        Core2026Proof.Check(chimaeraBearshark.Poisonous
+            && (chimaeraBearshark[BonusEffects.Elusive] == 1
+                || (chimaeraBearshark[GameTag.CANT_BE_TARGETED_BY_SPELLS] == 1
+                    && chimaeraBearshark[GameTag.CANT_BE_TARGETED_BY_HERO_POWERS] == 1))
+            && chimaeraBearshark.Text.Split('\n').Count(line => line.Trim() == "<b>Elusive</b>") == 1,
+            "#814: Zombeast composing DRG_066 + ICC_419 deduplicates repeated Elusive keyword line: " + chimaeraBearshark.Text);
+        Console.WriteLine("PASS #478 Rexxar Build-A-Beast: Rush, Battlecry, Divine Shield, Poisonous, and #814 keyword text dedup");
     }
 
     private static void CheckStats(PowerHistoryEntity snapshot, Card first, Card second)

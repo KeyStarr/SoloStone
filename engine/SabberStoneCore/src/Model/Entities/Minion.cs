@@ -224,9 +224,10 @@ namespace SabberStoneCore.Model.Entities
 			if (AppliedEnchantments != null)
 				for (int i = AppliedEnchantments.Count - 1; i >= 0; i--)
 				{
-					if (AppliedEnchantments[i].Creator.Power?.Aura != null)
+					if (i < AppliedEnchantments.Count && IsAuraPresentation(AppliedEnchantments[i]))
 						continue;
-					AppliedEnchantments[i].Remove();
+					if (i < AppliedEnchantments.Count)
+						AppliedEnchantments[i].Remove();
 				}
 
 			// An external SET aura supplies the entire stat, including the printed base.

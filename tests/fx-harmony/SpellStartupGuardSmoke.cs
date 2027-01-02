@@ -23,6 +23,10 @@ internal static class SpellStartupGuardSmoke
             StaleAndReleasedOwners();
             TriggerSpellReuse(log);
             AttackBirthFallback(log);
+            PetTargetExclusion();
+            DeadSpawnCallbackGuard();
+            ChoiceScreenVfxGuard(log);
+            ModularCardTextDedupGuard();
         }
         finally { harmony.UnpatchSelf(); }
         Console.WriteLine("PASS native spell startup guards under HarmonyX");
@@ -319,6 +323,139 @@ internal static class SpellStartupGuardSmoke
         ClientBridge.OwnsLiveMatch = true;
     }
 
+    private static void PetTargetExclusion()
+    {
+        var spell = new Spell();
+        var minion = new Entity { Name = "Chillfallen Baron", Zone = TAG_ZONE.PLAY };
+        var pet = new Entity { Name = "Helmed Hound Arfus", Pet = true, Zone = TAG_ZONE.COSMETIC };
+        var cosmeticNonPet = new Entity { Name = "Cosmetic Prop", Zone = TAG_ZONE.COSMETIC };
+        var enchantment = new Entity { Name = "Talanji's Last Wish", Enchantment = true };
+
+        ClientBridge.OwnsLiveMatch = false;
+        Check(spell.IsValidSpellTarget(pet), "outside live match, stock IsValidSpellTarget accepts pet (reproduces #969)");
+        ClientBridge.OwnsLiveMatch = true;
+        Check(!spell.IsValidSpellTarget(pet), "#969: pet entity is rejected by Spell.IsValidSpellTarget");
+        Check(!spell.IsValidSpellTarget(cosmeticNonPet), "#969: cosmetic-zone entity is rejected by Spell.IsValidSpellTarget");
+        Check(!spell.IsValidSpellTarget(enchantment), "enchantments remain rejected");
+        Check(spell.IsValidSpellTarget(minion), "normal minion targets remain accepted");
+    }
+
+    private static void DeadSpawnCallbackGuard()
+    {
+        var liveCard = new Card { Zone = new Zone(), Actor = new Actor() };
+        liveCard.InvokeHandToPlaySummonIn();
+        liveCard.InvokeStandardSpawnCharacter();
+        Check(liveCard.SpawnCallbacksCompleted == 2 && liveCard.ActorReady,
+            "living minion completes HandToPlay_SummonIn and StandardSpawnCharacter normally");
+
+        var deadCard = new Card { Zone = new ZoneGraveyard(), Actor = new Actor() };
+        deadCard.InvokeHandToPlaySummonIn();
+        deadCard.InvokeStandardSpawnCharacter();
+        Check(deadCard.SpawnCallbacksCompleted == 0 && deadCard.ActorReady,
+            "#814: minion already in ZoneGraveyard skips dead spawn callbacks while still marking m_actorReady");
+    }
+
+    private static void ChoiceScreenVfxGuard(ManualLogSource log)
+    {
+        var processor = new PowerProcessor();
+        var state = new GameState(processor);
+        GameState.Instance = state;
+        var rexxarScreen = new Spell { Name = "DKRexxar_HeroPower_Choice_FX_Screen(Clone)" };
+        rexxarScreen.ChangeStateImpl(FixtureState.Action);
+        rexxarScreen.m_taskList = new PowerTaskList { Completed = true };
+        var normalSpell = new Spell { Name = "ArcaneMissiles_FX(Clone)" };
+        normalSpell.ChangeStateImpl(FixtureState.Action);
+        normalSpell.m_taskList = new PowerTaskList { Completed = true };
+
+        var heroPowerCard = new Card { PlaySpell = rexxarScreen };
+        state.Entities[42] = new Entity { Id = 42, Card = heroPowerCard };
+        var normalCard = new Card { PlaySpell = normalSpell };
+        state.Entities[43] = new Entity { Id = 43, Card = normalCard };
+
+        var mgr = new ChoiceCardMgr();
+        // Case 1 (#814 Finding 3): ordinary concealment DeactivateChoiceEffects force-retires spells lacking a DEATH state.
+        var ordinaryNoDeath = new Spell { Name = "ChoiceEffect_OrdinaryNoDeath", HasDeathState = false };
+        ordinaryNoDeath.ChangeStateImpl(FixtureState.Idle);
+        var ordinaryWithDeath = new Spell { Name = "ChoiceEffect_OrdinaryWithDeath", HasDeathState = true };
+        ordinaryWithDeath.ChangeStateImpl(FixtureState.Idle);
+        var ordinaryState = new ChoiceCardMgr.ChoiceState { m_sourceEntityId = 42, m_choiceID = 9 };
+        ordinaryState.m_choiceEffectSpells.Add(ordinaryNoDeath);
+        ordinaryState.m_choiceEffectSpells.Add(ordinaryWithDeath);
+        mgr.InvokeDeactivateChoiceEffects(ordinaryState);
+        Check(ordinaryWithDeath.State == FixtureState.Death && ordinaryNoDeath.State == FixtureState.None
+            && ordinaryNoDeath.ForceDeactivates == 1 && ordinaryState.m_choiceEffectSpells.Count == 0,
+            "#814: ordinary DeactivateChoiceEffects force-retires spells lacking a DEATH state");
+
+        // Case 2: WaitThenStartChoices overwriting an un-concealed ChoiceState deactivates its effect spells too.
+        var leakedNoDeath = new Spell { Name = "ChoiceEffect_NoDeath", HasDeathState = false };
+        leakedNoDeath.ChangeStateImpl(FixtureState.Idle);
+        var leakedWithDeath = new Spell { Name = "ChoiceEffect_WithDeath", HasDeathState = true };
+        leakedWithDeath.ChangeStateImpl(FixtureState.Idle);
+        var firstState = new ChoiceCardMgr.ChoiceState { m_sourceEntityId = 42, m_choiceID = 10 };
+        firstState.m_choiceEffectSpells.Add(leakedNoDeath);
+        firstState.m_choiceEffectSpells.Add(leakedWithDeath);
+        mgr.m_choiceStateMap[1] = firstState;
+        mgr.InvokeWaitThenStartChoices(new Network.EntityChoices { ID = 11, PlayerId = 1 }, new PowerTaskList());
+        Check(leakedWithDeath.State == FixtureState.Death && leakedNoDeath.State == FixtureState.None
+            && leakedNoDeath.ForceDeactivates == 1 && firstState.m_choiceEffectSpells.Count == 0,
+            "#814: overwritten ChoiceState deactivates both DEATH-capable and force-deactivate choice effect spells");
+
+        // Case 3 (#814 Finding 1, real client order): Build-A-Beast Choice 1 conceals BEFORE OnEntitiesChosenProcessed,
+        // while Choice 2 is already queued in GameState.m_queuedChoices -> screen overlay stays active between choices.
+        mgr.m_choiceStateMap[1] = new ChoiceCardMgr.ChoiceState { m_sourceEntityId = 42, m_choiceID = 10 };
+        state.PendingChoices[1] = new Network.EntityChoices { ID = 10, PlayerId = 1 };
+        state.EnqueueChoice(new Network.EntityChoices { ID = 11, PlayerId = 1 });
+        mgr.InvokeFinishedConcealChoices(1);
+        state.OnEntitiesChosenProcessed(new Network.EntitiesChosen { ID = 10, PlayerId = 1 });
+        Check(rexxarScreen.State == FixtureState.Action && rexxarScreen.ForceDeactivates == 0,
+            "#814: screen overlay stays active when Choice 2 is queued in m_queuedChoices");
+
+        // Case 4 (#814 Finding 1, real client order): Build-A-Beast Choice 2 conceals BEFORE OnEntitiesChosenProcessed
+        // clears PendingChoices[1]; overlay must NOT retire during OnFinishedConcealChoices, and MUST retire once
+        // OnEntitiesChosenProcessed clears Choice 2 with no queued follow-up.
+        state.ClearQueuedChoices();
+        mgr.m_choiceStateMap[1] = new ChoiceCardMgr.ChoiceState { m_sourceEntityId = 42, m_choiceID = 11 };
+        state.PendingChoices[1] = new Network.EntityChoices { ID = 11, PlayerId = 1 };
+        int logsBefore = log.Messages.Count;
+        mgr.InvokeFinishedConcealChoices(1);
+        Check(rexxarScreen.State == FixtureState.Action && rexxarScreen.ForceDeactivates == 0,
+            "#814: OnFinishedConcealChoices defers cleanup while Choice 2 is still in PendingChoices");
+        state.OnEntitiesChosenProcessed(new Network.EntitiesChosen { ID = 11, PlayerId = 1 });
+        Check(rexxarScreen.State == FixtureState.None && rexxarScreen.ForceDeactivates == 1
+            && log.Messages.Count == logsBefore + 1 && log.Messages.Last().Contains("CHOICE_SCREEN_VFX_RETIRED"),
+            "#814: lingering DKRexxar_HeroPower_Choice_FX_Screen is retired after OnEntitiesChosenProcessed clears Choice 2");
+
+        // Case 5: Non-screen play spells are never touched even after OnEntitiesChosenProcessed.
+        mgr.m_choiceStateMap[1] = new ChoiceCardMgr.ChoiceState { m_sourceEntityId = 43, m_choiceID = 12 };
+        state.PendingChoices[1] = new Network.EntityChoices { ID = 12, PlayerId = 1 };
+        mgr.InvokeFinishedConcealChoices(1);
+        state.OnEntitiesChosenProcessed(new Network.EntitiesChosen { ID = 12, PlayerId = 1 });
+        Check(normalSpell.State == FixtureState.Action && normalSpell.ForceDeactivates == 0,
+            "non-screen play spell is untouched by choice screen cleanup");
+    }
+
+    private static void ModularCardTextDedupGuard()
+    {
+        ClientBridge.OwnsLiveMatch = false;
+        var inactive = new ModularEntityCardTextBuilder { Raw = "<b>Poisonous</b>\n<b>Elusive</b>\n<b>Elusive</b>" };
+        Check(inactive.BuildFormattedText(new Entity()) == inactive.Raw,
+            "inactive match preserves raw modular card text");
+
+        ClientBridge.OwnsLiveMatch = true;
+        var en = new ModularEntityCardTextBuilder { Raw = "<b>Poisonous</b>\n<b>Elusive</b>\n<b>Elusive</b>" };
+        Check(en.BuildFormattedText(new Entity()) == "<b>Poisonous</b>\n<b>Elusive</b>"
+            && en.BuildCardTextInHistory(new Entity()) == "<b>Poisonous</b>\n<b>Elusive</b>",
+            "#814: duplicate standalone bold keyword line is deduplicated in hand and history");
+
+        var zh = new ModularEntityCardTextBuilder { Raw = "<b>剧毒</b>\n<b>扰魔</b>\n<b>扰魔</b>" };
+        Check(zh.BuildFormattedText(new Entity()) == "<b>剧毒</b>\n<b>扰魔</b>",
+            "#814: localized standalone bold keyword line is deduplicated");
+
+        var mixed = new ModularEntityCardTextBuilder { Raw = "<b>Battlecry:</b> Deal 1 damage.\n<b>Battlecry:</b> Draw a card." };
+        Check(mixed.BuildFormattedText(new Entity()) == mixed.Raw,
+            "non-standalone bold lines with card text are preserved intact");
+    }
+
     private static IEnumerator Start(SpellController controller, out PowerProcessor processor, out PowerTaskList task)
     {
         ClientBridge.OwnsLiveMatch = true;
@@ -426,7 +563,7 @@ internal enum GAME_TAG
 }
 
 internal enum SpellType { NONE, DAMAGE, TITAN_PIPS = 242, OLD_GOD_PIPS = 320, ULDIR_QUARANTINE_TRACKER = 333 }
-internal enum TAG_ZONE { INVALID, PLAY, GRAVEYARD, HAND }
+internal enum TAG_ZONE { INVALID, PLAY, GRAVEYARD, HAND, COSMETIC = 9 }
 internal class Zone
 {
     internal int LayoutUpdates;
@@ -456,6 +593,8 @@ internal sealed class Entity
     internal int Id;
     internal bool Hero;
     internal bool Weapon;
+    internal bool Pet;
+    internal bool Enchantment;
     internal int Damage;
     internal Card Card;
     internal string Name;
@@ -465,6 +604,7 @@ internal sealed class Entity
     public string GetName() => Name;
     public bool IsHero() => Hero;
     public bool IsWeapon() => Weapon;
+    public bool IsPet() => Pet;
     public int GetDamage() => Damage;
     public Card GetCard() => Card;
     public TAG_ZONE GetZone() => Zone;
@@ -475,6 +615,8 @@ internal sealed class Entity
 internal static class Network
 {
     internal sealed class HistMetaData { public int MetaType; }
+    internal sealed class EntityChoices { public int ID; public int PlayerId; }
+    internal sealed class EntitiesChosen { public int ID; public int PlayerId; }
 }
 
 namespace UnityEngine
@@ -487,15 +629,37 @@ internal sealed class Card
     internal Actor Actor;
     internal Entity Entity;
     internal Player Controller;
+    internal Zone Zone;
+    internal Spell PlaySpell, TriggerSpell;
     internal bool Attacking;
     internal int MetaCalls;
     internal int TransitionCalls;
+    internal int SpawnCallbacksCompleted;
     internal bool ThrowOnTransition;
+    private bool m_actorReady;
+    internal bool ActorReady => m_actorReady;
     public void EnableAttacking(bool value) => Attacking = value;
     internal bool TryClick() => !Attacking;
     public Actor GetActor() => Actor;
     public Entity GetEntity() => Entity;
     public Player GetController() => Controller;
+    public Zone GetZone() => Zone;
+    public Spell GetPlaySpell(int index, bool loadIfNeeded = true) => index == 0 ? PlaySpell : null;
+    public Spell GetTriggerSpell(int index, bool loadIfNeeded = true) => index == 0 ? TriggerSpell : null;
+    internal void InvokeHandToPlaySummonIn() => OnSpellFinished_HandToPlay_SummonIn(null, null);
+    internal void InvokeStandardSpawnCharacter() => OnSpellFinished_StandardSpawnCharacter(null, null);
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void OnSpellFinished_HandToPlay_SummonIn(Spell spell, object userData)
+    {
+        m_actorReady = true;
+        SpawnCallbacksCompleted++;
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void OnSpellFinished_StandardSpawnCharacter(Spell spell, object userData)
+    {
+        m_actorReady = true;
+        SpawnCallbacksCompleted++;
+    }
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void OnMetaData(Network.HistMetaData meta) { MetaCalls++; }
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -503,6 +667,46 @@ internal sealed class Card
     {
         if (ThrowOnTransition) throw new InvalidOperationException("injected zone transition fault");
         TransitionCalls++;
+    }
+}
+
+internal sealed class ChoiceCardMgr
+{
+    public sealed class ChoiceState
+    {
+        public int m_sourceEntityId;
+        public int m_choiceID;
+        public List<Spell> m_choiceEffectSpells = new List<Spell>();
+    }
+
+    internal Dictionary<int, ChoiceState> m_choiceStateMap = new Dictionary<int, ChoiceState>();
+
+    internal IEnumerator InvokeWaitThenStartChoices(Network.EntityChoices choices, PowerTaskList preTaskList) =>
+        WaitThenStartChoices(choices, preTaskList);
+    internal void InvokeDeactivateChoiceEffects(ChoiceState state) => DeactivateChoiceEffects(state);
+    internal void InvokeFinishedConcealChoices(int playerId) => OnFinishedConcealChoices(playerId);
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private IEnumerator WaitThenStartChoices(Network.EntityChoices choices, PowerTaskList preChoiceTaskList)
+    {
+        m_choiceStateMap[choices.PlayerId] = new ChoiceState();
+        yield break;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void DeactivateChoiceEffects(ChoiceState state)
+    {
+        if (state == null) return;
+        foreach (var spell in state.m_choiceEffectSpells)
+            if (spell != null && spell.HasUsableState(FixtureState.Death))
+                spell.ActivateState(FixtureState.Death);
+        state.m_choiceEffectSpells.Clear();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void OnFinishedConcealChoices(int playerId)
+    {
+        m_choiceStateMap.Remove(playerId);
     }
 }
 
@@ -755,13 +959,40 @@ internal sealed class PowerProcessor
 
 internal sealed class GameState
 {
+    private sealed class QueuedChoice
+    {
+        public object m_packet;
+    }
+
     private readonly PowerProcessor processor;
     internal readonly Dictionary<int, Entity> Entities = new Dictionary<int, Entity>();
+    internal readonly Dictionary<int, Network.EntityChoices> PendingChoices = new Dictionary<int, Network.EntityChoices>();
+    private readonly Queue<QueuedChoice> m_queuedChoices = new Queue<QueuedChoice>();
     internal static GameState Instance;
     internal GameState(PowerProcessor processor) { this.processor = processor; }
     public static GameState Get() => Instance;
     public PowerProcessor GetPowerProcessor() => processor;
     public Entity GetEntity(int id) => Entities.TryGetValue(id, out var ent) ? ent : null;
+    public Network.EntityChoices GetEntityChoices(int playerId) =>
+        PendingChoices.TryGetValue(playerId, out var c) ? c : null;
+    internal void EnqueueChoice(Network.EntityChoices choices) =>
+        m_queuedChoices.Enqueue(new QueuedChoice { m_packet = choices });
+    internal void ClearQueuedChoices() => m_queuedChoices.Clear();
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void OnEntitiesChosenProcessed(Network.EntitiesChosen chosen)
+    {
+        PendingChoices.Remove(chosen.PlayerId);
+        if (m_queuedChoices.Count > 0) m_queuedChoices.Dequeue();
+    }
+}
+
+internal sealed class ModularEntityCardTextBuilder
+{
+    internal string Raw = "";
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public string BuildFormattedText(Entity entity) => Raw;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public string BuildCardTextInHistory(Entity entity) => Raw;
 }
 
 internal static class ClientBridge

@@ -36,16 +36,15 @@ public static class BotSearch
     private static IEnumerable<BotAction> Branches(FairBotState state, int width)
     {
         var ordered = state.OrderedActions;
+        var distinct = ordered.GroupBy(a => a.WithoutPosition)
+            .SelectMany(g =>
+            {
 #if ENGINE_SOURCE
-        if (state.HasLocationHand)
-        {
-            // At most eight insertion slots: retain locations inside the existing branch/node budget.
-            var placements = ordered.GroupBy(a => state.IsLocation(a.Source) ? a.ToString() : a.WithoutPosition)
-                .Select(g => g.First()).Take(width).ToList();
-            return placements.Concat(ordered.Where(a => !placements.Contains(a))).Take(width);
-        }
+                if (state.IsLocation(g.First().Source)) return (IEnumerable<BotAction>)g;
 #endif
-        var distinct = ordered.GroupBy(a => a.WithoutPosition).Select(g => g.First()).Take(width).ToList();
+                return FairBotState.MagneticPlacements(state.Facts, g) ?? new[] { g.First() };
+            })
+            .Take(width).ToList();
         return distinct.Concat(ordered.Where(a => !distinct.Contains(a))).Take(width);
     }
     public static BotDecision Choose(FairBotState state, BotBudget budget)

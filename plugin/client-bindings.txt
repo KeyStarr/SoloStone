@@ -24,8 +24,8 @@ C	Assembly-CSharp	BuyProductEventArgs	.ctor	System.Void(System.Int64,CurrencyTyp
 C	Assembly-CSharp	CardBackRewardData	.ctor	System.Void(System.Int32)
 C	Assembly-CSharp	CardHeroDbfRecord	.ctor	System.Void()
 C	Assembly-CSharp	CardListPopup+Info	.ctor	System.Void()
-C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean) | C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
-C	Assembly-CSharp	CardWithPremiumStatus	.ctor	System.Void(System.Int64,TAG_PREMIUM) | C	Assembly-CSharp	CardWithPremiumStatus	.ctor	System.Void(System.Int64,TAG_PREMIUM,System.Int32)
+C	Assembly-CSharp	CardRewardData	.ctor	System.Void(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
+C	Assembly-CSharp	CardWithPremiumStatus	.ctor	System.Void(System.Int32,TAG_PREMIUM,System.Int32)
 C	Assembly-CSharp	CollectionDeck	.ctor	System.Void()
 C	Assembly-CSharp	CollectionManager+TemplateDeck	.ctor	System.Void()
 C	Assembly-CSharp	DbfLocValue	.ctor	System.Void()
@@ -373,6 +373,7 @@ F	Assembly-CSharp	ButtonListMenuDef	m_templateHorizontalDivider	UnityEngine.Game
 F	Assembly-CSharp	BuyProductEventArgs	PaymentCurrency	CurrencyType
 F	Assembly-CSharp	BuyProductEventArgs	PmtProductId	System.Int64
 F	Assembly-CSharp	BuyProductEventArgs	Quantity	System.Int32
+F	Assembly-CSharp	Card	m_actorReady	*
 F	Assembly-CSharp	Card	m_beingDrawnByOpponent	*
 F	Assembly-CSharp	Card	m_customDeathSpellOverride	*
 F	Assembly-CSharp	Card	m_emotes	*
@@ -405,15 +406,19 @@ F	Assembly-CSharp	CheckBox	m_check	UnityEngine.GameObject
 F	Assembly-CSharp	CheckBox	m_uberText	*
 F	Assembly-CSharp	ChestRewardDisplay	m_parent	UnityEngine.Transform
 F	Assembly-CSharp	ChestRewardDisplay	m_screenEffectsHandle	*
+F	Assembly-CSharp	ChoiceCardMgr	m_choiceStateMap	*
 F	Assembly-CSharp	ChoiceCardMgr	m_friendlyChoicesShown	*
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_cards	System.Collections.Generic.List`1<Card>
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_choiceDisplayType	ChoiceCardMgr+ChoiceState+ChoiceDisplayType
+F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_choiceEffectSpells	*
+F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_choiceID	*
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_choiceID	System.Int32
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_hasBeenConcealed	System.Boolean
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_hasBeenRevealed	System.Boolean
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_isMagicItemDiscover	System.Boolean
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_isShopChoice	System.Boolean
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_preTaskList	PowerTaskList
+F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_sourceEntityId	*
 F	Assembly-CSharp	ChoiceCardMgr+ChoiceState	m_waitingToStart	System.Boolean
 F	Assembly-CSharp	CollectibleDisplay	m_setFilterTray	*
 F	Assembly-CSharp	CollectibleDisplay	m_setFilterTray	SetFilterTray
@@ -638,9 +643,11 @@ F	Assembly-CSharp	GameSaveDataManager+SubkeySaveRequest	Subkey	GameSaveKeySubkey
 F	Assembly-CSharp	GameSaveKeyId	RETURNING_PLAYER_EXPERIENCE	*
 F	Assembly-CSharp	GameSaveKeySubkeyId	HAS_SEEN_LOANER_DECKS_ON_FIRST_LOGIN_TRIAL_START	*
 F	Assembly-CSharp	GameSaveKeySubkeyId	LAST_LOANER_DECK_SELECTED_TEMPLATE_ID	*
+F	Assembly-CSharp	GameState	m_queuedChoices	*
 F	Assembly-CSharp	GameState	m_reconnectIfStuckTimer	*
 F	Assembly-CSharp	GameState	m_serverBlockingSpellControllers	*
 F	Assembly-CSharp	GameState	m_serverBlockingSpells	*
+F	Assembly-CSharp	GameState+QueuedChoice	m_packet	*
 F	Assembly-CSharp	Gameplay	m_prefabContext	*
 F	Assembly-CSharp	Gameplay	m_prefabInstanceLoaderTracker	*
 F	Assembly-CSharp	Hearthstone.Progression.AchievementInspectionPopup	m_achievementDataModel	*
@@ -1329,6 +1336,7 @@ M	Assembly-CSharp	Card	GetController	Player()
 M	Assembly-CSharp	Card	GetEmoteEntry	EmoteEntry(EmoteType,System.Boolean)
 M	Assembly-CSharp	Card	GetEntity	Entity()
 M	Assembly-CSharp	Card	GetPlaySpell	Spell(System.Int32,System.Boolean)
+M	Assembly-CSharp	Card	GetTriggerSpell	Spell(System.Int32,System.Boolean)
 M	Assembly-CSharp	Card	GetZone	Zone()
 M	Assembly-CSharp	Card	GetZonePosition	System.Int32()
 M	Assembly-CSharp	Card	HideTooltip	System.Void()
@@ -1342,6 +1350,8 @@ M	Assembly-CSharp	Card	IsShown	System.Boolean()
 M	Assembly-CSharp	Card	OnActorChanged	(Actor)
 M	Assembly-CSharp	Card	OnActorChanged	*
 M	Assembly-CSharp	Card	OnMetaData	(Network+HistMetaData)
+M	Assembly-CSharp	Card	OnSpellFinished_HandToPlay_SummonIn	(Spell,System.Object)
+M	Assembly-CSharp	Card	OnSpellFinished_StandardSpawnCharacter	(Spell,System.Object)
 M	Assembly-CSharp	Card	OverrideCustomDeathSpell	(Spell)
 M	Assembly-CSharp	Card	OverrideCustomDeathSpell	System.Void(Spell)
 M	Assembly-CSharp	Card	ReleaseCardSpell	*
@@ -1375,11 +1385,9 @@ M	Assembly-CSharp	CardDbfRecord	StripUnusedLocales	*
 M	Assembly-CSharp	CardDbfRecord	get_Name	DbfLocValue()
 M	Assembly-CSharp	CardDbfRecord	get_NoteMiniGuid	System.String()
 M	Assembly-CSharp	CardDbfRecord	get_TextInHand	DbfLocValue()
-M	Assembly-CSharp	CardDef	GetDeckCardBarPortrait	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM) | M	Assembly-CSharp	CardDef	GetDeckCardBarPortrait	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM,System.Int32)
-M	Assembly-CSharp	CardDef	GetPortraitMaterial	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM) | M	Assembly-CSharp	CardDef	GetPortraitMaterial	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM,System.Int32)
-M	Assembly-CSharp	CardDef	GetPortraitMaterialPath	System.String(TAG_PREMIUM) | M	Assembly-CSharp	CardDef	GetPortraitMaterialPath	System.String(TAG_PREMIUM,System.Int32)
-M	Assembly-CSharp	CardDef	GetPortraitTexture	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Texture>(TAG_PREMIUM,System.Boolean,System.Boolean) | M	Assembly-CSharp	CardDef	GetPortraitTexture	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Texture>(TAG_PREMIUM,System.Int32,System.Boolean,System.Boolean)
-M	Assembly-CSharp	CardDef	GetPortraitTexturePath	System.String(TAG_PREMIUM,System.Boolean,TAG_PREMIUM&) | M	Assembly-CSharp	CardDef	GetPortraitTexturePath	System.String(TAG_PREMIUM,System.Int32,System.Boolean,TAG_PREMIUM&)
+M	Assembly-CSharp	CardDef	GetDeckCardBarPortrait	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM,System.Int32)
+M	Assembly-CSharp	CardDef	GetPortraitMaterial	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Material>(TAG_PREMIUM,System.Int32)
+M	Assembly-CSharp	CardDef	GetPortraitTexture	Blizzard.T5.AssetManager.AssetHandle`1<UnityEngine.Texture>(TAG_PREMIUM,System.Int32,System.Boolean,System.Boolean)
 M	Assembly-CSharp	CardEffect	GetSpell	(System.Boolean)
 M	Assembly-CSharp	CardHeroDbfRecord	get_Description	DbfLocValue()
 M	Assembly-CSharp	CardInfoPane	UpdateContent	()
@@ -1403,7 +1411,7 @@ M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	(System.String)
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	*
 M	Assembly-CSharp	CardTextBuilder	GetRawCardTextInHand	System.String(System.String)
 M	Assembly-CSharp	CardWithPremiumStatus	ConvertList	System.Collections.Generic.List`1<CardWithPremiumStatus>(System.Collections.Generic.List`1<System.Int64>)
-M	Assembly-CSharp	CardWithPremiumStatus	get_cardId	System.Int64() | M	Assembly-CSharp	CardWithPremiumStatus	get_cardId	System.Int32()
+M	Assembly-CSharp	CardWithPremiumStatus	get_cardId	System.Int32()
 M	Assembly-CSharp	CardWithPremiumStatus	set_premium	System.Void(TAG_PREMIUM)
 M	Assembly-CSharp	CatalogNetworkPage	AddSection	System.Void(Network+ShopSection)
 M	Assembly-CSharp	CatalogNetworkPage	Clear	System.Void()
@@ -1415,6 +1423,7 @@ M	Assembly-CSharp	CheckBox	SetChecked	System.Void(System.Boolean)
 M	Assembly-CSharp	ChestRewardDisplay	RegisterDoneCallback	System.Void(System.Action)
 M	Assembly-CSharp	ChestRewardDisplay	ShowRewardBags	*
 M	Assembly-CSharp	ChestRewardDisplay	ShowRewards_Quest	System.Boolean(System.Collections.Generic.List`1<RewardData>,UnityEngine.Transform,System.String,System.String,System.Boolean,System.Int32)
+M	Assembly-CSharp	ChoiceCardMgr	DeactivateChoiceEffects	(ChoiceCardMgr+ChoiceState)
 M	Assembly-CSharp	ChoiceCardMgr	Get	ChoiceCardMgr()
 M	Assembly-CSharp	ChoiceCardMgr	GetChoiceStateForPlayer	ChoiceCardMgr+ChoiceState(System.Int32)
 M	Assembly-CSharp	ChoiceCardMgr	GetFriendlyChoiceState	ChoiceCardMgr+ChoiceState()
@@ -1424,6 +1433,8 @@ M	Assembly-CSharp	ChoiceCardMgr	GetToggleButton	NormalButton()
 M	Assembly-CSharp	ChoiceCardMgr	HasChoices	System.Boolean()
 M	Assembly-CSharp	ChoiceCardMgr	IsFriendlyShown	System.Boolean()
 M	Assembly-CSharp	ChoiceCardMgr	IsFriendlyWaitingToStartChoices	System.Boolean()
+M	Assembly-CSharp	ChoiceCardMgr	OnFinishedConcealChoices	(System.Int32)
+M	Assembly-CSharp	ChoiceCardMgr	WaitThenStartChoices	(Network+EntityChoices,PowerTaskList)
 M	Assembly-CSharp	CollectibleCard	get_CardId	System.String()
 M	Assembly-CSharp	CollectibleCard	get_DefaultMaxCopiesPerDeck	System.Int32()
 M	Assembly-CSharp	CollectibleCard	get_DisenchantCount	*
@@ -1452,9 +1463,8 @@ M	Assembly-CSharp	CollectionCardVisual	GetVisualType	CollectionUtils+ViewMode()
 M	Assembly-CSharp	CollectionCardVisual	IsShown	System.Boolean()
 M	Assembly-CSharp	CollectionCardVisual	ShowLock	(CollectionCardVisual+LockType,System.String,System.Boolean,CollectionDeck)
 M	Assembly-CSharp	CollectionCardVisual	ShowLock	*
-M	Assembly-CSharp	CollectionDeck	AddCard	System.Boolean(System.String,TAG_PREMIUM,System.Boolean,EntityDef,DeckRule+RuleType[]) | M	Assembly-CSharp	CollectionDeck	AddCard	System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean,EntityDef,DeckRule+RuleType[])
-M	Assembly-CSharp	CollectionDeck	CanAddCard	System.Boolean(EntityDef,TAG_PREMIUM,DeckRule+RuleType[]) | M	Assembly-CSharp	CollectionDeck	CanAddCard	System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,DeckRule+RuleType[])
-M	Assembly-CSharp	CollectionDeck	CanCardBeAddedAsOwned	System.Boolean(System.String,TAG_PREMIUM) | M	Assembly-CSharp	CollectionDeck	CanCardBeAddedAsOwned	System.Boolean(System.String,TAG_PREMIUM,System.Int32)
+M	Assembly-CSharp	CollectionDeck	AddCard	System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean,EntityDef,DeckRule+RuleType[])
+M	Assembly-CSharp	CollectionDeck	CanAddCard	System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,DeckRule+RuleType[])
 M	Assembly-CSharp	CollectionDeck	ClearSideboards	System.Void()
 M	Assembly-CSharp	CollectionDeck	CopyFrom	System.Void(CollectionDeck)
 M	Assembly-CSharp	CollectionDeck	CountCardsByStatus	*
@@ -1477,7 +1487,7 @@ M	Assembly-CSharp	CollectionDeck	GetSlots	System.Collections.Generic.List`1<Coll
 M	Assembly-CSharp	CollectionDeck	GetSlotsIncludingSideboards	System.Collections.Generic.IEnumerable`1<CollectionDeckSlot>()
 M	Assembly-CSharp	CollectionDeck	GetTotalInvalidCardCount	*
 M	Assembly-CSharp	CollectionDeck	HasClass	System.Boolean(TAG_CLASS)
-M	Assembly-CSharp	CollectionDeck	InsertSlotWithCard	CollectionDeckSlot(System.String,TAG_PREMIUM,System.Boolean,System.Int32) | M	Assembly-CSharp	CollectionDeck	InsertSlotWithCard	CollectionDeckSlot(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
+M	Assembly-CSharp	CollectionDeck	InsertSlotWithCard	CollectionDeckSlot(System.String,TAG_PREMIUM,System.Int32,System.Boolean,System.Int32)
 M	Assembly-CSharp	CollectionDeck	IsBeingEdited	System.Boolean()
 M	Assembly-CSharp	CollectionDeck	IsValidSlot	*
 M	Assembly-CSharp	CollectionDeck	MarkNetworkContentsLoaded	System.Void()
@@ -1517,9 +1527,9 @@ M	Assembly-CSharp	CollectionDeckBoxVisual	ShowDeleteButton	System.Void(System.Bo
 M	Assembly-CSharp	CollectionDeckBoxVisual	UpdateInvalidCardCountIndicator	*
 M	Assembly-CSharp	CollectionDeckInfo	SetupHeroPowerForHero	(System.String,System.String,TAG_PREMIUM)
 M	Assembly-CSharp	CollectionDeckInfo	SetupHeroPowerForHero	*
-M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM) | M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM,System.Int32)
+M	Assembly-CSharp	CollectionDeckSlot	GetCount	System.Int32(TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionDeckSlot	GetEntityDef	EntityDef()
-M	Assembly-CSharp	CollectionDeckSlot	SetCount	System.Void(System.Int32,TAG_PREMIUM) | M	Assembly-CSharp	CollectionDeckSlot	SetCount	System.Void(System.Int32,TAG_PREMIUM,System.Int32)
+M	Assembly-CSharp	CollectionDeckSlot	SetCount	System.Void(System.Int32,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionDeckSlot	get_CardID	System.String()
 M	Assembly-CSharp	CollectionDeckSlot	get_Count	System.Int32()
 M	Assembly-CSharp	CollectionDeckSlot	get_NumSubCards	System.Int32()
@@ -1565,7 +1575,7 @@ M	Assembly-CSharp	CollectionManager	FindCards	*
 M	Assembly-CSharp	CollectionManager	Get	CollectionManager()
 M	Assembly-CSharp	CollectionManager	GetAllCards	System.Collections.Generic.List`1<CollectibleCard>()
 M	Assembly-CSharp	CollectionManager	GetBaseDeck	CollectionDeck(System.Int64)
-M	Assembly-CSharp	CollectionManager	GetCard	CollectibleCard(System.String,TAG_PREMIUM) | M	Assembly-CSharp	CollectionManager	GetCard	CollectibleCard(System.String,TAG_PREMIUM,System.Int32)
+M	Assembly-CSharp	CollectionManager	GetCard	CollectibleCard(System.String,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionManager	GetCollectibleDisplay	CollectibleDisplay()
 M	Assembly-CSharp	CollectionManager	GetDeck	CollectionDeck(System.Int64)
 M	Assembly-CSharp	CollectionManager	GetDeckRuleset	DeckRuleset()
@@ -1576,13 +1586,12 @@ M	Assembly-CSharp	CollectionManager	GetEditedDeck	CollectionDeck()
 M	Assembly-CSharp	CollectionManager	GetHeroPremium	(TAG_CLASS)
 M	Assembly-CSharp	CollectionManager	GetNonStarterTemplateDecks	(PegasusShared.FormatType,TAG_CLASS)
 M	Assembly-CSharp	CollectionManager	GetNonStarterTemplateDecks	*
-M	Assembly-CSharp	CollectionManager	GetNumCopiesInCollection	System.Int32(System.String,TAG_PREMIUM) | M	Assembly-CSharp	CollectionManager	GetNumCopiesInCollection	System.Int32(System.String,TAG_PREMIUM,System.Int32)
+M	Assembly-CSharp	CollectionManager	GetNumCopiesInCollection	System.Int32(System.String,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionManager	GetOwnedCount	System.Int32(System.String,TAG_PREMIUM)
 M	Assembly-CSharp	CollectionManager	GetThemeShowing	(CollectionDeck)
 M	Assembly-CSharp	CollectionManager	GetTotalOwnedCount	System.Int32(System.String)
-M	Assembly-CSharp	CollectionManager	GetTrialCardCount	System.Int32(System.String,TAG_PREMIUM) | M	Assembly-CSharp	CollectionManager	GetTrialCardCount	System.Int32(System.String,TAG_PREMIUM,System.Int32)
+M	Assembly-CSharp	CollectionManager	GetTrialCardCount	System.Int32(System.String,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionManager	Init	System.Void()
-M	Assembly-CSharp	CollectionManager	IsCardInCollection	System.Boolean(System.String,TAG_PREMIUM) | M	Assembly-CSharp	CollectionManager	IsCardInCollection	System.Boolean(System.String,TAG_PREMIUM,System.Int32)
 M	Assembly-CSharp	CollectionManager	IsFullyLoaded	System.Boolean()
 M	Assembly-CSharp	CollectionManager	IsInEditMode	System.Boolean()
 M	Assembly-CSharp	CollectionManager	NotifyOfBoxTransitionStart	System.Void()
@@ -1630,16 +1639,16 @@ M	Assembly-CSharp	CosmeticCoinManager	RequestSetFavoriteCosmeticCoin	(System.Int
 M	Assembly-CSharp	CosmeticCoinManager	RequestSetFavoriteCosmeticCoin	*
 M	Assembly-CSharp	CraftingButton	DisableButton	System.Void(System.String)
 M	Assembly-CSharp	CraftingButton	GetCraftingState	CraftingButton+CraftingState()
-M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM) | M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM,System.Int32)
-M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,EntityDef) | M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,System.Int32,EntityDef)
+M	Assembly-CSharp	CraftingManager	CanCraftCardRightNow	CraftingManager+CanCraftCardResult(EntityDef,TAG_PREMIUM,System.Int32)
+M	Assembly-CSharp	CraftingManager	CanUpgradeCardToGolden	CraftingManager+CanCraftCardResult(System.String,TAG_PREMIUM,System.Int32,EntityDef)
 M	Assembly-CSharp	CraftingManager	CancelCraftMode	System.Boolean()
 M	Assembly-CSharp	CraftingManager	EnterCraftMode	*
 M	Assembly-CSharp	CraftingManager	Get	CraftingManager()
-M	Assembly-CSharp	CraftingManager	GetCardValue	NetCache+CardValue(System.String,TAG_PREMIUM,CardValueDbfRecord&) | M	Assembly-CSharp	CraftingManager	GetCardValue	NetCache+CardValue(System.String,TAG_PREMIUM,System.Int32,CardValueDbfRecord&)
+M	Assembly-CSharp	CraftingManager	GetCardValue	NetCache+CardValue(System.String,TAG_PREMIUM,System.Int32,CardValueDbfRecord&)
 M	Assembly-CSharp	CraftingManager	GetIsInCraftingMode	System.Boolean()
 M	Assembly-CSharp	CraftingManager	GetNumClientTransactions	System.Int32()
 M	Assembly-CSharp	CraftingManager	GetPendingClientTransaction	CraftingPendingTransaction()
-M	Assembly-CSharp	CraftingManager	GetShownCardInfo	System.Boolean(EntityDef&,TAG_PREMIUM&) | M	Assembly-CSharp	CraftingManager	GetShownCardInfo	System.Boolean(EntityDef&,TAG_PREMIUM&,System.Int32&)
+M	Assembly-CSharp	CraftingManager	GetShownCardInfo	System.Boolean(EntityDef&,TAG_PREMIUM&,System.Int32&)
 M	Assembly-CSharp	CraftingManager	IsPendingTransactionForCard	*
 M	Assembly-CSharp	CraftingManager	OnCardCreated	System.Void(Network+CardSaleResult)
 M	Assembly-CSharp	CraftingManager	OnCardDisenchanted	System.Void(Network+CardSaleResult)
@@ -1656,7 +1665,7 @@ M	Assembly-CSharp	CraftingPendingTransaction	HasPendingTransactions	System.Boole
 M	Assembly-CSharp	CraftingUI	DoCreate	(System.Boolean)
 M	Assembly-CSharp	CraftingUI	DoCreate	*
 M	Assembly-CSharp	CraftingUI	DoDisenchant	*
-M	Assembly-CSharp	CraftingUI	IsCraftingEventForCardActive	System.Boolean(System.String,TAG_PREMIUM,System.Boolean&) | M	Assembly-CSharp	CraftingUI	IsCraftingEventForCardActive	System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean&)
+M	Assembly-CSharp	CraftingUI	IsCraftingEventForCardActive	System.Boolean(System.String,TAG_PREMIUM,System.Int32,System.Boolean&)
 M	Assembly-CSharp	CraftingUI	SetCreateCostBarActive	*
 M	Assembly-CSharp	CraftingUI	SetDisenchantCostBarActive	*
 M	Assembly-CSharp	CraftingUI	UpdateCraftingButtonsAndSoulboundText	*
@@ -1740,8 +1749,8 @@ M	Assembly-CSharp	DeckRule_SideboardSubset	IsDeckValid	*
 M	Assembly-CSharp	DeckRule_SideboardSubset	IsInAllowedSubset	*
 M	Assembly-CSharp	DeckRule_TouristLimit	CanAddToDeck	*
 M	Assembly-CSharp	DeckRule_TouristLimit	IsDeckValid	*
-M	Assembly-CSharp	DeckRuleset	CanAddToDeck	System.Boolean(EntityDef,TAG_PREMIUM,CollectionDeck,RuleInvalidReason&,DeckRule&,DeckRule+RuleType[]) | M	Assembly-CSharp	DeckRuleset	CanAddToDeck	System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,CollectionDeck,RuleInvalidReason&,DeckRule&,DeckRule+RuleType[])
-M	Assembly-CSharp	DeckRuleset	CanAddToDeck	System.Boolean(EntityDef,TAG_PREMIUM,CollectionDeck,System.Collections.Generic.List`1<RuleInvalidReason>&,System.Collections.Generic.List`1<DeckRule>&,DeckRule+RuleType[]) | M	Assembly-CSharp	DeckRuleset	CanAddToDeck	System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,CollectionDeck,System.Collections.Generic.List`1<RuleInvalidReason>&,System.Collections.Generic.List`1<DeckRule>&,DeckRule+RuleType[])
+M	Assembly-CSharp	DeckRuleset	CanAddToDeck	System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,CollectionDeck,RuleInvalidReason&,DeckRule&,DeckRule+RuleType[])
+M	Assembly-CSharp	DeckRuleset	CanAddToDeck	System.Boolean(EntityDef,TAG_PREMIUM,System.Int32,CollectionDeck,System.Collections.Generic.List`1<RuleInvalidReason>&,System.Collections.Generic.List`1<DeckRule>&,DeckRule+RuleType[])
 M	Assembly-CSharp	DeckRuleset	Filter	*
 M	Assembly-CSharp	DeckRuleset	GetDeckSize	*
 M	Assembly-CSharp	DeckRuleset	GetDeckSizeWhileEditing	*
@@ -1989,6 +1998,7 @@ M	Assembly-CSharp	EntityBase	HasTag	System.Boolean(GAME_TAG)
 M	Assembly-CSharp	EntityBase	IsActivatableMinion	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsDormant	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsHero	System.Boolean()
+M	Assembly-CSharp	EntityBase	IsPet	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsSecret	System.Boolean()
 M	Assembly-CSharp	EntityBase	IsWeapon	System.Boolean()
 M	Assembly-CSharp	EntityBase	SetTag	System.Void(GAME_TAG,System.Int32)
@@ -2093,6 +2103,7 @@ M	Assembly-CSharp	GameState	Concede	System.Void()
 M	Assembly-CSharp	GameState	Get	GameState()
 M	Assembly-CSharp	GameState	GetBooleanGameOption	System.Boolean(GameEntityOption)
 M	Assembly-CSharp	GameState	GetEntity	Entity(System.Int32)
+M	Assembly-CSharp	GameState	GetEntityChoices	Network+EntityChoices(System.Int32)
 M	Assembly-CSharp	GameState	GetFriendlyEntityChoices	Network+EntityChoices()
 M	Assembly-CSharp	GameState	GetFriendlyPlayerId	System.Int32()
 M	Assembly-CSharp	GameState	GetFriendlySidePlayer	Player()
@@ -2125,6 +2136,7 @@ M	Assembly-CSharp	GameState	IsMulliganPhase	System.Boolean()
 M	Assembly-CSharp	GameState	IsMulliganPhaseNowOrPending	System.Boolean()
 M	Assembly-CSharp	GameState	IsResponsePacketBlocked	System.Boolean()
 M	Assembly-CSharp	GameState	MustWaitForChoices	System.Boolean()
+M	Assembly-CSharp	GameState	OnEntitiesChosenProcessed	(Network+EntitiesChosen)
 M	Assembly-CSharp	GameState	ReconnectIfStuck	()
 M	Assembly-CSharp	GameState	SetBusy	System.Void(System.Boolean)
 M	Assembly-CSharp	GameState	WasConcedeRequested	System.Boolean()
@@ -2407,16 +2419,16 @@ M	Assembly-CSharp	Hearthstone.Store.ProductDataService	GetProductSectionDataMode
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	GetTabs	*
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	HasLoadedSections	System.Boolean()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	IsCatalogReady	System.Boolean()
-M	Assembly-CSharp	Hearthstone.Store.ProductDataService	ReconcileHearthstoneServerAndCommerceSdkProducts	System.Collections.Generic.IList`1<Hearthstone.Store.ProductInfo>() | M	Assembly-CSharp	Hearthstone.Store.ProductDataService	RemoveInvalidProductInfos	System.Void()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	RefreshShopPageRequests	*
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	RefreshWebshopWidgetSectionCandidates	*
-M	Assembly-CSharp	Hearthstone.Store.ProductDataService	SetProduct	System.Boolean(Network+Bundle) | M	Assembly-CSharp	Hearthstone.Store.ProductDataService	UpdateServerProduct	System.Boolean(Network+Bundle)
+M	Assembly-CSharp	Hearthstone.Store.ProductDataService	RemoveInvalidProductInfos	System.Void()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	TryGetProduct	(System.Int64,Hearthstone.Store.ProductInfo&)
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	UpdateProductStatus	System.Void()
+M	Assembly-CSharp	Hearthstone.Store.ProductDataService	UpdateServerProduct	System.Boolean(Network+Bundle)
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	UpdateTabNotificationStates	*
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_Catalog	ProductCatalog()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_CatalogNetworkPages	CatalogNetworkPages()
-M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_ProductCatalog	System.Collections.Generic.HashSet`1<System.Int64>() | M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_KnownPmtIds	System.Collections.Generic.HashSet`1<System.Int64>()
+M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_KnownPmtIds	System.Collections.Generic.HashSet`1<System.Int64>()
 M	Assembly-CSharp	Hearthstone.Store.ProductDataService	get_ShopPlacementIds	System.Collections.Generic.HashSet`1<System.String>()
 M	Assembly-CSharp	Hearthstone.Store.ProductInfo	GetPriceDataModel	Hearthstone.DataModels.PriceDataModel(CurrencyType)
 M	Assembly-CSharp	Hearthstone.Store.ProductInfo	UpdatePrices	(Network+Bundle)
@@ -2623,8 +2635,7 @@ M	Assembly-CSharp	LocalOptions	LoadAllLines	System.Boolean(System.String[],Syste
 M	Assembly-CSharp	LocalOptions	SetByLine	(System.String,System.Boolean)
 M	Assembly-CSharp	LoginManager	Get	*
 M	Assembly-CSharp	LuckyDrawButton	Awake	*
-M	Assembly-CSharp	LuckyDrawButton	OnEnable	System.Void() | M	Assembly-CSharp	LuckyDrawButton	RefreshData	System.Boolean()
-M	Assembly-CSharp	LuckyDrawButton	SetButtonEnabledAndVisible	System.Void(System.Boolean) | M	Assembly-CSharp	LuckyDrawButton	RefreshData	System.Boolean()
+M	Assembly-CSharp	LuckyDrawButton	RefreshData	System.Boolean()
 M	Assembly-CSharp	LuckyDrawButton	ShowLuckyDraw	*
 M	Assembly-CSharp	LuckyDrawButtonController	Show	*
 M	Assembly-CSharp	ManaCrystalMgr	Start	()
@@ -2644,6 +2655,8 @@ M	Assembly-CSharp	MedalInfoTranslator	GetCurrentMedal	TranslatedMedalInfo(Pegasu
 M	Assembly-CSharp	MedalInfoTranslator	IsDisplayable	System.Boolean()
 M	Assembly-CSharp	MiscellaneousMenu	OnCreditsButtonReleased	*
 M	Assembly-CSharp	MiscellaneousMenu	OnRestorePurchasesButtonReleased	*
+M	Assembly-CSharp	ModularEntityCardTextBuilder	BuildCardTextInHistory	(Entity)
+M	Assembly-CSharp	ModularEntityCardTextBuilder	BuildFormattedText	(Entity)
 M	Assembly-CSharp	MulliganManager	BeginDealNewCards	*
 M	Assembly-CSharp	MulliganManager	ForceMulliganActive	*
 M	Assembly-CSharp	MulliganManager	Get	MulliganManager()
@@ -2980,10 +2993,13 @@ M	Assembly-CSharp	Network+DraftChosen	set_SlotType	System.Void(PegasusShared.Dra
 M	Assembly-CSharp	Network+DraftRetired	set_Chest	System.Void(Network+RewardChest)
 M	Assembly-CSharp	Network+DraftRetired	set_Deck	System.Void(System.Int64)
 M	Assembly-CSharp	Network+DraftRetired	set_IsUnderground	System.Void(System.Boolean)
+M	Assembly-CSharp	Network+EntitiesChosen	get_ID	System.Int32()
+M	Assembly-CSharp	Network+EntitiesChosen	get_PlayerId	System.Int32()
 M	Assembly-CSharp	Network+EntityChoices	get_ChoiceType	CHOICE_TYPE()
 M	Assembly-CSharp	Network+EntityChoices	get_CountMin	System.Int32()
 M	Assembly-CSharp	Network+EntityChoices	get_Entities	System.Collections.Generic.List`1<System.Int32>()
 M	Assembly-CSharp	Network+EntityChoices	get_ID	System.Int32()
+M	Assembly-CSharp	Network+EntityChoices	get_PlayerId	System.Int32()
 M	Assembly-CSharp	Network+EntityChoices	get_Source	System.Int32()
 M	Assembly-CSharp	Network+GameSetup	get_Board	System.Int32()
 M	Assembly-CSharp	Network+GameSetup	get_DisconnectWhenStuckSeconds	System.UInt32()
@@ -3282,7 +3298,7 @@ M	Assembly-CSharp	RewardPopups	GetChestRewardBoneForScene	*
 M	Assembly-CSharp	RewardPopups	ShowRewardsForAdventureUnlocks	*
 M	Assembly-CSharp	RewardUtils	AddRewardDataStubForBag	System.Void(System.Int32,System.Int32,System.Collections.Generic.List`1<RewardData>&)
 M	Assembly-CSharp	RewardUtils	GetNextHeroLevelRewardText	*
-M	Assembly-CSharp	RewardUtils	InitializeRewardItemDataModel	System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.String&) | M	Assembly-CSharp	RewardUtils	InitializeRewardItemDataModel	System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.Int32,System.String&)
+M	Assembly-CSharp	RewardUtils	InitializeRewardItemDataModel	System.Boolean(Hearthstone.DataModels.RewardItemDataModel,TAG_RARITY,TAG_PREMIUM,System.Int32,System.String&)
 M	Assembly-CSharp	RewardUtils	RewardItemTypeToCurrencyType	CurrencyType(RewardItemType)
 M	Assembly-CSharp	RewardUtils	ShowQuestChestReward	System.Void(System.String,System.String,System.Collections.Generic.List`1<RewardData>,UnityEngine.Transform,System.Action,System.Boolean,System.Int32,System.String)
 M	Assembly-CSharp	RewardUtils	ShowReward	(UserAttentionBlocker,Reward,System.Boolean,UnityEngine.Vector3,UnityEngine.Vector3,AnimationUtil+DelOnShownWithPunch,System.Object)
@@ -3396,6 +3412,7 @@ M	Assembly-CSharp	Spell	ForceDeactivate	()
 M	Assembly-CSharp	Spell	GetSourceCard	()
 M	Assembly-CSharp	Spell	GetSourceCard	*
 M	Assembly-CSharp	Spell	IsActive	()
+M	Assembly-CSharp	Spell	IsValidSpellTarget	(Entity)
 M	Assembly-CSharp	Spell	ReleaseSpell	()
 M	Assembly-CSharp	Spell	RemoveStateFinishedCallback	*
 M	Assembly-CSharp	SpellController	AttachPowerTaskList	(PowerTaskList)
@@ -4632,6 +4649,7 @@ T	Assembly-CSharp	ManaCrystalMgr
 T	Assembly-CSharp	MassDisenchant		
 T	Assembly-CSharp	MatchingPopupDisplay		
 T	Assembly-CSharp	MedalInfoTranslator		
+T	Assembly-CSharp	ModularEntityCardTextBuilder		
 T	Assembly-CSharp	MulliganButton		
 T	Assembly-CSharp	MulliganManager		
 T	Assembly-CSharp	MultiSliceElement		
@@ -4689,6 +4707,7 @@ T	Assembly-CSharp	Network+DisconnectReason
 T	Assembly-CSharp	Network+DraftChoicesAndContents		
 T	Assembly-CSharp	Network+DraftChosen		
 T	Assembly-CSharp	Network+DraftRetired		
+T	Assembly-CSharp	Network+EntitiesChosen		
 T	Assembly-CSharp	Network+EntityChoices		
 T	Assembly-CSharp	Network+GameSetup		
 T	Assembly-CSharp	Network+HistBlockStart		
@@ -5332,6 +5351,7 @@ V	Assembly-CSharp	TAG_RARITY	EPIC	4
 V	Assembly-CSharp	TAG_RARITY	INVALID	0
 V	Assembly-CSharp	TAG_RARITY	LEGENDARY	5
 V	Assembly-CSharp	TAG_RARITY	RARE	3
+V	Assembly-CSharp	TAG_ZONE	COSMETIC	9
 V	Assembly-CSharp	TAG_ZONE	HAND	3
 V	Assembly-CSharp	TAG_ZONE	PLAY	1
 V	Assembly-CSharp	UIEventType	DOUBLECLICK	4

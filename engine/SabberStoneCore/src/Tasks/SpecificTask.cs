@@ -630,16 +630,8 @@ namespace SabberStoneCore.Tasks
 				temp.Auras.Clear();
 				other.Auras.Clear();
 
-				temp.ForEach(x =>
-				{
-					x.Controller = op;
-					x[GameTag.CONTROLLER] = op.PlayerId;
-				});
-				op.DeckZone.ForEach(x =>
-				{
-					x.Controller = c;
-					x[GameTag.CONTROLLER] = c.PlayerId;
-				});
+				temp.ForEach(x => SwapRules.TransferController(x, op));
+				op.DeckZone.ForEach(x => SwapRules.TransferController(x, c));
 				c.DeckZone = op.DeckZone;
 				c.DeckZone.Controller = c;
 				op.DeckZone = temp;

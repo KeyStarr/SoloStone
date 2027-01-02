@@ -917,6 +917,7 @@ namespace SabberStoneCore.Enums
         TITAN_ABILITY_USED_1 = 3140, TITAN_ABILITY_USED_2 = 3141, TITAN_ABILITY_USED_3 = 3142,
         FORGE = 2785,
         FORGED = 3011,
+        FORGE_REVEALED = 3070,
         FORGES_INTO = 3074,
         PREPARE = 4354,
         IS_USING_PREPARE_OPTION = 4450,

@@ -16,6 +16,7 @@ internal static class PrepareProof
     internal static void Run()
     {
         ZeePrepare();
+        OpponentForgeRevealedMarker();
         var game = new Game(new GameConfig { RandomSeed = 73, StartPlayer = 1, SkipMulligan = true,
             History = true, Logging = false, FormatType = FormatType.FT_WILD,
             Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList(),
@@ -142,6 +143,55 @@ internal static class PrepareProof
                 && e.Tags.Any(t => t.Name == (int)GameTag.ZONE && t.Value == (int)Zone.PLAY)),
             "public play failed to reveal prepared source and attachment tags before consuming discount");
         Console.WriteLine("PASS Zee Prepare replay: no anonymous PLAY actors, private attachments, human turn/options, later public reveal");
+    }
+
+    private static void OpponentForgeRevealedMarker()
+    {
+        var game = new Game(new GameConfig { RandomSeed = 109, StartPlayer = 2, SkipMulligan = true,
+            History = true, Logging = false, FormatType = FormatType.FT_WILD,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_182"), 30).ToList() });
+        game.StartGame();
+        NativeSession session = null;
+        var replay = new ClientModel();
+        bool sawForgeMarker = false;
+        var match = new NativeMatch((id, packet) => {
+            session.Receive(id, packet);
+            if (packet is PegasusGame.PowerHistory history)
+            {
+                int deckAction = history.List.FindIndex(e => e.HasPowerStart
+                    && (int)e.PowerStart.Type == (int)BlockType.DECK_ACTION);
+                if (deckAction >= 0)
+                {
+                    var marker = history.List[deckAction + 1];
+                    Check(marker.HasTagChange && marker.TagChange.Tag == (int)GameTag.FORGE_REVEALED
+                        && marker.TagChange.Value == 1 && marker.TagChange.Entity == history.List[deckAction].PowerStart.Source,
+                        "#979: Forge history marker (FORGE_REVEALED=1) must be inside DECK_ACTION before its effects");
+                    sawForgeMarker = true;
+                }
+                foreach (var entry in history.List)
+                {
+                    var single = new PegasusGame.PowerHistory(); single.List.Add(entry);
+                    replay.Apply(single);
+                }
+            }
+        });
+        typeof(NativeMatch).GetProperty(nameof(NativeMatch.Game)).SetValue(match, game);
+        session = new NativeSession(match); session.Flush();
+        var bot = game.Player2;
+        var source = Generic.DrawCard(bot, Cards.FromId("TTN_753"));
+        bot.BaseMana = 5; bot.UsedMana = 0;
+        session.Flush();
+        session.Process(ForgeCardTask.Any(bot, source));
+        Check(sawForgeMarker && source.Card.Id == "TTN_753t", "#979: opponent Forge transformed TTN_753 -> TTN_753t with marker");
+        Check(replay.Entities[source.Id].CardId == "", "#979: Forge kept opponent card identity hidden");
+        Check(replay.Entities[source.Id].Get(GameTag.FORGE_REVEALED) == 1,
+            "#979: hidden opponent Forge source carries FORGE_REVEALED=1 so BigCard does not hang");
+        session.Process(EndTurnTask.Any(bot));
+        session.PublishDecision(game.Player1);
+        Check(replay.Entities[game.Player1.Id].Get(GameTag.CURRENT_PLAYER) == 1
+            && session.Packets.Last().Id == 14, "#979: client projection advances cleanly to human turn/options");
+        Console.WriteLine("PASS #979 opponent Forge DECK_ACTION: FORGE_REVEALED=1 inside block, card stays hidden");
     }
 
 }

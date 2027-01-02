@@ -540,7 +540,7 @@ namespace SabberStoneCore.Actions
 			=> (c, p, newCard, removeEnchantments) => ChangeEntity(c, p, newCard, removeEnchantments);
 
         internal static IPlayable ChangeEntity(Controller c, IPlayable p, Card newCard, bool removeEnchantments,
-            Minion dormantCopy = null, bool resetHeldState = false, bool intercept = true)
+            Minion dormantCopy = null, bool resetHeldState = false, bool intercept = true, bool spawnColossal = true)
 			{
                 // The tracked co-op boss keeps his card (Hex, Polymorph, Devolve): another body would drop his boss rules.
                 if (CoopRules.LockedOnBoard(c.Game, p)) return p;
@@ -897,8 +897,18 @@ namespace SabberStoneCore.Actions
                 if (dormantCopy != null) LifecycleRules.CopyState(dormantCopy, p);
                 else LifecycleRules.AdmitRecruit(p);
                 c.Game.Facts.FormChanged(p,oldCard);
+                if (spawnColossal && board != null && p is Minion colossalBody)
+                    SpawnTransformedColossal(colossalBody);
 				return p;
 			}
+
+        internal static void SpawnTransformedColossal(Minion body)
+        {
+            if (body != null && body.Zone == body.Controller.BoardZone
+                && !body.IsDormant && !body.ToBeDestroyed
+                && body.Card.ColossalAppendageIds != null)
+                ColossalRules.OnBodyEntered(body);
+        }
 
         private static readonly CardDefinitionSet ShiftPreservedHandEnchantments = new CardDefinitionSet();
         public static void DeclareShiftPreservedHandEnchantment(Card card) => ShiftPreservedHandEnchantments.Add(card);

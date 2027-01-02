@@ -55,6 +55,20 @@ static partial class Program
             if (args.Contains("--gui")) { GuiTests(); HookTests(temp); GuiBoundaryTests(); Console.WriteLine("PASS " + count + " window checks"); return 0; }
             if (args.Contains("--save-backups")) { SaveBackupRestoreTests(temp); PortableRestoreTests(temp); LinuxCliOutput(temp); GuiTests(); Console.WriteLine("PASS " + count + " save backup and window checks"); return 0; }
             if (args.Contains("--upgrade")) { ClientUpgradeTests(temp); CoupledTests(temp); Console.WriteLine("PASS " + count + " client upgrade checks"); return 0; }
+            if (args.Contains("--keep-client")) {
+                string kcSource = Path.Combine(temp, "kc-source"), kcSaves = Path.Combine(temp, "kc-saves"), kcBundle = Path.Combine(temp, "kc-bundle");
+                var kcTested = FakeClient(kcSource, "37.0.0");
+                var kcPayload = new Payload { Schema = 1, BepInExVersion = "fake", DoorstopVersion = "fake", SourceRevision = "test", Files = new Dictionary<string, string>() };
+                foreach (string rel in new[] { "winhttp.dll", "doorstop_config.ini", "client.config", "BepInEx/unstripped_corlib/mscorlib.dll", "BepInEx/core/BepInEx.dll", "BepInEx/core/BepInEx.Preloader.dll", "BepInEx/core/0Harmony.dll", "BepInEx/plugins/SoloStone.Plugin.dll", "BepInEx/plugins/SabberStoneCore.dll" }) {
+                    string f = Path.Combine(kcBundle, "payload", rel); Directory.CreateDirectory(Path.GetDirectoryName(f));
+                    File.WriteAllText(f, "fake " + rel); kcPayload.Files[rel] = Hashes.FileHash(f);
+                }
+                kcPayload.PluginSha256 = kcPayload.Files["BepInEx/plugins/SoloStone.Plugin.dll"];
+                kcPayload.EngineSha256 = kcPayload.Files["BepInEx/plugins/SabberStoneCore.dll"];
+                Json.Save(Path.Combine(kcBundle, "payload.json"), kcPayload);
+                KeepClientTests(temp, kcSource, kcBundle, kcTested, kcSaves);
+                Console.WriteLine("PASS " + count + " keep-client checks"); return 0;
+            }
             ClientUpgradeTests(temp);
             EarlyFailures(temp);
             ReusedBackups(temp);
@@ -196,6 +210,7 @@ static partial class Program
             Refuses(()=>Safety.Child(root,"../escape"),"payload traversal");
             Refuses(()=>Safety.Child(root,"/absolute"),"absolute payload");
             LayoutTests(temp,source,bundle,supported,payload);
+            KeepClientTests(temp,source,bundle,supported,saves);
             ClientPolicyTests(temp);
             MinisignTests(temp);
             ManifestTests(temp);

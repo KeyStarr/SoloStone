@@ -463,7 +463,7 @@ namespace SoloStone
                 {
                     string target = Safety.Child(stage, row.Key);
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    File.Copy(Safety.Child(Path.Combine(bundle, "payload"), row.Key), target, false);
+                    FsOps.CopyFresh(Safety.Child(Path.Combine(bundle, "payload"), row.Key), target);
                 }
                 record.Payload.Verify(stage);
             }

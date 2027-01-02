@@ -37,6 +37,7 @@ namespace SabberStoneCore.Actions
                     var owner = move.Destination;
                     minion.Controller = owner;
                     minion[GameTag.CONTROLLER] = owner.PlayerId;
+                    SwapRules.TransferChooseOneOptions(minion, owner);
                     if (owner.BoardZone.IsFull)
                     {
                         minion.AttackableByRush = false;

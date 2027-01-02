@@ -161,8 +161,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.SharedAdventure
             card.Zone?.Remove(card);
             if (card.Controller != to)
             {
-                card.Controller = to;
-                card[GameTag.CONTROLLER] = to.PlayerId;
+                SwapRules.TransferController(card, to);
             }
             return card;
         }

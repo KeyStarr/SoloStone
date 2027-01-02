@@ -405,8 +405,14 @@ internal static partial class Program
         Check(g.Process(ForgeCardTask.Any(g.Player2, oppCard)) && oppCard.Card.Id == "TTN_042t", "opponent Forge upgrades card in hand");
         FlushHistory(match);
         var oppRows = NativeHistory(capture).ToArray();
-        Check(oppRows.Any(row => row.HasPowerStart && (int)row.PowerStart.Type == (int)BlockType.DECK_ACTION
-            && row.PowerStart.Source == oppCard.Id), "opponent Forge emits DECK_ACTION block");
+        int oppDeckAction = Array.FindIndex(oppRows, row => row.HasPowerStart && (int)row.PowerStart.Type == (int)BlockType.DECK_ACTION
+            && row.PowerStart.Source == oppCard.Id);
+        Check(oppDeckAction >= 0, "opponent Forge emits DECK_ACTION block");
+        Check(oppDeckAction + 1 < oppRows.Length && oppRows[oppDeckAction + 1].HasTagChange
+            && oppRows[oppDeckAction + 1].TagChange.Entity == oppCard.Id
+            && oppRows[oppDeckAction + 1].TagChange.Tag == (int)GameTag.FORGE_REVEALED
+            && oppRows[oppDeckAction + 1].TagChange.Value == 1,
+            "#979: opponent Forge emits FORGE_REVEALED (3070=1) inside DECK_ACTION so BigCard does not stall");
         Check(oppRows.SelectMany(row => new[] { row.FullEntity, row.ShowEntity, row.ChangeEntity }).All(entity =>
             entity == null || entity.Entity != oppCard.Id || string.IsNullOrEmpty(entity.Name)),
             "opponent Forge keeps hidden hand card identity anonymous");

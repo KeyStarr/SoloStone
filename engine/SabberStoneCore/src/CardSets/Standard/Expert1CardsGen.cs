@@ -1321,9 +1321,17 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("CS2_028", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new DamageTask(2, EntityType.OP_MINIONS, true),
-					ComplexTask.Freeze(EntityType.OP_MINIONS))
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					var targets = c.Opponent.BoardZone.GetAll();
+					new DamageTask(2, EntityType.OP_MINIONS, true).Process(g, c, s, t, stack);
+					var alive = new List<IPlayable>(targets.Length);
+					for (int i = 0; i < targets.Length; i++)
+						if (targets[i].Zone == c.Opponent.BoardZone)
+							alive.Add(targets[i]);
+					if (alive.Count > 0)
+						ComplexTask.Freeze(EntityType.STACK).Process(g, c, s, t, new TaskStack { Playables = alive });
+				})
 			}));
 
 			// ------------------------------------------- SPELL - MAGE
