@@ -360,17 +360,30 @@ internal sealed class Actor
     }
     public void UpdateAllComponents(bool value) => FullUpdates++;
     public void UpdateTextComponents() => TextUpdates++;
+    internal bool Shown, ActorDestroyed;
+    internal Spell LoadedOutSpell;
+    public void Show() => Shown = true;
+    public void Hide() => Shown = false;
+    public bool IsShown() => Shown;
+    public void Destroy() => ActorDestroyed = true;
+    public object GetSpellIfLoaded(SpellType type) => LoadedOutSpell;
 }
 
-internal enum SpellType { NONE, DAMAGE }
-internal enum TAG_ZONE { INVALID, PLAY, GRAVEYARD, HAND }
-internal class Zone
+internal enum SpellType { NONE, DAMAGE, SUMMON_OUT }
+internal enum TAG_ZONE { INVALID, PLAY, GRAVEYARD, HAND, COSMETIC }
+internal enum TAG_CARDTYPE { INVALID, MINION, SPELL, PET }
+internal enum TAG_PREMIUM { NORMAL = 0, GOLDEN = 1, DIAMOND = 2, SIGNATURE = 3 }
+internal partial class Zone
 {
+    internal TAG_ZONE m_ServerTag;
     internal int LayoutUpdates;
     public void UpdateLayout() => LayoutUpdates++;
 }
 internal sealed class ZoneGraveyard : Zone { }
 internal sealed class ZoneWeapon : Zone { }
+internal sealed class ZoneHand : Zone { public ZoneHand() { m_ServerTag = TAG_ZONE.HAND; } }
+internal sealed class ZonePlay : Zone { public ZonePlay() { m_ServerTag = TAG_ZONE.PLAY; } }
+internal sealed class ZoneHero : Zone { public ZoneHero() { m_ServerTag = TAG_ZONE.PLAY; } }
 internal sealed class ZoneChangeList
 {
     internal PowerTaskList TaskList;
@@ -397,13 +410,25 @@ internal sealed class Entity
     internal Card Card;
     internal string Name;
     internal TAG_ZONE Zone = TAG_ZONE.PLAY;
+    internal TAG_CARDTYPE CardType = TAG_CARDTYPE.MINION;
+    internal TAG_PREMIUM Premium = TAG_PREMIUM.NORMAL;
+    internal string CardId = "TEST_001";
+    internal int PremiumVariantId;
+    internal bool QueuedChangeEntity;
+    internal Player OwnerPlayer;
     public int GetEntityId() => Id;
     public string GetName() => Name;
+    public string GetCardId() => CardId;
     public bool IsHero() => Hero;
     public bool IsWeapon() => Weapon;
     public int GetDamage() => Damage;
     public Card GetCard() => Card;
     public TAG_ZONE GetZone() => Zone;
+    public TAG_CARDTYPE GetCardType() => CardType;
+    public TAG_PREMIUM GetPremiumType() => Premium;
+    public int GetPremiumVariantID() => PremiumVariantId;
+    public bool HasQueuedChangeEntity() => QueuedChangeEntity;
+    public Player GetController() => OwnerPlayer;
 }
 
 internal static class Network
@@ -416,8 +441,9 @@ namespace UnityEngine
     internal static class Time { internal static float Now; public static float realtimeSinceStartup => Now; }
 }
 
-internal sealed class Card
+internal partial class Card
 {
+    internal UnityEngine.GameObject GameObj;
     internal Actor Actor;
     internal Entity Entity;
     internal Player Controller;
@@ -503,6 +529,12 @@ internal class SpellController
     public bool IsProcessingTaskList() => processing;
     public Card GetSource() => Source;
     public PowerTaskList GetPowerTaskList() => task;
+    internal readonly List<Card> ControllerTargets = new List<Card>();
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    protected Card GetTargetCardFromPowerTask(PowerTask powerTask) => powerTask?.Power as Card;
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    public void AddTarget(Card card) { if (card != null) ControllerTargets.Add(card); }
+    internal Card InvokeGetTargetCard(PowerTask powerTask) => GetTargetCardFromPowerTask(powerTask);
     internal void SetTaskList(PowerTaskList list) => task = list;
     internal void SetProcessing(bool isProcessing, PowerTaskList list) { processing = isProcessing; task = list; }
     public static implicit operator bool(SpellController ctrl) => ctrl != null && !ctrl.Destroyed;
@@ -714,6 +746,7 @@ namespace BepInEx.Logging
     internal sealed class ManualLogSource
     {
         internal readonly List<string> Messages = new List<string>();
+        public void LogInfo(object message) => Messages.Add(message.ToString());
         public void LogWarning(object message) => Messages.Add(message.ToString());
     }
 }
