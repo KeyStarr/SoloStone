@@ -97,7 +97,16 @@ jobs:
             sudo apt-get install --yes --no-install-recommends mono-runtime
           fi
       - name: 'Run public suites shard ${{ matrix.shard }}/4 (--ci: a skipped suite fails the run)'
-        run: python tests/run.py --ci --shard "${{ matrix.shard }}/4"
+        run: python tests/run.py --ci --shard "${{ matrix.shard }}/4" --artifacts "$RUNNER_TEMP/solostone-tests"
+      - name: Keep the full suite logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: suite-logs-${{ matrix.shard }}
+          path: ${{ runner.temp }}/solostone-tests/logs/*.log
+          if-no-files-found: ignore
+          overwrite: true  # a re-run of the failed shard replaces its logs
+          retention-days: 7
 
   macos-launcher:
     needs: classify
@@ -118,9 +127,18 @@ jobs:
         with:
           python-version: '3.12'
       - name: Run Windows and macOS launcher fixtures on macOS
-        run: python tests/run.py --suite launcher --suite launcher-macos
+        run: python tests/run.py --suite launcher --suite launcher-macos --artifacts "$RUNNER_TEMP/solostone-tests"
       - name: Build native macOS launcher
         run: dotnet build installer/SoloStone.Launcher.Mac -c Release -p:NuGetAudit=false
+      - name: Keep the full suite logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: suite-logs-macos
+          path: ${{ runner.temp }}/solostone-tests/logs/*.log
+          if-no-files-found: ignore
+          overwrite: true  # a re-run of the failed job replaces its logs
+          retention-days: 7
 
   verify-manifest:
     needs: classify

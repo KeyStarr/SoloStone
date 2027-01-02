@@ -80,7 +80,9 @@ to make and to repeat, and they reach odd cases a person would not play. They ar
 ### What a suite looks like
 
 Each suite is a small console program that calls `Check(condition, "what should be true")` many times. In most suites
-the first false check stops the suite; a few collect every failure and fail at the end. `tests/run.py` builds each
+the first false check stops the suite; a few collect every failure and fail at the end. `engine-proof` stops only
+the proof that failed, runs the rest and lists every failed proof last (`FAILED PROOF ...`); start with the first one, because a
+failed proof can upset a later one. `tests/run.py` builds each
 suite, runs it and prints PASS, FAIL or SKIP with the reason, plus the end of a failing suite's output. Known limits,
 with open issues: no standard test framework, and one test is not one concern
 ([#45](https://github.com/KeyStarr/SoloStone/issues/45)); some suites copy plugin code at build time or check source
@@ -92,8 +94,8 @@ text instead of calling a module ([#44](https://github.com/KeyStarr/SoloStone/is
   everything. To dig into one suite: `python3 tests/run.py --suite NAME -v --artifacts DIR` shows its output and keeps
   its log.
 - **On every pull request** GitHub runs the whole `ci` tier and fails on any failure or skipped suite. A red check is a
-  real failure until shown otherwise. The check's output holds the end of the failing suite's output; GitHub keeps no
-  other log.
+  real failure until shown otherwise. The check's output holds the end of the
+  failing suite's output. The full logs of a failed run are kept for 7 days as `suite-logs-<shard>` on the run's page.
 - **With a client**, `--client "/path/to/Hearthstone"` adds the client tier. What a contributor can really run today:
   - `native-bindings` (it also needs BepInEx, [BUILDING.md](BUILDING.md) step 1) and `standard-native-client`;
   - the other client suites (`native-match`, `transport-invariants`, `engine-proof-client` and

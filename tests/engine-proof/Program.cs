@@ -700,21 +700,28 @@ if (slice == null && workers > 1)
 
 var selected = slice is { } s ? SelectSlice(allProofs, s.SliceIndex, s.SliceTotal) : allProofs;
 var timings = showTimings ? new List<(string Name, double Seconds)>() : null;
+// A failed proof does not stop the run: the others still run, and every failure is listed at the end, where the tail of the log
+// that run.py and CI print shows it. A failure can leave shared state behind that fails a later proof too, so read the first one first.
+var failedProofs = new List<(string Name, Exception Error)>();
+void RunProof(string name, Action run)
+{
+    var sw = showTimings ? Stopwatch.StartNew() : null;
+    try { run(); }
+    catch (Exception error)
+    {
+        failedProofs.Add((name, error));
+        Console.WriteLine($"FAIL {name}: {error}");
+        StandardSetsProof.ForgetFailures();
+    }
+    if (sw != null) timings!.Add((name, sw.Elapsed.TotalSeconds));
+}
 // Run non-StandardSets proofs first, then unconditionally reset StandardSetsProof state so earlier proofs
 // (e.g. OfflinePoolAdmissionProof or Core2026Proof) can never leak ProvenIds/Failures into --proven-out.
 foreach (var entry in selected.Where(e => !e.IsStandardSets))
-{
-    var sw = showTimings ? Stopwatch.StartNew() : null;
-    entry.Run();
-    if (sw != null) timings!.Add((entry.Name, sw.Elapsed.TotalSeconds));
-}
+    RunProof(entry.Name, entry.Run);
 StandardSetsProof.Reset();
 foreach (var entry in selected.Where(e => e.IsStandardSets))
-{
-    var sw = showTimings ? Stopwatch.StartNew() : null;
-    entry.Run();
-    if (sw != null) timings!.Add((entry.Name, sw.Elapsed.TotalSeconds));
-}
+    RunProof(entry.Name, entry.Run);
 if (!string.IsNullOrEmpty(provenOut))
     StandardSetsProof.WriteProvenIds(provenOut);
 ClientExport.PrintSkips();
@@ -724,8 +731,21 @@ if (timings != null)
     foreach (var t in timings.OrderByDescending(x => x.Seconds).Take(25))
         Console.WriteLine($"  {t.Seconds,6:F2}s  {t.Name}");
 }
+if (failedProofs.Count > 0)
+{
+    PrintFailedProofs(failedProofs.Select(f => $"{f.Name}: {f.Error.GetType().Name}: {f.Error.Message}"));
+    Environment.ExitCode = 1;
+    return;
+}
 Console.WriteLine(slice is { } done ? $"engine-proof slice {done.SliceIndex}/{done.SliceTotal}: PASS" : "engine-proof: PASS");
 return;
+
+// One line per failed proof, first failure first. The parent of a sliced run reads these lines back and prints them all last.
+static void PrintFailedProofs(IEnumerable<string> failures)
+{
+    foreach (string failure in failures)
+        Console.WriteLine("FAILED PROOF " + failure.ReplaceLineEndings(" | "));
+}
 
 static int ParseWorkers(string[] args)
 {
@@ -830,6 +850,7 @@ static int RunSlicesInParallel(int total, bool full, bool afterAdmissionOnly, bo
 
         Task.WaitAll(tasks);
         int failed = 0;
+        var failedProofs = new List<string>();
         var skipNotices = new HashSet<string>(StringComparer.Ordinal);
         var skippedTotals = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var t in tasks.Select(x => x.Result).OrderBy(x => x.Index))
@@ -840,6 +861,10 @@ static int RunSlicesInParallel(int total, bool full, bool afterAdmissionOnly, bo
                 Console.Error.WriteLine($"=== FAIL engine-proof slice {t.Index}/{total} (exit {t.ExitCode}, {t.Seconds:F1}s) ===");
                 if (!string.IsNullOrEmpty(t.Stdout)) Console.Error.WriteLine(t.Stdout);
                 if (!string.IsNullOrEmpty(t.Stderr)) Console.Error.WriteLine(t.Stderr);
+                var named = t.Stdout.Split('\n').Where(line => line.StartsWith("FAILED PROOF ", StringComparison.Ordinal))
+                    .Select(line => line.TrimEnd('\r').Substring("FAILED PROOF ".Length)).ToList();
+                // A slice that crashed outright (a stack overflow, a kill) names no proof.
+                failedProofs.AddRange(named.Count > 0 ? named : new List<string> { $"slice {t.Index}/{total} ended with exit {t.ExitCode} and named no proof" });
                 continue;
             }
             var lines = t.Stdout.Split('\n');
@@ -873,7 +898,13 @@ static int RunSlicesInParallel(int total, bool full, bool afterAdmissionOnly, bo
                     Console.WriteLine(line.TrimEnd());
             }
         }
-        if (failed > 0) return 1;
+        if (failed > 0)
+        {
+            Console.Error.Flush();
+            Console.WriteLine($"=== {failedProofs.Count} failed proof(s) in {failed} of {total} slices ===");
+            PrintFailedProofs(failedProofs);
+            return 1;
+        }
         StandardSetsProof.VerifyMergedProvenIds(provenPaths);
         foreach (var notice in skipNotices.OrderBy(x => x, StringComparer.Ordinal))
             Console.WriteLine(notice);
