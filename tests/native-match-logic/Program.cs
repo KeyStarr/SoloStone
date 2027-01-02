@@ -32,6 +32,7 @@ internal static partial class Program
             ["--npc-runner-only"] = NpcTurnRunnerTests.Run,
             ["--npc-presentation-only"] = NpcPresentationTests.Run,
             ["--rematch-only"] = RematchTests.Run,
+            ["--eras-only"] = EraOpponentTests.Run,
             ["--quests-only"] = QuestBotProof.Run,
             ["--showcase-only"] = ShowcasePlayProof.Run,
             ["--npc-pets-only"] = () => { NpcPetSeatTests(); Console.WriteLine("PASS npc pet seats: resolution, forms, world seats"); },

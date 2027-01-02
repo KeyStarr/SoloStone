@@ -18,6 +18,8 @@ public static class NpcWorldRuntime
     // Classic Arena opponents: the Classic catalog's VAN_ drafts (npc-arena-classic-*); null without it, so Classic Arena
     // matches refuse to start while the run itself (draft, rewards) keeps working.
     public static ArenaMatchmaker ClassicArena { get; private set; }
+    public static ArenaMatchmaker EraArena { get; private set; }
+    private static Func<string, LocalDeck> eraArenaResolver;
     public const string ArenaReason = "arena";
 
     private static readonly object planGate = new object();
@@ -29,6 +31,7 @@ public static class NpcWorldRuntime
     private static Func<string, LocalDeck> classicResolver;
     private static IReadOnlyList<PopulationDeck> classicOpponents;
     private static Func<string, LocalDeck> wildResolver;
+    private static IReadOnlyList<PopulationDeck> wildOpponents;
     private static Func<string, LocalDeck> deckResolver;
     private static bool clientSeams;
 
@@ -46,7 +49,7 @@ public static class NpcWorldRuntime
         if (world == null) throw new ArgumentNullException(nameof(world));
         if (matchmaker == null) throw new ArgumentNullException(nameof(matchmaker));
         ClearClassic();
-        World = world; Matchmaker = matchmaker; Active = null; Casual = null; Arena = null; ClassicArena = null;
+        World = world; Matchmaker = matchmaker; Active = null; Casual = null; Arena = null; ClassicArena = null; EraArena = null; eraArenaResolver = null;
         Legend = (matchmaker as LadderMatchmaker)?.Legend ?? new NpcLegendField(world);
         lock (planGate) plans.Clear();
         deckResolver = world.Catalogs.Decks.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
@@ -80,6 +83,16 @@ public static class NpcWorldRuntime
         if (missing != null) throw new InvalidOperationException("Arena deck not merged into the world library: " + missing.Id);
         Arena = new ArenaMatchmaker(World, catalog);
         var population = catalog.Library.ArenaPopulation(); NpcWorldHooks.ArenaPopulation = () => population;
+    }
+
+    // Drafted opponents of one past era (EraArenaDecks), beside the modern and Classic queues. Served only while an encounter
+    // references them, like every Arena deck.
+    public static void InstallEraArena(ArenaDeckCatalog catalog)
+    {
+        if (World == null) throw new InvalidOperationException("NpcWorldRuntime.Install must run first.");
+        EraArena = new ArenaMatchmaker(World, catalog ?? throw new ArgumentNullException(nameof(catalog)));
+        eraArenaResolver = catalog.Library.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
+        lock (planGate) plans.Clear();
     }
 
     public static void InstallClassic(NpcDeckLibrary library, ArenaDeckCatalog arenaClassic = null)
@@ -217,6 +230,7 @@ public static class NpcWorldRuntime
         var casual = new CasualMatchmaker(world, new CasualDeckCatalog(casualLibrary, null), ranked.Legend);
         WildRanked = ranked;
         WildCasual = casual;
+        wildOpponents = library.Population();
         wildResolver = library.LocalDeckResolver(NameForDeck, true, IsReferencedDeck);
     }
 
@@ -230,7 +244,7 @@ public static class NpcWorldRuntime
     private static void ClearClassic()
     {
         ClassicRanked = null; ClassicCasual = null; classicResolver = null; classicOpponents = null; ClassicArena = null;
-        WildRanked = null; WildCasual = null; wildResolver = null;
+        WildRanked = null; WildCasual = null; wildResolver = null; wildOpponents = null;
         NpcWorldHooks.ClassicPopulation = null;
     }
 
@@ -246,7 +260,7 @@ public static class NpcWorldRuntime
             clientSeams = false;
         }
         PendingNpcForDeck = null; DecorationLog = null; DifficultyLog = null; difficultyLogged = null;
-        World = null; Matchmaker = null; Legend = null; Active = null; Casual = null; Arena = null; ClassicArena = null; deckResolver = null;
+        World = null; Matchmaker = null; Legend = null; Active = null; Casual = null; Arena = null; ClassicArena = null; EraArena = null; eraArenaResolver = null; deckResolver = null;
         lock (planGate) plans.Clear();
     }
 
@@ -381,6 +395,19 @@ public static class NpcWorldRuntime
                 new PopulationDeck(d.Id, LocalDecks.HeroClass(d.Hero), d.CardIds))));
             NpcWorldHooks.ClassicPopulation = () => population;
         }
+#if ENGINE_SOURCE
+        // An era's players bring that era's decks.
+        else if (wildOpponents != null && encounter.Deck != null && EraDecks.IsEraDeck(encounter.Deck.Id))
+        {
+            var population = wildOpponents;
+            NpcWorldHooks.ClassicPopulation = () => population;
+        }
+        else if (encounter.Deck != null && EraArena?.Catalog.Library.Find(encounter.Deck.Id) != null)
+        {
+            var population = EraArena.Catalog.Library.ArenaPopulation();
+            NpcWorldHooks.ClassicPopulation = () => population;
+        }
+#endif
         bool inferred = InferredReplyPrior?.Invoke() == true;
         // Broken inference lists must not refuse the match: it runs the shipping prior, and NPC_REPLY_PRIOR says so.
         try { if (InferredReplyPrior != null) DeckInference.NewMatch(inferred); }
@@ -391,8 +418,8 @@ public static class NpcWorldRuntime
         }
         // Arena: the opponent's deck was drafted, so the NPC predicts its hand from the drafted decks, not constructed lists.
         // Only an Arena encounter (Reason "arena") gets it; every other match keeps its own prior and the same encounter object.
-        // A Classic Arena deck is not in the modern drafted-deck table, so it keeps the class prior (never a Wild-card prior).
-        Active = encounter.Reason == ArenaReason && encounter.Deck?.IsClassic != true && ArenaReplyTable.DeckCount() > 0
+        // An era's Arena reads that era's drafts above. A Classic Arena deck is not in the modern drafted-deck table, so it keeps the class prior (never a Wild-card prior).
+        Active = encounter.Reason == ArenaReason && encounter.Deck?.IsClassic != true && NpcWorldHooks.ClassicPopulation == null && ArenaReplyTable.DeckCount() > 0
             ? encounter.WithReplyPrior(ReplyPrior.Arena)
             : inferred && encounter.Reason != ArenaReason ? encounter.WithReplyPrior(ReplyPrior.Inferred) : encounter;
         // One line per match: a start begins the same encounter twice (deck resolve, then the start itself).
@@ -434,7 +461,8 @@ public static class NpcWorldRuntime
             if (auto) {
                 var id = planId.Substring(AutoDeckPlan.Prefix.Length);
                 deck = world.Catalogs.Decks.Find(id) ?? ClassicRanked?.World.Catalogs.Decks.Find(id)
-                    ?? WildRanked?.World.Catalogs.Decks.Find(id) ?? ClassicArena?.Catalog.Library.Find(id);
+                    ?? WildRanked?.World.Catalogs.Decks.Find(id) ?? ClassicArena?.Catalog.Library.Find(id)
+                    ?? EraArena?.Catalog.Library.Find(id);
             }
             else deck = world.Catalogs.Decks.Decks.FirstOrDefault(d => d.PlanId == planId);
             if (deck == null) return null;
@@ -512,7 +540,8 @@ public static class NpcWorldRuntime
     public static LocalDeck DeckForId(string deckId)
     {
         var resolver = deckResolver;
-        return deckId == null ? null : resolver?.Invoke(deckId) ?? classicResolver?.Invoke(deckId) ?? wildResolver?.Invoke(deckId);
+        return deckId == null ? null : resolver?.Invoke(deckId) ?? classicResolver?.Invoke(deckId) ?? wildResolver?.Invoke(deckId)
+            ?? eraArenaResolver?.Invoke(deckId);
     }
 
     private static bool IsReferencedDeck(string deckId)

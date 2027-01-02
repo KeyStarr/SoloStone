@@ -418,6 +418,10 @@ internal static class NativeOptionsPanels
                     AddPlank(panel, reset, 1, "pace", NativeOptionsPaceText.Id, NativeOptionsPaceText.ObjectName, NativeOptionsPace.Attach, NativeOptionsPace.Sync, NativeOptionsPace.Wanted);
                 if (NativeOptionsDifficulty.Available)
                     AddPlank(panel, reset, 1, "difficulty", NativeOptionsDifficulty.Id, NativeOptionsDifficulty.ObjectName, NativeOptionsDifficulty.Attach, NativeOptionsDifficulty.Sync, NativeOptionsDifficulty.Wanted);
+#if ENGINE_SOURCE
+                if (NativeEraOption.Available)
+                    AddPlank(panel, reset, 1, "era", NativeEraOption.Id, NativeEraOption.ObjectName, NativeEraOption.Attach, NativeEraOption.Sync, NativeEraOption.Wanted);
+#endif
                 if (NativeLanguageOption.Available)
                     AddPlank(panel, reset, 1, "language", GameLanguage.Id, GameLanguage.ObjectName, NativeLanguageOption.Attach, NativeLanguageOption.Sync, null);
                 if (NativeTouchUiOption.Available)

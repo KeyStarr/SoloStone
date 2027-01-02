@@ -212,6 +212,13 @@ internal static class LocalLadder
                 throw new InvalidOperationException("Rematch unavailable: a different format is selected.");
             if (selected == LocalDecks.ClassicProofId) casual = true;
             if (rematch && casual) throw new InvalidOperationException("Rematch unavailable: " + LocalRematch.CasualRefusal);
+            if (isWild)
+            {
+                // The opponents follow the Era setting from the next match on, never in the middle of one.
+                NpcWorldBoot.UseWildEra(rematch);
+                var outside = LocalDecks.OutsideEra(resolved.Hero, resolved.CardIds);
+                if (outside.Count != 0) throw new InvalidOperationException("The deck holds cards from outside the selected era.");
+            }
             if (arena && (rematch || casual || personal)) throw new InvalidOperationException("Arena has no rematch, Casual or saved-deck start.");
             if (arena && (resolved == null || !ReferenceEquals(resolved, LocalDecks.ArenaDeck) || selected != resolved.Id))
                 throw new InvalidOperationException("Arena deck is not staged.");
@@ -461,7 +468,8 @@ internal static class LocalLadder
     {
         deck = null;
         // A Classic run meets the Classic queue: VAN_ decks drafted under the Classic rules, never the modern Arena catalog.
-        var matchmaker = (run.Mode == ArenaMode.Classic ? NpcWorldRuntime.ClassicArena : NpcWorldRuntime.Arena)
+        var matchmaker = (run.Mode == ArenaMode.Classic ? NpcWorldRuntime.ClassicArena
+            : run.Era != null ? NpcWorldBoot.EraArena(run.Era) : NpcWorldRuntime.Arena)
             ?? throw new InvalidOperationException("Arena opponents are unavailable.");
         var played = profile.History.Where(match => match.ArenaRunId == run.RunId && match.Result != null).ToList();
         var request = new ArenaRequest(run.Seed, played.Count, run.Wins, run.Losses,

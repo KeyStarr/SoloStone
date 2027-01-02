@@ -71,6 +71,21 @@ public sealed class DraftRules
             default: throw new InvalidOperationException("Unknown Arena mode or rules version.");
         }
     }
+    // Regular Arena at a past point in time (EraCatalog): the run limits, entry and rewards of Regular, offers as in the Classic
+    // table (no legendary groups, every rarity rolls) over the cards of that time.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<DraftRules>> eras =
+        new System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<DraftRules>>(StringComparer.Ordinal);
+    public static DraftRules For(ArenaMode mode, int version, string era)
+    {
+        if (era == null) return For(mode, version);
+#if ENGINE_SOURCE
+        if (mode != ArenaMode.Regular || version != CurrentVersion || SabberStoneCore.Loader.EraCatalog.Find(era) == null)
+            throw new InvalidOperationException("Unknown Arena era.");
+        return eras.GetOrAdd(era, id => new Lazy<DraftRules>(() => new DraftRules(CurrentVersion, mode: ArenaMode.Regular, era: id))).Value;
+#else
+        throw new InvalidOperationException("Arena eras need the source engine.");
+#endif
+    }
     public int Version { get; }
     public int EntryGold { get; }
     public int DeckSize { get; }
@@ -93,6 +108,7 @@ public sealed class DraftRules
     private readonly int synergyEarly, synergyLate, beastCoverageChance;
     private readonly bool nudgeOn;
     private readonly ArenaMode mode;
+    private readonly bool plain;   // no legendary groups: Classic and the eras
     private readonly bool focusedSupport;
     // Built on the first offer only: reading the rules (View with no run, validation) never touches the card pool.
     private readonly Lazy<EngineCard[]> pool;
@@ -113,11 +129,13 @@ public sealed class DraftRules
     // Tests only: called with the offer position a fired synergy nudge placed its card at.
     internal static Action<int> NudgeTrace = null;
 
-    private DraftRules(int version, EngineCard[] poolOverride = null, bool synergyNudge = true, bool focusedSupport = true, ArenaMode mode = ArenaMode.Legacy)
+    private DraftRules(int version, EngineCard[] poolOverride = null, bool synergyNudge = true, bool focusedSupport = true, ArenaMode mode = ArenaMode.Legacy,
+        string era = null)
     {
         Version = version;
         this.mode = mode;
-        nudgeOn = version >= 2 && synergyNudge && mode != ArenaMode.Classic;
+        plain = mode == ArenaMode.Classic || era != null;
+        nudgeOn = version >= 2 && synergyNudge && !plain;
         this.focusedSupport = version >= 3 && focusedSupport;
         using (var stream = typeof(DraftRules).Assembly.GetManifestResourceStream("SoloStone.Arena.arena-rules-v1.json"))
         {
@@ -125,12 +143,13 @@ public sealed class DraftRules
             if (Required(root, "version") != CurrentVersion) throw new InvalidOperationException("Invalid Arena rules version.");
             // Regular and Classic carry their own section; Legacy reads the root table (which holds every key it needs).
             var run = mode == ArenaMode.Legacy ? root : EmbeddedJson.Object(root[mode.ToString().ToLowerInvariant()]);
+            var table = plain ? EmbeddedJson.Object(root["classic"]) : root;   // what the offers roll on
             EntryGold = Required(run, "entryGold");
             DeckSize = Required(root, "deckSize"); OfferSize = Required(root, "offerSize");
             MaxWins = Required(run, "maxWins"); MaxLosses = Required(run, "maxLosses");
-            ClassWeight = Required(mode == ArenaMode.Classic ? run : root, "classWeight");
+            ClassWeight = Required(table, "classWeight");
             // Classic 2014 has no companion packages and no first-pick legendary; every rarity (legendary included) rolls its weight.
-            LegendaryPackageSize = mode == ArenaMode.Classic || version == 1 ? 0 : Required(root, "legendaryPackageSize");
+            LegendaryPackageSize = plain || version == 1 ? 0 : Required(root, "legendaryPackageSize");
             var nudge = root.TryGetValue("synergyNudge", out object nudgeValue) && nudgeValue is JsonNode nudgeRow ? nudgeRow : null;
             if (nudge == null) throw new InvalidOperationException("Missing Arena rule: synergyNudge.");
             synergyEarly = Required(nudge, "earlyChance");
@@ -138,9 +157,10 @@ public sealed class DraftRules
             synergyLate = Required(nudge, "lateChance");
             SynergyEmergentThreshold = Required(nudge, "emergentThreshold");
             SynergyCopyDecayPercent = Required(nudge, "copyDecayPercent");
-            heroes = EmbeddedJson.Array((mode == ArenaMode.Classic ? run : root)["heroes"]).Cast<string>().ToArray();
-            denyIds = new HashSet<string>(EmbeddedJson.Array((mode == ArenaMode.Classic ? run : root)["denyIds"]).Cast<string>(), StringComparer.Ordinal);
-            rarities = EmbeddedJson.Array((mode == ArenaMode.Classic ? run : root)["rarities"]).Select(value => {
+            heroes = EmbeddedJson.Array((era == null ? table : root)["heroes"]).Cast<string>()
+                .Where(hero => EraHas(era, hero)).ToArray();
+            denyIds = new HashSet<string>(EmbeddedJson.Array((era == null ? table : root)["denyIds"]).Cast<string>(), StringComparer.Ordinal);
+            rarities = EmbeddedJson.Array(table["rarities"]).Select(value => {
                 var row = EmbeddedJson.Object(value);
                 return new KeyValuePair<Rarity, int>((Rarity)Enum.Parse(typeof(Rarity), EmbeddedJson.Text(row, "rarity")), Required(row, "weight"));
             }).ToArray();
@@ -151,15 +171,16 @@ public sealed class DraftRules
             }).ToArray();
         }
         if (EntryGold <= 0 || DeckSize <= 0 || OfferSize < 2 || MaxWins <= 0 || MaxLosses <= 0
-            || LegendaryPackageSize >= DeckSize || version >= 2 && LegendaryPackageSize != 3 && mode != ArenaMode.Classic
+            || LegendaryPackageSize >= DeckSize || version >= 2 && LegendaryPackageSize != 3 && !plain
             || ClassWeight <= 0 || heroes.Distinct().Count() != heroes.Length || heroes.Length < OfferSize
-            || rarities.Length == 0 || rarities.Any(row => row.Value <= 0 || row.Key == Rarity.LEGENDARY && mode != ArenaMode.Classic)
+            || rarities.Length == 0 || rarities.Any(row => row.Value <= 0 || row.Key == Rarity.LEGENDARY && !plain)
             || rewards.Length != MaxWins + 1 || rewards.Any(row => row.Any(value => value < 0))
             || beastCoverageChance < 0 || beastCoverageChance > 100 || synergyEarly < 0 || synergyEarly > 100 || synergyLate < 0 || synergyLate > synergyEarly
             || SynergyEmergentThreshold < 1 || SynergyCopyDecayPercent < 1 || SynergyCopyDecayPercent > 100)
             throw new InvalidOperationException("Invalid Arena rules.");
         var activeCards = new Lazy<EngineCard[]>(() => poolOverride ?? (mode == ArenaMode.Classic
             ? LocalDecks.ClassicCards.Value
+            : era != null ? EraCards(era)
             : LocalCardCatalog.ActivePoolIds().Select(Cards.FromId).Where(LocalCardCatalog.IsStandard).ToArray()));
         pool = new Lazy<EngineCard[]>(() => poolOverride ?? activeCards.Value.Where(Eligible)
             .OrderBy(card => card.Id, StringComparer.Ordinal).ToArray());
@@ -167,6 +188,24 @@ public sealed class DraftRules
             ? new Dictionary<string, LegendaryGroup>() : LoadLegendaryGroups());
         legendaryGroups = new Lazy<IReadOnlyDictionary<string, LegendaryGroup>>(() =>
             EligibleGroups(Version >= 3 ? activeCards.Value : Array.Empty<EngineCard>()));
+    }
+
+    private static bool EraHas(string era, string hero)
+    {
+#if ENGINE_SOURCE
+        return era == null || SabberStoneCore.Loader.EraCatalog.HasClass(era, LocalDecks.HeroClass(hero));
+#else
+        return era == null;
+#endif
+    }
+
+    private static EngineCard[] EraCards(string era)
+    {
+#if ENGINE_SOURCE
+        return SabberStoneCore.Loader.EraCatalog.CardsOf(era).ToArray();
+#else
+        return Array.Empty<EngineCard>();
+#endif
     }
 
     // Keep the five original v2 groups available for saved packages and reproducible v2 offers.
@@ -372,7 +411,7 @@ public sealed class DraftRules
             && (LegendaryPackageSize == 0 || card.Rarity != Rarity.LEGENDARY)
             && (hero != "HERO_11" || Enumerable.Range(0, 3).Sum(i => Math.Max(runes[i], card[(GameTag)(2196 + i)])) <= 3)).ToArray();
         Rarity rarity = Rarity.LEGENDARY;
-        if (slot != 1 || mode == ArenaMode.Classic)
+        if (slot != 1 || plain)
         {
             int roll = StableSeed.Index(decision, rarities.Sum(row => row.Value));
             foreach (var row in rarities) { roll -= row.Value; if (roll < 0) { rarity = row.Key; break; } }
@@ -610,6 +649,27 @@ public static class DraftBot
     private static readonly int[] MidrangeCurve = { 1, 3, 6, 6, 5, 4, 2, 3 };
     private static readonly int[] ControlCurve = { 1, 2, 5, 5, 5, 4, 3, 5 };
     private static readonly string[] ValueKeywords = { "draw", "discover", "damage", "destroy", "rush", "taunt", "divine shield", "lifesteal", "summon" };
+
+    private static readonly LegendaryGroup[] Plain = ((ArenaDraftCurve[])Enum.GetValues(typeof(ArenaDraftCurve))).Select(curve =>
+        new LegendaryGroup(null, null, "plain", Array.Empty<string>(),
+            new LegendaryGroupSynergy(Array.Empty<Race>(), Array.Empty<string>(), null, curve))).ToArray();
+
+    // A draft under rules without legendary groups (an era): every card is a single pick, on one of the three curves.
+    internal static DraftBotResult DraftPlain(DraftRules rules, long seed, double skill, string hero)
+    {
+        if (rules.LegendaryPackageSize != 0) throw new ArgumentException("These rules draft legendary groups.", nameof(rules));
+        var group = Plain[StableSeed.Index(StableSeed.Derive(seed, 1, 0x424f54), Plain.Length)];
+        var result = new DraftBotResult { Hero = hero, LegendaryGroup = group };
+        for (int slot = 1; slot <= rules.MaxSlot; slot++)
+        {
+            var cards = result.Deck.Select(Cards.FromId).ToArray();
+            var chosen = Pick(seed, slot, rules.Offers(seed, slot, hero, result.Deck).Select(Cards.FromId).ToArray(), cards, group, skill);
+            result.Deck.Add(chosen.Id);
+            result.Quality += Score(chosen, cards, group, 1);
+        }
+        result.Quality /= rules.DeckSize;
+        return result;
+    }
 
     public static DraftBotResult Draft(long seed, double skill) => Draft(seed, skill, DraftRules.Arena().HeroOffers(seed)[0]);
 

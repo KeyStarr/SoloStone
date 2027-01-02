@@ -68,10 +68,76 @@ internal static class NpcWorldBoot
         return installed;
     }
 
-    private static void InstallWild()
+    private static void InstallWild() => InstallWild(new WildField(LocalDecks.Era, Brew()));
+
+    private static void InstallWild(WildField field)
     {
-        var library = NpcDeckLibrary.Parse(Read("SoloStone.Npc.wild-decks-v1.json"));
-        NpcWorldRuntime.InstallWild(library);
+        var ready = prepared;
+        prepared = default;
+        NpcWorldRuntime.InstallWild(ready.Library != null && ready.Field.Equals(field) ? ready.Library.GetAwaiter().GetResult() : WildLibrary(field));
+        installed = field;
+    }
+
+    // Who the Wild queue holds: an era (null = all Wild) and, for an era, which round of home-made decks.
+    private readonly struct WildField : IEquatable<WildField>
+    {
+        internal readonly string Era;
+        internal readonly int Brew;
+        internal WildField(string era, int brew) { Era = era; Brew = era == null ? 0 : brew; }
+        public bool Equals(WildField other) => Era == other.Era && Brew == other.Brew;
+    }
+
+    private static WildField installed;
+    private static (WildField Field, System.Threading.Tasks.Task<NpcDeckLibrary> Library) prepared;
+
+    private static int Brew()
+    {
+        var profile = LocalLadder.Profile;
+        return profile == null ? 0 : (profile.WildRankedHistory.Count + profile.WildCasualHistory.Count) / EraDecks.MatchesPerBrew;
+    }
+
+    private static NpcDeckLibrary WildLibrary(WildField field) => field.Era == null
+        ? NpcDeckLibrary.Parse(Read("SoloStone.Npc.wild-decks-v1.json"))
+        : EraDecks.Library(Read(EraDecks.ResourceName), field.Era, StableSeed.Derive(NpcWorldRuntime.World.WorldSeed, field.Brew));
+
+    // The option was changed: build that era's opponents on a worker, so the next Wild match does not wait for them.
+    internal static void PrepareWildEra()
+    {
+        var field = new WildField(LocalDecks.Era, Brew());
+        if (!NpcWorldRuntime.Installed || field.Equals(installed)) return;
+        prepared = (field, System.Threading.Tasks.Task.Run(() => WildLibrary(field)));
+    }
+
+    // Before a Wild match: the opponents of the selected era. A rematch keeps its opponent's round of decks. Throws when they
+    // cannot be built, so a match never starts against decks of another era.
+    internal static void UseWildEra(bool rematch)
+    {
+        if (!NpcWorldRuntime.Installed) return;
+        var field = new WildField(LocalDecks.Era, rematch && installed.Era == LocalDecks.Era ? installed.Brew : Brew());
+        if (!field.Equals(installed)) InstallWild(field);
+    }
+
+    // Arena opponents of an era. The Arena screen prepares them on a worker while the player drafts.
+    private static string eraArena;
+    private static (string Era, System.Threading.Tasks.Task<ArenaDeckCatalog> Catalog) preparedArena;
+
+    internal static void PrepareEraArena(string era)
+    {
+        if (!NpcWorldRuntime.Installed || era == eraArena && NpcWorldRuntime.EraArena != null || preparedArena.Era == era) return;
+        long seed = NpcWorldRuntime.World.WorldSeed;
+        preparedArena = (era, System.Threading.Tasks.Task.Run(() => EraArenaDecks.Catalog(era, seed)));
+    }
+
+    internal static ArenaMatchmaker EraArena(string era)
+    {
+        if (!NpcWorldRuntime.Installed) return null;
+        if (era == eraArena && NpcWorldRuntime.EraArena != null) return NpcWorldRuntime.EraArena;
+        PrepareEraArena(era);
+        var ready = preparedArena;
+        preparedArena = default;
+        NpcWorldRuntime.InstallEraArena(ready.Catalog.GetAwaiter().GetResult());
+        eraArena = era;
+        return NpcWorldRuntime.EraArena;
     }
 
     private static void InstallClassic(Action<string> log)

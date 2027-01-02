@@ -712,6 +712,8 @@ internal static partial class ClientBridge
             || ArenaRules.IsArena(record.Mode) && record.ArenaMode == ArenaMode.Classic))
             throw new InvalidOperationException("The selected deck and pending match formats differ.");
         if (CasualRules.IsWild(record.Mode)) prepared.Match.IsWild = true;
+        prepared.Match.Era = CasualRules.IsWild(record.Mode) ? LocalDecks.Era
+            : ArenaRules.IsArena(record.Mode) ? LocalLadder.Profile?.FindArenaRun(record.ArenaRunId)?.Era : null;
         LocalDeck player = prepared.Player;
         match?.StopNpc();
         playtestRecord?.Dispose();

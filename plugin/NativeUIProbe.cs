@@ -261,6 +261,7 @@ internal static partial class NativeUIProbe
         harmony.Patch(Required(typeof(CollectionManagerDisplay), "Exit"),
             transpiler: new HarmonyMethod(typeof(NativeUIProbe), nameof(CollectionExitOnlineCheck)));
         Hook(harmony, typeof(DeckPickerTrayDisplay), "NavigateToCollectionManager", nameof(AllowPickerCollection), Type.EmptyTypes);
+        Hook(harmony, typeof(DeckPickerTrayDisplay), "HandleMissingAndInvalidCards", nameof(ExplainEraDeck));
         Hook(harmony, typeof(GameSaveDataManager), "Request", nameof(Preferences), new[] { typeof(List<GameSaveKeyId>), typeof(GameSaveDataManager.OnRequestDataResponseDelegate) });
         Hook(harmony, typeof(GameSaveDataManager), "SaveSubkeys", nameof(SavePreferences));
         NativeModesMenu.Install(harmony, log);
@@ -1722,6 +1723,7 @@ internal static partial class NativeUIProbe
                 });
                 return;
             }
+            if (RefuseOutsideEra(native.ID, local.IsWild, local.IsClassic, local.Hero, local.CardIds, custom?.Sideboards)) return;
             if (custom != null && !Profile.IsDeckComplete(custom.Id)) {
                 DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
                     m_headerText = NativeStrings.Get("GLUE_INCOMPLETE_DECK_HEADER", "Incomplete deck"), m_text = "Acquire missing cards and complete this deck before playing.",
@@ -2938,6 +2940,36 @@ internal static partial class NativeUIProbe
         var scene = SceneMgr.Get();
         return NativeMenuFlow.PickerCollectionAllowed(scene.IsModeRequested(SceneMgr.Mode.COLLECTIONMANAGER),
             scene.GetMode() == SceneMgr.Mode.TOURNAMENT && scene.IsTransitionNowOrPending());
+    }
+
+    // A Wild deck with cards (or a hero) from outside the selected era: says so, naming the cards.
+    private static bool RefuseOutsideEra(long id, bool wild, bool classic, string hero, IEnumerable<string> cards, IEnumerable<LocalSideboard> boards)
+    {
+        if (!wild && (classic || NativeUIProjection.CasualPlayMode || Options.GetFormatType() != FormatType.FT_WILD)) return false;
+        var outside = LocalDecks.OutsideEra(hero, cards, boards);
+        if (outside.Count == 0) return false;
+        log.LogInfo("NATIVE_PICKER_ERA_REFUSED deck=" + id + " era=" + LocalDecks.Era + " cards=" + string.Join(",", outside));
+        DialogManager.Get()?.ShowPopup(new AlertPopup.PopupInfo {
+            m_headerText = NativeEraOption.RefusedHeader, m_text = NativeEraOption.RefusedBody(outside),
+            m_responseDisplay = AlertPopup.ResponseDisplay.OK
+        });
+        return true;
+    }
+
+    // The client counts cards of another era as missing and offers to replace them when the deck is clicked. Name them instead.
+    private static bool ExplainEraDeck(CollectionDeck __0)
+    {
+        if (!active || LocalDecks.Era == null || __0 == null) return true;
+        try
+        {
+            LocalCustomDeck custom = Profile?.GetDraft(__0.ID);
+            if (custom != null)
+                return !RefuseOutsideEra(custom.Id, custom.Format == LocalProfile.WildFormat, custom.Format == LocalProfile.ClassicFormat,
+                    custom.Hero, custom.Cards, custom.Sideboards);
+            return !decks.TryGetValue(__0.ID, out LocalDeck starter)
+                || !RefuseOutsideEra(__0.ID, starter.IsWild, starter.IsClassic, starter.Hero, starter.CardIds, null);
+        }
+        catch (Exception error) { log.LogWarning("NATIVE_PICKER_ERA " + error.Message); return true; }
     }
 
     // Keep these members after MassBoosterOpened. The binding scanner pins its generated iterator name.

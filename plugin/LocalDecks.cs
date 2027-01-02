@@ -328,6 +328,32 @@ public static class LocalDecks
     public static bool IsLegalWildCard(string id) => id != null && !StoredClassicCard(id)
         && (IsWildCollectionCard(id) || LocalCardCatalog.IsStandardId(id));
     internal static bool WildEnabled => WildCards.Value.Length != 0;
+    // Wild at a past point in time (Options > SoloStone Options > Era): an EraCatalog id, or null for every Wild card. It
+    // decides which Wild decks may be played, the opponents Wild meets and the cards random effects find. Saved decks keep
+    // cards from outside the era; they are only not playable while it is set.
+    internal static string Era { get; set; }
+    // What keeps a deck out of the era: its cards (and sideboard cards) the era did not have, or its hero. Empty = playable.
+    internal static IReadOnlyList<string> OutsideEra(string hero, IEnumerable<string> cards, IEnumerable<LocalSideboard> boards = null)
+    {
+#if ENGINE_SOURCE
+        string era = Era;
+        if (era == null) return Array.Empty<string>();
+        var all = cards.Concat((boards ?? Enumerable.Empty<LocalSideboard>()).SelectMany(board => (IEnumerable<string>)board?.Cards ?? Array.Empty<string>()));
+        return (SabberStoneCore.Loader.EraCatalog.HasClass(era, HeroClass(hero)) ? Enumerable.Empty<string>() : new[] { hero })
+            .Concat(all.Where(id => !SabberStoneCore.Loader.EraCatalog.IsPlayable(era, id))).Distinct(StringComparer.Ordinal).ToArray();
+#else
+        return Array.Empty<string>();
+#endif
+    }
+    internal static bool InEra(string id)
+    {
+#if ENGINE_SOURCE
+        string era = Era;
+        return era == null || SabberStoneCore.Loader.EraCatalog.IsPlayable(era, id);
+#else
+        return true;
+#endif
+    }
     internal static LocalDeck WildDraft(string name, string hero, string[] ids, IEnumerable<LocalSideboard> boards, bool complete, bool stored = false)
     {
         if (ids == null) throw new ArgumentNullException(nameof(ids));

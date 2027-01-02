@@ -792,6 +792,7 @@ public sealed class NativeMatch
     public string EngineStartCards { get; private set; }
     internal bool IsClassic => playerDeck?.IsClassic == true;
     internal bool IsWild { get; set; }
+    internal string Era { get; set; }   // an EraCatalog id (ClientBridge.StartLocalMatch), null = no era
     private bool WildMatch => !IsClassic && (IsWild || playerDeck?.IsWild == true);
     public int EngineStartCount { get; private set; }
     public int Seed => seed;
@@ -1072,7 +1073,8 @@ public sealed class NativeMatch
                 EnableCorpses = !classic,
                 // The live match is FT_WILD (the client shows the format), but Standard matches play the Standard pool;
                 // Wild matches and encounters (a run's boss fight, a debug scenario's boss keys) play the Wild pool.
-                PoolFormat = classic ? SabberStoneCore.Config.GenerationFormat.Classic : (setup != null || WildMatch) ? SabberStoneCore.Config.GenerationFormat.Wild : SabberStoneCore.Config.GenerationFormat.Standard,
+                Era = setup == null ? Era : null,   // its cards are the match's whole pool, so PoolFormat is Standard
+                PoolFormat = classic ? SabberStoneCore.Config.GenerationFormat.Classic : (setup != null || WildMatch && Era == null) ? SabberStoneCore.Config.GenerationFormat.Wild : SabberStoneCore.Config.GenerationFormat.Standard,
                 Player1Sideboards = setup != null && setup.ReplacesPlayerDeck ? null : playerDeck?.Sideboards,
                 Player2Sideboards = setup != null && setup.ReplacesNpcDeck ? null : opponentDeck?.Sideboards,
                 Player1StartingHealth = setup?.PlayerStartingHealth ?? 0,

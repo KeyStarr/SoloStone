@@ -385,6 +385,9 @@ public sealed class OfflineProbe : BaseUnityPlugin
         // Lanes 1-3 are windowed test clients: keep them out of the owner's way and out of the shared display options.
         if (launch.LaneId != 0) LaneWindow.Install(harmony, Logger);
         StartupTiming.Mark("lethal-lane-window");
+#if ENGINE_SOURCE
+        NativeEraOption.Initialize(Logger, Config);   // before the opponents are installed
+#endif
         ClientBridge.Initialize(harmony, Logger, launch);
         LaneMute.Initialize(harmony, Logger, launch);
         NativeHelpUI.Lane = launch.LaneId;
