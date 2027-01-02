@@ -124,8 +124,7 @@ public static class EraBrewer
             open.RemoveAt(pick);
             var cards = Build(theme, pool, StableSeed.Derive(seed, decks.Count, 0x42524557 /* BREW */), staples);
             if (cards == null) continue;
-            string title = char.ToUpperInvariant(heroClass.ToString()[0]) + heroClass.ToString().Substring(1).ToLowerInvariant();
-            if (heroClass == CardClass.DEMONHUNTER) title = "Demon Hunter";
+            string title = LocalCoreProgression.ClassName(hero);
             string name = "Homebrew " + theme.Name + " " + title;
             // The seed is part of the id: a later brew of the same theme is another deck, never this one changed.
             string slug = "brew-" + EraDecks.Slug(theme.Name + " " + title) + "-" + (seed & 0xffff).ToString("x4");
