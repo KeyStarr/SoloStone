@@ -11,16 +11,16 @@ internal static class PinnedSubSpellHooks
     internal static void Run()
     {
         void Check(bool value, string name) { if (!value) throw new Exception(name); }
-        // SHA-256 of Assembly-CSharp.dll from the inspected client builds 37.0.0.254477 and 37.0.2.256589. The hook names and signatures checked below were
-        // read from both builds with Mono.Cecil, and the production plugin patches those methods by name, so an uninspected client
+        // SHA-256 of Assembly-CSharp.dll from the inspected client build 37.2.0.258741 (Windows and macOS). The hook names and signatures checked below
+        // are read with Mono.Cecil, and the production plugin patches those methods by name, so an uninspected client
         // must fail here until the hooks are inspected again. The IL checks keep the FX telemetry passive: it may observe sub-spell
         // loading and attaching but never create, attach or drive a native spell or write a native field, because presentation must
         // not change gameplay or RNG.
         using (var hash = System.Security.Cryptography.SHA256.Create())
         {
             string digest = BitConverter.ToString(hash.ComputeHash(File.ReadAllBytes(ClientLibrary))).Replace("-", "").ToLowerInvariant();
-            Check(digest == "786376bddad544709639d4b3ab60ce8799d4b1c6c7d7fc4c225ce79fe07228c6"
-                || digest == "2408c5eae3d5ab083b8b290a7278147159e79a3c6e72e1d922ef44028ed16afb", "pinned client assembly hash");
+            Check(digest == "65e8b8e52c0cf9a62da3c9e649dfd470dbb3b1d64ba9f2fe772245b7e9b60b88"
+                || digest == "245aa65fb815035c2cd5d5bb417cc892e92c4117a0e88ea731ea506d2f67e5c8", "pinned client assembly hash");
         }
         using (var native = ModuleDefinition.ReadModule(ClientLibrary))
         using (var plugin = ModuleDefinition.ReadModule(BuiltPlugin))

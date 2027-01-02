@@ -237,6 +237,12 @@ internal static class Invariants
                 [GameTag.ZONE_POSITION] = entity.Zone != null ? entity.ZonePosition + 1 : entity[GameTag.ZONE_POSITION],
                 [GameTag.CONTROLLER] = entity.Controller?.PlayerId ?? 0
             };
+            if (secretBack && entity.Card.IsSecret)
+            {
+                expected[GameTag.SECRET] = 1;
+                expected[GameTag.CARDTYPE] = (int)CardType.SPELL;
+                if (entity.Card.Class != CardClass.INVALID) expected[GameTag.CLASS] = (int)entity.Card.Class;
+            }
             if (!secretBack)
             {
                 expected[GameTag.COST] = entity.Cost;
