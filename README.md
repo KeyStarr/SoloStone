@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/KeyStarr/SoloStone/releases/latest"><img alt="Download SoloStone" height="36" src="https://img.shields.io/badge/Download%20SoloStone-F5B942?style=for-the-badge"></a><br>
-  <a href="#just-want-to-play">Windows setup</a> · <a href="docs/LINUX.md">Linux setup</a> · <a href="docs/STEAMDECK.md">Steam Deck</a> · <a href="#how-it-works">How it works</a> · <a href="#contributing">Contributing</a>
+  <a href="#just-want-to-play">Windows setup</a> · <a href="docs/LINUX.md">Linux setup</a> · <a href="docs/STEAMDECK.md">Steam Deck</a> · <a href="https://keystarr.github.io/SoloStone/">Documentation</a> · <a href="#how-it-works">How it works</a> · <a href="#contributing">Contributing</a>
 </p>
 
 > [!WARNING]
