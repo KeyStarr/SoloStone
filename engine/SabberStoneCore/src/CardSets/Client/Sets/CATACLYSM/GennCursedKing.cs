@@ -54,7 +54,8 @@ namespace SabberStoneCore.CardSets.Client.Sets
             card.Implemented = true; card.ExcludeFromLegacyRandomPools = true;
             card.Power = new Power { PowerTask = new CustomTask((g, c, s, t, stack) => {
                 var power = c.Hero.HeroPower;
-                if (power.Card.Id == BasicHeroPowerRules.PowerId(c.BaseClass))
+                // A neutral boss hero has no basic Hero Power to upgrade.
+                if (c.BaseClass != CardClass.NEUTRAL && c.BaseClass != CardClass.INVALID && power.Card.Id == BasicHeroPowerRules.PowerId(c.BaseClass))
                 {
                     string upgraded = power.Card.Id switch {
                         "CS1h_001" => "AT_132_PRIEST", "CS2_017" => "AT_132_DRUID", "CS2_034" => "AT_132_MAGE",

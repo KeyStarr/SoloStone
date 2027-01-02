@@ -11,6 +11,7 @@ internal static partial class NativeArena
         if (profile == null) return false;
         bool nonArenaOwner = NativeRunModes.OwnsMatch
             || NativeCoopMode.OwnsMatch(ClientBridge.CurrentMatch)
+            || NativeLegacyAdventure.OwnsMatch(ClientBridge.CurrentMatch)
             || ClientBridge.CurrentMatch?.HotSeat == true;
         bool inGameplay = SceneMgr.IsInitialized() && SceneMgr.Get().GetMode() == SceneMgr.Mode.GAMEPLAY;
         if (!inGameplay) LocalLadder.ClearSettledArenaMatch();

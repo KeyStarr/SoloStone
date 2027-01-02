@@ -76,6 +76,7 @@
   "options.tracker.disable-all": "Desactivar todo",
   "options.tracker.enable-all": "Activar todo",
   "options.turn-timer": "Temporizador de turno",
+  "options.unlock-adventures": "Abrir todas las aventuras",
   "options.ui-mode": "Interfaz: {0}",
   "options.ui-mode.Desktop": "Escritorio",
   "options.ui-mode.Phone": "Celular",

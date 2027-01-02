@@ -92,6 +92,7 @@ if (args.Length == 0 || args.SequenceEqual(new[] { "--arena" }))
     DeckInferenceOptionChecks.Run();
     PlainCardsOptionChecks.Run();
     OpponentPetsOptionChecks.Run();
+    LegacyUnlockOptionChecks.Run();
     TouchUiOptionChecks.Run();
     MasteryChecks.Run();
     CurrentV14ProgressionChecks.Run();

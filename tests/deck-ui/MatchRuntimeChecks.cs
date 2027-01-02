@@ -215,6 +215,11 @@ internal static partial class MatchRuntimeChecks
         internal static string SeatName(int seat) => "Player " + seat;
         private static void RestoreAudio() { }
     }
+    private static class NativeLegacyAdventure
+    {
+        internal static bool OwnsMatch(NativeMatch match) => false;
+        internal static void RecoverStartFailure(NativeMatch match, Exception error) => throw error;
+    }
     private sealed class CoopRewardProfile
     {
         internal bool ThrowNext;

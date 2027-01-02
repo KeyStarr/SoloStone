@@ -38,6 +38,8 @@ if (args.Contains("--scorching-winds-only")) { StandardSetsProof.Run(selectedPro
 if (args.Contains("--nefarian-only")) { NefarianRisesProof.Run(); return; }
 if (args.Contains("--league-revival-only")) { LeagueRevivalProof.Run(); return; }
 if (args.Contains("--blackrock-crash-only")) { BlackrockCrashProof.Run(); return; }
+if (args.Contains("--karazhan-only")) { KarazhanProof.Run(); return; }
+if (args.Contains("--explorers-only")) { LeagueOfExplorersProof.Run(); return; }
 if (args.Contains("--brawl-only")) { BrawlProof.Run(); return; }
 if (args.Contains("--classic-legacy-fixtures")) { WildSetsProof.RunClassic(); return; }
 if (args.Contains("--uldum")) { UldumProof.Run(); return; }
@@ -570,6 +572,8 @@ proofs.AddRange(new (string Name, int Weight, Action Run)[]
     ("NefarianRises", 5, NefarianRisesProof.Run),
     ("LeagueRevival", 5, LeagueRevivalProof.Run),
     ("BlackrockCrash", 5, BlackrockCrashProof.Run),
+    ("Karazhan", 5, KarazhanProof.Run),
+    ("Explorers", 5, LeagueOfExplorersProof.Run),
     ("Brawl", 5, BrawlProof.Run),
     ("PoisonousDamage", 5, PoisonousDamageProof.Run),
     ("TargetingRules", 5, TargetingRulesProof.Run),

@@ -402,6 +402,7 @@ public sealed class OfflineProbe : BaseUnityPlugin
         NativeDeckInferenceOption.Initialize(Logger, Config);
         NativePlainCardsOption.Initialize(Logger, Config);
         NativeOpponentPetsOption.Initialize(Logger, Config);
+        NativeLegacyUnlockOption.Initialize(Logger, Config);
         // Localized text can now access the engine catalogue installed by the startup checks.
         LocalNativeText.RunningLocale = () => NativeLanguageOption.Running;
         LocalUiText.LocaleProvider = LocalNativeText.ClientLocale;

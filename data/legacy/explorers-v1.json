@@ -1,0 +1,340 @@
+{
+ "schema": "solostone.legacy/1",
+ "id": "explorers",
+ "version": 1,
+ "name": "The League of Explorers",
+ "source": "https://hearthstone.wiki.gg/wiki/The_League_of_Explorers",
+ "client": {
+  "adventure": 8,
+  "board": 11,
+  "wings": [11, 12, 13, 14]
+ },
+ "fights": [
+  {
+   "boss": "zinaar",
+   "name": "Zinaar",
+   "mode": "normal",
+   "scenario": 1041,
+   "hero": "LOEA02_01",
+   "deck": ["AT_083*2", "BRM_011*2", "CS2_117*2", "CS2_169*2", "CS2_231*2", "EX1_238", "EX1_243*2", "EX1_258*2", "EX1_587*2", "GVG_037*2", "LOE_002*2", "LOE_010*2", "LOE_020*2", "LOE_022*2", "LOE_029", "LOE_061*2"]
+  },
+  {
+   "boss": "zinaar",
+   "name": "Zinaar",
+   "mode": "heroic",
+   "scenario": 1650,
+   "hero": "LOEA02_01h",
+   "deck": ["BRM_012*2", "CS2_042*2", "CS2_045*2", "CS2_203*2", "CS2_222*2", "EX1_029*2", "GVG_015*2", "GVG_037*2", "GVG_066*2", "LOE_002*2", "LOE_010*2", "LOE_020*2", "LOE_046*2", "LOE_050*2", "LOE_061*2"]
+  },
+  {
+   "boss": "sunraiderphaerix",
+   "name": "Sun Raider Phaerix",
+   "mode": "normal",
+   "scenario": 1040,
+   "hero": "LOEA01_01",
+   "deck": ["AT_001*2", "AT_094*2", "BRM_010*2", "BRM_012*2", "CS2_004*2", "CS2_005", "CS2_032*2", "CS2_112*2", "EX1_032", "EX1_058*2", "EX1_093*2", "EX1_335*2", "EX1_624*2", "LOEA01_12*2", "LOE_050*2", "NEW1_020*2"],
+   "npcBoard": ["LOEA01_11"]
+  },
+  {
+   "boss": "sunraiderphaerix",
+   "name": "Sun Raider Phaerix",
+   "mode": "heroic",
+   "scenario": 1651,
+   "hero": "LOEA01_01h",
+   "deck": ["AT_094*2", "BRM_010*2", "BRM_012*2", "CS2_004*2", "CS2_029", "CS2_032*2", "CS2_106*2", "CS2_112*2", "EX1_032", "EX1_058", "EX1_093", "EX1_335*2", "EX1_624*2", "LOEA01_12h*2", "LOEA_01H*2", "LOE_050*2", "NEW1_020*2"],
+   "npcBoard": ["LOEA01_11h"]
+  },
+  {
+   "boss": "templeescape",
+   "name": "Temple Escape",
+   "mode": "normal",
+   "scenario": 1061,
+   "hero": "LOEA04_01",
+   "deck": [],
+   "firstPlayer": 1
+  },
+  {
+   "boss": "templeescape",
+   "name": "Temple Escape",
+   "mode": "heroic",
+   "scenario": 1653,
+   "hero": "LOEA04_01h",
+   "deck": [],
+   "firstPlayer": 1
+  },
+  {
+   "boss": "chieftainscarvash",
+   "name": "Chieftain Scarvash",
+   "mode": "normal",
+   "scenario": 1060,
+   "hero": "LOEA05_01",
+   "deck": ["AT_016*2", "BRM_012*2", "CS2_104", "EX1_173*2", "EX1_238", "GVG_038*2", "GVG_067*2", "GVG_068*2", "LOEA07_09*2", "LOEA07_12*2", "LOEA07_14*2", "LOE_016*2", "LOE_017*2", "LOE_018*2", "LOE_021*2", "LOE_110*2"],
+   "npcBoard": ["GVG_068", "GVG_067"]
+  },
+  {
+   "boss": "chieftainscarvash",
+   "name": "Chieftain Scarvash",
+   "mode": "heroic",
+   "scenario": 1660,
+   "hero": "LOEA05_01h",
+   "deck": ["AT_016*2", "BRM_012*2", "CS2_104", "EX1_173*2", "EX1_238", "GVG_038*2", "GVG_067*2", "GVG_068*2", "LOEA07_09*2", "LOEA07_12*2", "LOEA07_14*2", "LOE_016*2", "LOE_017*2", "LOE_018*2", "LOE_021*2", "LOE_110*2"],
+   "npcBoard": ["GVG_068", "GVG_067"]
+  },
+  {
+   "boss": "minecartrush",
+   "name": "Mine Cart Rush",
+   "mode": "normal",
+   "scenario": 1062,
+   "skipMulligan": true,
+   "hero": "LOEA07_02",
+   "deck": [],
+   "firstPlayer": 2,
+   "playerHero": "LOEA07_01",
+   "playerDeck": ["LOEA07_18*4", "LOEA07_20*4", "LOEA07_21*3", "LOEA07_24*5", "LOEA07_25*6", "LOEA07_26*5", "LOEA07_28*3"]
+  },
+  {
+   "boss": "minecartrush",
+   "name": "Mine Cart Rush",
+   "mode": "heroic",
+   "scenario": 1669,
+   "skipMulligan": true,
+   "hero": "LOEA07_02h",
+   "deck": [],
+   "firstPlayer": 2,
+   "playerHero": "LOEA07_01",
+   "playerDeck": ["LOEA07_18*4", "LOEA07_20*4", "LOEA07_21*3", "LOEA07_24*5", "LOEA07_25*6", "LOEA07_26*5", "LOEA07_28*3"]
+  },
+  {
+   "boss": "archaedas",
+   "name": "Archaedas",
+   "mode": "normal",
+   "scenario": 1084,
+   "hero": "LOEA08_01",
+   "deck": ["AT_007*2", "BRM_001*2", "CS2_188*2", "EX1_046*2", "EX1_162*2", "EX1_250*2", "EX1_391*2", "EX1_565*2", "GVG_052", "LOEA06_03*2", "LOEA06_04*2", "LOE_010*2", "LOE_017*2", "LOE_027*2", "LOE_104*2", "LOE_116*2"]
+  },
+  {
+   "boss": "archaedas",
+   "name": "Archaedas",
+   "mode": "heroic",
+   "scenario": 1657,
+   "hero": "LOEA08_01h",
+   "deck": ["AT_007*2", "BRM_001*2", "CS2_188*2", "EX1_046*2", "EX1_162*2", "EX1_250*2", "EX1_565*2", "GVG_052", "LOEA06_03h*2", "LOEA06_04h*2", "LOEA_01H*2", "LOE_010*2", "LOE_017*2", "LOE_027*2", "LOE_104*2", "LOE_116*2"]
+  },
+  {
+   "boss": "lordslitherspear",
+   "name": "Lord Slitherspear",
+   "mode": "normal",
+   "scenario": 1283,
+   "hero": "LOEA09_1",
+   "deck": ["AT_092*3", "AT_093*2", "AT_119*2", "AT_125", "CS2_033*2", "CS2_037*2", "CS2_108*2", "CS2_120*2", "DS1_055*2", "EX1_283*2", "LOEA09_6*3", "LOEA09_8*3", "LOEA_01*2", "LOE_007*2"],
+   "npcBoard": ["LOEA09_7"]
+  },
+  {
+   "boss": "lordslitherspear",
+   "name": "Lord Slitherspear",
+   "mode": "heroic",
+   "scenario": 1659,
+   "hero": "LOEA09_1H",
+   "deck": ["AT_092*3", "AT_119*2", "AT_120", "AT_125", "AT_130*2", "CS2_033*3", "CS2_037*2", "DS1_055*2", "EX1_283*2", "EX1_392*2", "LOEA09_6H*3", "LOEA09_8H*3", "LOEA_01H*2", "LOE_007*2"]
+  },
+  {
+   "boss": "giantfin",
+   "name": "Giantfin",
+   "mode": "normal",
+   "scenario": 1000,
+   "hero": "LOEA10_1",
+   "deck": ["CS2_168*6", "CS2_173*2", "EX1_062", "EX1_103*2", "EX1_508*2", "EX1_509*5", "GVG_064", "LOEA10_3*6", "LOEA10_5*4", "LOE_026"]
+  },
+  {
+   "boss": "giantfin",
+   "name": "Giantfin",
+   "mode": "heroic",
+   "scenario": 1661,
+   "hero": "LOEA10_1H",
+   "deck": ["CS2_168*10", "EX1_062", "EX1_103*4", "EX1_506*4", "EX1_507*2", "EX1_508*2", "EX1_509*6", "GVG_064*3", "LOEA10_3*13", "LOEA10_5H*4", "LOE_026"]
+  },
+  {
+   "boss": "ladynazjar",
+   "name": "Lady Naz'jar",
+   "mode": "normal",
+   "scenario": 1086,
+   "hero": "LOEA12_1",
+   "deck": ["AT_103*2", "AT_111*2", "CS2_037*2", "CS2_117*3", "CS2_146*2", "CS2_173*2", "DS1_055*3", "EX1_050*2", "EX1_248*2", "EX1_283*2", "EX1_506*2", "FP1_003*2", "LOEA10_3*2", "LOE_017*2"]
+  },
+  {
+   "boss": "ladynazjar",
+   "name": "Lady Naz'jar",
+   "mode": "heroic",
+   "scenario": 1666,
+   "hero": "LOEA12_1H",
+   "deck": ["CS2_024", "CS2_027*3", "CS2_117*2", "CS2_146*2", "CS2_173*2", "DS1_055*2", "EX1_050*2", "EX1_248*3", "EX1_259", "EX1_506*2", "FP1_003*2", "FP1_021*2", "LOEA10_3*2", "LOEA_01H*2", "LOE_017*2"]
+  },
+  {
+   "boss": "skelesaurushex",
+   "name": "Skelesaurus Hex",
+   "mode": "normal",
+   "scenario": 1143,
+   "hero": "LOEA13_1",
+   "board": 10,
+   "deck": ["AT_040*2", "AT_060*2", "BRM_030t*2", "CS2_038*2", "CS2_172*2", "EX1_014", "EX1_017*2", "EX1_089*2", "EX1_170*2", "EX1_543", "EX1_554*2", "EX1_577", "FP1_002*2", "FP1_011*2", "GVG_049", "LOE_007*2", "LOE_046*2"]
+  },
+  {
+   "boss": "skelesaurushex",
+   "name": "Skelesaurus Hex",
+   "mode": "heroic",
+   "scenario": 1670,
+   "hero": "LOEA13_1h",
+   "board": 10,
+   "deck": ["AT_010*2", "AT_040*2", "AT_060*2", "BRM_030t*2", "CS2_038*2", "CS2_172*2", "EX1_014", "EX1_534*2", "EX1_543", "EX1_554*2", "EX1_577", "EX1_tk29*2", "FP1_004*2", "FP1_011*2", "GVG_049", "LOE_021*2", "LOE_046*2"]
+  },
+  {
+   "boss": "thesteelsentinel",
+   "name": "The Steel Sentinel",
+   "mode": "normal",
+   "scenario": 1183,
+   "hero": "LOEA14_1",
+   "board": 10,
+   "deck": ["AT_064", "AT_069*2", "AT_087*2", "AT_104*2", "AT_108*2", "AT_112*2", "CS2_097*2", "CS2_112*2", "CS2_114*2", "EX1_002", "EX1_008*2", "EX1_020*2", "EX1_067*2", "EX1_362*2", "EX1_366", "EX1_402*2", "EX1_407"]
+  },
+  {
+   "boss": "thesteelsentinel",
+   "name": "The Steel Sentinel",
+   "mode": "heroic",
+   "scenario": 1671,
+   "hero": "LOEA14_1H",
+   "board": 10,
+   "deck": ["AT_064*2", "AT_069*2", "AT_078", "AT_087*2", "AT_103*2", "AT_104*2", "AT_112*2", "CS2_092*2", "CS2_097*2", "CS2_112*2", "CS2_162*2", "EX1_020*2", "EX1_383", "EX1_402*3", "EX1_407", "GVG_059", "GVG_119"]
+  },
+  {
+   "boss": "archthiefrafaam",
+   "name": "Arch-Thief Rafaam",
+   "mode": "normal",
+   "scenario": 1146,
+   "hero": "LOEA15_1",
+   "board": 10,
+   "deck": ["CS1_042*2", "CS2_003*2", "CS2_231*2", "EX1_066*2", "EX1_544", "EX1_558", "EX1_593*2", "GVG_074*2", "GVG_120", "LOEA09_4*2", "LOE_002*2", "LOE_006*2", "LOE_029*2", "LOE_104", "LOE_105*2", "LOE_107*2", "LOE_115*2"]
+  },
+  {
+   "boss": "archthiefrafaam",
+   "name": "Arch-Thief Rafaam",
+   "mode": "heroic",
+   "scenario": 1672,
+   "hero": "LOEA15_1H",
+   "board": 10,
+   "deck": ["CS1_042*2", "CS2_003*2", "CS2_231*4", "EX1_066*2", "EX1_544", "EX1_558", "GVG_120", "LOEA09_4H*2", "LOE_002*2", "LOE_023*2", "LOE_029*2", "LOE_104", "LOE_105*2", "LOE_107*2", "LOE_110*2", "LOE_115*2"]
+  },
+  {
+   "boss": "rafaamunleashed",
+   "name": "Rafaam Unleashed",
+   "mode": "normal",
+   "scenario": 1173,
+   "hero": "LOEA16_1",
+   "board": 10,
+   "deck": ["AT_033*2", "EX1_312", "FP1_023*2", "GVG_003*2", "LOEA16_3*2", "LOEA16_4*2", "LOEA16_5*2", "LOE_007*2", "LOE_009*2", "LOE_017*2", "LOE_022*2", "LOE_038*2", "LOE_046*2", "LOE_089*2", "LOE_104", "LOE_110*2"]
+  },
+  {
+   "boss": "rafaamunleashed",
+   "name": "Rafaam Unleashed",
+   "mode": "heroic",
+   "scenario": 1673,
+   "hero": "LOEA16_1H",
+   "board": 10,
+   "deck": ["AT_033*2", "CS2_032*2", "EX1_312", "FP1_012*2", "FP1_023*2", "GVG_003*2", "LOEA16_3*2", "LOEA16_4*2", "LOEA16_5*2", "LOE_007", "LOE_009*2", "LOE_017*2", "LOE_022*2", "LOE_038*2", "LOE_104*2", "LOE_110*2"]
+  },
+  {
+   "boss": "archaedas",
+   "name": "Archaedas",
+   "mode": "challenge",
+   "scenario": 1586,
+   "hero": "LOEA08_01",
+   "deck": ["AT_007*2", "BRM_001*2", "CS2_188*2", "EX1_046*2", "EX1_162*2", "EX1_250*2", "EX1_391*2", "EX1_565*2", "GVG_052", "LOEA06_03*2", "LOEA06_04*2", "LOE_010*2", "LOE_017*2", "LOE_027*2", "LOE_104*2", "LOE_116*2"],
+   "playerHero": "HERO_04",
+   "playerDeck": ["AT_073*2", "AT_074*2", "AT_084*2", "CS2_087*2", "CS2_092*2", "CS2_122*2", "EX1_093*2", "EX1_162*2", "EX1_366*2", "EX1_595*2", "FP1_020*2", "GVG_063", "LOE_017*2", "LOE_027*2", "LOE_061*2", "LOE_076"]
+  },
+  {
+   "boss": "sunraiderphaerix",
+   "name": "Sun Raider Phaerix",
+   "mode": "challenge",
+   "scenario": 1603,
+   "hero": "LOEA01_01",
+   "deck": ["AT_001*2", "AT_094*2", "BRM_010*2", "BRM_012*2", "CS2_004*2", "CS2_005", "CS2_032*2", "CS2_112*2", "EX1_032", "EX1_058*2", "EX1_093*2", "EX1_335*2", "EX1_624*2", "LOEA01_12*2", "LOE_050*2", "NEW1_020*2"],
+   "npcBoard": ["LOEA01_11"],
+   "playerHero": "HERO_07",
+   "playerDeck": ["AT_026*2", "AT_027", "BRM_006*2", "CS2_063*2", "CS2_065*2", "EX1_309*2", "EX1_313*2", "EX1_316*2", "EX1_319*2", "EX1_323", "GVG_019*2", "LOE_007*2", "LOE_023*2", "LOE_046*2", "LOE_061*2", "LOE_110*2"]
+  },
+  {
+   "boss": "chieftainscarvash",
+   "name": "Chieftain Scarvash",
+   "mode": "challenge",
+   "scenario": 1624,
+   "hero": "LOEA05_01",
+   "deck": ["AT_016*2", "BRM_012*2", "CS2_104", "EX1_173*2", "EX1_238", "GVG_038*2", "GVG_067*2", "GVG_068*2", "LOEA07_09*2", "LOEA07_12*2", "LOEA07_14*2", "LOE_016*2", "LOE_017*2", "LOE_018*2", "LOE_021*2", "LOE_110*2"],
+   "npcBoard": ["GVG_068", "GVG_067"],
+   "playerHero": "HERO_06",
+   "playerDeck": ["AT_037*2", "AT_039*2", "AT_041*2", "AT_042*2", "AT_044*2", "CS2_011*2", "EX1_155", "EX1_164", "EX1_578*2", "LOE_029*2", "LOE_046*2", "LOE_047*2", "LOE_051*2", "LOE_073*2", "LOE_115*2", "NEW1_007*2"]
+  },
+  {
+   "boss": "thesteelsentinel",
+   "name": "The Steel Sentinel",
+   "mode": "challenge",
+   "scenario": 1625,
+   "hero": "LOEA14_1",
+   "board": 10,
+   "deck": ["AT_064", "AT_069*2", "AT_087*2", "AT_104*2", "AT_108*2", "AT_112*2", "CS2_097*2", "CS2_112*2", "CS2_114*2", "EX1_002", "EX1_008*2", "EX1_020*2", "EX1_067*2", "EX1_362*2", "EX1_366", "EX1_402*2", "EX1_407"],
+   "playerHero": "HERO_08",
+   "playerDeck": ["AT_009", "BRM_002*2", "CS2_023*2", "EX1_082*2", "EX1_277*2", "GVG_002*2", "GVG_004*2", "GVG_006*2", "GVG_078*2", "GVG_082*2", "GVG_085*2", "GVG_090*2", "GVG_102*2", "GVG_117", "LOE_003*2", "LOE_089*2"]
+  },
+  {
+   "boss": "skelesaurushex",
+   "name": "Skelesaurus Hex",
+   "mode": "challenge",
+   "scenario": 1628,
+   "hero": "LOEA13_1",
+   "board": 10,
+   "deck": ["AT_040*2", "AT_060*2", "BRM_030t*2", "CS2_038*2", "CS2_172*2", "EX1_014", "EX1_017*2", "EX1_089*2", "EX1_170*2", "EX1_543", "EX1_554*2", "EX1_577", "FP1_002*2", "FP1_011*2", "GVG_049", "LOE_007*2", "LOE_046*2"],
+   "playerHero": "HERO_03",
+   "playerDeck": ["CS2_072*2", "EX1_124*2", "EX1_133", "EX1_134*2", "EX1_581", "EX1_613", "FP1_002*2", "FP1_007*2", "FP1_031", "GVG_096*2", "LOE_010*2", "LOE_012*2", "LOE_019*2", "LOE_046*2", "LOE_061*2", "LOE_089*2", "NEW1_005*2"]
+  },
+  {
+   "boss": "giantfin",
+   "name": "Giantfin",
+   "mode": "challenge",
+   "scenario": 1637,
+   "hero": "LOEA10_1",
+   "deck": ["CS2_168*6", "CS2_173*2", "EX1_062", "EX1_103*2", "EX1_508*2", "EX1_509*5", "GVG_064", "LOEA10_3*6", "LOEA10_5*4", "LOE_026"],
+   "playerHero": "HERO_02",
+   "playerDeck": ["AT_046*2", "AT_052*2", "AT_054", "AT_094*2", "BRM_011*2", "CS2_188*2", "EX1_238*2", "EX1_247*2", "EX1_248*2", "EX1_250*2", "EX1_258*2", "EX1_259*2", "LOE_016*2", "LOE_018*2", "LOE_077", "NEW1_017*2"]
+  },
+  {
+   "boss": "zinaar",
+   "name": "Zinaar",
+   "mode": "challenge",
+   "scenario": 1638,
+   "hero": "LOEA02_01",
+   "deck": ["AT_083*2", "BRM_011*2", "CS2_117*2", "CS2_169*2", "CS2_231*2", "EX1_238", "EX1_243*2", "EX1_258*2", "EX1_587*2", "GVG_037*2", "LOE_002*2", "LOE_010*2", "LOE_020*2", "LOE_022*2", "LOE_029", "LOE_061*2"],
+   "playerHero": "HERO_01",
+   "playerDeck": ["AT_065*2", "AT_068*4", "AT_097*2", "CS1_042*2", "CS2_179*2", "EX1_032*2", "FP1_012*2", "FP1_024*2", "GVG_085*2", "GVG_093*2", "LOE_009*2", "LOE_022*2", "LOE_118*2", "NEW1_022*2"]
+  },
+  {
+   "boss": "lordslitherspear",
+   "name": "Lord Slitherspear",
+   "mode": "challenge",
+   "scenario": 1645,
+   "hero": "LOEA09_1",
+   "deck": ["AT_092*3", "AT_093*2", "AT_119*2", "AT_125", "CS2_033*2", "CS2_037*2", "CS2_108*2", "CS2_120*2", "DS1_055*2", "EX1_283*2", "LOEA09_6*3", "LOEA09_8*3", "LOEA_01*2", "LOE_007*2"],
+   "npcBoard": ["LOEA09_7"],
+   "playerHero": "HERO_05",
+   "playerDeck": ["AT_010*2", "AT_061*2", "CS2_084*2", "CS2_171*2", "DS1_070*2", "DS1_185", "EX1_538*2", "EX1_549", "FP1_011*2", "LOE_020*2", "LOE_021*2", "LOE_029*2", "LOE_046*2", "LOE_047*2", "LOE_105*2", "NEW1_031*2"]
+  },
+  {
+   "boss": "ladynazjar",
+   "name": "Lady Naz'jar",
+   "mode": "challenge",
+   "scenario": 1646,
+   "hero": "LOEA12_1",
+   "deck": ["AT_103*2", "AT_111*2", "CS2_037*2", "CS2_117*3", "CS2_146*2", "CS2_173*2", "DS1_055*3", "EX1_050*2", "EX1_248*2", "EX1_283*2", "EX1_506*2", "FP1_003*2", "LOEA10_3*2", "LOE_017*2"],
+   "playerHero": "HERO_09",
+   "playerDeck": ["CS2_117*2", "CS2_147", "CS2_196*2", "CS2_231*2", "EX1_015*2", "EX1_091", "EX1_506*2", "FP1_003*2", "GVG_093*2", "GVG_099*2", "GVG_110", "LOEA10_3*2", "LOE_006*2", "LOE_029*2", "LOE_047*2", "LOE_104*2", "LOE_111"]
+  }
+ ]
+}

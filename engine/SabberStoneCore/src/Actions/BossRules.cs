@@ -44,6 +44,25 @@ namespace SabberStoneCore.Actions
         public static bool AvoidsEnemyHero(Controller controller) =>
             AvoidHeroDamage.Count != 0 && controller?.Hero != null && AvoidHeroDamage.Contains(controller.Hero.Card.AssetId);
 
+        // The Armor a boss starts its fight with (most Heroic adventure bosses: 15). It is there when the match is created.
+        private static readonly Dictionary<string, int> StartingArmor = new Dictionary<string, int>();
+        internal static void DeclareArmor(int armor, params string[] heroes)
+        {
+            foreach (string hero in heroes) StartingArmor[hero] = armor;
+        }
+        internal static EntityData StartingTags(Card hero) =>
+            hero != null && StartingArmor.TryGetValue(hero.Id, out int armor) ? new EntityData { [GameTag.ARMOR] = armor } : null;
+
+        // A fight that is outlasted (Temple Escape, Mine Cart Rush): the client's mission shows the turns left from the Cost of the
+        // game entity, which has to be there when the match is created.
+        private static readonly Dictionary<int, int> Countdowns = new Dictionary<int, int>();
+        internal static void DeclareCountdown(Card hero, int turns) => Countdowns[hero.AssetId] = turns;
+        internal static int CountdownOf(Card hero) => hero != null && Countdowns.TryGetValue(hero.AssetId, out int turns) ? turns : 0;
+        internal static void ShowCountdown(Game game, int left) => game[GameTag.COST] = Math.Max(0, left);
+
+        // A hero with Taunt that can be attacked (The Curator, One Night in Karazhan): like a Taunt minion, it must be attacked first.
+        public static bool HeroTaunts(Hero hero) => hero != null && hero.HasTaunt && !hero.IsDead && !hero.IsImmune && !hero.HasStealth;
+
         // A usable Hero Power whose trigger is live from the start of the game too (Tad's Catch and Release notes damage to
         // him); passive powers get theirs anyway.
         internal static void MarkStandingTrigger(Card heroPower) => StandingTriggers.Add(heroPower.AssetId);
