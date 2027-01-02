@@ -220,6 +220,14 @@ namespace SabberStoneCore.Config
 		public GenerationFormat PoolFormat { get; set; } = GenerationFormat.Standard;
 		internal GenerationFormat EffectivePoolFormat => FormatType == FormatType.FT_CLASSIC ? GenerationFormat.Classic : PoolFormat;
 
+		/// <summary>
+		/// A past point in time (<see cref="Loader.EraCatalog"/>) whose cards are this match's only random pool, or null.
+		/// Needs <see cref="GenerationFormat.Standard"/>: Wild would add every later card back. Only StartGame reads it;
+		/// the match then carries its pinned pool, so clones and snapshots need no copy.
+		/// </summary>
+		[field: NonSerialized]
+		public string Era { get; set; }
+
 		// Set by Game.MarkSearchCopy on an NPC's search copy; MemberwiseClone carries it to every clone of that copy.
 		internal bool SearchCopy { get; set; }
 

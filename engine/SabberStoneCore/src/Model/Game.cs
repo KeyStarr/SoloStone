@@ -898,7 +898,10 @@ namespace SabberStoneCore.Model
             }
 			if (OfflinePools == null)
 			{
-				OfflinePools = _gameConfig.ReplayPools ?? (FormatType == FormatType.FT_CLASSIC ? OfflinePoolManifest.Classic : OfflinePoolManifest.Installed);
+				if (_gameConfig.Era != null && PoolFormat != Config.GenerationFormat.Standard)
+					throw new InvalidOperationException("An era match draws from the era's own pool: PoolFormat must be Standard.");
+				OfflinePools = _gameConfig.ReplayPools ?? (FormatType == FormatType.FT_CLASSIC ? OfflinePoolManifest.Classic
+					: _gameConfig.Era != null ? OfflinePoolManifest.ForEra(_gameConfig.Era) : OfflinePoolManifest.Installed);
 				// Filling consumes RNG; pin first, preserving player 1/player 2/start draw order.
 				if (_gameConfig.FillDecks)
 				{

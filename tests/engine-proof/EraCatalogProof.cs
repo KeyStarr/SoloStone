@@ -1,0 +1,131 @@
+using SabberStoneCore.Config;
+using SabberStoneCore.Enums;
+using SabberStoneCore.Loader;
+using SabberStoneCore.Model;
+using SabberStoneCore.Model.Entities;
+using SabberStoneCore.Model.RandomPools;
+
+// Past points in time (Loader.EraCatalog): which cards each holds, and that a match set in one rolls nothing else.
+internal static class EraCatalogProof
+{
+    private static void Check(bool value, string message)
+    {
+        if (!value) throw new Exception("era catalog: " + message);
+    }
+
+    internal static void Run()
+    {
+        Membership();
+        KnownCards();
+        Classes();
+        MatchPool();
+        Snapshot();
+        Console.WriteLine("PASS era catalog: " + EraCatalog.All.Count + " eras, membership by date, known cards by name, match pools, snapshots");
+    }
+
+    private static Game NewGame(string era, GenerationFormat format = GenerationFormat.Standard)
+    {
+        var game = new Game(new GameConfig {
+            RandomSeed = 5, StartPlayer = 1, Shuffle = false, SkipMulligan = true, Logging = false, History = true,
+            FormatType = FormatType.FT_WILD, PoolFormat = format, Era = era,
+            Player1HeroClass = CardClass.MAGE, Player2HeroClass = CardClass.WARRIOR,
+            Player1Deck = Enumerable.Repeat(Cards.FromId("CS2_179"), 30).ToList(),
+            Player2Deck = Enumerable.Repeat(Cards.FromId("CS2_179"), 30).ToList() });
+        game.StartGame();
+        return game;
+    }
+
+    private static void Membership()
+    {
+        Check(EraCatalog.All.Select(e => e.Id).Distinct().Count() == EraCatalog.All.Count, "ids are unique");
+        Check(EraCatalog.All.Select(e => e.Released).SequenceEqual(EraCatalog.All.Select(e => e.Released).OrderBy(d => d, StringComparer.Ordinal)),
+            "eras are in release order");
+        foreach (var era in EraCatalog.All)
+        {
+            var cards = EraCatalog.CardsOf(era.Id);
+            Check(cards.All(c => c.Collectible && c.Implemented), era.Id + ": collectible and implemented");
+            Check(cards.Select(c => c.Id).Distinct().Count() == cards.Count, era.Id + ": no duplicates");
+            // No card may share its name with another: a Core or anniversary reprint would be a second copy of an old card.
+            var twice = cards.GroupBy(c => c.Name).Where(g => g.Count() > 1).Select(g => g.Key).ToArray();
+            Check(twice.Length == 0, era.Id + ": one printing per card, twice: " + string.Join(", ", twice));
+            foreach (int set in era.Sets) Check(cards.Any(c => (int)c.Set == set), era.Id + ": set " + set + " has cards");
+            Check(cards.Count > 380, era.Id + ": holds the launch sets, " + cards.Count);
+        }
+    }
+
+    private static void KnownCards()
+    {
+        void Span(string name, string first, string last)
+        {
+            int from = EraCatalog.Required(first).Index, to = EraCatalog.Required(last).Index;
+            foreach (var era in EraCatalog.All)
+                Check(EraCatalog.CardsOf(era.Id).Any(c => c.Name == name) == (era.Index >= from && era.Index <= to),
+                    name + " in " + era.Id + " should be " + (era.Index >= from && era.Index <= to));
+        }
+        Span("Fireball", "naxxramas", "darkmoon");
+        Span("Zombie Chow", "naxxramas", "explorers");
+        Span("Dr. Boom", "gvg", "explorers");
+        Span("Emperor Thaurissan", "blackrock", "gadgetzan");
+        Span("Reno Jackson", "explorers", "gadgetzan");
+        Span("N'Zoth, the Corruptor", "old-gods", "kobolds");
+        Span("Raza the Chained", "gadgetzan", "kobolds");
+        Span("Shudderwock", "witchwood", "awakening");
+        Span("Zephrys the Great", "uldum", "darkmoon");
+        // Hall of Fame departures and the cards that replaced them.
+        Span("Sylvanas Windrunner", "naxxramas", "gadgetzan");
+        Span("Ragnaros the Firelord", "naxxramas", "gadgetzan");
+        Span("Ice Block", "naxxramas", "kobolds");
+        Span("Doomguard", "naxxramas", "rastakhan");
+        Span("Mind Blast", "naxxramas", "shadows");
+        Span("Leeroy Jenkins", "naxxramas", "awakening");
+        Span("Baku the Mooneater", "witchwood", "rastakhan");
+        Span("Icicle", "rastakhan", "darkmoon");
+        Span("Siegebreaker", "uldum", "darkmoon");
+        Span("Psychic Conjurer", "outland", "darkmoon");
+        Span("Chaos Strike", "outland", "darkmoon");
+    }
+
+    private static void Classes()
+    {
+        foreach (var era in EraCatalog.All)
+        {
+            Check(EraCatalog.HasClass(era.Id, CardClass.MAGE) && !EraCatalog.HasClass(era.Id, CardClass.DEATHKNIGHT)
+                && !EraCatalog.HasClass(era.Id, CardClass.NEUTRAL), era.Id + ": classes");
+            Check(EraCatalog.HasClass(era.Id, CardClass.DEMONHUNTER) == EraCatalog.CardsOf(era.Id).Any(c => c.Class == CardClass.DEMONHUNTER),
+                era.Id + ": Demon Hunter has cards exactly when it is playable");
+        }
+        foreach (string bad in new[] { null, "", "classic", "GVG" })
+            try { EraCatalog.CardsOf(bad); throw new Exception("era catalog: accepted unknown era " + bad); }
+            catch (ArgumentException) { }
+    }
+
+    private static void MatchPool()
+    {
+        foreach (var era in EraCatalog.All)
+        {
+            var game = NewGame(era.Id);
+            foreach (PoolDestination destination in Enum.GetValues<PoolDestination>())
+            {
+                var pool = Cards.RandomPool(game, destination);
+                Check(pool.All.Count > 350 && pool.All.All(c => EraCatalog.IsLegal(era.Id, c.Id)), era.Id + ": random pool stays in the era");
+            }
+            foreach (PoolScope scope in Enum.GetValues<PoolScope>())
+            {
+                var offered = OfflineCardPools.Candidates(game, CardClass.MAGE, new OfflinePoolFilter(scope: scope), 0);
+                Check(offered.All(c => EraCatalog.IsLegal(era.Id, c.Id)), era.Id + ": " + scope + " Discover stays in the era");
+            }
+        }
+        try { NewGame("gvg", GenerationFormat.Wild); throw new Exception("era catalog: an era accepted the Wild pool"); }
+        catch (InvalidOperationException) { }
+        Check(NewGame(null).OfflinePools == OfflinePoolManifest.Installed, "no era keeps the installed pool");
+    }
+
+    private static void Snapshot()
+    {
+        var game = NewGame("gvg");
+        var restored = Game.LoadSnapshot(game.SaveSnapshot());
+        Check(restored.OfflinePools == OfflinePoolManifest.ForEra("gvg"), "a snapshot restores the era's pool");
+        Check(game.Clone().OfflinePools == game.OfflinePools, "a clone keeps the era's pool");
+        Check(OfflinePoolManifest.ForEra("gvg").Hash != OfflinePoolManifest.ForEra("naxxramas").Hash, "each era has its own hash");
+    }
+}

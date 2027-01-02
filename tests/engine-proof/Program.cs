@@ -167,6 +167,7 @@ if (args.Length > 0 && args[0] == "--split-effects-only") { SplitEffectProof.Run
 if (args.Contains("--pool-caches-only")) { PoolCacheIsolationProof.Run(); return; }
 if (args.Contains("--discover-flat-only")) { DiscoverFlatWeightProof.Run(); return; }
 if (args.Contains("--match-random-pools-only")) { MatchRandomPoolProof.Run(); return; }
+if (args.Contains("--era-catalog-only")) { EraCatalogProof.Run(); return; }
 if (args.Contains("--match-random-regressions-only")) { MatchRandomRegressionProof.Run(); return; }
 if (args.Contains("--match-random-percard-only")) { MatchRandomSamplerProof.PerCardOnly(); return; }
 if (args.Length >= 1 && args[0] == "--match-random-sampler-only") { MatchRandomSamplerProof.Run(args.Skip(1).ToArray()); return; }
@@ -561,6 +562,7 @@ proofs.AddRange(new (string Name, int Weight, Action Run)[]
     ("PoolCacheIsolation", 5, PoolCacheIsolationProof.Run),
     ("DiscoverFlatWeight", 5, DiscoverFlatWeightProof.Run),
     ("MatchRandomPool", 5, MatchRandomPoolProof.Run),
+    ("EraCatalog", 5, EraCatalogProof.Run),
     ("GenerationBans", 5, GenerationBansProof.Run),
     ("MatchRandomRegression", 5, MatchRandomRegressionProof.Run),
     ("MatchRandomSampler", 10, () => MatchRandomSamplerProof.Run(quick: true)),
