@@ -338,7 +338,7 @@ public sealed class LocalShop
     // Keep this list to admitted shop products, excluding ladder, run, achievement and earn-only cosmetics.
     internal static IReadOnlyCollection<int> HistoricalBonusBacks { get; } = new HashSet<int> {
         1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 15, 18, 19, 21, 23, 31, 36, 45, 46, 56, 61, 67, 70, 97,
-        99, 122, 129, 143, 162, 163, 177, 190, 207, 215, 226, 239, 325, 343, 351, 373, 427, 438, 469, 482, 490, 503, 513
+        99, 122, 129, 143, 162, 163, 177, 190, 207, 215, 226, 239, 325, 343, 351, 373, 427, 438, 469, 482, 490, 503, 513, 580, 585, 586
     };
     internal static IReadOnlyCollection<string> HistoricalBonusSkins { get; } = new HashSet<string>((
         "HERO_01a HERO_01aa HERO_01au HERO_01bb HERO_01bd HERO_01bf HERO_01bt HERO_01c HERO_01cb HERO_01v "
