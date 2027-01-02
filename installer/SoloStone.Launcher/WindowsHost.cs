@@ -291,8 +291,6 @@ namespace SoloStone
                                 stop+=" "+upgradeHint;
                             }
                         }
-                        if((timedOut || exitCode==0 || exitCode==Health.ExitStartupError) && record.ClientVersion=="37.0.0")
-                            stop+=" If this repeats, check for a newer Hearthstone build in Battle.net before updating your client copy.";
                         if (sandbox == null && isolated) WindowsSandbox.Recover(record.Root);
                         var health=engine.ReportHealth(outcome,stop);
                         if(health.Restored) throw new UpdateRestoredException(health.Message);

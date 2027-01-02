@@ -1006,7 +1006,7 @@ internal static class DarkmoonFaireProof
                 "Deathmatch Pavilion summons 2 Duelists after a forced hero attack");
         }
 
-        // Codex round-2 #5: Jewel of N'Zoth (DMF_084) uses recorded death state (excludes silenced, includes granted Deathrattle).
+        // #962: Jewel of N'Zoth (DMF_084) resurrects innate printed Deathrattle minions (even if silenced) and excludes minions that only had enchantment-granted Deathrattle.
         {
             var g = NewGame(CardClass.HUNTER);
             var p = g.Player1;
@@ -1017,9 +1017,9 @@ internal static class DarkmoonFaireProof
             Generic.AddEnchantmentBlock(g, Cards.FromId("EX1_158e"), p.Hero, granted); // Soul of the Forest DR
             Core2026Proof.Kill(g, granted);
             Play(g, AddToHand(p, "DMF_084"));
-            Check(p.BoardZone.Count(m => m.Card.Id == "CS2_182") == 1
-                && p.BoardZone.Count(m => m.Card.Id == "EX1_096") == 0,
-                "Jewel of N'Zoth resurrects granted Deathrattle and skips silenced printed Deathrattle");
+            Check(p.BoardZone.Count(m => m.Card.Id == "EX1_096") == 1
+                && p.BoardZone.Count(m => m.Card.Id == "CS2_182") == 0,
+                "Jewel of N'Zoth resurrects printed Deathrattle even if silenced and skips enchantment-granted Deathrattle");
         }
 
         // Codex round-2 #6: Grand Empress Shek'zara (DMF_516) records Discover fact and does not match Unknown deck slots.

@@ -128,7 +128,7 @@ through SoloStone. Always use the launcher.
 ## What to expect
 
 - **This is an alpha.** It has rough edges and has been tested on few machines.
-- **Windows first**, tested with Hearthstone clients 37.2.0.258741 and 37.0.0.254477. Linux works through Wine. It is new, and we tested
+- **Windows first**, tested with Hearthstone client 37.2.0.258741. Linux works through Wine. It is new, and we tested
   it on one machine: see [LINUX.md](docs/LINUX.md). Steam Deck deployment is built into the Windows and Linux launchers; see [STEAMDECK.md](docs/STEAMDECK.md).
 - **Firewall mode** asks for administrator approval during setup. A copy with unusually
   many programs needs one prompt per batch, each adding its share of the rules.

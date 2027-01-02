@@ -9,8 +9,8 @@ internal static class CoinTests
     {
         var shipped = LocalShop.Default;
         var shippedCoins = shipped.Products.Where(p => p.Kind == "Coin").ToArray();
-        check(shippedCoins.Length == 30 && shippedCoins.All(p => p.Coin > 1 && p.Id == "coin-" + p.Coin && !p.verify),
-            "30 shipped coins natively admitted (lane 2 check 2026-11-01); default coin never sold");
+        check(shippedCoins.Length == 31 && shippedCoins.All(p => p.Coin > 1 && p.Id == "coin-" + p.Coin && !p.verify),
+            "31 shipped coins natively admitted; default coin never sold");
         using var fixture = new CosmeticsFixture(coins: true);
         var shop = LocalShop.Default;
         var serializer = new XmlSerializer(typeof(LocalProfileData));

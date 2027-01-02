@@ -419,6 +419,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Barrens
             var mankrik = BarrensShared.SummonId(g, c, s, "BAR_721t2");
             if (mankrik != null && mankrik.Zone == c.BoardZone)
                 BarrensShared.ForcedAttack(g, mankrik, c.Opponent.Hero);
+            if (g.State != State.COMPLETE)
+                Generic.Draw(c);
         }
 
         private static void KindlingElementalBattlecry(Game g, Controller c, IEntity s, IPlayable t, TaskStack stack)

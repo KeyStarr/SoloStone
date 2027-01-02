@@ -278,7 +278,7 @@ namespace SabberStoneCore.Model
 			Deaths(window).Where(death => death.ControllerId == controllerId && death.DefinitionKnown
 				&& (!race.HasValue || death.Definition.ReadDefinition().IsRace(race.Value)));
         internal IEnumerable<MinionDiedFact> FriendlyDeathrattles(int controllerId) =>
-            FriendlyDeaths(controllerId).Where(death => death.HadDeathrattle);
+            FriendlyDeaths(controllerId).Where(death => death.Definition.ReadDefinition().Deathrattle);
 		public IEnumerable<HandEnteredFact> HandEntries(HistoryWindow? window=null) => Events<HandEnteredFact>(window);
 		public IEnumerable<ShuffleOperationFact> Shuffles(HistoryWindow? window=null) => Events<ShuffleOperationFact>(window).Where(f=>f.IsFirst);
 		public IEnumerable<DiscoverCompletedFact> Discoveries(HistoryWindow? window=null) => Events<DiscoverCompletedFact>(window);

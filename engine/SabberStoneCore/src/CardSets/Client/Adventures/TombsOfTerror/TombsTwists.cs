@@ -64,7 +64,7 @@ namespace SabberStoneCore.CardSets.Client.Adventures.TombsOfTerror
 				for (int i = 0; i < quantity && !c.BoardZone.IsFull; i++)
 					TombsSummon(g, c, pool.Count == 1 ? tinyfin : TombsPick(g, pool), s);
 			});
-			cards.Add("ULDA_801t", new CardDef(new Power { PowerTask = surprise, TopdeckTask = surprise }));
+			cards.Add("ULDA_801t", new CardDef(new Power { PowerTask = surprise, TopdeckTask = ComplexTask.DrawAfter(surprise) }));
 
 			// [ULDA_802] Twist - Plague of Madness — At the end of each player's turn, their right-most minion attacks a random enemy.
 			// (ULDA_802e on the player who started the game; a minion that can't attack — 0 Attack, Dormant — stays put.)

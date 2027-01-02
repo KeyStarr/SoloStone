@@ -384,8 +384,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Alterac
                         SingleTask = new CustomTask((g, c, s, t, stack) =>
                         {
                             if (!(g.CurrentEventData?.EventSource is Minion played) || !(s is Minion me) || me.Zone != c.BoardZone || me.Id == played.Id) return;
-                            var now = Generic.ChangeEntityBlock(c, me, played.Card, true);
-                            if (now != null) GiveEnchant(g, s, now, "AV_601e");
+                            var now = Generic.ChangeEntity(c, me, played.Card, true, spawnColossal: false);
+                            if (now != null)
+                            {
+                                GiveEnchant(g, s, now, "AV_601e");
+                                Generic.SpawnTransformedColossal(now as Minion);
+                            }
                         })
                     }
                 });

@@ -58,7 +58,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
                     SingleTask = ComplexTask.Secret(new CustomTask((g, c, s, t, stack) =>
                     {
                         g.OnRandomHappened(true);
-                        new SummonTask(new[] { "NEW1_032", "NEW1_033", "NEW1_034" }[g.Random.Next(3)]).Process(g, c, s, null, stack);
+                        new SummonTask(CompanionRules.Roster(c)[g.Random.Next(3)]).Process(g, c, s, null, stack);
+                        CompanionRules.SummonExtras(c, s);
                     }))
                 }
             });

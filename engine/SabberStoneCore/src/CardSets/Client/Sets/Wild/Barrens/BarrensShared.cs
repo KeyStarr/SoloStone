@@ -285,7 +285,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Barrens
         }
 
         internal static bool PlayedCostGreaterOrEqual(IPlayable card, int minCost) =>
-            card != null && card.Cost >= minCost;
+            card != null && CostRules.PlayedCost(card) >= minCost;
 
         internal static Card[] PickDistinct(Game game, IReadOnlyList<Card> pool, int count)
         {
