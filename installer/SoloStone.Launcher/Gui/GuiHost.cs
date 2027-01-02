@@ -59,6 +59,33 @@ namespace SoloStone
                 } finally { instance?.Dispose(); }
             }
         }
+        // In-place setup upgrade runs outside app\, so hold the helper marker (for both GUI and --quiet silent runs)
+        // to keep a shortcut click from launching app\SoloStone.exe mid-swap while failing fast if already open.
+        static int RunStagedGuarded(Options options, bool quiet, Func<int> body) {
+            using (SingleInstance.MarkHelper(options.Root)) {
+                instance = SingleInstance.Acquire(options.Root, TimeSpan.FromSeconds(1));
+                if (instance == null) {
+                    string busy = "SoloStone is open. Close SoloStone and try again.";
+                    InstallerLog.Write(options.Root, "install-staged failed: " + busy);
+                    if (quiet) Console.Error.WriteLine(busy);
+                    else Ui.Message(busy, MessageBoxIcon.Information);
+                    return 1;
+                }
+                try { return body(); }
+                finally { instance?.Dispose(); }
+            }
+        }
+        internal static int RunStagedInstallQuiet(Options options)
+            => RunStagedGuarded(options, true, () => Program.Execute(options, Console.WriteLine));
+        internal static int RunStagedInstall(Options options)
+            => RunStagedGuarded(options, false, () => {
+                using (var raise = SingleInstance.RaiseSignal(options.Root))
+                using (var window = new ProgressWindow(options, false)) {
+                    var listener = new Thread(() => { try { for (;;) { raise.WaitOne(); window.Raise(); } } catch (ObjectDisposedException) { } }) { IsBackground = true };
+                    listener.Start();
+                    Application.Run(window); return window.Result;
+                }
+            });
         internal static int Run(Options options) {
             if (SingleInstance.HelperRunning(options.Root)) { SingleInstance.RaiseHelper(options.Root); return 0; }
             instance = SingleInstance.Acquire(options.Root, TimeSpan.FromSeconds(15));
@@ -82,7 +109,7 @@ namespace SoloStone
                     }
                     using (var form = new LauncherForm(new WindowsLauncherOps(options.Root, options.AfterHelper), options.AcceptWarning)) {
                         Application.Run(form);
-                        if (form.UninstallerPath != null) Program.StartUninstaller(form.UninstallerPath, form.DeleteSavesChosen, form.KeepClientChosen);
+                        if (form.UninstallerPath != null) Program.StartUninstaller(form.UninstallerPath, form.DeleteSavesChosen, form.KeepClientChosen, options.Root);
                         return form.ExitCode;
                     }
                 }

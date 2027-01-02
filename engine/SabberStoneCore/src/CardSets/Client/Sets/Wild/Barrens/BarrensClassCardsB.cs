@@ -524,7 +524,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Barrens
                 Trigger = new Trigger(TriggerType.CAST_SPELL)
                 {
                     TriggerSource = TriggerSource.FRIENDLY,
-                    Condition = new SelfCondition(p => p is Spell && p.Card[GameTag.SPELL_SCHOOL] == BarrensShared.SchoolShadow && p.Cost >= 1),
+                    Condition = new SelfCondition(p => p is Spell && p.Card[GameTag.SPELL_SCHOOL] == BarrensShared.SchoolShadow && BarrensShared.PlayedCostGreaterOrEqual(p, 1)),
                     SingleTask = new CustomTask(TamsinRoameTrigger)
                 }
             });

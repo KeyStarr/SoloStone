@@ -126,23 +126,30 @@ internal static partial class Program
             AccessTools.FieldRefAccess<global::Card, global::Entity>(card, "m_entity") = (global::Entity)entity;
             state.m_cards.Add(card);
         }
+        var sourceTags = new TagMap();
+        sourceTags.SetTag((int)GAME_TAG.ASSEMBLE_TARGET, 1);
+        var source = (global::Entity)RuntimeHelpers.GetUninitializedObject(typeof(global::Entity));
+        AccessTools.Field(typeof(EntityBase), "m_tags").SetValue(source, sourceTags);
         var game = AccessTools.Field(typeof(GameState), "s_instance");
         object previous = game.GetValue(null);
         var display = RuntimeHelpers.GetUninitializedObject(typeof(AlternateChoiceDisplayController));
         var select = AccessTools.Method(typeof(AlternateChoiceDisplayController), "ShouldUseAssembleDisplayOption",
             new[] { typeof(ChoiceCardMgr.ChoiceState), typeof(global::Entity) });
-        bool UsesAssemble() => (bool)select.Invoke(display, new object[] { state, null });
+        bool UsesAssemble() => (bool)select.Invoke(display, new object[] { state, source });
         var harmony = new Harmony("solostone.tests.assemble-picker");
         try
         {
             game.SetValue(null, RuntimeHelpers.GetUninitializedObject(typeof(GameState)));
             harmony.Patch(select, transpiler: new HarmonyMethod(typeof(Program), nameof(WithoutSpectatorService)));
             ClientBridge.InstallAssemblePicker(harmony);
-            Check(UsesAssemble(), "stock selector routes tagged previews into Assemble");
+            // 37.2's stock selector requires sourceEntity.HasTag(ASSEMBLE_TARGET) and exactly 4 cards.
+            Check(!UsesAssemble(), "37.2 stock selector rejects one/two-card tagged previews");
             ClientBridge.OwnsLiveMatch = true;
             Check(!UsesAssemble(), "local one/two-card preview routes into ordinary clickable picker");
             while (state.m_cards.Count < 4) state.m_cards.Add(state.m_cards[0]);
             Check(UsesAssemble(), "complete four-card layout still reaches Assemble");
+            ClientBridge.OwnsLiveMatch = false;
+            Check(UsesAssemble(), "37.2 stock selector routes four-card Assemble layout");
         }
         finally
         {

@@ -49,6 +49,8 @@ namespace SoloStone
         [DataMember(Name = "winhttpPresent")] public bool WinhttpPresent;
         [DataMember(Name = "winhttpBytes")] public long WinhttpBytes;
         [DataMember(Name = "winhttpSha256", EmitDefaultValue = false)] public string WinhttpSha256;
+        [DataMember(Name = "winhttpMotw")] public bool WinhttpMotw;
+        [DataMember(Name = "winhttpAttributes", EmitDefaultValue = false)] public string WinhttpAttributes;
         [DataMember(Name = "doorstopConfigPresent")] public bool DoorstopConfigPresent;
         [DataMember(Name = "doorstopConfigBytes")] public long DoorstopConfigBytes;
         [DataMember(Name = "plugins")] public string[] Plugins;
@@ -378,6 +380,15 @@ namespace SoloStone
                             AddTextFile(archive, summary.Entries, "bepinex/LogOutput.log", Path.Combine(client, "BepInEx", "LogOutput.log"), MaxBepInExLogBytes, ctx);
                             AddTextFile(archive, summary.Entries, "bepinex/BepInEx.cfg", Path.Combine(client, "BepInEx", "config", "BepInEx.cfg"), MaxSmallTextBytes, ctx);
                             AddTextFile(archive, summary.Entries, "bepinex/doorstop_config.ini", Path.Combine(client, "doorstop_config.ini"), MaxTinyTextBytes, ctx);
+                            int doorstopIdx = 0, preloaderIdx = 0;
+                            foreach (string loaderLog in LoaderHygiene.FindLoaderCrashLogs(client))
+                            {
+                                string rawName = Path.GetFileName(loaderLog);
+                                string safeEntry = rawName.StartsWith("preloader_", StringComparison.OrdinalIgnoreCase)
+                                    ? "bepinex/preloader-" + (++preloaderIdx) + ".log"
+                                    : "bepinex/doorstop-" + (++doorstopIdx) + ".log";
+                                AddTextFile(archive, summary.Entries, safeEntry, loaderLog, MaxSmallTextBytes, ctx);
+                            }
                             AddGameLogs(archive, summary.Entries, Path.Combine(client, "Logs"), ctx);
                         }
 
@@ -435,8 +446,11 @@ namespace SoloStone
                 {
                     ConfigRepair.RequireSingleLink(winhttp);
                     layout.WinhttpPresent = true;
-                    layout.WinhttpBytes = new FileInfo(winhttp).Length;
+                    var info = new FileInfo(winhttp);
+                    layout.WinhttpBytes = info.Length;
                     layout.WinhttpSha256 = Hashes.FileHash(winhttp);
+                    layout.WinhttpMotw = FsOps.HasZoneIdentifier(winhttp);
+                    layout.WinhttpAttributes = info.Attributes.ToString();
                 }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }

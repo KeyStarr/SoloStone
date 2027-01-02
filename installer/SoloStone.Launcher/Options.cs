@@ -34,7 +34,7 @@ namespace SoloStone
         internal string SaveFolder => Sandbox == null ? PublicNames.SaveRoot(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData))
             : Path.Combine(Root, PublicNames.SavesFolder);
         internal string Command="launch", Source, ClientPath, BackupId, UpdatesSwitch, Uninstaller, App, Version, FilePath, Root=DefaultRoot();
-        internal int WaitPid; internal bool StartAppAfter, HookBuild, NoSetup, AfterHelper, AllowUpgrade, NoLaunch; internal string ClientReference, OutFolder;
+        internal int WaitPid; internal bool StartAppAfter, HookBuild, NoSetup, AfterHelper, AllowUpgrade, NoLaunch; internal string ClientReference, OutFolder, StartAppExpectedSha;
         internal static string DefaultRoot() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SoloStone");
         internal bool Quiet, Apply, Remove, DryRun, DeleteSaves, KeepClient, NoKeepClient, Inno, Json, CheckOnly, AcceptWarning, NoRollback, Prepared, RollbackBackup, ReturnStableBackup;
         // The command line a launcher hands its work to. Parse below is the other half; a test round-trips the two.

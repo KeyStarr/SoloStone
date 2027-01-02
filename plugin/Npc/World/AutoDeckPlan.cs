@@ -86,7 +86,7 @@ public static class AutoDeckPlan
         var weights = WeightsFor(archetype);
         if (cards.Any(c => (c.Roles & CardRole.Aura) != 0))
             weights = new EvaluatorWeights(weights.OwnLife, weights.EnemyLife, weights.BoardAttack, weights.BoardHealth, weights.Hand,
-                weights.DivineShield, weights.HeldDragon, weights.WarptoothSetup, 3, weights.BoardSpace, weights.BattlecrySetup, weights.Herald);
+                weights.DivineShield, weights.HeldDragon, weights.WarptoothSetup, 5, weights.BoardSpace, weights.BattlecrySetup, weights.Herald);
         var aggression = AggressionFor(archetype);
         if (archetype == DeckArchetype.Combo && cards.Any(c => c.CardId == "SW_322"))
             aggression = AggressionFor(DeckArchetype.Tempo);
@@ -237,7 +237,7 @@ public static class CardRoleClassifier
         if ((auto & AutoRole.Draw) != 0) roles |= CardRole.Refill;
         if ((auto & AutoRole.Finisher) != 0) roles |= CardRole.Finisher;
         if (card.DivineShield || text.Contains("divine shield")) roles |= CardRole.Shield;
-        if (Regex.IsMatch(text, @"\baura\b")) roles |= CardRole.Aura;
+        if (card[(GameTag)3429] == 1 || Regex.IsMatch(text, @"\baura\b")) roles |= CardRole.Aura;
         if (text.Contains("discover") || Regex.IsMatch(text, @"add .* to your hand|get a copy|get (a|two|three) ")) roles |= CardRole.Generator;
         if (minion && card.IsRace(Race.DRAGON)) roles |= CardRole.Dragon;
         if (Regex.IsMatch(text, @"\bherald\b")) roles |= CardRole.Herald;

@@ -439,7 +439,7 @@ namespace SabberStoneCore.Model
         private bool DiscardUnfiredSecret(bool historyTrigger, IEntity source, PowerHistoryBlockStart start,
             bool parentHadEffects, bool parentHadEntries) =>
             historyTrigger
-            && ((source is Spell secret && secret.IsSecret && secret.Zone?.Type == Zone.SECRET)
+            && ((source is Spell secret && secret.IsSecret && secret.Zone?.Type is Zone.SECRET or Zone.GRAVEYARD or Zone.SETASIDE)
                 || source?.Card?.Id == "DALA_740e")
             && _game.PowerHistory.DiscardEmptyBlock(start, parentHadEffects, parentHadEntries);
 

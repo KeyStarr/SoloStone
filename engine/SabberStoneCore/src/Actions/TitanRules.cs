@@ -83,7 +83,7 @@ namespace SabberStoneCore.Actions
             if(body.Controller==body.Game.CurrentPlayer && UsedAbilities(body)<3
                 && body.NumAttacksThisTurn<CombatRules.AttackLimit(body)) body.IsExhausted=false;
         }
-        internal static void Refresh(Game g)
+        public static void Refresh(Game g)
         {
             foreach(var body in g.Player1.BoardZone.Interactable.Concat(g.Player2.BoardZone.Interactable).Where(Active).ToArray()) EnsureActors(body);
         }
@@ -91,14 +91,25 @@ namespace SabberStoneCore.Actions
         {
             if(!Active(body)) return;
             if(body[FourthUnavailable]==0) body[FourthUnavailable]=1;
-            var ids=Abilities[body.Card.Id];var owner=body.Controller;
+            var a1=Actor(body,1); var a2=Actor(body,2); var a3=Actor(body,3);
+            if(a1!=null && a2!=null && a3!=null) return;
+            var ids=Abilities[body.Card.Id]; var owner=body.Controller;
+            var current=new[] { a1, a2, a3 };
+            int k1=a1?.Id ?? 0, k2=a2?.Id ?? 0, k3=a3?.Id ?? 0;
             for(int n=1;n<=3;n++)
             {
-                var actor=Actor(body,n);if(actor!=null)continue;
-                if(body.Game.IdEntityDic.TryGetValue(body[ActorTag(n)],out var old)
+                if(current[n-1]!=null) continue;
+                int oldId=body[ActorTag(n)];
+                if(oldId!=0 && oldId!=k1 && oldId!=k2 && oldId!=k3
+                    && body.Game.IdEntityDic.TryGetValue(oldId,out var old)
                     && old[GameTag.PARENT_CARD]==body.Id && old.Zone==old.Controller.SetasideZone)
-                { old[GameTag.PARENT_CARD]=0;old.Controller.SetasideZone.Remove(old);old[GameTag.ZONE]=(int)Zone.REMOVEDFROMGAME; }
-                actor=Entity.FromCard(owner,Cards.FromId(ids[n-1]),new EntityData
+                { old[GameTag.PARENT_CARD]=0; old.Controller.SetasideZone.Remove(old); old[GameTag.ZONE]=(int)Zone.REMOVEDFROMGAME; }
+                body.NativeTags.Remove(ActorTag(n));
+            }
+            for(int n=1;n<=3;n++)
+            {
+                if(current[n-1]!=null) continue;
+                var actor=Entity.FromCard(owner,Cards.FromId(ids[n-1]),new EntityData
                 { [GameTag.CREATOR]=body.Id,[GameTag.PARENT_CARD]=body.Id,[AbilityLocked]=body[SpentTag(n)] },zone:owner.SetasideZone);
                 body[ActorTag(n)]=actor.Id;
                 if(body.Game.History) body.Game.PowerHistory.Add(PowerHistoryBuilder.ShowEntity(actor));

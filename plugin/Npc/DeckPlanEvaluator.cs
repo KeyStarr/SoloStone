@@ -109,6 +109,7 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         // An own Secret that stops fatal damage (Ice Block) survives the threatened turn; the life already lost is still priced.
         // Once the opponent's reply is over, the bot has a full turn to answer the board; mid-reply, ready attackers still threaten.
         bool answersNext = reversed && facts.CurrentPlayerId == own.PlayerId;
+        if (answersNext) value += ReplyBoardInitiativeCredit(enemy, turn);
         if (answersNext && hand.Count > 0) {
             int bonusMana = Math.Max(0, own.Mana - Math.Max(0, own.BaseMana - own.OverloadLocked));
             if (bonusMana > 0) value += Math.Max(TemporaryMana(own, hand, bonusMana, true), bonusMana * 2.5) * k.Discount;
@@ -346,6 +347,26 @@ public sealed partial class DeckPlanEvaluator : IStateEvaluator
         for (int i = 0; i < owner.Board.Count; i++) value += Priced(owner.Board[i]);
         return value + (DeathMeasured ? MeasuredDeath(owner, enemy, ref ownDraws, ref enemyDraws, ownerIsBot)
             : DeathValue(owner, enemy, ref ownDraws, ref enemyDraws));
+    }
+    // #71: At a reply leaf the bot moves next and can attack exposed enemy minions before they act again.
+    // Late turns carry most of this initiative gap; bodies behind an enemy Taunt and untargetable bodies stay uncredited.
+    private static double ReplyBoardDiscount(int turn) =>
+        turn <= 10 ? 0 : Math.Min(1.0, (turn - 10) / 8.0) * 0.30;
+    private double ReplyBoardInitiativeCredit(FairPlayer enemy, int turn)
+    {
+        double discount = ReplyBoardDiscount(turn);
+        if (discount <= 0 || enemy.Board.Count == 0) return 0;
+        bool hasTaunt = false;
+        for (int i = 0; i < enemy.Board.Count; i++)
+            if (IsBlocker(enemy.Board[i])) { hasTaunt = true; break; }
+        double exposed = 0;
+        for (int i = 0; i < enemy.Board.Count; i++) {
+            var c = enemy.Board[i];
+            if (c.Stealth || c.Immune || c.Untouchable) continue;
+            if (hasTaunt && !IsBlocker(c)) continue;
+            exposed += Math.Max(0, Priced(c));
+        }
+        return exposed * discount * k.EnemyBoard;
     }
     // Incremental pending value only. Once death resolves, the new board/hand replaces this term.
     internal double DeathValue(FairPlayer owner, FairPlayer enemy)

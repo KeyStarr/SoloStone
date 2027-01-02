@@ -34,25 +34,37 @@ namespace SoloStone
             try {
                 options=Options.Parse(args);
                 // Running elevated is allowed (owner 2026-11-08): with UAC turned off every process of an administrator is elevated, and refusing locked those players out.
-                if(quiet) return Finish(options,Execute(options,Console.WriteLine));
+                if(quiet) return Finish(options,options.Command=="install-staged"?GuiHost.RunStagedInstallQuiet(options):Execute(options,Console.WriteLine));
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
                 // A window error says what happened and is logged, instead of .NET's Continue or Quit box.
                 Application.ThreadException+=(sender,e)=>Ui.Message(Messages.Unexpected(e.Exception),MessageBoxIcon.Error);
                 // The shortcut (no arguments) and "launch" open the launcher window; with no install record it is the setup wizard.
                 if((options.Command=="launch" && options.Sandbox==null) || options.Command=="wizard") return GuiHost.Run(options);
                 if(options.Command=="finish-swap" || options.Command=="finish-undo" || options.Command=="finish-return-stable") return Finish(options,GuiHost.RunHelper(options));
+                if(options.Command=="install-staged") return Finish(options,GuiHost.RunStagedInstall(options));
                 using(var window=new ProgressWindow(options)) { Application.Run(window); return Finish(options,window.Result); }
             } catch(Exception e) { string message=Friendly(e); if(options!=null) InstallerLog.Write(options.Root,options.Command+" failed: "+message); if(quiet) Console.Error.WriteLine(message); else Ui.Message(message,MessageBoxIcon.Error); return e is FirewallCancelledException?6:e is SetupBusyException?3:e is SetupOccupiedException?4:e is IOException || e is UnauthorizedAccessException?5:1; }
         }
         static int Finish(Options options,int code) {
             // Start app removal only after the progress window closes and the lifecycle lease is released.
-            if(code==0 && options.Uninstaller!=null) StartUninstaller(options.Uninstaller,options.DeleteSaves,options.KeepClient);
+            if(code==0 && options.Uninstaller!=null) StartUninstaller(options.Uninstaller,options.DeleteSaves,options.KeepClient,options.Root);
             // A helper's last act, after its lease is released: open the launcher it just put in place.
-            if(options.StartAppAfter) { string exe=Path.Combine(options.Root,"app","SoloStone.exe"); Process.Start(new ProcessStartInfo(exe,"launch --after-helper --root "+FirewallPlan.Quote(options.Root)) { UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(exe) }).Dispose(); }
+            // Keep exit code 0 if the update itself committed so Inno Setup never falsely claims the previous version was kept.
+            if(code==0 && options.StartAppAfter) {
+                if(!LauncherProcess.TryStartAfterCommit(options.Root,"launch --after-helper --root "+FirewallPlan.Quote(options.Root),
+                    info=>Process.Start(info)?.Dispose(),
+                    out string warning,
+                    log:line=>InstallerLog.Write(options.Root,line),
+                    expectedSha:options.StartAppExpectedSha)) {
+                    if(options.Quiet) Console.Error.WriteLine(warning);
+                    else Ui.Message(warning,MessageBoxIcon.Warning);
+                }
+            }
             return code;
         }
-        internal static void StartUninstaller(string path,bool deleteSaves,bool keepClient=false)
-            => Process.Start(new ProcessStartInfo(path,"/SILENT"+(deleteSaves?" /DELETESAVES=1":"")+(keepClient?" /KEEPCLIENT=1":"")) { UseShellExecute=true });
+        internal static void StartUninstaller(string path,bool deleteSaves,bool keepClient=false,string logRoot=null)
+            => LauncherProcess.StartUninstaller(path,deleteSaves,info=>Process.Start(info)?.Dispose(),
+                logRoot==null?(Action<string>)null:line=>InstallerLog.Write(logRoot,line),keepClient);
         internal static string Friendly(Exception e) => Messages.Friendly(e);
         static string[] NoSafetyFailures => new string[0];
         internal static Verdict CheckFolder(ClientFacts facts,Options o,string[] safety)
@@ -62,10 +74,13 @@ namespace SoloStone
             Safety.NoLinks(o.Root);
             if(o.Command=="preflight" || o.Command=="preflight-uninstall") {
                 if(o.App==null) throw new InvalidOperationException("Preflight requires the actual --app destination.");
-                if(o.Command=="preflight" && o.AllowUpgrade && !string.IsNullOrEmpty(o.Version)
-                    && File.Exists(Path.Combine(o.Root,"install.json")) && WindowsHost.RunningAppLauncher(o.App)) {
-                    InstallerLog.Write(o.Root,"preflight failed: SoloStone is currently open. Close SoloStone and try again.");
-                    return 11;
+                if(o.Command=="preflight" && o.AllowUpgrade && !string.IsNullOrEmpty(o.Version) && File.Exists(Path.Combine(o.Root,"install.json"))) {
+                    if(SingleInstance.HelperRunning(o.Root))
+                        throw new SetupBusyException("SoloStone is finishing an update. Wait for its window to close, then run setup again.");
+                    if(WindowsHost.RunningAppLauncher(o.App) || WindowsHost.RunningInstallGame(o.Root)) {
+                        InstallerLog.Write(o.Root,"preflight failed: SoloStone or Hearthstone is currently open. Close both and try again.");
+                        return 11;
+                    }
                 }
                 // Setup's temporary launcher can finish an update a kill cut short. It runs outside the app folder, so it needs no helper.
                 var pending=new UpdateEngine(o.Root,new WindowsUpdateHost(o.Root),progress);
@@ -271,7 +286,9 @@ namespace SoloStone
             Action<string> logged=line=>{ InstallerLog.Write(o.Root,line); progress(line); };
             using(var lease=Lease.Wait(o.Root,TimeSpan.FromSeconds(30))) {
                 WindowsSandbox.Recover(o.Root);
-                new UpdateEngine(o.Root,host,logged).RunHelper(o.Command,o.Version,o.Source,o.AcceptWarning);
+                var helperEngine=new UpdateEngine(o.Root,host,logged);
+                helperEngine.RunHelper(o.Command,o.Version,o.Source,o.AcceptWarning);
+                o.StartAppExpectedSha=helperEngine.ExpectedAppExeSha();
                 o.StartAppAfter=true;
             }
             return 0;
@@ -332,7 +349,10 @@ namespace SoloStone
             var res=loggedEngine.FinishSwap(info.Version);
             logged(res.Message);
             if(res.Outcome!=UpdateOutcome.Swapped) return 1;
-            if(!o.NoLaunch && !o.Quiet) o.StartAppAfter=true;
+            if(!o.NoLaunch && !o.Quiet) {
+                o.StartAppExpectedSha=loggedEngine.ExpectedAppExeSha();
+                o.StartAppAfter=true;
+            }
             return 0;
         }
         static int CheckPayload(Options o,string app,Action<string> progress) {

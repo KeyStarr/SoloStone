@@ -2040,7 +2040,7 @@ internal static class NativeDuelsMode
         if (!IsDuelsAdventureActive || deckCardList == null || deckCardList.Count == 0) return;
         RunState run = LocalLadder.Profile?.RunOf(definition);
         if (run == null || (run.Status != RunStatus.Active && run.RunEndSeen)) return;
-        var byDbf = new Dictionary<long, Queue<TAG_PREMIUM>>();
+        var byDbf = new Dictionary<int, Queue<TAG_PREMIUM>>();
         foreach (RunDeckSlot slot in run.VisibleSlots)
         {
             int dbf = FindCard(slot.CardId)?.AssetId ?? 0;
@@ -2051,7 +2051,7 @@ internal static class NativeDuelsMode
         }
         foreach (var item in deckCardList)
         {
-            if (item != null && byDbf.TryGetValue(NativeClientApi.CardWithPremiumId(item), out var queue) && queue.Count > 0)
+            if (item != null && byDbf.TryGetValue(item.cardId, out var queue) && queue.Count > 0)
                 item.premium = queue.Dequeue();
         }
     }
@@ -2117,7 +2117,7 @@ internal static class NativeDuelsMode
             {
                 int dbf = FindCard(slot.CardId)?.AssetId ?? 0;
                 if (dbf > 0)
-                    converted.Add(NativeClientApi.CardWithPremium(dbf, (TAG_PREMIUM)Math.Max(0, Math.Min(3, slot.Premium))));
+                    converted.Add(new CardWithPremiumStatus(dbf, (TAG_PREMIUM)Math.Max(0, Math.Min(3, slot.Premium)), 0));
             }
             setUp.Invoke(display, new object[] { converted, true, true, null, null, null, null });
         }

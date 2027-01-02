@@ -67,7 +67,7 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="fatigue">The source hero represents an environmental hit, including on redirection.</param>
 		/// <param name="waveEnchanters">Enchanter count at the start of a simultaneous damage wave.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false, int? waveEnchanters = null);
+		int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false, int? waveEnchanters = null, bool deferCombatLifesteal = false);
 
 		/// <summary>
 		/// This character gets healed by a certain other entity.
@@ -358,24 +358,24 @@ namespace SabberStoneCore.Model.Entities
 		/// <param name="fatigue">The source hero represents an environmental hit, including on redirection.</param>
 		/// <param name="waveEnchanters">Enchanter count at the start of a simultaneous damage wave.</param>
 		/// <returns>Resolved Health damage, plus Armor lost for direct combat hits.</returns>
-		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false, int? waveEnchanters = null)
+		public int TakeDamage(IPlayable source, int damage, bool combat = false, bool outgoingApplied = false, int? waveArtificers = null, bool fatigue = false, int? waveEnchanters = null, bool deferCombatLifesteal = false)
 		{
 			if (damage > 0 && this is Minion original)
 			{
 				var recipient = Actions.CombatRules.AdjacentDamageRecipient(original);
 				if (recipient != original)
 				{
-					int dealt = recipient.ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue, waveEnchanters);
+					int dealt = recipient.ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue, waveEnchanters, deferCombatLifesteal);
 					// Attack handles direct hits. The protected combatant still took zero damage.
 					if (combat && dealt > 0 && source is Minion freezer && freezer.Freeze)
 						Game.Facts.Freeze(recipient, freezer);
 					return 0;
 				}
 			}
-			return ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue, waveEnchanters);
+			return ApplyDamage(source, damage, combat, outgoingApplied, waveArtificers, fatigue, waveEnchanters, deferCombatLifesteal);
 		}
 
-		private int ApplyDamage(IPlayable source, int damage, bool combat, bool outgoingApplied, int? waveArtificers, bool fatigue, int? waveEnchanters)
+		private int ApplyDamage(IPlayable source, int damage, bool combat, bool outgoingApplied, int? waveArtificers, bool fatigue, int? waveEnchanters, bool deferCombatLifesteal)
 		{
 			Game game = Game;
 			using var damageHit = _history ? game.PowerHistory.DamageHit() : null;
@@ -608,7 +608,7 @@ namespace SabberStoneCore.Model.Entities
             // Damage reactions can replace the source hero and move its weapon before Lifesteal resolves.
             keywordSource = combat ? Actions.HeroSwapRules.ResolvePhaseHero(source) : source;
             if (!fatigue && (keywordSource.HasLifeSteal || lightcaller))
-                Actions.HealingRules.Lifesteal(keywordSource, dealt, lightcaller);
+                Actions.HealingRules.Lifesteal(keywordSource, dealt, lightcaller, deferCombat: combat || deferCombatLifesteal);
 
 			if (hero != null)
 			{
@@ -946,9 +946,9 @@ namespace SabberStoneCore.Model.Entities
 				// A death that comes only from damage is marked (an entity tag, so clones and snapshots keep it): until the
 				// death check, healing, a Health buff or an aura that lifts Health above 0 rescues the minion. An explicit
 				// Destroy or a Poisonous hit is not marked and stays final.
-				bool pending = ToBeDestroyed, marked = this is Minion && NativeTags.ContainsKey(Actions.HealingRules.DamageWound);
+				bool pending = ToBeDestroyed, marked = (this is Minion || this is Hero) && NativeTags.ContainsKey(Actions.HealingRules.DamageWound);
 				ToBeDestroyed = true;
-				if (this is Minion && ToBeDestroyed && (!pending || marked)) NativeTags[Actions.HealingRules.DamageWound] = 1;
+				if ((this is Minion || this is Hero) && ToBeDestroyed && (!pending || marked)) NativeTags[Actions.HealingRules.DamageWound] = 1;
 			}
 
 			if (_logging)
