@@ -115,6 +115,19 @@ internal static class EraCatalogProof
                 Check(offered.All(c => EraCatalog.IsLegal(era.Id, c.Id)), era.Id + ": " + scope + " Discover stays in the era");
             }
         }
+        // The frozen lists older effects draw from are cut down to the era (Build-A-Beast).
+        foreach (string id in new[] { "frozen-throne", "rastakhan" })
+            foreach (string list in new[] { "Wild/Beasts/First", "Wild/Beasts/Second" })
+            {
+                var beasts = LegacyGenerationV1.Get(list, NewGame(id));
+                Check(beasts.Count >= 3 && beasts.All(c => EraCatalog.IsLegal(id, c.Id)), id + ": " + list + " stays in the era");
+                Check(LegacyGenerationV1.Get(list, NewGame(null)) == LegacyGenerationV1.Get(list), list + " is untouched without an era");
+            }
+        // Toki's "from the past" is what had rotated by then: Loatheb in the Witchwood, nothing before the first rotation.
+        Check(EraCatalog.PastOf("explorers").Count == 0, "nothing had rotated before Standard");
+        var past = EraCatalog.PastOf("witchwood");
+        Check(past.Any(c => c.Name == "Loatheb") && past.All(c => !EraCatalog.IsLegal("witchwood", c.Id))
+            && past.All(c => EraCatalog.All.Any(e => e.Index < EraCatalog.Find("witchwood").Index && EraCatalog.IsLegal(e.Id, c.Id))), "the Witchwood's past");
         try { NewGame("gvg", GenerationFormat.Wild); throw new Exception("era catalog: an era accepted the Wild pool"); }
         catch (InvalidOperationException) { }
         Check(NewGame(null).OfflinePools == OfflinePoolManifest.Installed, "no era keeps the installed pool");

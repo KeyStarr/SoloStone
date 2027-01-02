@@ -30,6 +30,9 @@ namespace SabberStoneCore.Model
         public string CatalogDigest { get; }
         public string Hash { get; }
 
+        /// <summary>The past point in time this pool belongs to; null for every other pool.</summary>
+        public string EraId { get; }
+
         internal static Card Definition(OfflinePoolPolicy.Member member)
         {
             var card = Cards.FromId(member.CardId);
@@ -76,7 +79,7 @@ namespace SabberStoneCore.Model
 
         private OfflinePoolManifest(Loader.EraCatalog.Era era)
         {
-            PolicyVersion = EraPolicyPrefix + era.Id; SamplingVersion = CurrentSamplingVersion;
+            EraId = era.Id; PolicyVersion = EraPolicyPrefix + era.Id; SamplingVersion = CurrentSamplingVersion;
             var cards = Loader.EraCatalog.CardsOf(era.Id);
             NewestSetId = era.Sets[era.Sets.Count - 1];
             Standard = Array.AsReadOnly(cards.Select(c => new OfflinePoolPolicy.Member(c, "Standard")).ToArray());

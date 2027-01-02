@@ -97,6 +97,14 @@ namespace SabberStoneCore.Loader
         /// <summary>Every collectible card of the era, by dbf id.</summary>
         public static IReadOnlyList<Card> CardsOf(string eraId) => CardsByEra[Required(eraId).Id].Value;
 
+        /// <summary>What had already left Standard by then: cards of earlier eras that this one no longer holds.</summary>
+        public static IReadOnlyList<Card> PastOf(string eraId)
+        {
+            var era = Required(eraId);
+            return Eras.Take(era.Index).SelectMany(earlier => CardsOf(earlier.Id)).Distinct().Where(card => !IsLegal(era.Id, card.Id))
+                .OrderBy(card => card.AssetId).ToArray();
+        }
+
         public static bool IsLegal(string eraId, string cardId) => cardId != null && IdsByEra[Required(eraId).Id].Value.Contains(cardId);
 
         /// <summary>Demon Hunter joined with Ashes of Outland; Death Knight is in no era here.</summary>
