@@ -58,16 +58,17 @@ namespace SabberStoneCore.Actions
         public static int Bonus(Controller owner) => owner[GameTag.OUTGOING_HEALING_ADJUSTMENT]
             + 2 * (owner.AppliedEnchantments?.Count(e => e.Card.Id == "CATA_216e") ?? 0);
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         public static void Heal(IPlayable source, IEnumerable<ICharacter> targets, int amount, bool full = false,
-            Controller modifiers = null, bool alreadyScaled = false) =>
-            HealAndCountOverheals(source, targets, amount, full, modifiers, alreadyScaled);
+            Controller modifiers = null, bool alreadyScaled = false, bool allowDamageWoundRescue = false) =>
+            HealAndCountOverheals(source, targets, amount, full, modifiers, alreadyScaled, allowDamageWoundRescue);
 
         /// <summary>
         /// Heals <paramref name="targets"/> and returns how many direct minion recipients in this call were Overhealed,
         /// excluding any nested Overheals caused by triggered effects.
         /// </summary>
         public static int HealAndCountOverheals(IPlayable source, IEnumerable<ICharacter> targets, int amount, bool full = false,
-            Controller modifiers = null, bool alreadyScaled = false)
+            Controller modifiers = null, bool alreadyScaled = false, bool allowDamageWoundRescue = false)
         {
             var recipients = targets.Where(t => t != null).ToArray();
             if (recipients.Length == 0) return 0;
@@ -90,6 +91,9 @@ namespace SabberStoneCore.Actions
                     continue;
                 }
                 var game = source.Game;
+                bool wasDamageOnlyLethal = allowDamageWoundRescue && target is Hero woundedHero && woundedHero.HasDamageOnlyLethalWound;
+                if (allowDamageWoundRescue && target is Hero explicitDead && explicitDead.ToBeDestroyed && !wasDamageOnlyLethal)
+                    continue;
                 if (game.TriggerManager.Events.HasSubscribers<HealIntentEvent>())
                 {
                     // #470: snapshot full Health before the intent event. Wilted Shadow's attack resolves inside
@@ -104,7 +108,8 @@ namespace SabberStoneCore.Actions
                         game.ProcessTasks();
                     }
                     finally { game.CurrentEventData = previous; game.TaskQueue.EndEvent(); }
-                    if (game.State == State.COMPLETE || target is Hero h && h.ToBeDestroyed
+                    if (game.State == State.COMPLETE
+                        || target is Hero h && h.ToBeDestroyed && !(wasDamageOnlyLethal && h.HasDamageOnlyLethalWound)
                         || target is Minion m && m.Zone.Type != Zone.PLAY) continue;
                     if (wasFullHealth)
                     {
@@ -191,9 +196,53 @@ namespace SabberStoneCore.Actions
             source.NativeTags.Remove(LifestealDepth); source.NativeTags.Remove(LifestealTotal);
             if (amount > 0) Lifesteal(source, amount);
         }
-        internal static void Lifesteal(IPlayable source, int amount, bool both = false)
+        private sealed class CombatLifestealScope : IDisposable
+        {
+            private readonly Game _game;
+            private readonly List<(IPlayable Source, int Amount, bool Both)> _previous;
+            private readonly List<(IPlayable Source, int Amount, bool Both)> _pending;
+            private bool _disposed;
+
+            public CombatLifestealScope(Game game)
+            {
+                _game = game;
+                _previous = game.DeferredCombatLifesteal;
+                _pending = new List<(IPlayable, int, bool)>();
+                game.DeferredCombatLifesteal = _pending;
+            }
+
+            public void Dispose()
+            {
+                if (_disposed) return;
+                _disposed = true;
+                _game.DeferredCombatLifesteal = _previous;
+                for (int i = 0; i < _pending.Count; i++)
+                {
+                    var (source, amount, both) = _pending[i];
+                    var resolved = source is Hero ? HeroSwapRules.ResolvePhaseHero(source) : source;
+                    Lifesteal(resolved, amount, both);
+                }
+            }
+        }
+
+        internal static IDisposable DeferCombatLifesteal(Game game) => new CombatLifestealScope(game);
+
+        internal static void Lifesteal(IPlayable source, int amount, bool both = false, bool deferCombat = false)
         {
             if (amount <= 0 || IsConvertedHeal(source)) return;
+            if (deferCombat && source.Game.DeferredCombatLifesteal is { } pending)
+            {
+                for (int i = 0; i < pending.Count; i++)
+                {
+                    if (pending[i].Source.Id == source.Id && pending[i].Both == both)
+                    {
+                        pending[i] = (pending[i].Source, DamageArithmetic.Add(pending[i].Amount, amount), both);
+                        return;
+                    }
+                }
+                pending.Add((source, amount, both));
+                return;
+            }
             if (source[LifestealDepth] > 0) { source[LifestealTotal] = DamageArithmetic.Add(source[LifestealTotal], amount); return; }
             var game = source.Game;
             // Retail: EffectIndex -1 and no effect card. Left unset, EffectIndex went out as 0, so the client played the card's
@@ -209,12 +258,12 @@ namespace SabberStoneCore.Actions
                     finally { source.NativeTags.Remove(ConvertedHeal); }
                     return;
                 }
-                Heal(source, new[] { source.Controller.Hero }, amount);
+                Heal(source, new[] { source.Controller.Hero }, amount, allowDamageWoundRescue: true);
                 if (both) Heal(source, new[] { source.Controller.Opponent.Hero }, amount,
-                    modifiers: source.Controller.Opponent);
+                    modifiers: source.Controller.Opponent, allowDamageWoundRescue: true);
                 foreach (var hero in both ? new[] { source.Controller.Hero, source.Controller.Opponent.Hero }
                     : new[] { source.Controller.Hero })
-                    if (hero.ToBeDestroyed && hero.Health > 0) hero.ToBeDestroyed = false;
+                    if (hero.RescuedFromDamageWound) hero.SettleDamageWound();
             }
             finally { if (game.History) game.PowerHistory.Add(new PowerHistoryBlockEnd()); }
         }

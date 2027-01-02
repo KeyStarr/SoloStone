@@ -89,7 +89,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Stormwind
                         int n = s[GameTag.TAG_SCRIPT_DATA_NUM_1] > 0
                             ? s[GameTag.TAG_SCRIPT_DATA_NUM_1]
                             : s.Card[GameTag.TAG_SCRIPT_DATA_NUM_1];
-                        var dead = FriendlyDeadMinions(g, c, f => f.HadDeathrattle || IsDeathrattleMinion(f.Definition.ReadDefinition()));
+                        var dead = FriendlyDeadMinions(g, c, f => IsDeathrattleMinion(f.Definition.ReadDefinition()));
                         for (int i = 0; i < n && dead.Count > 0 && !c.BoardZone.IsFull; i++)
                         {
                             var pick = dead[g.Random.Next(dead.Count)];

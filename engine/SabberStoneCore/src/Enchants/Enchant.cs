@@ -69,25 +69,28 @@ namespace SabberStoneCore.Enchants
 		/// <param name="num1">Integer value for GameTag.TAG_SCRIPT_DATA_NUM_1.</param>
 		/// <param name="num2">Integer value for GameTag.TAG_SCRIPT_DATA_NUM_2.</param>
 		public virtual void ActivateTo(IEntity entity, int num1 = -1, int num2 = -1)
+            => ActivateToCore(entity, num1, num2, IsOneTurnEffect);
+
+        private void ActivateToCore(IEntity entity, int num1, int num2, bool oneTurn)
 		{
 			using var statGain = Actions.StatGainRules.Begin(entity);
 			IEffect[] effects = Effects;
 			if (!UseScriptTag)
 				for (int i = 0; i < effects.Length; i++)
-					effects[i].ApplyTo(entity, IsOneTurnEffect);
+					effects[i].ApplyTo(entity, oneTurn);
 			else
 			{
-				effects[0].ChangeValue(num1).ApplyTo(entity, IsOneTurnEffect);
+				effects[0].ChangeValue(num1).ApplyTo(entity, oneTurn);
 
 				if (effects.Length >= 2)
 				{
 					if (num2 >= 0)
-						effects[1].ChangeValue(num2).ApplyTo(entity, IsOneTurnEffect);
+						effects[1].ChangeValue(num2).ApplyTo(entity, oneTurn);
 					else
-						effects[1].ChangeValue(num1).ApplyTo(entity, IsOneTurnEffect);
+						effects[1].ChangeValue(num1).ApplyTo(entity, oneTurn);
 
 					for (int i = 2; i < effects.Length; i++)
-						effects[i].ApplyTo(entity, IsOneTurnEffect);
+						effects[i].ApplyTo(entity, oneTurn);
 				}
 			}
 
@@ -99,15 +102,21 @@ namespace SabberStoneCore.Enchants
 
         internal void ActivateBoundTo(IEntity entity, int num1, int num2, int enchantmentId, bool oneTurn = false)
         {
+            if (this is OngoingEnchant) { ActivateTo(entity, num1, num2); return; }
+            bool effectiveOneTurn = IsOneTurnEffect || oneTurn;
+            if (!effectiveOneTurn || Array.TrueForAll(Effects, e => e.Tag != GameTag.COST))
+            {
+                ActivateToCore(entity, num1, num2, effectiveOneTurn);
+                return;
+            }
             using var statGain = Actions.StatGainRules.Begin(entity);
-            if (this is OngoingEnchant || !(IsOneTurnEffect || oneTurn) || Array.TrueForAll(Effects, e => e.Tag != GameTag.COST)) { ActivateTo(entity, num1, num2); return; }
             for (int i = 0; i < Effects.Length; i++)
             {
                 var effect = UseScriptTag && i < 2 ? Effects[i].ChangeValue(i == 1 && num2 >= 0 ? num2 : num1) : Effects[i];
                 if (effect.Tag == GameTag.COST && entity is Playable target)
                     Actions.CostRules.AddModifier(target, effect.Operator, effect.Value,
-                        IsOneTurnEffect || oneTurn ? entity.Game.Turn : (int?)null, enchantmentId);
-                else effect.ApplyTo(entity, IsOneTurnEffect);
+                        entity.Game.Turn, enchantmentId);
+                else effect.ApplyTo(entity, effectiveOneTurn);
             }
             if (entity.Game.History)
                 foreach (var effect in Effects)

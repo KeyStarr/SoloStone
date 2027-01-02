@@ -1746,12 +1746,21 @@ namespace SabberStoneCore.CardSets.Standard
 			// --------------------------------------------------------
 			cards.Add("DAL_052", new CardDef(new Power
 			{
-				PowerTask = ComplexTask.Create(
-					new IncludeTask(EntityType.DECK),
-					new FilterStackTask(SelfCondition.IsMinion),
-					new RandomTask(1, EntityType.STACK),
-					new ChangeEntityTask(EntityType.SOURCE, EntityType.STACK),
-					new AddEnchantmentTask("DAL_052e", EntityType.SOURCE))
+				PowerTask = new CustomTask((g, c, s, t, stack) =>
+				{
+					var candidates = c.DeckZone.OfType<Minion>()
+						.Where(m => !m.Card.IsSameCardAs(s.Card))
+						.ToArray();
+					if (candidates.Length == 0) return;
+					if (candidates.Length > 1) g.OnRandomHappened(true);
+					var picked = candidates.Length == 1 ? candidates[0] : candidates[g.Random.Next(candidates.Length)];
+					var transformed = Generic.ChangeEntity(c, (IPlayable)s, picked.Card, true, spawnColossal: false);
+					if (transformed != null)
+					{
+						Generic.AddEnchantmentBlock(g, Cards.FromId("DAL_052e"), (IPlayable)transformed, transformed);
+						Generic.SpawnTransformedColossal(transformed as Minion);
+					}
+				})
 			}));
 
 			// ---------------------------------------- MINION - SHAMAN

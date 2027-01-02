@@ -50,7 +50,8 @@ namespace SabberStoneCore.Tasks
 			{
 				effect.Process(game, controller, source, target, stack);
 				// The replacement draw is independent of whether the drawn card could perform its effect.
-				draw.Process(game, controller, source, target, stack);
+				if (game.State != State.COMPLETE)
+					draw.Process(game, controller, source, target, stack);
 			});
 		}
 
@@ -490,14 +491,15 @@ namespace SabberStoneCore.Tasks
             effect = Actions.SecretRules.Unwrap(effect);
             return new CustomTask((game, controller, source, target, stack) =>
             {
+                if (!(source is Spell active && active.Zone == controller.SecretZone)) return;
                 var firing = game.FiringSecrets ??= new System.Collections.Generic.HashSet<int>();
                 if (!firing.Add(source.Id)) return;
                 try
                 {
-                    bool repeat = source is Spell spell && spell.Zone == controller.SecretZone &&
+                    bool repeat =
                         // Getaway Kodo only triggers once under Rhyssa even though CopyTask creates a new entity.
                         // https://hearthstone.wiki.gg/wiki/Commander_Rhyssa#Notes
-                        spell.Card.Id != "CFM_800" &&
+                        active.Card.Id != "CFM_800" &&
                         controller.BoardZone.AnyInteractable(m => m.Card.Id == "DAL_573" && !m.IsSilenced && !m.IsDead);
                     effect.Process(game, controller, source, target, stack);
                     // Failed conditions leave the Secret armed. The second resolution shares the event,

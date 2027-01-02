@@ -147,7 +147,7 @@ internal static class B17InfinityProof
             Core2026Proof.Check(!victim.HasDivineShield && victim.Damage == 0 && p.Hero.Damage > 0, "Shield prevents full hit and Lifesteal");
             p.Hero.NumAttacksThisTurn = 0; p.Hero.IsExhausted = false;
             Core2026Proof.Check(g.Process(HeroAttackTask.Any(p, victim)), "ordinary unshielded combat accepted");
-            Core2026Proof.Check(victim.Zone.Type == Zone.GRAVEYARD && p.Hero.Damage == victim.AttackDamage, "ordinary lethal hit and Lifesteal before retaliation: damage=" + p.Hero.Damage);
+            Core2026Proof.Check(victim.Zone.Type == Zone.GRAVEYARD && p.Hero.Damage == 0, "ordinary lethal hit and Lifesteal after retaliation: damage=" + p.Hero.Damage);
             Core2026Proof.Check(p.Hero.Weapon == null && !g.OneTurnEffectEnchantments.Any(e => e.Card.Id == "END_012e"), "destruction removes temporary actor");
         });
         Test("Unpinned_RewindInfinityState", g => {
