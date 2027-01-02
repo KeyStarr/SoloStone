@@ -38,6 +38,12 @@ namespace SoloStone
             if (e is OperationCanceledException) return "Stopped. Nothing else was changed.";
             if (e is UnauthorizedAccessException) return "Windows denied access to a folder. Choose a folder your account owns.";
             if (e is IOException) return "A required file is missing, busy, or cannot be copied. Quit Battle.net and the game, check available space, then try again.";
+            if (e is System.ComponentModel.Win32Exception w) {
+                if (w.NativeErrorCode == 2 || w.NativeErrorCode == 3)
+                    return "A required SoloStone file could not be found. Check your antivirus quarantine, then open SoloStone from the Start menu or rerun setup.";
+                if (w.NativeErrorCode == 5 || w.NativeErrorCode == 225)
+                    return "Windows or antivirus software blocked SoloStone from starting a file (error " + w.NativeErrorCode + "). Check your antivirus protection history and try again.";
+            }
             return "SoloStone could not complete this step. Your original game was not changed. Details: "+Record(e);
         }
         public static string Unexpected(Exception e) => "SoloStone hit a problem in this window. Close SoloStone and start it again. Details: "+Record(e);

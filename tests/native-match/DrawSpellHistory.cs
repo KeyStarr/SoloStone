@@ -275,7 +275,7 @@ internal static partial class Program
         int cases = 0;
         foreach (bool bot in new[] { false, true })
         foreach (bool indexed in new[] { false, true })
-        foreach (string id in new[] { "CS2_182", "SW_439t", "JAIL_386t", "TLC_513t2", "BOT_511t", "DAL_582t", "EDR_260t", "TIME_025t", "EDR_445pt3" })
+        foreach (string id in new[] { "CS2_182", "SW_439t", "JAIL_386t", "TLC_513t2", "BOT_511t", "PVPDR_YOP_WarriorP1s1", "DAL_582t", "EDR_260t", "TIME_025t", "EDR_445pt3" })
         foreach (bool fullBoard in id is "TLC_513t2" or "EDR_260t" ? new[] { false, true } : new[] { false })
         {
             var (match, capture) = AnimationMatch(bot);
@@ -326,6 +326,19 @@ internal static partial class Program
                     failures.Add(name + $": when-drawn draw SHOW at {show} must name the card with REVEALED=1 at DECK (named at {named}, "
                         + $"REVEALED={SnapshotTag(data[show], GameTag.REVEALED)})");
                 Check(boardBody ? parking < 0 : parking > trigger, name + " when-drawn board/spell transition contract");
+            }
+            if (id == "PVPDR_YOP_WarriorP1s1")
+            {
+                Check(SnapshotName(data[show]) == "PVPDR_YOP_WarriorP1s1",
+                    name + ": Duels Magnetic Mine must retain authentic PVPDR_YOP_WarriorP1s1 card identity");
+                var start = data[trigger].PowerStart;
+                Check(start.HasEffectIndex && start.EffectIndex == 0
+                    && start.HasTriggerKeyword && start.TriggerKeyword == (int)GameTag.TOPDECK
+                    && start.ShowInHistory && start.EffectCardId == "BOT_511t",
+                    name + ": Duels Magnetic Mine TOPDECK trigger must borrow BOT_511t explosion FX while keeping PVPDR_YOP_WarriorP1s1 identity");
+                var faults = NativeAdmission.ValidatePackets(capture.HistorySnapshots().Select(p =>
+                    (IReadOnlyList<PowerHistoryData>)p.List));
+                Check(!faults.Any(), name + ": native admission faults " + string.Join(", ", faults));
             }
             // Hoisted identity keeps the snapshot's state tags, so the bound actor starts its Stealth state spell once.
             if (id == "TLC_513t2" && !fullBoard)

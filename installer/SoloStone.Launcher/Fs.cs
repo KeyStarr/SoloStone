@@ -107,8 +107,15 @@ namespace SoloStone
         public static void Delete(string path) => Transient(()=>{ if(File.Exists(path)) File.Delete(path); });
         // A file a player or another tool marked read-only (client.config, #186) must not stop an update: Windows refuses
         // to delete or replace a read-only file. Every destination the swap owns is hash-checked SoloStone payload, so the
-        // attribute is cleared first.
-        public static void DeleteWritable(string path) => Transient(()=>{ if(File.Exists(path)) { File.SetAttributes(path,FileAttributes.Normal); File.Delete(path); } });
+        // attribute is cleared first — only after proving no links/hardlinks on every attempt so mutations never escape.
+        public static void DeleteWritable(string path) => Transient(()=>{
+            Safety.NoLinks(path);
+            if(File.Exists(path)) {
+                ConfigRepair.RequireSingleLink(path);
+                File.SetAttributes(path,FileAttributes.Normal);
+                File.Delete(path);
+            }
+        });
         public static void Publish(string temp,string target) {
             if(FlushToDisk) Transient(()=>{ using(var stream=new FileStream(temp,FileMode.Open,FileAccess.ReadWrite,FileShare.None)) stream.Flush(true); });
             Transient(()=>{
@@ -157,6 +164,87 @@ namespace SoloStone
             Directory.Delete(path,true);
         }
         public static string Hex(byte[] bytes) => BitConverter.ToString(bytes).Replace("-","");
+        [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true,EntryPoint="DeleteFileW")]
+        static extern bool DeleteFileW(string path);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true,EntryPoint="GetFileAttributesW")]
+        static extern uint GetFileAttributesW(string path);
+        const uint InvalidFileAttributes=0xFFFFFFFF;
+        // Windows Mark-of-the-Web (Zone.Identifier ADS) on a proxy DLL or launcher binary can cause Windows/SmartScreen
+        // or antivirus to block loading. Read-only check never follows links.
+        public static bool HasZoneIdentifier(string path) {
+            if(Path.DirectorySeparatorChar!='\\' || string.IsNullOrEmpty(path)) return false;
+            Safety.NoLinks(path);
+            if(!File.Exists(path)) return false;
+            return GetFileAttributesW(path+":Zone.Identifier")!=InvalidFileAttributes;
+        }
+        // Mutations (attribute normalization and Zone.Identifier removal) require both no reparse points and single-link
+        // ownership (RequireSingleLink) so changes can never propagate through NTFS hard links. Link rejections always fail closed.
+        public static bool UnblockFile(string path) {
+            if(Path.DirectorySeparatorChar!='\\' || string.IsNullOrEmpty(path)) return false;
+            Safety.NoLinks(path);
+            if(!File.Exists(path)) return false;
+            ConfigRepair.RequireSingleLink(path);
+            if(!HasZoneIdentifier(path)) return false;
+            try {
+                if(!DeleteFileW(path+":Zone.Identifier")) return false;
+                return !HasZoneIdentifier(path);
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { return false; }
+        }
+        public static bool HasProblematicAttributes(string path) {
+            if(string.IsNullOrEmpty(path)) return false;
+            Safety.NoLinks(path);
+            if(!File.Exists(path)) return false;
+            try {
+                var attrs=File.GetAttributes(path);
+                return (attrs&(FileAttributes.ReadOnly|FileAttributes.Hidden|FileAttributes.System))!=0;
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { return true; }
+        }
+        public static bool NormalizeAttributes(string path) {
+            if(string.IsNullOrEmpty(path)) return false;
+            Safety.NoLinks(path);
+            if(!File.Exists(path)) return false;
+            ConfigRepair.RequireSingleLink(path);
+            try {
+                var attrs=File.GetAttributes(path);
+                const FileAttributes unwanted=FileAttributes.ReadOnly|FileAttributes.Hidden|FileAttributes.System;
+                if((attrs&unwanted)==0) return false;
+                Atomic.Transient(()=>{
+                    Safety.NoLinks(path);
+                    ConfigRepair.RequireSingleLink(path);
+                    var clean=attrs&~unwanted;
+                    File.SetAttributes(path,clean==0?FileAttributes.Normal:clean);
+                });
+                return true;
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { return false; }
+        }
+        // Normalize attributes FIRST (clearing ReadOnly so DeleteFileW on :Zone.Identifier does not fail with ACCESS_DENIED),
+        // then strip Zone.Identifier. Enforces single-link ownership and fails closed on links/hardlinks.
+        public static bool PrepareOwnedFile(string path,out bool attrsCleared,out bool unblocked) {
+            attrsCleared=false; unblocked=false;
+            if(string.IsNullOrEmpty(path)) return false;
+            Safety.NoLinks(path);
+            if(!File.Exists(path)) return false;
+            ConfigRepair.RequireSingleLink(path);
+            attrsCleared=NormalizeAttributes(path);
+            unblocked=UnblockFile(path);
+            return attrsCleared || unblocked;
+        }
+        // Stream-copy with Flush instead of File.Copy so NTFS Zone.Identifier ADS and source attributes (e.g. read-only)
+        // are never carried onto installed loader, plugin, or launcher binaries.
+        public static void CopyFresh(string from,string to) => Atomic.Transient(()=>{
+            Safety.NoLinks(from); Safety.NoLinks(to);
+            Atomic.DeleteWritable(to);
+            using(var input=new FileStream(from,FileMode.Open,FileAccess.Read,FileShare.Read))
+            using(var output=new FileStream(to,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                var buffer=new byte[Math.Min(Math.Max(4096,(int)Math.Min(input.Length,64*1024)),64*1024)]; int read;
+                while((read=input.Read(buffer,0,buffer.Length))>0) output.Write(buffer,0,read);
+                output.Flush(Atomic.FlushToDisk);
+            }
+            PrepareOwnedFile(to,out _,out _);
+        });
         // On Unix, Path.GetPathRoot returns "/" even when path sits on another mount (e.g. SteamOS /home vs rootfs,
         // or /Volumes/<USB> on macOS). Walk up to the nearest existing directory so DriveInfo queries the real mount.
         public static DriveInfo DriveFor(string path) {

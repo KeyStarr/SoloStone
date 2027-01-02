@@ -65,7 +65,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Nathria
                     new DiscoverThenContinueTask((g, c, s, k) =>
                     {
                         foreach (var old in PayloadRules.Entries(c, NathanosDeathKey)) PayloadRules.Remove(old);
-                        var deaths = g.HistoryFacts.Query.FriendlyDeathrattles(c.Id).ToArray();
+                        var deaths = g.HistoryFacts.Query.FriendlyDeaths(c.Id).Where(d => d.HadDeathrattle).ToArray();
                         var distinctByCard = new List<MinionDiedFact>();
                         var seen = new HashSet<Card>(CardIdentity.Comparer);
                         foreach (var death in deaths)
@@ -95,7 +95,8 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Nathria
                         var chosen = k.Playables?.LastOrDefault();
                         if (chosen == null || !(s is Minion nathanos) || !Alive(nathanos)) return;
                         int incarnation = chosen[PayloadRules.Link];
-                        var death = g.HistoryFacts.Query.FriendlyDeathrattles(c.Id)
+                        var death = g.HistoryFacts.Query.FriendlyDeaths(c.Id)
+                            .Where(d => d.HadDeathrattle)
                             .FirstOrDefault(d => checked((int)d.Incarnation) == incarnation);
                         if (death == null) return;
                         var before = nathanos.AppliedEnchantments?.ToArray() ?? Array.Empty<Enchantment>();

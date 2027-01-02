@@ -887,6 +887,16 @@ public sealed class FairBotState
             .OrderBy(c => c.Id).Select(c => new { c.Id, Host = c[SabberStoneCore.Actions.PayloadRules.Owner],
                 Key = c[SabberStoneCore.Actions.PayloadRules.Key] }).ToArray();
 #endif
+        if (!exact)
+            foreach (var player in new[] { copy.Player1, copy.Player2 })
+                foreach (var titan in player.BoardZone)
+                    if (SabberStoneCore.Actions.TitanRules.IsTitan(titan.Card))
+                        for (int ability = 1; ability <= 3; ability++)
+                        {
+                            var titanActor = SabberStoneCore.Actions.TitanRules.Actor(titan, ability);
+                            if (titanActor != null) privateActors.Add(titanActor.Id);
+                            titan.NativeTags.Remove((GameTag)(33760 + ability - 1));
+                        }
         int privateCount;
         do
         {
@@ -1124,6 +1134,8 @@ public sealed class FairBotState
             try { copy.ProjectHistoryForFairView(owner, publicHand?.Keys); }
             finally { if (choices != null) copyChooser.Choice.Choices = choices; }
         }
+        // Rebuild Titan ability actors from canonical NextId after private allocations are erased.
+        if (!exact) SabberStoneCore.Actions.TitanRules.Refresh(copy);
         // Sampled own-deck slots carry the bot's belief of their origin; the real slot origin stays erased.
         var sampledOrigins = new Dictionary<int, bool>();
 #endif
@@ -2256,6 +2268,7 @@ public sealed class FairBotState
         GameTag.ATTACHED, GameTag.LINKED_ENTITY, GameTag.PROXY_CTHUN,
         GameTag.WEAPON, GameTag.HERO_ENTITY, SabberStoneCore.Actions.BasicHeroPowerRules.SecondaryEntity,
         (GameTag)32120, SabberStoneCore.Actions.PayloadRules.Owner, SabberStoneCore.Actions.DiscoverRealRules.BoundEntity,
+        (GameTag)33760, (GameTag)33761, (GameTag)33762, (GameTag)33770,
     };
     private static void RemapSetEffects(List<(GameTag Tag, int Source, int Value)> effects, Dictionary<int, int> ids, HashSet<int> dropped)
     {
@@ -3083,6 +3096,48 @@ public sealed class FairBotState
     internal bool HasLocationHand => Bot.HandZone.Any(card => card is BoardObject);
     internal bool IsLocation(int id) => game.IdEntityDic.TryGetValue(id, out var entity) && entity is BoardObject;
 #endif
+    internal static bool IsMagnetic(FairCard card)
+    {
+        if (card == null || card.Unknown || card.Type != CardType.MINION) return false;
+        var def = Cards.FromId(card.CardId);
+        return def != null && def.Modular
+#if ENGINE_SOURCE
+            && def.Power?.PowerTask is SabberStoneCore.Tasks.SimpleTasks.MagneticTask
+#endif
+            ;
+    }
+    internal static bool CanMagnetizeHost(FairCard source, FairCard host)
+    {
+        if (!IsMagnetic(source) || host == null || host.Unknown || host.Type != CardType.MINION || host.Untouchable) return false;
+        var srcDef = Cards.FromId(source.CardId);
+        var hostDef = Cards.FromId(host.CardId);
+        if (srcDef == null || hostDef == null) return false;
+        if (host.Tags.TryGetValue(GameTag.CARDRACE, out int raceTag)
+            && (raceTag == (int)Race.MECHANICAL || raceTag == (int)Race.ALL)) return true;
+#if ENGINE_SOURCE
+        return SabberStoneCore.Tasks.SimpleTasks.MagneticTask.CanHost(srcDef, hostDef);
+#else
+        return hostDef.IsRace(Race.MECHANICAL);
+#endif
+    }
+    internal static IEnumerable<BotAction> MagneticPlacements(FairFacts facts, IEnumerable<BotAction> family)
+    {
+        var options = family.OrderBy(a => a.Position).ToArray();
+        if (options.Length <= 1) return null;
+        var first = options[0];
+        if (first.Type != PlayerTaskType.PLAY_CARD) return null;
+        var source = facts.Own.Hand.FirstOrDefault(c => c.EntityId == first.Source);
+        if (!IsMagnetic(source)) return null;
+        var hostPositions = new HashSet<int>(facts.Own.Board
+            .Where(c => CanMagnetizeHost(source, c)).Select(c => c.Position));
+        if (hostPositions.Count == 0) return null;
+        var kept = new List<BotAction>(hostPositions.Count + 1);
+        for (int i = 0; i < options.Length; i++)
+            if (hostPositions.Contains(options[i].Position)) kept.Add(options[i]);
+        var standalone = options[options.Length - 1];
+        if (!hostPositions.Contains(standalone.Position)) kept.Add(standalone);
+        return kept;
+    }
     private BotAction[] cachedActions, cachedOrderedActions;
     public BotAction[] Actions => cachedActions ?? (cachedActions = RewindKeep != null ? new[] { RewindKeep } : CanExpand ? LocalBot.FilterTargets(Bot.Options()).Select(BotAction.From).ToArray() : Array.Empty<BotAction>());
     public BotAction[] OrderedActions => cachedOrderedActions ?? (cachedOrderedActions = RewindKeep != null ? new[] { RewindKeep } : CanExpand ? LocalBot.FilterTargets(Bot.Options()).OrderByDescending(LocalBot.Score)

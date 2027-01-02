@@ -106,8 +106,12 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Alterac
                         if (!(s is Minion me) || me.Zone != c.BoardZone) return;
                         var demons = c.DeckZone.OfType<Minion>().Where(m => m.Card.IsRace(Race.DEMON)).ToArray();
                         if (demons.Length == 0) return;
-                        var now = Generic.ChangeEntityBlock(c, me, Pick(g, demons).Card, true);
-                        if (now != null) GiveEnchant(g, s, now, "AV_267e2");
+                        var now = Generic.ChangeEntity(c, me, Pick(g, demons).Card, true, spawnColossal: false);
+                        if (now != null)
+                        {
+                            GiveEnchant(g, s, now, "AV_267e2");
+                            Generic.SpawnTransformedColossal(now as Minion);
+                        }
                     })
                 });
             Enchant(register, 71364, "AV_267e2", Effects.SetAttackHealth(6));

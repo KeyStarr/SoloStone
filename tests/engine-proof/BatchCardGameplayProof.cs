@@ -339,10 +339,10 @@ internal static class BatchCardGameplayProof
         {
             owner = fixture.Player1;
             Play(fixture, owner, "OG_133");
-            Core2026Proof.Check(owner.BoardZone.Count(m => m.Card.Id == "GVG_035" && m.HasDeathrattle) == 1
-                && owner.BoardZone.Count(m => m.Card.Id == "GVG_035") == 1
+            Core2026Proof.Check(owner.BoardZone.Count(m => m.Card.Id == "GVG_035" && m.HasDeathrattle) == 2
+                && owner.BoardZone.Count(m => m.Card.Id == "GVG_035") == 2
                 && !owner.SetasideZone.Any(m => m.Card.Id == "GVG_035"),
-                "N'Zoth resurrects only the qualifying Malorne death, including after snapshot load");
+                "N'Zoth resurrects both innate Deathrattle Malorne deaths even when one died silenced, including after snapshot load");
         }
     }
 
@@ -388,8 +388,9 @@ internal static class BatchCardGameplayProof
         var ogre = Summon(owner, "CS2_200");
         Play(game, owner, "EX1_158");
         Kill(game, ogre);
-        Core2026Proof.Check(game.HistoryFacts.Query.FriendlyDeathrattles(owner.Id).Single().EntityId == ogre.Id,
-            "Soul of the Forest counts as a Deathrattle on Boulderfist Ogre's recorded death");
+        Core2026Proof.Check(game.HistoryFacts.Query.Deaths().Single(d => d.EntityId == ogre.Id).HadDeathrattle
+            && !game.HistoryFacts.Query.FriendlyDeathrattles(owner.Id).Any(),
+            "Soul of the Forest sets HadDeathrattle on Boulderfist Ogre's death, while FriendlyDeathrattles excludes non-innate Deathrattles");
         var malorne = SummonShuffleBeast(owner);
         Kill(game, malorne);
         var undatakah = (Minion)Play(game, owner, "TRL_537");

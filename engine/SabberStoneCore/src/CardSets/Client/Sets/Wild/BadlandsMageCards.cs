@@ -123,7 +123,9 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild
 
         private static int MantleDiscount(IPlayable p)
         {
-            var entered=p.Game.HistoryFacts.Query.LatestHandEntry(p.Id);
+            var entered = p.Game.HistoryFacts.IsProjected
+                ? p.Game.HistoryFacts.Query.HandEntries().LastOrDefault(f => f.EntityId == p.Id)
+                : p.Game.HistoryFacts.Query.LatestHandEntry(p.Id);
             if(entered==null)return 0;
             return p.Game.HistoryFacts.Query.Casts().Count(f=>f.Sequence>entered.Sequence
                 && f.ControllerId==p.Controller.Id && f.CasterKind==HistoryCastKind.Player && f.Outcome==HistoryCastOutcome.Completed);

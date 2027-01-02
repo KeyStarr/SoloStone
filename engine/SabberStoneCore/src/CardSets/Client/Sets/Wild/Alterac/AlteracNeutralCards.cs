@@ -54,9 +54,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Alterac
                 {
                     PowerTask = new CustomTask((g, c, s, t, stack) =>
                     {
-                        var played = (IPlayable)s;
-                        int cost = played[GameTag.TAG_LAST_KNOWN_COST_IN_HAND] > 0 || played.Cost == 0
-                            ? played.Cost : played.Cost;
+                        int cost = CostRules.PlayedCost((IPlayable)s);
                         var minions = c.DeckZone.OfType<Minion>().ToArray();
                         if (minions.Length > 0 && minions.All(m => m.Cost < cost))
                             SummonFromDeck(g, c, s, _ => true);
@@ -387,7 +385,7 @@ namespace SabberStoneCore.CardSets.Client.Sets.Wild.Alterac
                 {
                     PowerTask = new CustomTask((g, c, s, t, stack) =>
                     {
-                        int cost = ((IPlayable)s).Cost;
+                        int cost = CostRules.PlayedCost((IPlayable)s);
                         var minions = c.DeckZone.OfType<Minion>().ToArray();
                         if (minions.Length > 0 && minions.All(m => m.Cost > cost))
                             GiveAll(g, s, minions, "AV_223e");

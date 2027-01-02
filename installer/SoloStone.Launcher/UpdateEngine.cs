@@ -27,7 +27,9 @@ namespace SoloStone
         public static string Problem(IEnumerable<string> payloadFiles,IEnumerable<string> recordedClientFiles) {
             var recorded=new HashSet<string>((recordedClientFiles??new string[0]).Concat(ClientIdentity.Paths),StringComparer.OrdinalIgnoreCase);
             foreach(string file in payloadFiles) {
+                string name=Path.GetFileName(file);
                 if(file.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)) return "The mod payload contains a program ("+file+"), which SoloStone never ships.";
+                if(Safety.Same(name,InstallRecord.Marker) || Safety.Same(name,KeptClient.Marker) || Safety.Same(name,".solostone-app")) return "The mod payload contains a file SoloStone manages itself ("+file+").";
                 if(recorded.Contains(file) || IsClientFile(file)) return "The mod payload contains a Hearthstone client file ("+file+"), which SoloStone never ships.";
             }
             return null;
@@ -37,7 +39,7 @@ namespace SoloStone
             foreach(string file in appFiles) {
                 string name=Path.GetFileName(file);
                 if(IsClientFile(file)) return "The update contains a Hearthstone client file ("+file+"), which SoloStone never ships.";
-                if(name.StartsWith("unins",StringComparison.OrdinalIgnoreCase) || Safety.Same(name,".solostone-app") || Safety.Same(name,InstallRecord.Marker)) return "The update contains a file SoloStone manages itself ("+file+").";
+                if(name.StartsWith("unins",StringComparison.OrdinalIgnoreCase) || Safety.Same(name,".solostone-app") || Safety.Same(name,InstallRecord.Marker) || Safety.Same(name,KeptClient.Marker)) return "The update contains a file SoloStone manages itself ("+file+").";
                 if(name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase) && !Safety.Same(file,"SoloStone.exe")) return "The update contains an unexpected program ("+file+").";
             }
             return null;
@@ -698,10 +700,121 @@ namespace SoloStone
         static readonly HashSet<string> PreservedCacheEntries=new HashSet<string>(StringComparer.OrdinalIgnoreCase){"SoloStoneBoardArt"};
         static readonly string[] InspectedSubdirs={"BepInEx/core","BepInEx/unstripped_corlib","BepInEx/plugins","BepInEx/patchers"};
         static readonly string[] RootProxyFiles={"version.dll","winmm.dll","dwmapi.dll",".doorstop_version"};
+        static readonly string[] DoorstopEnvVars={
+            "DOORSTOP_DISABLE","DOORSTOP_ENABLE","DOORSTOP_ENABLED",
+            "DOORSTOP_INVOKE_DLL_PATH","DOORSTOP_TARGET_ASSEMBLY",
+            "DOORSTOP_CORLIB_OVERRIDE_PATH","DOORSTOP_MONO_DLL_SEARCH_PATH_OVERRIDE"
+        };
         const string CustomPluginsPrefix="BepInEx/plugins/Custom/";
         const int MaxListEntries=25, MaxLogReadBytes=64*1024, MaxLogTailLines=12, MaxLogErrorLines=10, MaxLogChars=2048;
 
         static string Normalize(string relative) => (relative??"").Replace('\\','/');
+        // Core Doorstop / BepInEx / unstripped_corlib files that stay byte-identical across most SoloStone updates.
+        // Leaving them untouched on disk when already verified avoids needlessly dropping a fresh winhttp.dll proxy
+        // next to Hearthstone.exe from a temporary setup helper (which can trigger AV/Defender silent load blocks).
+        public static bool IsStableLoaderFile(string relative) {
+            string norm=Normalize(relative);
+            return Safety.Same(norm,"winhttp.dll")
+                || Safety.Same(norm,"doorstop_config.ini")
+                || norm.StartsWith("BepInEx/core/",StringComparison.OrdinalIgnoreCase)
+                || norm.StartsWith("BepInEx/unstripped_corlib/",StringComparison.OrdinalIgnoreCase);
+        }
+        static readonly Regex LoaderCrashLogShape=new Regex(@"^(?:doorstop|preloader)_[0-9a-fA-F]{1,20}(?:_[0-9]{1,12}){0,3}\.log$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        public static bool CanKeepClientFileInPlace(string clientDir,string relative,string oldSha,string newSha) {
+            if(string.IsNullOrEmpty(clientDir) || !IsStableLoaderFile(relative) || !Safety.Same(oldSha,newSha)) return false;
+            try {
+                string target=Safety.Child(clientDir,relative);
+                if(!File.Exists(target)) return false;
+                ConfigRepair.RequireSingleLink(target);
+                if(FsOps.HasProblematicAttributes(target)) return false;
+                if(FsOps.HasZoneIdentifier(target)) return false;
+                return true;
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return false; }
+        }
+        // Pre-launch / post-swap loader hygiene: normalize attributes FIRST (clearing ReadOnly), then strip
+        // Zone.Identifier ADS on SoloStone's own single-link loader/plugin files. Link/hardlink rejections fail closed.
+        public static int SanitizeLoaderFiles(string client,IEnumerable<string> payloadKeys,string logRoot=null) {
+            if(string.IsNullOrEmpty(client) || payloadKeys==null) return 0;
+            int fixedCount=0;
+            var fixedNames=new List<string>();
+            foreach(string key in payloadKeys.OrderBy(k=>k,StringComparer.OrdinalIgnoreCase)) {
+                string norm=Normalize(key);
+                if(!IsStableLoaderFile(norm) && !norm.StartsWith("BepInEx/plugins/",StringComparison.OrdinalIgnoreCase)) continue;
+                string path=Safety.Child(client,norm);
+                if(!File.Exists(path)) continue;
+                if(FsOps.PrepareOwnedFile(path,out bool attrsFixed,out bool unblocked)) {
+                    fixedCount++;
+                    if(fixedNames.Count<10) fixedNames.Add(norm+(attrsFixed?"(attrs)":"")+(unblocked?"(unblocked)":""));
+                }
+            }
+            if(fixedCount>0 && !string.IsNullOrEmpty(logRoot))
+                InstallerLog.Write(logRoot,"Sanitized "+fixedCount+" loader file"+(fixedCount==1?"":"s")+": "+string.Join(", ",fixedNames)+(fixedCount>fixedNames.Count?" (+"+(fixedCount-fixedNames.Count)+" more)":"")+".");
+            return fixedCount;
+        }
+        // Clear any inherited Doorstop override variables so doorstop_config.ini is always authoritative.
+        public static int ScrubDoorstopEnvironment(System.Collections.Specialized.StringDictionary env) {
+            if(env==null) return 0;
+            int removed=0;
+            foreach(string name in DoorstopEnvVars) {
+                if(env.ContainsKey(name)) { env.Remove(name); removed++; }
+            }
+            return removed;
+        }
+        internal static void ScrubProcessDoorstopEnvironment() {
+            foreach(string name in DoorstopEnvVars) {
+                if(Environment.GetEnvironmentVariable(name)!=null)
+                    Environment.SetEnvironmentVariable(name,null);
+            }
+        }
+        internal static bool IsRecognizedLoaderCrashLogName(string fileName)
+            => !string.IsNullOrEmpty(fileName)
+                && string.Equals(Path.GetExtension(fileName),".log",StringComparison.OrdinalIgnoreCase)
+                && LoaderCrashLogShape.IsMatch(fileName);
+        internal static string[] FindLoaderCrashLogs(string client) {
+            if(string.IsNullOrEmpty(client) || !Directory.Exists(client)) return new string[0];
+            var found=new List<string>();
+            try {
+                Safety.NoLinks(client);
+                foreach(string file in Directory.GetFiles(client,"*.log")) {
+                    string name=Path.GetFileName(file);
+                    if(!IsRecognizedLoaderCrashLogName(name)) continue;
+                    try { Safety.NoLinks(file); ConfigRepair.RequireSingleLink(file); found.Add(file); }
+                    catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
+                }
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
+            return found.OrderByDescending(p=>{ try { return File.GetLastWriteTimeUtc(p); } catch { return DateTime.MinValue; } })
+                .ThenBy(p=>p,StringComparer.OrdinalIgnoreCase).Take(4).ToArray();
+        }
+        static string DescribeWinhttp(string client) {
+            string path=Path.Combine(client,"winhttp.dll");
+            try {
+                Safety.NoLinks(path);
+                if(!File.Exists(path)) return "winhttp.dll=missing";
+                var info=new FileInfo(path);
+                bool motw=FsOps.HasZoneIdentifier(path);
+                return "winhttp.dll=present(bytes="+info.Length+",attrs="+info.Attributes+",motw="+(motw?"yes":"no")+")";
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return "winhttp.dll=unreadable("+e.GetType().Name+")"; }
+        }
+        static string DescribeDoorstopConfig(string client) {
+            string path=Path.Combine(client,"doorstop_config.ini");
+            try {
+                Safety.NoLinks(path);
+                if(!File.Exists(path)) return "doorstop_config.ini=missing";
+                var info=new FileInfo(path);
+                string enabled="unknown";
+                if(info.Length<=16384) {
+                    foreach(string raw in File.ReadAllLines(path)) {
+                        string line=raw.Trim();
+                        if(line.StartsWith("enabled=",StringComparison.OrdinalIgnoreCase)) { enabled=line.Substring(8).Trim(); break; }
+                    }
+                }
+                return "doorstop_config.ini=present(bytes="+info.Length+",enabled="+enabled+")";
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { return "doorstop_config.ini=unreadable("+e.GetType().Name+")"; }
+        }
         static string CleanLine(string value) {
             if(string.IsNullOrEmpty(value)) return "";
             var chars=value.Where(c=>c=='\t' || !char.IsControl(c)).ToArray();
@@ -874,15 +987,12 @@ namespace SoloStone
         }
         public static string FormatNoConfirmDiagnostics(string client,DateTime startedUtc,IEnumerable<string> expectedPayload=null,string unityLogPath=null) {
             if(string.IsNullOrEmpty(client)) return "NoConfirm diagnostics: client path missing.";
-            bool hasWinhttp=false, hasDoorstopConfig=false;
-            try { hasWinhttp=File.Exists(Path.Combine(client,"winhttp.dll")); } catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { }
-            try { hasDoorstopConfig=File.Exists(Path.Combine(client,"doorstop_config.ini")); } catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { }
             var expected=expectedPayload==null?null:new HashSet<string>(expectedPayload.Select(Normalize),StringComparer.OrdinalIgnoreCase);
             var proxyFound=FindRootProxyFiles(client,expectedPayload);
             var parts=new List<string> {
                 "NoConfirm diagnostics:",
-                "winhttp.dll="+(hasWinhttp?"present":"missing"),
-                "doorstop_config.ini="+(hasDoorstopConfig?"present":"missing"),
+                DescribeWinhttp(client),
+                DescribeDoorstopConfig(client),
                 ReadLogSnippet(Path.Combine(client,"BepInEx","LogOutput.log"),startedUtc),
                 "plugins=["+ListDir(Path.Combine(client,"BepInEx","plugins"))+"]",
                 "core=["+ListDir(Path.Combine(client,"BepInEx","core"))+"]",
@@ -890,6 +1000,8 @@ namespace SoloStone
                 "cache=["+ListDir(Path.Combine(client,"BepInEx","cache"))+"]",
                 "strayRootProxies=["+(proxyFound.Length==0?"none":string.Join(", ",proxyFound))+"]"
             };
+            foreach(string loaderLog in FindLoaderCrashLogs(client).Take(2))
+                parts.Add(ReadLogSnippet(loaderLog,startedUtc,Path.GetFileName(loaderLog),8,800));
             if(!string.IsNullOrEmpty(unityLogPath))
                 parts.Add(ReadLogSnippet(unityLogPath,startedUtc,"Unity.log",15,2000));
             if(expected!=null) {
@@ -1349,9 +1461,15 @@ namespace SoloStone
         // The player's sentence stays plain, so the cause has to be here.
         void LogFailure(string what,SwapJournal journal,Exception e) {
             string at="";
-            if(journal?.Moves!=null && journal.Started>=0 && journal.Started<journal.Moves.Count) {
-                var move=journal.Moves[journal.Started];
-                at=" at move "+journal.Started+" of "+journal.Moves.Count+" ("+move.Op+" "+move.Src+" -> "+move.Dst+", phase "+journal.Phase+")";
+            if(journal!=null) {
+                if(journal.Phase==SwapJournal.Moved)
+                    at=" (phase moved, committing record / replacing SoloStone.exe)";
+                else if(journal.Moves!=null && journal.Started>=0 && journal.Started<journal.Moves.Count) {
+                    var move=journal.Moves[journal.Started];
+                    at=" at move "+journal.Started+" of "+journal.Moves.Count+" ("+move.Op+" "+move.Src+" -> "+move.Dst+", phase "+journal.Phase+")";
+                }
+                else if(!string.IsNullOrEmpty(journal.Phase))
+                    at=" (phase "+journal.Phase+")";
             }
             InstallerLog.Write(root,what+at+": "+e.GetType().FullName+" (0x"+e.HResult.ToString("X8")+"): "+e.Message);
         }
@@ -1361,18 +1479,60 @@ namespace SoloStone
             if(busy!=null) return busy;
             return Saves.Scan(host.SaveRoot).Problem;
         }
+        public string LastCommittedAppExeSha { get; private set; }
+        // Verified expected SHA-256 of app\SoloStone.exe from the just-completed operation, active journal, or confirmed rollback record.
+        public string ExpectedAppExeSha() {
+            if(!string.IsNullOrEmpty(LastCommittedAppExeSha)) return LastCommittedAppExeSha;
+            try {
+                if(File.Exists(JournalPath)) {
+                    var journal=Atomic.TryRead<SwapJournal>(JournalPath);
+                    if(ValidJournal(journal)) {
+                        if(journal.Phase==SwapJournal.Swapped || journal.Phase==SwapJournal.Recorded) return journal.ExeNew;
+                        if(journal.Phase==SwapJournal.Undoing) return journal.ExeOld;
+                    }
+                }
+                var previous=PreviousRelease();
+                if(previous!=null && !string.IsNullOrEmpty(previous.ExeNew)) return previous.ExeNew;
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) { }
+            return null;
+        }
         static string ClientConfig(InstallRecord record) => Path.Combine(record.Client,"BepInEx","config");
         SwapJournal Plan(InstallRecord record,LatestRelease latest,string staged,InstallRecord client=null,bool allowDowngrade=false) {
             if(!SemVer.Valid(record.ReleaseVersion)) throw new InvalidOperationException("The installed version is unknown. "+InstallRecord.StartOver);
             if(!allowDowngrade && !SemVer.Newer(latest.Version,record.ReleaseVersion)) throw new InvalidOperationException("SoloStone never installs a version that is not newer.");
             ConfigRepair.ResumeBackup(record);
             record.Payload.Verify(record.Client);
+            var payload=Json.Read<Payload>(Path.Combine(staged,"payload.json"));
+            // Reject hardlinked files BEFORE deleting oldRelease, creating any journal, or moving anything,
+            // so a hardlinked loader or app binary can never strand a swap or undo journal.
+            string appPrefix=App+Path.DirectorySeparatorChar;
+            var appFiles=Safety.Tree(App).OrderBy(p=>p,StringComparer.Ordinal).ToArray();
+            foreach(string file in appFiles) {
+                string relative=file.Substring(appPrefix.Length).Replace(Path.DirectorySeparatorChar,'/');
+                string name=Path.GetFileName(relative);
+                if(!relative.Contains("/") && (name.StartsWith("unins",StringComparison.OrdinalIgnoreCase) || name==".solostone-app")) continue;
+                ConfigRepair.RequireSingleLink(file);
+            }
+            if(client==null) {
+                foreach(var row in record.Payload.Files.OrderBy(r=>r.Key,StringComparer.Ordinal))
+                    ConfigRepair.RequireSingleLink(Safety.Child(record.Client,row.Key));
+                foreach(var row in payload.Files.OrderBy(r=>r.Key,StringComparer.Ordinal)) {
+                    string target=Safety.Child(record.Client,row.Key);
+                    if(File.Exists(target)) {
+                        if(!record.Payload.Files.Keys.Any(k=>Safety.Same(k,row.Key)))
+                            throw new InvalidOperationException("The update would overwrite a file it does not own ("+row.Key+"). Nothing was changed.");
+                        ConfigRepair.RequireSingleLink(target);
+                    }
+                }
+            }
+            string stagedPrefix=staged+Path.DirectorySeparatorChar;
+            var stagedFiles=Safety.Tree(staged).OrderBy(p=>p,StringComparer.Ordinal).ToArray();
+            foreach(string file in stagedFiles) ConfigRepair.RequireSingleLink(file);
             string oldRelease=Path.Combine(Releases,record.ReleaseVersion);
             FsOps.DeleteTree(oldRelease);
-            var payload=Json.Read<Payload>(Path.Combine(staged,"payload.json"));
             var moves=new List<SwapMove>(); SwapMove keepExe=null;
-            string appPrefix=App+Path.DirectorySeparatorChar;
-            foreach(string file in Safety.Tree(App).OrderBy(p=>p,StringComparer.Ordinal)) {
+            foreach(string file in appFiles) {
                 string relative=file.Substring(appPrefix.Length).Replace(Path.DirectorySeparatorChar,'/');
                 string name=Path.GetFileName(relative);
                 if(!relative.Contains("/") && (name.StartsWith("unins",StringComparison.OrdinalIgnoreCase) || name==".solostone-app")) continue;
@@ -1382,18 +1542,27 @@ namespace SoloStone
             // First of all: from here on a copy of the previous launcher exists, whatever happens to the file in place.
             if(keepExe==null) throw new InvalidOperationException("The launcher file is missing. "+InstallRecord.StartOver);
             moves.Insert(0,keepExe);
-            if(client==null) foreach(var row in record.Payload.Files.OrderBy(r=>r.Key,StringComparer.Ordinal))
-                moves.Add(new SwapMove { Op="move", Src=Safety.Child(record.Client,row.Key), Dst=Safety.Child(Path.Combine(oldRelease,"client"),row.Key), Sha=row.Value.ToUpperInvariant() });
-            string stagedPrefix=staged+Path.DirectorySeparatorChar;
-            foreach(string file in Safety.Tree(staged).OrderBy(p=>p,StringComparer.Ordinal)) {
+            var keepClientInPlace=new HashSet<string>(StringComparer.Ordinal);
+            if(client==null) {
+                foreach(var row in record.Payload.Files) {
+                    if(payload.Files.TryGetValue(row.Key,out string nextSha)
+                        && LoaderHygiene.CanKeepClientFileInPlace(record.Client,row.Key,row.Value,nextSha))
+                        keepClientInPlace.Add(row.Key);
+                }
+                foreach(var row in record.Payload.Files.OrderBy(r=>r.Key,StringComparer.Ordinal)) {
+                    string op=keepClientInPlace.Contains(row.Key)?"keep":"move";
+                    moves.Add(new SwapMove { Op=op, Src=Safety.Child(record.Client,row.Key), Dst=Safety.Child(Path.Combine(oldRelease,"client"),row.Key), Sha=row.Value.ToUpperInvariant() });
+                }
+            }
+            foreach(string file in stagedFiles) {
                 string relative=file.Substring(stagedPrefix.Length).Replace(Path.DirectorySeparatorChar,'/');
                 if(Safety.Same(relative,"SoloStone.exe")) continue;
                 // Copies, because the launcher doing this runs from the staged folder.
                 moves.Add(new SwapMove { Op="copy", Src=file, Dst=Safety.Child(App,relative), Sha=Hashes.FileHash(file) });
             }
             if(client==null) foreach(var row in payload.Files.OrderBy(r=>r.Key,StringComparer.Ordinal)) {
+                if(keepClientInPlace.Contains(row.Key)) continue;
                 string target=Safety.Child(record.Client,row.Key);
-                if(File.Exists(target) && !record.Payload.Files.Keys.Any(k=>Safety.Same(k,row.Key))) throw new InvalidOperationException("The update would overwrite a file it does not own ("+row.Key+"). Nothing was changed.");
                 moves.Add(new SwapMove { Op="copy", Src=Safety.Child(App,"payload/"+row.Key), Dst=target, Sha=row.Value.ToUpperInvariant() });
             }
             var after=client??JsonBytes.Parse<InstallRecord>(JsonBytes.ToBytes(record));
@@ -1418,25 +1587,18 @@ namespace SoloStone
                 return;
             }
             if(!hasFrom || !Safety.Same(Hashes.FileHash(from),sha)) throw new InvalidOperationException("An update file is missing or changed ("+Path.GetFileName(from)+"). "+InstallRecord.StartOver);
+            // Reject hardlinked sources before moving so a post-Plan hardlink race cannot rename a hardlink and strand Undo.
+            ConfigRepair.RequireSingleLink(from);
             if(hasTo) { Point(label+":clear"); Atomic.DeleteWritable(to); }
             Directory.CreateDirectory(Path.GetDirectoryName(to));
-            if(SameVolume(from,to)) { Point(label+":rename"); Atomic.Transient(()=>File.Move(from,to)); Point(label+":renamed"); return; }
+            if(SameVolume(from,to)) { Point(label+":rename"); Atomic.Transient(()=>File.Move(from,to)); FsOps.PrepareOwnedFile(to,out _,out _); Point(label+":renamed"); return; }
             Point(label+":copy"); CopyFresh(from,temp); Point(label+":copied");
             if(!Safety.Same(Hashes.FileHash(temp),sha)) { Atomic.DeleteWritable(temp); throw new InvalidOperationException("An update file changed while it was copied."); }
-            Atomic.Transient(()=>File.Move(temp,to)); Point(label+":placed"); Atomic.DeleteWritable(from); Point(label+":dropped");
+            Atomic.Transient(()=>File.Move(temp,to)); FsOps.PrepareOwnedFile(to,out _,out _); Point(label+":placed"); Atomic.DeleteWritable(from); Point(label+":dropped");
         }
         // DeleteWritable, not an inline clear+delete: a read-only leftover (client.config, #186) must not stop the retry.
         // Stream-copy with Flush instead of File.Copy so ADS and source attributes (e.g. read-only) are not carried over.
-        static void CopyFresh(string from,string to) => Atomic.Transient(()=>{
-            Safety.NoLinks(from); Safety.NoLinks(to);
-            Atomic.DeleteWritable(to);
-            using(var input=new FileStream(from,FileMode.Open,FileAccess.Read,FileShare.Read))
-            using(var output=new FileStream(to,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
-                var buffer=new byte[Math.Min(Math.Max(4096,(int)Math.Min(input.Length,64*1024)),64*1024)]; int read;
-                while((read=input.Read(buffer,0,buffer.Length))>0) output.Write(buffer,0,read);
-                output.Flush(Atomic.FlushToDisk);
-            }
-        });
+        static void CopyFresh(string from,string to) => FsOps.CopyFresh(from,to);
         void Forward(SwapMove move) {
             if(move.Op=="move") { MoveFile(move.Src,move.Dst,move.Sha,"move:"+Path.GetFileName(move.Dst)); return; }
             string temp=move.Dst+".solostone-tmp";
@@ -1446,11 +1608,18 @@ namespace SoloStone
             Directory.CreateDirectory(Path.GetDirectoryName(move.Dst));
             Point("copy:"+Path.GetFileName(move.Dst)); CopyFresh(move.Src,temp); Point("copied:"+Path.GetFileName(move.Dst));
             if(!Safety.Same(Hashes.FileHash(temp),move.Sha)) { Atomic.DeleteWritable(temp); throw new InvalidOperationException("An update file changed while it was copied."); }
-            Atomic.Transient(()=>File.Move(temp,move.Dst)); Point("placed:"+Path.GetFileName(move.Dst));
+            Atomic.Transient(()=>File.Move(temp,move.Dst)); FsOps.PrepareOwnedFile(move.Dst,out _,out _); Point("placed:"+Path.GetFileName(move.Dst));
         }
         void Backward(SwapMove move) {
             if(move.Op=="move") { MoveFile(move.Dst,move.Src,move.Sha,"undo:"+Path.GetFileName(move.Src)); return; }
-            if(move.Op=="keep") return; // The previous launcher: Undo replaces the exe from this copy last.
+            if(move.Op=="keep") {
+                if(Safety.Same(move.Src,AppExe)) return; // The previous launcher: Undo replaces the exe from this copy last.
+                // Retained in-place client loader file: if intact, leave untouched; if missing or damaged, restore from
+                // the verified backup copy in releases\ before Undo cleans up recovery state.
+                if(File.Exists(move.Src) && Safety.Same(Hashes.FileHash(move.Src),move.Sha)) return;
+                MoveFile(move.Dst,move.Src,move.Sha,"undo:"+Path.GetFileName(move.Src));
+                return;
+            }
             string temp=move.Dst+".solostone-tmp";
             Atomic.DeleteWritable(temp);
             if(File.Exists(move.Dst)) { Point("undo-copy:"+Path.GetFileName(move.Dst)); Atomic.DeleteWritable(move.Dst); Point("undo-copied:"+Path.GetFileName(move.Dst)); }
@@ -1470,6 +1639,7 @@ namespace SoloStone
             if(!Safety.Same(Hashes.FileHash(temp),sha)) { Atomic.DeleteWritable(temp); throw new InvalidOperationException("The launcher file failed its hash check."); }
             Point("exe:replace");
             Atomic.Publish(temp,AppExe); // Antivirus may still hold a file just written, or a process that just exited: Publish waits a moment for both.
+            FsOps.PrepareOwnedFile(AppExe,out _,out _);
             Point("exe:replaced");
         }
         // The whole client stays on its own volume. A directory move either happened or it didn't.
@@ -1536,6 +1706,7 @@ namespace SoloStone
                 if(!Safety.Same(old,keep) && !Safety.Same(old,StableFolder)) FsOps.DeleteTree(old);
             Point("cleanup:releases");
             LoaderHygiene.ClearLoaderCache(journal.After.Client,root);
+            LoaderHygiene.SanitizeLoaderFiles(journal.After.Client,journal.After.Payload?.Files?.Keys,root);
             LoaderHygiene.WarnStrayFiles(journal.After.Client,journal.After.Payload?.Files?.Keys,root,Say);
             TryDelete(Path.Combine(Updates,journal.To),"cleanup:staged"); // The launcher doing this runs from there on the way in. Resume clears it later.
             var held=Held();
@@ -1543,6 +1714,7 @@ namespace SoloStone
             if(held!=null && SemVer.Valid(held.Version) && !SemVer.Newer(held.Version,journal.To)) { Atomic.Delete(HeldPath); Point("cleanup:held"); }
             Atomic.Delete(AttemptsPath);
             journal.Phase=SwapJournal.Swapped; journal.Health="pending"; Save(journal); Point("phase:"+journal.Phase);
+            LastCommittedAppExeSha=journal.ExeNew;
         }
         // Everything back, then the record and hold, then the atomic exe replace. Until that replace the new launcher is in place, and its Resume hands
         // this to a helper again; after it the old one is in place, and only tidying is left, which needs no helper.
@@ -1557,7 +1729,7 @@ namespace SoloStone
             Point("undo:moved");
             Atomic.Save(RecordPath,journal.Before); Point("undo:record");
             if(journal.HoldReason!=null) { Hold(journal.To,journal.HoldReason,journal.HoldRetryAfter,journal.Retries); Point("undo:held"); }
-            var keep=journal.Moves.FirstOrDefault(move=>move.Op=="keep");
+            var keep=journal.Moves.FirstOrDefault(move=>move.Op=="keep" && Safety.Same(move.Src,AppExe));
             if(keep!=null && !ExeIs(journal.ExeOld)) {
                 if(!File.Exists(keep.Dst)) throw new InvalidOperationException("The previous launcher file is gone, so this update can't be undone. "+InstallRecord.StartOver);
                 ReplaceExe(keep.Dst,journal.ExeOld);
@@ -1565,18 +1737,24 @@ namespace SoloStone
             string temp=AppExe+".solostone-new";
             Atomic.DeleteWritable(temp);
             Point("undo:exe");
+            // Verify the restored client payload (including any retained in-place loader files) BEFORE deleting recovery
+            // backups or clearing the journal, so a damaged retained file never loses its backup.
+            if(journal.Before?.Payload!=null) journal.Before.Payload.Verify(journal.Before.Client);
             // Whichever process runs this may be in one of these folders, and Windows will not delete a running exe. Stage and Resume clear leftovers.
             // A version that may be tried again keeps its verified zip, so a retry downloads nothing. Stage unpacks it again, because the helper can't delete all of the folder it runs from.
             TryDelete(journal.HoldReason!=null?Path.Combine(Updates,journal.To):StagedApp(journal.To),"undo:staged"); Point("undo:staged-done");
             TryDelete(Path.Combine(Releases,journal.From),"undo:release"); Point("undo:release-done");
             if(!SemVer.IsPrerelease(journal.From)) TryDelete(StableFolder,"undo:stable");
-            LoaderHygiene.ClearLoaderCache(journal.Before.Client,root);
-            LoaderHygiene.WarnStrayFiles(journal.Before.Client,journal.Before.Payload?.Files?.Keys,root,Say);
             if(journal.PreviousJournal!=null && ValidJournal(journal.PreviousJournal)
                 && journal.PreviousJournal.Phase==SwapJournal.Swapped
                 && MatchesInstalledPair(InstallRecord.Load(root),journal.PreviousJournal.After))
                 Save(journal.PreviousJournal);
             else Atomic.Delete(JournalPath);
+            LastCommittedAppExeSha=journal.ExeOld;
+            LoaderHygiene.ClearLoaderCache(journal.Before.Client,root);
+            try { LoaderHygiene.SanitizeLoaderFiles(journal.Before.Client,journal.Before.Payload?.Files?.Keys,root); }
+            catch(InvalidOperationException e) { InstallerLog.Write(root,"Post-undo loader hygiene skipped: "+e.Message); }
+            LoaderHygiene.WarnStrayFiles(journal.Before.Client,journal.Before.Payload?.Files?.Keys,root,Say);
         }
         void CopyAppToHelper() {
             string partial=HelperFolder+".partial";
@@ -1647,7 +1825,7 @@ namespace SoloStone
                 if(File.Exists(staged) && Safety.Same(Hashes.FileHash(staged),journal.ExeNew)) ReplaceExe(staged,journal.ExeNew);
                 else { journal.HoldReason=null; Undo(journal); return ResumeOutcome.Undone; }
             }
-            if(journal.Phase==SwapJournal.Swapped) { TryDelete(Path.Combine(Updates,journal.To),"resume:staged"); return ResumeOutcome.HealthPending; }
+            if(journal.Phase==SwapJournal.Swapped) { LastCommittedAppExeSha=journal.ExeNew; TryDelete(Path.Combine(Updates,journal.To),"resume:staged"); return ResumeOutcome.HealthPending; }
             if(Committed(journal)) {
                 if(journal.Phase!=SwapJournal.Recorded) { journal.Phase=SwapJournal.Recorded; Save(journal); Point("phase:"+journal.Phase); }
                 FinishForward(journal); return ResumeOutcome.HealthPending;
@@ -1665,7 +1843,7 @@ namespace SoloStone
         public void FinishUndo() {
             if(!File.Exists(JournalPath)) return;
             var journal=LoadJournal();
-            if(journal.Phase==SwapJournal.Swapped || Committed(journal) && journal.Phase!=SwapJournal.Undoing) return;
+            if(journal.Phase==SwapJournal.Swapped || Committed(journal) && journal.Phase!=SwapJournal.Undoing) { LastCommittedAppExeSha=journal.ExeNew; return; }
             Undo(journal);
             ClearNote();
         }
@@ -1929,6 +2107,7 @@ namespace SoloStone
             }
             // Leave the returned-to stable release completely clean (no pending health journal or stale playtest folders).
             Atomic.Delete(JournalPath);
+            LastCommittedAppExeSha=journal.ExeNew;
             TryDelete(StableFolder,"return:stable");
             if(Directory.Exists(Releases)) foreach(string old in Directory.GetDirectories(Releases)) TryDelete(old,"return:releases");
             if(Directory.Exists(Updates)) foreach(string old in Directory.GetDirectories(Updates))
@@ -1976,14 +2155,25 @@ namespace SoloStone
                         :"SoloStone "+journal.From+" cannot read your current saves, and no backup it can read remains." };
             }
             if(!ExeIs(journal.ExeNew)) return new RollbackResult { Outcome=RollbackOutcome.NoPrevious, Message="The current files changed since the update, so a rollback is not safe. "+InstallRecord.StartOver };
-            foreach(var move in journal.Moves) {
-                bool intact=File.Exists(move.Dst) && Safety.Same(Hashes.FileHash(move.Dst),move.Sha);
-                if(!intact) return new RollbackResult { Outcome=RollbackOutcome.NoPrevious, Message="The current files changed since the update, so a rollback is not safe. "+InstallRecord.StartOver };
-            }
-            if(journal.ClientSwap!=null) {
-                CheckClientSwap(journal);
-                ClientUpgrade.VerifyCopy(journal.Before.Backup,journal.Before);
-                ClientUpgrade.VerifyCopy(journal.After.Client,journal.After);
+            try {
+                ConfigRepair.RequireSingleLink(AppExe);
+                foreach(var move in journal.Moves) {
+                    bool intact=File.Exists(move.Dst) && Safety.Same(Hashes.FileHash(move.Dst),move.Sha);
+                    if(!intact) return new RollbackResult { Outcome=RollbackOutcome.NoPrevious, Message="The current files changed since the update, so a rollback is not safe. "+InstallRecord.StartOver };
+                    ConfigRepair.RequireSingleLink(move.Dst);
+                    if(move.Op=="keep" && File.Exists(move.Src)) ConfigRepair.RequireSingleLink(move.Src);
+                }
+                if(journal.ClientSwap!=null) {
+                    CheckClientSwap(journal);
+                    ClientUpgrade.VerifyCopy(journal.Before.Backup,journal.Before);
+                    ClientUpgrade.VerifyCopy(journal.After.Client,journal.After);
+                } else {
+                    journal.After.Payload.Verify(journal.After.Client);
+                    foreach(string key in journal.After.Payload.Files.Keys)
+                        ConfigRepair.RequireSingleLink(Safety.Child(journal.After.Client,key));
+                }
+            } catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidOperationException) {
+                return new RollbackResult { Outcome=RollbackOutcome.NoPrevious, Message="The current files changed since the update, so a rollback is not safe. "+InstallRecord.StartOver };
             }
             journal.HoldReason="You rolled back from this version."; journal.HoldRetryAfter=null;
             BeginUndo(journal);
