@@ -76,6 +76,7 @@
   "options.tracker.disable-all": "全部关闭",
   "options.tracker.enable-all": "全部开启",
   "options.turn-timer": "回合限时",
+  "options.unlock-adventures": "解锁全部冒险",
   "options.ui-mode": "界面模式：{0}",
   "options.ui-mode.Desktop": "桌面",
   "options.ui-mode.Phone": "手机",

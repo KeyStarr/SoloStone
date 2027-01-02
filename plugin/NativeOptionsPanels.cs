@@ -411,6 +411,9 @@ internal static class NativeOptionsPanels
                     NativePlainCardsOption.Attach, NativePlainCardsOption.Sync);
                 AddCheck(panel, check, 0, "opponentPets", NativeOpponentPetsOption.Id, NativeOpponentPetsOption.ObjectName, NativeOpponentPetsOption.Label,
                     NativeOpponentPetsOption.Attach, NativeOpponentPetsOption.Sync);
+                if (NativeLegacyUnlockOption.Available)
+                    AddCheck(panel, check, 0, "unlockAdventures", NativeLegacyUnlockOption.Id, NativeLegacyUnlockOption.ObjectName, NativeLegacyUnlockOption.Label,
+                        NativeLegacyUnlockOption.Attach, NativeLegacyUnlockOption.Sync);
                 if (NativeTouchUiOption.Available)
                     AddCheck(panel, check, 0, "touchControls", TouchUiMode.TouchId, TouchUiMode.TouchObjectName, TouchUiMode.TouchLabel,
                         NativeTouchUiOption.AttachTouch, NativeTouchUiOption.SyncTouch);

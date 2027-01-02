@@ -286,14 +286,21 @@ namespace SabberStoneCore.Model.Entities
 							tauntFlag = true;
 							continue;
 						}
-						if (!tauntFlag)
+						if (!tauntFlag && !Actions.BossRules.AttacksOnlyTaunts(this))
 							allTargets.Add(minion);
 					}
 				}
-				if (tauntFlag)
-					return Actions.CoopRules.AttackTargets(Game, allTargetsTaunt);
-
+				// A hero with Taunt (The Curator's Gallery Protection) is one of the Taunts that must be attacked first.
 				Hero opHero = Controller.Opponent.Hero;
+				// A minion that may only Rush at minions this turn ignores it, and attacks hers.
+				bool heroTaunts = !ignoreTaunt && !(this is Minion rusher && rusher.AttackableByRush) && Actions.BossRules.HeroTaunts(opHero);
+				if (tauntFlag || heroTaunts)
+				{
+					if (heroTaunts && !CantAttackHeroes
+						&& !Actions.BossRules.AvoidsEnemyHero(Controller))
+						allTargetsTaunt.Add(opHero);
+					return Actions.CoopRules.AttackTargets(Game, allTargetsTaunt);
+				}
 
 				if (!(this is Minion m && m.AttackableByRush) && !CantAttackHeroes && !opHero.IsDead && !opHero.IsImmune && !opHero.HasStealth
 					&& !Actions.BossRules.AvoidsEnemyHero(Controller))
@@ -308,7 +315,8 @@ namespace SabberStoneCore.Model.Entities
 			get
 			{
 				if (Actions.CoopRules.IsCoop(Game)) return ValidAttackTargets.Any();
-				if (Controller.Opponent.BoardZone.AnyInteractable(m => !m.IsDead && !m.HasStealth && !m.IsImmune))
+				if (Controller.Opponent.BoardZone.AnyInteractable(m => !m.IsDead && !m.HasStealth && !m.IsImmune
+                    && (m.HasTaunt || !Actions.BossRules.AttacksOnlyTaunts(this))))
 					return true;
 
 				bool isOpHeroValidPlayTarget =

@@ -1,0 +1,385 @@
+{
+ "schema": "solostone.legacy/1",
+ "id": "blackrock",
+ "version": 1,
+ "name": "Blackrock Mountain",
+ "source": "https://hearthstone.wiki.gg/wiki/Blackrock_Mountain",
+ "client": {
+  "adventure": 4,
+  "board": 7,
+  "wings": [6, 7, 8, 9, 10]
+ },
+ "fights": [
+  {
+   "boss": "corendirebrew",
+   "name": "Coren Direbrew",
+   "mode": "normal",
+   "scenario": 319,
+   "hero": "BRMA01_1",
+   "deck": ["BRMA01_3*2", "BRMA01_4*2", "BRM_008*2", "BRM_019*2", "CS2_108*2", "CS2_186*2", "CS2_201*2", "CS2_221", "EX1_046*2", "EX1_057", "EX1_249", "EX1_306", "EX1_400*2", "EX1_407*2", "EX1_607*2", "GVG_079*2", "GVG_112", "PRO_001"]
+  },
+  {
+   "boss": "corendirebrew",
+   "name": "Coren Direbrew",
+   "mode": "heroic",
+   "scenario": 337,
+   "hero": "BRMA01_1H",
+   "deck": ["BRMA01_3*2", "BRMA01_4*2", "BRM_019*2", "CS2_108*2", "CS2_161*2", "CS2_186*2", "CS2_200*2", "CS2_201*2", "CS2_221", "CS2_222*2", "CS2_227*2", "EX1_046*2", "EX1_057", "EX1_249", "EX1_306", "EX1_400*2", "EX1_407*2", "EX1_607*2", "GVG_079*2", "GVG_112", "PRO_001"]
+  },
+  {
+   "boss": "highjusticegrimstone",
+   "name": "High Justice Grimstone",
+   "mode": "normal",
+   "scenario": 320,
+   "hero": "BRMA02_1",
+   "deck": ["BRM_028", "EX1_012", "EX1_014", "EX1_016", "EX1_083", "EX1_100", "EX1_110", "EX1_112", "EX1_249", "EX1_557", "EX1_560", "EX1_561", "EX1_562", "EX1_577", "EX1_614", "FP1_010", "FP1_014", "FP1_015", "GVG_007", "GVG_014", "GVG_110", "GVG_112", "GVG_113", "GVG_114", "GVG_115", "NEW1_010", "NEW1_029", "NEW1_030", "NEW1_038", "NEW1_040"]
+  },
+  {
+   "boss": "highjusticegrimstone",
+   "name": "High Justice Grimstone",
+   "mode": "heroic",
+   "scenario": 338,
+   "hero": "BRMA02_1H",
+   "deck": ["BRM_028", "EX1_012", "EX1_014", "EX1_016", "EX1_083", "EX1_100", "EX1_110", "EX1_112", "EX1_249", "EX1_557", "EX1_560", "EX1_561", "EX1_562", "EX1_577", "EX1_614", "FP1_010", "FP1_014", "FP1_015", "GVG_007", "GVG_014", "GVG_110", "GVG_112", "GVG_113", "GVG_114", "GVG_115", "NEW1_010", "NEW1_029", "NEW1_030", "NEW1_038", "NEW1_040"]
+  },
+  {
+   "boss": "emperorthaurissan",
+   "name": "Emperor Thaurissan",
+   "mode": "normal",
+   "scenario": 321,
+   "hero": "BRMA03_1",
+   "deck": ["BRMA_01*2", "BRM_001*2", "BRM_006*2", "BRM_008*2", "BRM_016*2", "CS2_106", "CS2_118*2", "CS2_186*2", "EX1_005", "EX1_029*2", "EX1_046*2", "EX1_096*2", "EX1_319*2", "EX1_334*2", "FP1_024*2", "GVG_067*2"],
+   "npcBoard": ["BRMA03_3"]
+  },
+  {
+   "boss": "emperorthaurissan",
+   "name": "Emperor Thaurissan",
+   "mode": "heroic",
+   "scenario": 339,
+   "hero": "BRMA03_1H",
+   "deck": ["BRMA_01*4", "BRM_006*2", "BRM_008*2", "BRM_016*2", "CS2_032*2", "CS2_042*2", "CS2_106*2", "EX1_029*2", "EX1_046*2", "EX1_096*2", "EX1_097*2", "EX1_319*2", "FP1_021*2", "FP1_024*2"],
+   "npcBoard": ["BRMA03_3H"]
+  },
+  {
+   "boss": "garr",
+   "name": "Garr",
+   "mode": "normal",
+   "scenario": 322,
+   "hero": "BRMA04_1",
+   "deck": ["BRMA04_4*3", "BRM_002", "BRM_009*2", "BRM_010*2", "BRM_011*2", "BRM_012*2", "BRM_016*2", "CS2_009*2", "CS2_042*2", "CS2_045*2", "CS2_046*2", "CS2_201*2", "EX1_046*2", "EX1_258*2", "GVG_090*2"],
+   "npcBoard": ["BRMA04_3*7"]
+  },
+  {
+   "boss": "garr",
+   "name": "Garr",
+   "mode": "heroic",
+   "scenario": 340,
+   "hero": "BRMA04_1H",
+   "deck": ["BRMA04_4H*3", "BRM_009*3", "BRM_010*2", "BRM_011*2", "BRM_012*2", "BRM_016*2", "CS2_009*2", "CS2_042*2", "CS2_045*2", "CS2_046*2", "EX1_046*2", "EX1_250*2", "EX1_258*2", "GVG_090*2"],
+   "npcBoard": ["BRMA04_3H*7"]
+  },
+  {
+   "boss": "barongeddon",
+   "name": "Baron Geddon",
+   "mode": "normal",
+   "scenario": 323,
+   "hero": "BRMA05_1",
+   "deck": ["BRMA05_3*5", "BRMA_01*2", "BRM_002*2", "BRM_006*2", "BRM_010*2", "BRM_011*2", "BRM_012*2", "CS2_042*2", "CS2_062*2", "CS2_118*2", "EX1_241*2", "EX1_319*3", "EX1_620*2"]
+  },
+  {
+   "boss": "barongeddon",
+   "name": "Baron Geddon",
+   "mode": "heroic",
+   "scenario": 341,
+   "hero": "BRMA05_1H",
+   "deck": ["BRMA05_3*5", "BRMA_01*2", "BRM_002*2", "BRM_006*2", "BRM_010*2", "BRM_011*2", "BRM_012*2", "CS2_042*2", "CS2_062*2", "CS2_118*2", "EX1_241*2", "EX1_319*3", "EX1_620*2"]
+  },
+  {
+   "boss": "ragnarosthefirelord",
+   "name": "Ragnaros the Firelord",
+   "mode": "normal",
+   "scenario": 324,
+   "hero": "BRMA06_1",
+   "deck": ["BRM_002*2", "BRM_011*2", "BRM_012*2", "BRM_014*2", "CS2_029*2", "CS2_042*2", "CS2_118*2", "CS2_201*2", "EX1_241*2", "EX1_319*2", "EX1_620*10"]
+  },
+  {
+   "boss": "ragnarosthefirelord",
+   "name": "Ragnaros the Firelord",
+   "mode": "heroic",
+   "scenario": 343,
+   "hero": "BRMA06_1H",
+   "deck": ["BRM_002*2", "BRM_011*2", "BRM_012*2", "BRM_014*2", "CS2_029*2", "CS2_042*2", "CS2_118*2", "CS2_201*2", "EX1_241*2", "EX1_319*2", "EX1_620*10"]
+  },
+  {
+   "boss": "highlordomokk",
+   "name": "Highlord Omokk",
+   "mode": "normal",
+   "scenario": 325,
+   "hero": "BRMA07_1",
+   "deck": ["BRMA07_3*3", "BRMA_01*3", "CS2_103*2", "CS2_188*2", "CS2_189*2", "CS2_197*2", "CS2_200*2", "EX1_096*2", "EX1_603*2", "GVG_054*2", "GVG_065*3", "GVG_066*2", "GVG_088*2", "GVG_112"]
+  },
+  {
+   "boss": "highlordomokk",
+   "name": "Highlord Omokk",
+   "mode": "heroic",
+   "scenario": 344,
+   "hero": "BRMA07_1H",
+   "deck": ["BRMA07_3*3", "BRMA_01*3", "CS2_103*2", "CS2_188*2", "CS2_189*2", "CS2_197*2", "CS2_200*2", "EX1_096*2", "EX1_603*2", "GVG_054*2", "GVG_065*3", "GVG_066*2", "GVG_088*2", "GVG_112"]
+  },
+  {
+   "boss": "generaldrakkisath",
+   "name": "General Drakkisath",
+   "mode": "normal",
+   "scenario": 326,
+   "hero": "BRMA08_1",
+   "deck": ["BRMA08_3*2", "BRM_024*2", "BRM_025*2", "CS2_029*2", "CS2_032*2", "CS2_186*2", "CS2_200*2", "CS2_201*2", "EX1_116", "EX1_312*2", "EX1_345*2", "EX1_407", "EX1_577", "FP1_021*2", "GVG_069*3", "GVG_112", "GVG_118"]
+  },
+  {
+   "boss": "generaldrakkisath",
+   "name": "General Drakkisath",
+   "mode": "heroic",
+   "scenario": 345,
+   "hero": "BRMA08_1H",
+   "deck": ["BRMA08_3*2", "BRM_024*2", "BRM_026*2", "CS2_032*2", "CS2_077*2", "CS2_162*2", "CS2_186*2", "CS2_200*2", "CS2_201*2", "EX1_312*2", "EX1_345*2", "EX1_577", "GVG_079*2", "GVG_088*2", "GVG_118", "NEW1_005*2"]
+  },
+  {
+   "boss": "rendblackhand",
+   "name": "Rend Blackhand",
+   "mode": "normal",
+   "scenario": 327,
+   "hero": "BRMA09_1",
+   "deck": ["BRMA09_6*2", "BRM_003*2", "BRM_004*2", "BRM_015*2", "BRM_018*2", "BRM_022*2", "BRM_024*2", "BRM_025*2", "BRM_033*2", "BRM_034*2", "CS2_104*2", "EX1_043*2", "EX1_284*2", "EX1_408*2", "EX1_562", "EX1_577"]
+  },
+  {
+   "boss": "rendblackhand",
+   "name": "Rend Blackhand",
+   "mode": "heroic",
+   "scenario": 361,
+   "hero": "BRMA09_1H",
+   "deck": ["BRMA09_6*2", "BRM_003*2", "BRM_004*2", "BRM_015*2", "BRM_018*2", "BRM_022*2", "BRM_024*2", "BRM_025*2", "BRM_033*2", "BRM_034*2", "CS2_104*2", "EX1_043*2", "EX1_284*2", "EX1_408*2", "EX1_562", "EX1_577"]
+  },
+  {
+   "boss": "razorgoretheuntamed",
+   "name": "Razorgore the Untamed",
+   "mode": "normal",
+   "scenario": 328,
+   "hero": "BRMA10_1",
+   "deck": ["BRMA_01*2", "BRM_003*2", "BRM_004*2", "BRM_018", "BRM_024*2", "BRM_025*2", "BRM_026*2", "BRM_033*2", "BRM_034*2", "CS2_046*2", "CS2_063*2", "CS2_121*2", "CS2_124*2", "EX1_284", "EX1_603*2", "NEW1_023*2"],
+   "npcBoard": ["BRMA10_4"]
+  },
+  {
+   "boss": "razorgoretheuntamed",
+   "name": "Razorgore the Untamed",
+   "mode": "heroic",
+   "scenario": 346,
+   "hero": "BRMA10_1H",
+   "deck": ["BRMA_01*2", "BRM_003*2", "BRM_004*2", "BRM_018", "BRM_024*2", "BRM_025*2", "BRM_026*2", "BRM_033*2", "BRM_034*2", "CS2_046*2", "CS2_063*2", "CS2_121*2", "CS2_124*2", "EX1_284", "EX1_603*2", "NEW1_023*2"],
+   "npcBoard": ["BRMA10_4H"]
+  },
+  {
+   "boss": "vaelastraszthecorrupt",
+   "name": "Vaelastrasz the Corrupt",
+   "mode": "normal",
+   "scenario": 329,
+   "hero": "BRMA11_1",
+   "deck": ["BRMA11_3*4", "BRM_003*2", "BRM_007*2", "BRM_025*2", "CS2_063*2", "EX1_043*2", "EX1_161*2", "EX1_277*2", "EX1_319*2", "EX1_607*2", "EX1_620*2", "GVG_045*2", "GVG_095*2", "GVG_121*2"]
+  },
+  {
+   "boss": "vaelastraszthecorrupt",
+   "name": "Vaelastrasz the Corrupt",
+   "mode": "heroic",
+   "scenario": 347,
+   "hero": "BRMA11_1H",
+   "deck": ["BRMA11_3*4", "BRM_003*2", "BRM_007*2", "BRM_025*2", "CS2_063*2", "EX1_043*2", "EX1_161*2", "EX1_277*2", "EX1_319*2", "EX1_607*2", "EX1_620*2", "GVG_045*2", "GVG_095*2", "GVG_121*2"]
+  },
+  {
+   "boss": "chromaggus",
+   "name": "Chromaggus",
+   "mode": "normal",
+   "scenario": 330,
+   "hero": "BRMA12_1",
+   "deck": ["BRMA12_8t*4", "BRMA_01*2", "BRM_003*2", "BRM_018*2", "BRM_024*2", "BRM_026*2", "BRM_033*2", "CS2_005*2", "CS2_012*2", "EX1_043*2", "EX1_570*2", "EX1_578*2", "NEW1_020*2", "NEW1_023*2"]
+  },
+  {
+   "boss": "chromaggus",
+   "name": "Chromaggus",
+   "mode": "heroic",
+   "scenario": 348,
+   "hero": "BRMA12_1H",
+   "deck": ["BRMA12_8t*4", "BRMA_01*3", "BRM_018*2", "BRM_024*2", "BRM_026*2", "BRM_033*2", "CS2_005*2", "CS2_012*2", "CS2_032*2", "EX1_043*2", "EX1_561", "EX1_562", "EX1_570*2", "EX1_572", "NEW1_023*2"]
+  },
+  {
+   "boss": "lordvictornefarius",
+   "name": "Lord Victor Nefarius",
+   "mode": "normal",
+   "scenario": 331,
+   "hero": "BRMA13_1",
+   "deck": ["BRM_003*2", "BRM_004*2", "BRM_018*2", "BRM_020*2", "BRM_024*2", "BRM_025*2", "BRM_026*2", "BRM_030t*2", "BRM_033*2", "BRM_034*2", "CS2_005*2", "CS2_114*2", "EX1_043*2", "EX1_570*2", "NEW1_023*2"]
+  },
+  {
+   "boss": "lordvictornefarius",
+   "name": "Lord Victor Nefarius",
+   "mode": "heroic",
+   "scenario": 349,
+   "hero": "BRMA13_1H",
+   "deck": ["BRM_003*2", "BRM_004*2", "BRM_018*2", "BRM_024*2", "BRM_025*2", "BRM_026*2", "BRM_030t*2", "BRM_033*2", "BRM_034*2", "CS2_005*2", "CS2_032*2", "CS2_114*2", "EX1_043*2", "EX1_570*2", "NEW1_023*2"]
+  },
+  {
+   "boss": "omnotrondefensesystem",
+   "name": "Omnotron Defense System",
+   "mode": "normal",
+   "scenario": 332,
+   "hero": "BRMA14_1",
+   "deck": ["BRMA14_11*2", "BRMA14_12", "EX1_025*2", "EX1_089*2", "EX1_245*2", "EX1_277", "GVG_001*2", "GVG_006*2", "GVG_013*2", "GVG_027*2", "GVG_069*2", "GVG_082*2", "GVG_091*2", "GVG_102*2", "GVG_103*2", "GVG_107*2"]
+  },
+  {
+   "boss": "omnotrondefensesystem",
+   "name": "Omnotron Defense System",
+   "mode": "heroic",
+   "scenario": 350,
+   "hero": "BRMA14_1H",
+   "deck": ["BRMA14_11*2", "BRMA14_12", "EX1_025*2", "EX1_089*2", "EX1_245*2", "EX1_277", "GVG_001*2", "GVG_006*2", "GVG_013*2", "GVG_027*2", "GVG_069*2", "GVG_082*2", "GVG_091*2", "GVG_102*2", "GVG_103*2", "GVG_107*2"]
+  },
+  {
+   "boss": "maloriak",
+   "name": "Maloriak",
+   "mode": "normal",
+   "scenario": 333,
+   "hero": "BRMA15_1",
+   "deck": ["BRMA15_3*2", "BRM_024*2", "CS2_022*2", "CS2_061*2", "CS2_065*2", "EX1_059*2", "EX1_066*2", "EX1_287*2", "EX1_564*2", "FP1_004*2", "FP1_012*2", "FP1_018*2", "GVG_045*2", "NEW1_012*2", "tt_004*2"]
+  },
+  {
+   "boss": "maloriak",
+   "name": "Maloriak",
+   "mode": "heroic",
+   "scenario": 351,
+   "hero": "BRMA15_1H",
+   "deck": ["BRMA15_3*2", "BRM_024*2", "CS2_022*2", "CS2_061*2", "CS2_065*2", "EX1_059*2", "EX1_066*2", "EX1_287*2", "EX1_564*2", "FP1_004*2", "FP1_012*2", "FP1_018*2", "GVG_045*2", "NEW1_012*2", "tt_004*2"]
+  },
+  {
+   "boss": "atramedes",
+   "name": "Atramedes",
+   "mode": "normal",
+   "scenario": 334,
+   "hero": "BRMA16_1",
+   "deck": ["BRMA14_12", "BRMA16_3*2", "BRM_001*2", "BRM_003*2", "BRM_004*2", "BRM_022*2", "BRM_024*2", "BRM_025*2", "BRM_028", "BRM_033*2", "EX1_043*2", "EX1_046*2", "EX1_059*2", "EX1_284*2", "EX1_562", "FP1_002*2", "NEW1_023"],
+   "playerHand": ["BRMA16_4*3"]
+  },
+  {
+   "boss": "atramedes",
+   "name": "Atramedes",
+   "mode": "heroic",
+   "scenario": 352,
+   "hero": "BRMA16_1H",
+   "deck": ["BRMA14_12", "BRMA16_3*2", "BRM_001*2", "BRM_003*2", "BRM_004*2", "BRM_022*2", "BRM_024*2", "BRM_025*2", "BRM_028", "BRM_033*2", "EX1_043*2", "EX1_046*2", "EX1_059*2", "EX1_284*2", "EX1_562", "FP1_002*2", "NEW1_023"]
+  },
+  {
+   "boss": "nefarianundead",
+   "name": "Nefarian",
+   "mode": "normal",
+   "scenario": 335,
+   "hero": "BRMA17_2",
+   "deck": ["BRMA17_4*2", "BRM_003*2", "BRM_004*2", "BRM_020*2", "BRM_022*2", "BRM_024*2", "BRM_025*2", "BRM_030t*2", "BRM_031", "BRM_033*3", "EX1_043*2", "EX1_303*2", "EX1_308*2", "EX1_316*2", "FP1_007*2"]
+  },
+  {
+   "boss": "nefarianundead",
+   "name": "Nefarian",
+   "mode": "heroic",
+   "scenario": 362,
+   "hero": "BRMA17_2H",
+   "deck": ["BRMA17_4*2", "BRM_003*2", "BRM_004*2", "BRM_020*2", "BRM_022*2", "BRM_024*2", "BRM_025*2", "BRM_030t*2", "BRM_031", "BRM_033*3", "EX1_043*2", "EX1_303*2", "EX1_308*2", "EX1_316*2", "FP1_007*2"]
+  },
+  {
+   "boss": "generaldrakkisath",
+   "name": "General Drakkisath",
+   "mode": "challenge",
+   "scenario": 336,
+   "hero": "BRMA08_1",
+   "deck": ["BRMA08_3*2", "BRM_024*2", "BRM_025*2", "CS2_029*2", "CS2_032*2", "CS2_186*2", "CS2_200*2", "CS2_201*2", "EX1_116", "EX1_312*2", "EX1_345*2", "EX1_407", "EX1_577", "FP1_021*2", "GVG_069*3", "GVG_112", "GVG_118"],
+   "playerHero": "HERO_09",
+   "playerDeck": ["BRM_017*3", "BRM_031", "EX1_284*2", "EX1_561", "EX1_562", "EX1_563", "EX1_572", "EX1_622*2", "EX1_623*2", "EX1_624*2", "FP1_010", "FP1_013", "GVG_008*2", "GVG_014", "GVG_079*2", "GVG_110", "GVG_112", "GVG_114", "GVG_116", "GVG_118", "NEW1_030", "NEW1_038"]
+  },
+  {
+   "boss": "omnotrondefensesystem",
+   "name": "Omnotron Defense System",
+   "mode": "challenge",
+   "scenario": 353,
+   "hero": "BRMA14_1",
+   "deck": ["BRMA14_11*2", "BRMA14_12", "EX1_025*2", "EX1_089*2", "EX1_245*2", "EX1_277", "GVG_001*2", "GVG_006*2", "GVG_013*2", "GVG_027*2", "GVG_069*2", "GVG_082*2", "GVG_091*2", "GVG_102*2", "GVG_103*2", "GVG_107*2"],
+   "playerHero": "HERO_04",
+   "playerDeck": ["BRM_018*2", "BRM_020*5", "BRM_031", "BRM_033*3", "CS2_087", "CS2_092*3", "CS2_093*2", "EX1_284*2", "EX1_354", "EX1_355", "EX1_363*2", "EX1_371", "EX1_382*2", "GVG_058*2", "GVG_059*2"]
+  },
+  {
+   "boss": "garr",
+   "name": "Garr",
+   "mode": "challenge",
+   "scenario": 354,
+   "hero": "BRMA04_1",
+   "deck": ["BRMA04_4*3", "BRM_002", "BRM_009*2", "BRM_010*2", "BRM_011*2", "BRM_012*2", "BRM_016*2", "CS2_009*2", "CS2_042*2", "CS2_045*2", "CS2_046*2", "CS2_201*2", "EX1_046*2", "EX1_258*2", "GVG_090*2"],
+   "npcBoard": ["BRMA04_3*7"],
+   "playerHero": "HERO_01",
+   "playerDeck": ["BRM_016*4", "BRM_019*2", "BRM_022*3", "CS2_104*3", "CS2_108*2", "EX1_007*2", "EX1_393*2", "EX1_402*2", "EX1_603*2", "EX1_604*3", "FP1_021*2", "GVG_051*3"]
+  },
+  {
+   "boss": "corendirebrew",
+   "name": "Coren Direbrew",
+   "mode": "challenge",
+   "scenario": 355,
+   "hero": "BRMA01_1",
+   "deck": ["BRMA01_3*2", "BRMA01_4*2", "BRM_008*2", "BRM_019*2", "CS2_108*2", "CS2_186*2", "CS2_201*2", "CS2_221", "EX1_046*2", "EX1_057", "EX1_249", "EX1_306", "EX1_400*2", "EX1_407*2", "EX1_607*2", "GVG_079*2", "GVG_112", "PRO_001"],
+   "playerHero": "HERO_05",
+   "playerDeck": ["BRM_013*2", "BRM_014*2", "DS1_070*2", "DS1_185*2", "EX1_028*2", "EX1_170*2", "EX1_531*2", "EX1_534*2", "EX1_537*2", "EX1_538*2", "EX1_543", "EX1_586", "FP1_002*2", "FP1_010", "FP1_011*2", "GVG_049", "NEW1_031*2"]
+  },
+  {
+   "boss": "barongeddon",
+   "name": "Baron Geddon",
+   "mode": "challenge",
+   "scenario": 356,
+   "hero": "BRMA05_1",
+   "deck": ["BRMA05_3*5", "BRMA_01*2", "BRM_002*2", "BRM_006*2", "BRM_010*2", "BRM_011*2", "BRM_012*2", "CS2_042*2", "CS2_062*2", "CS2_118*2", "EX1_241*2", "EX1_319*3", "EX1_620*2"],
+   "playerHero": "HERO_02",
+   "playerDeck": ["BRM_011*2", "BRM_012*2", "CS2_045*2", "EX1_238*2", "EX1_243*2", "EX1_246*2", "EX1_248*2", "EX1_250*2", "EX1_258*2", "EX1_259*2", "EX1_565*2", "EX1_567*2", "EX1_575*2", "GVG_037*2", "GVG_042", "NEW1_010"]
+  },
+  {
+   "boss": "rendblackhand",
+   "name": "Rend Blackhand",
+   "mode": "challenge",
+   "scenario": 357,
+   "hero": "BRMA09_1",
+   "deck": ["BRMA09_6*2", "BRM_003*2", "BRM_004*2", "BRM_015*2", "BRM_018*2", "BRM_022*2", "BRM_024*2", "BRM_025*2", "BRM_033*2", "BRM_034*2", "CS2_104*2", "EX1_043*2", "EX1_284*2", "EX1_408*2", "EX1_562", "EX1_577"],
+   "playerHero": "HERO_06",
+   "playerDeck": ["BRM_009*4", "BRM_010*3", "BRM_025*3", "CS2_011*2", "CS2_196*2", "EX1_005", "EX1_093*3", "EX1_160*2", "EX1_169*2", "FP1_002*3", "FP1_003*3", "GVG_041*2"]
+  },
+  {
+   "boss": "vaelastraszthecorrupt",
+   "name": "Vaelastrasz the Corrupt",
+   "mode": "challenge",
+   "scenario": 358,
+   "hero": "BRMA11_1",
+   "deck": ["BRMA11_3*4", "BRM_003*2", "BRM_007*2", "BRM_025*2", "CS2_063*2", "EX1_043*2", "EX1_161*2", "EX1_277*2", "EX1_319*2", "EX1_607*2", "EX1_620*2", "GVG_045*2", "GVG_095*2", "GVG_121*2"],
+   "playerHero": "HERO_03",
+   "playerDeck": ["BRM_007*4", "BRM_008*2", "CS2_072*4", "CS2_074*2", "CS2_075*2", "CS2_076*2", "EX1_124*2", "EX1_145*6", "EX1_581*3", "EX1_613", "NEW1_004*2"]
+  },
+  {
+   "boss": "razorgoretheuntamed",
+   "name": "Razorgore the Untamed",
+   "mode": "challenge",
+   "scenario": 359,
+   "hero": "BRMA10_1",
+   "deck": ["BRMA_01*2", "BRM_003*2", "BRM_004*2", "BRM_018", "BRM_024*2", "BRM_025*2", "BRM_026*2", "BRM_033*2", "BRM_034*2", "CS2_046*2", "CS2_063*2", "CS2_121*2", "CS2_124*2", "EX1_284", "EX1_603*2", "NEW1_023*2"],
+   "npcBoard": ["BRMA10_4"],
+   "playerHero": "HERO_07",
+   "playerDeck": ["BRM_005*3", "BRM_006*3", "CS2_065*2", "CS2_188", "EX1_093", "EX1_162*3", "EX1_304*3", "EX1_319*2", "EX1_323", "EX1_596*2", "FP1_022*2", "GVG_018*2", "GVG_019*2", "GVG_021", "GVG_100*2"]
+  },
+  {
+   "boss": "highjusticegrimstone",
+   "name": "High Justice Grimstone",
+   "mode": "challenge",
+   "scenario": 360,
+   "hero": "BRMA02_1",
+   "deck": ["BRM_028", "EX1_012", "EX1_014", "EX1_016", "EX1_083", "EX1_100", "EX1_110", "EX1_112", "EX1_249", "EX1_557", "EX1_560", "EX1_561", "EX1_562", "EX1_577", "EX1_614", "FP1_010", "FP1_014", "FP1_015", "GVG_007", "GVG_014", "GVG_110", "GVG_112", "GVG_113", "GVG_114", "GVG_115", "NEW1_010", "NEW1_029", "NEW1_030", "NEW1_038", "NEW1_040"],
+   "playerHero": "HERO_08",
+   "playerDeck": ["GVG_003*30"]
+  }
+ ]
+}

@@ -87,9 +87,16 @@ public static class CardFrequencies
     public static IReadOnlyList<CardFrequency> For(CardClass heroClass)
     {
         IReadOnlyList<CardFrequency> result;
-        if (!Tables.TryGetValue(heroClass, out result)) throw new ArgumentException("No class frequency pool: " + heroClass);
-        return result;
+        if (Tables.TryGetValue(heroClass, out result)) return result;
+        if (heroClass == CardClass.NEUTRAL) return Classless.Value;
+        throw new ArgumentException("No class frequency pool: " + heroClass);
     }
+    // A scripted fight can give the player a hero without a class (the White King of the Karazhan chess game). No deck population
+    // fits it, so its hand is drawn from the neutral cards of every class, at their mean weight.
+    private static readonly Lazy<IReadOnlyList<CardFrequency>> Classless = new Lazy<IReadOnlyList<CardFrequency>>(() => GoldenData.Copy(
+        Tables.Values.SelectMany(table => table).Where(f => Cards.FromId(f.CardId).Class == CardClass.NEUTRAL)
+            .GroupBy(f => f.CardId, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => g.First().WithWeight(g.Sum(f => f.Weight) / Tables.Count))));
     // Castable area clears of one class prior at a mana limit: damage, expected copies in a 30-card list and listed copies.
     // Destroy-all clears carry int.MaxValue damage. Immutable per (class, mana); population data only.
     private static readonly Dictionary<long, AreaClear[]> ClearCache = new Dictionary<long, AreaClear[]>();

@@ -76,6 +76,7 @@
   "options.tracker.disable-all": "Отключить всё",
   "options.tracker.enable-all": "Включить всё",
   "options.turn-timer": "Таймер хода",
+  "options.unlock-adventures": "Открыть все приключения",
   "options.ui-mode": "Режим UI: {0}",
   "options.ui-mode.Desktop": "ПК",
   "options.ui-mode.Phone": "Телефон",

@@ -76,6 +76,7 @@
   "options.tracker.disable-all": "すべて無効",
   "options.tracker.enable-all": "すべて有効",
   "options.turn-timer": "ターンタイマー",
+  "options.unlock-adventures": "全アドベンチャーを解放",
   "options.ui-mode": "UI モード: {0}",
   "options.ui-mode.Desktop": "PC",
   "options.ui-mode.Phone": "スマホ",
