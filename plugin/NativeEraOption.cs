@@ -100,7 +100,7 @@ internal static class NativeEraOption
     internal static string RefusedHeader => LocalUiText.Get("era.refused.header", "Not in This Era");
     internal static string RefusedBody(IReadOnlyList<string> ids)
     {
-        var names = ids.Take(NamedCards).Select(id => SabberStoneCore.Model.Cards.FromId(id)?.Name ?? id).ToList();
+        var names = ids.Take(NamedCards).Select(id => NativeMatchTracker.ClientName(id, SabberStoneCore.Model.Cards.FromId(id)?.Name ?? id)).ToList();
         if (ids.Count > NamedCards) names.Add("…");
         return LocalUiText.Format("era.refused.body",
             "{0} does not have: {1}\nChange the deck, or the Era in Options > SoloStone Options.", Name(LocalDecks.Era), string.Join(", ", names));

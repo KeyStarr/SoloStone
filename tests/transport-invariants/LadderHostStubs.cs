@@ -45,6 +45,14 @@ internal static class NativeDuelsMode
     internal static bool FlushFailedStart() => true;
 }
 
+// These games are played without an era.
+internal static class NpcWorldBoot
+{
+    internal static void PrepareWildEra() { }
+    internal static void UseWildEra(bool rematch) { }
+    internal static ArenaMatchmaker EraArena(string era) => null;
+}
+
 internal sealed class LocalRewardSummary { internal string Body => ""; }
 internal static class LocalRewardPresentation
 {

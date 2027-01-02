@@ -100,11 +100,12 @@ internal static class NpcWorldBoot
         ? NpcDeckLibrary.Parse(Read("SoloStone.Npc.wild-decks-v1.json"))
         : EraDecks.Library(Read(EraDecks.ResourceName), field.Era, StableSeed.Derive(NpcWorldRuntime.World.WorldSeed, field.Brew));
 
-    // The option was changed: build that era's opponents on a worker, so the next Wild match does not wait for them.
+    // The option was changed, or a finished match made new home-made decks due: build the era's opponents on a worker, so the
+    // next Wild match does not wait for them.
     internal static void PrepareWildEra()
     {
         var field = new WildField(LocalDecks.Era, Brew());
-        if (!NpcWorldRuntime.Installed || field.Equals(installed)) return;
+        if (!NpcWorldRuntime.Installed || field.Equals(installed) || prepared.Library != null && prepared.Field.Equals(field)) return;
         prepared = (field, System.Threading.Tasks.Task.Run(() => WildLibrary(field)));
     }
 

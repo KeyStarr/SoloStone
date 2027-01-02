@@ -81,6 +81,7 @@ internal static class LocalLadder
         terminalAchievementEvidence = null;
         terminalTurns = 0; conceded = false; nativeFinished = false; error = null;
         opponentLabel = null; NpcWorldRuntime.End();
+        NpcWorldBoot.PrepareWildEra();
     }
 
     public static void Observe(NativeMatch match, Action<string> diagnostic = null)
