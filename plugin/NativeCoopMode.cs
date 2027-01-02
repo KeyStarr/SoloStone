@@ -487,7 +487,8 @@ internal static class NativeCoopMode
         if (__result && InCoopMatch) __result = false;
     }
 
-    private static bool OwnsEndScreen => InCoopMatch && !ClientBridge.OwnsLocalPostMatch;
+    // A classic adventure's fight (NativeLegacyAdventure) has the same end screen: nothing to wait for and nothing to grant.
+    private static bool OwnsEndScreen => (InCoopMatch || NativeLegacyAdventure.OwnsMatch(ClientBridge.CurrentMatch)) && !ClientBridge.OwnsLocalPostMatch;
 
     // The end screen shows its victory or defeat banner once net cache, achievements and rewards report ready; offline they
     // never do (it gives up after 5 s). A co-op match has none of them: they count as ready, and there is no rank, card back

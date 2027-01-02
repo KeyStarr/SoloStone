@@ -76,6 +76,7 @@
   "options.tracker.disable-all": "Wyłącz wszystko",
   "options.tracker.enable-all": "Włącz wszystko",
   "options.turn-timer": "Limit czasu tury",
+  "options.unlock-adventures": "Odblokuj przygody",
   "options.ui-mode": "Tryb UI: {0}",
   "options.ui-mode.Desktop": "Komputer",
   "options.ui-mode.Phone": "Telefon",

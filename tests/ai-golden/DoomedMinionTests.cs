@@ -71,10 +71,10 @@ public static class DoomedMinionTests
         Check(tried > 1000, "the sweep must reach most enchantments: " + tried + "/" + enchantments.Length);
         var detected = new HashSet<string>(enchantments.Where(c => DoomedMinions.EnchantmentDooms(c.Id)).Select(c => c.Id));
         // Not self-destroys: control swaps that return the minion to its owner at end of turn (Shadow Madness, a sibling,
-        // and Amulet of Passions VAC_959t01e), a bounce-to-deck enchantment (VAC_926e), one bare-attach artifact (ICC_827e),
+        // Amulet of Passions VAC_959t01e and Kel'Thuzad's Chains NAX15_04a), a bounce-to-deck enchantment (VAC_926e), one bare-attach artifact (ICC_827e),
         // and Curse of Flame (ULDA_BOSS_67p2e), which deals 5 damage to all characters on its creator's turn (killing the
         // 5-health Yeti in this harness) rather than self-destroying.
-        var other = new HashSet<string> { "CFM_603e", "EX1_334e", "ICC_827e", "ULDA_BOSS_67p2e", "VAC_926e", "VAC_959t01e" };
+        var other = new HashSet<string> { "CFM_603e", "EX1_334e", "ICC_827e", "NAX15_04a", "ULDA_BOSS_67p2e", "VAC_926e", "VAC_959t01e" };
         var missed = died.Except(detected).Except(other).ToArray();
         Check(missed.Length == 0, "an enchantment the engine destroys its minion with is not detected: " + string.Join(",", missed));
         var wrong = detected.Except(died).ToArray();

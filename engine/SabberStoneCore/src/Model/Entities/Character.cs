@@ -290,10 +290,17 @@ namespace SabberStoneCore.Model.Entities
 							allTargets.Add(minion);
 					}
 				}
-				if (tauntFlag)
-					return Actions.CoopRules.AttackTargets(Game, allTargetsTaunt);
-
+				// A hero with Taunt (The Curator's Gallery Protection) is one of the Taunts that must be attacked first.
 				Hero opHero = Controller.Opponent.Hero;
+				// A minion that may only Rush at minions this turn ignores it, and attacks hers.
+				bool heroTaunts = !ignoreTaunt && !(this is Minion rusher && rusher.AttackableByRush) && Actions.BossRules.HeroTaunts(opHero);
+				if (tauntFlag || heroTaunts)
+				{
+					if (heroTaunts && !CantAttackHeroes
+						&& !Actions.BossRules.AvoidsEnemyHero(Controller))
+						allTargetsTaunt.Add(opHero);
+					return Actions.CoopRules.AttackTargets(Game, allTargetsTaunt);
+				}
 
 				if (!(this is Minion m && m.AttackableByRush) && !CantAttackHeroes && !opHero.IsDead && !opHero.IsImmune && !opHero.HasStealth
 					&& !Actions.BossRules.AvoidsEnemyHero(Controller))
@@ -384,6 +391,7 @@ namespace SabberStoneCore.Model.Entities
                 || source is Weapon weaponSource && weaponSource.Card.Id == "BE_000";
 			var minion = this as Minion;
             if (!fatigue && !outgoingApplied) damage = Actions.CombatRules.Outgoing(source, damage);
+            if (combat && !outgoingApplied && hero != null) damage = CardSets.Client.Adventures.NaxxramasCards.CombatDamageToHero(source, damage);
             if (!fatigue && !outgoingApplied && minion != null)
             {
                 int minionFactor = Actions.CombatRules.MinionDamageMultiplier(source);

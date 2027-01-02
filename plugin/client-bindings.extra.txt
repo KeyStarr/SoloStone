@@ -612,10 +612,14 @@ site NativeTurnTimerOption.Initialize | Patch | (target not known from the IL) #
 row F DeckTemplatePicker m_currentSelectedDeck # recipe guide: which template is selected
 site NativeUIProbe+<>c__DisplayClass254_0.<CurrentRecipeGuide>b__0 | Field | (unknown type) # FindCurrentRecipeGuide reads the picker's selected template; recipe guide only
 
-# NativeUIProbe+<MassBoosterOpened>d__488.MoveNext
+# NativeLegacyAdventure.PickerPlayReleased
+row M DeckPickerTrayDisplay PlayGame System.Void() # PlayGame of the tray's own type: the adventure's deck picker
+site NativeLegacyAdventure.PickerPlayReleased | Method | (unknown type) # row above; a miss is caught, logged and gives Play back
+
+# NativeUIProbe+<MassBoosterOpened>d__489.MoveNext
 row F PackOpeningDirector m_massPackOpeningHighlights # mass pack opening: the widgets must have loaded before the receipt is fed
 row F PackOpeningDirector m_massPackOpeningSummary # mass pack opening: the widgets must have loaded before the receipt is fed
-site NativeUIProbe+<MassBoosterOpened>d__488.MoveNext | Field | (unknown type) # director is a local typed PackOpeningDirector; rows above. A miss fails the pack opening closed
+site NativeUIProbe+<MassBoosterOpened>d__489.MoveNext | Field | (unknown type) # director is a local typed PackOpeningDirector; rows above. A miss fails the pack opening closed
 
 # NativeUIProbe.InitializeCosmetics
 row M GameDbfIndex PostProcessDbfLoad_CardHero System.Void(Dbf`1<CardHeroDbfRecord>) # synthetic hero skins (Monster Hunt hunters, Hagatha, Elise) inject CARD_HERO rows on DBF load
@@ -733,6 +737,7 @@ site NativeWeaponDurabilityGate.FindActorSpellMethod | Enumerate | Actor.(member
 
 # Code that tolerates a missing target. It must not block players; each line goes stale if the code stops reading the client.
 skip NativeShopTilePrices.Mirror # cosmetic: copies price text style, and skips any field a client lacks (field != null)
+site NativeLegacyAdventure.ChallengeButtonShown | Property | (unknown type) # cosmetic: AssetHandle<T>.Asset, read by reflection (the plugin does not reference Blizzard.T5.AssetManager); a miss leaves the client's own button picture
 skip NativeCreationPortrait.Install # cosmetic: patches Actor.UpdatePortraitTexture only if it exists (self-adapting, ClientChecks.NoteSelfAdapting); a miss leaves the stock Creation art
 skip NativeCreationPortrait.PortraitOf # cosmetic: CardDef.GetPortraitTexture and AssetHandle.Asset (AssetHandle is outside references/game) are found by name, any failure is caught and leaves the stock art
 skip NativeCreationPortrait.MaterialOf # cosmetic: CardDef.GetPortraitMaterial and AssetHandle.Asset are found by name, any failure is caught and leaves the template's golden art

@@ -57,6 +57,8 @@ internal static class Program
         NpcWorldJson.Parser = text => MiniJSON.Json.Deserialize(text);
         var shipped = ShippedDefinitions();
         ReleaseAdmission();
+        LegacyAdventureChecks.Run(Check);
+        if (args.Contains("--legacy-only")) return 0;
         HeistProgressChecks.Run(shipped.Single(d => d.Id == HeistCatalog.Id), Check);
         RewardTable(shipped);
         DungeonRunDraft(shipped.Single(d => d.Id == "loot"));
