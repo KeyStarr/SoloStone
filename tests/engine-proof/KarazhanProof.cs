@@ -142,6 +142,9 @@ internal static class KarazhanProof
         Check(Play(g, Yeti) && g.Player2.BoardZone.Count == 2, "the boss's own minions are copied for the boss");
         var h = Start("KAR_A01_01H");
         Check(Play(h, Yeti) && h.Player1.BoardZone.Count == 1 && h.Player2.BoardZone.Count == 1 && h.Player2.BoardZone[0].AttackDamage == 1, "Heroic: the Mirror gets the copy");
+        // The copy comes before the Battlecry: Argus (a 2/3) stands beside it and gives it +1/+1 and Taunt.
+        var before = Start("KAR_A01_01");
+        Check(Play(before, "EX1_093") && before.Player1.BoardZone.Any(m => m.AttackDamage == 2 && m.Health == 2 && m.HasTaunt), "the copy is there before the Battlecry");
     }
 
     private static void Chess()
@@ -246,6 +249,11 @@ internal static class KarazhanProof
         Check(attacker.ValidAttackTargets.Single() == g.Player2.Hero, "only he can be attacked");
         Check(g.Player1.Options().OfType<MinionAttackTask>().All(t => t.Target == g.Player2.Hero) && g.Player1.Options().OfType<MinionAttackTask>().Any(), "the move list agrees");
         Check(!g.Process(MinionAttackTask.Any(g.Player1, attacker, target)), "his minion can't be attacked");
+        Check(Play(g, "GIL_113"), "a Rush minion arrives");
+        Minion rusher = g.Player1.BoardZone.First(m => m.Card.Id == "GIL_113");
+        Check(rusher.ValidAttackTargets.Single() == target && g.Player1.Options().OfType<MinionAttackTask>().Count(t => t.Source == rusher) == 1
+            && g.Player1.Options().OfType<MinionAttackTask>().Single(t => t.Source == rusher).Target == target, "on its first turn it may attack his minion instead");
+        g.Player1.BoardZone.Remove(rusher);
         Minion wall = Put(g.Player2, "CS2_179");
         Check(attacker.ValidAttackTargets.Count() == 2 && attacker.ValidAttackTargets.Contains(wall), "a Taunt minion beside him can be attacked too");
         Check(g.Process(MinionAttackTask.Any(g.Player1, attacker, g.Player2.Hero)), "attacking him works");

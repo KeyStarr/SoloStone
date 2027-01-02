@@ -131,11 +131,11 @@ namespace SabberStoneCore.CardSets.Client.Adventures
             }));
 
             // Reflections (Passive): Whenever a minion is played, summon a 1/1 copy of it — for the player who played it. Heroic: Magic
-            // Mirror summons it, whoever played the minion.
+            // Mirror summons it, whoever played the minion. It comes before the minion's Battlecry or Choose One.
             foreach ((string id, bool alwaysMirror) in new[] { ("KAR_A01_02", false), ("KAR_A01_02H", true) })
                 cards.Add(id, new CardDef(new Power
                 {
-                    Trigger = new Trigger(TriggerType.AFTER_PLAY_MINION)
+                    Trigger = new Trigger(TriggerType.PLAY_MINION)
                     {
                         EitherTurn = true,
                         TriggerSource = TriggerSource.ALL_MINIONS,
