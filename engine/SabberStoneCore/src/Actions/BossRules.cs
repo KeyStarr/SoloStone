@@ -44,6 +44,15 @@ namespace SabberStoneCore.Actions
         public static bool AvoidsEnemyHero(Controller controller) =>
             AvoidHeroDamage.Count != 0 && controller?.Hero != null && AvoidHeroDamage.Contains(controller.Hero.Card.AssetId);
 
+        // The Armor a boss starts its fight with (most Heroic adventure bosses: 15). It is there when the match is created.
+        private static readonly Dictionary<string, int> StartingArmor = new Dictionary<string, int>();
+        internal static void DeclareArmor(int armor, params string[] heroes)
+        {
+            foreach (string hero in heroes) StartingArmor[hero] = armor;
+        }
+        internal static EntityData StartingTags(Card hero) =>
+            hero != null && StartingArmor.TryGetValue(hero.Id, out int armor) ? new EntityData { [GameTag.ARMOR] = armor } : null;
+
         // A hero with Taunt that can be attacked (The Curator, One Night in Karazhan): like a Taunt minion, it must be attacked first.
         public static bool HeroTaunts(Hero hero) => hero != null && hero.HasTaunt && !hero.IsDead && !hero.IsImmune && !hero.HasStealth;
 
