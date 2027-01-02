@@ -292,10 +292,11 @@ namespace SabberStoneCore.Model.Entities
 				}
 				// A hero with Taunt (The Curator's Gallery Protection) is one of the Taunts that must be attacked first.
 				Hero opHero = Controller.Opponent.Hero;
-				bool heroTaunts = !ignoreTaunt && Actions.BossRules.HeroTaunts(opHero);
+				// A minion that may only Rush at minions this turn ignores it, and attacks hers.
+				bool heroTaunts = !ignoreTaunt && !(this is Minion rusher && rusher.AttackableByRush) && Actions.BossRules.HeroTaunts(opHero);
 				if (tauntFlag || heroTaunts)
 				{
-					if (heroTaunts && !(this is Minion rusher && rusher.AttackableByRush) && !CantAttackHeroes
+					if (heroTaunts && !CantAttackHeroes
 						&& !Actions.BossRules.AvoidsEnemyHero(Controller))
 						allTargetsTaunt.Add(opHero);
 					return Actions.CoopRules.AttackTargets(Game, allTargetsTaunt);
